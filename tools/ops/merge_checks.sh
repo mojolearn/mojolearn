@@ -55,6 +55,10 @@
 #             inputs, then VERIFY_UNCOVERED / VERIFY_EXEMPT_* findings (every public name of the manifest is executed
 #             by a verify lane or has its reasoned row in tools/ops/verify_coverage_exempt.tsv; it was in no gate and
 #             stayed red from 2026-12-12 through 0.9.1 with four names no lane ran; lane w509, 2026-12-20)
+#   mwords    tools/ops/check_method_words.py --jobs 2         count = SAME_BODY / WORD_UNREAD / WORD_UNTESTED /
+#             WORD_OWED_STALE / METHOD_WORDS_* findings (two words of a method-like parameter on one code are declared
+#             in tools/ops/method_words_same_body.tsv or fail; a served word no test passes is on the work list
+#             tools/ops/method_words_untested.tsv or fails; lane w749, 2026-12-23; tools/tests/test_check_method_words.py)
 #   formats   tools/ops/gen_import_formats.py --check          count = generated files that differ from
 #             core/schema/imports/*.json (core/import_formats_table.mojo, capi/mojolearn_import_formats.json,
 #             the docs-site and R pages), with any rule-zero problem, DRIFT
@@ -143,7 +147,7 @@ for generated in src/core/unicode_printable_generated.mojo src/tokenizer/impl/un
     fi
 done
 
-names=(pyfree imports names hand adapter core capi pypi schema vcover formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr ptrlife entropy)
+names=(pyfree imports names hand adapter core capi pypi schema vcover mwords formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr ptrlife entropy)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -157,6 +161,7 @@ script_of() {
         pypi) echo tools/ops/check_python_only_in_adapter.py ;;
         schema) echo tools/ops/gen_member_schema.py ;;
         vcover) echo tools/ops/check_verify_coverage.py ;;
+        mwords) echo tools/ops/check_method_words.py ;;
         formats) echo tools/ops/gen_import_formats.py ;;
         layering) echo tools/ops/check_layering.py ;;
         versions) echo tools/ops/check_versions.py ;;
@@ -194,6 +199,8 @@ run_one() {
         # the coverage table is the verify table generator's: it is compared with its inputs first, so a stale
         # table never passes the coverage check (lane w509)
         vcover) python3 tools/ops/gen_verify_table.py --check && python3 tools/ops/check_verify_coverage.py ;;
+        # two workers: the laptop runs one job at a time and this one only parses the schema and case files
+        mwords) python3 tools/ops/check_method_words.py --jobs 2 ;;
         formats) python3 tools/ops/gen_import_formats.py --check ;;
         layering) python3 tools/ops/check_layering.py ;;
         versions) python3 tools/ops/check_versions.py ;;
@@ -260,6 +267,7 @@ for name in "${names[@]}"; do
                     | awk '{ s += $1; n++ } END { if (n) print s }') ;;
         # the coverage findings, or the verify table files that differ from their inputs
         vcover) count=$(grep -c -E '^VERIFY_(UNCOVERED|EXEMPT_[A-Z]+) |^VERIFY TABLE ' "$log") ;;
+        mwords) count=$(grep -c -E '^(SAME_BODY(_DOC)?|WORD_(UNREAD|UNTESTED|OWED_STALE)|METHOD_WORDS_(BAD|OWED_MISSING)) ' "$log") ;;
         formats) count=$(sed -n 's/^gen_import_formats: \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
         layering) count=$(grep -c '^LAYERING ' "$log") ;;
         versions) count=$(grep -c '^VERSION ' "$log") ;;

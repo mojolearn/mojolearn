@@ -1,0 +1,28 @@
+# The method words that share one code on purpose (tools/ops/check_method_words.py; AGENTS.md part 2 "A name runs
+# what it names"). One row per group: schema file (under src/core/schema) <TAB> parameter <TAB> the words joined by
+# "|" (or "*": every shared-code group of that file and parameter) <TAB> class <TAB> text.
+#   alias             the reference's own second spelling of one algorithm; the text says whose spelling it is
+#   same-result       two algorithm names, one body, the result defined by the mathematics; the text is the sentence
+#                     the parameter's doc must hold (compared without case)
+#   chosen-elsewhere  another parameter and the word's own refusal rules choose the body; the text says which
+#   read-by-entry     a parameter of type "ignored" whose word the family's entry reads and checks; the text says where
+# A word that names another algorithm with other results or guarantees is never declared here: it runs its own body
+# or is refused in words (linprog's 'highs-ipm' beside a simplex; a tree's name beside a brute-force search).
+mixedmodels.json	method	nelder-mead|nm	alias	statsmodels' short and long name of the Nelder-Mead simplex, the one optimizer here
+decomposition.json	svd_solver	covariance_eigh|jacobi	alias	'jacobi' is this library's name of the method that runs for scikit-learn's 'covariance_eigh': the eigenvalue problem of the covariance by Jacobi rotations
+decomposition.json	algorithm	covariance_eigh|jacobi	alias	'jacobi' is this library's name of the method that runs for 'covariance_eigh': the eigenvalue problem of the covariance by Jacobi rotations
+functions/stats.json	method	*	alias	statsmodels' multipletests accepts several spellings of each correction ('b', 'bonf', 'bonferroni'); one correction a code
+kmeans.json	algorithm	elkan|lloyd	same-result	both run the same exact Lloyd iterations
+xcluster.json	algorithm	elkan|lloyd	same-result	both run the same exact Lloyd iterations
+xlinear.json	solver	cholesky|lbfgs	chosen-elsewhere	RidgeClassifier: `positive` chooses the body (False the Cholesky solve of the normal equations, True the bounded L-BFGS) and the row's refuse_when refuses 'lbfgs' without positive and 'cholesky' with it, so each served word runs its own solver
+functions/optimize.json	method	revised simplex|simplex	alias	SciPy's two legacy names of the primal simplex method (its tableau and revised forms); one primal simplex body here
+nlme.json	method	*	read-by-entry	nlme's admission reads the estimation method's word ('focei', 'foce', 'fo', 'laplace', 'saem') and refuses any other
+functions/pharmadev.json	method	*	read-by-entry	the pharmadev entry reads the integrator's word ('BDF', 'RK45', 'expm') and refuses any other
+functions/pharmacometrics.json	method	*	read-by-entry	the pharmacometrics entry reads the word ('expm', 'RK45', 'BDF', 'analytic') and refuses any other
+functions/astro.json	method	*	read-by-entry	the astro entry reads the integrator's word ('RK45', 'RK4', 'leapfrog', 'yoshida4') and refuses any other
+functions/mcrisk.json	method	*	read-by-entry	the mcrisk entry reads the scheme's word ('euler', 'milstein', 'exact': mcrisk_sde_method) and refuses any other
+functions/pde.json	method	*	read-by-entry	the pde entry reads the time scheme's word ('explicit', 'jacobi', 'cg') and refuses any other
+nn_sequential.json	method	*	read-by-entry	not an algorithm: the name of the estimator's method a check calls ('predict', 'predict_proba'), read by the check
+lm_causal.json	method	*	read-by-entry	not an algorithm: the name of the model's method a check calls, read by the check
+functions/check.json	method	*	read-by-entry	not an algorithm: the name of the estimator's method the check calls, read by the check
+functions/check_model.json	method	*	read-by-entry	not an algorithm: the name of the model's method the check calls, read by the check

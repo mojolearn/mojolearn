@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/check_method_words.py (lane w749, 2026-12-23): two words of a method-like parameter on one code fail
+unless declared (an alias; a same-result group whose sentence stands in the doc; a body another parameter chooses); a
+refused word and 'auto' never count; a parameter of type "ignored" fails unless its entry reads it; a served word no
+test passes fails unless it is on the work list, and a row of the list whose word a test now passes fails."""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+import check_method_words as c  # noqa: E402
+
+
+def _tree(tmp_path, functions, estimators=None, cases=None, lanes=None, same=(), owed=None):
+    schema = tmp_path / "schema"
+    (schema / "functions").mkdir(parents=True)
+    (schema / "functions" / "optimize.json").write_text(json.dumps({"module": "optimize", "functions": functions}))
+    (schema / "family.json").write_text(json.dumps({"family": "F", "estimators": estimators or []}))
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "function_conformance_x.json").write_text(json.dumps({"cases": cases or []}))
+    (tests / "lanes.json").write_text(json.dumps({"lanes": lanes or []}))
+    same_path = tmp_path / "same.tsv"
+    same_path.write_text("# declared\n" + "".join("\t".join(row) + "\n" for row in same))
+    owed_path = tmp_path / "owed.tsv"
+    if owed is not None:
+        owed_path.write_text("# owed\n" + "".join("\t".join(row) + "\n" for row in owed))
+    return schema, [str(tests)], same_path, owed_path
+
+
+def _check(tree, write_owed=False):
+    schema, tests, same_path, owed_path = tree
+    return c.check(str(schema), tests, str(same_path), str(owed_path), 1, write_owed)
+
+
+def _linprog(spellings, doc="the solver", refused=None, default="highs"):
+    p = {"name": "method", "type": "enum", "default": default, "spellings": spellings, "doc": doc}
+    if refused:
+        p["refused"] = refused
+    return {"name": "linprog", "params": [p]}
+
+
+def _case(word):
+    return {"function": "optimize.linprog", "values": [{"key": "method", "kind": "str", "text": word}], "refusal": None}
+
+
+def test_three_words_on_one_code_fail(tmp_path):
+    tree = _tree(tmp_path, [_linprog({"highs": 0, "highs-ds": 0, "highs-ipm": 0})], cases=[_case("highs")], owed=[])
+    code, _params, _groups, _served, _owed, problems = _check(tree)
+    assert code == 1
+    assert len(problems) == 1 and problems[0].startswith("SAME_BODY functions/optimize.json optimize.linprog method")
+    assert "'highs', 'highs-ds', 'highs-ipm'" in problems[0]
+
+
+def test_distinct_codes_and_refused_words_pass(tmp_path):
+    f = _linprog({"highs": 0, "highs-ds": 1, "highs-ipm": 2}, refused={"interior-point": "NotImplementedError: no"})
+    tree = _tree(tmp_path, [f], cases=[_case("highs-ds"), _case("highs-ipm")], owed=[])
+    code, params, groups, served, _owed, problems = _check(tree)
+    assert (code, problems) == (0, [])
+    assert (params, groups, served) == (1, 0, 3)
+
+
+def test_case_spellings_and_auto_are_one_word(tmp_path):
+    f = _linprog({"auto": 0, "brute": 0, "L-BFGS-B": 1, "l-bfgs-b": 1}, default="auto")
+    tree = _tree(tmp_path, [f], cases=[_case("auto"), _case("L-BFGS-B")], owed=[])
+    assert _check(tree)[0] == 0
+
+
+def test_alias_and_same_result_declarations(tmp_path):
+    f = _linprog({"nm": 0, "nelder-mead": 0, "lloyd": 1, "elkan": 1}, doc="Both run the same exact Lloyd iterations.",
+                 default="nm")
+    same = [("functions/optimize.json", "method", "nelder-mead|nm", "alias", "one optimizer, two spellings"),
+            ("functions/optimize.json", "method", "elkan|lloyd", "same-result", "both run the same exact Lloyd iterations")]
+    tree = _tree(tmp_path, [f], cases=[_case("nm"), _case("lloyd")], same=same, owed=[])
+    code, _params, groups, _served, _owed, problems = _check(tree)
+    assert (code, problems, groups) == (0, [], 2)
+
+
+def test_same_result_needs_its_sentence_in_the_doc(tmp_path):
+    f = _linprog({"lloyd": 1, "elkan": 1}, doc="The algorithm.", default="lloyd")
+    same = [("functions/optimize.json", "method", "elkan|lloyd", "same-result", "both run the same exact Lloyd iterations")]
+    tree = _tree(tmp_path, [f], cases=[_case("lloyd")], same=same, owed=[])
+    code, _params, _groups, _served, _owed, problems = _check(tree)
+    assert code == 1 and problems[0].startswith("SAME_BODY_DOC ")
+
+
+def test_a_refusing_union_form_is_not_served(tmp_path):
+    p = {"name": "eigen_solver", "type": "union", "default": "auto", "doc": "the solver", "forms": [
+        {"accept": "spelling", "spellings": {"auto": 1, "dense": 0}, "words": {"3": "code"}},
+        {"accept": "spelling", "spellings": {"arpack": 0, "randomized": 0}, "text": "NotImplementedError: no"}]}
+    e = {"name": "KernelPCA", "params": [p]}
+    lanes = [{"lane": "x", "estimator": "KernelPCA", "construct": {"eigen_solver": "dense"}}]
+    tree = _tree(tmp_path, [], estimators=[e], lanes=lanes, owed=[])
+    code, _params, _groups, served, _owed, problems = _check(tree)
+    assert (code, problems, served) == (0, [], 2)
+
+
+def test_an_ignored_method_word_fails_unless_its_entry_reads_it(tmp_path):
+    f = {"name": "simulate", "params": [{"name": "method", "type": "ignored", "default": "euler", "doc": "the scheme"}]}
+    tree = _tree(tmp_path, [f], owed=[])
+    code, _params, _groups, _served, _owed, problems = _check(tree)
+    assert code == 1 and problems[0].startswith("WORD_UNREAD functions/optimize.json optimize.simulate method")
+    same = [("functions/optimize.json", "method", "*", "read-by-entry", "the entry reads the scheme's word")]
+    (tmp_path / "second").mkdir()
+    assert _check(_tree(tmp_path / "second", [f], same=same, owed=[]))[0] == 0
+
+
+def test_an_untested_word_fails_unless_owed_and_a_stale_row_fails(tmp_path):
+    f = _linprog({"highs": 0, "highs-ds": 1, "highs-ipm": 2})
+    tree = _tree(tmp_path, [f], cases=[_case("highs-ds")], owed=[])
+    code, _params, _groups, _served, _owed, problems = _check(tree)
+    assert code == 1 and problems == ["WORD_UNTESTED optimize.linprog method='highs-ipm': no verify test, conformance "
+                                      "case or member case passes this word"]
+    (tmp_path / "owed").mkdir()
+    owed = [("optimize.linprog", "method", "highs-ipm")]
+    assert _check(_tree(tmp_path / "owed", [f], cases=[_case("highs-ds")], owed=owed))[0] == 0
+    (tmp_path / "stale").mkdir()
+    tree = _tree(tmp_path / "stale", [f], cases=[_case("highs-ds"), _case("highs-ipm")], owed=owed)
+    code, _params, _groups, _served, _owed, problems = _check(tree)
+    assert code == 1 and problems[0].startswith("WORD_OWED_STALE optimize.linprog method='highs-ipm'")
+
+
+def test_a_refused_case_executes_nothing_and_the_list_is_written_once(tmp_path):
+    f = _linprog({"highs": 0, "highs-ds": 1})
+    refused = dict(_case("highs-ds"), refusal="ValueError: no")
+    tree = _tree(tmp_path, [f], cases=[_case("highs"), refused])
+    assert _check(tree)[0] == 2  # no work list yet
+    assert _check(tree, write_owed=True)[0] == 0
+    assert c.read_owed(tree[3]) == {("optimize.linprog", "method", "highs-ds")}
+    assert _check(tree)[0] == 0
