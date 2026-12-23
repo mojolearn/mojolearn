@@ -354,6 +354,29 @@ def xn_leiden_quality(name: String) raises -> Int:
                 "(or a leidenalg partition-type name), got '" + name + "'")
 
 
+#: lane w749b (AGENTS.md part 2 "A name runs what it names"): the schema's code of the NAME
+#: "ModularityVertexPartition" (core/schema/graph.json, Leiden's objective_function and PhenoGraph's partition_type).
+#: leidenalg's ModularityVertexPartition is modularity with NO resolution_parameter (VertexPartition.py: its
+#: constructor takes none), where "RBConfigurationVertexPartition" and this library's 'modularity' are modularity
+#: with one. The two names packed one code, so a resolution given under the first ran the second's quality.
+#: `xn_leiden_named_quality` gives the quality that runs (XN_LEIDEN_MODULARITY) after refusing a resolution other
+#: than 1 under this name; no body ever sees this code.
+comptime XN_LEIDEN_MODULARITY_FIXED = 5
+
+
+def xn_leiden_named_quality(code: Int, resolution_given: Bool, resolution: Float64, resolution_name: String,
+                            who: String) raises -> Int:
+    """The quality a fit runs for the schema's code of the name (lane w749b; once per fit, one compare for every
+    other name): "ModularityVertexPartition" is modularity at resolution 1 and takes no other resolution."""
+    if code != XN_LEIDEN_MODULARITY_FIXED:
+        return code
+    if resolution_given and resolution != 1.0:
+        raise Error("ValueError: " + who + ": ModularityVertexPartition has no resolution (leidenalg's takes no "
+                    + "resolution_parameter); " + resolution_name + " must be None (or 1), got " + String(resolution)
+                    + ". For modularity with a resolution pass 'RBConfigurationVertexPartition' (or 'modularity')")
+    return XN_LEIDEN_MODULARITY
+
+
 def xn_leiden_kl_check(quality: Int, resolution_given: Bool, resolution: Float64, weighted: Bool,
                        resolution_name: String, who: String) raises:
     """Lane ref-gaps-3, once per fit: Significance and Surprise take no resolution (leidenalg's

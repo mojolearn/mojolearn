@@ -155,6 +155,19 @@
      {"set_params": [{"key": "svd_method", "kind": "str", "text": "arpack"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.0, 0.0, 0.0, -1.0, 2.0, 0.0]}], "refusal": {"contains": "svd_method must be 'lapack' or 'randomized'"}}
    ]},
+  {"name": "w749b_leiden_modularity_partition_no_resolution",
+   "fixture": "lane w749b: Leiden's objective_function names 'ModularityVertexPartition' and 'RBConfigurationVertexPartition' packed one code, so a resolution given under the first ran the second's quality (leidenalg's ModularityVertexPartition takes no resolution_parameter). The first now has its own code: with resolution=0.5 the fit is refused in words naming the name that takes a resolution; with resolution 1 it is modularity (two disjoint edges are two communities); 'RBConfigurationVertexPartition' with resolution=0.5 still fits",
+   "estimator": "Leiden",
+   "construct": [{"param": "objective_function", "kind": "str", "value": "ModularityVertexPartition"}, {"param": "resolution", "kind": "float", "value": 0.5}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0]}], "refusal": {"contains": "ModularityVertexPartition has no resolution"}},
+     {"set_params": [{"key": "resolution", "kind": "float", "number": 1.0}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0]}]},
+     {"attribute": "n_communities_", "expect": [{"values": [2]}]},
+     {"set_params": [{"key": "objective_function", "kind": "str", "text": "RBConfigurationVertexPartition"}, {"key": "resolution", "kind": "float", "number": 0.5}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0]}]},
+     {"attribute": "n_communities_", "expect": [{"values": [2]}]}
+   ]},
   {"name": "w749b_lle_tree_words_served",
    "fixture": "lane w749b: LocallyLinearEmbedding's neighbors_algorithm was read by nothing and lane w749 refused 'kd_tree' and 'ball_tree'; each now fits with that tree's neighbours (decomposition/xdecomp_member.mojo `_mani_tree_knn`). X = [0, 1, 3] (3 x 1), n_neighbors 1: reconstruction_error_ = 3 - sqrt 3 = 1.2679492 (the hand working of identity.judged.locally-linear-embedding: the nearest other rows are the same whichever search finds them). A word that is no algorithm is refused in scikit-learn's words",
    "estimator": "LocallyLinearEmbedding", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "n_components", "kind": "int", "value": 1}],

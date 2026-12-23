@@ -105,7 +105,7 @@ from cluster.xneighbors_member import (
 from neighbors.graph_fit_run import XN_CAPABILITY_UNIT, xn_capabilities_run
 from neighbors.neighbors_graph_run import (
     xn_graph_square_check, xn_graph_csr_check, xn_unit_length_check, xn_unit_missing, xn_pagerank_converged_check,
-    xn_leiden_kl_check, xn_leiden_iterations_check, xn_paga_size_check, xn_ph_k_check,
+    xn_leiden_kl_check, xn_leiden_iterations_check, xn_paga_size_check, xn_ph_k_check, xn_leiden_named_quality,
     xn_graph_dense_counts, xn_graph_dense_fill, XN_PH_LOUVAIN,
 )
 
@@ -513,7 +513,8 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
     and the weights, an unweighted dense graph's CSR lists (use_weights=False), the inner fit."""
     ref w = slot[].words
     var n_iterations = xn_leiden_iterations_check(Int(w[1]))
-    var quality = Int(w[2])
+    # lane w749b: the name "ModularityVertexPartition" (its own code) takes no resolution but 1; one compare otherwise
+    var quality = xn_leiden_named_quality(Int(w[2]), w[5] != 0.0, w[4], "resolution", "Leiden")
     var g = _graph(call, "Leiden", True, True)
     var n = g.n
     var use_weights = w[7] != 0.0
@@ -595,8 +596,11 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var algo = Int(w[1])
     var leiden = algo != XN_PH_LOUVAIN
     var n_iterations = -1
+    var quality = 0
     if leiden:
-        xn_leiden_kl_check(Int(w[9]), w[7] != 0.0, w[6], w[11] != 0.0, "resolution_parameter", "PhenoGraph")
+        # lane w749b: "ModularityVertexPartition" by name takes no resolution but 1 (`xn_leiden_named_quality`)
+        quality = xn_leiden_named_quality(Int(w[9]), w[7] != 0.0, w[6], "resolution_parameter", "PhenoGraph")
+        xn_leiden_kl_check(quality, w[7] != 0.0, w[6], w[11] != 0.0, "resolution_parameter", "PhenoGraph")
         n_iterations = xn_leiden_iterations_check(Int(w[8]))
     var g = _graph(call, "PhenoGraph", False, False)
     var n = g.n
@@ -606,7 +610,7 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
         xn_ph_k_check(k, n)
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PHENOGRAPH), Float64(k), 1.0 if g.csr else 0.0,
         Float64(g.indptr), Float64(g.indices), Float64(g.nnz), Float64(n), w[3], Float64(algo),
-        w[11] if leiden else 1.0, w[6] if leiden else 1.0, w[5], Float64(n_iterations), w[9] if leiden else 0.0,
+        w[11] if leiden else 1.0, w[6] if leiden else 1.0, w[5], Float64(n_iterations), Float64(quality),
         w[10] if leiden else 0.0, w[4]]
     var fitted = _inner_fit(call, words, g.view())
     _ = len(words)
