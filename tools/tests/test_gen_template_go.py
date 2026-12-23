@@ -321,8 +321,9 @@ def test_containers_are_gos_slices_maps_and_csr():
     assert "attributeTuple" not in text and "csrAttribute" not in text
     # a state attribute keyed by another (plan "keyed_states"): the core's one answer (lane adopt-go-cpp, core-forms B1:
     # runtime_forms.go keyedStates over mojolearn_estimator_present; was the keys read, the states read and dictOf)
-    assert ('func (e *T) Fitters() (map[int64]Estimator, error) { return keyedStates[int64](modelOf(e), "fitters_") }'
-            in text)
+    # (three lines: header 50 + body 49 = 99 columns, past go_template._ONE_LINE_MAX, 95)
+    assert ('func (e *T) Fitters() (map[int64]Estimator, error) {\n'
+            '\treturn keyedStates[int64](modelOf(e), "fitters_")\n}\n') in text
     assert "attributeItems[int64](modelOf(e), \"causes_\")" not in text
 
 
