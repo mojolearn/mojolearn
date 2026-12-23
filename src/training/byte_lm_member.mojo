@@ -159,7 +159,13 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_GIL_FREE,
     MEMBER_IGNORES_Y, MEMBER_X_AS_GIVEN, MEMBER_DTYPE_UNSAID,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
+)
+# lane w776: a trainer or an inference model handed whole to a save and taken back from it
+from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_row_u8,
+    saved_take_u8, saved_texts, saved_take_texts, saved_damaged,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.native_descriptor_abi import NativeDescriptorError
@@ -532,10 +538,17 @@ struct ByteLmCell(Movable):
     """What the state word points at: the kind and the address of the kind's cell."""
     var kind: Int
     var address: Int
+    # lane w776 (the saved parts): one save's words and text, or a load's parts until the last has come
+    var saved_words: List[Int64]
+    var saved_text: List[UInt8]
+    var saved_rows: List[List[Float32]]
 
     def __init__(out self, kind: Int, address: Int):
         self.kind = kind
         self.address = address
+        self.saved_words = List[Int64]()
+        self.saved_text = List[UInt8]()
+        self.saved_rows = List[List[Float32]]()
 
 
 comptime _CellPtr = MutPointer[ByteLmCell, MutUntrackedOrigin]
@@ -2606,6 +2619,159 @@ def _export(state: Int, call: _CallPtr) raises:
     call[].out_cols = LM_BLOCKS
 
 
+# ================================================================ the saved parts (lane w776; core/saved_parts.mojo)
+#
+#   a trainer                 part 0 int64 [0, resident, step_result lean, logical_shards, pool, schedule, the devices];
+#                             part 1 text, export_state's metadata; then parameters, m, v, and int32 flags
+#   a model of for_inference  part 0 int64 [1, threaded, threads, the ten shape words]; then its parameters
+# A LanguageModelConfig is its settings. The load is load_state_dict's own, so it admits what that admits.
+
+def _export_saved(state: Int, call: _CallPtr) raises:
+    """The saved parts of a trainer or of a model made by for_inference (section note). A trainer's state comes down from
+    its device, or its devices, once, at part 0."""
+    var cell = _cell(state)
+    var kind = cell[].kind
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        var holds = False
+        if kind == LM_KIND_TRAINER:
+            holds = not _TrainerPtr(unsafe_from_address=cell[].address)[].awaiting
+        elif kind == LM_KIND_INFERENCE:
+            holds = not _InferencePtr(unsafe_from_address=cell[].address)[].awaiting
+        call[].out_cols = 1 if holds else 0
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        cell[].saved_words = List[Int64]()
+        cell[].saved_text = List[UInt8]()
+        return
+    var part = saved_part(call[])
+    if kind == LM_KIND_INFERENCE:
+        var c = _InferencePtr(unsafe_from_address=cell[].address)
+        call[].out_cols = 2
+        if part == 0:
+            var words: List[Int64] = [Int64(1), Int64(c[].threaded), Int64(c[].threads)]
+            var shape = c[].shape.words()
+            for i in range(len(shape)):  # small-loop(the ten shape words)
+                words.append(Int64(shape[i]))
+            swap(cell[].saved_words, words)
+            call[].dst = saved_row_i64(cell[].saved_words)
+        else:
+            call[].dst = walk_row_f32(c[].parameters)
+        return
+    var c = _trainer(state)
+    call[].out_cols = 6
+    if part == 0:
+        _require_given(state)
+        if c[].parallel != 0:
+            _parallel_sync(state)  # the model the devices trained
+        byte_lm_export_snapshot(c[])
+        var words: List[Int64] = [Int64(0), Int64(c[].core.resident), Int64(1 if c[].core.lean else 0),
+                                  Int64(c[].logical_shards), Int64(c[].pool), Int64(c[].schedule)]
+        for i in range(len(c[].devices)):  # small-loop(the trainer's device indices)
+            words.append(Int64(c[].devices[i]))
+        swap(cell[].saved_words, words)
+        call[].dst = saved_row_i64(cell[].saved_words)
+    elif part == 1:
+        var text: List[String] = [_text_of_bytes(c[].blocks.data[LM_B_STATE_TEXT])]
+        cell[].saved_text = saved_texts(text)
+        call[].dst = saved_row_u8(cell[].saved_text)
+    else:
+        var blocks: List[Int] = [LM_B_PARAMETERS, LM_B_M, LM_B_V, LM_B_STATE_FLAGS]
+        call[].dst = c[].blocks.view(blocks[part - 2])
+
+
+def _import_saved(state: Int, call: _CallPtr) raises:
+    """The saved parts into the state the load made (section note): kept as they come, taken with the last."""
+    var cell = _cell(state)
+    var owner = String("LanguageModelTrainer")
+    if cell[].kind == LM_KIND_CONFIG:
+        raise saved_damaged("LanguageModelConfig", "it holds nothing beside its settings")
+    var part = saved_part(call[])
+    var last = (call[].flags & MEMBER_IMPORT_DONE) != 0
+    if part == 0:
+        cell[].saved_words = walk_take_i64(call[].x, owner, "words")
+        cell[].saved_rows = List[List[Float32]]()
+        if len(cell[].saved_words) < 6:
+            raise saved_damaged(owner, "its words are short")
+    if len(cell[].saved_words) < 6:
+        raise saved_damaged(owner, "its words are missing")
+    var inference = cell[].saved_words[0] != 0
+    if last != (part == (1 if inference else 5)):
+        raise saved_damaged(owner, "it has not its parts")
+    if inference:
+        if last:
+            _inference_from_saved(state, walk_take_f32(call[].x, owner, "parameters"), call[].route)
+        return
+    if part == 1:
+        cell[].saved_text = saved_take_u8(call[].x, owner, "metadata")
+    elif part > 1 and not last:
+        cell[].saved_rows.append(walk_take_f32(call[].x, owner, "state"))
+    if not last:
+        return
+    var c = _trainer(state)
+    var texts = saved_take_texts(saved_row_u8(cell[].saved_text), owner, "metadata")
+    if len(texts) != 1 or len(cell[].saved_rows) != 3:
+        raise saved_damaged(owner, "it has not its parts")
+    var words = cell[].saved_words.copy()
+    var devices = List[Int]()
+    for i in range(6, len(words)):  # small-loop(the trainer's device indices)
+        devices.append(Int(words[i]))
+    if words[1] < -1 or words[1] > 1 or words[5] < 0 or words[5] > 2:
+        raise saved_damaged(owner, "its settings are no settings of it")
+    _parallel_admit(devices, Int(words[3]), Int(words[4]), Int(words[5]), Int(words[1]), -1)
+    byte_lm_trainer_load_state(state, texts[0], walk_row_f32(cell[].saved_rows[0]), walk_row_f32(cell[].saved_rows[1]),
+                               walk_row_f32(cell[].saved_rows[2]), call[].x)
+    c[].core.resident = Int(words[1])
+    c[].core.lean = words[2] != 0
+    c[].logical_shards = Int(words[3])
+    c[].pool = Int(words[4])
+    c[].schedule = Int(words[5])
+    c[].devices = devices^
+    c[].awaiting = False
+    cell[].saved_words = List[Int64]()
+    cell[].saved_text = List[UInt8]()
+    cell[].saved_rows = List[List[Float32]]()
+    if len(c[].devices) > 0:
+        _parallel_rebuild(state)
+
+
+def _inference_from_saved(state: Int, var parameters: List[Float32], route: DeviceRoute) raises:
+    """The state the load made becomes a model of for_inference (a new model's cell, exchanged with the empty one, which
+    is freed)."""
+    var cell = _cell(state)
+    var owner = String("LanguageModelTrainer")
+    if len(cell[].saved_words) != 13:
+        raise saved_damaged(owner, "its words are " + String(len(cell[].saved_words)))
+    var words = List[Int](capacity=10)
+    for i in range(10):  # small-loop(the ten shape words)
+        words.append(Int(cell[].saved_words[3 + i]))
+    var threaded = 1 if cell[].saved_words[1] != 0 else 0
+    var threads = Int(cell[].saved_words[2])
+    if threads < 0 or threads > 1024:
+        raise saved_damaged(owner, "its thread count is " + String(threads))
+    _gpu_thread_options(threaded, threads)
+    var shape = byte_shape_of_words(words, 0)
+    if shape.n_total() != len(parameters):
+        raise saved_damaged(owner, "its parameters are not of its shape")
+    var profile = _host_profile(shape)
+    var made = _inference_state(LmInferenceCell(shape^, parameters^, threaded, threads, profile^,
+                                                byte_lm_route_entries(route)))
+    var other = _cell(made)
+    swap(cell[], other[])
+    _free(made)
+
+
+def _new_blank(call: _CallPtr) raises -> Int:
+    """An empty trainer of the default small shape its saved parts replace (MEMBER_NEW_BLANK): it waits as one made with
+    parameters=None does."""
+    var shape = byte_shape_default()
+    var data = ByteCoreData(shape.words(), shape.n_total(), shape.n_tensors(), False, shape.profile(), GLOBAL_NUMERIC_MODE,
+                            True)
+    var core = ByteCoreTrainer(data^, byte_lm_route_entries(call[].route), -1, True)
+    var made = LmTrainerCell(core^, shape^)
+    made.awaiting = True
+    return byte_lm_trainer_state(made^)
+
+
 # ================================================================ the entry
 
 def _byte_lm_member(operation: Int, address: Int) raises -> Int:
@@ -2616,7 +2782,9 @@ def _byte_lm_member(operation: Int, address: Int) raises -> Int:
         return _CAPS_CONFIG if _cell(call[].state)[].kind == LM_KIND_CONFIG else _CAPS
     if operation == MEMBER_OP_NEW:
         var kind = Int(_words(call)[0])
-        if kind == LM_KIND_TRAINER:
+        if (call[].flags & MEMBER_NEW_BLANK) != 0 and kind != LM_KIND_CONFIG:
+            call[].state = _new_blank(call)
+        elif kind == LM_KIND_TRAINER:
             call[].state = _new_trainer(call)
         elif kind == LM_KIND_INFERENCE:
             call[].state = _new_inference(call)
@@ -2637,7 +2805,13 @@ def _byte_lm_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = MEMBER_DTYPE_UNSAID
         return 0
     if operation == MEMBER_OP_EXPORT:
-        _export(state, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved(state, call)
+        else:
+            _export(state, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        _import_saved(state, call)
         return 0
     if ((operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE or operation == MEMBER_OP_PREDICT)
             and (call[].flags & MEMBER_FAMILY_QUERY) != 0):

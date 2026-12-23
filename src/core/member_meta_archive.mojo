@@ -2227,6 +2227,8 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = F
             made.record.fitted_shape = shape^
         made.record.labels = labels^
         made.record.copied = copied  # version 5 (after `forget_fit`, which clears it)
+        if unfit and _saves_parts(made.plan.family):
+            _say_unrestored(made)
         if objects:
             # lane w15-audit (item 2): the fit's y word as a fit on object labels keeps it (core/member_state_ops.mojo
             # `member_state_fit`: TEXT | MEMBER_TEXT_OBJECTS); a state blob's envelope sets the same word after this
@@ -2241,8 +2243,6 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = F
         made.record.y_matrix = y_matrix
         made.record.feature_names = feature_names^
         made.record.feature_names_mode = names_mode
-        if unfit and _saves_parts(made.plan.family):
-            _say_unrestored(made)
     except error:
         _free_made(made)
         raise error^
