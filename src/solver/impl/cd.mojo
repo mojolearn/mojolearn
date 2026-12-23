@@ -1102,7 +1102,12 @@ def cd_idn_gram_sweep_kernel[RANDOM: Bool, WIDE: Bool = False](
     WIDE (lane w742, more columns than the block has threads; the launch chooses the instantiation once per fit):
     thread t holds coordinates t, t + CD_IDN_GRAM_TPB, ..., whose q words stay in `q` (each read and written by its
     one thread only) instead of one register. Every q word goes through the statements of the narrow form in the same
-    order, so the split decides no bit and the host column has one form. WIDE False compiles to what it ran before."""
+    order, so the split decides no bit and the host column has one form. WIDE False keeps its q words in registers, as
+    before.
+
+    The block reads ROW j of G (audit w742a), neighbouring words, as scikit-learn's `_axpy(..., &Q[j, 0], ...)` does:
+    X^T X is symmetric to the bit (the two cells fold the same products), and a given matrix that is not symmetric is
+    read as scikit-learn reads it, and as the warm start's G w does (`cd_warm_residual`)."""
     var tid = Int(thread_idx.x)
     var p = Int(p_in)
     if state.unsafe_load(0) != Float32(0.0):
@@ -1168,14 +1173,15 @@ def cd_idn_gram_sweep_kernel[RANDOM: Bool, WIDE: Bool = False](
             if live and tid < p:
                 comptime if WIDE:
                     var delta = sh[unsafe_offset = 0]
+                    var row = j * p
                     for k in range(tid, p, CD_IDN_GRAM_TPB):
                         q.unsafe_store(
-                            k, ftz(identical_mul_add(delta, ftz(g.unsafe_load(k * p + j)), ftz(q.unsafe_load(k))))
+                            k, ftz(identical_mul_add(delta, ftz(g.unsafe_load(row + k)), ftz(q.unsafe_load(k))))
                         )
                 else:
                     qk = ftz(
                         identical_mul_add(
-                            sh[unsafe_offset = 0], ftz(g.unsafe_load(tid * p + j)), qk
+                            sh[unsafe_offset = 0], ftz(g.unsafe_load(j * p + tid)), qk
                         )
                     )
             barrier()
@@ -1206,8 +1212,8 @@ def cd_idn_gram_launch[RANDOM: Bool](
     mut state: DeviceBuffer[DType.float32], n_cols: Int, n_epochs: Int, l1_alpha: Float32, l1_floor: Float32,
     tol: Float32, seed_word: Int32,
 ) raises:
-    """One launch of the Gram sweeps: the narrow or the wide instantiation by the columns (lane w742), two integer
-    compares per launch of up to CD_IDN_GRAM_EPOCHS sweeps."""
+    """One launch of the Gram sweeps: the narrow or the wide instantiation by the columns (lane w742), one integer
+    compare per launch of up to CD_IDN_GRAM_EPOCHS sweeps, none in the kernel."""
     if n_cols > CD_IDN_GRAM_TPB:
         ctx.enqueue_function[cd_idn_gram_sweep_kernel[RANDOM, True]](
             gram.unsafe_ptr(), q.unsafe_ptr(), coef.unsafe_ptr(), squared.unsafe_ptr(), state.unsafe_ptr(),
