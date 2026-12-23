@@ -1,6 +1,6 @@
 --- a/optimize/slsqp_body.mojo
 +++ b/optimize/slsqp_body.mojo
-@@ -35,6 +35,7 @@
+@@ -43,6 +43,7 @@
  order then the bounds by ascending j (upper before lower). The direction, the merit and every update are one
  thread's sequential statements, so a problem's words do not depend on the column.
  """
@@ -8,13 +8,13 @@
  from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
  from optimize.linalg_body import PF, opt_abs, opt_max, opt_norm_inf, opt_dot, opt_is_nan
  from optimize.objective_body import opt_objective
-@@ -217,6 +218,9 @@
-         for i in range(rows):  # native data loop (the multipliers)
-             lmax = opt_max(lmax, opt_abs(lam[i]))
+@@ -321,6 +322,9 @@
+             it += 1
+             break
          mu = opt_max(mu, _nd_mul(Float32(2), lmax))
 +        # SABOTAGE optimize-slsqp-merit-cpu (lane nf-leftovers-2): the merit weight halved, CPU bindings only
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +            mu = _nd_mul(mu, Float32(0.5))
          var phi0 = _nd_add(f, _nd_mul(mu, v0))
-         var D = _nd_sub(opt_dot(g, d, n), _nd_mul(mu, v0))
-         if not (D < Float32(0)):
+         var D = _nd_sub(gd, _nd_mul(mu, v0))
+         var relaxed = _nd_mul(SQP_RELAXED, acc)

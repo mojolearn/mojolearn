@@ -28,6 +28,10 @@ ONE ITERATION (k):
      H to the identity once (the next iteration starts from steepest descent); a second failure is MIN_LINE_SEARCH.
   4. s = t d, y = g(x + s) - g(x) (the constraints are linear: the Lagrangian's gradient difference is y); the pair
      updates H by the inverse BFGS formula when s'y > 1e-10 y'y (M2 of optimize/min_body.mojo), else H is kept.
+  2a. Stop before the search (Kraft's first test, scipy's too): |g'd| + sum |lam_i c_i| < acc and viol(x) < acc ->
+     MIN_SUCCESS, x as it is: at a solution d is 0, or what rounding leaves of it, and no search along it can succeed. The
+     second failure of 3 is MIN_SUCCESS too when both are below 10 acc (scipy's relaxed test: float32 resolves no
+     smaller decrease of the merit).
   5. Stop (scipy's SLSQP test): |f - f_new| < acc and viol(x_new) < acc -> MIN_SUCCESS; k = maxiter ->
      MIN_MAXITER; the last iterate infeasible (viol >= acc) at a stop of any kind but the line search ->
      MIN_INFEASIBLE.
@@ -52,6 +56,7 @@ comptime SQP_PAIR_EPS = Float32(1.0e-10)
 comptime SQP_NO_BOUND = Float32(1.0e30)
 comptime SQP_KII_MIN = Float32(1.0e-20)
 comptime SQP_LAM_TOL = Float32(1.0e-7)
+comptime SQP_RELAXED = Float32(10.0)  # of acc, once the search has failed twice (scipy's `tol = 10 * acc`)
 #: Hildreth sweeps per QP: QP_SWEEP_BASE + QP_SWEEP_PER_ROW rows
 comptime QP_SWEEP_BASE = 100
 comptime QP_SWEEP_PER_ROW = 50
@@ -304,15 +309,24 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
     var it = 0
     while it < maxiter:  # native data loop (the SQP iterations of one problem)
         _direction(H, g, n, C, rk, c, rows, CH, K, hv, lam, u, d)
+        var gd = opt_dot(g, d, n)
+        var gain = opt_abs(gd)             # what the quadratic program still promises
         var lmax = Float32(0)
         for i in range(rows):  # native data loop (the multipliers)
             lmax = opt_max(lmax, opt_abs(lam[i]))
+            if lam[i] != Float32(0):  # (a side that does not bind has the value -inf and the multiplier 0)
+                gain = _nd_add(gain, opt_abs(_nd_mul(lam[i], c[i])))
+        if gain < acc and v0 < acc:
+            status = MIN_SUCCESS
+            it += 1
+            break
         mu = opt_max(mu, _nd_mul(Float32(2), lmax))
         var phi0 = _nd_add(f, _nd_mul(mu, v0))
-        var D = _nd_sub(opt_dot(g, d, n), _nd_mul(mu, v0))
+        var D = _nd_sub(gd, _nd_mul(mu, v0))
+        var relaxed = _nd_mul(SQP_RELAXED, acc)
         if not (D < Float32(0)):
             if reset:
-                status = MIN_LINE_SEARCH
+                status = MIN_SUCCESS if gain < relaxed and v0 < relaxed else MIN_LINE_SEARCH
                 break
             _set_identity(H, n)
             reset = True
@@ -338,7 +352,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
             t = _nd_mul(t, Float32(0.5))
         if not ok:
             if reset:
-                status = MIN_LINE_SEARCH
+                status = MIN_SUCCESS if gain < relaxed and v0 < relaxed else MIN_LINE_SEARCH
                 break
             _set_identity(H, n)
             reset = True
