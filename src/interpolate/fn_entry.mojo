@@ -81,7 +81,7 @@ def _splines[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     if operation == 28:
         return fn_smooth[DEVICE](a, q, f, String("univariate_spline"))
     if operation == 29:
-        return fn_smooth[DEVICE](a, q, f, String("interpolated_univariate_spline"))
+        return fn_smooth[DEVICE](a, q, f, String("interpolated_univariate_spline"), True)
     return fn_smooth[DEVICE](a, q, f, String("lsq_univariate_spline"))
 
 

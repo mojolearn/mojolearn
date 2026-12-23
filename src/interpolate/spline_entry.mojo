@@ -836,10 +836,10 @@ def _cross_validate[DEVICE: Bool](mut run: InterpRun[DEVICE], mut chosen: List[F
             high[v] = min(middle + steps[v], top)
 
 
-def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String) raises -> FnResult:
+def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String, meets: Bool = False) raises -> FnResult:
     """splrep, univariate_spline, interpolated_univariate_spline and lsq_univariate_spline. Arrays x, y, w, t (the interior
     knots of a least-squares fit). 0 k, 1 the task (-1: t is needed), 2 whether s is given (2: it is len(w)), 3 and 4
-    whether xb and xe are; floats s, xb, xe."""
+    whether xb and xe are; floats s, xb, xe. meets: s is 0, the spline through the data."""
     var where = "mojolearn.interpolate." + name
     var x = ip_line(InterpArray(a, q, 0), where, String("x"))
     var y = InterpArray(a, q, 1)
@@ -862,7 +862,9 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String)
     if not (low <= x[0] and high >= x[m - 1]) or not (high - low <= 1.7976931348623157e308):
         raise Error("ValueError: " + where + ": the interval [" + String(low) + ", " + String(high) + "] must hold every x")
     var s = f[0]
-    if q[IP_P + 2] == 2:
+    if meets:
+        s = 0.0
+    elif q[IP_P + 2] == 2:
         s = Float64(m)
     elif q[IP_P + 2] == 0:
         s = Float64(m) - dsqrt64(Float64(2 * m)) if weights.given else 0.0
