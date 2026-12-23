@@ -30,10 +30,7 @@ from x_decomp.nmf_native_api import NMFRegularization, nmf_regularization
 from x_decomp.select_ops import SEL_MIN
 
 #: scikit-learn's refusal of a zero in X with the Itakura-Saito loss (a fit; partial_fit makes no such test)
-comptime NMF_BATCH_ZEROS = (
-    "ValueError: When beta_loss <= 0 and X contains zeros, the solver may diverge. Please add small values to X, or "
-    "use a positive beta_loss."
-)
+comptime NMF_BATCH_ZEROS = "ValueError: When beta_loss <= 0 and X contains zeros, the solver may diverge. Please add small values to X, or use a positive beta_loss."
 
 
 def nmf_batch_share(rows: Int, n: Int) -> Float32:

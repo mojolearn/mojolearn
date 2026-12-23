@@ -8,6 +8,7 @@ route and fit request, and the native checks reach them through the member.
 
 Every function is the expression the door (and, where named, the member) wrote inline before; no value changes.
 """
+from checks.numerics import identical_pow64
 from x_decomp.nmf_native_api import NMFFitRequest
 from x_decomp.nmf import NmfArgs
 from x_decomp.nmf_words import NMF_INIT_RANDOM, NMF_INIT_NNDSVDA  # the leaf (split-stack-linalg): no solver import
@@ -97,6 +98,21 @@ def nmf_check_features(cols: Int, fitted: Int) raises:
     words)."""
     if cols != fitted:
         raise Error("X has " + String(cols) + " features, but NMF is expecting " + String(fitted))
+
+
+def nmf_batch_rho(forget_factor: Float64, batch: Int, n: Int) -> Float64:
+    """MiniBatchNMF's `forget_factor ** (batch_size / n_samples)` (lane w736): what the accumulators keep at each
+    step. The host's portable binary64 power; the factor itself when one mini-batch is the whole of X."""
+    if batch >= n:
+        return forget_factor
+    return identical_pow64(forget_factor, Float64(batch) / Float64(n))
+
+
+def nmf_batch_check_features(cols: Int, fitted: Int) raises:
+    """MiniBatchNMF's partial_fit and transform: X has the fitted feature count (scikit-learn's words)."""
+    if cols != fitted:
+        raise Error("ValueError: X has " + String(cols) + " features, but MiniBatchNMF is expecting " + String(fitted)
+                    + " features as input.")
 
 
 def nmf_fit_request(source: Int, w_given: Int, h_given: Int, w_output: Int, h_output: Int, n: Int, d: Int, nc: Int,
