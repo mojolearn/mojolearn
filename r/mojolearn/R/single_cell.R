@@ -300,9 +300,13 @@ sce_gr <- .sce_namespace("gr")
     .scd_set(scd, slot, key, data = .ml_codes(column), categories = levels(column), ordered = is.ordered(column),
              code_base = 1L, keep = keep)
   } else {
-    .scd_set(scd, slot, key, data = as.vector(column), keep = keep)  # (a character vector: a text column)
+    .scd_set(scd, slot, key, data = .scd_plain(column), keep = keep)  # (a character vector: a text column)
   }
 }
+
+# A column as a plain vector (a run-length column decoded by its own method); a bit64::integer64 as it is: as.vector()
+# drops its class, and its words would be read as doubles.
+.scd_plain <- function(v) if (inherits(v, "integer64")) v else as.vector(v)
 
 # A data frame (colData, rowData): its names, when it has any, as the index (key ""), then each column.
 .scd_frame <- function(scd, slot, frame, names) {
@@ -395,7 +399,7 @@ sce_as_single_cell_data <- function(x) {
                      class = if (identical(as.integer(.ml_whole(parts$ordered, "ordered")), 1L)) c("ordered", "factor")
                              else "factor"))
   }
-  column <- as.vector(parts$data)
+  column <- .scd_plain(parts$data)
   # a nullable column's missing values are R's NA, which each R type has its own of (they came back as the values stored
   # beneath the mask)
   if (startsWith(parts$kind, "nullable")) is.na(column) <- which(as.logical(parts$mask))
@@ -463,7 +467,7 @@ sce_from_single_cell_data <- function(scd) {
   for (path in keys(scd, slot = "uns")) {  # over uns's paths
     parts <- .scd_get(scd, "uns", path)
     if (parts$kind %in% c("string", "string-array", "numeric-scalar", "array")) {
-      meta[[path]] <- if (parts$kind %in% c("string", "string-array")) as.character(parts$data) else as.vector(parts$data)
+      meta[[path]] <- if (parts$kind %in% c("string", "string-array")) as.character(parts$data) else .scd_plain(parts$data)
     }
   }
   x <- SingleCellExperiment::SingleCellExperiment(assays = assays, colData = obs$frame, rowData = var$frame,
