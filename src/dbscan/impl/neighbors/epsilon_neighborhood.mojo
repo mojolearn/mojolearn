@@ -174,6 +174,10 @@ precondition, not an inherited one.
 
 from checks.numerics import ftz_simd, identical_mul_add_simd
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_simd  # the one distance body (audit w530-t3a)
+from dbscan.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
+    DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core, dbscan_minkowski_per_eps,
+    dbscan_minkowski_power,
+)
 from std.atomic import Atomic
 from max.gpu import block_idx, thread_idx
 from max.gpu.primitives.warp import shuffle_xor
@@ -224,6 +228,8 @@ def dbscan_metric_name(metric: Int) -> String:
         return String("cosine")
     if metric == DBSCAN_METRIC_PRECOMPUTED:
         return String("precomputed")
+    if dbscan_is_minkowski(metric):
+        return String("minkowski")
     return String("euclidean")
 
 
@@ -246,6 +252,10 @@ def dbscan_metric_threshold(metric: Int, eps: Float64) -> Float32:
         # DEVIATION 5113: a squared L2 distance between unit rows is twice
         # the cosine distance.
         return Float32(2.0 * eps)
+    if dbscan_is_minkowski(metric):
+        # lane w709a: the factor 1 / eps of every difference; the accumulator is compared with 1
+        # (dbscan/minkowski_cells.mojo THE TEST)
+        return dbscan_minkowski_per_eps(eps)
     return Float32(eps * eps)
 
 
@@ -557,6 +567,77 @@ def eps_precomputed_neigh_kernel(
     if tid == 0 and row < m:
         vd.unsafe_store(row, total)
         _ = Atomic.fetch_add(vd.unsafe_offset(m), total)
+
+
+def eps_minkowski_neigh_kernel(
+    adj: MutPointer[UInt8, MutAnyOrigin],
+    vd: MutPointer[Int32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    n_in: Int32,
+    k_in: Int32,
+    p: Float32,
+    per_eps: Float32,
+):
+    """The Minkowski metric of any power (lane w709a, dbscan/minkowski_cells.mojo), a kernel of its own so that the
+    fused kernel above carries no power: the batch's `m` rows `x` against the `n` rows `y`, `k` features ascending
+    in one thread. The layout, the one block a row and the counts are `eps_precomputed_neigh_kernel`'s; the power is
+    the pair's cost, so a pair is one thread's work.
+
+    **`vd` must be zeroed for `m + 1` elements first** (deviation 31)."""
+    var m = Int(m_in)
+    var n = Int(n_in)
+    var k = Int(k_in)
+    var row = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var s = Int32(0)
+    if row < m:
+        var j = tid
+        while j < n:
+            var acc = Float32(0)
+            for f in range(k):
+                acc = dbscan_minkowski_core(acc, x[row * k + f], y[j * k + f], p, per_eps)
+            var is_neigh = acc <= DBSCAN_MINKOWSKI_RADIUS
+            adj.unsafe_store(row * n + j, UInt8(1) if is_neigh else UInt8(0))
+            if is_neigh:
+                s += Int32(1)
+            j += EPS_THREADS
+    var total = block_sum[block_size=EPS_THREADS](s)
+    if tid == 0 and row < m:
+        vd.unsafe_store(row, total)
+        _ = Atomic.fetch_add(vd.unsafe_offset(m), total)
+
+
+def eps_minkowski_neighborhood(
+    ctx: DeviceContext,
+    mut adj: DeviceBuffer[DType.uint8],
+    mut vd: DeviceBuffer[DType.int32],
+    mut x: DeviceBuffer[DType.float32],
+    start_vertex_id: Int,
+    m: Int,
+    n: Int,
+    k: Int,
+    eps: Float64,
+    metric: Int,
+) raises:
+    """`eps_unexp_neighborhood` for the Minkowski metric word `metric`: `vd` zeroed, then one launch."""
+    var xb = x.create_sub_buffer[DType.float32](start_vertex_id * k, m * k)
+    ctx.enqueue_memset(vd, Int32(0))
+    ctx.synchronize()
+    ctx.enqueue_function[eps_minkowski_neigh_kernel](
+        adj.unsafe_ptr(),
+        vd.unsafe_ptr(),
+        xb.unsafe_ptr(),
+        x.unsafe_ptr(),
+        Int32(m),
+        Int32(n),
+        Int32(k),
+        dbscan_minkowski_power(metric),
+        dbscan_metric_threshold(metric, eps),
+        grid_dim=(m, 1, 1),
+        block_dim=(EPS_THREADS, 1, 1),
+    )
 
 
 def eps_unexp_neighborhood[
