@@ -126,8 +126,8 @@
       "arrays": [{"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.0]}, {"key": "b", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}], "expect": [{"of": "estimate", "values": [0.3333333333333333], "tolerance": 1e-12}]},
      {"function": "integrate.cubature", "values": [{"key": "f", "ref": "$square"}, {"key": "rule", "kind": "str", "text": "gauss-kronrod"}],
       "arrays": [{"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.0]}, {"key": "b", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}], "expect": [{"of": "estimate", "values": [0.3333333333333333], "tolerance": 1e-12}]},
-     {"method": "mul", "as": "$self", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "other", "from": "$one.result", "kind": "int"}]},
-     {"method": "capture", "values": [{"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "outputs", "from": "$self.result", "kind": "tensors"}], "states": [{"of": "program", "at": 0, "as": "$p5"}]},
+     {"method": "mul", "as": "$same", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "other", "from": "$one.result", "kind": "int"}]},
+     {"method": "capture", "values": [{"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "outputs", "from": "$same.result", "kind": "tensors"}], "states": [{"of": "program", "at": 0, "as": "$p5"}]},
      {"method": "save", "on": "$p5", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/w768a_self.prog"}]},
      {"make": {"estimator": "UserObjective", "construct": [{"param": "program", "kind": "str", "value": "{case_dir}/w768a_self.prog"}]}, "as": "$selfx"},
      {"function": "integrate.quad_vec", "values": [{"key": "f", "ref": "$selfx"}, {"key": "a", "kind": "float", "number": 0.0}, {"key": "b", "kind": "float", "number": 1.0}, {"key": "quadrature", "kind": "str", "text": "trapezoid"}], "expect": [{"of": "res", "values": [0.5], "tolerance": 1e-12}]}
