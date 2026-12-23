@@ -475,7 +475,11 @@ def main : IO UInt32 := do
       (grid.call xi (method := "linear"))
     let four ← same "interpn" (Mojolearn.Interpolate.interpn #[ends, ends] corners xi (method := "nearest"))
       (grid.call xi (method := Arg.none))
-    return one && two && three && four
+    -- coordinate arrays, one per dimension: the key of the points once each, by the function and by the object
+    let five ← same "interpn" (Mojolearn.Interpolate.interpn #[ends, ends] corners #[x, y] (method := "nearest"))
+      (grid.call #[x, y])
+    let both := ((← last).splitOn "\narray xi ").length == 3
+    return one && two && three && four && five && both
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1

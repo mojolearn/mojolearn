@@ -117,7 +117,7 @@ LEAN_KEYWORDS = name_rule.RESERVED["lean"]
 RUNTIME_NAMES = {
     "DType", "Buffer", "NDArray", "EstimatorPointed", "Estimator", "Nested", "Value", "Kwargs", "Arg", "Runtime",
     "column", "version", "verify", "verifyCoverage", "VerifyRow", "CoverageRow", "Generated", "Tests", "schemaHash",
-    "load", "Tensor",
+    "load", "Tensor", "Points",
     "abiVersion", "packageVersion", "Array", "String", "Float", "FloatArray", "ByteArray", "Option", "IO", "Bool",
     "Nat", "Int", "Int64", "UInt8", "UInt32", "UInt64", "USize", "Unit", "Except", "List", "Prod", "Init", "Lean",
     "Std", "Lake", "Mojolearn"}
@@ -1474,7 +1474,8 @@ def lean_functions(plans, namespaces, estimators):
                         continue
                     if a.get("inplace") and a["list"] and a["named"]:
                         raise Refused("a named list the core writes in place (%s) has no Lean form" % a["name"])
-                    kind = ("named" if a["named"] else "list") if a["list"] else (
+                    # (lane w779, griddata's xi: "points", one array or its coordinates, Runtime.lean `Points`)
+                    kind = ("named" if a["named"] else "points" if a.get("or_array") else "list") if a["list"] else (
                         "required" if (not a["optional"] and not a["none_positional"]) or
                         s["name"] in required else "optional")
                     sig.append(("array", a["name"], kind, a))
@@ -1516,7 +1517,9 @@ def lean_functions(plans, namespaces, estimators):
 # them in their form.)
 
 
-def function_text(f, slot):
+def function_text(f, slot, answers=None):
+    """A function's def. lane w779: `answers`, (a structure, the lines that make it of `answer`) of a function that answers
+    an object (`objects_text`: make_interp_spline's BSpline)."""
     args, arrays, values = [], [], []
     shown = []
     source = None
@@ -1557,6 +1560,10 @@ def function_text(f, slot):
                 args.append("(%s : Array (String × NDArray)%s)" % (c, " := #[]" if spec.get("optional") else ""))
                 arrays.append(("named", pname, c))
                 shown.append("`%s` (named arrays, %s)" % (camel(pname), dt))
+            elif kind == "points":
+                args.append("(%s : Points)" % c)
+                arrays.append(("list", pname, "%s.arrays" % c))
+                shown.append("`%s` (one array or `#[x, y]`, a coordinate array per dimension, %s)" % (camel(pname), dt))
             elif kind == "list":
                 args.append("(%s : Array NDArray)" % c)
                 arrays.append(("list", pname, src))
@@ -1613,6 +1620,10 @@ def function_text(f, slot):
         # (lane w630a: no Runtime.functionShaped, genfix4 G4-1's one RESULT field per key, deleted with read_h5ad's
         # `elements`; lane behind-c-b, E4: no `follows` word, mojolearn_function_call_form answers it)
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+    if answers is not None:
+        return [doc(text + " They are held by the `%s` it returns." % answers[0]),
+                "def %s %s : IO %s := do" % (f["lean_name"], " ".join(args), answers[0]),
+                "  let answer ← %s" % call] + answers[1] + [""]
     one = one_state(f)
     if one is not None:
         # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state is the
@@ -1775,9 +1786,10 @@ def objects_text(functions, parts):
     (Generated/Objects.lean) importing the function parts: `let s ← Interpolate.CubicSpline.new x y (bcType := "natural")`
     calls the fit once and answers a `PPoly`, whose fields are what its functions take besides a method's own
     arguments; `s.call t`, `s.derivative` are each one call of a function with them (Mojolearn/Objects.lean reads the
-    fit's answer). A row with its fit's own name (make_interp_spline) is Python's: here the function answers t, c and k,
-    which `BSpline.new` takes. "" when the schema has no object."""
-    rows = [o for o in plan.objects(functions) if not o["same_name"]]
+    fit's answer). A row with its fit's own name (make_interp_spline) is that function's def, written here and not in its
+    part, for it answers the object. "" when the schema has no object."""
+    rows = plan.objects(functions)
+    slots = {f["path"]: k for k, f in enumerate(functions)}  # (`function_parts`' numbers)
     if not rows:
         return ""
     out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
@@ -1797,8 +1809,8 @@ def objects_text(functions, parts):
         """(the Lean type, its default or "") of an argument."""
         if what == "param":
             return "Arg", "" if kind == "required" else " := .unset"
-        if what == "array" and kind in ("required", "list"):
-            return "NDArray" if kind == "required" else "Array NDArray", ""
+        if what == "array" and kind in ("required", "list", "points"):
+            return {"required": "NDArray", "list": "Array NDArray", "points": "Points"}[kind], ""
         if what == "array" and kind != "named":
             return "Option NDArray", " := Option.none"
         raise ValueError("lean_template: %s takes a %s %s, which an object does not hold" % (where, what, kind))
@@ -1861,6 +1873,10 @@ def objects_text(functions, parts):
                         if r["when"] else "(%s)" % value(r["value"])
                 shown = "Held.over %s %s" % (shown, filled)
             fields.append("%s := %s" % (ident(camel(name)), shown))
+        if o["same_name"]:
+            out += function_text(o["fit"], slots[o["fit"]["path"]],
+                                 (made, ["  return { %s }" % ", ".join(fields + kept(path, o["keeps"]))]))
+            continue
         out += [doc("%s Python's `%s`." % (sentence_end(o["doc"]), path)),
                 "def %s.new %s : IO %s := do" % (cls, " ".join(
                     binder(s["name"], *shapes[s["name"]], path) for s in o["signature"]), made)] + body + [
@@ -1907,6 +1923,7 @@ def sentence_end(text):
 def function_parts(functions, eparts=()):
     parts = {}
     slot = 0
+    answers = plan.object_answers(functions)  # (lane w779: written with the object it answers, `objects_text`)
     for k in range(0, len(functions), FUNCTIONS_PER_FILE):
         out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
                "-- The functions %d .. %d of the offered ones, each in its module's namespace." % (
@@ -1924,7 +1941,8 @@ def function_parts(functions, eparts=()):
                     out += ["end %s" % current, ""]
                 out += ["namespace %s" % ns, ""]
                 current = ns
-            out += function_text(f, slot)
+            if f["path"] not in answers:
+                out += function_text(f, slot)
             slot += 1
         if current:
             out += ["end %s" % current, ""]
