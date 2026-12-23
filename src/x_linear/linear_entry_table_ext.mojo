@@ -35,9 +35,12 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
                        (lane w550-a3a, x_linear/path_sums.mojo: out[t] = sum_i r_it^2, out[k + t] = sum_i r_it
                        r_i(t+1), r_it = x_i . w_t + b_t - y_i, wb k x (d + 1) as XL_OP_DECISION's; x and y host words
                        or fold X words on a GPU column)
-  XL_OP_HITS           a [x, wb, truth]      p [n, d, k, strict, below, above, status]    -> correct rows
+  XL_OP_HITS           a [x, wb, truth(, sums)] p [n, d, k, strict, below, above, status]  -> correct rows
                        (the rows whose `decision_code_row` code equals the int32 truth code; truth host words or a
-                       fold X word on a GPU column; status as XL_OP_DECISION_CODES': X's deferred finite word)
+                       fold X word on a GPU column; status as XL_OP_DECISION_CODES': X's deferred finite word.
+                       With sums, lane w708b: truth is [codes n | float32 row weights n], and sums receives the
+                       correct rows' weight and the total weight as two binary64 words, accuracy_score's own sums
+                       (x_metrics/wsum.mojo); -> n)
   XL_OP_CODED_XTY      a [x, codes, out]     p [n, d, cols, shift]                        -> cols * d
                        (out[c d + j] = sum_i x_ij s_ic, s_ic = 1 where codes_i == c + shift, else -1)
 """
@@ -74,6 +77,10 @@ comptime XL_SPEARMAN_INTS = 1  # n
 comptime XL_RESIDUE_ADDRESSES = 4  # x, wb, y, out
 comptime XL_RESIDUE_INTS = 3  # n, d, k
 comptime XL_HITS_ADDRESSES = 3  # x, wb, truth
+#: the optional fourth address (lane w708b): four float32 words, the matched rows' weight and the total weight as two
+#: binary64 words; `truth` is then 2n words, the int32 codes and the n float32 row weights
+comptime XL_HITS_A_SUMS = 3
+comptime XL_HITS_ADDRESSES_WEIGHTED = XL_HITS_A_SUMS + 1
 comptime XL_HITS_INTS = 7  # n, d, k, strict, below, above, status
 comptime XL_CODED_XTY_ADDRESSES = 3  # x, codes, out
 comptime XL_CODED_XTY_INTS = 4  # n, d, cols, shift
@@ -147,7 +154,7 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_a = XL_RESIDUE_ADDRESSES
         want_p = XL_RESIDUE_INTS
     elif operation == XL_OP_HITS:
-        want_a = XL_HITS_ADDRESSES
+        want_a = XL_HITS_ADDRESSES_WEIGHTED if na == XL_HITS_ADDRESSES_WEIGHTED else XL_HITS_ADDRESSES
         want_p = XL_HITS_INTS
     elif operation == XL_OP_CODED_XTY:
         want_a = XL_CODED_XTY_ADDRESSES

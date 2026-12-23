@@ -116,6 +116,10 @@ from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's re
 from x_linear.isotonic import iso_ordered_one, ISO_IP_ORDERED
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY (x_linear/path_sums.mojo bodies as kernels)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
+# lane w708b: the weighted hits (accuracy_score's one body of its weighted sums)
+from x_linear.path_sums import hits_match
+from x_metrics.common import sti as sti_word
+from x_metrics.wsum import wsum_blocks, wsum_fold_at, wsum_fold_units, wsum_leaf_at
 from x_linear.dispatch import LINK_IDENTITY
 from x_linear.isotonic import iso_predict_one, iso_oob_flag, OOB_RAISE, iso_gather_one, iso_group, ISO_CHUNK, iso_pava_chunk, iso_pava_merge, iso_pava_levels, iso_reverse_one, iso_clip_one, iso_keep
 from std.memory import bitcast
@@ -7218,6 +7222,26 @@ def hits_sum_kernel(counts: IP, nb: Int32, total: IP):
         total.unsafe_store(0, Int32(acc))
 
 
+def hits_match_kernel(s: FP, truth: FP, n: Int32, k: Int32, strict: Int32, below: Int32, above: Int32, matches: FP):
+    """Thread i: row i's match word (`hits_match`)."""
+    var i = _ps_gid()
+    if i < Int(n):
+        sti_word(matches, i, hits_match(s, truth, i, Int(k), Int(strict), Int(below), Int(above)))
+
+
+def hits_weight_leaf_kernel(matches: FP, truth: FP, n: Int32, codes: Int32, nb: Int32, slots: FP):
+    """Thread b: leaf b's [matched weight, total weight] (`wsum_leaf_at`); the n row weights follow the n truth codes
+    in `truth`."""
+    var b = _ps_gid()
+    if b < Int(nb):
+        wsum_leaf_at(b, matches, 0, truth, Int(n), slots, 0, Int(n), Int(codes))
+
+
+def hits_weight_fold_kernel(slots: FP, stride: Int32, nb: Int32):
+    """Thread t: unit t of the level `stride` of the leaves' tree fold (`wsum_fold_at`; past the last leaf nothing)."""
+    wsum_fold_at(_ps_gid(), slots, 0, Int(stride), Int(nb))
+
+
 def coded_xty_part_kernel(x: FP, codes: IP, n: Int32, d: Int32, shift: Int32, nb: Int32, cells: Int32, parts: FP):
     """Thread u: block u % nb of coded X'y cell u // nb (`coded_xty_part`)."""
     var u = _ps_gid()
@@ -7310,6 +7334,58 @@ def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, 
     _ = total^
     _ = ctx^
     return count
+
+
+def hits_weighted_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, below: Int, above: Int,
+                         status: Int, sums: FP) raises -> Int:
+    """XL_OP_HITS with row weights (lane w708b): `truth` is 2n words, the int32 codes then the float32 weights (host,
+    or one fold slot of the split's rows). The decision block, each row's match word, the leaves' two soft binary64
+    sums and their tree fold (x_metrics/wsum.mojo, accuracy_score's body and order), one launch a level; the matched
+    rows' weight and the total weight home (four words, two binary64), no per-row word. n >= 1. Returns n."""
+    var ctx = linear_ctx()
+    var nb = wsum_blocks(n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dtruth = ctx.enqueue_create_buffer[DType.float32](2 * n)
+    var ds = ctx.enqueue_create_buffer[DType.float32](n * k)
+    var dmatch = ctx.enqueue_create_buffer[DType.float32](n)
+    var dslots = ctx.enqueue_create_buffer[DType.float32](4 * nb)
+    if n * d > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)
+    fold_x_fill(ctx, dtruth, truth, 2 * n)
+    var dwb = _decision_wb(ctx, wb, k * (d + 1))
+    var dstat = _decision_status(ctx, dx, n * d, status)
+    ctx.enqueue_function[decision_kernel](
+        dx.unsafe_ptr(), dwb.unsafe_ptr(), Int32(n), Int32(d), Int32(k), Int32(LINK_IDENTITY), ds.unsafe_ptr(),
+        grid_dim=(n * k + 127) // 128, block_dim=128,
+    )
+    ctx.enqueue_function[hits_match_kernel](
+        ds.unsafe_ptr(), dtruth.unsafe_ptr(), Int32(n), Int32(k), Int32(strict), Int32(below), Int32(above),
+        dmatch.unsafe_ptr(), grid_dim=_ps_blocks(n), block_dim=PS_TPB,
+    )
+    # every code is a label in [0, max(below, above, k - 1)]: the leaf's label bound only drops the -1 of a miss
+    ctx.enqueue_function[hits_weight_leaf_kernel](
+        dmatch.unsafe_ptr(), dtruth.unsafe_ptr(), Int32(n), Int32(max(k, max(below, above) + 1)), Int32(nb),
+        dslots.unsafe_ptr(), grid_dim=_ps_blocks(nb), block_dim=PS_TPB,
+    )
+    var stride = 1
+    while stride < nb:  # driver-loop: over the levels of the leaves' tree fold (one launch each, no wait)
+        ctx.enqueue_function[hits_weight_fold_kernel](
+            dslots.unsafe_ptr(), Int32(stride), Int32(nb), grid_dim=_ps_blocks(wsum_fold_units(nb, stride)),
+            block_dim=PS_TPB,
+        )
+        stride *= 2
+    ctx.enqueue_copy(dst_ptr=sums, src_buf=dslots.create_sub_buffer[DType.float32](0, 4))
+    _decision_status_home(ctx, dstat, status)
+    ctx.synchronize()
+    _ = dstat^
+    _ = dx^
+    _ = dtruth^
+    _ = ds^
+    _ = dmatch^
+    _ = dslots^
+    _ = dwb^
+    _ = ctx^
+    return n
 
 
 def coded_xty_device(x: FP, codes: Int, n: Int, d: Int, cols: Int, shift: Int, res: FP) raises:

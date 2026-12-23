@@ -30,6 +30,8 @@ from x_linear.device import (
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY
 from x_linear.linear_entry_table_ext import XL_SPEARMAN_A_SUMS, XL_SPEARMAN_ADDRESSES_SUMS  # lane w611a
 from x_linear.device import residue_device, hits_device, coded_xty_device
+from x_linear.linear_entry_table_ext import XL_HITS_A_SUMS, XL_HITS_ADDRESSES_WEIGHTED  # lane w708b
+from x_linear.device import hits_weighted_device
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
 from x_decomp.ops import FP, IP
@@ -268,7 +270,11 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
         elif operation == XL_OP_HITS:
             if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[0] == 0 or a[1] == 0 or (p[0] > 0 and a[2] == 0):
                 raise Error("x_linear hits: n >= 0, d >= 0, k > 0 and the X, block and truth words required")
-            r[] = hits_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6])
+            if na == XL_HITS_ADDRESSES_WEIGHTED and p[0] > 0:
+                r[] = hits_weighted_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6],
+                                           _fp(a[XL_HITS_A_SUMS]))
+            else:
+                r[] = hits_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6])
         elif operation == XL_OP_CODED_XTY:
             if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[2] == 0 or (p[0] > 0 and (a[0] == 0 or a[1] == 0)):
                 raise Error("x_linear coded X'y: n >= 0, d >= 0, cols > 0 and the X, codes and out words required")

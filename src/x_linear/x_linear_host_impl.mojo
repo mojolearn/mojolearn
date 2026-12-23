@@ -28,6 +28,10 @@ from x_linear.cd import ECV_IP_WORDS  # lane w612: enetcv_fit's path and coef_in
 from x_linear.dispatch import ALGO_ENETCV
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY on the CPU column (the device kernels' bodies)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
+# lane w708b: the weighted hits (accuracy_score's one body of its weighted sums)
+from x_linear.path_sums import hits_match
+from x_metrics.common import sti as sti_word
+from x_metrics.wsum import WSUM_BLOCK, wsum_blocks, wsum_fold_at, wsum_fold_units, wsum_leaf_at
 from x_linear.tops import fold_parts
 from x_linear.dispatch import LINK_IDENTITY
 from x_linear.dispatch import ALGO_BAYES, ALGO_ARD
@@ -319,11 +323,44 @@ def x_linear_residue_host(x_addr: Int, wb_addr: Int, y_addr: Int, n: Int, d: Int
     return cells
 
 
+def _hits_weights_host(s: FP, truth: FP, n: Int, k: Int, strict: Int, below: Int, above: Int, sums: FP):
+    """The weighted hits of the n x k decision block `s` (x_linear/device.mojo `hits_weighted_device`'s three stages,
+    the same bodies): each row's match word (`hits_match`), the leaves' two soft binary64 sums (`wsum_leaf_at`; the
+    leaves split across the workers, each writing its own rows' match words first), then the tree fold in order. The
+    matched rows' weight and the total weight (four words) into `sums`."""
+    var nb = wsum_blocks(n)
+    var match_words = List[Float32](length=n, fill=Float32(0))
+    var slot_words = List[Float32](length=4 * nb, fill=Float32(0))
+    var mp = FP(unsafe_from_address=Int(match_words.unsafe_ptr()))
+    var sp = FP(unsafe_from_address=Int(slot_words.unsafe_ptr()))
+    var labels = max(k, max(below, above) + 1)
+    var tasks = host_predict_task_count_work(nb, n)
+    var chunk = host_predict_chunk(nb, tasks)
+
+    def leaves(worker: Int) {imm chunk, imm nb, imm n, imm s, imm truth, imm k, imm strict, imm below, imm above,
+                             imm mp, imm sp, imm labels}:
+        for b in range(worker * chunk, min(nb, (worker + 1) * chunk)):  # this worker's leaves
+            for i in range(b * WSUM_BLOCK, min(n, (b + 1) * WSUM_BLOCK)):  # the leaf's rows
+                sti_word(mp, i, hits_match(s, truth, i, k, strict, below, above))
+            wsum_leaf_at(b, mp, 0, truth, n, sp, 0, n, labels)
+
+    host_parallelize(leaves, tasks)
+    var stride = 1
+    while stride < nb:  # driver-loop: over the levels of the leaves' tree fold (n / 256 additions in all)
+        for t in range(wsum_fold_units(nb, stride)):  # small-loop(the level's slots)
+            wsum_fold_at(t, sp, 0, stride, nb)
+        stride *= 2
+    unsafe_memcpy(dest=sums, src=sp, count=4)
+    _ = len(match_words)  # read and written through their addresses above
+    _ = len(slot_words)
+
+
 def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: Int, k: Int, strict: Int, below: Int,
-                       above: Int) raises -> Int:
+                       above: Int, sums_addr: Int = 0) raises -> Int:
     """XL_OP_HITS on the CPU column: the n x k decision block (`decision_one`, rows split across the workers), then
     each HITS_BLOCK block's count of rows whose code equals the truth code (`hits_part`), the counts added. Returns
-    the count (an integer: no order moves it)."""
+    the count (an integer: no order moves it). `sums_addr` (lane w708b; 0: none): the weighted form
+    (`_hits_weights_host`), `truth` then [codes n | weights n]; returns n."""
     if n < 0 or d < 0 or k <= 0:
         raise Error("x_linear hits: n >= 0, d >= 0 and k > 0 required")
     if n == 0:
@@ -341,6 +378,10 @@ def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: In
             s.unsafe_store(t, decision_one(x, t // k, d, wb, t % k, LINK_IDENTITY))
 
     host_parallelize(scores, tasks)
+    if sums_addr != 0:
+        _hits_weights_host(s, _fp(truth_addr), n, k, strict, below, above, _fp(sums_addr))
+        _ = block^
+        return n
     var nb = hits_blocks(n)
     var counts = List[Int](length=nb, fill=0)
     var cp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
