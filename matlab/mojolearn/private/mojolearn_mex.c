@@ -2545,7 +2545,22 @@ static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_
             if (n > 0 && buf[n - 1] == '\0') n--;
             return ml_str(buf, n);
         }
-        return ml_split(buf, cols);
+        mxArray *texts = ml_split(buf, cols);
+        if (rank == 2 && shape[1] > 0 && (int64_t)mxGetNumberOfElements(texts) == shape[0] * shape[1]) {
+            /* the labels of several outputs (a recurrent classifier's one label a step): the row-by-row values as a
+             * rows x cols cell, whose storage is column by column (each cell moved, no text copied) */
+            mxArray *m = mxCreateCellMatrix((mwSize)shape[0], (mwSize)shape[1]);
+            for (int64_t i = 0; i < shape[0]; i++) {
+                for (int64_t j = 0; j < shape[1]; j++) {
+                    mwIndex from = (mwIndex)(i * shape[1] + j);
+                    mxSetCell(m, (mwIndex)(i + j * shape[0]), mxGetCell(texts, from));
+                    mxSetCell(texts, from, NULL);
+                }
+            }
+            mxDestroyArray(texts);
+            return m;
+        }
+        return texts;
     }
     if (dtype == MOJOLEARN_DTYPE_ESTIMATOR && g_ml_given) {
         /* (an answer's nested estimator: the handles the caller gave, their words; never held, never adopted) */
