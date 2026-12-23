@@ -1,0 +1,11 @@
+--- a/cluster/space_tree.mojo
++++ b/cluster/space_tree.mojo
+@@ -199,7 +199,7 @@
+     if metric == PD_HAMMING:
+         return _pair[PD_HAMMING](x, i * d, y, j * d, d)
+     if metric == PD_JACCARD:
+-        return _pair[PD_JACCARD](x, i * d, y, j * d, d)
++        return _pair[PD_DICE](x, i * d, y, j * d, d)  # SABOTAGE w738-tree-jaccard-as-dice
+     if metric == PD_DICE:
+         return _pair[PD_DICE](x, i * d, y, j * d, d)
+     if metric == PD_ROGERSTANIMOTO:

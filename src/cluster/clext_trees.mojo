@@ -179,7 +179,7 @@ def tree_build(mut state: TreeState, kind: Int, var rows: List[Float32], n: Int,
     else:
         held = rows.copy()  # `data` stays as given: the tree reorders its own rows
         if space_tree_boolean(state.metric):
-            space_tree_truth(held)
+            space_tree_truth(held)  # the splits and the balls' centres are those of the truth values
     state.forget()
     state.space = space^
     state.tree = space_tree_build(held^, n, d, kind == CX_KIND_BALLTREE, state.leaf_size, state.metric,
@@ -199,7 +199,7 @@ def tree_rows_of(address: Int, count: Int) -> List[Float32]:
 
 
 def _query_rows(state: TreeState, kind: Int, call: _Call) raises -> List[Float32]:
-    """The query's rows, admitted, as the tree holds its own (moved, or their truth values)."""
+    """The query's rows, admitted, in the space the tree holds its own in."""
     var x = call[].x
     var name = cx_estimator_name(kind)
     if not x.dense_host(MEMBER_F32):
@@ -211,9 +211,7 @@ def _query_rows(state: TreeState, kind: Int, call: _Call) raises -> List[Float32
     var rows = tree_rows_of(x.data, x.rows * x.cols)
     if state.space.on() and x.rows > 0:
         return _moved(state.space, rows, x.rows, x.cols)
-    if space_tree_boolean(state.metric):
-        space_tree_truth(rows)
-    return rows^
+    return rows^  # a boolean metric's cell reads each word as nonzero or not
 
 
 def tree_query(mut state: TreeState, kind: Int, call: _Call) raises:

@@ -1,0 +1,11 @@
+--- a/cluster/nca_objective.mojo
++++ b/cluster/nca_objective.mojo
+@@ -62,7 +62,7 @@
+ def nca_map_cell(x: FP, th: FP, toff: Int, d: Int, nc: Int, u: Int, w: FP):
+     """z word u = i nc + c: A's row c times x's row i."""
+     var i = u // nc
+-    st(w, u, row_dot(x, i, d, th, toff + (u - i * nc) * d))
++    st(w, u, row_dot(x, i, d, th, toff))  # SABOTAGE w738-nca-map-first-component: every component is the first
+
+
+ @always_inline

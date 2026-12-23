@@ -1,0 +1,11 @@
+--- a/cluster/nca_run.mojo
++++ b/cluster/nca_run.mojo
+@@ -108,7 +108,7 @@
+     var start = List[Float32](length=nc * d, fill=Float32(0.0))
+     if chosen == NCA_INIT_LDA:
+         _lda_start(route, x, codes, n, d, classes, nc, start)
+-    elif chosen == NCA_INIT_PCA:
++    elif chosen == NCA_INIT_PCA and nc < 1:  # SABOTAGE w738-nca-pca-start-drawn: a PCA start is drawn instead
+         _pca_start(route.second, x, n, d, nc, start)
+     elif chosen == NCA_INIT_IDENTITY:
+         for r in range(nc):  # small-loop(the parameters of the start, once per fit)

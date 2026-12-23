@@ -24,7 +24,8 @@ A NODE IS LEFT OUT ONLY WHEN NO ROW IN IT COULD CHANGE THE ANSWER, counted in th
 and not in exact ones. The node's bound is made in float64 and then widened by the rounding the float32 distance can
 have made (`_knn_floor`, `_radius_floor`, `_radius_ceiling`: the constants are derived beside them), and a bound equal
 to the worst kept distance does not leave the node out (a tie may hold a lower index). A metric whose triangle
-inequality fails (Bray-Curtis, Dice, minkowski below p = 1) has no bound: every leaf is read, and the answer is still exact.
+inequality fails (Bray-Curtis, Dice, minkowski below p = 1) has no bound: every leaf is read, and the answer is still
+exact.
 
 THE SPLIT is scikit-learn's (sklearn/neighbors/_binary_tree.pxi.tp `_recursive_build`, 1.9.1): node i has the children
 2 i + 1 and 2 i + 2, a node is split at the middle of its widest feature, and the number of levels is
@@ -166,8 +167,8 @@ def space_tree_form(metric: Int) -> Int:
 
 
 def space_tree_boolean(metric: Int) -> Bool:
-    """The metrics of truth values: a row is read as its nonzero pattern (scikit-learn's DistanceMetric), so the tree
-    and the queries hold 0 and 1."""
+    """The metrics of truth values: their cells read a row as its nonzero pattern (scikit-learn's DistanceMetric), so
+    the tree holds 0 and 1: its splits and its balls' centres are then the pattern's, and its balls small."""
     var m = metric - TREE_METRIC_PD
     return (m == PD_JACCARD or m == PD_DICE or m == PD_ROGERSTANIMOTO or m == PD_RUSSELLRAO or m == PD_SOKALSNEATH)
 
