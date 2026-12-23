@@ -1,0 +1,12 @@
+diff --git a/optimize/milp_body.mojo b/optimize/milp_body.mojo
+--- a/optimize/milp_body.mojo
++++ b/optimize/milp_body.mojo
+@@ -135,7 +135,7 @@
+             # the node's value and B3's variable, one pass
+             var obj = D64_ZERO
+             var bj = -1
+-            var bdist = itol
++            var bdist = D64_ONE  # SABOTAGE (w747-milp-no-branching): no fraction is far enough to branch on
+             var bfloor = D64_ZERO
+             var bfrac = D64_ZERO
+             for j in range(n):  # native data loop (over the variables, ascending)

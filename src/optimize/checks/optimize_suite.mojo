@@ -33,6 +33,7 @@ from optimize.words import (
 )
 from optimize.words import (  # lane w747
     OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, LI_ITER, LI_SOLVER, LP_SOLVER_DUAL_SIMPLEX, LP_SOLVER_IPM,
+    OPT_OP_MILP, LI_RESTARTS, LP_SOLVER_MILP,
 )
 from optimize.host.native import optimize_native_operation as host_operation
 from optimize.native import optimize_native_operation as device_operation
@@ -388,6 +389,52 @@ def check_ipm_status_words() raises:
     require(s1 == LP_INFEASIBLE, "ipm infeasible: status " + String(s1))
     var s2 = _lp_status(OPT_OP_IPM, floats, True)
     require(s2 == LP_UNBOUNDED, "ipm unbounded: status " + String(s2))
+
+
+def check_milp_two_variables() raises:
+    """Operation 9, branch and bound over the dual simplex body: min -5 x1 - 4 x2 with 6 x1 + 4 x2 <= 24,
+    x1 + 2 x2 <= 6, x >= 0, both integers. By hand: the relaxation (3, 3/2), -21; x2 <= 1: (10/3, 1); x1 <= 3:
+    (3, 1), -19, the first incumbent; x1 >= 4: (4, 0), -20, the answer; x2 >= 2: (2, 2), -18, not explored: five
+    nodes, x = (4, 0), fun -20. On the GPU build the device's words must be the host's."""
+    var c: List[Float64] = [-5.0, -4.0]
+    var aub: List[Float64] = [6.0, 4.0, 1.0, 2.0]
+    var bub: List[Float64] = [24.0, 6.0]
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [0.0, 0.0]
+    var ub: List[Float64] = [_inf64(), _inf64()]
+    var ig: List[Float64] = [1.0, 1.0]
+    # the simplex operation's words, then the node limit and the path's depth
+    var ints: List[Int] = [2, 2, 0, 1, 5000, 0, 0, 0, 0, 0, 0, 0, 1000, 192]
+    var floats: List[Float64] = [1e-9, 1e-9, 1e-4, 1e-6]
+    var y_out = LpOut(1, 2, 2)
+    var a: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(stub.unsafe_ptr()),
+                        Int(stub.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(y_out.x.unsafe_ptr()),
+                        Int(y_out.dual.unsafe_ptr()), Int(y_out.info.unsafe_ptr()), Int(ig.unsafe_ptr())]
+    comptime if CPU_COLUMN_BUILD:
+        _ = host_operation(OPT_OP_MILP, a, ints, floats)
+    else:
+        _ = device_operation(OPT_OP_MILP, a, ints, floats)
+        var host = LpOut(1, 2, 2)
+        var b: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(stub.unsafe_ptr()),
+                            Int(stub.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(host.x.unsafe_ptr()),
+                            Int(host.dual.unsafe_ptr()), Int(host.info.unsafe_ptr()), Int(ig.unsafe_ptr())]
+        _ = host_operation(OPT_OP_MILP, b, ints, floats)
+        assert_same_words[DType.float64](y_out.x, host.x, "integer program x: device vs host column")
+        assert_same_words[DType.float64](y_out.dual, host.dual, "integer program dual: device vs host column")
+        assert_same_words[DType.float64](y_out.info, host.info, "integer program info: device vs host column")
+    _ = c.copy()
+    _ = aub.copy()
+    _ = bub.copy()
+    _ = stub.copy()
+    _ = lb.copy()
+    _ = ub.copy()
+    _ = ig.copy()
+    require(Int(y_out.info[LI_STATUS]) == LP_SUCCESS, "integer program: status " + String(y_out.info[LI_STATUS]))
+    require(abs(y_out.x[0] - 4.0) <= 1e-9 and abs(y_out.x[1]) <= 1e-9, "integer program: x " + String(y_out.x[0])
+            + ", " + String(y_out.x[1]))
+    require(abs(y_out.info[LI_FUN] + 20.0) <= 1e-9, "integer program: fun " + String(y_out.info[LI_FUN]))
+    require(Int(y_out.info[LI_RESTARTS]) == 5, "integer program: nodes " + String(y_out.info[LI_RESTARTS]))
+    require(Int(y_out.info[LI_SOLVER]) == LP_SOLVER_MILP, "integer program: solver " + String(y_out.info[LI_SOLVER]))
 
 
 def check_bland_leaving_tie() raises:

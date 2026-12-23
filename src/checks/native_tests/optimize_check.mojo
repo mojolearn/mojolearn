@@ -15,7 +15,7 @@ from optimize.checks.optimize_suite import (
 )
 from optimize.checks.optimize_suite import (  # lane w747: linprog's dual simplex and interior-point methods
     check_dual_simplex_doc, check_dual_simplex_beale, check_dual_simplex_status_words, check_ipm_doc,
-    check_ipm_status_words,
+    check_ipm_status_words, check_milp_two_variables,
 )
 
 # One test per check (lane oracle-2, 2026-12-05): the single test_optimize (all fourteen in one) passed alone and
@@ -76,6 +76,10 @@ def test_ipm_doc() raises:
 
 def test_ipm_status_words() raises:
     check_ipm_status_words()
+
+
+def test_milp_two_variables() raises:
+    check_milp_two_variables()
 
 
 def test_pdlp_doc() raises:
