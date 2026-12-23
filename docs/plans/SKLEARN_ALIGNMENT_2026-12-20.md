@@ -134,14 +134,14 @@ B.0 / C.1 as a placement difference.
 | `OAS` | have: estimator `OAS` (exported: top level) `core/schema/covariance.json:184`; |
 | `EllipticEnvelope` | have: estimator `EllipticEnvelope` (exported: top level, `covariance`) `core/schema/xdecomp.json:935`; |
 | `EmpiricalCovariance` | have: estimator `EmpiricalCovariance` (exported: top level) `core/schema/covariance.json:8`; |
-| `GraphicalLasso` | **missing** |
-| `GraphicalLassoCV` | **missing** |
+| `GraphicalLasso` | written (lane w734, not yet run): `core/schema/covariance.json`; |
+| `GraphicalLassoCV` | written (lane w734, not yet run): `core/schema/covariance.json`; |
 | `LedoitWolf` | have: estimator `LedoitWolf` (exported: top level) `core/schema/covariance.json:125`; |
 | `MinCovDet` | have: estimator `MinCovDet` (exported: top level, `covariance`) `core/schema/xdecomp.json:885`; |
 | `ShrunkCovariance` | have: estimator `ShrunkCovariance` (exported: top level) `core/schema/covariance.json:65`; |
 | `empirical_covariance` | have: function `mojolearn.covariance.empirical_covariance` `core/schema/functions/covariance.json:7`; |
 | `fast_mcd` | **missing** |
-| `graphical_lasso` | **missing** |
+| `graphical_lasso` | written (lane w734, not yet run): function `mojolearn.covariance.graphical_lasso` `core/schema/functions/covariance.json`; |
 | `ledoit_wolf` | have: function `mojolearn.covariance.ledoit_wolf` `core/schema/functions/covariance.json:63`; |
 | `ledoit_wolf_shrinkage` | have: function `mojolearn.covariance.ledoit_wolf_shrinkage` `core/schema/functions/covariance.json:94`; |
 | `log_likelihood` | have: function `mojolearn.covariance.log_likelihood` `core/schema/functions/covariance.json:151`; |

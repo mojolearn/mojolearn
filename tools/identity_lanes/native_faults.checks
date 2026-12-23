@@ -89,7 +89,7 @@ checks/native_tests/finance_covariance.mojo	covariance/sabotage/oas_den.patch
 # faults-covariance-shrunk-keep: covariance/body.mojo:100 shrunk_value drops the (1 - lambda) factor; ShrunkCovariance, shrunk_covariance (+ LedoitWolf, OAS, ledoit_wolf, oas covariance_) (both columns)
 # C smoke: member case new_finance_nf_case_shrunkcovariance; function_conformance_new_finance.json covariance.shrunk_covariance
 checks/native_tests/finance_covariance.mojo	covariance/sabotage/shrunk_keep.patch
-# faults-covariance-loglik-term: covariance/units.mojo:174 cov_loglik_unit adds sum(emp_cov * precision); log_likelihood (+ every estimator's score) (both columns, shared unit)
+# faults-covariance-loglik-term: covariance/body.mojo gauss_loglik adds sum(emp_cov * precision); log_likelihood (+ every estimator's score) (both columns, shared unit)
 # C smoke: function_conformance_new_finance.json covariance.log_likelihood (-3.1447298858494)
 checks/native_tests/finance_covariance.mojo	covariance/sabotage/loglik_term.patch
 # faults-covariance-empirical-divisor: x_prep/gram_blocked.mojo:174 qcb_fold_unit divides by n + 1; EmpiricalCovariance, empirical_covariance (+ every covariance estimator's covariance_) (both columns, identical builds)

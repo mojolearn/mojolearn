@@ -14,6 +14,7 @@ Every estimator follows the scikit-learn conventions: construct it with hyperpar
 | Predict with an uncertainty estimate | `GaussianProcessRegressor` | `GaussianProcessClassifier`, `BayesianRidge` | [Gaussian processes](gaussian_process.md) |
 | Group similar rows | `KMeans` | `MiniBatchKMeans`, `GaussianMixture`, `DBSCAN`, `HDBSCAN` | [Clustering](clustering.md) |
 | Reduce the number of features | `PCA` | `TruncatedSVD`, `IncrementalPCA`, `NMF`, `FastICA` | [Decomposition and embeddings](decomposition.md) |
+| Estimate a covariance matrix | `LedoitWolf` | `EmpiricalCovariance`, `OAS`, `MinCovDet`, `GraphicalLasso` (a sparse inverse) | [API reference](../api/index.rst) |
 | Draw a 2-D map of the data | `UMAP` | `TSNE`, `Isomap`, `SpectralEmbedding` | [Decomposition and embeddings](decomposition.md) |
 | Find the nearest rows exactly | `NearestNeighbors` | `KNeighborsClassifier`, `KNeighborsRegressor` | [Neighbors and vector search](neighbors.md) |
 | Search millions of vectors quickly | `IVFIndex`, `CagraIndex` | `IVFPQIndex`, `IVFSQIndex` | [Neighbors and vector search](neighbors.md) |
