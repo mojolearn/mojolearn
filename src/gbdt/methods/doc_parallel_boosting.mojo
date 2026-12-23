@@ -307,6 +307,7 @@ from gbdt.gpu_util.kernel.bootstrap import (
     BOOTSTRAP_KERNEL_BERNOULLI,
     BOOTSTRAP_KERNEL_POISSON,
     launch_bootstrap,
+    launch_bootstrap_skip,
     tree_op_bootstrap,
     tree_op_seed_snapshot,
 )
@@ -800,6 +801,41 @@ struct FitResult(Movable):
     #: the boosting loop's executed rounds and its time (the estimator's
     #: `fit_loop_`, core/fit_loop_clock.mojo; lane ab-loop-mode)
     var fit_loop: FitLoop
+
+
+@fieldwise_init
+struct WarmStart(Movable):
+    """The model a warm fit continues (lane w707, scikit-learn's
+    `warm_start=True` of the boosting classes): its trees on the fit's own
+    grid (`gbdt/train.mojo` takes the kept model's borders as the grid), the
+    stages they are, the trees a stage holds, and the kept stages' held-out
+    losses the stopping rule has already read (empty: it starts afresh)."""
+
+    var kept: TAdditiveModel
+    var stages: Int
+    var test_losses: List[Float64]
+
+
+def warm_test_cursor(
+    ctx: DeviceContext, warm: WarmStart, fold_counts: List[Int],
+    one_hot: List[Bool], mut test: TestArm,
+) raises:
+    """The held-out cursor of a warm fit: the kept model's raw prediction of
+    the held-out rows. Once per warm fit with a held-out set."""
+    predict(
+        warm.kept, ctx, test.n_rows, fold_counts, test.cindex, test.cursor,
+        one_hot,
+    )
+
+
+def warm_detector(mut detector: OverfittingDetector, warm: WarmStart):
+    """The kept stages' held-out losses into the stopping rule, in stage
+    order (scikit-learn's HistGradientBoosting keeps its scores under
+    warm_start), then the stop it may have reached cleared: the rule decides
+    again after the next stage. Once per warm fit, one step a kept stage."""
+    for i in range(len(warm.test_losses)):  # driver-loop: over the kept stages' losses
+        detector.add_error(warm.test_losses[i])
+    detector.stop = False
 
 
 @fieldwise_init
@@ -4048,6 +4084,12 @@ def fit_with_test(
     # comes back in `FitResult.tree_ctr` holding what the trees chose.
     var tree_ctr: List[TreeCtrFit] = List[TreeCtrFit](),
     var ranking_layout: Optional[GroupLayout] = None,
+    # WARM START (lane w707): the kept model whose stages this fit continues
+    # (`WarmStart`), on this fit's grid, one permutation. The cursors start at
+    # its raw predictions and every random stream where its stages left it,
+    # so the trees grown here are the ones a single fit to the whole stage
+    # count grows after them. Nothing of it is read inside the loop.
+    var warm: Optional[WarmStart] = None,
 ) raises -> FitResult:
     """Their `Fit` (`doc_parallel_boosting.h:302`), one permutation.
 
@@ -4333,6 +4375,18 @@ def fit_with_test(
     )
     # every plane, not only the first
     enqueue_fill(ctx, cursor, start_value)
+    if warm:
+        # lane w707: the kept model's bias and trees, on the device
+        if len(perm_cindexes) > 1 or len(tree_ctr) > 0 or random_strength != Float32(0.0):
+            raise Error(
+                "a warm start continues a fit of numeric columns at one"
+                " permutation without random_strength"
+            )
+        model.bias = warm.value().kept.bias
+        predict(
+            warm.value().kept, ctx, n_rows, fold_counts, cindex, cursor,
+            one_hot,
+        )
 
     # ---- the permutations -------------------------------------------
     #
@@ -4591,6 +4645,10 @@ def fit_with_test(
     var boot_seeds: DeviceBuffer[DType.uint64]
     if bootstrap_on:
         boot_seeds = create_bootstrap_seeds(ctx, random_seed)
+        if warm:
+            if boot_kind != BOOTSTRAP_KERNEL_BERNOULLI:
+                raise Error("a warm start continues the Bernoulli bootstrap only")
+            launch_bootstrap_skip(ctx, boot_seeds, n_rows, warm.value().stages)
     else:
         boot_seeds = ctx.enqueue_create_buffer[DType.uint64](1)
     var boot_mag_part = ctx.enqueue_create_buffer[DType.float32](
@@ -4662,9 +4720,15 @@ def fit_with_test(
             ctx, t_arm.cursor,
             start_value if boost_from_average else Float32(0.0),
         )
+        if warm:
+            warm_test_cursor(ctx, warm.value(), fold_counts, one_hot, test.value())
     var detector = make_overfitting_detector(
         od_type, False, od_pvalue, od_wait, has_test
     )
+    if warm:
+        warm_detector(detector, warm.value())
+        for _ in range(warm.value().stages):  # driver-loop: over the kept trees' searcher seeds (one serial RNG draw each)
+            _ = noise_rand.next_uniform_l()
     if od_type != OD_NONE and not has_test:
         raise Error(
             "od_type is set but there is no held-out set. Stopping on the"
@@ -4756,6 +4820,9 @@ def fit_with_test(
     if feature_fraction < 1:
         feature_random = TRandom(random_seed ^ UInt64(0x4645415455524553))
         feature_projection = FeatureProjectionWorkspace(ctx,n_rows,layout_for_test)
+        if warm:
+            for _ in range(warm.value().stages):  # driver-loop: over the kept trees' feature samples (one serial RNG chain)
+                _ = sample_tree_folds(fold_counts, feature_fraction, feature_random.value())
     # DEVIATION 2552: host stamps over the boosting loop, the sites the
     # DEVIATION 2510 tables left unstamped (MOJOLEARN_STAGE_TIMES=1 only,
     # `stop_host`, NO drain added). Queued device work is charged to the
