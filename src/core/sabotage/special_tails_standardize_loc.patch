@@ -1,11 +1,11 @@
 --- a/core/special_tails_eval.mojo
 +++ b/core/special_tails_eval.mojo
-@@ -251,7 +251,7 @@
-                 v = _std_isf[DIST](x, s1, s2)
+@@ -335,7 +335,7 @@
+                 v = _std_isf[DIST](x, s1, s2, s3)
          return dadd(loc, dmul(scale, v))
      else:
 -        var z = ddiv(dsub(x, loc), scale)
 +        var z = ddiv(dsub(x, dadd(loc, D64_ONE)), scale)  # SABOTAGE special-tails-standardize-loc (audit w644a): x' = (x - loc - 1) / scale for every scipy.stats.<dist>.cdf / sf / pdf / logpdf, both columns
-         comptime if METHOD == ST_CDF:
-             return _std_cdf[DIST](z, s1, s2)
-         elif METHOD == ST_SF:
+         comptime if DIST >= ST_MORE:
+             if disnan(z):
+                 return D64_NAN  # (an infinite x beside an infinite loc or scale)

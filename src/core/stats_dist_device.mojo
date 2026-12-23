@@ -19,8 +19,8 @@ from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import land_words
 from core.special_tails_device import _bytes_up, _operand_bytes
-from core.special_tails_eval import TailsP, TP_N, TP_OUT_F32, ST_DIST_COUNT, ST_CONTINUOUS
-from core.stats_dist_eval import dist_element, DIST_PLAN_WORDS, DK_STRIDE, DK_COUNT, DK_KURT
+from core.special_tails_eval import TailsP, TP_N, TP_OUT_F32, ST_DIST_COUNT
+from core.stats_dist_eval import dist_element, dist_kind_served, DIST_PLAN_WORDS, DK_STRIDE, DK_COUNT
 from core.stats_dist_host import STATS_DIST_RUN_ADDRESSES, STATS_DIST_RUN_INTS
 
 comptime _TPB = 128
@@ -81,8 +81,7 @@ def _device_dispatch(operation: Int, aa: Int) raises:
     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
     comptime for d in range(ST_DIST_COUNT):
         comptime for k in range(DK_COUNT):
-            # (lane w731) a discrete distribution has the moments only (core/stats_dist_eval.mojo)
-            comptime if d < ST_CONTINUOUS or k <= DK_KURT:
+            comptime if dist_kind_served(d, k):
                 if operation == DK_STRIDE * d + k:
                     _device_run[DK_STRIDE * d + k](ctx, aa)
                     return

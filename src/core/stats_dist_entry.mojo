@@ -7,6 +7,8 @@ interval, stats, moment, entropy, expect and rvs (core/schema/functions/stats_<d
 gamma): the methods of SciPy's frozen object that are no density, tail or quantile (those: core/special_tails_entry.mojo,
 whose broadcasting and operand plan this entry uses). The formulas: core/stats_dist_eval.mojo. Lane w731: mean, var, std
 and stats of the discrete binom, bernoulli, poisson, geom, nbinom, hypergeom and randint (operand 4 is hypergeom's N).
+Lane w745: every method but expect of the 36 further continuous distributions, expon .. johnsonsb (operand 5 is ncf's nc);
+their formulas core/contin_moments.mojo.
 
 THE OPERATIONS: DM_STRIDE d + m (d special_tails_eval's distribution codes, m DM_*).
 THE REQUEST (borrowed until return):
@@ -40,11 +42,18 @@ from core.result_store import ResultArray
 from core.fn_entry_kit import fn_text
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_mint
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.special_tails_entry import _broadcast, _dist_name, _np_shape, _put_operand, _shape_count, _shape_in_scale
-from core.special_tails_eval import (
-    TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DEFAULT, TM_ABSENT, ST_DIST_BASE,
-    ST_DIST_COUNT, ST_CONTINUOUS,
+from core.special_tails_entry import (
+    _broadcast, _dist_name, _np_shape, _put_operand, _shape_count, _shape_in_scale, _third_shape,
 )
+from core.special_tails_eval import (
+    TailsP, _operand, dist_discrete, TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DEFAULT,
+    TM_ABSENT, ST_DIST_BASE, ST_DIST_COUNT, ST_MORE, ST_T,
+)
+from core.contin_d64 import (  # lane w745: the rows whose shape parameters have a domain of their own
+    CONT_GENEXTREME, CONT_GENPARETO, CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM,
+    CONT_TRIANG, CONT_TRUNCNORM, CONT_VONMISES,
+)
+from core.d64_words import dlt
 from core.stats_dist_eval import (
     DIST_OPERANDS, DIST_PLAN_WORDS, DP_C0, DP_C1, DP_FLAG, DP_SEED, DK_STRIDE, DK_MEAN, DK_VAR, DK_STD, DK_SKEW,
     DK_KURT, DK_MOMENT, DK_ENTROPY, DK_EXPECT, DK_QUANTILE, DK_RVS,
@@ -69,7 +78,7 @@ comptime DM_COUNT = 11
 comptime DM_CODE_LIMIT = DM_STRIDE * (ST_DIST_COUNT - 1) + DM_COUNT
 comptime STATS_DIST_OPERATION_COUNT = DM_CODE_LIMIT
 #: The operation list a tool reads (code, public name, the float word's parameter).
-comptime STATS_DIST_OPERATIONS = "0 norm.mean -;1 norm.var -;2 norm.std -;3 norm.median -;4 norm.support -;5 norm.interval -;6 norm.stats -;7 norm.moment -;8 norm.entropy -;9 norm.expect -;10 norm.rvs -;16 t.mean -;17 t.var -;18 t.std -;19 t.median -;20 t.support -;21 t.interval -;22 t.stats -;23 t.moment -;24 t.entropy -;25 t.expect -;26 t.rvs -;32 chi2.mean -;33 chi2.var -;34 chi2.std -;35 chi2.median -;36 chi2.support -;37 chi2.interval -;38 chi2.stats -;39 chi2.moment -;40 chi2.entropy -;41 chi2.expect -;42 chi2.rvs -;48 f.mean -;49 f.var -;50 f.std -;51 f.median -;52 f.support -;53 f.interval -;54 f.stats -;55 f.moment -;56 f.entropy -;57 f.expect -;58 f.rvs -;64 beta.mean -;65 beta.var -;66 beta.std -;67 beta.median -;68 beta.support -;69 beta.interval -;70 beta.stats -;71 beta.moment -;72 beta.entropy -;73 beta.expect -;74 beta.rvs -;80 gamma.mean -;81 gamma.var -;82 gamma.std -;83 gamma.median -;84 gamma.support -;85 gamma.interval -;86 gamma.stats -;87 gamma.moment -;88 gamma.entropy -;89 gamma.expect -;90 gamma.rvs -;96 binom.mean -;97 binom.var -;98 binom.std -;102 binom.stats -;112 bernoulli.mean -;113 bernoulli.var -;114 bernoulli.std -;118 bernoulli.stats -;128 poisson.mean -;129 poisson.var -;130 poisson.std -;134 poisson.stats -;144 geom.mean -;145 geom.var -;146 geom.std -;150 geom.stats -;160 nbinom.mean -;161 nbinom.var -;162 nbinom.std -;166 nbinom.stats -;176 hypergeom.mean -;177 hypergeom.var -;178 hypergeom.std -;182 hypergeom.stats -;192 randint.mean -;193 randint.var -;194 randint.std -;198 randint.stats -"
+comptime STATS_DIST_OPERATIONS = "0 norm.mean -;1 norm.var -;2 norm.std -;3 norm.median -;4 norm.support -;5 norm.interval -;6 norm.stats -;7 norm.moment -;8 norm.entropy -;9 norm.expect -;10 norm.rvs -;16 t.mean -;17 t.var -;18 t.std -;19 t.median -;20 t.support -;21 t.interval -;22 t.stats -;23 t.moment -;24 t.entropy -;25 t.expect -;26 t.rvs -;32 chi2.mean -;33 chi2.var -;34 chi2.std -;35 chi2.median -;36 chi2.support -;37 chi2.interval -;38 chi2.stats -;39 chi2.moment -;40 chi2.entropy -;41 chi2.expect -;42 chi2.rvs -;48 f.mean -;49 f.var -;50 f.std -;51 f.median -;52 f.support -;53 f.interval -;54 f.stats -;55 f.moment -;56 f.entropy -;57 f.expect -;58 f.rvs -;64 beta.mean -;65 beta.var -;66 beta.std -;67 beta.median -;68 beta.support -;69 beta.interval -;70 beta.stats -;71 beta.moment -;72 beta.entropy -;73 beta.expect -;74 beta.rvs -;80 gamma.mean -;81 gamma.var -;82 gamma.std -;83 gamma.median -;84 gamma.support -;85 gamma.interval -;86 gamma.stats -;87 gamma.moment -;88 gamma.entropy -;89 gamma.expect -;90 gamma.rvs -;96 binom.mean -;97 binom.var -;98 binom.std -;102 binom.stats -;112 bernoulli.mean -;113 bernoulli.var -;114 bernoulli.std -;118 bernoulli.stats -;128 poisson.mean -;129 poisson.var -;130 poisson.std -;134 poisson.stats -;144 geom.mean -;145 geom.var -;146 geom.std -;150 geom.stats -;160 nbinom.mean -;161 nbinom.var -;162 nbinom.std -;166 nbinom.stats -;176 hypergeom.mean -;177 hypergeom.var -;178 hypergeom.std -;182 hypergeom.stats -;192 randint.mean -;193 randint.var -;194 randint.std -;198 randint.stats -;208 expon.mean -;209 expon.var -;210 expon.std -;211 expon.median -;212 expon.support -;213 expon.interval -;214 expon.stats -;215 expon.moment -;216 expon.entropy -;218 expon.rvs -;224 lognorm.mean -;225 lognorm.var -;226 lognorm.std -;227 lognorm.median -;228 lognorm.support -;229 lognorm.interval -;230 lognorm.stats -;231 lognorm.moment -;232 lognorm.entropy -;234 lognorm.rvs -;240 uniform.mean -;241 uniform.var -;242 uniform.std -;243 uniform.median -;244 uniform.support -;245 uniform.interval -;246 uniform.stats -;247 uniform.moment -;248 uniform.entropy -;250 uniform.rvs -;256 weibull_min.mean -;257 weibull_min.var -;258 weibull_min.std -;259 weibull_min.median -;260 weibull_min.support -;261 weibull_min.interval -;262 weibull_min.stats -;263 weibull_min.moment -;264 weibull_min.entropy -;266 weibull_min.rvs -;272 weibull_max.mean -;273 weibull_max.var -;274 weibull_max.std -;275 weibull_max.median -;276 weibull_max.support -;277 weibull_max.interval -;278 weibull_max.stats -;279 weibull_max.moment -;280 weibull_max.entropy -;282 weibull_max.rvs -;288 cauchy.mean -;289 cauchy.var -;290 cauchy.std -;291 cauchy.median -;292 cauchy.support -;293 cauchy.interval -;294 cauchy.stats -;295 cauchy.moment -;296 cauchy.entropy -;298 cauchy.rvs -;304 logistic.mean -;305 logistic.var -;306 logistic.std -;307 logistic.median -;308 logistic.support -;309 logistic.interval -;310 logistic.stats -;311 logistic.moment -;312 logistic.entropy -;314 logistic.rvs -;320 laplace.mean -;321 laplace.var -;322 laplace.std -;323 laplace.median -;324 laplace.support -;325 laplace.interval -;326 laplace.stats -;327 laplace.moment -;328 laplace.entropy -;330 laplace.rvs -;336 gumbel_r.mean -;337 gumbel_r.var -;338 gumbel_r.std -;339 gumbel_r.median -;340 gumbel_r.support -;341 gumbel_r.interval -;342 gumbel_r.stats -;343 gumbel_r.moment -;344 gumbel_r.entropy -;346 gumbel_r.rvs -;352 gumbel_l.mean -;353 gumbel_l.var -;354 gumbel_l.std -;355 gumbel_l.median -;356 gumbel_l.support -;357 gumbel_l.interval -;358 gumbel_l.stats -;359 gumbel_l.moment -;360 gumbel_l.entropy -;362 gumbel_l.rvs -;368 genextreme.mean -;369 genextreme.var -;370 genextreme.std -;371 genextreme.median -;372 genextreme.support -;373 genextreme.interval -;374 genextreme.stats -;375 genextreme.moment -;376 genextreme.entropy -;378 genextreme.rvs -;384 pareto.mean -;385 pareto.var -;386 pareto.std -;387 pareto.median -;388 pareto.support -;389 pareto.interval -;390 pareto.stats -;391 pareto.moment -;392 pareto.entropy -;394 pareto.rvs -;400 genpareto.mean -;401 genpareto.var -;402 genpareto.std -;403 genpareto.median -;404 genpareto.support -;405 genpareto.interval -;406 genpareto.stats -;407 genpareto.moment -;408 genpareto.entropy -;410 genpareto.rvs -;416 rayleigh.mean -;417 rayleigh.var -;418 rayleigh.std -;419 rayleigh.median -;420 rayleigh.support -;421 rayleigh.interval -;422 rayleigh.stats -;423 rayleigh.moment -;424 rayleigh.entropy -;426 rayleigh.rvs -;432 invgamma.mean -;433 invgamma.var -;434 invgamma.std -;435 invgamma.median -;436 invgamma.support -;437 invgamma.interval -;438 invgamma.stats -;439 invgamma.moment -;440 invgamma.entropy -;442 invgamma.rvs -;448 invgauss.mean -;449 invgauss.var -;450 invgauss.std -;451 invgauss.median -;452 invgauss.support -;453 invgauss.interval -;454 invgauss.stats -;455 invgauss.moment -;456 invgauss.entropy -;458 invgauss.rvs -;464 halfnorm.mean -;465 halfnorm.var -;466 halfnorm.std -;467 halfnorm.median -;468 halfnorm.support -;469 halfnorm.interval -;470 halfnorm.stats -;471 halfnorm.moment -;472 halfnorm.entropy -;474 halfnorm.rvs -;480 halfcauchy.mean -;481 halfcauchy.var -;482 halfcauchy.std -;483 halfcauchy.median -;484 halfcauchy.support -;485 halfcauchy.interval -;486 halfcauchy.stats -;487 halfcauchy.moment -;488 halfcauchy.entropy -;490 halfcauchy.rvs -;496 truncnorm.mean -;497 truncnorm.var -;498 truncnorm.std -;499 truncnorm.median -;500 truncnorm.support -;501 truncnorm.interval -;502 truncnorm.stats -;503 truncnorm.moment -;504 truncnorm.entropy -;506 truncnorm.rvs -;512 triang.mean -;513 triang.var -;514 triang.std -;515 triang.median -;516 triang.support -;517 triang.interval -;518 triang.stats -;519 triang.moment -;520 triang.entropy -;522 triang.rvs -;528 powerlaw.mean -;529 powerlaw.var -;530 powerlaw.std -;531 powerlaw.median -;532 powerlaw.support -;533 powerlaw.interval -;534 powerlaw.stats -;535 powerlaw.moment -;536 powerlaw.entropy -;538 powerlaw.rvs -;544 loggamma.mean -;545 loggamma.var -;546 loggamma.std -;547 loggamma.median -;548 loggamma.support -;549 loggamma.interval -;550 loggamma.stats -;551 loggamma.moment -;552 loggamma.entropy -;554 loggamma.rvs -;560 fisk.mean -;561 fisk.var -;562 fisk.std -;563 fisk.median -;564 fisk.support -;565 fisk.interval -;566 fisk.stats -;567 fisk.moment -;568 fisk.entropy -;570 fisk.rvs -;576 maxwell.mean -;577 maxwell.var -;578 maxwell.std -;579 maxwell.median -;580 maxwell.support -;581 maxwell.interval -;582 maxwell.stats -;583 maxwell.moment -;584 maxwell.entropy -;586 maxwell.rvs -;592 chi.mean -;593 chi.var -;594 chi.std -;595 chi.median -;596 chi.support -;597 chi.interval -;598 chi.stats -;599 chi.moment -;600 chi.entropy -;602 chi.rvs -;608 exponweib.mean -;609 exponweib.var -;610 exponweib.std -;611 exponweib.median -;612 exponweib.support -;613 exponweib.interval -;614 exponweib.stats -;615 exponweib.moment -;616 exponweib.entropy -;618 exponweib.rvs -;624 exponpow.mean -;625 exponpow.var -;626 exponpow.std -;627 exponpow.median -;628 exponpow.support -;629 exponpow.interval -;630 exponpow.stats -;631 exponpow.moment -;632 exponpow.entropy -;634 exponpow.rvs -;640 gompertz.mean -;641 gompertz.var -;642 gompertz.std -;643 gompertz.median -;644 gompertz.support -;645 gompertz.interval -;646 gompertz.stats -;647 gompertz.moment -;648 gompertz.entropy -;650 gompertz.rvs -;656 loglaplace.mean -;657 loglaplace.var -;658 loglaplace.std -;659 loglaplace.median -;660 loglaplace.support -;661 loglaplace.interval -;662 loglaplace.stats -;663 loglaplace.moment -;664 loglaplace.entropy -;666 loglaplace.rvs -;672 vonmises.mean -;673 vonmises.var -;674 vonmises.std -;675 vonmises.median -;676 vonmises.support -;677 vonmises.interval -;678 vonmises.stats -;679 vonmises.moment -;680 vonmises.entropy -;682 vonmises.rvs -;688 nct.mean -;689 nct.var -;690 nct.std -;691 nct.median -;692 nct.support -;693 nct.interval -;694 nct.stats -;695 nct.moment -;696 nct.entropy -;698 nct.rvs -;704 ncx2.mean -;705 ncx2.var -;706 ncx2.std -;707 ncx2.median -;708 ncx2.support -;709 ncx2.interval -;710 ncx2.stats -;711 ncx2.moment -;712 ncx2.entropy -;714 ncx2.rvs -;720 ncf.mean -;721 ncf.var -;722 ncf.std -;723 ncf.median -;724 ncf.support -;725 ncf.interval -;726 ncf.stats -;727 ncf.moment -;728 ncf.entropy -;730 ncf.rvs -;736 skewnorm.mean -;737 skewnorm.var -;738 skewnorm.std -;739 skewnorm.median -;740 skewnorm.support -;741 skewnorm.interval -;742 skewnorm.stats -;743 skewnorm.moment -;744 skewnorm.entropy -;746 skewnorm.rvs -;752 johnsonsu.mean -;753 johnsonsu.var -;754 johnsonsu.std -;755 johnsonsu.median -;756 johnsonsu.support -;757 johnsonsu.interval -;758 johnsonsu.stats -;759 johnsonsu.moment -;760 johnsonsu.entropy -;762 johnsonsu.rvs -;768 johnsonsb.mean -;769 johnsonsb.var -;770 johnsonsb.std -;771 johnsonsb.median -;772 johnsonsb.support -;773 johnsonsb.interval -;774 johnsonsb.stats -;775 johnsonsb.moment -;776 johnsonsb.entropy -;778 johnsonsb.rvs -"
 comptime STATS_DIST_ADDRESSES = 8
 comptime STATS_DIST_INTS = 64
 comptime STATS_DIST_FLOATS = 0
@@ -99,6 +108,31 @@ comptime _CHECK_CONFIDENCE = 0  # outside [0, 1] (NaN passes, as SciPy's compari
 comptime _CHECK_SHAPE = 1       # not positive, not finite or NaN
 comptime _CHECK_DF = 2          # not positive or NaN (Student's t takes an infinite df)
 comptime _CHECK_SCALE = 3       # negative or NaN
+comptime _CHECK_FINITE = 4      # not finite or NaN (a shape of any sign)
+comptime _CHECK_COUNTED = 5     # negative, not finite or NaN (a noncentrality, vonmises' kappa)
+comptime _CHECK_UNIT = 6        # outside [0, 1] or NaN (triang's c)
+comptime _CHECK_NUMBER = 7      # NaN (truncnorm's a and b, whose order `_count_unordered` reads)
+comptime _CHECK_RULES = 8
+
+
+def _shape_rule(d: Int, k: Int) -> Int:
+    """The rule of distribution d's shape operand k (once per operand of an rvs call)."""
+    if d < ST_MORE:
+        return _CHECK_DF if d == ST_T else _CHECK_SHAPE
+    var r = d - ST_MORE
+    if r == CONT_GENEXTREME or r == CONT_GENPARETO or r == CONT_SKEWNORM:
+        return _CHECK_FINITE
+    if r == CONT_TRIANG:
+        return _CHECK_UNIT
+    if r == CONT_TRUNCNORM:
+        return _CHECK_NUMBER
+    if r == CONT_VONMISES or (r == CONT_NCX2 and k == 2) or (r == CONT_NCF and k == 5):
+        return _CHECK_COUNTED
+    if r == CONT_NCT:
+        return _CHECK_DF if k == 1 else _CHECK_FINITE
+    if (r == CONT_JOHNSONSU or r == CONT_JOHNSONSB) and k == 1:
+        return _CHECK_FINITE
+    return _CHECK_SHAPE
 
 
 def _method_name(m: Int) -> String:
@@ -132,26 +166,42 @@ def _number(address: Int, dtype: Int, i: Int) -> Float64:
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i]
 
 
-def _count_bad(address: Int, dtype: Int, count: Int, rule: Int) -> Int:
-    """How many of the lent array's elements break `rule` (fixed chunks across the host's cores)."""
+def _count_bad[RULE: Int](address: Int, dtype: Int, count: Int) -> Int:
+    """How many of the lent array's elements break RULE (fixed chunks across the host's cores)."""
     if count <= 0:
         return 0
     var chunks = (count + _CHECK_CHUNK - 1) // _CHECK_CHUNK
     var bad = List[Int](length=chunks, fill=0)
     var counts = bad.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
-    def one(c: Int) {imm address, imm dtype, imm count, imm rule, imm counts}:
+    def one(c: Int) {imm address, imm dtype, imm count, imm counts}:
         var found = 0
         for i in range(c * _CHECK_CHUNK, min((c + 1) * _CHECK_CHUNK, count)):  # one chunk's elements
             var v = _number(address, dtype, i)
-            if rule == _CHECK_CONFIDENCE:
+            comptime if RULE == _CHECK_CONFIDENCE:
                 if v < 0.0 or v > 1.0:
                     found += 1
-            elif rule == _CHECK_SCALE:
+            elif RULE == _CHECK_SCALE:
                 if not (v >= 0.0):
                     found += 1
-            elif not (v > 0.0) or (rule == _CHECK_SHAPE and v - v != 0.0):
-                found += 1
+            elif RULE == _CHECK_DF:
+                if not (v > 0.0):
+                    found += 1
+            elif RULE == _CHECK_FINITE:
+                if v - v != 0.0:
+                    found += 1
+            elif RULE == _CHECK_COUNTED:
+                if not (v >= 0.0) or v - v != 0.0:
+                    found += 1
+            elif RULE == _CHECK_UNIT:
+                if not (v >= 0.0 and v <= 1.0):
+                    found += 1
+            elif RULE == _CHECK_NUMBER:
+                if v != v:
+                    found += 1
+            else:
+                if not (v > 0.0) or v - v != 0.0:
+                    found += 1
         counts[c] = found
 
     host_parallelize(one, chunks, count)
@@ -161,12 +211,47 @@ def _count_bad(address: Int, dtype: Int, count: Int, rule: Int) -> Int:
     return total
 
 
+def _count_broken(address: Int, dtype: Int, count: Int, rule: Int) -> Int:
+    """`_count_bad` of a rule known at the call (one compare per rule, once per operand)."""
+    comptime for r in range(_CHECK_RULES):
+        if rule == r:
+            return _count_bad[r](address, dtype, count)
+    return 0
+
+
+def _count_unordered(plan: List[UInt64], a: F5IntPtr, count: Int) -> Int:
+    """How many of the draws have truncnorm's a not below b, the two broadcast by the plan (fixed chunks across the host's
+    cores)."""
+    if count <= 0:
+        return 0
+    var chunks = (count + _CHECK_CHUNK - 1) // _CHECK_CHUNK
+    var bad = List[Int](length=chunks, fill=0)
+    var counts = bad.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var words = TailsP(unsafe_from_address=Int(plan.unsafe_ptr()))
+    var lows = TailsP(unsafe_from_address=a[1])
+    var highs = TailsP(unsafe_from_address=a[2])
+
+    def one(c: Int) {imm words, imm lows, imm highs, imm count, imm counts}:
+        var found = 0
+        for i in range(c * _CHECK_CHUNK, min((c + 1) * _CHECK_CHUNK, count)):  # one chunk's draws
+            if not dlt(_operand(words, 1, i, lows), _operand(words, 2, i, highs)):
+                found += 1
+        counts[c] = found
+
+    host_parallelize(one, chunks, count)
+    var total = 0
+    for c in range(chunks):  # small-loop(the chunks' counts)
+        total += bad[c]
+    _ = len(plan)  # read by the tasks through its address: named again past them
+    return total
+
+
 def _operand_used(op: Int, k: Int) -> Bool:
     var m = op % DM_STRIDE
     if k == 0:
         return m == DM_INTERVAL or m == DM_MOMENT or m == DM_EXPECT
     if k == 5:
-        return m == DM_EXPECT
+        return m == DM_EXPECT or _third_shape(ST_DIST_BASE + 8 * (op // DM_STRIDE))
     if k >= 3:
         return True
     return k <= _shape_count(ST_DIST_BASE + 8 * (op // DM_STRIDE))
@@ -207,15 +292,20 @@ def _rvs_shape(a: F5IntPtr, q: F5IntPtr, where: String, params: List[Int]) raise
 def _refuse_rvs_domain(op: Int, where: String, a: F5IntPtr, q: F5IntPtr, counts: List[Int]) raises:
     """SciPy's one refusal of rvs' arguments: a shape outside its domain or a scale below 0."""
     var bad = 0
-    for k in range(1, 5):  # small-loop(the shape and scale operands)
+    for k in range(1, DIST_OPERANDS):  # small-loop(the shape and scale operands)
         if k == 3 or a[k] == 0 or not _operand_used(op, k):
             continue
-        var rule = _CHECK_SCALE if k == 4 else (_CHECK_DF if op // DM_STRIDE == 1 else _CHECK_SHAPE)
-        bad += _count_bad(a[k], q[_I_DTYPE + k], counts[k], rule)
+        var rule = _CHECK_SCALE if k == 4 else _shape_rule(op // DM_STRIDE, k)
+        bad += _count_broken(a[k], q[_I_DTYPE + k], counts[k], rule)
     if bad > 0:
-        raise Error("ValueError: " + where + ": Domain error in arguments. The `scale` parameter must be positive for "
-                    + "all distributions, and many distributions have restrictions on shape parameters. Please see the "
-                    + "`scipy.stats." + _dist_name(op // DM_STRIDE) + "` documentation for details.")
+        raise Error(_domain_text(op, where))
+
+
+def _domain_text(op: Int, where: String) -> String:
+    """SciPy's words for a parameter outside its domain."""
+    return ("ValueError: " + where + ": Domain error in arguments. The `scale` parameter must be positive for "
+            + "all distributions, and many distributions have restrictions on shape parameters. Please see the "
+            + "`scipy.stats." + _dist_name(op // DM_STRIDE) + "` documentation for details.")
 
 
 def _order_check(where: String, address: Int, dtype: Int, rank: Int) raises:
@@ -243,7 +333,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         var base = TP_OPS + k * TP_OP_WORDS
         if a[k] == 0 or not _operand_used(op, k):
             if _operand_used(op, k) and (k == 1 or k == 2 or (k == 0 and m != DM_EXPECT)
-                                         or (k == 4 and _shape_in_scale(ST_DIST_BASE + 8 * d))):
+                                         or (k == 4 and _shape_in_scale(ST_DIST_BASE + 8 * d))
+                                         or (k == 5 and m != DM_EXPECT)):
                 raise Error("RuntimeError: " + where + ": a required argument is not lent")
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
             if k == 4:
@@ -263,7 +354,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         present.append(k)
     if m == DM_MOMENT:
         _order_check(where, a[0], q[_I_DTYPE], q[0])
-    elif m == DM_INTERVAL and _count_bad(a[0], q[_I_DTYPE], counts[0], _CHECK_CONFIDENCE) > 0:
+    elif m == DM_INTERVAL and _count_bad[_CHECK_CONFIDENCE](a[0], q[_I_DTYPE], counts[0]) > 0:
         raise Error("ValueError: " + where + ": confidence must be between 0 and 1 inclusive")
     var result_shape = _broadcast(shapes)
     if m == DM_RVS:
@@ -288,6 +379,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     for k in range(len(result_shape)):  # driver-loop: over the result's axes
         plan[TP_EXT + k] = UInt64(result_shape[k])
     plan[DP_FLAG] = UInt64(1 if m == DM_EXPECT and q[_I_CONDITIONAL] != 0 else 0)
+    if m == DM_RVS and d == ST_MORE + CONT_TRUNCNORM and _count_unordered(plan, a, n) > 0:
+        raise Error(_domain_text(op, where))
     # the answered arrays: each its name, its compute code and the quantile's two words
     var names = List[String]()
     var codes = List[Int]()
@@ -352,7 +445,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         plan[DP_C0] = c0[f]
         plan[DP_C1] = c1[f]
         var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0] if _operand_used(op, 0) else 0, a[1], a[2], a[3],
-                                    a[4], a[5], f5_addr(fields[f])]
+                                    a[4], a[5] if _operand_used(op, 5) else 0, f5_addr(fields[f])]
         var ints: List[Int] = [n]
         _ = native_descriptor_call(compute, DK_STRIDE * d + codes[f], addresses, ints, List[Float64]())
     _ = len(plan)  # read by the compute entry through its address: named again past the calls
@@ -367,10 +460,12 @@ def stats_dist_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if (na != STATS_DIST_ADDRESSES or np != STATS_DIST_INTS or nf != STATS_DIST_FLOATS or not aa or not pp
                 or not result):
             raise Error("RuntimeError: mojolearn.stats distributions entry: the request layout differs")
-        # (lane w731) a discrete distribution serves mean, var, std and stats
+        # (lane w731) a discrete distribution serves mean, var, std and stats; (lane w745) a further continuous one all
+        # but expect
         if (operation < 0 or operation >= DM_STRIDE * ST_DIST_COUNT or operation % DM_STRIDE >= DM_COUNT
-                or (operation >= DM_STRIDE * ST_CONTINUOUS and operation % DM_STRIDE > DM_STD
-                    and operation % DM_STRIDE != DM_STATS)):
+                or (dist_discrete(operation // DM_STRIDE) and operation % DM_STRIDE > DM_STD
+                    and operation % DM_STRIDE != DM_STATS)
+                or (operation >= DM_STRIDE * ST_MORE and operation % DM_STRIDE == DM_EXPECT)):
             raise Error("RuntimeError: mojolearn.stats distributions entry: unknown operation " + String(operation))
         var a = F5IntPtr(unsafe_from_address=aa)
         var q = F5IntPtr(unsafe_from_address=pp)

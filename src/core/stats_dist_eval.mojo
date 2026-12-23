@@ -8,8 +8,10 @@ densities are core/special_tails_eval.mojo's (the one body of stats.<dist>.cdf /
 distribution as a whole and the one element step (`dist_element[OP]`) that the host loop (core/stats_dist_host.mojo) and
 the device kernel (core/stats_dist_device.mojo) both call, so the columns run the same operations on the same words.
 
-THE DISCRETE DISTRIBUTIONS (lane w731: binom .. randint, d >= ST_CONTINUOUS) have the kinds mean, var, std, skewness and
-kurtosis only, in closed form (core/discrete_d64.mojo).
+THE DISCRETE DISTRIBUTIONS (lane w731: binom .. randint, d ST_CONTINUOUS .. ST_MORE - 1) have the kinds mean, var, std,
+skewness and kurtosis only, in closed form (core/discrete_d64.mojo). THE FURTHER CONTINUOUS ONES (lane w745: expon ..
+johnsonsb, d >= ST_MORE) have every kind but expect, by core/contin_moments.mojo's rows; operand 5 is ncf's third shape
+parameter (`_more_summary`).
 
 THE COMPUTE CODES: DK_STRIDE d + k (d the distribution, special_tails_eval ST_NORM ..): k one of DK_*. One formula per
 instantiated loop or kernel (AGENTS.md part 6). An answer of several arrays (stats, support, interval) is one run per
@@ -25,7 +27,7 @@ SciPy's `badvalue`.
   moments     E z^k by the recurrence of each distribution (`_std_moment_step`), E x^n by Horner in loc; +inf or NaN
               where SciPy's `_stats` answers them (t: E z is +inf for df <= 1; an even moment is +inf for
               k / 2 < df <= k and NaN below; F: +inf for k >= dfd / 2)
-  entropy     with g(x) = log Gamma(x) - (x - 1) psi(x) + x, which stays of the size of log x (`_entropy_g`: its
+  entropy     with g(x) = log Gamma(x) - (x - 1) psi(x) + x, which stays of the size of log x (`d_entropy_g`: its
               Stirling form from 10 up, so no large terms cancel): gamma g(a); chi2 g(df / 2) + log 2;
               beta g(a) + g(b) - g(a + b) - psi(a + b); F g(p) + g(q) - g(p + q) - 2 psi(q) + psi(p + q) +
               log(dfd / dfn), p = dfn / 2, q = dfd / 2; t g(h) - g(h + 1/2) + 1/2 - 3/2 psi(h) + psi(h + 1/2) +
@@ -41,16 +43,20 @@ No state, no allocation, no launch: a body that inlines into the host loop and e
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
-    dsqrt, dneg, dabs, deq, dgt, dlt, disnan, dcanon, dfrom_int, dto_int,
+    dsqrt, dneg, dabs, deq, dgt, dlt, disnan, dcanon, dfloor, dfrom_int, dto_int,
 )
 from core.cast_in import f64_to_f32_bits
 from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1p
-from core.tails_d64 import _d_stirling_tail, _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
+from core.tails_d64 import _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
 from core.special_tails_eval import (
-    TailsP, _operand, _dist_ok, _dist_eval, _std_cdf, _std_sf, _std_ppf, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA,
-    ST_PPF, ST_CONTINUOUS, TP_OPS, TP_OP_WORDS, TP_OUT_F32,
+    TailsP, _operand, _dist_ok, _dist_eval, _std_cdf, _std_sf, _std_ppf, dist_discrete, ST_NORM, ST_T, ST_CHI2, ST_BETA,
+    ST_GAMMA, ST_PPF, ST_CONTINUOUS, ST_MORE, ST_NCF, TP_OPS, TP_OP_WORDS, TP_OUT_F32,
 )
 from core.discrete_d64 import disc_ok, disc_mean, disc_var, disc_skew, disc_kurt  # lane w731
+from core.contin_d64 import CONT_VONMISES  # lane w745
+from core.contin_moments import (
+    cont_stat, cont_raw_moment, cont_entropy, d_entropy_g, CONT_MEAN, CONT_VAR, CONT_SKEW, CONT_KURT,
+)
 from core.philox import philox4x32_10
 
 #: the compute codes are DK_STRIDE d + k
@@ -67,6 +73,15 @@ comptime DK_QUANTILE = 8
 comptime DK_RVS = 9
 comptime DK_COUNT = 10
 
+
+def dist_kind_served(dist: Int, kind: Int) -> Bool:
+    """(compile time) Distribution `dist` has compute kind `kind`: a discrete one the moments, a further continuous one all
+    but expect."""
+    if dist_discrete(dist):
+        return kind <= DK_KURT
+    return dist < ST_MORE or kind != DK_EXPECT
+
+
 comptime DIST_OPERANDS = 6
 comptime DP_C0 = TP_OPS + DIST_OPERANDS * TP_OP_WORDS
 comptime DP_C1 = DP_C0 + 1
@@ -74,7 +89,6 @@ comptime DP_FLAG = DP_C0 + 2
 comptime DP_SEED = DP_C0 + 3
 comptime DIST_PLAN_WORDS = DP_C0 + 4
 
-comptime _TEN = UInt64(0x4024000000000000)
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
 comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
@@ -231,27 +245,6 @@ def _raw_moment[DIST: Int](order: D64, s1: D64, s2: D64, loc: D64, scale: D64) -
 # ================================================================ the entropy
 
 
-def _entropy_g(x: D64) -> D64:
-    """g(x) = log Gamma(x) - (x - 1) psi(x) + x for x > 0. From 10 up, with log Gamma's Stirling form and psi's series:
-    log(x) / 2 + log(2 pi) / 2 + 1/2 - 1 / (2 x) + delta(x) + (x - 1) rho(x), rho(x) = log x - 1 / (2 x) - psi(x) =
-    1/(12 x^2) - 1/(120 x^4) + 1/(252 x^6) - 1/(240 x^8) + 1/(132 x^10) - 691/(32760 x^12) + 1/(12 x^14)."""
-    if dlt(x, _TEN):
-        return dadd(dsub(sd_gammaln(x), dmul(dsub(x, D64_ONE), sd_digamma(x))), x)
-    var r = ddiv(D64_ONE, x)
-    var r2 = dmul(r, r)
-    var rho = _q(1, 12)
-    rho = dsub(dmul(rho, r2), _q(691, 32760))
-    rho = dadd(dmul(rho, r2), _q(1, 132))
-    rho = dsub(dmul(rho, r2), _q(1, 240))
-    rho = dadd(dmul(rho, r2), _q(1, 252))
-    rho = dsub(dmul(rho, r2), _q(1, 120))
-    rho = dadd(dmul(rho, r2), _q(1, 12))
-    # (x - 1) rho(x) = (1 - 1/x) (rho / x^2's own factor) / x, formed without x^2
-    var tail = dmul(dmul(dsub(D64_ONE, r), rho), r)
-    var head = dadd(dadd(dmul(D64_HALF, dlog(x)), _LOG_SQRT_2PI), D64_HALF)
-    return dadd(head, dadd(dsub(_d_stirling_tail(x), dmul(D64_HALF, r)), tail))
-
-
 def _std_entropy[DIST: Int](s1: D64, s2: D64) -> D64:
     """The standardized differential entropy (the module note)."""
     comptime if DIST == ST_NORM:
@@ -261,21 +254,21 @@ def _std_entropy[DIST: Int](s1: D64, s2: D64) -> D64:
             return dadd(_LOG_SQRT_2PI, D64_HALF)
         var h = dmul(D64_HALF, s1)
         var h1 = dadd(h, D64_HALF)
-        var e = dadd(dsub(_entropy_g(h), _entropy_g(h1)), D64_HALF)
+        var e = dadd(dsub(d_entropy_g(h), d_entropy_g(h1)), D64_HALF)
         e = dadd(e, dsub(sd_digamma(h1), dmul(_q(3, 2), sd_digamma(h))))
         return dadd(e, dmul(D64_HALF, dlog(dmul(_PI, s1))))
     elif DIST == ST_CHI2:
-        return dadd(_entropy_g(dmul(D64_HALF, s1)), _LN2)
+        return dadd(d_entropy_g(dmul(D64_HALF, s1)), _LN2)
     elif DIST == ST_GAMMA:
-        return _entropy_g(s1)
+        return d_entropy_g(s1)
     elif DIST == ST_BETA:
         var s = dadd(s1, s2)
-        return dsub(dadd(_entropy_g(s1), dsub(_entropy_g(s2), _entropy_g(s))), sd_digamma(s))
+        return dsub(dadd(d_entropy_g(s1), dsub(d_entropy_g(s2), d_entropy_g(s))), sd_digamma(s))
     else:
         var p = dmul(D64_HALF, s1)
         var q = dmul(D64_HALF, s2)
         var s = dadd(p, q)
-        var e = dadd(_entropy_g(p), dsub(_entropy_g(q), _entropy_g(s)))
+        var e = dadd(d_entropy_g(p), dsub(d_entropy_g(q), d_entropy_g(s)))
         e = dadd(e, dsub(sd_digamma(s), dmul(D64_TWO, sd_digamma(q))))
         return dadd(e, dlog(ddiv(s2, s1)))
 
@@ -454,6 +447,40 @@ def _uniform_midpoint(seed: UInt64, i: Int) -> D64:
 
 
 @always_inline
+def _more_summary[DIST: Int, KIND: Int](plan: TailsP, i: Int, o0: TailsP, s1: D64, s2: D64, s3: D64, loc: D64,
+                                        scale: D64) -> D64:
+    """Compute kind KIND of a further continuous distribution (core/contin_moments.mojo, core/contin_d64.mojo)."""
+    comptime ROW = DIST - ST_MORE
+    comptime if KIND == DK_QUANTILE:
+        var q = dadd(plan[DP_C0], dmul(plan[DP_C1], _operand(plan, 0, i, o0)))
+        return _dist_eval[DIST, ST_PPF](q, s1, s2, loc, scale, s3)
+    elif KIND == DK_RVS:
+        var r = dadd(loc, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[DP_SEED], i), s1, s2, s3)))
+        comptime if ROW == CONT_VONMISES:
+            # an angle, held to [-pi, pi) as SciPy's vonmises.rvs holds it: less its whole turns
+            var turn = dadd(_PI, _PI)
+            r = dsub(r, dmul(turn, dfloor(ddiv(dadd(r, _PI), turn))))
+        return r
+    else:
+        if disnan(loc) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2, s3):
+            return D64_NAN
+        comptime if KIND == DK_MEAN:
+            return dadd(loc, dmul(scale, cont_stat[ROW, CONT_MEAN](s1, s2, s3)))
+        elif KIND == DK_VAR:
+            return dmul(dmul(scale, scale), cont_stat[ROW, CONT_VAR](s1, s2, s3))
+        elif KIND == DK_STD:
+            return dmul(scale, dsqrt(cont_stat[ROW, CONT_VAR](s1, s2, s3)))
+        elif KIND == DK_SKEW:
+            return cont_stat[ROW, CONT_SKEW](s1, s2, s3)
+        elif KIND == DK_KURT:
+            return cont_stat[ROW, CONT_KURT](s1, s2, s3)
+        elif KIND == DK_MOMENT:
+            return cont_raw_moment[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale)
+        else:
+            return dadd(cont_entropy[ROW](s1, s2, s3), dlog(scale))
+
+
+@always_inline
 def dist_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
                           o5: TailsP, dst: TailsP):
     """Element i of compute code OP: read the operands, evaluate, write the canonical word (or its float32
@@ -465,7 +492,12 @@ def dist_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tail
     var loc = _operand(plan, 3, i, o3)
     var scale = _operand(plan, 4, i, o4)
     var r = D64_NAN
-    comptime if DIST >= ST_CONTINUOUS:
+    comptime if DIST >= ST_MORE:
+        var s3 = D64_ZERO
+        comptime if DIST == ST_NCF:
+            s3 = _operand(plan, 5, i, o5)  # its third shape parameter: this table's slot of expect's ub
+        r = _more_summary[DIST, KIND](plan, i, o0, s1, s2, s3, loc, scale)
+    elif dist_discrete(DIST):
         r = _disc_summary[DIST - ST_CONTINUOUS, KIND](s1, s2, scale, loc)  # slot 4: hypergeom's N
     elif KIND == DK_QUANTILE:
         var q = dadd(plan[DP_C0], dmul(plan[DP_C1], _operand(plan, 0, i, o0)))

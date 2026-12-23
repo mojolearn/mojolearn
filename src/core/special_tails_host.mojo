@@ -6,10 +6,10 @@
 public call by core/special_tails_entry.mojo with the plan it made.
 
 THE REQUEST (a `NativeDescriptorCall`, borrowed until return): operation the table's operation code
-(core/special_tails_eval.mojo); addresses 0 the plan (TAILS_PLAN_WORDS words), 1 .. 5 the operands' elements as the
-caller lent them (float64 or float32 words; 0 for an absent operand), 6 the result's words (n float64 or float32
+(core/special_tails_eval.mojo); addresses 0 the plan (TAILS_PLAN_WORDS words), 1 .. 6 the operands' elements as the
+caller lent them (float64 or float32 words; 0 for an absent operand), 7 the result's words (n float64 or float32
 elements); ints 0 n, 1 the dtype word of the caller's `out` (0: none given; with core/device_write.mojo
-DEVICE_ARRAY_BIT, address 6 is device memory: a GPU column only); no floats. The result word: n.
+DEVICE_ARRAY_BIT, address 7 is device memory: a GPU column only); no floats. The result word: n.
 
 PARALLEL. The elements are independent: fixed chunks of TAILS_HOST_CHUNK elements, one task each, across the host's
 cores (`host_parallelize`), each element through the one element step `tails_element[OP]` (the kernel's), so the bits
@@ -22,11 +22,11 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.special_tails_eval import (
-    TailsP, tails_element, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT, ST_CONTINUOUS,
+    TailsP, tails_element, dist_discrete, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT,
     ST_ISF, ST_LOGCDF,
 )
 
-comptime SPECIAL_TAILS_RUN_ADDRESSES = 7
+comptime SPECIAL_TAILS_RUN_ADDRESSES = 8
 comptime SPECIAL_TAILS_RUN_INTS = 2
 #: elements per host task: a FIXED split (the answer never depends on the core count)
 comptime TAILS_HOST_CHUNK = 1024
@@ -43,17 +43,18 @@ def _host_run[OP: Int](aa: Int):
     var o2 = TailsP(unsafe_from_address=a[3])
     var o3 = TailsP(unsafe_from_address=a[4])
     var o4 = TailsP(unsafe_from_address=a[5])
-    var dst = TailsP(unsafe_from_address=a[6])
+    var o5 = TailsP(unsafe_from_address=a[6])
+    var dst = TailsP(unsafe_from_address=a[7])
     var n = Int(plan[TP_N])
     if n <= 0:
         return
     var chunks = (n + TAILS_HOST_CHUNK - 1) // TAILS_HOST_CHUNK
 
-    def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm o4, imm dst, imm n}:
+    def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm o4, imm o5, imm dst, imm n}:
         var lo = c * TAILS_HOST_CHUNK
         var hi = min(lo + TAILS_HOST_CHUNK, n)
         for i in range(lo, hi):  # one chunk's elements, each independent
-            tails_element[OP](plan, i, o0, o1, o2, o3, o4, dst)
+            tails_element[OP](plan, i, o0, o1, o2, o3, o4, o5, dst)
 
     host_parallelize(one, chunks, n * _WORK_PER_ELEMENT)
 
@@ -67,7 +68,7 @@ def _host_dispatch(operation: Int, aa: Int) raises:
     comptime for d in range(ST_DIST_COUNT):
         comptime for m in range(ST_METHOD_COUNT):
             # (lane w731) the discrete distributions have no isf, logcdf or logsf (special_tails_eval `disc_method`)
-            comptime if d < ST_CONTINUOUS or (m != ST_ISF and m < ST_LOGCDF):
+            comptime if not dist_discrete(d) or (m != ST_ISF and m < ST_LOGCDF):
                 if operation == ST_DIST_BASE + 8 * d + m:
                     _host_run[ST_DIST_BASE + 8 * d + m](aa)
                     return

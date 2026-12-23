@@ -8,7 +8,8 @@ tails: betainc, betaincc, betaincinv, betainccinv, gammainc, gammaincc, gammainc
 chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr) and of core/schema/functions/stats_<distribution>.json
 (scipy.stats.norm, t, chi2, f, beta, gamma: cdf, sf, ppf, isf, pdf, logpdf, and since audit w656a logcdf and logsf,
 with loc and scale; since lane w731 the discrete scipy.stats.binom, bernoulli, poisson, geom, nbinom, hypergeom and
-randint: cdf, sf, ppf, pmf, logpmf, with loc, on core/discrete_d64.mojo over the same tails). Every one is the ONE
+randint: cdf, sf, ppf, pmf, logpmf, with loc, on core/discrete_d64.mojo over the same tails; since lane w745 the 36
+further continuous ones, expon .. johnsonsb, on core/contin_d64.mojo, the eight methods of the first six). Every one is the ONE
 tail body, core/tails_d64.mojo, which the statistics tests and every family that computes a tail call too
 ("One body per operation"); the operation codes are core/special_tails_eval.mojo's.
 
@@ -27,7 +28,8 @@ place; the call then keeps no RESULT (Python returns `out`).
 THE OPERATION WORD: the table's code (core/special_tails_eval.mojo ST_*).
 THE REQUEST (borrowed until return):
   addresses (SPECIAL_TAILS_ADDRESSES): 0 .. 4 the operand slots (special: SciPy's order; stats: x or q, the shape
-            parameters, loc, scale; 0 for an absent loc / scale: 0 and 1), 5 out (0: not given), 6 the column's compute
+            parameters, loc, scale; 0 for an absent loc / scale: 0 and 1), 5 out (0: not given; stats.ncf, which takes no
+            out as no distribution does: its third shape parameter nc, in out's int words too), 6 the column's compute
             entry (the address of a `NativeDescriptorCall`: core/special_tails_host.mojo on the CPU column,
             core/special_tails_device.mojo on a GPU column; the route row's companion)
   ints (SPECIAL_TAILS_INTS): 0 .. 4 the operands' ranks, 5 + 8 k operand k's eight extents, 45 + k its dtype word
@@ -39,7 +41,7 @@ Refusals: NumPy's words for operands that do not broadcast and an `out` of anoth
 refused before this entry by the schema (in NumPy's ufunc words). A value outside a function's domain is not an error:
 the element is NaN, as SciPy answers.
 
-Care: once per public call (the shapes, at most five operands of at most eight axes, the plan's 71 words, one
+Care: once per public call (the shapes, at most six operands of at most eight axes, the plan's 83 words, one
 allocation of the result's words when no `out` is given); every element's work is the compute entry's, parallel
 across the host's cores or the device's threads. No state, no global: a second binary compiling this file holds
 nothing.
@@ -57,8 +59,13 @@ from core.special_tails_eval import (
     TD_F64, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_CODE_LIMIT, ST_BETAINC, ST_BETAINCC, ST_BETAINCINV,
     ST_BETAINCCINV, ST_GAMMAINC, ST_GAMMAINCC, ST_GAMMAINCINV, ST_GAMMAINCCINV, ST_STDTR, ST_STDTRIT, ST_CHDTR,
     ST_CHDTRC, ST_CHDTRI, ST_FDTR, ST_FDTRC, ST_FDTRI, ST_GDTR, ST_GDTRC, ST_LOG_NDTR, ST_NORM, ST_T, ST_CHI2, ST_F,
-    ST_BETA, ST_GAMMA, ST_CONTINUOUS, ST_PDF, ST_BINOM, ST_BERNOULLI, ST_POISSON, ST_GEOM, ST_NBINOM, ST_HYPERGEOM,
-    ST_RANDINT,
+    ST_BETA, ST_PDF, ST_BINOM, ST_BERNOULLI, ST_POISSON, ST_GEOM, ST_NBINOM, ST_HYPERGEOM, ST_RANDINT, ST_MORE, ST_NCF,
+    dist_discrete,
+)
+from core.contin_d64 import (
+    CONT_EXPON, CONT_UNIFORM, CONT_CAUCHY, CONT_LOGISTIC, CONT_LAPLACE, CONT_GUMBEL_R, CONT_GUMBEL_L, CONT_RAYLEIGH,
+    CONT_HALFNORM, CONT_HALFCAUCHY, CONT_MAXWELL, CONT_TRUNCNORM, CONT_EXPONWEIB, CONT_NCT, CONT_NCX2, CONT_NCF,
+    CONT_JOHNSONSU, CONT_JOHNSONSB,
 )
 
 comptime SPECIAL_TAILS_ABI = "mojolearn.special.tails.v1"
@@ -67,7 +74,7 @@ comptime SPECIAL_TAILS_ADDRESSES = 7
 comptime SPECIAL_TAILS_INTS = 60
 comptime SPECIAL_TAILS_FLOATS = 1
 #: The operation list a tool reads (code, public name, the float word's parameter).
-comptime SPECIAL_TAILS_OPERATIONS = "0 betainc -;1 betaincc -;2 betaincinv -;3 betainccinv -;4 gammainc -;5 gammaincc -;6 gammaincinv -;7 gammainccinv -;8 stdtr -;9 stdtrit -;10 chdtr -;11 chdtrc -;12 chdtri -;13 fdtr -;14 fdtrc -;15 fdtri -;16 gdtr -;17 gdtrc -;18 log_ndtr -;32 norm.cdf -;33 norm.sf -;34 norm.ppf -;35 norm.isf -;36 norm.pdf -;37 norm.logpdf -;38 norm.logcdf -;39 norm.logsf -;40 t.cdf -;41 t.sf -;42 t.ppf -;43 t.isf -;44 t.pdf -;45 t.logpdf -;46 t.logcdf -;47 t.logsf -;48 chi2.cdf -;49 chi2.sf -;50 chi2.ppf -;51 chi2.isf -;52 chi2.pdf -;53 chi2.logpdf -;54 chi2.logcdf -;55 chi2.logsf -;56 f.cdf -;57 f.sf -;58 f.ppf -;59 f.isf -;60 f.pdf -;61 f.logpdf -;62 f.logcdf -;63 f.logsf -;64 beta.cdf -;65 beta.sf -;66 beta.ppf -;67 beta.isf -;68 beta.pdf -;69 beta.logpdf -;70 beta.logcdf -;71 beta.logsf -;72 gamma.cdf -;73 gamma.sf -;74 gamma.ppf -;75 gamma.isf -;76 gamma.pdf -;77 gamma.logpdf -;78 gamma.logcdf -;79 gamma.logsf -;80 binom.cdf -;81 binom.sf -;82 binom.ppf -;84 binom.pmf -;85 binom.logpmf -;88 bernoulli.cdf -;89 bernoulli.sf -;90 bernoulli.ppf -;92 bernoulli.pmf -;93 bernoulli.logpmf -;96 poisson.cdf -;97 poisson.sf -;98 poisson.ppf -;100 poisson.pmf -;101 poisson.logpmf -;104 geom.cdf -;105 geom.sf -;106 geom.ppf -;108 geom.pmf -;109 geom.logpmf -;112 nbinom.cdf -;113 nbinom.sf -;114 nbinom.ppf -;116 nbinom.pmf -;117 nbinom.logpmf -;120 hypergeom.cdf -;121 hypergeom.sf -;122 hypergeom.ppf -;124 hypergeom.pmf -;125 hypergeom.logpmf -;128 randint.cdf -;129 randint.sf -;130 randint.ppf -;132 randint.pmf -;133 randint.logpmf -"
+comptime SPECIAL_TAILS_OPERATIONS = "0 betainc -;1 betaincc -;2 betaincinv -;3 betainccinv -;4 gammainc -;5 gammaincc -;6 gammaincinv -;7 gammainccinv -;8 stdtr -;9 stdtrit -;10 chdtr -;11 chdtrc -;12 chdtri -;13 fdtr -;14 fdtrc -;15 fdtri -;16 gdtr -;17 gdtrc -;18 log_ndtr -;32 norm.cdf -;33 norm.sf -;34 norm.ppf -;35 norm.isf -;36 norm.pdf -;37 norm.logpdf -;38 norm.logcdf -;39 norm.logsf -;40 t.cdf -;41 t.sf -;42 t.ppf -;43 t.isf -;44 t.pdf -;45 t.logpdf -;46 t.logcdf -;47 t.logsf -;48 chi2.cdf -;49 chi2.sf -;50 chi2.ppf -;51 chi2.isf -;52 chi2.pdf -;53 chi2.logpdf -;54 chi2.logcdf -;55 chi2.logsf -;56 f.cdf -;57 f.sf -;58 f.ppf -;59 f.isf -;60 f.pdf -;61 f.logpdf -;62 f.logcdf -;63 f.logsf -;64 beta.cdf -;65 beta.sf -;66 beta.ppf -;67 beta.isf -;68 beta.pdf -;69 beta.logpdf -;70 beta.logcdf -;71 beta.logsf -;72 gamma.cdf -;73 gamma.sf -;74 gamma.ppf -;75 gamma.isf -;76 gamma.pdf -;77 gamma.logpdf -;78 gamma.logcdf -;79 gamma.logsf -;80 binom.cdf -;81 binom.sf -;82 binom.ppf -;84 binom.pmf -;85 binom.logpmf -;88 bernoulli.cdf -;89 bernoulli.sf -;90 bernoulli.ppf -;92 bernoulli.pmf -;93 bernoulli.logpmf -;96 poisson.cdf -;97 poisson.sf -;98 poisson.ppf -;100 poisson.pmf -;101 poisson.logpmf -;104 geom.cdf -;105 geom.sf -;106 geom.ppf -;108 geom.pmf -;109 geom.logpmf -;112 nbinom.cdf -;113 nbinom.sf -;114 nbinom.ppf -;116 nbinom.pmf -;117 nbinom.logpmf -;120 hypergeom.cdf -;121 hypergeom.sf -;122 hypergeom.ppf -;124 hypergeom.pmf -;125 hypergeom.logpmf -;128 randint.cdf -;129 randint.sf -;130 randint.ppf -;132 randint.pmf -;133 randint.logpmf -;136 expon.cdf -;137 expon.sf -;138 expon.ppf -;139 expon.isf -;140 expon.pdf -;141 expon.logpdf -;142 expon.logcdf -;143 expon.logsf -;144 lognorm.cdf -;145 lognorm.sf -;146 lognorm.ppf -;147 lognorm.isf -;148 lognorm.pdf -;149 lognorm.logpdf -;150 lognorm.logcdf -;151 lognorm.logsf -;152 uniform.cdf -;153 uniform.sf -;154 uniform.ppf -;155 uniform.isf -;156 uniform.pdf -;157 uniform.logpdf -;158 uniform.logcdf -;159 uniform.logsf -;160 weibull_min.cdf -;161 weibull_min.sf -;162 weibull_min.ppf -;163 weibull_min.isf -;164 weibull_min.pdf -;165 weibull_min.logpdf -;166 weibull_min.logcdf -;167 weibull_min.logsf -;168 weibull_max.cdf -;169 weibull_max.sf -;170 weibull_max.ppf -;171 weibull_max.isf -;172 weibull_max.pdf -;173 weibull_max.logpdf -;174 weibull_max.logcdf -;175 weibull_max.logsf -;176 cauchy.cdf -;177 cauchy.sf -;178 cauchy.ppf -;179 cauchy.isf -;180 cauchy.pdf -;181 cauchy.logpdf -;182 cauchy.logcdf -;183 cauchy.logsf -;184 logistic.cdf -;185 logistic.sf -;186 logistic.ppf -;187 logistic.isf -;188 logistic.pdf -;189 logistic.logpdf -;190 logistic.logcdf -;191 logistic.logsf -;192 laplace.cdf -;193 laplace.sf -;194 laplace.ppf -;195 laplace.isf -;196 laplace.pdf -;197 laplace.logpdf -;198 laplace.logcdf -;199 laplace.logsf -;200 gumbel_r.cdf -;201 gumbel_r.sf -;202 gumbel_r.ppf -;203 gumbel_r.isf -;204 gumbel_r.pdf -;205 gumbel_r.logpdf -;206 gumbel_r.logcdf -;207 gumbel_r.logsf -;208 gumbel_l.cdf -;209 gumbel_l.sf -;210 gumbel_l.ppf -;211 gumbel_l.isf -;212 gumbel_l.pdf -;213 gumbel_l.logpdf -;214 gumbel_l.logcdf -;215 gumbel_l.logsf -;216 genextreme.cdf -;217 genextreme.sf -;218 genextreme.ppf -;219 genextreme.isf -;220 genextreme.pdf -;221 genextreme.logpdf -;222 genextreme.logcdf -;223 genextreme.logsf -;224 pareto.cdf -;225 pareto.sf -;226 pareto.ppf -;227 pareto.isf -;228 pareto.pdf -;229 pareto.logpdf -;230 pareto.logcdf -;231 pareto.logsf -;232 genpareto.cdf -;233 genpareto.sf -;234 genpareto.ppf -;235 genpareto.isf -;236 genpareto.pdf -;237 genpareto.logpdf -;238 genpareto.logcdf -;239 genpareto.logsf -;240 rayleigh.cdf -;241 rayleigh.sf -;242 rayleigh.ppf -;243 rayleigh.isf -;244 rayleigh.pdf -;245 rayleigh.logpdf -;246 rayleigh.logcdf -;247 rayleigh.logsf -;248 invgamma.cdf -;249 invgamma.sf -;250 invgamma.ppf -;251 invgamma.isf -;252 invgamma.pdf -;253 invgamma.logpdf -;254 invgamma.logcdf -;255 invgamma.logsf -;256 invgauss.cdf -;257 invgauss.sf -;258 invgauss.ppf -;259 invgauss.isf -;260 invgauss.pdf -;261 invgauss.logpdf -;262 invgauss.logcdf -;263 invgauss.logsf -;264 halfnorm.cdf -;265 halfnorm.sf -;266 halfnorm.ppf -;267 halfnorm.isf -;268 halfnorm.pdf -;269 halfnorm.logpdf -;270 halfnorm.logcdf -;271 halfnorm.logsf -;272 halfcauchy.cdf -;273 halfcauchy.sf -;274 halfcauchy.ppf -;275 halfcauchy.isf -;276 halfcauchy.pdf -;277 halfcauchy.logpdf -;278 halfcauchy.logcdf -;279 halfcauchy.logsf -;280 truncnorm.cdf -;281 truncnorm.sf -;282 truncnorm.ppf -;283 truncnorm.isf -;284 truncnorm.pdf -;285 truncnorm.logpdf -;286 truncnorm.logcdf -;287 truncnorm.logsf -;288 triang.cdf -;289 triang.sf -;290 triang.ppf -;291 triang.isf -;292 triang.pdf -;293 triang.logpdf -;294 triang.logcdf -;295 triang.logsf -;296 powerlaw.cdf -;297 powerlaw.sf -;298 powerlaw.ppf -;299 powerlaw.isf -;300 powerlaw.pdf -;301 powerlaw.logpdf -;302 powerlaw.logcdf -;303 powerlaw.logsf -;304 loggamma.cdf -;305 loggamma.sf -;306 loggamma.ppf -;307 loggamma.isf -;308 loggamma.pdf -;309 loggamma.logpdf -;310 loggamma.logcdf -;311 loggamma.logsf -;312 fisk.cdf -;313 fisk.sf -;314 fisk.ppf -;315 fisk.isf -;316 fisk.pdf -;317 fisk.logpdf -;318 fisk.logcdf -;319 fisk.logsf -;320 maxwell.cdf -;321 maxwell.sf -;322 maxwell.ppf -;323 maxwell.isf -;324 maxwell.pdf -;325 maxwell.logpdf -;326 maxwell.logcdf -;327 maxwell.logsf -;328 chi.cdf -;329 chi.sf -;330 chi.ppf -;331 chi.isf -;332 chi.pdf -;333 chi.logpdf -;334 chi.logcdf -;335 chi.logsf -;336 exponweib.cdf -;337 exponweib.sf -;338 exponweib.ppf -;339 exponweib.isf -;340 exponweib.pdf -;341 exponweib.logpdf -;342 exponweib.logcdf -;343 exponweib.logsf -;344 exponpow.cdf -;345 exponpow.sf -;346 exponpow.ppf -;347 exponpow.isf -;348 exponpow.pdf -;349 exponpow.logpdf -;350 exponpow.logcdf -;351 exponpow.logsf -;352 gompertz.cdf -;353 gompertz.sf -;354 gompertz.ppf -;355 gompertz.isf -;356 gompertz.pdf -;357 gompertz.logpdf -;358 gompertz.logcdf -;359 gompertz.logsf -;360 loglaplace.cdf -;361 loglaplace.sf -;362 loglaplace.ppf -;363 loglaplace.isf -;364 loglaplace.pdf -;365 loglaplace.logpdf -;366 loglaplace.logcdf -;367 loglaplace.logsf -;368 vonmises.cdf -;369 vonmises.sf -;370 vonmises.ppf -;371 vonmises.isf -;372 vonmises.pdf -;373 vonmises.logpdf -;374 vonmises.logcdf -;375 vonmises.logsf -;376 nct.cdf -;377 nct.sf -;378 nct.ppf -;379 nct.isf -;380 nct.pdf -;381 nct.logpdf -;382 nct.logcdf -;383 nct.logsf -;384 ncx2.cdf -;385 ncx2.sf -;386 ncx2.ppf -;387 ncx2.isf -;388 ncx2.pdf -;389 ncx2.logpdf -;390 ncx2.logcdf -;391 ncx2.logsf -;392 ncf.cdf -;393 ncf.sf -;394 ncf.ppf -;395 ncf.isf -;396 ncf.pdf -;397 ncf.logpdf -;398 ncf.logcdf -;399 ncf.logsf -;400 skewnorm.cdf -;401 skewnorm.sf -;402 skewnorm.ppf -;403 skewnorm.isf -;404 skewnorm.pdf -;405 skewnorm.logpdf -;406 skewnorm.logcdf -;407 skewnorm.logsf -;408 johnsonsu.cdf -;409 johnsonsu.sf -;410 johnsonsu.ppf -;411 johnsonsu.isf -;412 johnsonsu.pdf -;413 johnsonsu.logpdf -;414 johnsonsu.logcdf -;415 johnsonsu.logsf -;416 johnsonsb.cdf -;417 johnsonsb.sf -;418 johnsonsb.ppf -;419 johnsonsb.isf -;420 johnsonsb.pdf -;421 johnsonsb.logpdf -;422 johnsonsb.logcdf -;423 johnsonsb.logsf -"
 
 comptime _A_OUT = 5
 comptime _A_COMPUTE = 6
@@ -122,7 +129,18 @@ def _special_name(op: Int) -> String:
     return "log_ndtr"
 
 
+#: the further continuous distributions' names, in core/contin_d64.mojo's order (CONT_EXPON ..)
+comptime _MORE_NAMES = "expon lognorm uniform weibull_min weibull_max cauchy logistic laplace gumbel_r gumbel_l genextreme pareto genpareto rayleigh invgamma invgauss halfnorm halfcauchy truncnorm triang powerlaw loggamma fisk maxwell chi exponweib exponpow gompertz loglaplace vonmises nct ncx2 ncf skewnorm johnsonsu johnsonsb"
+
+
 def _dist_name(dist: Int) -> String:
+    if dist >= ST_MORE:
+        var names = String(_MORE_NAMES)
+        var at = dist - ST_MORE
+        for part in names.split(" "):  # small-loop(the 36 names, once per call)
+            if at == 0:
+                return String(part)
+            at -= 1
     if dist == ST_NORM:
         return "norm"
     if dist == ST_T:
@@ -174,7 +192,7 @@ def tails_public_name(op: Int) -> String:
         return "mojolearn.special." + _special_name(op)
     var k = op - ST_DIST_BASE
     var name = "mojolearn.stats." + _dist_name(k // 8) + "."
-    if k // 8 >= ST_CONTINUOUS and k % 8 >= ST_PDF:
+    if dist_discrete(k // 8) and k % 8 >= ST_PDF:
         # lane w731: a discrete distribution's mass
         return name + (String("pmf") if k % 8 == ST_PDF else String("logpmf"))
     return name + _method_name(k % 8)
@@ -190,8 +208,19 @@ def _arity(op: Int) -> Int:
 
 
 def _shape_count(op: Int) -> Int:
-    """The distribution's shape parameter count (slots 1 .. count; hypergeom's third is slot 4: `_shape_in_scale`)."""
+    """The distribution's shape parameter count (slots 1 .. count, at most two; hypergeom's third is slot 4,
+    `_shape_in_scale`, ncf's slot 5, `_third_shape`)."""
     var dist = (op - ST_DIST_BASE) // 8
+    if dist >= ST_MORE:
+        var r = dist - ST_MORE
+        if (r == CONT_EXPON or r == CONT_UNIFORM or r == CONT_CAUCHY or r == CONT_LOGISTIC or r == CONT_LAPLACE
+                or r == CONT_GUMBEL_R or r == CONT_GUMBEL_L or r == CONT_RAYLEIGH or r == CONT_HALFNORM
+                or r == CONT_HALFCAUCHY or r == CONT_MAXWELL):
+            return 0
+        if (r == CONT_TRUNCNORM or r == CONT_EXPONWEIB or r == CONT_NCT or r == CONT_NCX2 or r == CONT_NCF
+                or r == CONT_JOHNSONSU or r == CONT_JOHNSONSB):
+            return 2
+        return 1
     if dist == ST_NORM:
         return 0
     if dist == ST_F or dist == ST_BETA:
@@ -206,9 +235,17 @@ def _shape_in_scale(op: Int) -> Bool:
     return (op - ST_DIST_BASE) // 8 == ST_HYPERGEOM
 
 
+def _third_shape(op: Int) -> Bool:
+    """Slot 5 holds a third shape parameter beside loc and scale: ncf's nc (lane w745), which has no default. Its words are
+    those of `out`, which no distribution takes."""
+    return (op - ST_DIST_BASE) // 8 == ST_NCF
+
+
 def _slot_used(op: Int, k: Int) -> Bool:
     if op < ST_SPECIAL_COUNT:
         return k < _arity(op)
+    if k == 5:
+        return _third_shape(op)
     if k == 0 or k >= 3:
         return True
     return k <= _shape_count(op)
@@ -258,6 +295,12 @@ def _same(a: List[Int], b: List[Int]) -> Bool:
     return True
 
 
+@always_inline
+def _dtype_at(slot: Int) -> Int:
+    """The request's dtype word of an operand slot (slot 5, ncf's nc, is lent in `out`'s words)."""
+    return _I_OUT_DTYPE if slot == 5 else _I_DTYPE + slot
+
+
 def _put_operand(mut plan: List[UInt64], k: Int, shape: List[Int], dtype: Int, result_shape: List[Int]):
     """Operand k's plan words (the module note of core/special_tails_eval.mojo): its mode, dtype, count and the
     element strides of its broadcast against the result's shape (0 on an axis it does not have or has as 1)."""
@@ -292,23 +335,25 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     var arrays_f32 = True
     var any_array = False
     var scalars_f32 = True
-    for k in range(TAILS_OPERANDS):  # driver-loop: over the five operand slots
+    var third = op >= ST_DIST_BASE and _third_shape(op)
+    for k in range(TAILS_OPERANDS):  # driver-loop: over the six operand slots
         var base = TP_OPS + k * TP_OP_WORDS
         if not _slot_used(op, k):
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
             continue
         if a[k] == 0:
-            if op >= ST_DIST_BASE and k >= 3 and not (k == 4 and _shape_in_scale(op)):
+            if op >= ST_DIST_BASE and (k == 3 or (k == 4 and not _shape_in_scale(op))):
                 # an absent loc / scale: SciPy's defaults 0 and 1
                 plan[base + TP_MODE] = UInt64(TM_ABSENT)
                 plan[base + TP_DEFAULT] = _W_ONE if k == 4 else _W_ZERO
                 continue
             raise Error("RuntimeError: " + where + ": a required argument is not lent")
-        var dtype = q[_I_DTYPE + k]
+        var dtype = q[_dtype_at(k)]
         if dtype != MEMBER_F64 and dtype != MEMBER_F32:
             raise Error("TypeError: ufunc '" + where + "' not supported for the input types (dtype code "
                         + String(dtype) + ")")
-        var shape = f5_rank_shape(q, _I_RANK + k, _I_EXTENTS + 8 * k)
+        var shape = (f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS) if k == 5
+                     else f5_rank_shape(q, _I_RANK + k, _I_EXTENTS + 8 * k))
         if len(shape) == 0:
             if dtype != MEMBER_F32:
                 scalars_f32 = False
@@ -319,7 +364,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         shapes.append(shape^)
         present.append(k)
     var result_shape = _broadcast(shapes)
-    var dst = a[_A_OUT]
+    var out_at = 0 if third else a[_A_OUT]  # the caller's out (ncf's words there are its third shape parameter's)
+    var dst = out_at
     var loop_f32 = op < ST_SPECIAL_COUNT and len(present) > 0 and (arrays_f32 if any_array else scalars_f32)
     var out_f32 = loop_f32
     var out_word = 0
@@ -355,7 +401,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             plan[at + TP_COUNT] = UInt64(1)
             plan[at + TP_DEFAULT] = f32_to_f64_bits(UInt64(f64_to_f32_bits(w)))
             continue
-        _put_operand(plan, slot, shapes[j], q[_I_DTYPE + slot], result_shape)
+        _put_operand(plan, slot, shapes[j], q[_dtype_at(slot)], result_shape)
     var n = f5_count(result_shape)
     plan[TP_N] = UInt64(n)
     plan[TP_RANK] = UInt64(len(result_shape))
@@ -367,11 +413,11 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         fields.append(f5_field(String("result"), MEMBER_F32 if out_f32 else MEMBER_F64, result_shape, False))
         dst = f5_addr(fields[0])
     if n > 0:
-        var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0], a[1], a[2], a[3], a[4], dst]
+        var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0], a[1], a[2], a[3], a[4], a[5] if third else 0, dst]
         var ints: List[Int] = [n, out_word]
         _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
     _ = len(plan)  # read by the compute entry through its address: named again past the call
-    if a[_A_OUT] != 0:
+    if out_at != 0:
         return 0
     var handle_at = List[Int](length=1, fill=0)
     f5_mint(fields^, Int(handle_at.unsafe_ptr()))
