@@ -1898,7 +1898,12 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
         if held:
             _save_held(w, h, depth)
         else:
-            _save_named(w, entry[].record, entry[].plan, entry[].state, False, depth, False, with_fit)
+            # lane w784: its newest settings, as get_params answers them and its own clone takes them: a set_params that waits
+            # for its next fit was left out, and the loaded holder fitted it with the values before
+            var newest = entry
+            if entry[].record.pending != 0:
+                newest = member_state_find(entry[].record.pending)
+            _save_named(w, newest[].record, newest[].plan, newest[].state, False, depth, False, with_fit)
         w.close(at)
         w.end_of(h, held)
         return

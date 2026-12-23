@@ -1,0 +1,12 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1901,7 +1901,7 @@
+             # lane w784: its newest settings, as get_params answers them and its own clone takes them: a set_params that waits
+             # for its next fit was left out, and the loaded holder fitted it with the values before
+             var newest = entry
+-            if entry[].record.pending != 0:
++            if False:  # SABOTAGE faults-w784-waiting-settings-dropped: a nested state is saved as it was before (both columns)
+                 newest = member_state_find(entry[].record.pending)
+             _save_named(w, newest[].record, newest[].plan, newest[].state, False, depth, False, with_fit)
+         w.close(at)

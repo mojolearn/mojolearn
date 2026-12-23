@@ -1774,6 +1774,38 @@ def test_a_state_no_fit_made_is_not_copied_by_its_settings() raises:
         _drop(conv)
 
 
+def test_a_nested_state_is_saved_as_it_waits() raises:
+    """A member of a VotingRegressor with a replacement waiting on it (a set_params its fit could not take: here alpha 3 for
+    2, given by hand) is saved with alpha 3, what its get_params answers, not with the 2 it was made with."""
+    var ridge = 0
+    var voting = 0
+    var back = 0
+    try:
+        var one: List[String] = ["alpha"]
+        var alpha = List[SchemaValue]()
+        alpha.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        ridge = member_state_new_named(schema_find(String("Ridge")), one, alpha)
+        var names: List[String] = ["r"]
+        var handles: List[Int64] = [Int64(ridge)]
+        var members = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
+        members.nested.append(member_state_nested_of(Int64(ridge)))
+        var keys: List[String] = ["estimators"]
+        var values = List[SchemaValue]()
+        values.append(members^)
+        voting = member_state_new_named(schema_find(String("VotingRegressor")), keys, values)
+        alpha[0] = SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, Int64(0), String(""))
+        member_state_find(ridge)[].record.pending = member_state_new_named(schema_find(String("Ridge")), one, alpha)
+        var entry = member_state_find(voting)
+        back = _restore_owned(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True))
+        var member = Int(_value_of(back, String("estimators")).handles[0])
+        var kept = _value_of(member, String("alpha")).number
+        require(kept == 3.0, "the loaded member has alpha " + String(kept) + ", not 3")
+    finally:
+        _drop(back)
+        _drop(voting)
+        _drop(ridge)
+
+
 def test_a_waiting_state_keeps_one_stream() raises:
     """A ShuffleSplit given a RandomStream, and a replacement waiting on it that names the same stream: the blob holds the
     stream as often as the splitter's alone does, and the loaded splitter has the replacement's n_splits and one stream,
