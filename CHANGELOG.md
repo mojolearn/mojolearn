@@ -146,8 +146,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refused.
 - **`SpectralCoclustering` and `SpectralBiclustering`** (`sklearn.cluster`): every parameter, `rows_`, `columns_`,
   `biclusters_`, both label arrays, `get_indices`, `get_shape` and `get_submatrix`. Without a `random_state` the fit is
-  fixed. `svd_method='arpack'` keeps the same singular vectors as scikit-learn's: it leaves out the smallest one it
-  computed, where `'randomized'` leaves out the leading one.
+  fixed. `svd_method='arpack'` and `'randomized'` use the same singular vectors: the leading one is left out.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved

@@ -171,11 +171,11 @@
    "fixture": "svd_method='arpack' for three clusters finds three singular vectors: ARPACK's basis (n_svd_vecs) must be larger, at most the smaller side, and the smaller side larger than three. A basis of four finds the same vectors as the default on identity.spectral-coclustering-arpack's matrix: clusters of two rows and two columns",
    "estimator": "SpectralCoclustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 3}, {"param": "svd_method", "kind": "str", "value": "arpack"}, {"param": "n_svd_vecs", "kind": "int", "value": 3}],
    "calls": [
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [22, 6, 0, 8, 6, 6, 6, 14, 6, 6, 10, 6, 0, 6, 22, 6, 6, 8, 8, 6, 6, 22, 6, 0, 6, 10, 6, 6, 14, 6, 6, 6, 8, 0, 6, 22]}], "refusal": {"contains": "ncv must be k<ncv<=n, ncv=3"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [85, 13, 12, 69, 13, 0, 13, 81, 12, 13, 73, 0, 12, 12, 108, 12, 12, 36, 69, 13, 12, 85, 13, 0, 13, 73, 12, 13, 81, 0, 0, 0, 36, 0, 0, 156]}], "refusal": {"contains": "ncv must be k<ncv<=n, ncv=3"}},
      {"set_params": [{"key": "n_svd_vecs", "kind": "int", "integer": 7}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [22, 6, 0, 8, 6, 6, 6, 14, 6, 6, 10, 6, 0, 6, 22, 6, 6, 8, 8, 6, 6, 22, 6, 0, 6, 10, 6, 6, 14, 6, 6, 6, 8, 0, 6, 22]}], "refusal": {"contains": "ncv must be k<ncv<=n, ncv=7"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [85, 13, 12, 69, 13, 0, 13, 81, 12, 13, 73, 0, 12, 12, 108, 12, 12, 36, 69, 13, 12, 85, 13, 0, 13, 73, 12, 13, 81, 0, 0, 0, 36, 0, 0, 156]}], "refusal": {"contains": "ncv must be k<ncv<=n, ncv=7"}},
      {"set_params": [{"key": "n_svd_vecs", "kind": "int", "integer": 4}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [22, 6, 0, 8, 6, 6, 6, 14, 6, 6, 10, 6, 0, 6, 22, 6, 6, 8, 8, 6, 6, 22, 6, 0, 6, 10, 6, 6, 14, 6, 6, 6, 8, 0, 6, 22]}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [85, 13, 12, 69, 13, 0, 13, 81, 12, 13, 73, 0, 12, 12, 108, 12, 12, 36, 69, 13, 12, 85, 13, 0, 13, 73, 12, 13, 81, 0, 0, 0, 36, 0, 0, 156]}]},
      {"method": "get_shape", "values": [{"key": "i", "kind": "int", "integer": 0}], "expect": [{"of": "n_rows", "values": [2]}, {"of": "n_cols", "values": [2]}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [1, 2, 3, 4, 5, 6, 7, 8, 9]}], "refusal": {"contains": "must be an integer satisfying `0 < k < min(A.shape)`"}}
    ]},

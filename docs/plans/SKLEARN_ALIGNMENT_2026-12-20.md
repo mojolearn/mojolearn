@@ -948,6 +948,12 @@ loop; "large" = a new subsystem.
 - extra m: `predict`
 - extra a: `embedding_` `_fit_X` `eigenvalues_` `eigenvectors_` `degrees_` `centroids_` `n_components_` `n_iter_assign_`
 
+### SpectralCoclustering, SpectralBiclustering — `sklearn.cluster`; ours core/schema/cluster_ext.json (ref sklearn/cluster/_bicluster.py:139)
+- meaning of `svd_method='arpack'`: scikit-learn's `_svd` drops the first `n_discard` of `svds`' ascending vectors, so
+  it leaves out the smallest one and keeps the constant one; ours leaves out the leading ones, as `'randomized'` does
+  in both libraries. Why: the constant vector tells no cluster from another (Dhillon 2001 and Kluger 2003 leave it
+  out), and labels made of its rounding would differ between vendors (cluster/bicluster_run.mojo `_by_lanczos`).
+
 ### ColumnTransformer — `sklearn.compose`; ours core/schema/compose.json:51 (ref sklearn/compose/_column_transformer.py:65)
 - extra p: `force_int_remainder_cols` (core/schema/compose.json:82)
 - default: `transformers`: null -> (required) (core/schema/compose.json:60);
