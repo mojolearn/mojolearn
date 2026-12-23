@@ -142,7 +142,8 @@ n_iter]; kinds 6, 7 [intercept, n_iter, alpha_]; kind 10 [intercept, alpha_,
 best_score_] (with store_cv_results also 2 `XL_MEMBER_BLOCK_CV_RESULTS`,
 `MEMBER_BLOCK_FAMILY` + 3, float32 1 x A); fitted on a y of T > 1 targets
 (lane w708) COEF is T x features and SCALARS [T intercepts, alpha_,
-best_score_], the last two T words each with alpha_per_target. Kinds 6, 7 after a fit also holds
+best_score_], the last two T words each with alpha_per_target; one target
+fitted with alpha_per_target has a fourth word, 1 (`_ridge_cv_scalars`). Kinds 6, 7 after a fit also holds
 2 `XL_MEMBER_BLOCK_ACTIVE` (`MEMBER_BLOCK_FAMILY` + 2) int32 1 x active
 features (`active_`, in the order the path took them). Kind 5 also holds 2 `XL_MEMBER_BLOCK_LAMBDA` (`MEMBER_BLOCK_FAMILY` +
 1) float32 1 x features (`lambda_`). Kind 3 after a fit also holds 2 `XL_MEMBER_BLOCK_OUTLIERS`
