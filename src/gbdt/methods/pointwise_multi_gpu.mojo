@@ -202,8 +202,8 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
             var dest = hist.create_sub_buffer[DType.float32](start,2*s.bin_count)
             source.enqueue_copy_to(dest)
             s.ctx.synchronize()
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
 
 
 def pointwise_is_multi(plan: DevicePlan) raises -> Bool:

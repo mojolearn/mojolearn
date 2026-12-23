@@ -121,11 +121,12 @@ def qr_parallel_panels(plan: DevicePlan, ctx: DeviceContext, mut a: DeviceBuffer
         panels[panel].enqueue_copy_to(av)
         outputs[panel].enqueue_copy_to(rv)
         devices[rank].synchronize()
+    for rank in range(count):
+        devices[rank].synchronize()
+    ctx.synchronize()
+    # the copies above run on the root's queue: past its wait
     _ = taus^
     _ = outputs^
     _ = panels^
-    for rank in range(count):
-        devices[rank].synchronize()
     _ = devices^
-    ctx.synchronize()
     return True

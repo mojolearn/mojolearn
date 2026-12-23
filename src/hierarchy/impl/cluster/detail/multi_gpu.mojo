@@ -84,12 +84,13 @@ def pairwise_rows(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32],
         var target = data.create_sub_buffer[DType.float32](first*m, rows*m)
         outputs[rank].enqueue_copy_to(target)
         devices[rank].synchronize()
+    for rank in range(count):
+        devices[rank].synchronize()
+    ctx.synchronize()
+    # the copies above run on the root's queue: past its wait
     _ = outputs^
     _ = rnorms^
     _ = qnorms^
     _ = references^
     _ = queries^
-    for rank in range(count):
-        devices[rank].synchronize()
     _ = devices^
-    ctx.synchronize()

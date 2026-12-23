@@ -173,6 +173,7 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
         var a: DeviceBuffer[DType.float32]
         var b: DeviceBuffer[DType.float32]
         var need = 1
+        var packed_hold = Optional[DeviceBuffer[DType.float32]](None)
         comptime if tn:
             var packed = ctx.enqueue_create_buffer[DType.float32](k*width)
             ctx.enqueue_function[copy_columns_kernel[False]](x.unsafe_ptr(),packed.unsafe_ptr(),
@@ -181,7 +182,7 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
             ctx.synchronize()
             a = peer_clone(ctx,device,packed)
             b = peer_clone(ctx,device,x)
-            _ = packed^
+            packed_hold = packed^
             need = max(1,identical_gemm_workspace_max_floats(width,m,k))
         else:
             a = peer_clone(ctx,device,x)
@@ -189,6 +190,7 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
         var output = device.enqueue_create_buffer[DType.float32](width*m)
         var workspace = device.enqueue_create_buffer[DType.float32](need)
         device.synchronize()
+        _ = packed_hold^  # past the target device's drain: the peer copy runs on its queue
         shards.append(GramOutputShard(device^,a^,b^,output^,workspace^,first,source,width))
     var failed = List[Int](length=count,fill=0)
     var sp = rebind[MutPointer[GramOutputShard, MutUntrackedOrigin]](shards.unsafe_ptr())
@@ -215,8 +217,8 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
         var target = z.create_sub_buffer[DType.float32](s.first*m,s.width*m)
         s.output.enqueue_copy_to(target)
         s.ctx.synchronize()
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     return True
 
 
@@ -319,8 +321,8 @@ def gram_splitk_parallel[centered: Bool](
         var destination = partials.create_sub_buffer[DType.float32](shard.first * m * m, shard.chunks * m * m)
         shard.partials.enqueue_copy_to(destination)
         shard.ctx.synchronize()
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     return True
 
 

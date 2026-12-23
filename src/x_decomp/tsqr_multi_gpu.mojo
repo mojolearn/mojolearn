@@ -135,8 +135,8 @@ def ts_factor_dispatch(
                 shard.blo * t2_words, (shard.bhi - shard.blo) * t2_words)
             src_t2.enqueue_copy_to(dst_t2)
         shard.ctx.synchronize()
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     var held = ts_factor_finish(ctx, da, work, m, n, r, keep)
     _ = work^
     return held^

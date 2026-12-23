@@ -34,6 +34,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from solver.checks.profile_dot import profile_dot_into
+from solver.multi_gpu import DotShard
 from solver.impl.linalg.coalesced_reduction import coalesced_sum_medium
 
 
@@ -44,17 +45,19 @@ def col_norm_l2_squared(
     n_cols: Int,
     n_rows: Int,
     mut ws: DeviceBuffer[DType.float32],
+    mut held: List[DotShard],
     plan: Int = -1,
 ) raises:
     """`colNorm<L2Norm, false>(squared, x, n_cols, n_rows)`. `x` is
-    column-major `n_rows x n_cols`. `ws` and `plan` are the IDENTICAL arm's
-    (`profile_dot_into`); FAST ignores both."""
+    column-major `n_rows x n_cols`. `ws`, `held` (named past the caller's
+    wait) and `plan` are the IDENTICAL arm's (`profile_dot_into`); FAST
+    ignores them."""
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         for j in range(n_cols):
             var a = x.create_sub_buffer[DType.float32](j * n_rows, n_rows)
             var b = x.create_sub_buffer[DType.float32](j * n_rows, n_rows)
             var c = squared.create_sub_buffer[DType.float32](j, 1)
-            profile_dot_into(ctx, c, a, b, ws, n_rows, plan)
+            profile_dot_into(ctx, c, a, b, ws, n_rows, plan, held)
             _ = a^
             _ = b^
             _ = c^

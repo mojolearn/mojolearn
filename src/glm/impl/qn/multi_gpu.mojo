@@ -133,6 +133,6 @@ def gradient_columns(
         var destination = output.create_sub_buffer[DType.float32](shard.first * classes, shard.width * classes)
         shard.output.enqueue_copy_to(destination)
         shard.ctx.synchronize()
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     return True
