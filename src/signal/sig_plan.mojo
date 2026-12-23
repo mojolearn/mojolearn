@@ -71,8 +71,8 @@ FFTCONV (method 'fft', float inputs only): as CONV (p0 1, correlate: in2 reverse
   its words reversed, before its transform); the FFT passes pad each axis to f.
 INTEGRATE (scipy.integrate; signal/integ_body.mojo): x = y's float64 words, y = the output (float64), outer / inner /
   n the line geometry (n >= 0), nc = the kind (INTEG_*), p0 = 1 cumulative, p1 = 1 initial=0 (cumulative), p2 = 1 when
-  x is given (w22 = its float64 words), b = THE X GEOMETRY (Int64 words), w19 = dx's float64 bits, n_out the output
-  words.
+  x is given (w22 = its float64 words), b = THE X GEOMETRY (Int64 words), w19 = dx's float64 bits, w20 = the words a
+  rule adds to the geometry (lane w751: romb, cumulative_simpson), n_out the output words.
 A job may hold several programs back to back (wavedec, waverec, wavelet packets, cwt over scales): RUN executes them
 in order (`sig_run_host_words` / `sig_run_device_words`), a driver loop over the transform's levels or scales.
 """
@@ -257,7 +257,7 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
         return p^
     if p.op == SIG_OP_INTEGRATE:
         if (p.y == 0 or p.b == 0 or p.outer < 1 or p.inner < 1 or p.n < 0 or (p.n > 0 and p.x == 0) or p.n_out < 1
-                or (p.p2 != 0 and p.w22 == 0) or p.nc < 0 or p.nc > 1
+                or (p.p2 != 0 and p.w22 == 0) or p.nc < 0 or p.nc > 3 or p.w20 < 0 or p.w20 > 64
                 or p.lines() * max(p.n, 1) > SIG_MAX_WORDS or p.n_out > SIG_MAX_WORDS):
             raise Error("RuntimeError: x_signal: integral program outside its shapes")
         return p^

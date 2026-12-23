@@ -15,9 +15,9 @@ own sequence until the Python pass, which switches `x_signal_prepare`'s function
   9 cheby1  10 cheby2  11 lfilter_zi  12 sosfilt_zi  13 welch  14 periodogram  15 stft  16 istft  17 spectrogram
   18 csd  19 dwt  20 idwt  21 wavedec  22 waverec  23 cwt  24 cusum  25 online_changepoint_detection
   (lane w530-t15) 26 detrend  27 convolve  28 correlate  29 zpk2tf  30 zpk2sos  31 sos2tf, and scipy.integrate's
-  32 trapezoid  33 cumulative_trapezoid  34 simpson (core/schema/functions/integrate.json: module `integrate`, this
-  table). Their request words: detrend data 0 (ints 0 .., cast float32), axis 36, type 46 (11 constant, 12 linear),
-  bp the list A (address 6, count 65); convolve / correlate in1 0 (ints 0 .., dtype 67), in2 1 (ints 9 .., dtype 69),
+  32 trapezoid  33 cumulative_trapezoid  34 simpson  (lane w751) 35 romb  36 cumulative_simpson
+  (core/schema/functions/integrate.json: module `integrate`, this table). Their request words: detrend data 0 (ints 0 ..,
+  cast float32), axis 36, type 46 (11 constant, 12 linear), bp the list A (address 6, count 65); convolve / correlate in1 0 (ints 0 .., dtype 67), in2 1 (ints 9 .., dtype 69),
   taken as given and cast here once, mode 52 (0 full, 1 same, 2 valid), method 39 (0 auto, 1 direct, 2 fft); zpk2tf /
   zpk2sos z 0 (dtype 67), p 1 (dtype 69), taken as given (complex128 or real), k the list A, zpk2sos pairing 39 (-1
   None, ZP_*), analog 57; sos2tf sos 4 (float64); the integrals y 0 (float64), x 1 (float64, optional), dx float 0,
@@ -75,6 +75,7 @@ RUN of the column's table (a driver loop over levels / scales inside it, as the 
 the frequency / time vectors (sig_decide's, the door's). State: none.
 """
 from std.memory import bitcast, unsafe_memcpy
+from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
@@ -103,7 +104,7 @@ from signal.sig_body import TREND_CHUNK, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I3
 from signal.ntt_body import ntt_length_log, ntt_pays  # lane w705b: the exact integer convolution by transform
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_I32, HP_I64, HP_U8
-from signal.integ_body import INTEG_TRAPEZOID, INTEG_SIMPSON
+from signal.integ_body import INTEG_TRAPEZOID, INTEG_SIMPSON, INTEG_CUMULATIVE_SIMPSON, INTEG_ROMB
 from signal.gust import gust_m
 from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slots
 from checks.numerics import identical_mul64, identical_log64
@@ -129,8 +130,8 @@ comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
 #: INTEGRATE of signal/sig_plan.mojo over signal/integ_body.mojo, the line geometry, the host column's task split and
 #: the device launches of this binding), so a second family table and binding would duplicate that plumbing for three
 #: operations (AGENTS.md "No duplicates"). The table's name says where the code lives, never the public module.
-comptime SIGNAL_FN_OPERATION_COUNT = 35
-comptime SIGNAL_FN_OPERATIONS = "0 lfilter -;1 sosfilt -;2 filtfilt -;3 sosfiltfilt -;4 upfirdn -;5 resample_poly -;6 get_window -;7 firwin -;8 butter -;9 cheby1 -;10 cheby2 -;11 lfilter_zi -;12 sosfilt_zi -;13 welch -;14 periodogram -;15 stft -;16 istft -;17 spectrogram -;18 csd -;19 dwt -;20 idwt -;21 wavedec -;22 waverec -;23 cwt -;24 cusum -;25 online_changepoint_detection -;26 detrend -;27 convolve -;28 correlate -;29 zpk2tf -;30 zpk2sos -;31 sos2tf -;32 trapezoid -;33 cumulative_trapezoid -;34 simpson -"
+comptime SIGNAL_FN_OPERATION_COUNT = 37
+comptime SIGNAL_FN_OPERATIONS = "0 lfilter -;1 sosfilt -;2 filtfilt -;3 sosfiltfilt -;4 upfirdn -;5 resample_poly -;6 get_window -;7 firwin -;8 butter -;9 cheby1 -;10 cheby2 -;11 lfilter_zi -;12 sosfilt_zi -;13 welch -;14 periodogram -;15 stft -;16 istft -;17 spectrogram -;18 csd -;19 dwt -;20 idwt -;21 wavedec -;22 waverec -;23 cwt -;24 cusum -;25 online_changepoint_detection -;26 detrend -;27 convolve -;28 correlate -;29 zpk2tf -;30 zpk2sos -;31 sos2tf -;32 trapezoid -;33 cumulative_trapezoid -;34 simpson -;35 romb -;36 cumulative_simpson -"
 comptime SIGNAL_FN_ADDRESSES = 12
 comptime SIGNAL_FN_INTS = 80
 comptime SIGNAL_FN_FLOATS = 14
@@ -247,6 +248,8 @@ comptime _OP_SOS2TF = 31
 comptime _OP_TRAPEZOID = 32
 comptime _OP_CUMTRAPZ = 33
 comptime _OP_SIMPSON = 34
+comptime _OP_ROMB = 35  # lane w751
+comptime _OP_CUMSIMPSON = 36
 
 #: firwin's pass_zero names: the spelling form's codes in int 53, read only when its form word (int 79) is 1. Audit
 #: P3-F4: the lane packed the names as -1000001 .. -1000004 in the int slot itself, so a caller giving
@@ -2383,10 +2386,12 @@ def _sos2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
 def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
     """`trapezoid` / `simpson` -> result (field 0, float64, y's shape less the axis: a scalar for 1-D y) and
     `cumulative_trapezoid` -> res (float64, the axis n - 1 long, n with initial=0): THE X GEOMETRY, one INTEGRATE
-    program."""
+    program. Lane w751: `romb` as trapezoid without x, `cumulative_simpson` as cumulative_trapezoid, which it is for
+    fewer than three samples (SciPy's rule)."""
     var fname = String("trapezoid") if operation == _OP_TRAPEZOID else (
-        String("simpson") if operation == _OP_SIMPSON else String("cumulative_trapezoid"))
-    var cumulative = operation == _OP_CUMTRAPZ
+        String("simpson") if operation == _OP_SIMPSON else (String("romb") if operation == _OP_ROMB else (
+            String("cumulative_simpson") if operation == _OP_CUMSIMPSON else String("cumulative_trapezoid"))))
+    var cumulative = operation == _OP_CUMTRAPZ or operation == _OP_CUMSIMPSON
     var kind = INTEG_SIMPSON if operation == _OP_SIMPSON else INTEG_TRAPEZOID
     var yx = fn_array(a, q, _A_X, _Q_X, -1)
     var r = yx.rank()
@@ -2398,9 +2403,16 @@ def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
         if n == 0:
             raise Error("ValueError: At least one point is required along `axis`.")
         if fn_given(q, _Q_CVAL_GIVEN):
-            if f[_F_CVAL] != Float64(0):
+            if f[_F_CVAL] != Float64(0) and operation == _OP_CUMTRAPZ:
                 raise Error("ValueError: `initial` must be `None` or `0`.")
             initial = True
+    var extra = List[Int64]()  # what the rule adds to the geometry (signal/integ_body.mojo)
+    if operation == _OP_CUMSIMPSON:
+        kind = INTEG_CUMULATIVE_SIMPSON
+        extra.append(bitcast[DType.int64](f[_F_CVAL]))
+    if operation == _OP_ROMB:
+        kind = INTEG_ROMB
+        extra = _romb_weights(n)
     if operation == _OP_SIMPSON and n == 0:
         raise Error("ValueError: mojolearn.integrate.simpson: at least one point is required along axis")
     var xx = fn_array(a, q, _A_Y, _Q_Y, -1)
@@ -2438,6 +2450,9 @@ def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
                     stride *= ext
                 d -= 1
         g[2 + 2 * r] = Int64(xx.count())
+        if operation == _OP_CUMSIMPSON and n >= 3:
+            _check_increasing(xx.address, xx.count(), n, Int(g[2 + r + axis]))
+    g.extend(extra.copy())
     var out_dims = List[Int]()
     var m = n - 1 + (1 if initial else 0)
     for d in range(r):  # small-loop(the axes)
@@ -2465,9 +2480,58 @@ def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
     job.words[13] = Int64(1 if initial else 0)
     job.words[14] = Int64(1 if has_x else 0)
     job.words[19] = bitcast[DType.int64](f[_F_FS])
+    job.words[20] = Int64(len(extra))
     job.words[22] = Int64(xx.address)
     _run(a, job)
     _ = len(g)  # read by RUN
+
+
+def _romb_weights(n: Int) raises -> List[Int64]:
+    """romb's weight of each level of samples (signal/integ_body.mojo THE TERMS), dx = 1, as float64 bits: Romberg's
+    table run on the levels themselves. Row i of its first column halves the row above and adds the level's samples
+    times (n - 1) / 2^i; each later column is SciPy's `prev + (prev - above) / (4^j - 1)`."""
+    var k = 0
+    while (1 << k) < n - 1:  # small-loop(the levels)
+        k += 1
+    if n < 2 or (1 << k) != n - 1:
+        raise Error("ValueError: Number of samples must be one plus a non-negative power of 2.")
+    var above = List[Float64](length=(k + 1) * (k + 1), fill=0.0)  # a row's entries, k + 1 level weights each
+    above[0] = Float64(n - 1) / 2.0
+    for i in range(1, k + 1):  # small-loop(the table's rows)
+        var row = List[Float64](length=(k + 1) * (k + 1), fill=0.0)
+        for l in range(i):  # small-loop(the levels)
+            row[l] = above[l] / 2.0
+        row[i] = Float64((n - 1) >> i)
+        for j in range(1, i + 1):  # small-loop(the table's columns)
+            var under = Float64((1 << (2 * j)) - 1)
+            for l in range(i + 1):  # small-loop(the levels)
+                var last = row[(j - 1) * (k + 1) + l]
+                row[j * (k + 1) + l] = last + (last - above[(j - 1) * (k + 1) + l]) / under
+        above = row^
+    var weights = List[Int64](capacity=k + 1)
+    for l in range(k + 1):  # small-loop(the levels)
+        weights.append(bitcast[DType.int64](above[k * (k + 1) + l]))
+    return weights^
+
+
+def _check_increasing(address: Int, count: Int, n: Int, step: Int) raises:
+    """SciPy's refusal of an x that does not increase along the axis (cumulative_simpson), over the host's cores: `count`
+    words, `step` from one sample to the next."""
+    var x = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
+    var block = n * step  # the words of a whole axis
+    var chunk = 65536
+    var tasks = (count + chunk - 1) // chunk
+    var bad = List[Int](length=max(tasks, 1), fill=0)
+
+    def scan(t: Int) {imm x, mut bad, imm block, imm step, imm count, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, count)):  # admission: this task's sample points
+            if i % block >= step and not (x[i] > x[i - step]):
+                bad[t] = 1
+
+    host_parallelize(scan, tasks)
+    for t in range(tasks):  # small-loop(the tasks' answers)
+        if bad[t] != 0:
+            raise Error("ValueError: Input x must be strictly increasing.")
 
 
 def _fields(operation: Int) -> FnResult:
@@ -2534,10 +2598,10 @@ def _fields(operation: Int) -> FnResult:
     elif operation == _OP_ZPK2SOS:
         names = [String("sos")]
         dtypes = [FN_F64]
-    elif operation == _OP_TRAPEZOID or operation == _OP_SIMPSON:
+    elif operation == _OP_TRAPEZOID or operation == _OP_SIMPSON or operation == _OP_ROMB:
         names = [String("result")]
         dtypes = [FN_F64]
-    elif operation == _OP_CUMTRAPZ:
+    elif operation == _OP_CUMTRAPZ or operation == _OP_CUMSIMPSON:
         names = [String("res")]
         dtypes = [FN_F64]
     return FnResult(names^, dtypes^)
@@ -2618,7 +2682,7 @@ def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _zpk2sos_fn(a, q)
         elif operation == _OP_SOS2TF:
             _sos2tf_fn(a, q)
-        elif operation == _OP_TRAPEZOID or operation == _OP_CUMTRAPZ or operation == _OP_SIMPSON:
+        elif operation >= _OP_TRAPEZOID and operation <= _OP_CUMSIMPSON:
             _integrate_fn(a, q, f, operation)
         else:
             raise Error("RuntimeError: unknown signal function " + String(operation))
