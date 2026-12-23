@@ -33,7 +33,7 @@ from core.member_abi import (
     MEMBER_I64,
 )
 from core.member_schema_state import MemberSchemaRecord
-from core.archive_member_module import archive_params_text_except, archive_put_params
+from core.archive_params_text import archive_params_text_except, archive_put_params
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_word, archive_word_int,
     archive_is_fast, archive_f64_at, archive_fitted, archive_c_refusal, archive_saved_text, archive_block_of,
@@ -164,7 +164,7 @@ def archive_save_forest(plan: MemberPlan, record: MemberSchemaRecord, state: Int
 # only, so a loaded state had the class's default settings and no feature_importances_ / out-of-bag attributes, and
 # its member digest (core/member_digest.mojo: the fitted attributes and the settings) was another than the fitted
 # state's. The files now also hold the record's construct values (`params`, the module file's text:
-# core/archive_member_module.mojo `archive_params_text`) and the hashed fitted attributes the fit kept: the loaded
+# core/archive_params_text.mojo) and the hashed fitted attributes the fit kept: the loaded
 # state answers what the saved one answered. A file without `params` (an older save) is refused in words, never read
 # with default settings (audit fix-trees-meta). Once per save or load; nothing per row or per tree.
 
