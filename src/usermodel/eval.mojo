@@ -408,6 +408,47 @@ def _tan_ref(tan: UF32P, r: Int) -> UF32P:
 
 
 @always_inline
+def um_binary_tangent(op: Int, av: Float32, bv: Float32, y: UF32P, e: Int, ta: UF32P, ia: Int, has_a: Bool,
+                      tb: UF32P, ib: Int, has_b: Bool) -> Float32:
+    """ONE ELEMENT of a binary instruction's tangent (the cell of `um_tangent`, and of the per-point sweep of
+    usermodel/point.mojo, lane w749b: one body, so a fault in it moves both). av, bv the operands' values; y[e] the
+    result's value, read only by the quotient's and the power's second terms; ta[ia], tb[ib] the operands' tangents,
+    read only when the operand has one (has_a, has_b: a constant has none). The same reads and seam operations, in
+    the same order, as the loop body this was."""
+    var acc = Float32(0.0)
+    if op == UO_MIN or op == UO_MAX:  # the forward's pick (usermodel/words.mojo)
+        var take_a = (av <= bv) if op == UO_MIN else (av >= bv)
+        if take_a:
+            acc = ta[ia] if has_a else Float32(0.0)
+        else:
+            acc = tb[ib] if has_b else Float32(0.0)
+        return acc
+    if has_a:
+        var da = ta[ia]
+        if op == UO_MUL:
+            acc = umul(da, bv)
+        elif op == UO_DIV:
+            acc = udiv(da, bv)
+        elif op == UO_POW:
+            acc = umul(da, umul(bv, upow(av, usub(bv, Float32(1.0)))))
+        else:  # UO_ADD, UO_SUB
+            acc = da
+    if has_b:
+        var db = tb[ib]
+        if op == UO_ADD:
+            acc = uadd(acc, db)
+        elif op == UO_SUB:
+            acc = usub(acc, db)
+        elif op == UO_MUL:
+            acc = uadd(acc, umul(db, av))
+        elif op == UO_DIV:
+            acc = usub(acc, udiv(umul(db, y[e]), bv))
+        else:  # UO_POW
+            acc = uadd(acc, umul(db, umul(y[e], ulog(av))))
+    return acc
+
+
+@always_inline
 def um_tangent(plan: UF32P, scr: UF32P, tan: UF32P):
     """THE FORWARD-MODE SWEEP (lane w730: the Jacobian's columns of a vector-valued program): the derivative of every
     scratch value along one direction of the unknowns. `scr` holds the values of a finished `um_forward`; `tan` S
@@ -446,40 +487,8 @@ def um_tangent(plan: UF32P, scr: UF32P, tan: UF32P):
                 for j in range(cols):  # the result's columns
                     var ia = i * sar + j * sac
                     var ib = i * sbr + j * sbc
-                    var av = a[ia]
-                    var bv = b[ib]
-                    var acc = Float32(0.0)
-                    if op == UO_MIN or op == UO_MAX:  # the forward's pick (usermodel/words.mojo)
-                        var take_a = (av <= bv) if op == UO_MIN else (av >= bv)
-                        if take_a:
-                            acc = ta[ia] if has_a else Float32(0.0)
-                        else:
-                            acc = tb[ib] if has_b else Float32(0.0)
-                        dt[i * cols + j] = acc
-                        continue
-                    if has_a:
-                        var da = ta[ia]
-                        if op == UO_MUL:
-                            acc = umul(da, bv)
-                        elif op == UO_DIV:
-                            acc = udiv(da, bv)
-                        elif op == UO_POW:
-                            acc = umul(da, umul(bv, upow(av, usub(bv, Float32(1.0)))))
-                        else:  # UO_ADD, UO_SUB
-                            acc = da
-                    if has_b:
-                        var db = tb[ib]
-                        if op == UO_ADD:
-                            acc = uadd(acc, db)
-                        elif op == UO_SUB:
-                            acc = usub(acc, db)
-                        elif op == UO_MUL:
-                            acc = uadd(acc, umul(db, av))
-                        elif op == UO_DIV:
-                            acc = usub(acc, udiv(umul(db, y[i * cols + j]), bv))
-                        else:  # UO_POW
-                            acc = uadd(acc, umul(db, umul(y[i * cols + j], ulog(av))))
-                    dt[i * cols + j] = acc
+                    dt[i * cols + j] = um_binary_tangent(op, a[ia], b[ib], y, i * cols + j, ta, ia, has_a, tb, ib,
+                                                         has_b)
         elif um_is_unary(op):
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns

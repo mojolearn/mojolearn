@@ -1,12 +1,12 @@
 diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
 --- a/usermodel/eval.mojo
 +++ b/usermodel/eval.mojo
-@@ -453,7 +453,7 @@
-                     if has_a:
-                         var da = ta[ia]
-                         if op == UO_MUL:
--                            acc = umul(da, bv)
-+                            acc = umul(umul(da, bv), Float32(2.0))  # SABOTAGE (w730-tangent-mul-doubled): a product's derivative in its first operand doubled
-                         elif op == UO_DIV:
-                             acc = udiv(da, bv)
-                         elif op == UO_POW:
+@@ -427,7 +427,7 @@
+     if has_a:
+         var da = ta[ia]
+         if op == UO_MUL:
+-            acc = umul(da, bv)
++            acc = umul(umul(da, bv), Float32(2.0))  # SABOTAGE (w730-tangent-mul-doubled): a product's derivative in its first operand doubled
+         elif op == UO_DIV:
+             acc = udiv(da, bv)
+         elif op == UO_POW:
