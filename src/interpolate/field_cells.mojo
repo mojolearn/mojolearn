@@ -145,6 +145,125 @@ def ic_newton_at(u: Int, a: InterpArgs, w: StPtr):
         w[a.i3 + (before * a.i10 + q) * a.i9 + (v - before * a.i9)] = dcanon(dmul(last, p[a.i6]))
 
 
+# EVERY ORDER AT ONCE. The two cells below are `ic_bary` and `ic_newton_at` with the orders in the answer's own words, where
+# those two keep them in the frame: there one order is asked for at many curves, and the frame's registers and the place
+# found once for a block of curves are what makes them fast; here each order is an answer, so none is computed twice and
+# there is no most of them.
+
+
+@always_inline
+def _every_order(u: Int, a: InterpArgs, mut q: Int, mut v: Int, mut c_at: Int):
+    """The point q, the curve v = a B + b and the place b of it in the values' last axes, of word u of (A, Q, B)."""
+    var row = u // a.i9
+    var before = row // a.i10
+    q = row - before * a.i10
+    c_at = u - row * a.i9
+    v = before * a.i9 + c_at
+
+
+@always_inline
+def _over_factorials(orders: Int, p: StPtr, step: Int):
+    """The orders' divided forms at p, `step` words apart, times their factorials."""
+    var factorial = D64_ONE
+    for m in range(orders):
+        if m > 1:
+            factorial = dmul(factorial, dfrom_int(m))
+        p[m * step] = dcanon(dmul(factorial, p[m * step]))
+
+
+@always_inline
+def ic_bary_all(u: Int, a: InterpArgs, w: StPtr):
+    """IC_BARY_ALL. The value and the first derivatives, i6 of them, at one point of one curve: word u of (A, Q, B) at i3 and
+    the words A Q B further on each. The rest as IC_BARY's. The orders from i4 on, which such a polynomial does not have, are
+    zeros."""
+    var q = 0
+    var v = 0
+    var b = 0
+    _every_order(u, a, q, v, b)
+    var n = a.i4
+    var x = w[a.i2 + q]
+    var nodes = w + a.i0
+    var weights = w + a.i5
+    var c = w + a.i1 + (v - b) * n + b
+    var p = w + a.i3 + u
+    var step = a.i8 * a.i9 * a.i10
+    var orders = min(a.i6, n)
+    var hit = -1
+    var total = D64_ZERO
+    for j in range(n):  # the node the point stands on, else the sum of the formula's shares
+        if deq(x, nodes[j]):
+            hit = j
+        else:
+            total = dadd(total, ddiv(weights[j], dsub(x, nodes[j])))
+    for m in range(orders):
+        if m == 0 and hit >= 0:
+            p[0] = c[hit * a.i9]
+            continue
+        var sum = D64_ZERO
+        for j in range(n):  # the nodes, in order
+            if j == hit:
+                continue
+            var gap = dsub(x, nodes[j])
+            var d = c[j * a.i9]
+            for l in range(m):
+                d = ddiv(dsub(p[l * step], d), gap)
+            sum = dadd(sum, dmul(weights[j] if hit >= 0 else ddiv(weights[j], gap), d))
+        p[m * step] = dneg(ddiv(sum, weights[hit])) if hit >= 0 else ddiv(sum, total)
+    _over_factorials(orders, p, step)
+    for m in range(orders, a.i6):
+        p[m * step] = D64_ZERO
+
+
+@always_inline
+def ic_newton_all(u: Int, a: InterpArgs, w: StPtr):
+    """IC_NEWTON_ALL. As IC_BARY_ALL, i1 the divided differences, a line of n a curve."""
+    var q = 0
+    var v = 0
+    var b = 0
+    _every_order(u, a, q, v, b)
+    var n = a.i4
+    var x = w[a.i2 + q]
+    var d = w + a.i1 + v * n
+    var p = w + a.i3 + u
+    var step = a.i8 * a.i9 * a.i10
+    var orders = min(a.i6, n)
+    for m in range(a.i6):
+        p[m * step] = D64_ZERO
+    for back in range(n):  # Horner's steps, each on the value and its derivatives over their factorials
+        var i = n - 1 - back
+        var gap = dsub(x, w[a.i0 + i])
+        for down in range(1, orders):
+            var m = orders - down
+            p[m * step] = dadd(dmul(p[m * step], gap), p[(m - 1) * step])
+        p[0] = dadd(dmul(p[0], gap), d[i])
+    _over_factorials(orders, p, step)
+
+
+@always_inline
+def ic_bary_more(u: Int, a: InterpArgs, w: StPtr):
+    """IC_BARY_MORE. The weight of node u of the i4 nodes at i0 and the i6 new ones at i1 behind them, at i2 + u, from the
+    old nodes' weights at i5. An old node's is its old one over its distances to the new nodes. A new node's is the first
+    old one's times the ratios of the two nodes' distances to the other old nodes, over its own to the first and to the
+    other new ones: the factor that all the old weights share is in it once, as in theirs. The distances divided by, i6 for
+    each node, are each times the word i3."""
+    var n = a.i4
+    if u < n:
+        var kept = w[a.i5 + u]
+        for k in range(a.i6):  # the new nodes
+            kept = ddiv(kept, dmul(w[a.i3], dsub(w[a.i0 + u], w[a.i1 + k])))
+        w[a.i2 + u] = kept
+        return
+    var x = w[a.i1 + u - n]
+    var first = w[a.i0]
+    var weight = ddiv(w[a.i5], dmul(w[a.i3], dsub(x, first)))
+    for k in range(1, n):  # the other old nodes
+        weight = dmul(weight, ddiv(dsub(first, w[a.i0 + k]), dsub(x, w[a.i0 + k])))
+    for k in range(a.i6):  # the other new ones
+        if k != u - n:
+            weight = ddiv(weight, dmul(w[a.i3], dsub(x, w[a.i1 + k])))
+    w[a.i2 + u] = weight
+
+
 @always_inline
 def ic_newton_powers(v: Int, a: InterpArgs, w: StPtr):
     """IC_NEWTON_POWERS. Curve v's polynomial in powers of x, the highest first, at i3 + v n, from its divided differences

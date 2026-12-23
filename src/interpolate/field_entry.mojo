@@ -31,9 +31,10 @@ from interpolate.run import InterpRun
 from interpolate.spline_run import not_a_knot, spline_through
 from interpolate.triangle_entry import SLOPE_MOST, SLOPE_TOL, scattered_values
 from interpolate.words import (
-    GRID_AXES, IC_BARY, IC_BARY_WEIGHT, IC_GRID, IC_GRID_PCHIP, IC_GRID_SPLINE, IC_NEWTON, IC_NEWTON_AT,
-    IC_NEWTON_POWERS, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_TAKE, IP_BLOCK, InterpArgs, LINE_CUBIC,
-    LINE_LINEAR, LINE_NEAREST, OUT_EXTEND, OUT_WORDS, POLY_ORDERS, RBF_CUBIC, RBF_EXP, RBF_GAUSSIAN, RBF_LINEAR,
+    GRID_AXES, IC_BARY, IC_BARY_ALL, IC_BARY_MORE, IC_BARY_WEIGHT, IC_GRID, IC_GRID_PCHIP, IC_GRID_SPLINE, IC_JOIN,
+    IC_NEWTON, IC_NEWTON_ALL, IC_NEWTON_AT, IC_NEWTON_POWERS, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_TAKE,
+    IP_BLOCK, InterpArgs, LINE_CUBIC,
+    LINE_LINEAR, LINE_NEAREST, OUT_EXTEND, OUT_WORDS, POLY_MOST, POLY_ORDERS, RBF_CUBIC, RBF_EXP, RBF_GAUSSIAN, RBF_LINEAR,
     RBF_LOG, RBF_MULTIQUADRIC, RBF_PLAIN, RBF_QUINTIC, RBF_THIN_PLATE, ip_blocks,
 )
 from randstreams.stream import rs_permutation_at, rs_stream
@@ -63,6 +64,11 @@ comptime SCATTERED_CUBIC = 2
 def _nodes(array: InterpArray, where: String, name: String, repeats: Bool) raises -> List[Float64]:
     """The nodes of a polynomial, in any order; equal ones only side by side (repeats) or not at all."""
     var x = ip_line(array, where, name)
+    _check_nodes(x, where, name, repeats)
+    return x^
+
+
+def _check_nodes(x: List[Float64], where: String, name: String, repeats: Bool) raises:
     var n = len(x)
     if n == 0:
         raise Error("ValueError: " + where + ": " + name + " is empty")
@@ -76,7 +82,6 @@ def _nodes(array: InterpArray, where: String, name: String, repeats: Bool) raise
             if x[j] == x[i] and (not repeats or x[i - 1] != x[i]):
                 raise Error("ValueError: Interpolation points " + name + " must be distinct." if not repeats else
                             "ValueError: Elements of `" + name + "` can't be equal unless they stand side by side.")
-    return x^
 
 
 def _node_order(x: List[Float64], given: Bool, seed: Int, where: String) raises -> List[Float64]:
@@ -131,6 +136,58 @@ def fn_barycentric_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnR
     return fields^
 
 
+def fn_barycentric_add_xi[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """barycentric_add_xi(xi, yi, xi_new, yi_new, wi, axis): the nodes, the values and the weights with the new ones behind the
+    old. Arrays xi, yi, xi_new, wi, yi_new; 0 the axis. The old weights' own factor may be any (`ic_bary_more`)."""
+    var where = String("mojolearn.interpolate.barycentric_add_xi")
+    var x = ip_line(InterpArray(a, q, 0), where, String("xi"))
+    var added = ip_line(InterpArray(a, q, 2), where, String("xi_new"))
+    var n = len(x)
+    var more = len(added)
+    if n == 0:
+        raise Error("ValueError: " + where + ": xi is empty")
+    x.extend(added^)
+    _check_nodes(x, where, String("xi"), False)
+    var weights = _node_weights(a, q, n, where)
+    ip_needed(weights, where, String("wi"))
+    var y = InterpArray(a, q, 1)
+    var y_new = InterpArray(a, q, 4)
+    ip_needed(y, where, String("yi"))
+    ip_needed(y_new, where, String("yi_new"))
+    var at = Middle(y.dims, q[IP_P], where)
+    if at.n != n:
+        raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
+    var shape = y.dims.copy()
+    shape[at.axis] = more
+    if y_new.dims != shape:
+        raise Error("ValueError: " + where + ": yi_new must have the shape of yi with " + String(more)
+                    + " along the axis, one a node of xi_new")
+    shape[at.axis] = n + more
+    var names: List[String] = [String("xi"), String("yi"), String("wi")]
+    var fields = ip_fields(names^)
+    ip_write(fields, 0, x, ip_one(n + more))
+    var dst = fields.alloc(1, shape)
+    var weights_dst = fields.alloc(2, ip_one(n + more))
+    var held = n * at.curves()
+    var size = held + more * at.curves()
+    var scale_at = n + more
+    var old_at = scale_at + 1
+    var made_at = old_at + n
+    var y_at = made_at + n + more  # the values, the new ones behind them, then all as they are answered
+    var run = InterpRun[DEVICE](y_at + 2 * size)
+    run.put(scale_at, List[Float64](length=1, fill=_node_scale(x)))
+    run.put(0, x^)
+    run.load(old_at, weights.address, n)
+    run.run[IC_BARY_MORE](n + more, 3 * (n + more), InterpArgs(0, n, made_at, scale_at, n, old_at, more))
+    run.take(made_at, n + more, weights_dst)
+    run.load(y_at, y.address, held)
+    run.load(y_at + held, y_new.address, size - held)
+    run.run[IC_JOIN](size, 4, InterpArgs(y_at, y_at + held, y_at + size, 0, n, more, 0, 0, 0, at.after))
+    run.take(y_at + size, size, dst)
+    run.finish()
+    return fields^
+
+
 def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several: Bool = False) raises -> FnResult:
     """barycentric_interpolate, or (newton) krogh_interpolate; several: barycentric_derivatives and krogh_derivatives, the
     orders from 0 on along a first axis. Arrays xi, yi, x and (barycentric) the nodes' weights. 0 the axis, 1 the
@@ -152,28 +209,36 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several:
     if several:
         orders = n if der < 0 else der
         der = 0
-        if orders < 1 or orders > POLY_ORDERS:
-            raise Error("ValueError: " + where + ": der takes a number of derivatives from 1 to " + String(POLY_ORDERS)
-                        + ", the value among them, got " + String(orders))
+        if orders < 1:
+            raise Error("ValueError: " + where + ": der takes a number of derivatives from 1 on, got " + String(orders))
         shape.insert(0, orders)
-    elif der < 0 or der >= POLY_ORDERS:
-        raise Error("ValueError: " + where + ": der takes an order from 0 to " + String(POLY_ORDERS - 1) + ", got "
-                    + String(der))
+    elif der < 0:
+        raise Error("ValueError: " + where + ": der takes an order from 0 on, got " + String(der))
+    if der < n and min(der + orders, n) > POLY_MOST:
+        raise Error("ValueError: " + where + ": a polynomial's derivatives above order " + String(POLY_MOST - 1)
+                    + " lie beyond float64, as their factorials do; pass der")
     var weights = InterpArray()
     if not newton:
         weights = _node_weights(a, q, n, where)
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, shape)
     var curves = at.curves()
     var count = points.count()
-    if curves * count == 0:
+    var size = count * curves
+    if der >= n:  # (a polynomial through n data has no derivative of that order)
+        ip_write(fields, 0, List[Float64](length=size, fill=0.0), shape)
         return fields^
+    var dst = fields.alloc(0, shape)
+    if size == 0:
+        return fields^
+    # one order below POLY_ORDERS alone is kept in the frame; others are made with those below them, where they are answered
+    var every = several or der >= POLY_ORDERS
+    var below = der if every else 0
     var y_at = n
     var new_at = y_at + n * curves
     var made_at = new_at + count  # the weights, or the divided differences
     var scale_at = made_at + (n * curves if newton else n)
     var out_at = scale_at + 1
-    var order_at = out_at + orders * count * curves  # the nodes in the order of the weights' products
+    var order_at = out_at + (below + orders) * size  # the nodes in the order of the weights' products
     var mixed = List[Float64]()
     var scale = _node_scale(x)
     if not newton and not weights.given:
@@ -190,16 +255,21 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several:
         run.put(scale_at, List[Float64](length=1, fill=scale))
         run.put(order_at, mixed^)
         run.run[IC_BARY_WEIGHT](n, 3 * n, InterpArgs(0, 0, made_at, scale_at, n, order_at))
-    for order in range(der, der + orders):  # driver-loop: over the orders asked for, at most POLY_ORDERS
-        var work = n * (4 + IP_BLOCK * (order + 1) * (order + 2))
-        var to_at = out_at + (order - der) * count * curves
+    var asked = below + orders if every else der  # how many orders, or which one
+    var args = InterpArgs(0, made_at if newton else y_at, new_at, out_at, n, 0 if newton else made_at, asked, 0, at.before,
+                          at.after, count)
+    if every:
         if newton:
-            run.run[IC_NEWTON_AT](count * ip_blocks(curves), work, InterpArgs(0, made_at, new_at, to_at, n, 0, order, 0,
-                                                                              at.before, at.after, count))
+            run.run[IC_NEWTON_ALL](size, 3 * n * min(asked, n), args)
         else:
-            run.run[IC_BARY](count * ip_blocks(curves), work, InterpArgs(0, y_at, new_at, to_at, n, made_at, order, 0,
-                                                                         at.before, at.after, count))
-    run.take(out_at, orders * count * curves, dst)
+            run.run[IC_BARY_ALL](size, n * (4 + 2 * min(asked, n) * min(asked, n)), args)
+    else:
+        var work = n * (4 + IP_BLOCK * (der + 1) * (der + 2))
+        if newton:
+            run.run[IC_NEWTON_AT](count * ip_blocks(curves), work, args)
+        else:
+            run.run[IC_BARY](count * ip_blocks(curves), work, args)
+    run.take(out_at + below * size, orders * size, dst)
     run.finish()
     return fields^
 

@@ -97,6 +97,16 @@ comptime IC_GRAPH = 75      # the triangulation's graph over all the rows, from 
 comptime IC_CURVE = 76      # a point's place along a curve that keeps neighbours together
 comptime IC_BOXES = 77      # the least and greatest coordinates of a run of points
 
+# ---- what the interpolator objects' further methods run
+comptime IC_BARY_ALL = 78   # the barycentric formula at a point, the first derivatives of every order asked for
+comptime IC_NEWTON_ALL = 79  # Newton's form at a point, the same
+comptime IC_BARY_MORE = 80  # one node's weight after further nodes
+comptime IC_JOIN = 81       # one word of two arrays of values, one behind the other along their axis
+comptime IC_EXTEND = 82     # one piece of a piecewise polynomial and the pieces put beside it
+comptime IC_HERMITE_ENDS = 83  # one piece in the Bernstein basis from the derivatives at its two ends
+comptime IC_BLOSSOM = 84    # one B-spline coefficient from a piece's powers
+comptime IC_MISS = 85       # the squared weighted distance of one datum from a spline
+
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
 comptime GRID_BITS = 24
 #: What is added to a grid place, so that a point asked for beyond the data has one too.
@@ -136,8 +146,11 @@ comptime END_CHORD = 5      # two points: the first derivative is their chord's 
 #: The words of a piece's answer before its roots: how many there are, the polynomial's value at the piece's two ends
 #: (less the level sought).
 comptime ROOT_HEAD = 3
-#: The orders of derivative of one polynomial through all the data (a kernel's frame): 0 .. POLY_ORDERS - 1.
+#: The orders of derivative of one polynomial through all the data that one is asked for alone (a kernel's frame):
+#: 0 .. POLY_ORDERS - 1. A higher one, and all of them at once, are held where the answer is (IC_BARY_ALL, IC_NEWTON_ALL).
 comptime POLY_ORDERS = 16
+#: Those a float64 can hold: 170! is the last factorial of one.
+comptime POLY_MOST = 171
 #: The most axes of a grid, and the integers of an axis's head: its places, where they are, the step of its index.
 comptime GRID_AXES = 7
 comptime GRID_HEAD = 3

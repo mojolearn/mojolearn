@@ -489,33 +489,67 @@ def ic_slope_times(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     w[a.i3 + 2 * u + 1] = y
 
 
-#: The words of one curve's conjugate gradients: r . z, the step, the direction's share, 1 once it has converged, r . z at
-#: the start.
+#: The words of one curve's conjugate gradients: r . z, the step, the direction's share, 1 once it has converged, and what a
+#: change of a slope is measured against at least.
 comptime SLOPE_STATE = 5
 
 
 @always_inline
+def _larger(w: StPtr, at: Int, unit: StPtr) -> D64:
+    """The larger size of the two slopes at `at`, in the units the tolerance is meant in (the two factors at `unit`)."""
+    return dmax(dabs(dmul(w[at], unit[0])), dabs(dmul(w[at + 1], unit[1])))
+
+
+@always_inline
 def ic_slope_sum(u: Int, a: InterpArgs, w: StPtr):
-    """IC_SLOPE_SUM. i5 0: unit b V + v, the sum over the points of block b (IP_RUN of them) of the products of the words of
-    the vectors at i0 and i1, at i2 + u. Else unit v, those blocks summed in order (i4 the points) and curve v's state at
-    i3 (SLOPE_STATE words): i5 1 the start; 2 the step along the direction; 3 after it the direction's share, and whether
-    r . z has come below the word i6 of its start. i10 V."""
-    if a.i5 == 0:
+    """IC_SLOPE_SUM. i5 0 or below: unit b V + v, the sum over the points of block b (IP_RUN of them) of the products of the
+    words of the vectors at i0 and i1, at i2 + u; and, a row of blocks further on, -1: the largest slope of the vector at
+    i1; -3: the largest change of a slope in the step just taken along the direction at i8, over the size of the point's
+    new slope at i7 or the curve's least measure (state word 4), whichever is more. Above 0: unit v, those blocks met in
+    order (i4 the points) and curve v's state at i3 (SLOPE_STATE words): 1 the start; 2 the step along the direction; 3
+    after it the direction's share, and whether the largest change is below the tolerance. i6 the tolerance, then the two
+    axes' factors; i10 V.
+
+    WHEN IT ENDS is scipy's rule for `tol`: the largest change of a slope in a step, relative to the slope where that is
+    above 1. Where every slope of the curve is small its largest one (of the first estimate) stands for the 1, so data in
+    small units are solved as well as others."""
+    var blocks = (a.i4 + IP_RUN - 1) // IP_RUN
+    if a.i5 <= 0:
         var b = u // a.i10
         var v = u - b * a.i10
+        var first = b * IP_RUN
+        var end = min(first + IP_RUN, a.i4)
         var sum = D64_ZERO
-        for p in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i4)):  # the block's points, in order
+        for p in range(first, end):  # the block's points, in order
             var at = 2 * (p * a.i10 + v)
             sum = dadd(sum, dadd(dmul(w[a.i0 + at], w[a.i1 + at]), dmul(w[a.i0 + at + 1], w[a.i1 + at + 1])))
         w[a.i2 + u] = sum
+        if a.i5 == 0:
+            return
+        var unit = w + a.i6 + 1
+        var most = D64_ZERO
+        if a.i5 == -1:
+            for p in range(first, end):
+                most = dmax(most, _larger(w, a.i1 + 2 * (p * a.i10 + v), unit))
+        else:
+            var step = dabs(w[a.i3 + SLOPE_STATE * v + 1])
+            var least = w[a.i3 + SLOPE_STATE * v + 4]
+            for p in range(first, end):
+                var at = 2 * (p * a.i10 + v)
+                most = dmax(most, ddiv(dmul(step, _larger(w, a.i8 + at, unit)), dmax(least, _larger(w, a.i7 + at, unit))))
+        w[a.i2 + blocks * a.i10 + u] = most
         return
     var total = D64_ZERO
-    for b in range((a.i4 + IP_RUN - 1) // IP_RUN):  # the blocks, in order
+    for b in range(blocks):  # the blocks, in order
         total = dadd(total, w[a.i2 + b * a.i10 + u])
+    var most = D64_ZERO
+    if a.i5 != 2:
+        for b in range(blocks, 2 * blocks):
+            most = dmax(most, w[a.i2 + b * a.i10 + u])
     var state = w + a.i3 + SLOPE_STATE * u
     if a.i5 == 1:
         state[0] = total
-        state[4] = total
+        state[4] = dmin(D64_ONE, most)
         state[1] = D64_ZERO
         state[2] = D64_ZERO
         state[3] = UInt64(1) if deq(total, D64_ZERO) else UInt64(0)
@@ -526,7 +560,8 @@ def ic_slope_sum(u: Int, a: InterpArgs, w: StPtr):
     else:
         state[2] = ddiv(total, state[0])
         state[0] = total
-        if not dgt(total, dmul(w[a.i6], state[4])) and not disnan(total):
+        # (nothing left to solve, or values that are not numbers, whose slopes the first step has made none either)
+        if dlt(most, w[a.i6]) or deq(total, D64_ZERO) or disnan(total):
             state[3] = UInt64(1)
 
 

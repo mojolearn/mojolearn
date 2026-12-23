@@ -20,7 +20,7 @@ two agree on the value there.
 
 IN MORE DIMENSIONS there is no triangulation to keep: each point asked for finds its own simplex
 (interpolate/facet_cells.mojo). No state."""
-from core.d64_words import dmul, dv, dw
+from core.d64_words import dw
 from core.fn_entry_kit import FN_F64, FN_I64, FnIntPtr, FnF64Ptr, FnResult
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from decomposition.structured_run import StWords
@@ -58,11 +58,13 @@ def _flat(where: String, d: Int) -> Error:
 
 struct _Points(Movable):
     """The data points of a request, checked: n of them, d coordinates; `box` the least coordinates, then the factors that
-    make the measures (steps of the grid in the plane, parts of the unit cube in more dimensions)."""
+    make the measures (steps of the grid in the plane, parts of the unit cube in more dimensions); `unit` the measures in
+    one unit of the coordinates the caller works in: the data's, or with rescale those over their ranges."""
     var address: Int
     var n: Int
     var d: Int
     var box: List[Float64]
+    var unit: List[Float64]
 
     def __init__(out self, points: InterpArray, rescale: Bool, where: String) raises:
         ip_needed(points, where, String("points"))
@@ -72,6 +74,7 @@ struct _Points(Movable):
         self.n = points.dims[0]
         self.d = points.dims[1]
         self.box = List[Float64]()
+        self.unit = List[Float64]()
         if self.d < 2:
             raise Error("ValueError: input data must be at least 2-D")
         if self.d > FACET_AXES:
@@ -98,7 +101,9 @@ struct _Points(Movable):
         while widest > 0.0 and widest * factor <= 0.5 * most and factor < 4.0e307:
             factor *= 2.0
         for e in range(self.d):  # small-loop(the axes)
-            self.box.append(most / high[e] if rescale and high[e] > 0.0 else factor)
+            var scaled = rescale and high[e] > 0.0
+            self.box.append(most / high[e] if scaled else factor)
+            self.unit.append(most if scaled else factor)
 
 
 struct _Graph[DEVICE: Bool](Movable):
@@ -177,14 +182,17 @@ def _cut[DEVICE: Bool](mut run: InterpRun[DEVICE], n: Int, edges: Int, v_at: Int
 
 def _slope_words(n: Int, curves: Int) -> Int:
     """The words `_slopes` works in."""
-    return 3 * n + 10 * n * curves + ((n + IP_RUN - 1) // IP_RUN + SLOPE_STATE) * curves + 1
+    return 3 * n + 10 * n * curves + (2 * ((n + IP_RUN - 1) // IP_RUN) + SLOPE_STATE) * curves + 3
 
 
-def _slopes[DEVICE: Bool](mut run: InterpRun[DEVICE], n: Int, edges: Int, curves: Int, u_at: Int, f_at: Int, factor_at: Int,
-                          to_at: Int, at: Int, tol: Float64, most: Int) raises -> Bool:
+def _slopes[DEVICE: Bool](mut run: InterpRun[DEVICE], points: _Points, edges: Int, curves: Int, u_at: Int, f_at: Int,
+                          factor_at: Int, to_at: Int, at: Int, tol: Float64, most: Int) raises -> Bool:
     """The slopes of the surface at the n points (interpolate/triangle_cells.mojo `ic_slope_row`'s system) by conjugate
-    gradients with the points' own blocks inverted, at to_at, (n, V, 2); whether every curve converged: the residual's
-    norm below `tol` of the right-hand side's. mp the graph, u_at the measures, f_at the values."""
+    gradients with the points' own blocks inverted, at to_at, (n, V, 2); whether every curve converged in `most` steps:
+    the largest change of a slope in a step below `tol` (`ic_slope_sum`). mp the graph, u_at the measures, f_at the values.
+    A block's inverse times the system has its eigenvalues between 1/2 and 3/2, so each step leaves about a
+    quarter of the error, and the last change bounds what is left."""
+    var n = points.n
     var x = at + 3 * n
     var step = 2 * n * curves
     var r = x + step
@@ -192,17 +200,20 @@ def _slopes[DEVICE: Bool](mut run: InterpRun[DEVICE], n: Int, edges: Int, curves
     var d = z + step
     var times = d + step
     var sums = times + step
-    var state = sums + (n + IP_RUN - 1) // IP_RUN * curves
+    var state = sums + 2 * ((n + IP_RUN - 1) // IP_RUN) * curves
     var tol_at = state + SLOPE_STATE * curves
     var units = n * curves
     var work = 30 * (edges // n + 1)  # an edge's operations, the mean edges a point
-    run.put(tol_at, List[Float64](length=1, fill=dv(dmul(dw(tol), dw(tol)))))
+    # the tolerance, and what makes a slope per measure one of the coordinates that it is meant in: the data's, or with
+    # rescale those divided by their ranges
+    var ends: List[Float64] = [tol, points.unit[0], points.unit[1]]
+    run.put(tol_at, ends^)
 
     var moves = InterpArgs(x, r, z, d, state, 0, at, times, 0, 0, curves)
     run.run[IC_SLOPE_ROW](n, work, InterpArgs(u_at, 0, at, 0, n))
     run.run[IC_SLOPE_TIMES](units, work, InterpArgs(u_at, f_at, 0, r, n, 1, 0, 0, 0, 0, curves))
     run.run[IC_SLOPE_MOVE](units, 16, moves)
-    _slope_sum(run, n, curves, r, z, sums, state, tol_at, 1)
+    _slope_sum(run, n, curves, r, z, x, d, sums, state, tol_at, 1)
     var done = 0
     var settled = False
     while True:  # driver-loop: over the steps, _SLOPE_LOOK between two looks
@@ -214,10 +225,10 @@ def _slopes[DEVICE: Bool](mut run: InterpRun[DEVICE], n: Int, edges: Int, curves
             break
         for _ in range(min(_SLOPE_LOOK, most - done)):  # driver-loop: over the steps
             run.run[IC_SLOPE_TIMES](units, work, InterpArgs(u_at, d, 0, times, n, 0, 0, 0, 0, 0, curves))
-            _slope_sum(run, n, curves, d, times, sums, state, tol_at, 2)
+            _slope_sum(run, n, curves, d, times, x, d, sums, state, tol_at, 2)
             moves.i5 = 1
             run.run[IC_SLOPE_MOVE](units, 16, moves)
-            _slope_sum(run, n, curves, r, z, sums, state, tol_at, 3)
+            _slope_sum(run, n, curves, r, z, x, d, sums, state, tol_at, 3)
             moves.i5 = 2
             run.run[IC_SLOPE_MOVE](units, 8, moves)
             done += 1
@@ -228,12 +239,14 @@ def _slopes[DEVICE: Bool](mut run: InterpRun[DEVICE], n: Int, edges: Int, curves
     return settled
 
 
-def _slope_sum[DEVICE: Bool](run: InterpRun[DEVICE], n: Int, curves: Int, one: Int, other: Int, sums: Int, state: Int,
-                             tol_at: Int, which: Int) raises:
-    """The product of two vectors of each curve, in blocks and then in order, and what `which` makes of it."""
+def _slope_sum[DEVICE: Bool](run: InterpRun[DEVICE], n: Int, curves: Int, one: Int, other: Int, slopes: Int, way: Int,
+                             sums: Int, state: Int, tol_at: Int, which: Int) raises:
+    """The product of two vectors of each curve, in blocks and then in order, and what `which` makes of it; with the first
+    estimate (1) and after a step along `way` (3) the largest slope or change of the same blocks too."""
     var blocks = (n + IP_RUN - 1) // IP_RUN
-    run.run[IC_SLOPE_SUM](blocks * curves, 4 * IP_RUN, InterpArgs(one, other, sums, state, n, 0, tol_at, 0, 0, 0, curves))
-    run.run[IC_SLOPE_SUM](curves, blocks + 8, InterpArgs(one, other, sums, state, n, which, tol_at, 0, 0, 0, curves))
+    run.run[IC_SLOPE_SUM](blocks * curves, (4 if which == 2 else 12) * IP_RUN,
+                          InterpArgs(one, other, sums, state, n, 0 if which == 2 else -which, tol_at, slopes, way, 0, curves))
+    run.run[IC_SLOPE_SUM](curves, 2 * blocks + 8, InterpArgs(one, other, sums, state, n, which, tol_at, 0, 0, 0, curves))
 
 
 def _slope_notice(mut fields: FnResult):
@@ -314,7 +327,7 @@ def fn_scattered_fit[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF
         var dst = fields.alloc(2, shape)
         if curves > 0:
             run.load(f_at, values.address, n * curves)
-            if not _slopes(run, n, edges, curves, u_at, f_at, 2 * n + 2, to_at, work_at, f[0], q[IP_P + 1]):
+            if not _slopes(run, points, edges, curves, u_at, f_at, 2 * n + 2, to_at, work_at, f[0], q[IP_P + 1]):
                 _slope_notice(fields)
             run.take(to_at, 2 * n * curves, dst)
     run.finish()
@@ -471,7 +484,7 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     else:
         run.adopt_places(graph[0].places)
         made = _cut(run, n, edges, v_at, tri_at, beside_at, work_at, where)
-        if cubic and not _slopes(run, n, edges, curves, u_at, f_at, box_at + 2, slope_at, work_at, tol, most):
+        if cubic and not _slopes(run, points, edges, curves, u_at, f_at, box_at + 2, slope_at, work_at, tol, most):
             _slope_notice(fields)
     var tried = 1  # the cube root of the triangles: the walk from the nearest of so many is about as long
     while tried * tried * tried < made:
