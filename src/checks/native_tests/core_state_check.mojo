@@ -40,7 +40,7 @@ from core.member_abi import (
 )
 from core.member_schema import schema_find
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR,
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_TEXT,
 )
 from core.member_state_ops import (
     member_state_new_named, member_state_free, member_state_nested_of, member_state_fit,
@@ -52,7 +52,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
 from core.member_meta_archive import (
     _Head, _Reader, _Writer, _folds_whole, _foreign_inside, _labels_whole, _read_settings, _words_own_memory,
-    META_FOREIGN_DEPTH_CAP,
+    META_FOREIGN_DEPTH_CAP, META_ARCHIVE_FORMAT, META_ARCHIVE_VERSION, _open_file, _close_file, meta_archive_load,
 )
 from core.archive_member_common import ArchiveLoad
 from core.archive_load_state import archive_load_state
@@ -308,6 +308,35 @@ def _hostile(which: Int) raises:
         swap(record, made.record)
         var h = member_state_mint(made.plan.copy(), made.state, record^)  # loaded (not refused): freed as any state
         member_state_free(member_state_find(h)[].family, h)
+    elif which == 9:
+        # an ImportedTreeModel saved from a path without the model's text: its construction would read that path
+        var w = _Writer()
+        var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
+        w.text(String("ImportedTreeModel"))
+        w.word(1)  # the fitted mark
+        w.word(1)  # one named value
+        w.text(String("model_file"))
+        w.word(SCHEMA_VALUE_TEXT)
+        w.number(0.0)
+        w.word(0)
+        w.word(0)
+        w.text(String("/no/such/model.json"))
+        for _ in range(5):  # its numbers, keys, integers, texts and extents: none
+            w.word(0)
+        w.word(-1)  # no element type
+        w.word(0)  # no nested estimator
+        for _ in range(6):  # no grid entry, the grid's list mark 0, no folds
+            w.word(0)
+        var bytes = _close_file(w, total_at)
+        _ = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
+        _ = len(bytes)
+    elif which == 10:
+        # a node whose last count was lowered: the bytes it no longer covers follow it
+        var bytes = List[UInt8](length=16, fill=0)
+        var r = _Reader(Int(bytes.unsafe_ptr()), 0, 16)
+        _ = r.mark("a mark")
+        r.done("a node")
+        _ = len(bytes)
     else:
         var tree = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
         for _ in range(300):  # lists of 2^55 children each: the count of nodes owed wrapped
@@ -322,7 +351,8 @@ def test_hostile_saved_values_are_refused() raises:
     _folds_whole([Int64(0), Int64(1), Int64(2)], [1, 1, 3])  # whole folds, one of them empty
     _folds_whole(List[Int64](), List[Int]())
     var words: List[String] = ["fold 1 ends", "fold 1 ends", "a saved fold holds", "of other libraries", "fewer class labels",
-        "which no meta-estimator fits", "more children", "grid dict index", "fewer than their saved classes"]
+        "which no meta-estimator fits", "more children", "grid dict index", "fewer than their saved classes",
+        "hold 0 texts of it", "8 bytes follow the end of a node"]
     for which in range(len(words)):  # a few compares each
         var said = String("")
         try:
