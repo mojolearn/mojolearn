@@ -1,0 +1,12 @@
+diff --git a/sequence/forecast_seq_member.mojo b/sequence/forecast_seq_member.mojo
+--- a/sequence/forecast_seq_member.mojo
++++ b/sequence/forecast_seq_member.mojo
+@@ -602,7 +602,7 @@
+                 slot[].info_ready = True  # info_ and seasonal_states_ are a predict's attributes
+             elif slot[].forecast_h != h:
+                 _theta_run(slot, call, h)
+-            _publish(slot, call, major, h, slot[].forecast_h, Int(slot[].forecast.unsafe_ptr()),
++            _publish(slot, call, major, h, h, Int(slot[].forecast.unsafe_ptr()),  # SABOTAGE the stored rows read h wide
+                      Int(slot[].info.unsafe_ptr()), Int(slot[].states.unsafe_ptr()), info_words)
+         else:
+             var forecast = List[Float32](length=slot[].batch * h, fill=0.0)
