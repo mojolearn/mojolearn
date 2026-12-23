@@ -1,0 +1,11 @@
+--- a/training/nn_init_run.mojo
++++ b/training/nn_init_run.mojo
+@@ -632,7 +632,7 @@
+         var other = keys.unsafe_load(s * cols + c)
+         if other < key or (other == key and s < r):
+             rank += 1
+-    if rank < zeros:
++    if rank <= zeros:  # SABOTAGE w701b-init-sparse-extra-zero (lane w701b): one row more than ceil(sparsity * rows) zeroed in each column
+         dst.unsafe_store(i, Float32(0.0))
+
+

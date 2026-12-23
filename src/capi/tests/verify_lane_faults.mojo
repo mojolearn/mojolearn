@@ -353,6 +353,7 @@ def test_nn_init_functions() raises:
     _matched("identity.nn-init.orthogonal.wide")
     _matched("identity.nn-init.sparse.row")
     _matched("identity.nn-init.sparse.values")
+    _matched("identity.nn-init.sparse")  # lane w701b, arm w701b_init_sparse_extra_zero
     _matched("identity.nn-init.constant")
     _matched("identity.nn-init.ones")
     _matched("identity.nn-init.zeros")

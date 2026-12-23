@@ -2321,6 +2321,9 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_pattern_last_element.
 # coverage-c-w701-init-formulas: one wrong word in each of calculate_gain, trunc_normal_, xavier_*, orthogonal_ and
 # sparse_; identity.nn-init.calculate-gain.leaky-relu-slope, .trunc-normal, .xavier-*, .orthogonal.*, .sparse.row WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_formulas.patch	# column: cpu
+# coverage-c-w701b-init-sparse-extra-zero (lane w701b): nn_init_sparse_cell zeroes one row more of each column;
+# identity.nn-init.sparse WRONG (3 zeros a column for 2)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w701b_init_sparse_extra_zero.patch	# column: cpu
 # coverage-c-w701-schedule-epoch-skipped: training/schedule_member.mojo `_step_to` advances two epochs;
 # identity.schedule-object.multi-step, .warm-restarts, .linear, .polynomial, .cyclic-triangular2, .chained WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_schedule_epoch_skipped.patch	# column: cpu

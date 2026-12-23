@@ -69,6 +69,17 @@ def test_text_contains_dtype_and_shape_follow_the_c_runner():
     assert any(x.startswith("    lane.expect_values.append(Float64(_bits64(UInt64(") for x in lines)  # the NaN
 
 
+def test_a_property_is_one_expectation_of_its_own():
+    # lane w701b (nn.init.sparse_): a range and each column's count of zeros, where the rule fixes no value
+    assert T.expectation_lines([{"name": "r", "column_zeros": 2}, {"name": "r", "range": [-7, 7]}], "f") == (
+        T.entry_lines("r", T.EXPECT_COLUMN_ZEROS, [2], 0, "", -1, None)
+        + T.entry_lines("r", T.EXPECT_RANGE, [-7, 7], 0, "", -1, None))
+    assert T.entry_origin(T.EXPECT_COLUMN_ZEROS, "independent") == "independent"
+    for bad in ({"name": "r", "range": [1]}, {"name": "r", "column_zeros": 2, "values": [0.0]}):
+        with pytest.raises(T.TableError, match="a property is one expectation of its own"):
+            T.expectation_lines([bad], "f")
+
+
 def test_a_malformed_expectation_refuses_the_table():
     with pytest.raises(T.TableError, match="no MOJOLEARN_DTYPE_ name"):
         T.expectation_lines([{"name": "x", "values": [1.0], "dtype": "Q99"}], "f")
