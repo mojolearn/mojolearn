@@ -19,7 +19,8 @@ n + m has the bounds [lo_j, hi_j], either side infinite. A nonbasic column sits 
 one at 0); the basis starts as the logical columns (B = I).
 
 THE METHOD (revised, the explicit inverse B^-1 updated by the pivot's row operations: the primal body's `_pivot`,
-`_load_column` and `_prices`, called, not copied; no LU factors and no refactorization):
+`_load_column` and `_prices`, called, not copied; B^-1 is recomputed from the basis columns by the primal body's
+`sx_refactor` after every m pivots of a run and on its residual test, D5):
   dual phase 1 (only when the logical basis is not dual feasible): the BOX SUBPROBLEM (Pan; Koberstein, "The dual
     simplex method", 2005, section 4.4): the same rows with right-hand side 0 and every column's bounds replaced by
     [-1, 1] (free), [0, 1] (only a lower bound), [-1, 0] (only an upper bound), [0, 0] (both). Every basis of a
@@ -45,6 +46,15 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      with D2's index tie-break never cycles).
   D4 the reduced costs d are kept by the pivot's update d_j <- d_j - (d_q / alpha_q) alpha_j and recomputed from
      the prices at each phase's start; the basic values by the primal body's pivot.
+  D5 (lane w747a) THE BASIS IS FACTORED AGAIN after every m pivots of a run, and once between, after ceil(m / 2)
+     pivots, when max_k |b_k - (A x + s)_k| (each row folded over the columns ascending) is above tol_p * max(1,
+     max |b|): B^-1 by `sx_refactor` (optimize/simplex_body.mojo S5 / S6: the same body, the same rule), then x_B =
+     B^-1 (b - N x_N) and the reduced costs from the prices, every nonbasic column where it stands.
+  D6 WHY IT ENDS. Under D1 / D2 a pivot with a positive dual step raises the dual objective, so no basis returns
+     between two such pivots; a run of zero steps (dual degenerate) is the only way to cycle, and after n + 2 m of
+     them D3 switches to Bland's rule for the rest of the solve, under which the dual simplex method visits no
+     basis twice. The fixture of it is the dual of Beale's cycling example (verify test
+     identity.fn-optimize-lp-ds.beale-dual).
 Iteration limit (status 1): maxiter pivots over all phases.
 
 THE WORKSPACE. One problem's words: a UInt64 slice and an Int32 slice sized by `opt_dual_simplex_scratch` /
@@ -53,10 +63,11 @@ allocation, no launch, no Python.
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dlt, dgt, dge, deq, dneg, dabs,
-    dcanon,
+    dmax, dcanon,
 )
 from optimize.linalg_body import PI
 from optimize.simplex_body import PW, SxLayout, _layout, _prices, _load_column, _pivot, _finite, lp64_publish
+from optimize.simplex_body import sx_refactor  # lane w747a: the one body of the basis's factorization
 from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED, LP_SOLVER_DUAL_SIMPLEX
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ
 from optimize.words import SW_SL, SW_SU, SF_TOL, SF_PRIMAL
@@ -65,15 +76,17 @@ from optimize.words import SW_SL, SW_SU, SF_TOL, SF_PRIMAL
 @always_inline
 def opt_dual_simplex_scratch(n: Int, mub: Int, meq: Int) -> Int:
     """UInt64 words of one problem: the primal body's layout for m rows and n columns (the rows' block m x n, rhs,
-    a temporary, B^-1 m x m, x_B, cost, pi, col, n spare words), then lo, hi, x, d and the pivot row (n + m each)."""
+    a temporary, B^-1 m x m, x_B, cost, pi, col, n spare words, the basis's factors m x m), then lo, hi, x, d and
+    the pivot row (n + m each)."""
     var m = mub + meq
-    return m * n + 5 * m + m * m + 2 * n + 5 * (n + m)
+    return m * n + 5 * m + 2 * m * m + 2 * n + 5 * (n + m)
 
 
 @always_inline
 def opt_dual_simplex_iscratch(n: Int, mub: Int, meq: Int) -> Int:
-    """Int32 words of one problem: the basis (m) and each column's basic row, -1 when nonbasic (n + m)."""
-    return 2 * (mub + meq) + n
+    """Int32 words of one problem: the basis (m), each column's basic row, -1 when nonbasic (n + m), and the
+    factorization's row order (m)."""
+    return 3 * (mub + meq) + n
 
 
 @fieldwise_init
@@ -148,6 +161,13 @@ def _ds_place(L: SxLayout, D: DsLayout, ws: PW, pos: PI, zero_rhs: Bool):
         elif uf:
             x = hi
         ws[D.xv + j] = x
+    _ds_basic_values(L, D, ws, pos, zero_rhs)
+
+
+@always_inline
+def _ds_basic_values(L: SxLayout, D: DsLayout, ws: PW, pos: PI, zero_rhs: Bool):
+    """x_B = B^-1 (b - N x_N) with every nonbasic column where it stands, each fold ascending (`_ds_place`'s own
+    lines; D5 calls them again after a factorization)."""
     for k in range(D.m):  # native data loop (over the rows)
         var acc = D64_ZERO if zero_rhs else ws[L.rhs + k]
         for j in range(D.n):  # native data loop (over the structural columns, ascending)
@@ -192,13 +212,78 @@ def _ds_dual_feasible(D: DsLayout, ws: PW, pos: PI, mub: Int, lbb: PW, ubb: PW, 
 
 
 @always_inline
-def _ds_run(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, tol: D64, tolp: D64, maxiter: Int,
-            mut nit: Int) -> Int:
+def _ds_residual(L: SxLayout, D: DsLayout, ws: PW, pos: PI, zero_rhs: Bool) -> D64:
+    """D5's test: max_k |b_k - (A x)_k - s_k| over the rows, x and s the current point (a basic column's value, a
+    nonbasic one's bound), each row folded over the columns ascending."""
+    var worst = D64_ZERO
+    for k in range(D.m):  # native data loop (over the rows)
+        var acc = D64_ZERO if zero_rhs else ws[L.rhs + k]
+        for j in range(D.n):  # native data loop (over the structural columns, ascending)
+            var r = Int(pos[j])
+            var x = ws[D.xv + j]
+            if r >= 0:
+                x = ws[L.xb + r]
+            acc = dsub(acc, dmul(ws[L.s + k * D.n + j], x))
+        var rs = Int(pos[D.n + k])
+        var s = ws[D.xv + D.n + k]
+        if rs >= 0:
+            s = ws[L.xb + rs]
+        var size = dabs(dsub(acc, s))
+        if dgt(size, worst):
+            worst = size
+    return worst
+
+
+@always_inline
+def ds_duals_suit(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, mub: Int, lbb: PW, ubb: PW,
+                  tol: D64) -> Bool:
+    """After a solve that ended 0 on bounds inside the caller's (`lbb`, `ubb`): the prices (left in the layout's
+    `pi`) and the reduced costs again from the basis, and whether they suit the CALLER'S bounds where each nonbasic
+    column stands: d >= -tol at its lower bound, d <= tol at its upper one, |d| <= tol for a free one at 0 (a
+    column whose own bounds are equal takes either sign). True: the basis is optimal for the caller's problem, and
+    its prices are that problem's marginals (the interior-point method's crossover, optimize/ipm_body.mojo I6)."""
+    _ds_reduced(L, D, ws, basis, pos)
+    for j in range(D.cols):  # native data loop (over the columns)
+        if Int(pos[j]) >= 0:
+            continue
+        var lo = D64_ZERO
+        var hi = D64_ZERO
+        if j < D.n:
+            lo = lbb[j] if _finite(lbb[j]) else D64_NEG_INF
+            hi = ubb[j] if _finite(ubb[j]) else D64_INF
+        elif j - D.n < mub:
+            hi = D64_INF
+        if deq(lo, hi):
+            continue
+        var d = ws[D.d + j]
+        var x = ws[D.xv + j]
+        if _finite(lo) and deq(x, lo):
+            if dlt(d, dneg(tol)):
+                return False
+        elif _finite(hi) and deq(x, hi):
+            if dgt(d, tol):
+                return False
+        elif dgt(dabs(d), tol):
+            return False
+    return True
+
+
+@always_inline
+def _ds_run(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, tol: D64, tolp: D64, zero_rhs: Bool,
+            maxiter: Int, mut nit: Int) -> Int:
     """Dual simplex pivots on the working bounds until every basic value is within them (0), a leaving row has no
-    entering column (LP_INFEASIBLE: the dual is unbounded) or the iteration limit (LP_ITERATION_LIMIT)."""
+    entering column (LP_INFEASIBLE: the dual is unbounded) or the iteration limit (LP_ITERATION_LIMIT). `zero_rhs`:
+    the rows' right-hand side is 0 (the box subproblem), for D5's residual and basic values."""
     var m = D.m
     var bland = False
     var stall = 0
+    # D5: the residual's limit, once per run
+    var since = 0
+    var bmax = D64_ONE
+    if not zero_rhs:
+        for k in range(m):  # native data loop (over the rows, once per run)
+            bmax = dmax(bmax, dabs(ws[L.rhs + k]))
+    var rlimit = dmul(tolp, bmax)
     while True:  # native data loop (over the pivots, at most maxiter in all)
         # D1 (D3 once stalled): the leaving row
         var p = -1
@@ -288,12 +373,22 @@ def _ds_run(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, tol: D64, tolp
         pos[jp] = Int32(-1)
         pos[q] = Int32(p)
         nit += 1
+        # D5: the basis factored again (one integer compare a pivot otherwise)
+        since += 1
+        var again = since >= m
+        if not again and 2 * since == m + (m & 1):
+            again = dgt(_ds_residual(L, D, ws, pos, zero_rhs), rlimit)
+        if again:
+            since = 0
+            if sx_refactor(L, ws, basis, pos + D.cols):
+                _ds_basic_values(L, D, ws, pos, zero_rhs)
+                _ds_reduced(L, D, ws, basis, pos)
 
 
 @always_inline
 def ds_layout_extra(L: SxLayout, n: Int, m: Int) -> DsLayout:
     """This body's words after the primal body's layout `L` (= `_layout(m, n)`)."""
-    var base = L.vals + n
+    var base = L.lu + m * m
     return DsLayout(n, m, n + m, L.sign, base, base + (n + m), base + 2 * (n + m), base + 3 * (n + m),
                     base + 4 * (n + m))
 
@@ -338,7 +433,7 @@ def ds_solve(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, mub: Int, cb:
         # dual phase 1: the box subproblem
         _ds_bounds(D, ws, mub, lbb, ubb, True)
         _ds_place(L, D, ws, pos, True)
-        status = _ds_run(L, D, ws, basis, pos, tol, tolp, maxiter, nit)
+        status = _ds_run(L, D, ws, basis, pos, tol, tolp, True, maxiter, nit)
         _ds_reduced(L, D, ws, basis, pos)
     var certain = True
     if status == 0 and not _ds_dual_feasible(D, ws, pos, mub, lbb, ubb, tol):
@@ -351,7 +446,7 @@ def ds_solve(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, mub: Int, cb:
     if status == 0:
         _ds_bounds(D, ws, mub, lbb, ubb, False)
         _ds_place(L, D, ws, pos, False)
-        status = _ds_run(L, D, ws, basis, pos, tol, tolp, maxiter, nit)
+        status = _ds_run(L, D, ws, basis, pos, tol, tolp, False, maxiter, nit)
         if status == 0 and not certain:
             status = LP_UNBOUNDED
     else:
