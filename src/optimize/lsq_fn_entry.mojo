@@ -16,6 +16,12 @@ vector, the Jacobian and nnls's products are passes over the data, which a GPU l
 forms exist (docs/plans/OPEN_WORK_0.9.2.md section E2: the task, its files and its design) a GPU library says once a
 call, as a notice of the RESULT in core/host_ran.mojo's words, that the solve ran on the CPU; the CPU library compiles
 none of it. capi/tests/function_gpu_cases_w749.json reads the notice.
+nnls's DEVICE FORM (audit w749a, 2026-12-23): a problem with more rows than columns is first reduced by ONE QR
+factorization of [A | b] on the column's own device (`_nnls_reduced`: the device kernels in a GPU library, their host
+twin of the same bits in the CPU library), and the active set then works on the n x n triangle, n the unknowns'
+count; that problem's notice is gone. A problem with no more rows than columns is solved as before and still says so.
+least_squares and curve_fit are unchanged: their residuals and Jacobian come from the user-model evaluator, whose
+device form is one thread a problem (optimize/device.mojo), not one thread a data point.
 
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
   arrays 0  x0 | xdata | A; 1 the lower bounds | ydata | b; 2 the upper bounds | p0; 3 sigma; 4, 5 curve_fit's bounds
@@ -30,7 +36,11 @@ from checks.numerics import _nd_div, _nd_inf, _nd_mul
 from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr, f5_mint, f5_shape_text,
 )
+from std.math import ceildiv
 from core.host_finite_scan import host_all_finite_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
@@ -541,6 +551,55 @@ def _has_nan(src: List[Float32]) -> Bool:
 # ---------------------------------------------------------------- nnls
 
 
+#: The most columns the tree's QR takes (x_decomp/linalg_types.mojo `_validate_shape`: the n x n triangle is addressed
+#: by 32-bit words). A wider problem is not reduced (`_nnls_tall`).
+comptime _QR_MOST_COLUMNS = 46340
+
+
+def _nnls_tall(m: Int, n: Int) -> Bool:
+    """Whether nnls reduces its problem by a QR factorization first (`_nnls_reduced`): [A | b] must be tall (the
+    tree's QR factors a matrix of at least as many rows as columns) and within the QR's column limit. A size rule of
+    the factorization, on every column alike; no other shape is treated differently."""
+    return m > n and n + 1 <= _QR_MOST_COLUMNS
+
+
+def _nnls_reduced(a_at: Int, b_at: Int, m: Int, n: Int) raises -> List[Float32]:
+    """THE DATA-SIZED PASS OF nnls, ON THE COLUMN'S OWN DEVICE (audit w749a, 2026-12-23): R of the QR factorization of
+    the tall [A | b], (n + 1) x (n + 1) row major. Its leading n x n triangle and the first n words of its last
+    column are a nonnegative least-squares problem with the SAME minimizer (Q is orthogonal: |A x - b|^2 =
+    |R_A x - d|^2 + tail^2, tail the last diagonal word), so the active-set loop that follows reads n words a row
+    and never A again.
+
+    A GPU library runs the factorization on the device (x_decomp/linalg_public_device.mojo `device_qr_r`: the kernels
+    of PCA's full solver, `core`'s Householder QR); the CPU library runs its host twin, whose answer is the device's
+    bit for bit (x_decomp/pca_full_oracle.mojo `host_qr_factor`). The device code is imported inside the GPU branch
+    only: the CPU library never names it. The one copy: [A | b] as the QR's input, filled across the host's workers
+    (the rows are independent); the QR destroys its input, never the caller's arrays."""
+    var wide = n + 1
+    var aug = List[Float32](length=m * wide, fill=Float32(0))
+    var g_at = Int(aug.unsafe_ptr())
+    var tasks = host_predict_task_count_work(m, m * wide)
+    var chunk = ceildiv(m, tasks)
+
+    def fill(u: Int) {imm a_at, imm b_at, imm g_at, imm m, imm n, imm chunk}:
+        for i in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one host task's rows)
+            var row = lsq_at(g_at) + i * (n + 1)
+            for j in range(n):  # native data loop (one row)
+                row[j] = lsq_at(a_at)[i * n + j]
+            row[n] = lsq_at(b_at)[i]
+
+    host_parallelize(fill, tasks)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        from x_decomp.pca_full_oracle import host_qr_factor
+        var r = host_qr_factor(aug, m, wide)
+        return r^
+    else:
+        from x_decomp.linalg_public_device import device_qr_r
+        var r = device_qr_r(aug, m, wide)
+        _ = len(aug)  # alive past the upload
+        return r^
+
+
 def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """scipy/optimize/_nnls.py `nnls`, in its order."""
     var sa = opt_shape(q, 0)
@@ -561,23 +620,45 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
                     + ", while the shape of b is " + f5_shape_text(_one(rows)))
     var x = f5_field("x", MEMBER_F32, _one(n), True)
     var rnorm = Float32(0)
+    var on_host = False  # whether the pass over A's rows ran on the CPU (said by a GPU library below)
     if n == 0 or m == 0:
         if m > 0:
             rnorm = opt_sqrt(opt_dot(lsq_at(a[1]), lsq_at(a[1]), m))
     else:
         var most = q[_I_LIMIT] if q[_I_LIMIT] > 0 else 3 * n  # scipy: None or 0
-        if not nnls_solve(lsq_at(a[0]), lsq_at(a[1]), m, n, most, lsq_at(f5_addr(x)), rnorm):
+        var enough = True
+        if _nnls_tall(m, n):
+            # audit w749a: the pass over A's rows is one QR on the column's device (`_nnls_reduced`); the active set
+            # then works on the n x n triangle (n words a row, the parameters' count), on every column the same
+            var r = _nnls_reduced(a[0], a[1], m, n)
+            var wide = n + 1
+            var small = List[Float32](length=n * n + n, fill=Float32(0))  # the triangle, then d
+            for i in range(n):  # small-loop(over the parameters: the triangle's rows; below the diagonal stays 0)
+                for j in range(i, n):  # small-loop(over the parameters)
+                    small[i * n + j] = r[i * wide + j]
+                small[n * n + i] = r[i * wide + n]
+            var tri = lsq_at(Int(small.unsafe_ptr()))
+            enough = nnls_solve(tri, tri + n * n, n, n, most, lsq_at(f5_addr(x)), rnorm, m, r[n * wide + n])
+            _ = len(small)
+        else:
+            on_host = True
+            enough = nnls_solve(lsq_at(a[0]), lsq_at(a[1]), m, n, most, lsq_at(f5_addr(x)), rnorm, m, Float32(0))
+        if not enough:
             raise Error("RuntimeError: Maximum number of iterations reached.")
     var fields = List[ResultArray]()
     fields.append(x^)
     fields.append(_put_one("rnorm", rnorm))
     comptime if HOST_RAN_REPORTS:
-        # lane w749: a GPU library says once a call that the solve ran on the CPU (core/host_ran.mojo)
-        var notices = List[String]()
-        notices.append(host_ran_text(String("optimize.nnls"), String("the active-set solve over A"),
-                                     String(_HOST_WHY)))
-        var categories = _one(MEMBER_NOTICE_CATEGORY_USER)
-        result_notices_append(fields, notices, categories)
+        # lane w749: a GPU library says once a call that the solve ran on the CPU (core/host_ran.mojo). Audit w749a:
+        # only where it did, a problem with no more rows than columns (`_nnls_tall`); a tall one's pass over A ran on
+        # the device and says nothing
+        if on_host:
+            var notices = List[String]()
+            notices.append(host_ran_text(String("optimize.nnls"), String("the active-set solve over A"),
+                                         String("A has no more rows than columns, and the device factorization "
+                                                + "that reduces the problem takes a tall matrix")))
+            var categories = _one(MEMBER_NOTICE_CATEGORY_USER)
+            result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
 
 

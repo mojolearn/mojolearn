@@ -1211,9 +1211,15 @@ def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF):
 # ---------------------------------------------------------------- nnls
 
 
-def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Float32) -> Bool:
+def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Float32, rows: Int,
+               tail: Float32) -> Bool:
     """Lawson and Hanson's min |A x - b| over x >= 0 for the row-major m x n A (L4); False when maxiter least-squares
-    solves were not enough. The dual A^T (b - A x), one product a column, is split across the host's workers."""
+    solves were not enough. The dual A^T (b - A x), one product a column, is split across the host's workers.
+
+    `rows` and `tail` (audit w749a) describe a problem REDUCED by an orthogonal factorization (optimize/lsq_fn_entry.mojo
+    `_nnls_reduced`: A and b here are the triangle R and the top of Q^T b of a problem of `rows` rows, `tail` the part
+    of Q^T b below them, which no x reaches): L4's threshold keeps the original problem's row count and |b|, and the
+    residual's norm takes the tail in. An unreduced problem passes rows = m and tail = 0, and nothing changes."""
     var cols = List[Float32](length=m * n, fill=Float32(0))  # A by columns
     var room = List[Float32](length=m + 4 * n, fill=Float32(0))
     var k_most = min(m, n)
@@ -1248,7 +1254,10 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
     for j in range(n):  # native data loop (the columns)
         x[j] = Float32(0)
         widest = opt_max(widest, size[j])
-    var tol = _nd_mul(_nd_mul(_nd_mul(Float32(10), LSQ_EPS), Float32(max(m, n))), _nd_mul(widest, _norm(b, m)))
+    var b_size = _norm(b, m)
+    if tail != Float32(0):
+        b_size = opt_sqrt(_nd_add(_nd_mul(b_size, b_size), _nd_mul(tail, tail)))
+    var tol = _nd_mul(_nd_mul(_nd_mul(Float32(10), LSQ_EPS), Float32(max(max(m, rows), n))), _nd_mul(widest, b_size))
     var c = lsq_at(c_at)
     var solves = 0
     var enough = True
@@ -1335,6 +1344,8 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
             acc = _nd_sub(acc, _nd_mul(c[passive[t] * m + i], x[passive[t]]))
         r[i] = acc
     rnorm = _norm(r, m)
+    if tail != Float32(0):
+        rnorm = opt_sqrt(_nd_add(_nd_mul(rnorm, rnorm), _nd_mul(tail, tail)))
     _ = len(cols)
     _ = len(room)
     _ = len(work)
