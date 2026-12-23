@@ -3873,6 +3873,10 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             words.append(0.0 if slot[].classifier else 1.0)  # the decision tree's member kind (core/schema/tree.json)
             for k in range(len(saved)):  # small-loop(the saved form's NEW words, once per tree read)
                 words.append(saved[k])
+            # (lane w720) NEW word 2, the forest's criterion, which its tree's tree_.impurity is of: the saved form
+            # leaves it -1 (a loaded forest is made by name with its own), so a regressor's tree was refused its
+            # impurity and an entropy classifier's tree answered gini
+            words[3] = Float64(_fitted_criterion(slot))
             slot[].est_words = words^
             call[].dst = MemberMatrix(Int(slot[].est_words.unsafe_ptr()), 1, len(slot[].est_words), MEMBER_F64)
         elif part == 1:
