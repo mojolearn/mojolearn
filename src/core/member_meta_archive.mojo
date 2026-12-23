@@ -150,6 +150,21 @@ state a method answered (`allocate_state`, `decode_session`, `CausalLM.load`) ha
 states it holds are put into its record when it is minted (core/member_state_ops.mojo `_output_values`), and where the
 class cannot be made by name without more, the load makes it empty (MEMBER_NEW_BLANK, `_blank`) and the parts fill it.
 What a load gives back is a state of its own: the same bits, no caller's array, no open connection.
+A layer's weights, a stream's, a point sequence's or a generator's position, a schedule's place and a BatchSource's epoch
+are saved so too. A Program, a graph, a Session in use and a SingleCellData with elements have files of their own: their
+members refuse the save in words that name them (it wrote their settings, and the load gave back an empty one).
+
+ONE OBJECT NAMED TWICE (lane w776): two estimators given one kernel, a composite whose members share a scaler. A state a
+file has written already is not written again: the value holds _MARK_SHARED and its place among the file's nested
+estimators, counted as each one ends, and the load gives both holders the one state it made (core/member_state_table.mojo
+`member_state_mark_shared`: each holds it, the last one's release frees it). A parameter set through one holder is read
+through the other, as on the saved states (core/member_state_ops.mojo `member_state_shared_written`). Only what a caller
+saves is written so: a clone copies each nested estimator by itself, as scikit-learn's does. Two estimators in two files
+share nothing.
+
+A RandomStream GIVEN AS A SEED (core/seed_stream.mojo): a state blob holds the stream too, at its position, as the one
+nested state of the integer value, so the loaded estimator's next fit draws what the saved one's would; estimators that
+share the stream still do. A model file (mojolearn_model_save) holds the integer of the last fit alone.
 
 A NESTED STATE ON A GPU COLUMN (audit r8-core): saved as its plain save is. The walk's EXPORT carries no device flag,
 so every member answers host words (core/member_abi.mojo WHERE THE WORDS LIVE; a device-only block comes down once
@@ -217,6 +232,12 @@ from core.member_state_table import member_state_find_held  # lane w50-core: `me
 from core.member_state_drop import member_state_free_made
 # lane w60a-live-state: the nested states a load keeps for the state it makes (`_construct`)
 from core.member_state_table import member_state_mark_owned, member_state_keep, member_state_orphaned
+# lane w776 (ONE OBJECT NAMED TWICE; A RandomStream GIVEN AS A SEED)
+from core.member_state_table import (
+    member_state_mark_shared, member_state_shared_held, member_state_hold_more, member_state_streams_seen,
+    member_state_streams_note,
+)
+from core.seed_stream import seed_marked, seed_is_stream, seed_handles
 from core.member_host_params import member_host_caller_handles, member_host_lend_specs
 from core.meta_words import (
     meta_rfe_renews, meta_carrier_renews, meta_iterimp_renews, meta_search_renews, meta_admit_search_serves,
@@ -246,7 +267,8 @@ from core.saved_parts import (
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_families import (
     MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_LM_BYTE,
-    MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_SEQUENTIAL,
+    MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_NN_SCHEDULE,
+    MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_RANDSTREAM, MEMBER_FAMILY_SINGLE_CELL_DATA,
 )
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
 from core.archive_member_entry import archive_sequential_bytes
@@ -300,8 +322,10 @@ comptime STATE_VALUES_WAITING = 2
 #: and a table's columns were no longer checked by name. A VALUE carries an array parameter's own extents and element
 #: type (`SchemaValue.shape`, `.elem_dtype`), so a loaded state's next fit reads the array the saved one was given.
 #: Version 5: a fitted NAMED carries, after those, whether the fit's input was copied (`input_copied_`,
-#: `fortran_copied_`), which a loaded state answered False. This library reads the version it writes and no other.
-comptime META_ARCHIVE_VERSION = 5
+#: `fortran_copied_`), which a loaded state answered False. Version 6 (lane w776): a nested estimator's marker may be
+#: _MARK_SHARED, and an integer value may hold the RandomStream it was drawn from. This library reads the version it
+#: writes and no other.
+comptime META_ARCHIVE_VERSION = 6
 #: The deepest nesting a file may hold (a NAMED's nested settings and a MEMBER's nested states each count one level
 #: per CHILD; a Pipeline-free three-deep meta-estimator needs five).
 comptime META_ARCHIVE_DEPTH_CAP = 10
@@ -313,6 +337,9 @@ comptime _MARK_NONE = 0
 comptime _MARK_CHILD = 1
 #: (lane meta-rest, version 2) a FOREIGN node follows: bytes the library that made the nested estimator wrote
 comptime _MARK_FOREIGN = 2
+#: (lane w776, version 6) an int64 follows: the place, among the nested estimators that ended before this one, of the
+#: state this value names too (module note ONE OBJECT NAMED TWICE)
+comptime _MARK_SHARED = 3
 #: (lane misc-b2) the top NAMED's fitted mark of a SETTINGS HAND-OVER (`meta_settings_save`: check(fit_both=True)
 #: rebuilds the estimator in the other column's library from its settings and fits it there): the class and settings
 #: only, made by name unfitted on load, for every class (a fitted mark is 1, a nested estimator's settings 0)
@@ -395,7 +422,7 @@ def meta_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
     var bytes = List[UInt8]()
     swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
     if buf == 0 or len(bytes) == 0:
-        bytes = meta_archive_save(plan, record, state)
+        bytes = meta_archive_save(plan, record, state, True)
     var n = len(bytes)
     if buf == 0:
         swap(bytes, record.save_bytes)  # kept for the copy call
@@ -417,7 +444,7 @@ def meta_model_file_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: I
     save bytes are neither read nor dropped. Once per ask."""
     if not _walk_file(plan, record):
         return archive_model_save(plan, record, state)
-    return meta_archive_save(plan, record, state)
+    return meta_archive_save(plan, record, state, True)
 
 
 def meta_model_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) raises -> MemberNamed:
@@ -465,7 +492,8 @@ def meta_handover_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, st
 # class-checked load and the clone of every state made by name (docs/plans/NOT_IN_CORE_2026-12-07.md rows 15, 19, 21)
 
 
-def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, abi: Int) raises -> List[UInt8]:
+def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, abi: Int,
+                     whole: Bool = False) raises -> List[UInt8]:
     """THE STATE BLOB of any state made by name (row 15: what every adapter's pickle, copy, deepcopy and saved-state
     format held in its own words: Python's {abi, schema_hash, classes, blocks, labels, label_kind, y_matrix} dict,
     Julia's SavedState, Go's Save, Rust's "MOJOLEARN-RS-STATE-1", C++'s, R's and MATLAB's save_state; now ONE core
@@ -487,22 +515,25 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     so a blob loads (`meta_state_load`) as the same class, fitted or not, with its settings, grid and folds, its
     labels (TEXT or numeric) and its fitted shape, predicting what the saved state predicts (THE SAME BITS: every
     fitted word comes from the blob). `abi` is the C library's CAPI_ABI_VERSION (the C entry passes it: core does not
-    import capi). Once per pickle; the inner bytes copied once into the blob (Care: once per save, no loop)."""
+    import capi). `whole` (lane w776): a caller's own save, which also holds each RandomStream given as a seed and writes
+    an object two values name once; without it (a state remade in another library, whose streams stay the caller's) each
+    value stands alone. Once per pickle; the inner bytes copied once into the blob (Care: once per save, no loop)."""
     if not record.named():
         raise Error("ValueError: mojolearn core C API: a state blob reads the schema: the state was made by "
             + "mojolearn_member_new, not by name (make it with mojolearn_estimator_new_named)")
     var fitted = record.fitted or _fit_in_member(plan.family)
     var inner = List[UInt8]()
     if not fitted and _member_holds(plan, state):
-        inner = meta_archive_save(plan, record, state)  # lane w776: THE STATES NO FIT MADE (module note)
+        inner = meta_archive_save(plan, record, state, whole, whole)  # lane w776: THE STATES NO FIT MADE (module note)
         fitted = True
     elif fitted:
-        inner = meta_handover_bytes(plan, record, state)
+        inner = meta_handover_bytes(plan, record, state, whole)
     elif plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
-        inner = meta_archive_save(plan, record, state)  # a class with no fit: its settings are its whole state
+        # a class with no fit: its settings are its whole state
+        inner = meta_archive_save(plan, record, state, whole, whole)
         fitted = True
     else:
-        inner = meta_settings_save(plan, record, state)
+        inner = meta_settings_save(plan, record, state, whole)
     var w = _Writer()
     var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
     w.word(0)  # version 3: the checksum's word (at STATE_BLOB_SUM_FROM - 8), filled in at the end
@@ -544,6 +575,8 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     # multiple of 8 here, so its bytes append unchanged): values the settings form cannot write (a nested estimator
     # freed with no copy kept) leave the mark NONE and the blob as it was before this section
     var tail = _Writer()
+    tail.shares = whole
+    tail.streams = whole
     try:
         if values_mark == STATE_VALUES_WAITING:
             var waiting = member_state_find(record.pending)
@@ -617,7 +650,7 @@ def meta_state_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
     var bytes = List[UInt8]()
     swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
     if buf == 0 or not _state_tagged(Int(bytes.unsafe_ptr()), len(bytes)):
-        bytes = meta_state_bytes(plan, record, state, abi)
+        bytes = meta_state_bytes(plan, record, state, abi, True)
     var n = len(bytes)
     if buf == 0:
         swap(bytes, record.save_bytes)  # kept for the copy call
@@ -797,8 +830,12 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
         except:
             keys = List[String]()
             values = List[SchemaValue]()
+    var ours = saved.index == made.record.index
     if len(keys) == 0:
-        _free_handles(saved.children)
+        if len(saved.children) > 0:
+            if ours:
+                _streams_named(made.record, saved)
+            _own_named(saved.children, _named_handles(made.record), List[Int]())  # (its nested estimators are freed)
         saved.children = List[Int]()
         return
     # audit w64a-setparams (ownership; lane w773: every class): a nested state the tail made and the set_params put in
@@ -819,11 +856,15 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
         # member refuses the carry here, the replacement is dropped: the state stays as its inner bytes made it (the
         # rule above for a refused set_params). One compare per load whose tail sends a value
         member_host_pending_drop(made.record)
-    var named = member_host_caller_handles(made.record)  # every handle the live or waiting record names
+    if ours and len(saved.children) > 0:
+        _streams_named(made.record, saved)
+    var named = _named_handles(made.record)  # every handle the live or waiting record names
     if made.record.pending != 0:
         try:
             var waiting = member_state_find(made.record.pending)
-            var more = member_host_caller_handles(waiting[].record)
+            if ours and len(saved.children) > 0:
+                _streams_named(waiting[].record, saved)
+            var more = _named_handles(waiting[].record)
             for k in range(len(more)):  # small-loop(the handles the waiting record names: a few)
                 named.append(more[k])
         except:
@@ -1043,7 +1084,8 @@ def meta_walk_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: 
     _ = len(w.bytes)  # read in place by the load above (AGENTS.md part 6)
 
 
-def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
+def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int,
+                        whole: Bool = False) raises -> List[UInt8]:
     """The state's hand-over bytes (`meta_handover_save_into`, the state blob's inner bytes, the thread checks'
     digest): a state not made by name is refused in the model file's words; a META or a held family:
     "mojolearn-meta-1"; a class whose own model file the core writes: that file, or, when that file refuses the
@@ -1055,7 +1097,7 @@ def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     if not record.named():
         return archive_model_save(plan, record, state)  # refused in its words (made by mojolearn_member_new)
     if plan.family == MEMBER_FAMILY_ENSEMBLE or _held_family(plan.family):
-        return meta_archive_save(plan, record, state)
+        return meta_archive_save(plan, record, state, whole, whole)
     if archive_class_format(record.name).byte_length() > 0:
         if not record.fitted:
             return archive_model_save(plan, record, state)  # the NotFittedError words of the class's save
@@ -1067,7 +1109,7 @@ def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int
             # Was: a bare `except`, so a lost member or a bad block was hidden behind the walk.
             if not archive_save_settings_refused(String(error), record):
                 raise error^
-    return meta_archive_save(plan, record, state)
+    return meta_archive_save(plan, record, state, whole, whole)
 
 
 def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> Bool:
@@ -1183,8 +1225,19 @@ struct _Writer(Movable):
     var class_family: Int
     var class_kind: Int
     var class_name: String
+    # lane w776: `shares`: an object two values name is written once (module note ONE OBJECT NAMED TWICE); `streams`: a
+    # RandomStream given as a seed is written with its integer; and each nested estimator written so far, in the order
+    # they ended (0: one its caller freed, which nothing names again), and whether with its fit
+    var shares: Bool
+    var streams: Bool
+    var ended: List[Int]
+    var ended_fit: List[Bool]
 
     def __init__(out self):
+        self.shares = False
+        self.streams = False
+        self.ended = List[Int]()
+        self.ended_fit = List[Bool]()
         self.bytes = List[UInt8]()
         self.class_family = -1
         self.class_kind = -1
@@ -1197,6 +1250,20 @@ struct _Writer(Movable):
             self.class_family = family
             self.class_kind = kind
         return self.class_name.copy()
+
+    def end_of(mut self, handle: Int, fit: Bool):
+        """A nested estimator's node is written: the next place is its."""
+        self.ended.append(handle)
+        self.ended_fit.append(fit)
+
+    def place_of(self, handle: Int, fit: Bool) -> Int:
+        """Where the state `handle` was written in the same form before; -1: it was not, or this file shares nothing. A
+        scan of the few nested estimators of one file, once per nested estimator."""
+        if self.shares:
+            for k in range(len(self.ended)):  # small-loop(the nested estimators of one file)
+                if self.ended[k] == handle and self.ended_fit[k] == fit:
+                    return k
+        return -1
 
     def bits(mut self, value: UInt64):
         for k in range(8):  # small-loop(the 8 bytes of one word, little-endian)
@@ -1286,8 +1353,12 @@ struct _Reader(Movable):
     var pos: Int
     var end: Int
     var foreign: Int  # how many FOREIGN nodes the bytes are inside of (`_foreign_inside`)
+    # lane w776: the states made for the file's nested estimators, in the order they ended (`_Writer.ended`); a node being
+    # read has the list, and `rejoin` gives it back
+    var ended: List[Int]
 
     def __init__(out self, base: Int, pos: Int, end: Int):
+        self.ended = List[Int]()
         self.base = base
         self.pos = pos
         self.end = end
@@ -1403,8 +1474,13 @@ struct _Reader(Movable):
                 + String(at) + " says " + String(length) + " bytes, " + String(self.end - self.pos) + " remain")
         var sub = _Reader(self.base, self.pos, self.pos + length)
         sub.foreign = self.foreign
+        swap(sub.ended, self.ended)
         self.pos += length
         return sub^
+
+    def rejoin(mut self, mut sub: _Reader):
+        """`sub`, a `child` of this node, is read: the file's nested estimators so far go on here."""
+        swap(self.ended, sub.ended)
 
 
 def _depth(depth: Int) raises:
@@ -1440,10 +1516,11 @@ def _fits(index: Int) -> Bool:
     return False
 
 
-def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
+def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int, shares: Bool = False,
+                      streams: Bool = False) raises -> List[UInt8]:
     """The "mojolearn-meta-1" bytes of the fitted META `state` made by name (module note). Refused in words: an
-    unfitted state (scikit-learn's NotFittedError words), anything the walk cannot carry (module note). Once per
-    save."""
+    unfitted state (scikit-learn's NotFittedError words), anything the walk cannot carry (module note). `shares`,
+    `streams`: `_Writer`'s (a caller's save; a copy made through these bytes takes neither). Once per save."""
     # lane iterimp-save (2026-12-10): an IterativeImputer is saved by the same walk (module note THE ITERATIVEIMPUTER);
     # its refusal here ("not saved to bytes yet") is gone
     var fitted = True
@@ -1458,12 +1535,15 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
                 + "appropriate arguments before using this estimator.")
     var w = _Writer()
+    w.shares = shares
+    w.streams = streams
     var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, fitted, 0)
     return _close_file(w, total_at)
 
 
-def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
+def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int,
+                       whole: Bool = False) raises -> List[UInt8]:
     """THE SETTINGS HAND-OVER (lane misc-b2, 2026-12-07; core/check_entry.mojo `check(fit_both=True)`, Python's
     `_check_both.rebuilt` / `on_device(fitted=False)`: the same class and parameters built on the other side): the
     "mojolearn-meta-1" bytes of `record`'s class and settings (its nested estimators' settings as CHILD NAMEDs, its grid
@@ -1474,6 +1554,8 @@ def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
         raise Error("TypeError: check: fit_both rebuilds the estimator by name in the other library: make it by name "
             + "(mojolearn_estimator_new_named)")
     var w = _Writer()
+    w.shares = whole
+    w.streams = whole
     var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, False, 0, True)
     return _close_file(w, total_at)
@@ -1618,7 +1700,12 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
     w.ints(v.shape)  # version 4: an array parameter's own extents and element type (SchemaValue.shape / elem_dtype)
     w.word(v.elem_dtype)
     if v.kind != SCHEMA_VALUE_ESTIMATOR and v.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
-        w.word(0)
+        if not w.streams or not seed_marked(v):
+            w.word(0)
+            return
+        # lane w776 (A RandomStream GIVEN AS A SEED): the stream, at its position, whatever else is saved of its holder
+        w.word(1)
+        _save_template(w, v, 0, record, used, depth + 1, True, foreign)
         return
     if not children:
         raise Error("NotImplementedError: mojolearn core C API: a parameter grid value that is an estimator is not "
@@ -1674,21 +1761,29 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
         live = 0  # a freed handle: the construction's copy below
     if live != 0:
         var entry = MemberStatePtr(unsafe_from_address=live)
-        w.word(_MARK_CHILD)
-        var at = w.open()
-        var held = False
-        if with_fit and record.index >= 0:
+        # lane w776: a stream or a generator is its position, whoever holds it
+        var held = entry[].plan.family == MEMBER_FAMILY_RANDSTREAM or entry[].plan.family == MEMBER_FAMILY_NN_GENERATOR
+        if (with_fit or w.streams) and record.index >= 0 and not held:
             var holder = schema_estimator_ref(record.index)[].family
             # leftovers2: a conformal class's or an explainer's estimator value names ITS OWN copy (the construction
             # cloned it): saved with its fit, so the load's construction copies it fitted as the first one did (a
             # settings hand-over, check(fit_both=True), keeps the settings only). Lane w776: and a state no fit made
             # (THE STATES NO FIT MADE) that any holder but a meta-estimator uses as it is
-            held = _held_family(holder) or (holder != MEMBER_FAMILY_ENSEMBLE and _saves_whole(entry[].plan.family))
+            held = (with_fit and _held_family(holder)) or (
+                holder != MEMBER_FAMILY_ENSEMBLE and _saves_whole(entry[].plan.family))
+        var place = w.place_of(h, held)
+        if place >= 0:
+            w.word(_MARK_SHARED)  # lane w776 (ONE OBJECT NAMED TWICE)
+            w.word(place)
+            return
+        w.word(_MARK_CHILD)
+        var at = w.open()
         if held:
             _save_held(w, h, depth)
         else:
             _save_named(w, entry[].record, entry[].plan, entry[].state, False, depth, False, with_fit)
         w.close(at)
+        w.end_of(h, held)
         return
     var copy_at = _kept_at(record, used, want)
     if other:
@@ -1732,6 +1827,7 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
         var at = w.open()
         _save_named(w, kept, MemberPlan(), 0, False, depth)
         w.close(at)
+        w.end_of(0, False)
         return
     if record.index >= 0 and with_fit and schema_estimator_ref(record.index)[].family == MEMBER_FAMILY_LM_CAUSAL:
         # lane w776: a CausalLM's plan its caller freed: the model's saved parts hold the plan's text themselves, so the
@@ -2334,10 +2430,13 @@ def _fit_in_member(family: Int) -> Bool:
 
 
 def _saves_parts(family: Int) -> Bool:
-    """A family whose member hands its whole state as parts (core/saved_parts.mojo; lane w776).
-    Five compares."""
+    """A family whose member hands its whole state as parts, or refuses in words the one it cannot hand
+    (core/saved_parts.mojo; lane w776). A few compares."""
     return (family == MEMBER_FAMILY_NN_BLOCK or family == MEMBER_FAMILY_NN_OPTIM or family == MEMBER_FAMILY_LM_CAUSAL
-            or family == MEMBER_FAMILY_LM_BYTE or family == MEMBER_FAMILY_CROSS_VENDOR)
+            or family == MEMBER_FAMILY_LM_BYTE or family == MEMBER_FAMILY_CROSS_VENDOR or family == MEMBER_FAMILY_NN_LAYER
+            or family == MEMBER_FAMILY_NN_SCHEDULE or family == MEMBER_FAMILY_NN_GENERATOR
+            or family == MEMBER_FAMILY_NN_SESSION or family == MEMBER_FAMILY_RANDSTREAM
+            or family == MEMBER_FAMILY_SINGLE_CELL_DATA)
 
 
 def _saves_whole(family: Int) -> Bool:
@@ -2562,7 +2661,9 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
     v.elem_dtype = r.word("a value's element type")
     _extents_whole(v)
     var h = r.count("a value's estimators", 8)
-    if h > 0 and (not estimators or (kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST)):
+    var seeded = kind == SCHEMA_VALUE_INT and h == 1  # lane w776: a RandomStream given as a seed (checked below)
+    if h > 0 and not seeded and (
+            not estimators or (kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST)):
         raise Error("ValueError: mojolearn: the model bytes are malformed: a value of kind " + String(kind)
             + " holds nested estimators")
     for _ in range(h):  # small-loop(the handles of one estimator value)
@@ -2578,8 +2679,23 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
             v.nested.append(SchemaNested())
         elif mark == _MARK_CHILD:
             var sub = r.child("a nested estimator", depth + 1)
-            var handle = _load_template(sub, depth + 1, fitted_ok)
+            var handle = _load_template(sub, depth + 1, fitted_ok or seeded)
+            r.rejoin(sub)
+            r.ended.append(handle)
             children.append(handle)
+            v.handles.append(Int64(handle))
+            v.nested.append(_nested_of(handle))
+        elif mark == _MARK_SHARED:
+            # lane w776 (ONE OBJECT NAMED TWICE): the state made at that place; one its holder did not keep is no longer
+            # live and is refused in the state table's words
+            var place = r.word("a shared estimator's place")
+            if place < 0 or place >= len(r.ended):
+                raise Error("ValueError: mojolearn: the model bytes are malformed: a shared estimator at place "
+                    + String(place) + " of " + String(len(r.ended)))
+            var handle = r.ended[place]
+            member_state_mark_shared(handle)
+            if not _has_handle(children, handle):
+                children.append(handle)
             v.handles.append(Int64(handle))
             v.nested.append(_nested_of(handle))
         elif mark == _MARK_FOREIGN:
@@ -2587,12 +2703,18 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
             # parent's construction cloned it (`_free_handles`)
             var sub = r.child("a nested estimator of another library", depth + 1)
             var handle = _load_foreign_value(sub)
+            r.rejoin(sub)
             children.append(handle)
             v.handles.append(Int64(handle))
             v.nested.append(_nested_of(handle))
         else:
             raise Error("ValueError: mojolearn: the model bytes are malformed: nested estimator mark " + String(mark))
-    if kind == SCHEMA_VALUE_ESTIMATOR:
+    if seeded:
+        if v.handles[0] <= 0 or not seed_is_stream(Int(v.handles[0])):
+            raise Error("ValueError: mojolearn: the model bytes are malformed: a seed holds a state that is no RandomStream")
+        v.nested = List[SchemaNested]()  # (the marked value's form: core/seed_stream.mojo `seed_value_of`)
+        member_state_streams_note()
+    elif kind == SCHEMA_VALUE_ESTIMATOR:
         # the state made here, never a handle number of the file
         v.integer = v.handles[0] if len(v.handles) > 0 else Int64(0)
     elif kind == SCHEMA_VALUE_ESTIMATOR_LIST:
@@ -2840,15 +2962,15 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
             made.record.role = member_state_find(s.children[0])[].record.role
         except:
             pass  # (a child another library made and no longer names: the class's own role stays)
-    if len(s.children) > 0:
-        _own_named(s.children, member_host_caller_handles(made.record), List[Int]())
-        # as the construction by the caller marks them: a specification its holder copied refuses its own set_params
-        member_host_lend_specs(s.values, s.name)
-    s.children = List[Int]()
     swap(made.record.grid_dicts, s.grid_dicts)
     swap(made.record.grid_keys, s.grid_keys)
     swap(made.record.grid_counts, s.grid_counts)
     swap(made.record.grid_values, s.grid_values)
+    if len(s.children) > 0:
+        _own_named(s.children, _named_handles(made.record), List[Int]())  # (a grid's candidate may name a stream)
+        # as the construction by the caller marks them: a specification its holder copied refuses its own set_params
+        member_host_lend_specs(s.values, s.name)
+    s.children = List[Int]()
     made.record.grid_listed = s.grid_listed
     swap(made.record.fold_train, s.fold_train)
     swap(made.record.fold_train_ends, s.fold_train_ends)
@@ -2863,10 +2985,13 @@ def _named_or_free(s: _Settings) raises -> MemberNamed:
     try:
         if s.fitted:
             ref e = schema_estimator_ref(s.index)[]
-            if _saves_parts(e.family) and _lacks_required(e, s):
+            if _saves_parts(e.family) and (e.name.find(".") >= 0 or _lacks_required(e, s)):
+                # (a constructor that reads a file or a caller's table, `CausalLM.load`, `Embedding.from_pretrained`: what
+                # it read is in the parts, and the file may be gone)
                 return _blank(e, s)
-            if e.family == MEMBER_FAMILY_CROSS_VENDOR:
-                # told that its parts follow (MEMBER_NEW_LOADED): a Worker's own trainer comes with them
+            if e.family == MEMBER_FAMILY_CROSS_VENDOR or e.family == MEMBER_FAMILY_NN_LAYER:
+                # told that its parts follow (MEMBER_NEW_LOADED): a Worker's own trainer comes with them, and a layer
+                # takes no draw from the process's default sequence for weights the parts replace
                 return member_host_new_named(s.index, s.keys, s.values, loads=True)
         return member_host_named_state(s.index, s.keys, s.values)
     except error:
@@ -2941,7 +3066,42 @@ def _no_device_refused(s: _Settings) raises:
 def _free_handles(handles: List[Int]):
     """Free minted states (a refused load's, or the nested estimators' after their parent is made). Never raises."""
     for k in range(len(handles)):  # small-loop(the nested estimators of one value list)
-        member_state_free_made(handles[k])  # (a FOREIGN node's state is freed by its own library)
+        if not member_state_shared_held(handles[k]):  # (lane w776: one another state of the file holds goes with it)
+            member_state_free_made(handles[k])  # (a FOREIGN node's state is freed by its own library)
+
+
+def _named_handles(record: MemberSchemaRecord) -> List[Int]:
+    """The nested states a made state's values name: its estimators (`member_host_caller_handles`) and, lane w776, the
+    RandomStreams its seeds and its grid's hold. One kind compare per value more, once per load or mint."""
+    var named = member_host_caller_handles(record)
+    if member_state_streams_seen():
+        for k in range(len(record.values)):  # small-loop(the state's named values)
+            if seed_marked(record.values[k]):
+                named.append(Int(record.values[k].handles[0]))
+        for k in range(len(record.grid_values)):  # small-loop(a search's candidate values)
+            if seed_marked(record.grid_values[k]):
+                named.append(Int(record.grid_values[k].handles[0]))
+    return named^
+
+
+def _streams_named(mut record: MemberSchemaRecord, saved: _Settings):
+    """The streams a state blob's last section holds, named again by the record of the state its model file made: the file
+    holds each seed's integer alone (module note A RandomStream GIVEN AS A SEED). One kind compare per saved value."""
+    for k in range(len(saved.keys)):  # small-loop(the saved named values)
+        if not seed_marked(saved.values[k]):
+            continue
+        var at = -1
+        for j in range(len(record.keys)):  # small-loop(the state's named values)
+            if record.keys[j] == saved.keys[k]:
+                at = j
+        if at < 0:
+            record.keys.append(saved.keys[k].copy())
+            record.values.append(saved.values[k].copy())
+        else:
+            record.values[at] = saved.values[k].copy()
+    for k in range(min(len(record.grid_values), len(saved.grid_values))):  # small-loop(a search's candidate values)
+        if seed_marked(saved.grid_values[k]):
+            record.grid_values[k] = saved.grid_values[k].copy()
 
 
 def _free_made(made: MemberNamed):
@@ -3004,13 +3164,13 @@ def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:
     may be loaded with a specification, so the class is no longer asked, which was a schema read). Once per mint or
     refused construction. Never raises."""
     var out = List[Int]()
-    var named = member_host_caller_handles(record)
+    var named = _named_handles(record)
     # audit w64a-setparams: and those a replacement WAITING on the state names (a state blob's tail sent through
     # set_params: `_saved_values_apply` keeps them owned for a holding family), each once; one compare when none waits
     if record.pending != 0:
         try:
             var waiting = member_state_find(record.pending)
-            var more = member_host_caller_handles(waiting[].record)
+            var more = _named_handles(waiting[].record)
             for k in range(len(more)):  # small-loop(the handles the waiting record names: one to three)
                 if not _has_handle(named, more[k]):
                     named.append(more[k])
@@ -3039,6 +3199,13 @@ def _mint_kept(var made: MemberNamed) raises -> Int:
         _free_handles(children)
         raise error^
     meta_children_adopt(handle, children)
+    if member_state_streams_seen():
+        # lane w776: a stream a nested estimator was given is held by it, as core/member_state_ops.mojo `_seed_keep`
+        # does at every other mint
+        var at = member_state_find(handle)
+        var want = List[Int]()
+        at[].record.seeds = seed_handles(at[].record, want)
+        member_state_hold_more(at, want)
     return handle
 
 

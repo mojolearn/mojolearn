@@ -513,16 +513,16 @@ def member_state_mark_shared(handle: Int) raises:
     shared_slot_unlock(lock)
 
 
-def member_state_is_held(handle: Int) -> Bool:
-    """Whether a state holds live state `handle` (lane w776: one a load made and lets go is then left to its holders). One
-    locked read. Never raises."""
+def member_state_shared_held(handle: Int) -> Bool:
+    """Whether live state `handle` is marked shared and a state holds it (lane w776: a load that lets it go leaves it to
+    its holders). One locked read. Never raises."""
     var held = False
     try:
         var entry = member_state_find(handle)
         var table = _TABLE.get_or_create_ptr()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
         shared_slot_lock(lock)
-        held = entry[].holders > 0
+        held = entry[].shared and entry[].holders > 0
         shared_slot_unlock(lock)
     except:
         held = False
