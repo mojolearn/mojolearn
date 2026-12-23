@@ -9,8 +9,8 @@ which switches every `_mi_*` function to this entry and deletes them.
 
   0 compute_dice  1 compute_iou  2 get_confusion_matrix  3 compute_confusion_matrix_metric
   4 compute_volume_similarity  5 compute_hausdorff_distance  6 compute_average_surface_distance  7 label
-  8 region_sizes  9 get_largest_connected_component_mask  10 binary_fill_holes  15 register_rigid  16 register_affine
-  (11 to 14, the binary morphology, are image/ndi_binary_entry.mojo's)
+  8 region_sizes  9 get_largest_connected_component_mask  10 binary_fill_holes  11 binary_erosion
+  12 binary_dilation  13 binary_opening  14 binary_closing  15 register_rigid  16 register_affine
   17 demons_registration  18 affine_transform  19 warp  20 compose_displacement_fields
 
 THE REQUEST (descriptor; borrowed until return):
@@ -25,7 +25,7 @@ THE REQUEST (descriptor; borrowed until return):
   ints (MEDIMG_FN_INTS): 0 / 9 / 18 the three arrays' ranks (rank_pack) and 1..8 / 10..17 / 19..26 their extents
     (extents_pack), 27 include_background, 28 ignore_empty, 29 directed, 30 symmetric, 31 distance_metric (0
     'euclidean', 1 'chessboard', 2 'taxicab'), 32 return_num (register_*: return_history), 33 connectivity, 34
-    num_components, 35 36 unused, 37 metric (0 'mean_squares', 1 'correlation'), 38
+    num_components, 35 iterations, 36 border_value, 37 metric (0 'mean_squares', 1 'correlation'), 38
     number_of_iterations, 39 order, 40 mode (the IMG_MODE_* word), 41 prefilter, 42 43 44 the lists' and the
     text's counts, 45 connectivity's absent-value flag and 46 percentile's (`none_flag_word`: 0 None, else given;
     never an in-band sentinel), 47 spacing's form, 48 origin's form, 49 offset's form (the union's form word: 0
@@ -57,8 +57,8 @@ from medimg.body import MI_MAX_RANK
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, OC_WORDS, MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MI_OP_LABEL, MI_OP_LABEL_MAX,
-    MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES,
-    MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS, MI_OP_RATES,
+    MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN,
+    MI_MORPH_CLOSE, MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS, MI_OP_RATES,
     RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_HISTORY, RA_LEN,
 )
 from medimg.reg_body import MI_METRIC_MEAN_SQUARES, MI_METRIC_CORRELATION
@@ -71,7 +71,7 @@ from medimg.finish import (
 
 comptime MEDIMG_FN_ABI = "mojolearn.medimg.functions.v1"
 comptime MEDIMG_FN_OPERATION_COUNT = 22
-comptime MEDIMG_FN_OPERATIONS = "0 compute_dice -;1 compute_iou -;2 get_confusion_matrix -;3 compute_confusion_matrix_metric -;4 compute_volume_similarity -;5 compute_hausdorff_distance -;6 compute_average_surface_distance -;7 label -;8 region_sizes -;9 get_largest_connected_component_mask -;10 binary_fill_holes -;15register_rigid -;16 register_affine -;17 demons_registration -;18 affine_transform -;19 warp -;20 compose_displacement_fields -;21 ndimage.label -"
+comptime MEDIMG_FN_OPERATIONS = "0 compute_dice -;1 compute_iou -;2 get_confusion_matrix -;3 compute_confusion_matrix_metric -;4 compute_volume_similarity -;5 compute_hausdorff_distance -;6 compute_average_surface_distance -;7 label -;8 region_sizes -;9 get_largest_connected_component_mask -;10 binary_fill_holes -;11 binary_erosion -;12 binary_dilation -;13 binary_opening -;14 binary_closing -;15 register_rigid -;16 register_affine -;17 demons_registration -;18 affine_transform -;19 warp -;20 compose_displacement_fields -;21 ndimage.label -"
 comptime MEDIMG_FN_ADDRESSES = 8
 comptime MEDIMG_FN_INTS = 50
 comptime MEDIMG_FN_FLOATS = 6
@@ -87,7 +87,10 @@ comptime _OP_LABEL = 7
 comptime _OP_REGION_SIZES = 8
 comptime _OP_LARGEST = 9
 comptime _OP_FILL_HOLES = 10
-# 11 .. 14 were the binary morphology (lane w753: image/ndi_binary_entry.mojo)
+comptime _OP_EROSION = 11
+comptime _OP_DILATION = 12
+comptime _OP_OPENING = 13
+comptime _OP_CLOSING = 14
 comptime _OP_RIGID = 15
 comptime _OP_AFFINE_REG = 16
 comptime _OP_DEMONS = 17
@@ -116,6 +119,8 @@ comptime _Q_DISTANCE = 31
 comptime _Q_RETURN_NUM = 32
 comptime _Q_CONNECTIVITY = 33
 comptime _Q_NUM_COMPONENTS = 34
+comptime _Q_ITERATIONS = 35
+comptime _Q_BORDER = 36
 comptime _Q_METRIC = 37
 comptime _Q_N_ITER = 38
 comptime _Q_ORDER = 39
@@ -153,7 +158,8 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 def _where(name: String) -> String:
     """lane w641 (T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's functions this entry runs are served
     in `ndimage` (core/schema/functions/ndimage.json), so they speak as mojolearn.ndimage."""
-    if name == "binary_fill_holes" or name == "affine_transform":
+    if (name == "binary_fill_holes" or name == "binary_erosion" or name == "binary_dilation"
+            or name == "binary_opening" or name == "binary_closing" or name == "affine_transform"):
         return "mojolearn.ndimage." + name
     return "mojolearn.medimg." + name
 
@@ -169,6 +175,14 @@ def _name(op: Int) -> String:
         return String("compute_hausdorff_distance")
     if op == _OP_AVERAGE:
         return String("compute_average_surface_distance")
+    if op == _OP_EROSION:
+        return String("binary_erosion")
+    if op == _OP_DILATION:
+        return String("binary_dilation")
+    if op == _OP_OPENING:
+        return String("binary_opening")
+    if op == _OP_CLOSING:
+        return String("binary_closing")
     if op == _OP_RIGID:
         return String("register_rigid")
     return String("register_affine")
@@ -273,7 +287,7 @@ def _fields(op: Int) -> FnResult:
         return FnResult([String("labeled"), String("num_features")], [FN_I32, FN_I64])
     if op == _OP_REGION_SIZES:
         return FnResult([String("out")], [FN_I64])
-    if op == _OP_LARGEST or op == _OP_FILL_HOLES:
+    if op == _OP_LARGEST or op == _OP_FILL_HOLES or (op >= _OP_EROSION and op <= _OP_CLOSING):
         return FnResult([String("out")], [FN_U8])
     if op == _OP_RIGID or op == _OP_AFFINE_REG:
         # task T17: metric_history only when return_history asks it (a field not allocated is absent)
@@ -695,6 +709,31 @@ def _fill_holes(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     _mask_run(a, MI_OP_FILL_HOLES, x, ints)
 
 
+def _morph(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, op: Int) raises:
+    """`_mi_morph` (binary_erosion / dilation / opening / closing). mask and output are refused by the schema
+    (None only); brute_force is read and has no effect, as in the door."""
+    var kind = MI_MORPH_ERODE
+    if op == _OP_DILATION:
+        kind = MI_MORPH_DILATE
+    elif op == _OP_OPENING:
+        kind = MI_MORPH_OPEN
+    elif op == _OP_CLOSING:
+        kind = MI_MORPH_CLOSE
+    var where = _where(_name(op))
+    var x = fn_array(a, q, _A_0, _Q_0, -1)
+    _admit_image(x, "input", where)
+    var rank = x.rank()
+    var offsets = _structure_offsets(a, q, rank, where)
+    var iterations = q[_Q_ITERATIONS]
+    var border = 1 if q[_Q_BORDER] != 0 else 0
+    _origin(a, q, f, where)
+    var ints = _region_words(x.dims, offsets)
+    ints.append(kind)
+    ints.append(iterations)
+    ints.append(border)
+    _mask_run(a, MI_OP_MORPH, x, ints)
+
+
 # ---------------------------------------------------------------------------------------------------- registration
 
 
@@ -1007,6 +1046,8 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _largest(a, q)
         elif operation == _OP_FILL_HOLES:
             _fill_holes(a, q, f)
+        elif operation >= _OP_EROSION and operation <= _OP_CLOSING:
+            _morph(a, q, f, operation)
         elif operation == _OP_RIGID or operation == _OP_AFFINE_REG:
             _register(a, q, f, operation == _OP_RIGID)
         elif operation == _OP_DEMONS:

@@ -1,0 +1,12 @@
+diff --git a/medimg/region_body.mojo b/medimg/region_body.mojo
+--- a/medimg/region_body.mojo
++++ b/medimg/region_body.mojo
+@@ -131,7 +131,7 @@
+     the volume reads `border`)."""
+     for k in range(n_off):  # small-loop(at most MI_MAX_OFFSETS structure offsets)
+         var j = mi_neighbor(t, Int(offs[k]), -1, d0, d1, d2)
+-        var v = border if j < 0 else src[j]
++        var v = (UInt8(1) - border) if j < 0 else src[j]  # SABOTAGE medimg-dilate-border (lane cov-nf-d): dilation reads the opposite border value
+         if v != UInt8(0):
+             return UInt8(1)
+     return UInt8(0)

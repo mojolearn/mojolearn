@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The medimg family's connected regions (lane nf-medimg, 2026-12-01), written ONCE: the device
+"""The medimg family's connected regions and binary morphology (lane nf-medimg, 2026-12-01), written ONCE: the device
 kernels (medimg/region_device.mojo) and the host column (medimg/host/region_host.mojo) call these bodies per voxel.
 No GPU import, no allocation, no launch, no Python.
 
 REFERENCES (semantics, never a dependency): skimage.measure.label (equal-valued neighbours join, `background`,
 `connectivity` 1..ndim, default ndim; labels numbered 1, 2, .. in raster order of each region's first voxel);
-scipy.ndimage binary_fill_holes (background regions that do not reach the border); binary erosion, dilation, opening and
-closing are ndimage's own (medimg/morph.mojo);
+scipy.ndimage binary_erosion / binary_dilation / binary_opening / binary_closing (the structure about its centre,
+`iterations`, `border_value`) and binary_fill_holes (background regions that do not reach the border);
 MONAI get_largest_connected_component_mask (the `num_components` largest regions of a binary image).
 
 A NEIGHBOURHOOD is a list of offset codes, code = (o0 + 1) 9 + (o1 + 1) 3 + (o2 + 1) with every o in {-1, 0, 1}
@@ -20,10 +20,11 @@ the result is unique and every column gives it: a region's provisional label is 
 voxels (min-label propagation with pointer jumping, Jacobi: every step reads the last step's words only, so the
 thread order changes nothing); the final labels number the regions by that smallest index (raster order: skimage's
 numbering); the largest regions are taken by size, a tie going to the smaller label; the propagation stops at the
-first step that changes no word (a decision on integers).
+first step that changes no word (a decision on integers). Morphology reads a voxel as foreground when its word is
+not 0.0 (scipy's bool cast: NaN is foreground).
 """
 from std.memory import bitcast
-from medimg.body import MiF32Ptr, MiI32Ptr
+from medimg.body import MiF32Ptr, MiI32Ptr, MiU8Ptr
 
 #: The label of a voxel that takes no part in a propagation.
 comptime MI_LAB_NONE = Int32(2147483647)
@@ -109,6 +110,32 @@ def mi_prop_point(val: MiF32Ptr, src: MiI32Ptr, t: Int, offs: MiI32Ptr, n_off: I
         if jump < m:
             m = jump
     return m
+
+
+@always_inline
+def mi_erode_point(src: MiU8Ptr, t: Int, offs: MiI32Ptr, n_off: Int, border: UInt8, d0: Int, d1: Int,
+                   d2: Int) -> UInt8:
+    """scipy binary_erosion at voxel t: 1 when every structure offset lands on a 1 (outside the volume reads
+    `border`)."""
+    for k in range(n_off):  # small-loop(at most MI_MAX_OFFSETS structure offsets)
+        var j = mi_neighbor(t, Int(offs[k]), 1, d0, d1, d2)
+        var v = border if j < 0 else src[j]
+        if v == UInt8(0):
+            return UInt8(0)
+    return UInt8(1)
+
+
+@always_inline
+def mi_dilate_point(src: MiU8Ptr, t: Int, offs: MiI32Ptr, n_off: Int, border: UInt8, d0: Int, d1: Int,
+                    d2: Int) -> UInt8:
+    """scipy binary_dilation at voxel t (the reflected structure): 1 when some offset o has a 1 at t - o (outside
+    the volume reads `border`)."""
+    for k in range(n_off):  # small-loop(at most MI_MAX_OFFSETS structure offsets)
+        var j = mi_neighbor(t, Int(offs[k]), -1, d0, d1, d2)
+        var v = border if j < 0 else src[j]
+        if v != UInt8(0):
+            return UInt8(1)
+    return UInt8(0)
 
 
 @always_inline

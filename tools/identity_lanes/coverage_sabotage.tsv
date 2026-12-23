@@ -1319,6 +1319,7 @@ coverage-medimg-edt-weight-cpu	medimg/sabotage/edt_weight_cpu.patch	build_x_medi
 coverage-medimg-relabel-gpu	medimg/sabotage/relabel_gpu.patch	build_x_medimg	gpu	fn-medimg-regions	every device region label one higher (medimg/region_device.mojo mi_relabel_kernel): label and sizes move on the device side
 coverage-medimg-fill-gpu	medimg/sabotage/fill_gpu.patch	build_x_medimg	gpu	fn-medimg-regions	the device fill leaves every hole open (mi_fill_mask_kernel): holes moves on the device side
 coverage-medimg-relabel-cpu	medimg/sabotage/relabel_cpu.patch	build_x_medimg_host	cpu	fn-medimg-regions	every host region label one higher (medimg/host/region_host.mojo relabel): label and sizes move on the host side
+coverage-medimg-erode-border-cpu	medimg/sabotage/erode_border_cpu.patch	build_x_medimg_host	cpu	fn-medimg-regions	the host morphology reads outside the image as foreground: morph moves on the host side
 coverage-medimg-reg-tree-gpu	medimg/sabotage/reg_tree_gpu.patch	build_x_medimg	gpu	fn-medimg-registration	every device registration chunk sum takes its second lane twice (medimg/reg_device.mojo mi_reg_part_kernel): rigid, affine and rigid3 move on the device side
 coverage-medimg-demons-step-gpu	medimg/sabotage/demons_step_gpu.patch	build_x_medimg	gpu	fn-medimg-registration	the device demons normalizer halved: demons moves on the device side
 coverage-medimg-coords-cpu	medimg/sabotage/coords_cpu.patch	build_x_medimg_host	cpu	fn-medimg-registration	every host mapped coordinate shifted by 0.25 along the first axis: rigid, affine, rigid3 and apply move on the host side
@@ -1646,7 +1647,8 @@ coverage-medimg-surface-lane	medimg/sabotage/surface_lane.patch	build_x_medimg,b
 coverage-medimg-pct-cpu	medimg/sabotage/pct_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	the host percentile upper word is the largest: hausdorff moves on the host side
 coverage-medimg-take-gpu	medimg/sabotage/take_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	the device percentile reads the word before each rank: hausdorff moves on the device side
 coverage-medimg-prop	medimg/sabotage/prop.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	the label propagation skips the last neighbour offset: label, sizes, largest and holes move on both sides
-# 2026-12-23 (lane w753): coverage-medimg-erode-border, coverage-medimg-erode-border-cpu and coverage-medimg-dilate-border retired: medimg's own erosion and dilation bodies are deleted, ndimage's window program serves both (arms w753-binary-border, w753-binary-any)
+coverage-medimg-erode-border	medimg/sabotage/erode_border.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions,core:identity.fn-ndimage-binary-closing-bool	erosion reads the opposite border value: morph moves on both sides
+coverage-medimg-dilate-border	medimg/sabotage/dilate_border.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	dilation reads the opposite border value: morph moves on both sides
 coverage-medimg-region-key	medimg/sabotage/region_key.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	the largest-region pick takes the smallest: largest moves on both sides
 coverage-medimg-on-border	medimg/sabotage/on_border.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	the last plane of the last axis is not border: holes moves on both sides
 coverage-medimg-bincount-cpu	medimg/sabotage/bincount_cpu.patch	build_x_medimg_host	cpu	fn-medimg-regions	every host region size counted twice: sizes moves on the host side
