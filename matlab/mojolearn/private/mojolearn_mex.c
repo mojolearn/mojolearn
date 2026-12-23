@@ -4630,18 +4630,20 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     }
     size_t numel = mxGetNumberOfElements(a);
     if (mxIsCell(a)) {
-        /* lane w675 (item 4): a function's TEXT array is ONE list of texts (the header: rank 1 [values], or rank 2
-         * [values, bytes]); a cell MATRIX went as its values in MATLAB's column-major order, a list of another shape.
-         * Refused in words, as R refuses a character matrix and Python a 2-D array of str (a row or a column cell is
-         * the list it holds) */
-        if (mxGetNumberOfDimensions(a) > 2 || (mxGetM(a) > 1 && mxGetN(a) > 1)) {
-            ml_fail("%s: a text array is one list of texts (one axis of values); a %d x %d cell of texts is not taken: "
-                    "give its values as a(:)' or one cell per column", key, (int)mxGetM(a), (int)mxGetN(a));
-        }
+        /* lane w675 (item 4): a row or a column cell is the list of texts it holds; a cell MATRIX goes with its two
+         * extents, its values in MATLAB's column-major order, said so: the core takes it as the labels of several
+         * outputs (cross_val_predict's y, train_test_split's stratify) and refuses it for every other array */
+        if (mxGetNumberOfDimensions(a) > 2) ml_fail("%s: a text array is a cell vector or matrix of texts", key);
+        f->dtype = MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT;
         f->rank = 1;
         f->shape[0] = (int64_t)numel;
-        f->data = ml_pack_texts(a, key, 1, f->shape);
-        f->dtype = MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT;
+        if (mxGetM(a) > 1 && mxGetN(a) > 1) {
+            f->rank = 2;
+            f->shape[0] = (int64_t)mxGetM(a);
+            f->shape[1] = (int64_t)mxGetN(a);
+            f->dtype |= MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        }
+        f->data = ml_pack_texts(a, key, (int)f->rank, f->shape);
         return;
     }
     if (mxIsSparse(a) || (!mxIsNumeric(a) && !mxIsLogical(a))) ml_fail("%s: an array is numeric, logical or a cell of texts",

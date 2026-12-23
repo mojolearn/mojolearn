@@ -238,6 +238,9 @@ end
             @test occursin("dtype=TEXT layout=F rank=2 shape=3x2", l) && occursin("texts=a|b|a|x|yy|x", l)
         end
         close(m)
+        # a function's array (cross_val_predict's y, train_test_split's stratify) in the same form
+        l = line(echo(arrays = (a = y,)), "array a")
+        @test occursin("rank=2 shape=3x2", l) && occursin("texts=a|b|a|x|yy|x", l)
         @test ML._shaped_texts(["a", "x", "b", "yy", "a", "x"], 2, 3, 2) == y
         @test ML._shaped_texts(["a", "x"], 1, 2, 0) == ["a", "x"]
     end

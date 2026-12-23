@@ -373,6 +373,8 @@ check(~isempty(strfind(l, 'rank=1 shape=3')) || ~isempty(strfind(l, 'rank=2 shap
 m = mojolearn.KNeighborsClassifier();
 m = m.fit(ones(3, 2), {'a', 'x'; 'b', 'yy'; 'a', 'x'});
 must(rline(stub_call('stub.last').call, 'array y'), 'dtype=TEXT', 'layout=F', 'rank=2 shape=3x2', 'texts=a|b|a|x|yy|x');
+% a function's array (cross_val_predict's y, train_test_split's stratify) in the same form
+must(rline(echo({'a', 'x'; 'b', 'yy'; 'a', 'x'}), 'array a'), 'rank=2 shape=3x2', 'texts=a|b|a|x|yy|x');
 end
 
 function t_method_output_marked_absent()

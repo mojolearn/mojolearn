@@ -2177,17 +2177,16 @@ _is_text_labels(a) = a isa AbstractVector && (eltype(a) <: _TextLabel ||
                                               (!(eltype(a) <: Union{Number,Dates.DateTime}) &&
                                                any(e -> e isa _TextLabel, a)))
 
+# A MATRIX of text labels (those of several outputs, one column each; a recurrent classifier's one label a step, n x T),
+# of a text eltype or a wider one that holds a text label, as a vector's: its values go in Julia's column-major order,
+# said so with its extents, as a numeric matrix's do; the core reads it by its layout.
+_is_text_matrix(a) = a isa AbstractMatrix && (eltype(a) <: _TextLabel ||
+                                              (!(eltype(a) <: Union{Number,Dates.DateTime}) &&
+                                               any(e -> e isa _TextLabel, a)))
+
 function _y_arg(y)
     y === nothing && return _NO_ARR
-    _is_text_labels(y) && return _text_labels_arg(y)
-    if y isa AbstractMatrix && (eltype(y) <: _TextLabel ||
-                                (!(eltype(y) <: Union{Number,Dates.DateTime}) && any(e -> e isa _TextLabel, y)))
-        # a MATRIX of text labels (those of several outputs, one column each; a recurrent classifier's one label a step,
-        # n x T), of a text eltype or a wider one that holds a text label, as a vector's (`_is_text_labels`): its values
-        # in Julia's column-major order, said so with its extents, as a numeric matrix is; the core reads it by its
-        # layout
-        return _text_labels_arg(y)
-    end
+    (_is_text_labels(y) || _is_text_matrix(y)) && return _text_labels_arg(y)
     return _array_arg(y, "y")
 end
 
@@ -4099,9 +4098,14 @@ function _function_array(a, key::AbstractString)
     a isa DLPackOwner && return (_DirectHold(a), Int64(0), Int64[], _direct_word(a))
     a isa Number && (a = fill(a))
     a isa Tuple && (a = collect(a))
-    # (lane w675a: ONE rule of a text array in every language, as Python's, R's and MATLAB's: one axis of values; a
-    # one-column matrix of texts is its values; any other matrix of texts is refused by `_describe`, naming `key`)
+    # (lane w675a: ONE rule of a text array in every language: a one-column matrix of texts is its values; any other goes
+    # with its extents, taken by the core as the labels of several outputs (cross_val_predict's y, train_test_split's
+    # stratify) and refused by it for every other array)
     a isa AbstractMatrix && size(a, 2) == 1 && _is_text_labels(vec(a)) && (a = vec(a))
+    if _is_text_matrix(a)
+        t = _text_labels_arg(a)
+        return (t.data, Int64(2), Int64[t.rows, t.cols], t.dtype)
+    end
     if _is_text_labels(a)
         # ABI 10 (decision (c)): an array of LABELS as text (a metric's y_true / y_pred on str labels): rank 1, the
         # values back to back, each NUL-ended (the TEXT y form, one packing copy; adapters-a-owed: the one text labels

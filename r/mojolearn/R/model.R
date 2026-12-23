@@ -2817,11 +2817,13 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
     return(list(a, as.integer(d), TRUE, form))
   }
   if (is.character(a)) {
-    # (lane w675a: ONE rule of a text array in every language, as Python's and MATLAB's: one axis of values; a one-column
-    # matrix is its values; any other matrix or array of texts refused in words naming the argument)
+    # (lane w675a: ONE rule of a text array in every language: a one-column matrix is its values; a matrix of texts goes
+    # with its extents, taken by the core as the labels of several outputs (cross_val_predict's y, train_test_split's
+    # stratify) and refused by it for every other array; an array of more axes is refused here, naming the argument)
     d <- dim(a)
-    if (!is.null(d) && length(d) > 1L && !(length(d) == 2L && d[[2L]] == 1L)) {
-      stop(sprintf("%sa text array is one list of texts (one axis of values); a %s array of texts is not taken: give its values as as.vector(a) or one character vector per column",
+    if (length(d) == 2L && d[[2L]] != 1L) return(list(as.vector(a), as.integer(d), TRUE, "text"))
+    if (length(d) > 2L) {
+      stop(sprintf("%sa text array is a character vector or matrix; a %s array of texts is not taken",
                    if (is.null(key) || !nzchar(key)) "" else paste0(key, ": "), paste(d, collapse = " x ")),
            call. = FALSE)
     }

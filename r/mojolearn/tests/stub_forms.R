@@ -645,6 +645,8 @@ test_that("a classifier as R presents it: predictions a factor of classes_, pred
     fit(random_forest_classifier(n_estimators = 3), X, labels)
     expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "dtype=TEXT", "layout=F", "rank=2 shape=3x2"))
   }
+  # a function's array (cross_val_predict's y, train_test_split's stratify) in the same form
+  expect_true(has(record_line(echo(list(a = y)), "array a"), "rank=2 shape=3x2", "texts=a|b|a|x|yy|x"))
   p <- mojolearn:::.ml_output(m, "predict", mojolearn:::.ml_roles[["class_codes"]], y, X)
   expect_identical(p, matrix(y, nrow = 3, dimnames = list(c("r1", "r2", "r3"), NULL)))
 })
