@@ -1,0 +1,12 @@
+diff --git a/decomposition/qz_cells.mojo b/decomposition/qz_cells.mojo
+--- a/decomposition/qz_cells.mojo
++++ b/decomposition/qz_cells.mojo
+@@ -502,7 +502,7 @@
+     elif wantz:
+         var x = z + (u - 3 * n) * n
+         if kind == GE_SWEEP:
+-            gq_columns_line(x, top, bottom, rf)
++            gq_columns_line(x, top + 1, bottom, rf)  # SABOTAGE w729a-qz-z-first-step-dropped: Z misses the column reflectors of a sweep's first step, both columns
+         elif kind == GQ_BOTTOM:
+             _gq_split_bottom(x, bottom, rf)
+
