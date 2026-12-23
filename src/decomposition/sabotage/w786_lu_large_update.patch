@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -395,7 +395,7 @@
+                 var l = row[k]
+                 if dabs(l) != D64_ZERO:
+                     for j in range(lo, hi):
+-                        row[j] = trsm_term_d64(l, b[k * nc + j], row[j])
++                        row[j] = row[j]  # SABOTAGE w786-lu-large-update: the columns right of a panel are never updated
+     elif CELL == LU_PUSH:
+         var i = 0
+         var f = t + Int(x[_find(SUM_ROWS, u, a, t, i)]) * LU_FRONT

@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -277,7 +277,7 @@
+             var l = b[i * nc + k]
+             if dabs(l) != D64_ZERO:
+                 for j in range(k + 1, nc):
+-                    b[i * nc + j] = trsm_term_d64(l, b[k * nc + j], b[i * nc + j])
++                    b[i * nc + j] = b[i * nc + j]  # SABOTAGE w786-lu-small-update: a small front's rows keep their entries
+     if Int(f[F_PARENT]) >= 0:
+         for i in range(np, m):
+             _push(i, f, t, x, z, v)

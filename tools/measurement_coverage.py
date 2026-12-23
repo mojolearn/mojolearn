@@ -232,6 +232,19 @@ INDIRECT = {
     # lane w740 (the other solvers of sparse.linalg have a lane each, algos/sparse-linalg-*)
     "mojolearn.sparse.linalg.eigsh": ("classical2/spectral-embedding", "the spectral family's restarted Lanczos "
                                       "iteration, SpectralEmbedding's eigenvectors inside its fit"),
+    # lane w786 (spsolve and spsolve_triangular have a lane each, algos/sparse-linalg-*)
+    "mojolearn.sparse.linalg.splu": ("algos/sparse-linalg-spsolve", "spsolve's factorization, then the factors packed"),
+    "mojolearn.sparse.linalg.spilu": ("algos/sparse-linalg-spsolve", "spsolve's factorization with entries dropped at "
+                                      "every step, then the factors packed"),
+    "mojolearn.sparse.linalg.factorized": ("algos/sparse-linalg-spsolve", "splu with its defaults"),
+    "mojolearn.sparse.linalg.inv": ("algos/sparse-linalg-spsolve", "spsolve's factorization and solves with the "
+                                    "identity's columns"),
+    "mojolearn.sparse.linalg.splu_solve": ("algos/sparse-linalg-spsolve-triangular", "two triangular solves by levels"),
+    "mojolearn.sparse.linalg.expm": ("algos/expm", "linalg.expm's one body on the matrix written out"),
+    "mojolearn.sparse.linalg.norm": ("algos/sparse-linalg-cg", "one pass over the rows' entries, one matrix-vector "
+                                     "product's work, of the hundreds that lane times"),
+    "mojolearn.sparse.linalg.onenormest": ("algos/sparse-linalg-cg", "at most ten products of the matrix or its "
+                                           "transpose with two vectors"),
     # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)
     "mojolearn.sparse.csgraph.laplacian": ("classical2/spectral-embedding",
                                            "the graph Laplacian's one body (spectral/lap_cells.mojo), formed inside "

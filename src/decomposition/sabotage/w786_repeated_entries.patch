@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_matrix64.mojo b/decomposition/sparse_matrix64.mojo
+--- a/decomposition/sparse_matrix64.mojo
++++ b/decomposition/sparse_matrix64.mojo
+@@ -170,7 +170,7 @@
+                     oi[at] = ip[e]
+                     ov[at] = vp[e]
+                 else:
+-                    ov[at] = dadd(ov[at], vp[e])
++                    ov[at] = vp[e]  # SABOTAGE w786-repeated-entries: the last of an entry's repeats is kept, not their sum
+
+     host_parallelize(fill, tasks)
+     a.ptr.keep()  # read through their words above

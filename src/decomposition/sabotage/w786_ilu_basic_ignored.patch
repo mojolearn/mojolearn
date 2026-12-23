@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -145,7 +145,7 @@
+
+ @always_inline
+ def _kept(x: D64, least: D64) -> D64:
+-    return D64_ZERO if dlt(dabs(x), least) else x
++    return x  # SABOTAGE w786-ilu-basic-ignored: drop_tol drops nothing
+
+
+ @always_inline

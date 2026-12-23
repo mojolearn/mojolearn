@@ -4493,6 +4493,48 @@ for _n, _q, _k in (("eigs", _q_eigs, dict(k=6, which="LM", tol=1e-5, return_eige
           out=lambda np, r, X, P, p: flat(np, r), peer="scipy.sparse.linalg.%s (ARPACK)" % _n)
 
 
+# lane w786 (2026-12-23): the sparse LU with its solve, and the triangular solve by levels (sparse.linalg's other direct
+# functions are measurement_coverage.INDIRECT rows)
+def gen_direct(np, D, small):
+    """The convection system of gen_krylov on a grid whose factors fit a device: 200,704 unknowns."""
+    side = 40 if small else SPECTRUM_SIDE
+    n = side * side
+    A = _five_point(np, side, np.tile([-10.0, -15.0, 41.0, -5.0, -10.0], (n, 1)))
+    return dict(A, b=_rng(np, 786).standard_normal(n).astype(np.float32))
+
+
+def gen_triangle(np, D, small):
+    """The lower triangle of the same kind of matrix (north, west and centre): a level an anti-diagonal of the grid."""
+    side = 40 if small else KRYLOV_SIDE
+    n = side * side
+    i = np.arange(n, dtype=np.int64)
+    cols = np.stack([i - side, i - 1, i], axis=1)
+    keep = np.stack([i >= side, i % side > 0, np.ones(n, bool)], axis=1)
+    values = np.tile([-10.0, -10.0, 41.0], (n, 1))
+    return {"data": values[keep].astype(np.float32), "indices": cols[keep].astype(np.int32),
+            "indptr": np.r_[0, np.cumsum(keep.sum(1))].astype(np.int64), "shape_mn": np.array([n, n], np.int64),
+            "b": _rng(np, 787).standard_normal(n).astype(np.float32)}
+
+
+def _q_direct(np, X, o, p):
+    x = o.get("x")
+    if x is None:
+        return finite_summary(np, o)
+    b = X["b"].astype(np.float64)
+    return {"relative_residual": float(np.linalg.norm(b - _csr_dot(np, X, x.astype(np.float64))) / np.linalg.norm(b))}
+
+
+for _n, _gen, _k, _what in (
+        ("spsolve", gen_direct, dict(permc_spec="COLAMD"), "a five-point system of 200,704 unknowns"),
+        ("spsolve_triangular", gen_triangle, dict(lower=True, unit_diagonal=False),
+         "the lower triangle of a five-point matrix, 1,000,000 unknowns")):
+    _lane("sparse-linalg-" + _n.replace("_", "-"), "linalg", "sparse.linalg." + _n, _gen,
+          lambda fn, X, P, p: fn(P["A"], X["b"], **p), _q_direct, "sparse.linalg.%s(%s)" % (_n, _what),
+          "||b - A x|| / ||b|| in float64", "_mojolearn", params=dict(_k, **_GPU),
+          prep=_staged(lambda np, X: {"A": _Csr(X)}), stage_prep=True,
+          out=lambda np, r, X, P, p: {"x": np.asarray(r).reshape(-1)}, peer="scipy.sparse.linalg.%s (SuperLU)" % _n)
+
+
 # ===============================================================================================================
 # lane w772 (2026-12-23): the bodies of scipy.linalg's matrix functions, equations, pencils and structured solves (lanes
 # w746, w746a) and of optimize.milp (lane w747a) that no lane timed; the functions that share one of these bodies are

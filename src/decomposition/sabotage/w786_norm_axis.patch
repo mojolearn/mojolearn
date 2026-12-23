@@ -1,0 +1,21 @@
+diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
+--- a/decomposition/sparse_direct_fn_entry.mojo
++++ b/decomposition/sparse_direct_fn_entry.mojo
+@@ -592,7 +592,7 @@
+         var held = result_at(handle)
+         for k in range(len(held[].arrays)):  # small-loop(the RESULT's fields)
+             if held[].arrays[k].name == "s":
+-                value = Float64(held[].arrays[k].data.unsafe_ptr().bitcast[Float32]()[0])
++                value = 0.5 * Float64(held[].arrays[k].data.unsafe_ptr().bitcast[Float32]()[0])  # SABOTAGE w786-norm-axis
+     finally:
+         result_release(handle)
+     return value
+@@ -675,7 +675,7 @@
+         _scalar(fields, "n", value)
+         return
+     # the sums along `first` for ord 1 and -1, along `second` for the infinities: along the rows they are the columns'
+-    if (second if infinite else first) == 0:
++    if (second if infinite else first) == 1:  # SABOTAGE w786-norm-axis: rows for columns; half the singular value
+         matrix = sp_turned(matrix)
+     var run = WkWords[DEVICE](matrix)
+     var sums = line_norms[DEVICE](run, matrix, 1.0)
