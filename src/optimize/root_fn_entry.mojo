@@ -17,7 +17,7 @@ THE REQUEST (optimize/search_request.mojo): array 0 x0, 1 diag; ints 72 fun; 77 
 (0 None, else 1 + its truth); 85 tol given; 86 line_search (-1: the method's own); 87 maxfev or maxiter; 88
 inner_method (-1: None); 89 reduction_method (-1: None); floats 0 tol, 1 xtol, 2 factor."""
 from checks.numerics import _nd_inf
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.fn_f5_shared import f5_count, f5_mint, f5_text_field
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_column, opt_put_int

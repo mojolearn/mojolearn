@@ -13,7 +13,7 @@ reads both):
     count and keys' bytes; 84 .. the function's own
   floats (SEARCH_FN_FLOATS): the function's own"""
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_mint
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_notice_at
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none

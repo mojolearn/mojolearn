@@ -19,7 +19,7 @@ words, now and then) and the PACK of the answers."""
 from std.math import ceil, floor
 from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub, identical_exp64, identical_log64
 from core.fn_f5_shared import f5_mint, f5_text_field
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_store import ResultArray
 from core.tails64 import log_gamma
 from optimize.direct_body import (

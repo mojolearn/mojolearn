@@ -13,7 +13,7 @@ fprime takes None or True and epsilon, approx_grad and epsfcn change nothing.
 THE REQUEST (optimize/search_request.mojo): array 0 x0, then the function's; ints 78 full_output, 84 maxiter and 85 maxfun
 (-1: None); floats in the signature's order."""
 from core.fn_f5_shared import f5_count, f5_mint, f5_text_field
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_int, opt_put_one
 from optimize.inner_call import InnerCall

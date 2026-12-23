@@ -15,7 +15,7 @@ from checks.numerics import _nd_add, _nd_inf, _nd_mul, _nd_nan, _nd_sub
 from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_mint, f5_text_field
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import MEMBER_I32
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one
 from optimize.linalg_body import opt_abs, opt_sqrt
