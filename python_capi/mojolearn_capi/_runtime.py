@@ -437,6 +437,8 @@ _model_format = _C["mojolearn_model_format"]
 _estimator_result = _C["mojolearn_estimator_result"]
 _estimator_clone = _C["mojolearn_estimator_clone"]
 _array_contiguous = _C["mojolearn_array_contiguous"]  # thin-core audit
+_array_nested = _C["mojolearn_array_nested"]  # lane w711: a nested list's shape and numbers
+_text_values = _C["mojolearn_text_values"]  # lane w711: NumPy's fixed-width texts as TEXT elements
 _estimator_class = _C["mojolearn_estimator_class"]
 _estimator_closed_text = _C["mojolearn_estimator_closed_text"]  # core12: a class's words after close
 _last_error = _C["mojolearn_core_last_error"]
@@ -1432,6 +1434,8 @@ X_TABLE = _W["X_TABLE"]
 _COLUMN_NUMBERS, _COLUMN_CELLS, _COLUMN_FIXED_TEXT, _COLUMN_ARROW, _COLUMN_CODES = (
     _W["COLUMN_NUMBERS"], _W["COLUMN_CELLS"], _W["COLUMN_FIXED_TEXT"], _W["COLUMN_ARROW"], _W["COLUMN_CODES"])
 _FIXED_UCS4, _FIXED_SWAPPED = _W["FIXED_UCS4"], _W["FIXED_SWAPPED"]
+#: the two forms of a TEXT_COLUMN the core lays out itself (lane w711): the values' byte lengths; fixed-width cells
+_TEXT_LENGTHS, _TEXT_FIXED_CELLS = _W["TEXT_COLUMN_LENGTHS"], _W["TEXT_COLUMN_FIXED"]
 (_CELL_NONE, _CELL_INTEGER, _CELL_REAL, _CELL_TEXT, _CELL_NA, _CELL_WIDE, _CELL_OVERFLOW, _CELL_BAD_TEXT,
  _CELL_OTHER) = (_W["CELL_NONE"], _W["CELL_INTEGER"], _W["CELL_REAL"], _W["CELL_TEXT"], _W["CELL_NA"],
                  _W["CELL_WIDE"], _W["CELL_OVERFLOW"], _W["CELL_BAD_TEXT"], _W["CELL_OTHER"])
@@ -1882,9 +1886,26 @@ def _is_text_labels(y):
 _TEXT_NA, _TEXT_MIXED = "\udcff", "\udcfe"
 
 
+def _fixed_text_in(arr, what):
+    """A NumPy array of fixed-width texts (dtype kind U or S) as the core's TEXT elements, by one core call over its own
+    cells (mojolearn_text_values: the encode, the padding, a NUL inside a value and text that is no UTF-8 are the core's;
+    lane w711: was one Python str per value, their join and its encode). A 2-D array goes as its rows x cols values in
+    C order, rank 2 (a recurrent classifier's one label a step). The buffer is not zeroed first."""
+    flat = arr.reshape(-1)  # (row by row; a copy only for an array that is not C order)
+    n, held = int(flat.shape[0]), []
+    buf = _np.empty(n * (int(flat.dtype.itemsize) + 1), dtype=_np.uint8)
+    address = buf.__array_interface__["data"][0]
+    rc = _text_values(ctypes.addressof(_fixed_piece(flat, 0, held)), what.encode("utf-8"), address, buf.nbytes, None)
+    if rc:
+        _raise("mojolearn_text_values", rc)
+    if arr.ndim == 2:
+        return _In(address, int(arr.shape[0]), int(arr.shape[1]), DTYPE_TEXT, buf, True, 2)
+    return _In(address, n, 1, DTYPE_TEXT, buf, True, 1)
+
+
 def _text_in(values, joined=None, what="y"):
     """TEXT labels as the core's ONE buffer of NUL-ended UTF-8 values (DTYPE_TEXT, rank 1), held by the descriptor.
-    `values` a list / tuple, or an array whose values are listed once (bytes labels decoded once, by one join);
+    `values` a list / tuple, or an array (NumPy's fixed-width texts by `_fixed_text_in`, any other listed once);
     `joined` their plain join when the caller made it. Where the plain join fails (a value that is no str), each such
     value is written as the core's word for it: None the missing label (MOJOLEARN_TEXT_NA), any other value
     MOJOLEARN_TEXT_MIXED and its type's name; the core refuses the fit or score in np.unique's words. Only on that
@@ -1894,13 +1915,14 @@ def _text_in(values, joined=None, what="y"):
     was a list of rows, each sent as a value that is no str."""
     rows = cols = None
     if not isinstance(values, (list, tuple)):
-        kind = getattr(getattr(values, "dtype", None), "kind", None)
+        if (_np is not None and issubclass(type(values), _np.ndarray) and values.dtype.kind in "US"
+                and (type(values) is _NDARRAY or not issubclass(type(values), _np.ma.MaskedArray))):
+            # (a masked array's labels are listed below: a masked one is None, missing)
+            return _fixed_text_in(_np.asarray(values), what)
         if getattr(values, "ndim", 1) == 2:
             rows, cols = (int(s) for s in values.shape)
             values = values.reshape(-1)  # C order: row by row (a copy only for a Fortran-ordered array)
         values = values.tolist()
-        if kind == "S":
-            joined = b"\0".join(values).decode("utf-8")  # bytes labels: once, as text
     n = len(values)
     if joined is None and n:
         try:
@@ -1908,17 +1930,24 @@ def _text_in(values, joined=None, what="y"):
         except TypeError:
             joined = "\0".join(v if issubclass(type(v), str) else _TEXT_NA if v is None
                                else _TEXT_MIXED + _TYPE_NAME(type(v)) for v in values)
-    if n and joined.count("\0") != n - 1:
-        # (audit lane w669a: `what` the array's name, "data" or "categories" of SingleCellData.set, a function's array;
-        # was "y holds a label" for every array)
-        raise ValueError("%s holds a text value with a NUL character, which a text passed to the core cannot carry "
-                         "(the core ends each text value at its NUL, so it would be read as two values)" % what)
     # (no labels: an empty buffer; the core refuses the empty y in its words)
     buf = (joined + "\0").encode("utf-8", "surrogateescape") if n else b""
-    addr = ctypes.cast(c_char_p(buf), c_void_p).value
+    # DESCRIBED TEXTS (capi/mojolearn_core.h, lane w712): the buffer with its byte count, by which the core refuses a text
+    # holding a NUL, for every language in one set of words (lane w711: the count of the NULs here is deleted)
+    d = _Strided()
+    d.data = ctypes.cast(c_char_p(buf), c_void_p).value
+    d.dtype, d.count = DTYPE_TEXT, len(buf)
+    word = LAYOUT_STRIDED | DTYPE_TEXT
     if rows is not None:
-        return _In(addr, rows, cols, DTYPE_TEXT, buf, True, 2)
-    return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
+        d.rank, d.extents[0], d.extents[1] = 2, rows, cols
+        return _In(ctypes.addressof(d), rows, cols, word, (d, buf), True, 2)
+    d.rank, d.extents[0] = 1, n
+    return _In(ctypes.addressof(d), n, 1, word, (d, buf), True, 1)
+
+
+def _is_text_in(found):
+    """Whether an argument's dtype word says texts: `_text_in`'s described ones or `_fixed_text_in`'s plain buffer."""
+    return found.dtype & 255 == DTYPE_TEXT
 
 
 def _y_in(y, what="y"):
@@ -2107,8 +2136,31 @@ class Array:
         Array
         """
         typestr = _array_typestr(dtype)
-        shape, flat = _nested_shape(nested)
-        return cls(_pack_values(flat, typestr), typestr, shape)
+        counts, flat = _nest_levels(nested)
+        # the leaves as C numbers, exact: int64 (or uint64) where every one is an int that fits it, else float64 (lane
+        # w711: the shape, its refusal and the conversion to `typestr`, float16 included, are the core's one call)
+        try:
+            values, given = _array_mod.array("q", flat), DTYPE_I64
+        except TypeError:
+            values, given = _array_mod.array("d", flat), DTYPE_F64
+        except OverflowError:  # (an int outside int64)
+            try:
+                values, given = _array_mod.array("Q", flat), _W["DTYPE_U64"]
+            except (TypeError, OverflowError):
+                if typestr[1] in "iu":
+                    raise  # (Python's own refusal of an int no C integer holds, as NumPy's)
+                values, given = _array_mod.array("d", flat), DTYPE_F64
+        code = _CODE_OF_TYPESTR[typestr]
+        n, depth = len(values), len(counts)
+        buf = bytearray(max(n * _ITEM[code], 1))
+        levels = (c_void_p * max(depth, 1))(*[c.buffer_info()[0] for c in counts])
+        widths = (c_int64 * max(depth, 1))(*[len(c) for c in counts])
+        shape = (c_int64 * max(depth, 1))()
+        rc = _array_nested(depth, levels, widths, values.buffer_info()[0], n, given, code,
+                           ctypes.addressof(ctypes.c_char.from_buffer(buf)), len(buf), shape)
+        if rc:
+            _raise("Array.from_list", rc)
+        return cls(buf, typestr, tuple(shape[:depth]))
 
     def _flat_view(self):
         """The elements as a 1-D memoryview in storage (C) order, no copy."""
@@ -2414,9 +2466,9 @@ def _array_typestr(dtype):
 
 def _as_row(v):
     """A nested item of `Array.from_list` as Python's values: an Array, a NumPy array, a memoryview, an
-    array.array or bytes (any integer / float buffer) is its list (`tolist`, exact Python numbers, so the dtype
-    rules of `_pack_values` still refuse a float for an integer dtype and an integer out of range); a list, a
-    tuple or a number stays as it is (2026-12-16, lane w407a: `Array.from_list([tok.encode(text)], "<i4")`)."""
+    array.array or bytes (any integer / float buffer) is its list (`tolist`, exact Python numbers, so the core's
+    rules still refuse a float for an integer dtype and an integer out of range); a list, a tuple or a number stays
+    as it is (2026-12-16, lane w407a: `Array.from_list([tok.encode(text)], "<i4")`)."""
     if isinstance(v, (list, tuple, int, float, str)):
         return v
     if isinstance(v, (bytes, bytearray)):
@@ -2425,32 +2477,28 @@ def _as_row(v):
     return tolist() if tolist is not None else v
 
 
-def _nested_shape(nested):
-    """(shape, flat values in C order) of a rectangular nest of lists / tuples / arrays (`_as_row`; a scalar:
-    shape ())."""
-    shape = []
-    level = [_as_row(nested)]
-    while level and isinstance(level[0], (list, tuple)):  # driver-loop: over the nesting depth
-        n = len(level[0])
-        if any(not isinstance(v, (list, tuple)) or len(v) != n for v in level):
-            raise ValueError("Array.from_list: the nested lists are not rectangular")
-        shape.append(n)
-        level = [_as_row(x) for v in level for x in v]
-    if any(isinstance(v, (list, tuple)) for v in level):
-        raise ValueError("Array.from_list: the nested lists are not rectangular")
-    return tuple(shape), level
+def _is_row_type(t):
+    """Whether a nested item of type `t` is a row (a list, a tuple, or what `_as_row` reads as one), not a number."""
+    return issubclass(t, (list, tuple, bytes, bytearray)) or (
+        hasattr(t, "tolist") and not (_np is not None and issubclass(t, _np.generic)))
 
 
-def _pack_values(flat, typestr):
-    """The bytes of `flat` as `typestr`'s elements, in a new bytearray (one byte when empty). Floats are refused for
-    an integer dtype and out-of-range integers raise (the array module's checks), never wrapped or truncated."""
-    import array as _arraymod
-    fmt = _FORMAT[_CODE_OF_TYPESTR[typestr]]
-    if fmt == "e":  # the array module has no float16: struct packs it (round to nearest even)
-        data = _struct.pack("=%de" % len(flat), *flat)
-    else:
-        data = _arraymod.array(fmt, flat).tobytes()
-    return bytearray(data) if data else bytearray(1)
+def _nest_levels(nested):
+    """A nest of lists / tuples / arrays read out for mojolearn_array_nested: (per nesting level, the item count of
+    every list there as int64, -1 for a value that is no list among lists; the leaves in reading order). Reading
+    Python's objects only: the shape, whether it is rectangular and every conversion are the core's (lane w711; was
+    `_nested_shape` and `_pack_values`). Each level is told rows from numbers by the set of its types (one C-level
+    pass), so a level of numbers costs no Python frame per number."""
+    counts = []
+    level = [nested]
+    while any(map(_is_row_type, set(map(type, level)))):  # driver-loop: over the nesting depth
+        rows = [_as_row(v) for v in level]
+        sizes = _array_mod.array("q", [len(v) if isinstance(v, (list, tuple)) else -1 for v in rows])
+        if max(sizes) < 0:
+            return counts, rows  # (0-d arrays: each its number)
+        counts.append(sizes)
+        level = list(itertools.chain.from_iterable(v for v in rows if isinstance(v, (list, tuple))))
+    return counts, level
 
 
 def _array_from_bytes(data, typestr, shape, bf16=False):
@@ -2843,12 +2891,13 @@ def _str_join(items):
 
 def _texts_value(named, key, items, joined=None):
     """A list of str as ONE TEXT COLUMN (lane w663, task L2; was MOJOLEARN_VALUE_TEXTS, each item NUL-ended, after a scan
-    of every item for a NUL, and a list holding one sent as a TREE): the items' UTF-8 bytes back to back and their
-    int64 offsets, in C-level passes with no Python frame per item: an all-ASCII list is ONE join (`joined`, when the
-    caller's type test `_str_join` made it) and one encode, its offsets one running sum of `map(len, items)`; any other
-    list one `map(str.encode, ...)`, one join of the bytes and the running sum of their lengths. A NUL is an ordinary
-    byte. Cost per list: two to three C passes over its bytes, two allocations (the bytes and the offsets) plus, for a
-    non-ASCII list, one bytes object per item (Python's own encode; no per-item Python frame)."""
+    of every item for a NUL, and a list holding one sent as a TREE): the items' UTF-8 bytes back to back and each one's
+    byte length (MOJOLEARN_TEXT_COLUMN_LENGTHS: the offsets are the core's one running sum, lane w711; was
+    `itertools.accumulate` here), read out of Python's str objects in C-level passes with no Python frame per item: an
+    all-ASCII list is ONE join (`joined`, when the caller's type test `_str_join` made it) and one encode; any other list
+    one `map(str.encode, ...)` and one join of the bytes. A NUL is an ordinary byte. Cost per list: two C passes over its
+    bytes, two allocations (the bytes and the lengths) plus, for a non-ASCII list, one bytes object per item (Python's
+    own encode)."""
     if joined is None:
         joined = "".join(items)
     if joined.isascii():
@@ -2858,39 +2907,23 @@ def _texts_value(named, key, items, joined=None):
         encoded = list(map(str.encode, items))
         data = b"".join(encoded)
         lengths = map(len, encoded)
-    offsets = _array_mod.array("q", [0])
-    offsets.extend(itertools.accumulate(lengths))
-    _column_value(named, key, data, offsets.buffer_info()[0], 8, len(items), (data, offsets))
+    lengths = _array_mod.array("q", lengths)
+    _column_value(named, key, data, lengths.buffer_info()[0], _TEXT_LENGTHS, len(items), (data, lengths))
 
 
 def _numpy_texts_value(named, key, x):
     """A NumPy array of str (U, S or NumPy 2's StringDType, T) as ONE TEXT COLUMN (lane w663, task L2: was `.tolist()`
-    into a list of str, one Python object per value). U and S, vectorised: U encoded once to UTF-8 (`np.char.encode`),
-    the byte length of every value (`np.char.str_len`), one running sum for the offsets, and the values' bytes gathered
-    out of the fixed-width rows by one boolean mask (C order, so value after value). NumPy's fixed-width strings hold no
-    trailing NUL, so none is lost. Cost per array: the encode (one pass), the lengths (one), the gather (one), and the
-    padded encoded rows and the mask as temporaries, each no larger than the U array itself (its rows are already that
-    width). T (StringDType) has no fixed width: encoding it pads every value to the LONGEST one (one long name among
-    10^6 short ones would make 10^6 long rows), so T goes through the list path (lane w663a): `.tolist()` (one str per
-    value, made in C) and `_texts_value`'s C passes, memory bounded by the bytes themselves."""
+    into a list of str, one Python object per value). U and S are DESCRIBED, their own cells by address
+    (MOJOLEARN_TEXT_COLUMN_FIXED: the core encodes them and makes the offsets in one call, lane w711; was four NumPy
+    passes here, encode, lengths, running sum and gather, with padded temporaries). T (StringDType) has no fixed width
+    and no public layout: `.tolist()` (one str per value, made in C) and `_texts_value` (lane w663a)."""
     flat = x.reshape(-1)
     if flat.dtype.kind == "T":
-        values = flat.tolist()
-        _texts_value(named, key, values)
+        _texts_value(named, key, flat.tolist())
         return
-    encoded = flat if flat.dtype.kind == "S" else _np.char.encode(flat, "utf-8")
-    count = int(encoded.shape[0])
-    lengths = _np.char.str_len(encoded).astype(_np.int64, copy=False)
-    offsets = _np.zeros(count + 1, dtype=_np.int64)
-    _np.cumsum(lengths, out=offsets[1:])
-    width = encoded.dtype.itemsize
-    data = None
-    if count and width:
-        rows = _np.ascontiguousarray(encoded).view(_np.uint8).reshape(count, width)
-        data = rows[_np.arange(width) < lengths[:, None]]
-    if data is None or data.size == 0:
-        data = _np.zeros(1, dtype=_np.uint8)  # (a real address for a column of empty values: no byte of it is read)
-    _column_value(named, key, data.ctypes.data, offsets.ctypes.data, 8, count, (data, offsets, encoded))
+    held = []
+    cells = _fixed_piece(flat, 0, held)
+    _column_value(named, key, None, ctypes.addressof(cells), _TEXT_FIXED_CELLS, int(flat.shape[0]), (cells, held))
 
 
 def _arrow_texts_value(named, key, x):
@@ -3742,7 +3775,8 @@ def _held_block(value, name, lift):
         # lane w701: every step writes these arrays in place; a tensor lent as its library's host copy would never move
         # (lane w701b: a CUDA / ROCm tensor is registered, and stepped, where it lies: it goes as itself)
         _framework_writable(a, name, True)
-    return items, [(None, _device_written(a) or a) for a in items], None
+    finished = set()
+    return items, [(None, _device_written(a, finished) or a) for a in items], None
 
 
 def _held_of(obj):
@@ -4110,11 +4144,12 @@ LAYOUT_DLPACK = _W["LAYOUT_DLPACK"]
 class _DeviceArray:
     """One caller-owned device array as the core takes it (lane w687, ABI 17: the direct form): the DLPack managed
     tensor's address, its flags word (MOJOLEARN_DLPACK_VERSIONED or 0), and what keeps it alive for the call (the
-    framework object and its unconsumed capsule, whose destructor calls the deleter once). The core describes it."""
-    __slots__ = ("managed", "flags", "keep")
+    framework object and its unconsumed capsule, whose destructor calls the deleter once). The core describes it.
+    `device`: DLPack's (device type, id) as the library answered it (`_device_written` waits once per device)."""
+    __slots__ = ("managed", "flags", "keep", "device")
 
-    def __init__(self, managed, flags, keep):
-        self.managed, self.flags, self.keep = managed, flags, keep
+    def __init__(self, managed, flags, keep, device):
+        self.managed, self.flags, self.keep, self.device = managed, flags, keep, device
 
 
 #: audit owed-py: the array libraries whose OWN classes may hold device memory (`_library_of`, exact type identity)
@@ -4150,26 +4185,32 @@ def _device_array(obj):
     probe = _type_lookup(t, "__dlpack_device__")  # (the class's own method: library code)
     if probe is None:
         return None
-    kind = int(probe(obj)[0])
+    kind, number = probe(obj)
+    kind = int(kind)
     if kind in _DL_HOST:
         return None
     # lane w687 (ABI 17): the managed tensor itself (MOJOLEARN_LAYOUT_DLPACK); the core describes it at the call's entry,
     # refusing in its words any device it cannot read (was: mojolearn_dlpack_describe here, the words passed)
     capsule, managed, flags = _dlpack_capsule(obj)
-    return _DeviceArray(managed, flags, (obj, capsule))
+    return _DeviceArray(managed, flags, (obj, capsule), (kind, int(number)))
 
 
-def _device_written(obj):
+def _device_written(obj, finished):
     """`obj` as a _DeviceArray the core writes where it lies (lane w701b: an optimizer's parameters and gradients), its
-    library's queued work on it finished first; None for a host array, for any object that is no array library's own
-    class, and for a library that never lets its arrays be written (JAX, TensorFlow). One type lookup for a NumPy
-    array."""
+    library's queued work on its device finished first; None for a host array, for any object that is no array library's
+    own class, and for a library that never lets its arrays be written (JAX, TensorFlow). `finished`: this call's set of
+    (library, device) whose work is finished already, so a call over a model's tensors waits once per device (lane
+    w711: it waited once per tensor). The wait itself is the library's own method on its own stream: a legacy default
+    stream has no handle a C caller could wait on (`_torch_stream`). One type lookup for a NumPy array."""
     root = _device_framework(type(obj))
     if root is None or root not in _DEVICE_WRITES:
         return None
     found = _device_array(obj)
     if found is not None:
-        _DEVICE_WRITES[root](obj)
+        where = (root, found.device)
+        if where not in finished:
+            _DEVICE_WRITES[root](obj)
+            finished.add(where)
     return found
 
 
@@ -5096,8 +5137,8 @@ class _Ragged(tuple):
 
 def _ragged_items(items, form):
     """lm1 G4: Python's list of items (texts / byte strings for U8, id sequences for I64) as `_Ragged`: each item
-    converted to its C vector as the caller holds it (a text its UTF-8 bytes, bytes a view of them, ids an int64
-    array: no copy when already int64). The language's containers to C descriptors only: no join, no length."""
+    converted to its C vector as the caller holds it (a text its UTF-8 bytes, bytes a view of them, ids the array they
+    are, a list laid out once). The language's containers to C descriptors only: no join, no length."""
     out = []
     # lane fix-py (round5 test_the_tokenizer_refuses_an_input_with_protocol_hooks_before_running_them; EXACT-TYPE
     # ADMISSION): the items are a plain list or tuple (a NumPy array of them too), read by the base type's iteration;
@@ -5117,7 +5158,9 @@ def _ragged_items(items, form):
             out.append(_np.frombuffer(raw, dtype=_np.uint8) if _np is not None else _array_from_bytes(
                 raw, "|u1", (len(raw),)))
         else:
-            out.append(_np.asarray(it, dtype=_np.int64).reshape(-1) if _np is not None else _int64_buffer(it, "X"))
+            # (lane w711: in the dtype the ids have; the core casts them and refuses one that is not whole or not an
+            # int64: core/member_call_forms.mojo `member_call_ragged`. dtype=int64 here cut 1.5 to 1 without a word)
+            out.append(_np.asarray(it) if _np is not None else _int64_buffer(it, "X"))
     made = _Ragged(out)
     made.form = form  # the item dtype's manifest name (the block's declared dtype)
     return made
@@ -5170,6 +5213,7 @@ def _block_arrays(specs, given, named_keys=None, lent=False):
     dtypes = (c_int64 * n)()
     shapes = (c_void_p * n)()
     keep = [addrs, ranks, dtypes, shapes]
+    finished = set()  # the devices whose library's queued work this call has waited for (`_device_written`)
     for k, (name, s, a) in enumerate(items):
         if a is None:
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
@@ -5179,7 +5223,7 @@ def _block_arrays(specs, given, named_keys=None, lent=False):
             # lane w701b: a CUDA / ROCm tensor the call WRITES (an optimizer's parameters and gradients) goes as itself,
             # never as the host copy its library makes, whose values the caller would not see; the arrays the call reads
             # beside it (an optimizer's gradients) go the same way. One type lookup per array for a NumPy array
-            on_device = _device_written(a)
+            on_device = _device_written(a, finished)
             if on_device is not None:
                 a, lent = on_device, True
         if type(a) is _DeviceArray:
@@ -5761,24 +5805,6 @@ def _part_of(whole, name):
     return whole.get(name) if isinstance(whole, dict) else getattr(whole, name, None)
 
 
-def _flat(x):
-    """An array argument lent as ONE vector of its elements in C order (layout: a view where numpy can; the manifest's
-    "flatten", auc's nested points)."""
-    if x is None:
-        return None
-    if _np is not None:
-        return _np.ravel(_np.asarray(x))
-    out = []
-    stack = [x]
-    while stack:  # a nested list without numpy: its leaves in order (layout only)
-        v = stack.pop()
-        if isinstance(v, (list, tuple)):
-            stack.extend(reversed(v))
-        else:
-            out.append(v)
-    return out
-
-
 def _as_bytes(x, text=""):
     """An array argument lent as its RAW BYTES (count * itemsize, uint8: the manifest's "as_bytes", pretokenize's
     any-buffer data); a value that is not a buffer refused in the manifest's words. Layout only (a byte view)."""
@@ -5789,7 +5815,9 @@ def _as_bytes(x, text=""):
     except TypeError:
         raise TypeError((text or "TypeError: text must be str or bytes-like, got {type}").replace(
             "{type}", type(x).__name__).split(": ", 1)[-1]) from None
-    flat = view.cast("B") if view.c_contiguous else memoryview(view.tobytes())
+    if not view.c_contiguous:
+        view = Array.from_buffer(x)._view  # (lane w711: the core's one C-order copy, mojolearn_array_contiguous)
+    flat = view.cast("B")
     return _np.frombuffer(flat, dtype=_np.uint8) if _np is not None else bytes(flat)
 
 
@@ -7151,7 +7179,7 @@ class _Estimator:
         if y is None or not slot.takes_y:
             return _NO_IN
         found = _y_in(y)
-        if (found.dtype == DTYPE_TEXT and slot.op in (OP_FIT, OP_PARTIAL_FIT)
+        if (_is_text_in(found) and slot.op in (OP_FIT, OP_PARTIAL_FIT)
                 and getattr(getattr(y, "dtype", None), "kind", None) == "O"):
             # lane w14-core item 1: a fit's text labels held as OBJECTS (an object array, a pandas object column) say so
             # (MOJOLEARN_TEXT_OBJECTS, the array's layout); the core keeps the form and answers classes_ and predict in
@@ -8674,7 +8702,7 @@ def _function_array(a, key):
         # read (`_y_in`: str labels by one join, any other list by its one numpy layout: text as numpy lays it out,
         # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
         found = _y_in(a, key)  # (audit lane w669a: a NUL refusal names this array, `key`)
-        if found.dtype == DTYPE_TEXT:
+        if _is_text_in(found):
             # lane w675 (item 4): a function's or a block's TEXT array has ONE axis of values (capi/mojolearn_core.h: rank
             # 1 [values], or rank 2 [values, bytes] whose second word is the BYTE count, never a second axis), as every
             # other language sends a list of str. A 2-D array of str went as rank 2 (rows, cols), which the core read as

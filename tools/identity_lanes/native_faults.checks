@@ -2490,3 +2490,16 @@ checks/native_tests/core_forms_check.mojo	core/sabotage/w712_keys_truncated.patc
 checks/native_tests/core10_check.mojo	core/sabotage/w712_ids_column_order.patch
 # w712-nesting-gathered-order: core/result_array.mojo lists the root before the paths below it; test_nesting_fields_list_each_path_once FAILS
 checks/native_tests/core_state_nesting_check.mojo	core/sabotage/w712_nesting_gathered_order.patch
+# ---- lane w711 (2026-12-22): what the Python and R adapters computed, one core body for every language; each arm is
+# caught by checks/native_tests/adapters_core_check.mojo
+# w711-text-fixed-offset: core/text_fixed.mojo ends a fixed-width text one byte early; test_fixed_width_texts_as_a_column FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_text_fixed_offset.patch
+# w711-text-lengths-shift: core/text_column.mojo `text_column_lengths` answers the end of the value before; test_a_columns_offsets_from_its_lengths FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_text_lengths_shift.patch
+# w711-nested-rect-unchecked: core/array_nested.mojo takes lists of unequal lengths as rows; test_a_nested_list_is_one_array FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_nested_rect_unchecked.patch
+# w711a-table-matrix-reversed: core/table_matrix.mojo lays a table of numbers out with its columns last first;
+# test_a_table_of_numbers_is_the_matrix_its_columns_spell FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711a_table_matrix_reversed.patch
+# w711-times-fraction-dropped: core/result_store.mojo `result_copy_times` answers whole seconds; test_date_times_leave_as_seconds FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_times_fraction_dropped.patch

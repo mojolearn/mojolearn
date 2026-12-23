@@ -1,0 +1,10 @@
+diff --git a/core/text_column.mojo b/core/text_column.mojo
+--- a/core/text_column.mojo
++++ b/core/text_column.mojo
+@@ -282,5 +282,5 @@
+             raise Error("ValueError: " + what + " is a text column whose value " + String(k) + " has the length "
+                 + String(length))
+         total += length
+-        dst[k + 1] = Int64(total)
++        dst[k + 1] = Int64(total - length)  # SABOTAGE w711-text-lengths-shift (lane w711): each value's end is the end of the one before it
+     _ = len(offsets)

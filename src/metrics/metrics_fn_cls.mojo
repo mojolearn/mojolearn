@@ -681,14 +681,13 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var p0 = _side(a, q, False)
     var labels_given = a[FA_LABELS] != 0
     var names_given = a[FA_NAMES] != 0
-    # the door flattens a nested labels / target_names (`metric_flatten`); a C caller gives them as one vector of
-    # values (flattened before the call, as auc's x and y: F1 DOUBT 8), refused in words otherwise
+    # labels / target_names are one vector of values, in every language; a matrix is refused in words
     if labels_given and q[FI_LABELS_RANK] == 2 and q[FI_LABELS_DTYPE] != MEMBER_LABELS_TEXT:
         raise Error("TypeError: mojolearn core C API: classification_report(): labels is given as one vector of "
-                    + "labels (Python flattens a nested labels; flatten it before the call)")
+                    + "labels, not a matrix")
     if names_given and q[FI_NAMES_RANK] == 2 and q[FI_NAMES_DTYPE] != MEMBER_LABELS_TEXT:
         raise Error("TypeError: mojolearn core C API: classification_report(): target_names is given as one vector "
-                    + "(Python flattens a nested target_names; flatten it before the call)")
+                    + "of names, not a matrix")
     var chosen_count = q[FI_LABELS_COUNT] if labels_given else -1
     if names_given:
         # `metric_flatten(target_names)` then `len(target_names) != len(chosen)` (the chosen labels are still the

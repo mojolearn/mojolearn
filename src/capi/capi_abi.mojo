@@ -8,7 +8,9 @@ comptime CAPI_ABI_VERSION = 17
 #: 17 (2026-12-23, lane w683, task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1): a device
 #:   run's outputs by an explicit word (MOJOLEARN_ARRAY_INOUT on each caller output array; none given: the core allocates
 #:   them on the device and answers RESULT device fields, exported by mojolearn_result_dlpack as kDLCUDA / kDLROCM);
-#:   io_layout. Every ABI 16 signature unchanged.
+#:   io_layout. Every ABI 16 signature unchanged. Same bump, lanes w711 / w711a (no struct changed): the entries
+#:   mojolearn_text_values and mojolearn_array_nested, the TEXT COLUMN's two forms below, a date-time field read as
+#:   float64 ticks, a list item read column-major at any rank, a table X of NUMBERS columns taken as a matrix.
 #: 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15
 #:   shipped with 0.9.1, so a new value kind every adapter sends moves the number): the value kind TEXT_COLUMN 19 (a list
 #:   of texts as ONE offsets + bytes block, Arrow's utf8 / large_utf8 layout; CAPI_VALUE_TEXT_COLUMN below). Every ABI
@@ -120,6 +122,11 @@ comptime CAPI_VALUE_TEXT_COLUMN = 19
 #: the two offset widths of a TEXT COLUMN (Arrow's int32 utf8 and int64 large_utf8)
 comptime CAPI_TEXT_COLUMN_NARROW = 4
 comptime CAPI_TEXT_COLUMN_WIDE = 8
+#: ABI 17 (lane w711): the two other words numbers[i] of a TEXT COLUMN takes, the forms the core lays out itself:
+#: LENGTHS (tuples[i] the n int64 byte lengths: the core makes the offsets) and FIXED (tuples[i] a `mojolearn_column` of
+#: kind FIXED_TEXT, texts[i] not read: the core makes the bytes and the offsets, core/text_fixed.mojo)
+comptime CAPI_TEXT_COLUMN_LENGTHS = 1
+comptime CAPI_TEXT_COLUMN_FIXED = 2
 comptime CAPI_SIZE_FIT_OUTPUT = 281474976710656
 #: 9 (2026-12-06, lane P3-W1, ONE bump for pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6, 3.3, 4.2, 9 and
 #:   docs/plans/C_LIBRARY_NN_SURFACE.md 6.2): value kinds MOJOLEARN_VALUE_ESTIMATOR 8 (a state handle in integers[i]),

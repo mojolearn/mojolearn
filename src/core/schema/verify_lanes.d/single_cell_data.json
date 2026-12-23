@@ -44,5 +44,34 @@
    "estimator": "SingleCellData", "construct": {}, "fit": false,
    "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": ""}], "arrays": [{"key": "data", "dtype": "TEXT", "shape": [3], "data": ["c0", "c1", "c2"]}]},
              {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 0]}, {"key": "categories", "dtype": "TEXT", "shape": [2], "data": ["B", "T"]}]},
-             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}], "digest": true}]}
+             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}], "digest": true}]},
+
+  {"lane": "identity.single-cell-data.codes-given-from-one", "profile": "identity",
+   "note": "Lane w711: the codes of a categorical as R's factor and Julia's CategoricalArray hold them, counted from 1 (code_base=1), a code below 1 a missing value: [2, 0, 1, 2] over B, T is T, missing, B, T, which get answers in the container's own convention (from 0, missing -1): [1, -1, 0, 1]. No adapter subtracts one. Fault arm formats/sabotage/w711_codes_base_ignored.patch.",
+   "expect": {"values": [1.0, -1.0, 0.0, 1.0], "atol": 0.0},
+   "estimator": "SingleCellData", "construct": {}, "fit": false,
+   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}, {"key": "code_base", "kind": "int", "integer": 1}], "arrays": [{"key": "data", "dtype": "I32", "rows": 4, "cols": 0, "data": [2, 0, 1, 2]}, {"key": "categories", "dtype": "TEXT", "shape": [2], "data": ["B", "T"]}]},
+             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}], "digest": true}]},
+
+  {"lane": "identity.single-cell-data.codes-answered-from-one", "profile": "identity",
+   "note": "Lane w711: pandas' codes [1, -1, 0, 1] over B, T asked back counted from 1 with -9 for the missing one (code_base=1, missing_code=-9; R asks for its NA_integer_ so): [2, -9, 1, 2]. Fault arm formats/sabotage/w711_codes_out_base_ignored.patch.",
+   "expect": {"values": [2.0, -9.0, 1.0, 2.0], "atol": 0.0},
+   "estimator": "SingleCellData", "construct": {}, "fit": false,
+   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}], "arrays": [{"key": "data", "dtype": "I64", "rows": 4, "cols": 0, "data": [1, -1, 0, 1]}, {"key": "categories", "dtype": "TEXT", "shape": [2], "data": ["B", "T"]}]},
+             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}, {"key": "code_base", "kind": "int", "integer": 1}, {"key": "missing_code", "kind": "int", "integer": -9}], "digest": true}]},
+
+  {"lane": "identity.single-cell-data.layer-given-transposed", "profile": "identity",
+   "note": "Lane w711: a layer given as the matrix of its transpose (transpose=True: Bioconductor's assays are genes x cells, AnnData's layers cells x genes). X a 2 x 3 zeros fixes (n_obs, n_vars) = (2, 3); the 3 x 2 matrix [[1, 2], [3, 4], [5, 6]] is the 2 x 3 layer [[1, 3, 5], [2, 4, 6]], read back in C order. No adapter transposes. Fault arm formats/sabotage/w711_transpose_ignored.patch.",
+   "expect": {"values": [1.0, 3.0, 5.0, 2.0, 4.0, 6.0], "atol": 0.0},
+   "estimator": "SingleCellData", "construct": {}, "fit": false,
+   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}], "arrays": [{"key": "data", "dtype": "F64", "rows": 2, "cols": 3, "data": [0, 0, 0, 0, 0, 0]}]},
+             {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "counts"}, {"key": "transpose", "kind": "bool", "integer": 1}], "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 2, 3, 4, 5, 6]}]},
+             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "counts"}], "digest": true}]},
+
+  {"lane": "identity.single-cell-data.layer-answered-transposed", "profile": "identity",
+   "note": "Lane w711: the 2 x 3 X [[1, 2, 3], [4, 5, 6]] asked back as its transpose (transpose=True): the 3 x 2 matrix [[1, 4], [2, 5], [3, 6]] in C order.",
+   "expect": {"values": [1.0, 4.0, 2.0, 5.0, 3.0, 6.0], "atol": 0.0},
+   "estimator": "SingleCellData", "construct": {}, "fit": false,
+   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
+             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "transpose", "kind": "bool", "integer": 1}], "digest": true}]}
  ]}

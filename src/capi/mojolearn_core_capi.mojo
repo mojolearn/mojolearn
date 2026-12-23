@@ -265,7 +265,13 @@ from capi.capi_abi import (
     CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0, CAPI_X_FORM_WORDS, CAPI_VALUE_TEXT_COLUMN,
 )
 # ABI 16 (lane w663, L2): a text column (offsets + bytes) admitted once; read in place or as its items
-from core.text_column import text_column_admit, text_column_items
+from core.text_column import text_column_admit, text_column_items, text_column_lengths
+from core.text_fixed import text_fixed_open, text_fixed_column, text_fixed_values  # lane w711
+from core.text_fixed import TEXT_FIXED_KIND, TEXT_FIXED_UCS4, TEXT_FIXED_SWAPPED
+from core.admission_table import TABLE_COLUMN_FIXED_TEXT, TABLE_FIXED_UCS4, TABLE_FIXED_SWAPPED
+from core.array_nested import array_nested  # lane w711: a nested list as one array
+from core.checked_size import checked_mul  # lane w711a: an attribute's extents in column-major order
+from capi.capi_abi import CAPI_TEXT_COLUMN_LENGTHS, CAPI_TEXT_COLUMN_FIXED, CAPI_TEXT_COLUMN_WIDE  # lane w711
 # interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
 # outputs, the fit's keyword arrays
 from core.member_schema_types import (
@@ -379,6 +385,9 @@ from core.member_state_table import member_state_locks_add  # lane core-audit2: 
 from core.member_state_table import member_state_held_into  # lane w600a: an optimizer's held model locked
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in
+from core.table_matrix import table_matrix  # lane w711a: a table X of numbers is the matrix its columns spell
+from core.table_matrix import TABLE_MATRIX_NUMBERS, TABLE_MATRIX_WORDS
+from core.admission_table import TABLE_COLUMN_NUMBERS, TABLE_COLUMN_WORDS
 # lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
 from core.arrow_table_plan import table_numeric_array, table_label_word
 from core.member_families import MEMBER_FAMILY_GBDT
@@ -1846,8 +1855,13 @@ struct _CallArrays(Movable):
     this value owns; the caller's own words for every other argument (nothing copied, nothing allocated: empty lists).
     A refusal of a tensor is kept in `refusal` and answered by the entry before its body. The entry names the value
     again after its body (`kept`), so the descriptions outlive every reader, on every path. CARE: once per call, three
-    compares plus one per block array for a call with no DLPack tensor."""
+    compares plus one per block array for a call with no DLPack tensor.
+    Lane w711a: a TABLE X of numbers (MOJOLEARN_X_TABLE whose every column is NUMBERS: an R data frame) is lowered here
+    too, into the matrix its columns spell (core/table_matrix.mojo; `x_cells` the one copy of its columns), so every
+    reader takes it as the caller's matrix; `sizing`: a question about the coming call, which reads no element and copies
+    none. One bit test for any other X."""
     var x: DLPackOne
+    var x_cells: List[UInt64]
     var y: DLPackOne
     var w: DLPackOne
     var block: DLPackLowered
@@ -1857,13 +1871,19 @@ struct _CallArrays(Movable):
                  array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, sizing: Bool = False):
         # `sizing` (lane w712): the entry only sizes a coming call, so a described TEXT array's bytes are not read here
         # (the call itself holds them to their count: core/dlpack_in.mojo DESCRIBED TEXTS)
+        comptime assert (TABLE_MATRIX_NUMBERS == TABLE_COLUMN_NUMBERS
+                         and TABLE_MATRIX_WORDS == TABLE_COLUMN_WORDS), "core/table_matrix.mojo restates the table's words"
         self.x = DLPackOne(x, x_dtype)
+        self.x_cells = List[UInt64]()
         self.y = DLPackOne(y, y_dtype)
         self.w = DLPackOne(weights, weights_dtype)
         self.block = DLPackLowered(arrays, ranks, shapes, array_dtypes)
         self.refusal = String()
         try:
             self.x = dlpack_lower_one(x, x_dtype, "X", not sizing)
+            if x_dtype >= 0 and (x_dtype & TABLE_X) != 0 and table_matrix(x, sizing, self.x.words, self.x_cells):
+                self.x.data = Int(self.x.words.unsafe_ptr())
+                self.x.word = ADMIT_LAYOUT_STRIDED  # (never MOJOLEARN_ARRAY_INOUT: a table's columns are not written)
             self.y = dlpack_lower_one(y, y_dtype, "y", not sizing)
             self.w = dlpack_lower_one(weights, weights_dtype, "sample_weight", not sizing)
             self.block = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, not sizing)
@@ -1872,7 +1892,8 @@ struct _CallArrays(Movable):
 
     def kept(self) -> Int:
         """Names every description after the call that read it (Mojo frees a value at its last use)."""
-        return len(self.x.words) + len(self.y.words) + len(self.w.words) + len(self.block.words)
+        return (len(self.x.words) + len(self.x_cells) + len(self.y.words) + len(self.w.words)
+                + len(self.block.words))
 
 
 #| /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
@@ -5415,7 +5436,7 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
              takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
              f32_lends: Bool = False, folds_raw: Bool = False, function: Int = -1, foreign_ok: Bool = False,
-             base_state: Int = 0) -> _Named:
+             base_state: Int = 0, sizing: Bool = False) -> _Named:
     """`_c_named_into`, with the `_IterableCV` states its FOLD_PAIRS values made: on a refusal (any value after the
     folds, not only the folds' own) they are freed here, once; otherwise they ride in `made` to the call's owner, which
     gives them to what keeps them (lane wiring-core, parity-wiring's W6 defect: a refusal after the folds leaked them).
@@ -5424,7 +5445,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
     index base explicit folds are given in (a method call, set_params, a grid); 0: the values' own "__index_base__"."""
     var made_states = List[Int]()
     var decoded = _c_named_into(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles, order, what,
-                                lends, f32_lends, folds_raw, function, made_states, foreign_ok, base_state)
+                                lends, f32_lends, folds_raw, function, made_states, foreign_ok, base_state, sizing)
     if decoded.refusal.byte_length() > 0:
         for k in range(len(made_states)):  # small-loop(the states this decoding made: none or one)
             _free_made(made_states[k])
@@ -5520,7 +5541,7 @@ def _base1_word(x: Float64) -> Bool:
 def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
                   takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
                   folds_raw: Bool, function: Int, mut made_states: List[Int], foreign_ok: Bool = False,
-                  base_state: Int = 0) -> _Named:
+                  base_state: Int = 0, sizing: Bool = False) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -6094,16 +6115,43 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var c_bytes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]
             var c_offsets = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
             var c_width = Int(number_words[i])
+            var column = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+            var in_place = _reads_text_column(function, named[i])
+            if sizing and in_place:
+                # lane w711a: a sizing question (mojolearn_function_outputs) reads no value of a column, so none is laid
+                # out or checked for it: the call that follows does both, once (was: once for each of the two)
+                column.column_width = CAPI_TEXT_COLUMN_WIDE
+                column.column_count = c_count
+                values.append(column^)
+                continue
+            # lane w711: the two forms the core lays out itself, once: the values' byte LENGTHS (their offsets made here)
+            # and FIXED-width cells (their bytes and offsets made here, valid UTF-8 by the making). `column` owns what
+            # is made (`exact`); two compares for a column given with its offsets
+            var fixed = c_width == CAPI_TEXT_COLUMN_FIXED
             try:
-                text_column_admit(c_bytes, c_offsets, c_width, c_count, what + ": " + named[i])
+                if fixed:
+                    var cells = text_fixed_open(c_offsets, what + ": " + named[i])
+                    if cells.count != c_count:
+                        return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN of " + String(c_count)
+                            + " values described as " + String(cells.count) + " cells")
+                    text_fixed_column(cells, column.exact, what + ": " + named[i])
+                    c_bytes = 0
+                elif c_width == CAPI_TEXT_COLUMN_LENGTHS:
+                    text_column_lengths(c_offsets, c_count, column.exact, what + ": " + named[i])
+                if fixed or c_width == CAPI_TEXT_COLUMN_LENGTHS:
+                    c_offsets = 0
+                    c_width = CAPI_TEXT_COLUMN_WIDE
+                column.column_bytes = c_bytes
+                column.column_offsets = c_offsets
+                column.column_width = c_width
+                column.column_count = c_count
+                c_bytes = column.column_bytes_at()
+                c_offsets = column.column_offsets_at()
+                if not fixed:
+                    text_column_admit(c_bytes, c_offsets, c_width, c_count, what + ": " + named[i])
             except problem:
                 return _Named.refused_whole(String(problem))
-            var column = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
-            column.column_bytes = c_bytes
-            column.column_offsets = c_offsets
-            column.column_width = c_width
-            column.column_count = c_count
-            if not _reads_text_column(function, named[i]):
+            if not in_place:
                 if c_count > 16777216:
                     return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN of " + String(c_count)
                         + " values; a parameter that takes a list of str takes 0 .. 16777216 (as TEXTS)")
@@ -6115,7 +6163,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 column.texts = items^
                 # lane w663a: the items ARE the value now (the TEXTS value it was before); the borrowed view is
                 # dropped, so a value an estimator keeps (a construction's, set_params') holds no address of the
-                # caller's buffers past the call
+                # caller's buffers past the call (lane w711: nor what the core laid out for it)
+                column.exact = List[Int64]()
                 column.column_bytes = 0
                 column.column_offsets = 0
                 column.column_width = 0
@@ -7104,17 +7153,32 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
         return False
     if shape[0] <= 2:
         shape = [2, attr.rows, attr.cols]
+    _copy_column_major_nd(attr, shape, dst, dst_bytes, wanted, e.name + "." + e.attributes[which].name)
+    return True
+
+
+def _copy_column_major_nd(attr: SchemaAttributeRead, shape: List[Int], dst: Int, dst_bytes: Int, wanted: Int,
+                          what: String) raises:
+    """`attr`'s row-major words into `dst` in the column-major order of `shape` ([rank, extent 0, ...]), as `wanted`:
+    the one body for a whole attribute (`_attribute_column_major_nd`) and a list item (lane w711). THE BOUND of the pass
+    is the extents' product (lane w711a; was rows x cols, 0 for a vector kept with no column count): as many elements
+    as the read holds, at most, and as `dst` holds."""
     var item = result_item_bytes(wanted)
-    var count = attr.rows * attr.cols
     if item == 0:
         raise Error("TypeError: mojolearn core: an attribute is read column-major as float32, float64, int32, int64, "
             + "uint8 or bool, not dtype " + String(wanted))
+    var count = 1
+    var extents = List[Int](capacity=shape[0])
+    for a in range(shape[0]):  # small-loop(the attribute's axes: at most 8)
+        var extent = shape[1 + a] if 1 + a < len(shape) else 1
+        extents.append(extent)
+        count = checked_mul(count, extent, "an attribute's extents")
+    if count > attr.rows * max(attr.cols, 1):
+        raise Error("ValueError: mojolearn core: " + what + " holds " + String(attr.rows * max(attr.cols, 1))
+            + " values; its stated shape holds " + String(count))
     if dst_bytes < count * item:
         raise Error("ValueError: mojolearn core: the attribute needs " + String(count * item) + " bytes, dst holds "
             + String(dst_bytes))
-    var extents = List[Int](capacity=shape[0])
-    for a in range(shape[0]):  # small-loop(the attribute's axes: at most 8)
-        extents.append(shape[1 + a] if 1 + a < len(shape) else 1)
     var src_item = attr.element_bytes()
     var contiguous = List[UInt8]()
     var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
@@ -7123,11 +7187,10 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
         # (not published: only its reordered copy below leaves, passed once into the caller's dst)
         schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1, publish=False)
         src = Int(contiguous.unsafe_ptr())
-    column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, e.name + "." + e.attributes[which].name)
+    column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, what)
     _ = nan_canon_words(dst, wanted, count)  # the publishing pass: the one NaN word (core/nan_canon.mojo)
     _ = len(contiguous)  # read through `src` above
     _ = len(attr.owned)
-    return True
 
 
 # `_add_base` (THE INDEX BASE added once to a read's positions) is core/index_base.mojo `index_base_add`, imported
@@ -9998,7 +10061,7 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
     try:
         var order = _function_order(function, keys, n)
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
-                             "mojolearn_function_outputs", function=function)
+                             "mojolearn_function_outputs", function=function, sizing=True)
         if named.refusal.byte_length() > 0:
             # audit r8-cpp-rust: as mojolearn_function_call forwards a call given other libraries' estimators, its
             # sizing question goes there too (refusal path only)
@@ -10478,7 +10541,11 @@ def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int
 #|  * values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT).
 #|  * ABI 15 (lane parity-api): a ZERO-WIDTH field (rows x 0: MOJOLEARN_COLS_ZERO_WIDTH above) answers *rows its rows,
 #|  * *cols MOJOLEARN_COLS_ZERO_WIDTH (never 0, which is a vector) and copies nothing; mojolearn_result_shape answers
-#|  * rank 2 and extents (rows, 0). */
+#|  * rank 2 and extents (rows, 0).
+#|  * dst_dtype MOJOLEARN_LAYOUT_STRIDED: dst is a mojolearn_strided of the field's rank and extents (dst_bytes unread):
+#|  * a complex field's two planes (MOJOLEARN_STRIDED_IMAG_PLANE), or (ABI 17, lane w711) a MOJOLEARN_DTYPE_DATETIME_NS
+#|  * field as float64 ticks of the descriptor's unit x count (its dtype MOJOLEARN_DTYPE_DATETIME_F64: R's POSIXct
+#|  * seconds; the fraction kept, NaT NaN), the form such an array is given in. */
 #| int64_t mojolearn_result_get(int64_t result, const char *name, void *dst, int64_t dst_bytes, int64_t dst_dtype,
 #|                              int64_t *rows, int64_t *cols, int64_t *dtype);
 @export
@@ -10529,6 +10596,57 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
     in words and nothing is written. Any thread; once per copy."""
     try:
         array_contiguous(src, dst, dst_bytes)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#| /* ABI 17 (lane w711): AN ARRAY OF FIXED-WIDTH TEXTS AS THE CORE'S TEXT ELEMENTS. `src` describes the array as a
+#|  * column of kind MOJOLEARN_COLUMN_FIXED_TEXT (NumPy's '<U5' and 'S5' arrays: rows the value count, flags
+#|  * MOJOLEARN_FIXED_*, data the first cell, itemsize a cell's bytes, stride the bytes from one cell to the next, of any
+#|  * sign); trailing NULs are padding. Each value is written to `dst` as UTF-8 followed by one NUL, back to back: an
+#|  * array of dtype MOJOLEARN_DTYPE_TEXT, as a fit's y or any text argument is passed. rows * (itemsize + 1) bytes
+#|  * always suffice; *length (may be NULL) is the bytes written. `name` is the argument's name in a refusal ("y"; NULL:
+#|  * "the text array"). Refused in words: another column kind, a value holding a NUL inside it, a cell that is not
+#|  * Unicode text, a dst too short (nothing written). Cells of either byte order (MOJOLEARN_FIXED_SWAPPED) are read.
+#|  * A LIST of texts in cells needs no call: it goes as a MOJOLEARN_VALUE_TEXT_COLUMN of MOJOLEARN_TEXT_COLUMN_FIXED.
+#|  * The rows across the host's cores. Any thread. */
+#| int64_t mojolearn_text_values(const mojolearn_column *src, const char *name, void *dst, int64_t dst_bytes,
+#|                               int64_t *length);
+@export
+def mojolearn_text_values(src: Int, name: Int, dst: Int, dst_bytes: Int, length: Int) abi("C") -> Int:
+    """ABI 17 (lane w711): a language's fixed-width text array as the core's NUL-ended TEXT elements
+    (core/text_fixed.mojo `text_fixed_values`), so no adapter encodes, trims or joins cells. Once per array."""
+    comptime assert (TEXT_FIXED_KIND == TABLE_COLUMN_FIXED_TEXT and TEXT_FIXED_UCS4 == TABLE_FIXED_UCS4
+                     and TEXT_FIXED_SWAPPED == TABLE_FIXED_SWAPPED), "core/text_fixed.mojo restates TABLE_*"
+    try:
+        var what = _c_text(name) if name != 0 else String("the text array")
+        var written = text_fixed_values(text_fixed_open(src, what), dst, dst_bytes, what)
+        if length != 0:
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=length)[0] = Int64(written)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#| /* ABI 17 (lane w711): A NESTED LIST AS ONE ARRAY (a language's own array type made from its lists of lists). `depth`
+#|  * the nesting levels (0: a bare number; at most 8); counts[k] the item count of every list of level k, in reading
+#|  * order, widths[k] how many lists that level has (widths[0] 1, the outermost); a count of -1 marks a value that is no
+#|  * list where lists are. values: the `count` numbers in reading order, dtype MOJOLEARN_DTYPE_F64, _I64 or _U64. The core
+#|  * refuses lists that are not rectangular, answers the array's `depth` extents in shape[], and writes the numbers to
+#|  * `dst` in C order as elements of `target` (F32, F64, F16, I8, I16, I32, I64, U8, U32 or U64), each rounded once;
+#|  * real numbers given for an integer target and a number the target cannot hold are refused in words. dst_bytes must
+#|  * hold count elements. Any thread; one call per array made. */
+#| int64_t mojolearn_array_nested(int64_t depth, const int64_t *const *counts, const int64_t *widths, const void *values,
+#|                                int64_t count, int64_t dtype, int64_t target, void *dst, int64_t dst_bytes,
+#|                                int64_t *shape);
+@export
+def mojolearn_array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, dtype: Int, target: Int,
+                           dst: Int, dst_bytes: Int, shape: Int) abi("C") -> Int:
+    """ABI 17 (lane w711): a nested list's shape, its refusal and its numbers in the element type asked for
+    (core/array_nested.mojo), so no adapter infers a shape or converts a number. Once per array made."""
+    try:
+        array_nested(depth, counts, widths, values, count, dtype, target, dst, dst_bytes, shape)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -11032,7 +11150,8 @@ def _thin7_column_call12(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: I
 #| /* mojolearn_estimator_attribute_item with the item's PRESENTED SHAPE, decided by the core for every language: *rank -1
 #|  * None (*dtype MOJOLEARN_DTYPE_NONE, nothing copied), 0 one integer, else its extents in extents[0 .. 7] (the rest 0):
 #|  * the shape the manifest's "item_shapes_from" list holds for this item (a CNN's weights), else [cols] for a single-row
-#|  * item and [rows, cols] otherwise (a TEXT item's NUL-ended values as stored). The elements are copied row-major. Every
+#|  * item and [rows, cols] otherwise (a TEXT item's NUL-ended values as stored). The elements are copied row-major, or
+#|  * with MOJOLEARN_LAYOUT_COLUMN_MAJOR in dst_dtype in the column-major order of those extents, at any rank. Every
 #|  * other argument as mojolearn_estimator_attribute_item; rank and extents (8 int64) may NOT be NULL. */
 #| int64_t mojolearn_estimator_attribute_item_shaped(const char *estimator, int64_t state, const char *attribute,
 #|                                                   int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype,
@@ -11075,7 +11194,14 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
             for a in range(8):  # small-loop(the eight extent words)
                 out[a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
             if dst != 0 and not attr.none:
-                schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
+                if (shape[0] > 2 and dst_dtype >= 0 and (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
+                        and not attr.text and not attr.held):
+                    # lane w711: an item of rank above 2 (a CNN's weights) in the column-major order of ITS extents, as
+                    # a whole attribute of such a rank is read (was: its flat rows x cols view, column-major)
+                    _copy_column_major_nd(attr, shape, dst, dst_bytes, dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1),
+                                          e.name + "." + e.attributes[which].name)
+                else:
+                    schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
                 _item_add_base(entry, e, which, attr, dst, dst_dtype)
         return CAPI_OK
     except error:

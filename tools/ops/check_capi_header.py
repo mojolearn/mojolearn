@@ -155,6 +155,8 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
                     # ABI 15 (lane interchange; audit: the Python runtime declares these at import, the Rust / Go /
                     # C++ / Julia runtimes call them): DLPack and the Arrow C data interface
                     # (lane w691: mojolearn_dlpack_describe deleted, ABI 17: the direct form is the one way in)
+                    # ABI 17 (lane w711): what the Python runtime computed: fixed-width texts, a nested list's array
+                    "mojolearn_text_values", "mojolearn_array_nested",
                     "mojolearn_dlpack_free", "mojolearn_arrow_release",
                     "mojolearn_result_dlpack", "mojolearn_result_arrow", "mojolearn_dlpack_lend",
                     "mojolearn_arrow_lend",
@@ -192,6 +194,7 @@ TEXT_COLUMN_ABI_VERSION = 16
 #: MOJOLEARN_LAYOUT_DEVICE 16384, the two words the device run's output rule reads, pinned
 DEVICE_RUN_ABI_VERSION = 17
 MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": DEVICE_RUN_ABI_VERSION, "MOJOLEARN_VALUE_TEXT_COLUMN": 19,
+                "MOJOLEARN_TEXT_COLUMN_LENGTHS": 1, "MOJOLEARN_TEXT_COLUMN_FIXED": 2,
                 "MOJOLEARN_ARRAY_INOUT": 512, "MOJOLEARN_LAYOUT_DEVICE": 16384, "MOJOLEARN_LAYOUT_DLPACK": 32768,
                 "MOJOLEARN_CLASSES_GIVEN": -2,
                 "MOJOLEARN_LAYOUT_STRIDED": 2048, "MOJOLEARN_LAYOUT_Y_MATRIX": 4096, "MOJOLEARN_STRIDED_WORDS": 22,
@@ -275,6 +278,8 @@ def mojo_name(define):
              "MOJOLEARN_VALUE_TEXTS": ("capi", "CAPI_VALUE_TEXTS"),
              # ABI 16 (lane w663, L2): the text column, a wire kind like TEXTS (decoded into TEXT)
              "MOJOLEARN_VALUE_TEXT_COLUMN": ("capi", "CAPI_VALUE_TEXT_COLUMN"),
+             "MOJOLEARN_TEXT_COLUMN_LENGTHS": ("capi", "CAPI_TEXT_COLUMN_LENGTHS"),  # lane w711
+             "MOJOLEARN_TEXT_COLUMN_FIXED": ("capi", "CAPI_TEXT_COLUMN_FIXED"),
              "MOJOLEARN_SIZE_FIT_OUTPUT": ("capi", "CAPI_SIZE_FIT_OUTPUT"),
              # lane wire6: the per-call notice channel
              "MOJOLEARN_CALL_NOTICES": ("capi", "CAPI_CALL_NOTICES"),

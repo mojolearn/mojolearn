@@ -3104,8 +3104,6 @@ def function_signature(f):
             # (parity-large-a W-b: a whole that may be given as its parts' record is None when it is one)
             expr = "_whole_of(%s)" % name if has_parts else name
             # lane parity-wiring round 2: the layout forms of the manifest's array (G01 W3 / W6, G10 W5)
-            if arrays[name].get("flatten"):
-                expr = "_flat(%s)" % expr
             if arrays[name].get("as_bytes"):
                 expr = "_as_bytes(%s, %r)" % (expr, arrays[name].get("as_bytes_text") or "")
             # (lane last-py, core11 R7: "none_item_text" is the core's; the `_no_none_items` wrap is deleted and a None
@@ -3541,7 +3539,7 @@ def functions_py(plans):
             "from ._runtime import _record_type  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
-            "from ._runtime import _flat, _as_bytes  # noqa: F401",
+            "from ._runtime import _as_bytes  # noqa: F401",
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: an argument laid out by the manifest's forms

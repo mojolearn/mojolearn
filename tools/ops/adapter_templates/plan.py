@@ -651,7 +651,6 @@ PYTHON_ONLY_KEYS = {
     "result_word": "the output whose word Python's None reads",
     # (lane thin6-core, item 1: "python_nested" moved to CORE_READ_KEYS: the core answers the tuple of tuples)
     # function array keys
-    "flatten": "NumPy's any-rank array taken as one vector (the old package's ravel)",
     "as_bytes": "Python's buffer protocol (any exporter's raw bytes)",
     "as_bytes_text": "Python's refusal words for an object that exports no buffer",
     # (lane last-py, core11 R7: "none_item_text" moved to CORE_READ_KEYS: the core refuses the None item in its words)

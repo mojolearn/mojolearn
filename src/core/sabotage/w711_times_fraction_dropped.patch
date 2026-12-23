@@ -1,0 +1,10 @@
+diff --git a/core/result_store.mojo b/core/result_store.mojo
+--- a/core/result_store.mojo
++++ b/core/result_store.mojo
+@@ -727,5 +727,5 @@
+                 axis -= 1
+             var t = ns[q]
+-            var ticks = Float64(t // per) + Float64(t % per) / Float64(per)  # (floored: the remainder is never negative)
++            var ticks = Float64(t // per)  # SABOTAGE w711-times-fraction-dropped (lane w711): a date-time answered in whole ticks
+             if t == Int64(-9223372036854775807) - Int64(1):  # NaT
+                 ticks = bitcast[DType.float64](UInt64(0x7FF8000000000000))

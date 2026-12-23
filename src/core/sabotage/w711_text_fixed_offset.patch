@@ -1,0 +1,11 @@
+diff --git a/core/text_fixed.mojo b/core/text_fixed.mojo
+--- a/core/text_fixed.mojo
++++ b/core/text_fixed.mojo
+@@ -152,6 +152,6 @@
+             _TF_U8P(unsafe_from_address=dst + at_byte)[0] = 0
+             at_byte += 1
+         if offsets != 0:
+-            _TF_I64P(unsafe_from_address=offsets)[k + 1] = Int64(at_byte)
++            _TF_I64P(unsafe_from_address=offsets)[k + 1] = Int64(max(at_byte - 1, 0))  # SABOTAGE w711-text-fixed-offset (lane w711): a fixed-width text ends one byte early
+
+

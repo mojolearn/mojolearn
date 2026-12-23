@@ -768,6 +768,27 @@ def test_array_from_list_takes_an_array_or_a_buffer_as_its_row():
         ml.Array.from_list([ml.Array.from_list([1, 2], "<i4"), [3]], "<i4")
 
 
+def test_array_from_list_shapes_and_refusals_are_the_cores():
+    # lane w711 (mojolearn_array_nested): the runtime reads the lists' counts and the numbers; the shape, the refusal of
+    # lists that are not rectangular and every conversion are the core's
+    for nested, shape in (([], (0,)), ([[], []], (2, 0)), (3, ()), ([[[1, 2]], [[3, 4]]], (2, 1, 2)),
+                          ((1.5, 2), (2,)), ([True, False], (2,))):
+        a = ml.Array.from_list(nested, "<f4")
+        assert a.shape == shape and a.dtype == "<f4", (nested, a.shape)
+    assert ml.Array.from_list([2 ** 53 + 1, 7], "<i8").tolist() == [2 ** 53 + 1, 7]  # (exact: never through a float)
+    assert ml.Array.from_list([2 ** 64 - 1, 7], "<u8").tolist() == [2 ** 64 - 1, 7]
+    assert ml.Array.from_list([2 ** 70, -1], "<f8").tolist() == [2.0 ** 70, -1.0]
+    assert ml.Array.from_list([65504.0, 2.0 ** -24, 1 / 3], "<f2").tobytes() == struct.pack("<3e", 65504, 2.0 ** -24, 1 / 3)
+    for nested in ([[1, 2], [3]], [[1], 2], [1, [2]], [[[1], [2]], [[3]]]):
+        with pytest.raises(ValueError, match="not rectangular"):
+            ml.Array.from_list(nested, "<f8")
+    for values, dtype, error in (([1.5], "<i4", TypeError), ([300], "|u1", OverflowError), ([-1], "<u4", OverflowError),
+                                 ([1e6], "<f2", OverflowError), ([2 ** 70], "<i8", OverflowError),
+                                 ([2 ** 63], "<i8", OverflowError), (["a"], "<f8", TypeError)):
+        with pytest.raises(error):
+            ml.Array.from_list(values, dtype)
+
+
 def test_a_tokenizers_ids_are_answered_as_pythons_list():
     # (2026-12-16, lane w407a) the methods the manifest marks "python_result" "list" / "lists" / "bytes_list" answer
     # Python's list, as 0.9.0 did: `tok.encode(x) == [1, 2]` is a plain comparison
@@ -1297,13 +1318,21 @@ def test_a_list_of_texts_is_one_text_column_whatever_holds_it():
     # (offsets + bytes); a NUL inside a value is an ordinary byte (it was sent as a TREE list), an empty value an empty
     # range, multi-byte UTF-8 its bytes
     got = _echoed(["x", "y", "z"])
-    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "width=8" in got and "texts=x|y|z" in got, got
+    # (lane w711: Python's str objects by their byte lengths, NumPy's fixed-width texts by their own cells: the offsets
+    # and the encode are the core's; an Arrow array's own offsets as before, "width=")
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "form=lengths" in got and "texts=x|y|z" in got, got
     got = _echoed(["a\0b", "", "\u00e9", "c"])
     assert "kind=TEXT_COLUMN" in got and "count=4" in got and "kind=TREE" not in got, got
     got = _echoed(np.array(["p", "qq", ""]))
-    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "texts=p|qq|" in got, got
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "form=cells" in got and "texts=p|qq|" in got, got
     got = _echoed(np.array([b"p", b"qq"]))
-    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "texts=p|qq" in got, got
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "form=cells" in got and "texts=p|qq" in got, got
+    # a stepped, reversed and byte-swapped array is read where it lies, and answers what the plain one does
+    names = np.array(["p", "-", "qq", "-", "r"])
+    for array, texts in ((names[::2], "p|qq|r"), (names[::-2], "r|qq|p"),
+                         (names[::2].astype(names.dtype.newbyteorder(">")), "p|qq|r")):
+        got = _echoed(array)
+        assert "count=3" in got and "texts=%s form=cells" % texts in got, got
     import pyarrow as pa
     got = _echoed(pa.array(["m", "nn", "o"]).slice(1))
     assert "kind=TEXT_COLUMN" in got and "count=2" in got and "width=4" in got and "texts=nn|o" in got, got
@@ -1398,8 +1427,9 @@ def test_the_four_forms_go_untyped_whatever_the_parameter():
 def test_texts_and_integers_value_kinds():
     # (old test_runtime.py)
     named = rt._pack(rt._Named(), b"k", ["a", "bc"], "list")
-    assert named.kinds == [rt._VALUE["texts"]] and named.integers == [2]
-    assert named.texts[0] == b"a\0bc\0"
+    # (a TEXT COLUMN since lane w663; by its values' byte lengths since lane w711)
+    assert named.kinds == [rt._VALUE["text_column"]] and named.integers == [2]
+    assert named.texts[0] == b"abc" and named.numbers == [rt._TEXT_LENGTHS] and named.keep[-1][1].tolist() == [1, 2]
     named = rt._pack(rt._Named(), b"k", np.asarray([1, 2 ** 60], dtype=np.int64), "list|None")
     assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED] and named.integers == [2]
     named = rt._pack(rt._Named(), b"k", np.asarray([1, 2], dtype=np.int64), "array|None")
@@ -1408,10 +1438,9 @@ def test_texts_and_integers_value_kinds():
     assert named.kinds == [rt._VALUE["array"] | rt.VALUE_STRIDED]
     named = rt._pack(rt._Named(), b"k", (1.0, "a", 2.0), "tuple")
     assert named.kinds == [rt._TREE_KIND]
-    # a list of texts holding one with NUL: a TREE list of TEXT leaves with their lengths (root + 1 leaf), as Python
-    # sends it to a tokenizer's encode_batch (was refused here)
+    # a list of texts holding one with a NUL is the same column: the NUL an ordinary byte (lane w663)
     named = rt._pack(rt._Named(), b"k", ["a\0b"], "list")
-    assert named.kinds == [rt._TREE_KIND] and named.integers == [2]
+    assert named.kinds == [rt._VALUE["text_column"]] and named.texts[0] == b"a\0b" and named.integers == [1]
 
 
 def test_hooked_values_at_construction_set_params_and_an_attribute_are_sent_unread():
@@ -2062,17 +2091,40 @@ def test_out_is_the_callers_buffer():
         rt._out_buffer(readonly, "out")
 
 
-def test_text_labels_go_as_one_text_buffer_and_a_nul_is_refused_here():
+def test_text_labels_go_as_one_text_buffer_with_its_byte_count():
     # (old test_runtime.py test_text_labels_and_pickling's NUL refusal; test_boundary_value_forms.py label forms: each
     # Python form of labels reaches the core as text or as its numbers, the order rule being the core's)
     for y in (["b", "a", "c", "a"], ("x", "y", "x"), np.array(["q", "p", "q"]), np.array(["u", "t", "u"], dtype=object)):
-        assert rt._y_in(y).dtype == rt.DTYPE_TEXT
-    assert rt._y_in([1, "a"]).dtype == rt.DTYPE_TEXT  # a mixed list: numpy's text layout, as scikit-learn reads it
+        assert rt._is_text_in(rt._y_in(y))
+    assert rt._is_text_in(rt._y_in([1, "a"]))  # a mixed list: numpy's text layout, as scikit-learn reads it
     for y in ([3, 1, 2, 1, 3], np.array([2 ** 60 + 1, 5], np.int64), np.array([(5 * i) % 3 for i in range(20)],
                                                                              np.int32)[::2]):
         assert rt._y_in(y).dtype & rt.LAYOUT_STRIDED
-    with pytest.raises(ValueError, match="NUL"):
-        ml.LogisticRegression().fit(_FX, ["a\0b", "c", "c", "a", "c", "a"])
+    # (lanes w711, w712) the texts go with their byte count, 4 + 5 x 2 here, by which the CORE refuses the text holding a
+    # NUL (core/text_values.mojo `text_values_hold`: src/checks/native_tests of lane w712); this runtime looks for none
+    ml.LogisticRegression().fit(_FX, ["a\0b", "c", "c", "a", "c", "a"])
+    assert "dtype=TEXT" in line(last_call(), "array y") and "bytes=14" in line(last_call(), "array y")
+
+
+def test_fixed_width_labels_are_encoded_by_the_core():
+    # lane w711 (mojolearn_text_values): NumPy's '<U' and 'S' labels are given by their cells: the same bytes as a list
+    # of the same texts, whatever the step, the order of the rows or the byte order; a NUL inside a value and bytes that
+    # are no UTF-8 are refused naming the array
+    words = ["b\u00e9", "", "\u4e2d\U0001f600", "a"]
+    want = b"b\xc3\xa9\0" b"\0" b"\xe4\xb8\xad\xf0\x9f\x98\x80\0" b"a\0"
+    fixed = np.array(words)
+    grid = np.array(["b\u00e9", "\u4e2d\U0001f600", "", "a"]).reshape(2, 2)  # (the words by column)
+    for y in (fixed, fixed[::-1][::-1], np.repeat(fixed, 2)[::2], fixed.astype(fixed.dtype.newbyteorder(">")),
+              np.array([w.encode("utf-8") for w in words]), grid.T):
+        found = rt._y_in(y)
+        assert found.dtype == rt.DTYPE_TEXT and bytes(found.keep[:len(want)]) == want, y
+        assert (found.ndim, found.rows, found.cols) == ((2, 2, 2) if y.ndim == 2 else (1, 4, 1))
+    described = rt._y_in(words)
+    assert described.keep[1] == want and rt._descriptor(described).count == len(want)
+    with pytest.raises(ValueError, match=r"labels holds a text value with a NUL character \(value 1\)"):
+        rt._y_in(np.array(["c", "a\0b"]), "labels")
+    with pytest.raises(ValueError, match=r"value 0\) is not valid UTF-8|value 0 is not valid UTF-8"):
+        rt._y_in(np.array([b"\xff\xfe", b"a"]))
 
 
 def test_without_numpy_the_answer_is_an_array_and_a_list_is_refused(monkeypatch):
@@ -2623,13 +2675,14 @@ def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(regis
         reads = ("grads", 0, (), False, True)
         n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((inout, reads), ([on_device], [on_device]))
         assert n == 2 and dtypes[0] == rt.LAYOUT_DLPACK and dtypes[1] == rt.LAYOUT_DLPACK
-        assert finished == [on_device] * 5 and sum(type(k) is rt._DeviceArray for k in keep) == 2
+        # (lane w711: both tensors lie on one device: its library's queued work is waited for ONCE a call)
+        assert finished == [on_device] * 4 and sum(type(k) is rt._DeviceArray for k in keep) == 2
         n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((inout,), ([a],))
-        assert n == 1 and dtypes[0] == rt.DTYPE_F32 | rt.ARRAY_INOUT and finished == [on_device] * 5
+        assert n == 1 and dtypes[0] == rt.DTYPE_F32 | rt.ARRAY_INOUT and finished == [on_device] * 4
         # lane w703c: a method that only reads gradients where they lie (step_all_reduce, grads_to_device) lends them too
         n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((reads,), ([on_device],), lent=True)
         assert n == 1 and dtypes[0] == rt.LAYOUT_DLPACK and type(keep[4]) is rt._DeviceArray
-        assert finished == [on_device] * 6
+        assert finished == [on_device] * 5
         assert {b"step_all_reduce", b"grads_to_device"} == rt._DEVICE_READ_METHODS
     finally:
         rt._DEVICE_CLASSES[_OnDevice] = "standin"
