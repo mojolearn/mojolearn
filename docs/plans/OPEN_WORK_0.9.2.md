@@ -598,6 +598,13 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - The two convolution bodies (keep both until measured).
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
+- Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`
+  `_apple_tn_plan` and the BatchNorm block kernels; no `identical` bits depend on them). On an Apple GPU, when Andrew
+  asks: `tools/apple_speed_cnn/gemm_plans.mojo`'s forced-plan sweep for the weight gradient with both output sides at
+  least 64 (the large tile against the small one on a 10-core M4, whose sweep predates the large tile), with 2 to 7
+  columns or 1 to 7 rows, and for the bias gradient's one column (the matrix form against the 16 x 16 scalar tile),
+  each also at a neighbouring shape (60 x 300, 70 x 243); and `fast` BatchNorm with fewer than 2048 values per channel
+  (the block fold against the element launch).
 
 ## H. Decisions waiting for Andrew
 

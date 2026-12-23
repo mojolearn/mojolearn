@@ -599,7 +599,17 @@ def _tiled_grid(N: Int, S: Int, OC: Int) -> Tuple[Int, Int, Int]:
 #                                     sweep predates this tile: there the small-tile form won (8.2, 61.7, 30.7)
 #   n >= 8       APPLE_MMA_SPLIT      M4 32 x 27 x 262144 3.0 (8.7), 64 x 27 x 262144 4.8 (16.7); M3 Ultra 0.35 (0.94)
 #   n < 8        SPLIT_16_1X1         the bias gradient's one column: the M4 sweep's pick, from before the matrix form
-# Owed on an M4 when Andrew asks for a timing: tools/apple_speed_cnn/gemm_plans.mojo's sweep, for the first and last row.
+# The bounds are the kernel's own sizes, not a timed shape's (m = output channels, n = C * KH * KW, k = N * OH * OW):
+#   64           the large tile's side (APPLE_MMA_BM, _BN: 8-wide windows, 4 per simdgroup, 2 x 2 simdgroups). An
+#                output with both sides at least one large tile fills whole tiles, and a large tile does twice the
+#                arithmetic per word it stages; a smaller output pads most of it, and takes the 32-wide tile.
+#   8            one matrix window's side. A narrower n pads every window it multiplies, so it keeps the scalar tile.
+#   k            sets no bound: a long k is cut into leaf groups, about APPLE_MMA_SPLIT_BLOCKS blocks in all.
+# So 60 x 300 and 70 x 243 follow from the same two numbers as the timed rows. Not timed: 2 <= n < 8 and m < 8.
+# `identical` keeps its words: every plan this rule returns was already in the list the timing chose from, so every
+# one could already be the answer; a plan sets the execution only, the leaves and the fold come from k
+# (gemm/checks/gemm_identical.mojo `contract_partition`; groups are aligned powers of two, `apple_mma_split_groups`).
+# Owed timings: docs/plans/OPEN_WORK_0.9.2.md section G.
 def _apple_tn_plan(m: Int, n: Int, k: Int, default: Int) -> Int:
     """The weight / bias gradient's (OP_TN) execution plan on an Apple GPU: the simdgroup matrix kernel over leaf
     groups wherever its windows fit the partition, at the tile the output fills; `default` where they do not."""
@@ -1616,6 +1626,10 @@ def sgd_device(w: List[Float32], g: List[Float32], v: List[Float32], hyper: List
 # forward / backward: M4 21.9 / 16.9 -> 13.0 / 13.3 (as it stands, reading eight words ahead), M4 Pro 22.9 / 16.4 ->
 # 16.1 / 12.9 and M3 Ultra 21.9 / 17.1 -> 14.4 / 11.0 (before it read ahead)
 # (git show f0782afb06:docs/lanes/progress/cnn-apple2.md); same words either way.
+# No size bound: the element launch gives a channel one thread, this one BN_TPB threads that load it together while one
+# folds, so it does the same adds with fewer waits at any N * HW; a channel shorter than BN_TILE is one short round.
+# Only `fast` on Apple compiles it: `identical` takes IDN_BN_GRID_STATS or BN_FOLD_BLOCK (x_cnn/ops.mojo). A small
+# batch (N * HW under BN_TILE) is not timed: docs/plans/OPEN_WORK_0.9.2.md section G.
 # TOMBSTONE: MOJOLEARN_XCNN_NO_BN_BLOCK (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_BN_BLOCK.patch
 comptime BN_TILE = 2048

@@ -40,8 +40,8 @@ SPLITTER = {
     "model_selection/split_member.mojo": "the KFold, ShuffleSplit and Repeated* families, check_cv, ParameterSampler",
     "model_selection/msel_fn_entry.mojo": "train_test_split",
     "model_selection/msel_cv_entry.mojo": "learning_curve, permutation_test_score",
-    "conformal/conformal_member.mojo": "the cross-conformal folds",
-    "conformal/fn_entry.mojo": "conformal_folds",
+    "conformal/conformal_member.mojo": "the cross-conformal folds, the include_last_label='randomized' sets",
+    "conformal/fn_entry.mojo": "conformal_folds, split_conformal_set(include_last_label='randomized')",
 }
 
 _PRINTED = "stage times printed under a profiling define or switch, off by default"

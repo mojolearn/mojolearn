@@ -19,7 +19,7 @@ Python door keeps its own sequence until the Python pass, which switches it to t
 LANE w602 (2026-12-22, task T2 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): operations 0 and 1 are SciPy's
 scipy.stats.bootstrap and scipy.stats.permutation_test (core/schema/functions/stats_resampling.json, module stats):
 `data` is a sequence of 1-D samples (the array list), the statistic is chosen by its code (STATISTICS), `rng` None
-draws a new seed from core/seed_none.mojo (the samplers' group, as SciPy's default_rng(None)), `axis` is 0 or -1,
+is the fixed seed of core/seed_none.mojo (the samplers' group; SciPy's None draws a new seed), `axis` is 0 or -1,
 bootstrap's `bootstrap_result` (address 1, its length at int 2) is the previous bootstrap distribution the new resamples
 follow, and permutation_test enumerates every distinct rearrangement (SciPy's exact test) when they number at most
 n_resamples (`exact_partition_count`, `exact_sign_count`: once per call, here, before any table call). The counts of the
