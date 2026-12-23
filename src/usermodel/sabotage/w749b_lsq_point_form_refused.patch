@@ -1,0 +1,12 @@
+diff --git a/usermodel/point.mojo b/usermodel/point.mojo
+--- a/usermodel/point.mojo
++++ b/usermodel/point.mojo
+@@ -104,6 +104,8 @@
+ def um_point_plan(plan: List[Float32]) -> UmPointPlan:
+     """The point plan of `plan` (module note), or why it has none. Host, once per call: one copy of the plan's words
+     and three short lists over its values."""
++    if len(plan) > 0:
++        return _refuse(String("SABOTAGE (w749b-lsq-point-form-refused): no program is given the point form"))
+     var m = word_int(plan[UH_OUTN])
+     var d = word_int(plan[UH_D])
+     var n_in = word_int(plan[UH_NIN])

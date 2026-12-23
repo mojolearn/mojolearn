@@ -11392,10 +11392,18 @@ def lane_expect_oracles(ex):
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text", "shape", "contains"}:
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text", "shape", "contains", "absent"}:
             return None
         if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
             return None
+        if "absent" in o:
+            # lane w749b: a named RESULT field the digested call must NOT answer ({"name", "absent": true}, core
+            # VERIFY_EXPECT_ABSENT, the form a function lane's entries already take: tools/ops/gen_verify_table.py
+            # `expectation_lines`): a function's `notices` absent, so a lane states that a call reported no CPU work
+            if set(o) != {"name", "absent"} or o["absent"] is not True:
+                return None
+            out.append({"name": o["name"], "absent": True})
+            continue
         if "text" in o:
             if set(o) != {"name", "text"} or not isinstance(o["text"], str):
                 return None

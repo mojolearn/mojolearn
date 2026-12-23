@@ -908,7 +908,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
             # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
             lines += oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
-                                  oracle.get("text"), oracle.get("shape"), oracle.get("contains"))
+                                  oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
+                                  oracle.get("absent"))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -1112,7 +1113,7 @@ def entry_lines(name, form, values, tolerance, text, dtype, shape):
     return lines
 
 
-def oracle_lines(values, atol, name="", text=None, shape=None, contains=None):
+def oracle_lines(values, atol, name="", text=None, shape=None, contains=None, absent=None):
     """One of the old verify commands' analytic oracles (an entry of a verify_lanes.json lane's "expect") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
     values within `atol` (core/verify_run.mojo `_leading_check`). Audit w692a (2026-12-23): an oracle that names a
@@ -1121,7 +1122,11 @@ def oracle_lines(values, atol, name="", text=None, shape=None, contains=None):
     core/verify_run.mojo `_answer_check` -> `_expectation_check`, the form a function lane's entries take). Lane
     w695b: a named oracle with `text` is the TEXT field's exact text (EXPECT_TEXT, no values: tools/ops/
     gen_member_schema.py `lane_expect_oracles`). Lane w719: a named oracle with `shape` is the field's extents alone
-    (EXPECT_SHAPE); one with `contains` a TEXT field's values, a newline after each (EXPECT_CONTAINS)."""
+    (EXPECT_SHAPE); one with `contains` a TEXT field's values, a newline after each (EXPECT_CONTAINS). Lane w749b: a
+    named oracle with `absent` is a field the digested call must NOT answer (EXPECT_ABSENT, both columns: a
+    function's `notices`; tools/ops/gen_member_schema.py `lane_expect_oracles`)."""
+    if absent:
+        return entry_lines(name, EXPECT_ABSENT, [], 0.0, "", -1, None)
     if shape is not None:
         return entry_lines(name, EXPECT_SHAPE, [], 0.0, "", -1, shape)
     if contains is not None:
