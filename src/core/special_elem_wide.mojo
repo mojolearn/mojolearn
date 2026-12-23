@@ -12,33 +12,52 @@ rule and its weight, zero i of a function, number i.
 
 A STACKED KERNEL (`sx_is_stacked`) answers a result of shape (derivatives, [degrees, orders,] *the operands' broadcast
 shape): the plan's word TP_C0 is the broadcast shape's element count, TP_C1 the degrees and TP_FLAG the orders of an `_all`
-function (0 degrees: the degree and the order are operands 0 and 1), TP_SEED assoc_legendre_p's norm. The orders stand as
-SciPy stores them, 0 .. m and then -m .. -1. Each element is evaluated by itself, from its own degree and order: an
-`_all` call pays the recurrence of every degree it answers.
+function (0 degrees: the degree and the order are operands 0 and 1), TP_SEED twice the highest derivative plus
+assoc_legendre_p's norm. The orders stand as SciPy stores them, 0 .. m and then -m .. -1. Its unit is one order at one
+element of the broadcast arguments: the recurrence passes through every degree once and each is written as it is reached,
+with all its derivatives, so an `_all` call costs a step a value. A harmonic's gradient and Hessian are results of their own
+(d1 of two, d3 of four entries a value).
 No state, no allocation, no launch."""
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
-from core.d64_words import D64, D64_ZERO, D64_ONE, D64_TWO, dcanon, deq, dfrom_int, dto_int
+from core.d64_words import (
+    D64, D64_HALF, D64_NAN, D64_ZERO, D64_ONE, D64_TWO, dadd, dcanon, deq, dfrom_int, disnan, dlt, dmul, dneg, dsub,
+    dto_int,
+)
 from core.special_bessel_more_d64 import (
     sx_airy, sx_airy_zero, sx_bessel_zero, sx_hankel, sx_hankel_diff, sx_y_zero_pair, BZ_J, BZ_JP, BZ_Y, BZ_YP,
 )
 from core.special_dist_d64 import sx_bdtr, sx_bernoulli, sx_euler, sx_lambertw, sx_nbdtr
 from core.special_elem_eval import (
-    sx_is_complex, sx_is_stacked, sx_results, SX_AI_ZEROS, SX_AIRY, SX_ASSOC_LEGENDRE_P, SX_BDTR, SX_BERNOULLI, SX_C64,
+    sx_element, sx_is_complex, sx_is_stacked, sx_is_wide, sx_results, SX_AI_ZEROS, SX_AIRY, SX_ASSOC_LEGENDRE_P, SX_BDTR, SX_BERNOULLI, SX_C64,
     SX_C128, SX_ELLIPJ, SX_ELLIPRJ, SX_EVAL_JACOBI, SX_EVAL_SH_JACOBI, SX_H1VP, SX_HANKEL1, SX_HYP2F1, SX_JN_ZEROS,
     SX_JNYN_ZEROS, SX_LAMBERTW, SX_NBDTR, SX_ROOTS_CHEBYT, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_JACOBI,
     SX_SPH_HARM_Y, SX_SPH_LEGENDRE_P, SX_Y0_ZEROS,
 )
 from core.special_ellip_d64 import sx_ellipj, sx_rj
 from core.special_hyper_d64 import sx_hyp2f1
-from core.special_legendre_d64 import sx_assoc_legendre, sx_sph_harm, sx_sph_legendre
+from core.special_elem_d64 import sx_sincos
+from core.special_legendre_d64 import (
+    assoc_bend, assoc_scale, assoc_scale_step, assoc_slope, half_power, sphere_bend, sphere_slope, sphere_start,
+    sphere_step, sphere_value,
+)
 from core.special_orth_d64 import (
     sx_eval_jacobi, sx_eval_sh_jacobi, sx_nodes_chebyshev, sx_nodes_hermite, sx_nodes_jacobi, sx_nodes_laguerre,
+)
+from core.special_poly_d64 import (
+    PX_GEGENBAUER_START, px_gegenbauer_is_middle, px_gegenbauer_step, px_gegenbauer_value, px_is_degree,
 )
 from core.special_tails_eval import (
     TailsP, TP_C0, TP_C1, TP_DTYPE, TP_FLAG, TP_MODE, TP_OPS, TP_OUT_F32, TP_SEED, _operand, _operand_offset,
 )
+from core.z64_words import Z64, z_of
 
 comptime Wide = SIMD[DType.uint64, 4]
+comptime _THREE = UInt64(0x4008000000000000)
+
+
+@always_inline
+def _signed(x: D64, negative: Bool) -> D64:
+    return dneg(x) if negative else x
 
 
 @always_inline
@@ -143,44 +162,203 @@ def _complex_operand(plan: TailsP, i: Int, src: TailsP) -> SIMD[DType.uint64, 2]
 
 
 @always_inline
-def _element_stacked[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, dst: TailsP):
-    """Element i of a stacked kernel (module note)."""
+def _put_sphere[OP: Int](n: Int, m: Int, reach: Int, v: Array[UInt64, 5], wave: Z64, single: Bool, at: Int, step: Int,
+                         d0: TailsP, d1: TailsP, d3: TailsP):
+    """The answers of degree n and order m from the orthonormal functions of the orders m - 2 .. m + 2 (`v`, those within
+    `reach`): the value and its derivatives in the angle at `at`, `at + step`, ..; of a harmonic, times exp(i m phi) = `wave`,
+    the value, its gradient (theta, phi) in `d1` and its Hessian, row by row, in `d3`."""
+    var value = v[2]
+    var slope = sphere_slope(n, m, v[1], v[3]) if reach > 0 else D64_ZERO
+    var bend = sphere_bend(n, m, v[0], value, v[4]) if reach > 1 else D64_ZERO
+    comptime if OP == SX_SPH_LEGENDRE_P:
+        _put(value, single, d0, at)
+        if reach > 0:
+            _put(slope, single, d0, at + step)
+        if reach > 1:
+            _put(bend, single, d0, at + 2 * step)
+    else:
+        var order = dfrom_int(m)
+        _put_pair(dmul(value, wave[0]), dmul(value, wave[1]), single, d0, at)
+        if reach > 0:  # d / d phi multiplies by i m
+            var turned = dmul(order, value)
+            _put_pair(dmul(slope, wave[0]), dmul(slope, wave[1]), single, d1, 2 * at)
+            _put_pair(dneg(dmul(turned, wave[1])), dmul(turned, wave[0]), single, d1, 2 * at + 1)
+        if reach > 1:
+            var cross = dmul(order, slope)
+            var last = dneg(dmul(dmul(order, order), value))
+            _put_pair(dmul(bend, wave[0]), dmul(bend, wave[1]), single, d3, 4 * at)
+            for k in range(1, 3):  # small-loop(the two equal entries beside the diagonal)
+                _put_pair(dneg(dmul(cross, wave[1])), dmul(cross, wave[0]), single, d3, 4 * at + k)
+            _put_pair(dmul(last, wave[0]), dmul(last, wave[1]), single, d3, 4 * at + 3)
+
+
+@always_inline
+def _walk_sphere[OP: Int](first: Int, last: Int, m: Int, reach: Int, theta: D64, phi: D64, single: Bool, at: Int, row: Int,
+                          step: Int, d0: TailsP, d1: TailsP, d3: TailsP):
+    """The degrees first .. last of order m at one angle, degree n written at `at + (n - first) row`: one pass of the
+    recurrence of each order the derivatives need."""
+    var turn = sx_sincos(theta)
+    var wave = z_of(D64_ZERO)
+    comptime if OP == SX_SPH_HARM_Y:
+        var around = sx_sincos(dmul(dfrom_int(m), phi))
+        wave = Z64(around[1], around[0])
+    var states = Array[UInt64, 20](fill=D64_ZERO)
+    var least = max(abs(m) - reach, 0)
+    for n in range(min(least, first), last + 1):  # small-loop(the degrees of one scalar: at most 10^6)
+        var v = Array[UInt64, 5](fill=D64_ZERO)
+        for t in range(2 - reach, 3 + reach):  # small-loop(the orders beside m: at most five)
+            var own = m + t - 2
+            var size = abs(own)
+            if n < size:
+                continue
+            var state: SIMD[DType.uint64, 4]
+            if n == size:
+                state = sphere_start(size, turn[0])
+            else:
+                state = sphere_step(SIMD[DType.uint64, 4](
+                    states[4 * t], states[4 * t + 1], states[4 * t + 2], states[4 * t + 3]), n, size, turn[1])
+            for k in range(4):  # small-loop(the state's words)
+                states[4 * t + k] = state[k]
+            v[t] = sphere_value(state, own)
+        if n >= first:
+            _put_sphere[OP](n, m, reach, v, wave, single, at + (n - first) * row, step, d0, d1, d3)
+
+
+@always_inline
+def _walk_assoc(first: Int, last: Int, signed_m: Int, reach: Int, z: D64, outside: Bool, normalized: Bool, single: Bool,
+                at: Int, row: Int, step: Int, d0: TailsP):
+    """`_walk_sphere` of P_n^m(z) and its first `reach` derivatives in z: on the cut |z| < 1's factor (-1)^m (1 - z^2)^(m/2),
+    or `outside` (z^2 - 1)^(m/2)."""
+    var m = abs(signed_m)
+    var s = dmul(dsub(z, D64_ONE), dadd(z, D64_ONE))
+    if not outside:
+        s = dneg(s)
+    # order m has (-1)^m on the first branch; order -m has it only once more
+    var negative = (m & 1) != 0 and signed_m >= 0 and not outside
+    var half_slope = z if outside else dneg(z)  # s' / 2
+    var power = half_power(s, m)
+    var power2 = half_power(s, m - 2) if reach > 0 and m > 0 else D64_ZERO
+    var power4 = half_power(s, m - 4) if reach > 1 and m > 0 else D64_ZERO
+    # C_(n - m)^(m + 1/2) and its derivatives, 2 a C_(n - m - 1)^(a + 1) and 4 a (a + 1) C_(n - m - 2)^(a + 2)
+    var factor1 = dfrom_int(2 * m + 1)  # 2 a
+    var twice1 = dfrom_int(2 * m + 3)
+    var twice2 = dfrom_int(2 * m + 5)
+    var factor2 = dmul(factor1, twice1)
+    var a0 = dadd(dfrom_int(m), D64_HALF)
+    var a1 = dadd(a0, D64_ONE)
+    var a2 = dadd(a0, D64_TWO)
+    var c0 = PX_GEGENBAUER_START
+    var c1 = PX_GEGENBAUER_START
+    var c2 = PX_GEGENBAUER_START
+    var middle = px_gegenbauer_is_middle(a0, z)  # (the three parameters are above -1/2: one answer)
+    var scale = D64_ONE
+    for n in range(min(m, first), last + 1):  # small-loop(the degrees of one scalar: at most 10^6)
+        var value = D64_ZERO
+        var slope = D64_ZERO
+        var bend = D64_ZERO
+        if n >= m:
+            var k = n - m
+            if k > 0:
+                c0 = px_gegenbauer_step(c0, k, a0, factor1, z, middle)
+            if reach > 0 and k > 1:
+                c1 = px_gegenbauer_step(c1, k - 1, a1, twice1, z, middle)
+            if reach > 1 and k > 2:
+                c2 = px_gegenbauer_step(c2, k - 2, a2, twice2, z, middle)
+            if n == max(m, first):
+                scale = _signed(assoc_scale(n, m, signed_m < 0, normalized), negative)
+            elif n > first:
+                scale = assoc_scale_step(scale, n, m, signed_m < 0, normalized)
+            if n >= first:
+                var own = px_gegenbauer_value(c0, k, z, middle)
+                value = dmul(scale, dmul(power, own))
+                if reach > 0:
+                    var one = dmul(factor1, px_gegenbauer_value(c1, k - 1, z, middle)) if k > 0 else D64_ZERO
+                    slope = dmul(scale, assoc_slope(m, half_slope, power, power2, own, one))
+                    if reach > 1:
+                        var two = dmul(factor2, px_gegenbauer_value(c2, k - 2, z, middle)) if k > 1 else D64_ZERO
+                        bend = dmul(scale, assoc_bend(m, z, half_slope, power, power2, power4, own, one, two, outside))
+        if n >= first:
+            var here = at + (n - first) * row
+            _put(value, single, d0, here)
+            if reach > 0:
+                _put(slope, single, d0, here + step)
+            if reach > 1:
+                _put(bend, single, d0, here + 2 * step)
+
+
+@always_inline
+def _element_stacked[OP: Int](plan: TailsP, u: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
+                              d3: TailsP):
+    """Unit u of a stacked kernel (module note): one order at one element of the broadcast arguments, every degree and every
+    derivative of it."""
     var inner = Int(plan[TP_C0])
-    var lead = i // inner
-    var j = i % inner
+    var j = u % inner
     var degrees = Int(plan[TP_C1])
-    var n: D64
-    var m: D64
-    if degrees > 0:
-        var orders = Int(plan[TP_FLAG])
-        var cell = lead % (degrees * orders)
-        lead = lead // (degrees * orders)
-        var q = cell % orders
-        n = dfrom_int(cell // orders)
-        m = dfrom_int(q if q <= orders // 2 else q - orders)
-    else:
-        n = _operand(plan, 0, j, o0)
-        m = _operand(plan, 1, j, o1)
-    var z = _operand(plan, 2, j, o2)
-    var last = _operand(plan, 3, j, o3)
+    var orders = Int(plan[TP_FLAG])
+    var word = Int(plan[TP_SEED])
+    var reach = word >> 1
     var single = Int(plan[TP_OUT_F32]) != 0
-    comptime if OP == SX_ASSOC_LEGENDRE_P:
-        _put(sx_assoc_legendre(n, m, z, last, Int(plan[TP_SEED]) != 0, lead), single, dst, i)
-    elif OP == SX_SPH_LEGENDRE_P:
-        _put(sx_sph_legendre(n, m, z, lead), single, dst, i)
+    var z = _operand(plan, 2, j, o2)
+    var other = _operand(plan, 3, j, o3)
+    var row = orders * inner
+    var step = max(degrees, 1) * row
+    var first = 0
+    var last = degrees - 1
+    var m = u // inner
+    var served = not disnan(z)
+    if degrees > 0:
+        if m > orders // 2:
+            m -= orders
     else:
-        comptime assert OP == SX_SPH_HARM_Y, "core/special_elem_wide.mojo: unknown stacked operation"
-        var y = sx_sph_harm(n, m, z, last)
-        _put_pair(y[0], y[1], single, dst, i)
+        var n_word = _operand(plan, 0, j, o0)
+        var m_word = _operand(plan, 1, j, o1)
+        served = served and px_is_degree(n_word) and px_is_degree(m_word) and not dlt(n_word, D64_ZERO)
+        if served:
+            first = dto_int(n_word)
+            m = dto_int(m_word)
+        last = first
+    comptime if OP == SX_ASSOC_LEGENDRE_P:
+        # the branch 2 or 3 (SciPy's words); NaN for another
+        var outside = deq(other, _THREE)
+        served = served and (outside or deq(other, D64_TWO))
+        if served:
+            _walk_assoc(first, last, m, reach, z, outside, (word & 1) != 0, single, u, row, step, d0)
+    else:
+        comptime assert OP == SX_SPH_LEGENDRE_P or OP == SX_SPH_HARM_Y, "core/special_elem_wide.mojo: unknown stacked operation"
+        if served:
+            _walk_sphere[OP](first, last, m, reach, z, other, single, u, row, step, d0, d1, d3)
+    if served:
+        return
+    for n in range(last - first + 1):  # small-loop(the degrees of one scalar)
+        var at = u + n * row
+        comptime if OP == SX_SPH_HARM_Y:
+            _put_pair(D64_NAN, D64_NAN, single, d0, at)
+            for k in range(2 if reach > 0 else 0):  # small-loop(the gradient's entries)
+                _put_pair(D64_NAN, D64_NAN, single, d1, 2 * at + k)
+            for k in range(4 if reach > 1 else 0):  # small-loop(the Hessian's)
+                _put_pair(D64_NAN, D64_NAN, single, d3, 4 * at + k)
+        else:
+            for k in range(reach + 1):  # small-loop(the value and its derivatives)
+                _put(D64_NAN, single, d0, at + k * step)
+
+
+@always_inline
+def sx_element_any[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
+                            d2: TailsP, d3: TailsP):
+    """Element (or unit) i of a kernel of a group (`sx_group`), of either element step."""
+    comptime if sx_is_wide(OP):
+        sx_element_wide[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
+    else:
+        sx_element[OP](plan, i, o0, o1, o2, d0, d1)
 
 
 @always_inline
 def sx_element_wide[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
                              d2: TailsP, d3: TailsP):
     """Element i of the wide kernel OP: read the operands, evaluate, write each result to its array (d1 .. d3: those
-    `sx_results` counts; no kernel writes another)."""
+    `sx_results` counts; no kernel writes another, but a stacked one: its note)."""
     comptime if sx_is_stacked(OP):
-        _element_stacked[OP](plan, i, o0, o1, o2, o3, d0)
+        _element_stacked[OP](plan, i, o0, o1, o2, o3, d0, d1, d3)
     elif OP == SX_LAMBERTW:
         var z = _complex_operand(plan, i, o0)
         var w = sx_lambertw(z[0], z[1], _operand(plan, 1, i, o1), _operand(plan, 2, i, o2))

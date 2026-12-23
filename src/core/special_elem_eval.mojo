@@ -388,6 +388,35 @@ def sx_is_wide(op: Int) -> Bool:
             or sx_is_indexed(op) or sx_is_stacked(op))
 
 
+#: one past the groups `sx_group` answers
+comptime SX_GROUPS = 9
+
+
+def sx_group(kernel: Int) -> Int:
+    """The device kernel that holds `kernel`'s element loop beside its family's (lane w766a): a group of functions is one
+    launch whose function word is compared once a thread, before its loop (core/special_elem_entry.mojo `k_special_group`),
+    so an element runs one formula fixed at compile time, as in a kernel of its own (AGENTS.md part 6: no kernel chooses
+    among formulas inside its arithmetic). A group is the functions that call the same bodies. 0: a kernel of its own, lane
+    w744's functions and the kernels that may refuse."""
+    if kernel < SX_ELLIPK or kernel >= SX_INNER:
+        return 0
+    if kernel <= SX_ELLIPRJ:
+        return 1
+    if kernel <= SX_EVAL_HERMITENORM:
+        return 2
+    if kernel <= SX_HYPERU:
+        return 3
+    if kernel <= SX_ROOTS_CHEBYU:
+        return 4
+    if kernel <= SX_MODSTRUVE:
+        return 5
+    if kernel <= SX_BI_ZEROS or kernel == SX_BERNOULLI:
+        return 6
+    if kernel <= SX_LAMBERTW:
+        return 7
+    return 8
+
+
 def sx_row(op: Int) -> SxRow:
     """Code `op`'s row (once per call; a code of the table)."""
     if op == SX_FACTORIAL:

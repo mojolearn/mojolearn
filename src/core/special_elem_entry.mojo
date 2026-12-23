@@ -11,6 +11,10 @@ compile-time instance of the one element step `sx_element[OP]`. `special_elem_en
 by the route row (signal/function_rows_special_elem.mojo): DEVICE False the host column (fixed chunks of elements across
 the host's cores), True a GPU column (one upload of each operand, one launch of one thread per element, one download).
 
+THE KERNELS (lane w766a). A function of lane w744 has a device kernel of its own. The later ones, whose bodies call one
+another's, are eight kernels, a family each (`sx_group`, `k_special_group`): the function's word is compared once a thread
+and each function has its own loop inside, as lane w745a's distributions have. On the host every function is its own loop.
+
 WHY A TABLE BESIDE `mojolearn.special.functions.v1` (core/special_fn_entry.mojo): that one's request holds two operands
 and one result, and FunctionTransformer instantiates its whole range of codes. The admission's pieces are shared: the
 plan, the broadcast, the operands and the uploads are the tails table's (core/special_tails_entry.mojo,
@@ -30,7 +34,8 @@ A GAUSS RULE (roots_*; core/special_elem_eval.mojo `sx_is_indexed`): its operand
 SciPy's words (`_admit_rule`); the result is of n elements, node i and its weight element i, each found by itself. The
 zeros of the Bessel and Airy functions and the Bernoulli and Euler numbers are the same form (`_admit_sequence`).
 THE ASSOCIATED LEGENDRE FUNCTIONS (`_admit_stacked`): the derivatives, and an `_all` function's degrees and orders, are the
-result's leading axes.
+result's leading axes; of the harmonics the derivatives are results of their own, "gradient" (.., 2) and "hessian" (.., 2, 2),
+in (theta, phi), present as diff_n asks.
 THE RESULT WORD: a RESULT of one field "result" (fresnel: "S", "C"; shichi and sici: "si", "ci"; ellipj: "sn", "cn", "dn",
 "ph"; a Gauss rule: "x", "w" and, with mu, the number "mu") of the broadcast shape,
 float32 when every operand of rank 1 or more is float32, else float64 (NumPy 2's promotion, the module's one rule:
@@ -63,16 +68,16 @@ from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.special_elem_eval import (
-    sx_complex_kernel, sx_element, sx_exact_kernel, sx_has_flags, sx_is_complex, sx_is_indexed, sx_is_kernel, sx_is_rule,
-    sx_is_stacked, sx_is_wide, sx_results, sx_row, sx_word3, SX_AI_ZEROS, SX_AIRY, SX_AIRYE, SX_ASSOC_LEGENDRE_P,
-    SX_ASSOC_LEGENDRE_P_ALL, SX_BERNOULLI, SX_BI_ZEROS, SX_C64, SX_C128, SX_COMB, SX_ELLIPJ, SX_END, SX_EULER,
-    SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS, SX_FRESNEL, SX_H1VP, SX_H2VP, SX_JN_ZEROS, SX_JNYN_ZEROS, SX_JVP,
-    SX_KERNEL_LIMIT, SX_KVP, SX_LAMBERTW, SX_LEGENDRE_P, SX_LEGENDRE_P_ALL, SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM,
+    sx_complex_kernel, sx_element, sx_exact_kernel, sx_group, sx_has_flags, sx_is_complex, sx_is_indexed, sx_is_kernel,
+    sx_is_rule, sx_is_stacked, sx_results, sx_row, sx_word3, SX_AI_ZEROS, SX_AIRY, SX_AIRYE, SX_ASSOC_LEGENDRE_P,
+    SX_ASSOC_LEGENDRE_P_ALL, SX_BERNOULLI, SX_BI_ZEROS, SX_C64, SX_C128, SX_COMB, SX_ELLIPJ, SX_ELLIPK, SX_END, SX_EULER,
+    SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS, SX_FRESNEL, SX_GROUPS, SX_H1VP, SX_H2VP, SX_JN_ZEROS,
+    SX_JNYN_ZEROS, SX_JVP, SX_KERNEL_LIMIT, SX_KVP, SX_LAMBERTW, SX_LEGENDRE_P, SX_LEGENDRE_P_ALL, SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM,
     SX_ROOTS_CHEBYT, SX_ROOTS_CHEBYU, SX_ROOTS_GEGENBAUER, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_HERMITENORM,
     SX_ROOTS_JACOBI, SX_ROOTS_LAGUERRE, SX_SPH_HARM_Y, SX_SPH_HARM_Y_ALL, SX_SPH_LEGENDRE_P_ALL, SX_SPHERICAL_JN,
     SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS,
 )
-from core.special_elem_wide import sx_element_wide
+from core.special_elem_wide import sx_element_any
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
 from core.special_tails_device import _bytes_up
 from core.special_tails_entry import _broadcast, _np_shape, _put_operand, _same
@@ -81,7 +86,7 @@ from core.special_tails_eval import (
     TP_C0, TP_C1, TP_EXT, TP_FLAG, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_OUT_F32, TP_RANK, TP_SEED,
 )
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 comptime SPECIAL_ELEM_ABI = "mojolearn.special.elementwise.v1"
 comptime SPECIAL_ELEM_OPERATION_COUNT = SX_END
@@ -99,6 +104,8 @@ comptime _I_EXACT = 41
 #: the fourth operand, past the words the three-operand functions had
 comptime _A_FOURTH = 4
 comptime _I_FOURTH = 42
+#: a grouped kernel's places for a result: one after the other in one device buffer, an address each on the host
+comptime _PLACES = 4
 
 #: elements per host task: a FIXED split (the answer never depends on the core count)
 comptime _HOST_CHUNK = 1024
@@ -140,11 +147,18 @@ struct _Call(Movable):
     var bound: Float64
     #: the sum of a Gauss rule's weights
     var mass: D64
+    #: the units a grouped kernel runs, where they are not the elements (a stacked one's: core/special_elem_wide.mojo); 0: they
+    #: are
+    var units: Int
+    #: the entries an element has in each of a grouped kernel's four places for a result (0: none there)
+    var widths: List[Int]
 
     def __init__(out self, op: Int, kernel: Int):
         self.op = op
         self.bound = 0.0
         self.mass = D64_ZERO
+        self.units = 0
+        self.widths = List[Int](length=_PLACES, fill=0)
         self.kernel = kernel
         self.plan = List[UInt64](length=TAILS_PLAN_WORDS, fill=UInt64(0))
         self.addresses = List[Int](length=SX_OPERANDS, fill=0)
@@ -315,9 +329,6 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
     if order > 2:
         raise Error("ValueError: diff_n is currently only implemented for orders 0, 1, and 2, received: " + String(order)
                     + ".")
-    if harmonic and order != 0:
-        raise Error("NotImplementedError: " + _name(op) + ": diff_n above 0 (the gradient and the Hessian) is not "
-                    + "supported; sph_legendre_p answers the derivatives in theta, and one in phi multiplies by 1j * m")
     _constant(call.plan, 0, D64_ZERO)
     _constant(call.plan, 1, D64_ZERO)
     _constant(call.plan, 3, D64_ZERO if harmonic else D64_TWO)
@@ -371,8 +382,9 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
         call.shape.append(degrees)
         if not orderless:
             call.shape.append(orders)
-    if len(call.shape) + len(inner) > TAILS_RANK_MAX:
-        raise Error("ValueError: " + _name(op) + ": the result has " + String(len(call.shape) + len(inner))
+    var axes = len(call.shape) + len(inner) + (order if harmonic else 0)
+    if axes > TAILS_RANK_MAX:
+        raise Error("ValueError: " + _name(op) + ": the result has " + String(axes)
                     + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))
     var count = 1
     for d in range(len(inner)):  # driver-loop: over the operands' broadcast axes
@@ -388,7 +400,12 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
     call.plan[TP_C0] = UInt64(max(count, 1))
     call.plan[TP_C1] = UInt64(degrees)
     call.plan[TP_FLAG] = UInt64(orders)
-    call.plan[TP_SEED] = UInt64(1 if q[_I_EXACT] != 0 else 0)
+    call.plan[TP_SEED] = UInt64(2 * order + (1 if q[_I_EXACT] != 0 else 0))
+    call.units = orders * count
+    call.widths[0] = 1
+    if harmonic and order > 0:  # the gradient, and the Hessian past the gradient's two places
+        call.widths[1] = 2
+        call.widths[3] = 4 if order > 1 else 0
     return call^
 
 
@@ -543,8 +560,8 @@ def _refuse(call: _Call, outside: Bool, too_large: Bool) raises:
 # ---------------------------------------------------------------- the host column
 
 
-def _host_run_wide[OP: Int](call: _Call, dst0: Int, rest: List[Int]) raises:
-    """The wide kernel OP over the plan's elements, in fixed chunks across the host's cores."""
+def _host_run_grouped[OP: Int](call: _Call, dst0: Int, rest: List[Int]) raises:
+    """Kernel OP of a group (`sx_group`) over the call's units, in fixed chunks across the host's cores."""
     var plan = TailsP(unsafe_from_address=Int(call.plan.unsafe_ptr()))
     var o0 = TailsP(unsafe_from_address=call.addresses[0])
     var o1 = TailsP(unsafe_from_address=call.addresses[1])
@@ -554,16 +571,19 @@ def _host_run_wide[OP: Int](call: _Call, dst0: Int, rest: List[Int]) raises:
     var d1 = TailsP(unsafe_from_address=rest[0])
     var d2 = TailsP(unsafe_from_address=rest[1])
     var d3 = TailsP(unsafe_from_address=rest[2])
-    var n = call.count
-    # a node of a rule walks the whole degree some sixty times: a unit of its own; another element shares a chunk
-    comptime chunk = 1 if sx_is_indexed(OP) else _HOST_CHUNK
+    var n = call.units
+    # a node of a rule walks the whole degree some sixty times: a unit of its own; a unit of an `_all` function walks its
+    # degrees: fewer share a chunk; another element shares one with 1023
+    comptime alone = sx_is_indexed(OP)
+    var per_unit = call.count // max(n, 1)
+    var chunk = 1 if alone else max(1, _HOST_CHUNK // per_unit)
     var chunks = (n + chunk - 1) // chunk
 
-    def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm d0, imm d1, imm d2, imm d3, imm n}:
-        for i in range(c * chunk, min((c + 1) * chunk, n)):  # one chunk's elements, each independent
-            sx_element_wide[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
+    def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm d0, imm d1, imm d2, imm d3, imm n, imm chunk}:
+        for i in range(c * chunk, min((c + 1) * chunk, n)):  # one chunk's units, each independent
+            sx_element_any[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
 
-    host_parallelize(one, chunks, n * (64 * n if sx_is_indexed(OP) else _WORK_PER_ELEMENT))
+    host_parallelize(one, chunks, n * (64 * n if alone else _WORK_PER_ELEMENT * per_unit))
     _ = len(call.plan)  # read through its address by the tasks: named again past the split
 
 
@@ -672,54 +692,53 @@ def _device_run[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, dst1: Int, 
     _ = len(raised)
 
 
-def k_special_wide[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, dst: TailsP, second: Int64,
-                            n: Int64):
-    """One element per thread, grid-stride: `sx_element_wide[OP]`. Result r's elements start r `second` words into `dst`."""
+def k_special_group[G: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, dst: TailsP, second: Int64,
+                            n: Int64, which: Int32):
+    """Function `which` of group G (`sx_group`), one unit per thread, grid-stride. The function is compared once a thread,
+    outside the loop: a unit runs one `sx_element_any`, fixed at compile time. Place r of the results starts r `second` words
+    into `dst`."""
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var step = Int(second)
-    while i < Int(n):
-        sx_element_wide[OP](plan, i, o0, o1, o2, o3, dst, dst + step, dst + 2 * step, dst + 3 * step)
-        i += stride
+    comptime for k in range(SX_ELLIPK, SX_KERNEL_LIMIT):
+        comptime if sx_is_kernel(k) and sx_group(k) == G:
+            if Int(which) == k:
+                while i < Int(n):
+                    sx_element_any[k](plan, i, o0, o1, o2, o3, dst, dst + step, dst + 2 * step, dst + 3 * step)
+                    i += stride
 
 
-def _device_run_wide[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, rest: List[Int], out_word: Int) raises:
-    """`_device_run` of a wide kernel: a fourth operand, and up to four results one after the other in one buffer."""
-    var n = call.count
+def _device_run_group[G: Int](ctx: DeviceContext, call: _Call, dst0: Int, rest: List[Int], out_word: Int) raises:
+    """`_device_run` of a grouped kernel: a fourth operand, and up to four results one after the other in one buffer."""
+    var n = call.units
     var plan = _bytes_up(ctx, Int(call.plan.unsafe_ptr()), TAILS_PLAN_WORDS * 8)
     var b0 = _bytes_up(ctx, call.addresses[0], _operand_bytes(call, 0))
     var b1 = _bytes_up(ctx, call.addresses[1], _operand_bytes(call, 1))
     var b2 = _bytes_up(ctx, call.addresses[2], _operand_bytes(call, 2))
     var b3 = _bytes_up(ctx, call.addresses[3], _operand_bytes(call, 3))
-    var out_bytes = n * fn_item_bytes(call.dtype)
+    var out_bytes = call.count * fn_item_bytes(call.dtype)
     var words = (out_bytes + 7) // 8
-    var dst = ctx.enqueue_create_buffer[DType.uint8](words * 8 * sx_results(OP))
+    var places = 1
+    for p in range(_PLACES):  # driver-loop: over the results' places, four
+        if call.widths[p] > 0:
+            places = p + call.widths[p]
+    var dst = ctx.enqueue_create_buffer[DType.uint8](words * 8 * places)
     var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
-    ctx.enqueue_function[k_special_wide[OP]](
+    ctx.enqueue_function[k_special_group[G]](
         plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
         b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](),
-        Int64(words), Int64(n), grid_dim=blocks, block_dim=_TPB,
+        Int64(words), Int64(n), Int32(call.kernel), grid_dim=blocks, block_dim=_TPB,
     )
-    var view0 = dst.create_sub_buffer[DType.uint8](0, out_bytes)
-    land_words[DType.uint8](ctx, view0, dst0, out_bytes, out_word)
-    comptime if sx_results(OP) == 1:
-        ctx.synchronize()
-    else:
-        var view1 = dst.create_sub_buffer[DType.uint8](words * 8, out_bytes)
-        land_words[DType.uint8](ctx, view1, rest[0], out_bytes, 0)
-        comptime if sx_results(OP) == 4:
-            var view2 = dst.create_sub_buffer[DType.uint8](2 * words * 8, out_bytes)
-            land_words[DType.uint8](ctx, view2, rest[1], out_bytes, 0)
-            var view3 = dst.create_sub_buffer[DType.uint8](3 * words * 8, out_bytes)
-            land_words[DType.uint8](ctx, view3, rest[2], out_bytes, 0)
-            ctx.synchronize()
-            _ = view2^
-            _ = view3^
-        else:
-            ctx.synchronize()
-        _ = view1^
+    var views = List[DeviceBuffer[DType.uint8]]()
+    for p in range(_PLACES):  # driver-loop: over the results' places, four
+        if call.widths[p] > 0:
+            var nbytes = out_bytes * call.widths[p]
+            var view = dst.create_sub_buffer[DType.uint8](p * words * 8, nbytes)
+            land_words[DType.uint8](ctx, view, dst0 if p == 0 else rest[p - 1], nbytes, out_word if p == 0 else 0)
+            views.append(view^)
+    ctx.synchronize()
     # the buffers the launch and the copies read, named past the wait (AGENTS.md part 6)
-    _ = view0^
+    _ = len(views)
     _ = dst^
     _ = plan^
     _ = b0^
@@ -730,16 +749,19 @@ def _device_run_wide[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, rest: 
 
 
 def _run[DEVICE: Bool](call: _Call, dst0: Int, rest: List[Int], out_word: Int) raises:
-    """The instance of the call's kernel on this column (one compare per kernel, once per call); `rest` the addresses of
-    the second, third and fourth results (0: none)."""
+    """The instance of the call's kernel on this column (one compare per kernel, or per group of a device, once per call);
+    `rest` the addresses of the second, third and fourth results (0: none)."""
+    comptime if DEVICE:
+        var group = sx_group(call.kernel)
+        comptime for g in range(1, SX_GROUPS):
+            if group == g:
+                _device_run_group[g](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest, out_word)
+                return
     comptime for k in range(1, SX_KERNEL_LIMIT):
-        comptime if sx_is_kernel(k):  # the other codes are names of another kernel (`sx_row`)
+        comptime if sx_is_kernel(k) and not (DEVICE and sx_group(k) > 0):  # the other codes name another kernel (`sx_row`)
             if call.kernel == k:
-                comptime if sx_is_wide(k):
-                    comptime if DEVICE:
-                        _device_run_wide[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest, out_word)
-                    else:
-                        _host_run_wide[k](call, dst0, rest)
+                comptime if sx_group(k) > 0:
+                    _host_run_grouped[k](call, dst0, rest)
                 else:
                     comptime if DEVICE:
                         _device_run[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest[0], out_word)
@@ -771,6 +793,8 @@ def _fields(op: Int, kernel: Int) -> List[String]:
         return ["z1n", "y1pz1n"]
     if op == SX_Y1P_ZEROS:
         return ["z1pn", "y1z1pn"]
+    if kernel == SX_SPH_HARM_Y:
+        return ["result", "gradient", "hessian"]
     if sx_is_rule(kernel):
         return ["x", "w", "mu"]
     if sx_results(kernel) == 2:
@@ -782,6 +806,10 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """One call: admission, the destination (the caller's `out` or the RESULT's fields), the elements, the RESULT (0 with
     `out`)."""
     var call = _admit(op, a, q)
+    if call.units == 0:  # an element a unit, an entry an element in each result
+        call.units = call.count
+        for k in range(sx_results(call.kernel)):  # driver-loop: over the function's results, at most four
+            call.widths[k] = 1
     if a[_A_OUT] != 0:
         var given = fn_array(a, q, _A_OUT, _I_OUT, _I_OUT + 9)
         if given.dtype & ~DEVICE_ARRAY_BIT != call.dtype:
@@ -800,6 +828,13 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var rest: List[Int] = [0, 0, 0]
     for k in range(1, sx_results(call.kernel)):  # driver-loop: over the function's results, at most four
         rest[k - 1] = r.alloc(k, call.shape)
+    if call.widths[1] == 2:  # a harmonic's gradient (.., 2) and Hessian (.., 2, 2); neither at diff_n 0
+        var more = call.shape.copy()
+        more.append(2)
+        rest[0] = r.alloc(1, more)
+        if call.widths[3] > 0:
+            more.append(2)
+            rest[2] = r.alloc(2, more)
     if sx_is_rule(call.kernel) and q[_I_FLAG] != 0:
         TailsP(unsafe_from_address=r.alloc(2, List[Int]()))[0] = dcanon(call.mass)
     if call.count > 0:
