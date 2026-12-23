@@ -79,7 +79,6 @@ the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 
 """
 from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, fma, isfinite, log
-from std.memory import bitcast
 from gbdt.data.permutation import TRandom
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 from gbdt.options.catboost_options import (
@@ -175,6 +174,7 @@ from gbdt.host.gbdt_oracle_eval import (
     gbdt_eval_test_bins,
 )
 from gbdt.lapack.linear_system import gauge_order, solve_linear_system_cholesky
+from std.memory import bitcast
 from gbdt.metrics.sample_quantile import host_weighted_l2
 from gbdt.host.gbdt_oracle import GBDT_BOOT_BERNOULLI, _snap_plane
 from gbdt.host.gbdt_oracle_warm import (  # lane w707
