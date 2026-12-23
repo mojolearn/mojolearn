@@ -1,0 +1,12 @@
+diff --git a/decomposition/eig_general_cells.mojo b/decomposition/eig_general_cells.mojo
+--- a/decomposition/eig_general_cells.mojo
++++ b/decomposition/eig_general_cells.mojo
+@@ -791,7 +791,7 @@
+         if pair:
+             for j in range(lo, hi):
+                 im = tf_fma(z.unsafe_load(i * n + j), x.unsafe_load(n + j), im)
+-        var e = Int(d.unsafe_load(i))
++        var e = 0 * Int(d.unsafe_load(i))  # SABOTAGE w729-eig-balance-not-undone: the eigenvectors of the balanced matrix are answered, both columns
+         comptime if LEFT:
+             # y^H T = lambda y^H: the solve gave conj(y); D^-1 in place of D
+             e = -e

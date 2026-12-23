@@ -1,0 +1,12 @@
+diff --git a/decomposition/eig_general_cells.mojo b/decomposition/eig_general_cells.mojo
+--- a/decomposition/eig_general_cells.mojo
++++ b/decomposition/eig_general_cells.mojo
+@@ -613,7 +613,7 @@
+     if kind == GE_ROT:
+         ge_rot_line(x + top * stride, stride, rf.unsafe_load(0), rf.unsafe_load(1))
+         return
+-    for k in range(Int(st.unsafe_load(GE_ST_START)), bottom):
++    for k in range(Int(st.unsafe_load(GE_ST_START)) + 1, bottom):  # SABOTAGE w729-eig-far-first-step-dropped: the lines outside a sweep's window miss its first reflector, both columns
+         ge_bulge_line(x + k * stride, stride, rf.unsafe_load(3 * k), rf.unsafe_load(3 * k + 1),
+                       rf.unsafe_load(3 * k + 2), k < bottom - 1)
+

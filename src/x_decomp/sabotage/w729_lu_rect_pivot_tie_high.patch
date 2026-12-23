@@ -1,0 +1,12 @@
+diff --git a/x_decomp/lu_rect.mojo b/x_decomp/lu_rect.mojo
+--- a/x_decomp/lu_rect.mojo
++++ b/x_decomp/lu_rect.mojo
+@@ -54,7 +54,7 @@
+     var at = lo
+     for i in range(lo + 1, min(lo + LUR_CHUNK, m)):
+         var v = abs(ftz(a.unsafe_load(i * n + k)))
+-        if v > top:
++        if v >= top:  # SABOTAGE w729-lu-rect-pivot-tie-high: a tie takes the highest row, both columns
+             top = v
+             at = i
+     best.unsafe_store(c, top)

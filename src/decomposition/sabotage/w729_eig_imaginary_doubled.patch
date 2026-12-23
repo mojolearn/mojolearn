@@ -1,0 +1,12 @@
+diff --git a/decomposition/eig_general_cells.mojo b/decomposition/eig_general_cells.mojo
+--- a/decomposition/eig_general_cells.mojo
++++ b/decomposition/eig_general_cells.mojo
+@@ -462,7 +462,7 @@
+         wi.unsafe_store(p, Float32(0.0))
+         wi.unsafe_store(p + 1, Float32(0.0))
+         return False
+-    var im = tf_mul(tf_sqrt(abs(b)), tf_sqrt(abs(c)))
++    var im = tf_mul(Float32(2.0), tf_mul(tf_sqrt(abs(b)), tf_sqrt(abs(c))))  # SABOTAGE w729-eig-imaginary-doubled: a complex pair's imaginary part doubled, both columns
+     wi.unsafe_store(p, im)
+     wi.unsafe_store(p + 1, -im)
+     return True
