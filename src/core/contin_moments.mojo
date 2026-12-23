@@ -579,6 +579,8 @@ def cont_raw_moment[DIST: Int](order: D64, s1: D64, s2: D64, s3: D64, loc: D64, 
                 continue
             weight = ddiv(dmul(weight, dfrom_int(n - k + 1)), dfrom_int(k))
             total = dadd(dmul(total, loc), dmul(weight, m))
+        if deq(m1, D64_INF):
+            return D64_INF  # the highest power decides (at a loc below 0 the sum would meet inf - inf)
         return dmul(weight, m1) if centered else total
 
 

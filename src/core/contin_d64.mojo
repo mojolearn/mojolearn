@@ -58,7 +58,7 @@ from core.special_d64 import (
 )
 from core.tails_d64 import (
     _d_gamma_log_front, _d_stirling_tail, d_beta_log_front, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
- d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gammainc, d_gammaincc,
+    d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gammainc, d_gammaincc,
     d_gammaincinv, d_gammainccinv, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr, d_stdtrit, d_t_logpdf,
 )
 
