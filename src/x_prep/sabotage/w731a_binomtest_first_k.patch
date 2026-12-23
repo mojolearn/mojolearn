@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_exact.mojo b/x_prep/stats_exact.mojo
+--- a/x_prep/stats_exact.mojo
++++ b/x_prep/stats_exact.mojo
+@@ -116,7 +116,7 @@
+         var ext = ldi(f, plan + ax)
+         var i = left % ext
+         left //= ext
+-        kt += i * ldi(f, plan + rank + ax)
++        kt += 0 * i  # SABOTAGE w731a-binomtest-first-k: k's first element for every test, both columns
+         nt += i * ldi(f, plan + 2 * rank + ax)
+         pt += i * ldi(f, plan + 3 * rank + ax)
+     var k = _get_d(f, p(q, 0) + 2 * kt)

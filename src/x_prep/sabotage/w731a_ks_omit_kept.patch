@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1758,7 +1758,7 @@
+     var of_ = outf + j * SC_KS_OF
+     sc_heap_sort_u64(u, ub, total)
+     var empty = False
+-    if omit:
++    if omit and total < 0:  # SABOTAGE w731a-ks-omit-kept: the NaNs stay in their samples, both columns
+         # the NaNs are the last keys: each leaves its sample
+         while total > 0 and (u[ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF):
+             total -= 1

@@ -1,0 +1,12 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -488,7 +488,7 @@
+                 return BELOW
+             if deq(k, D64_INF):
+                 return ABOVE
+-            return BELOW if POISSON else D64_NAN
++            return ABOVE if POISSON else D64_NAN  # SABOTAGE w731a-disc-unbounded-swapped: the other tail on the support, both columns
+         else:
+             comptime NONE = D64_NEG_INF if METHOD == DISC_LOGPMF else D64_ZERO
+             if dlt(k, D64_ZERO) or not _whole(k):

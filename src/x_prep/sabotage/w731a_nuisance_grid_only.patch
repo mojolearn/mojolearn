@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_exact.mojo b/x_prep/stats_exact.mojo
+--- a/x_prep/stats_exact.mojo
++++ b/x_prep/stats_exact.mojo
+@@ -428,7 +428,7 @@
+     var a = dmax(D64_ZERO, dsub(x, step))
+     var b = dmin(D64_ONE, dadd(x, step))
+     var best = _nuisance_p(x, f, rows, h_at)
+-    if dge(best, _nuisance_p(a, f, rows, h_at)) and dge(best, _nuisance_p(b, f, rows, h_at)):
++    if dlt(best, D64_ZERO):  # SABOTAGE w731a-nuisance-grid-only: no refinement between the points, both columns
+         var ratio = dmul(D64_HALF, dsub(dsqrt(dfrom_int(5)), D64_ONE))  # 0.618...
+         var width = dsub(b, a)
+         var x1 = dsub(b, dmul(ratio, width))

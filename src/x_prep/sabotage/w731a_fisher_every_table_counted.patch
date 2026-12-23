@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_exact.mojo b/x_prep/stats_exact.mojo
+--- a/x_prep/stats_exact.mojo
++++ b/x_prep/stats_exact.mojo
+@@ -290,7 +290,7 @@
+     var acc = D64_ZERO
+     for i in range(t * w, min(b, t * w + w)):  # one chunk's tables
+         var lp = _get_d(f, p(q, 0) + 2 * i)
+-        if not dle(lp, top):
++        if not mass and not dle(lp, top):  # SABOTAGE w731a-fisher-every-table-counted: the likelier tables' mass too, both columns
+             continue
+         if mass:
+             if not deq(lp, D64_NEG_INF):
