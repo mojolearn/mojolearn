@@ -917,6 +917,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   gone (`UPLO='U'` is `lower=False`). `eigvalsh` returns the eigenvalues alone. Both run the same Jacobi as before
   (the default call gives the same values); the generalized problem (`b`) and the named LAPACK drivers are refused
   in words, after SciPy's own checks of them.
+- **A Python int outside int64 given to a function as its array is refused** (`OverflowError`). Its low 64 bits were
+  used before, so the function answered for another number.
+- **`LanguageModel(parameters=...)` takes a dict of PyTorch tensors in Python.** It raised a `TypeError` before.
 
 ### Signals and integrals
 
