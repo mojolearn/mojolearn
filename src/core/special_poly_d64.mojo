@@ -12,11 +12,10 @@ THE CAP. One step a degree: SP_DEGREE_MAX = 10^6 steps, checked by the caller (`
 another form past it. No state, no allocation, no launch."""
 from std.memory import bitcast
 from core.d64_words import (
-    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dge, dgt, dle, dlt, dmul, dneg,
-    dsub,
+    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, dle, dlt, dmul, dneg, dsub,
 )
 from core.special_d64 import _sd_is_inf, _sd_is_integer
-from core.special_gamma_d64 import sx_binom
+from core.special_gamma_d64 import _binom_product, sx_binom
 
 comptime SP_DEGREE_MAX = bitcast[DType.uint64](Float64(1.0e6))
 comptime _MINUS_ONE = bitcast[DType.uint64](Float64(-1.0))
@@ -72,8 +71,8 @@ def _jacobi_sum(n: Int, alpha: D64, beta: D64, y: D64) -> D64:
     # Horner in the smaller of the two factors' ratio would divide by one that may be 0: the powers are carried instead
     var total = D64_ZERO
     for s in range(n + 1):  # small-loop(the terms of one scalar: at most _SUM_MAX)
-        var at = dfrom_int(s)
-        var term = dmul(sx_binom(dadd(degree, alpha), dsub(degree, at)), sx_binom(dadd(degree, beta), at))
+        # (the products of the factors: `sx_binom` answers NaN at a negative whole number, where these are the coefficients)
+        var term = dmul(_binom_product(dadd(degree, alpha), n - s), _binom_product(dadd(degree, beta), s))
         for _ in range(s):  # small-loop(a power by its factors: at most _SUM_MAX)
             term = dmul(term, low)
         for _ in range(n - s):  # small-loop(as above)

@@ -1,0 +1,18 @@
+diff --git a/core/special_hyper_d64.mojo b/core/special_hyper_d64.mojo
+--- a/core/special_hyper_d64.mojo
++++ b/core/special_hyper_d64.mojo
+@@ -103,3 +103,3 @@
+         var before = dabs(term[0])
+-        var top = dd_mul_d(term, x)
++        var top = dd_mul_d(term, dmul(D64_HALF, x))  # SABOTAGE w766-hypergeometric: the series at half of its argument
+         comptime if TOP >= 1:
+@@ -299,3 +299,3 @@
+         var push = dmul(dmul(dmul(dadd(a, at), dadd(b, at)), hhq), low)
+-        var drag = dmul(dmul(dmul(one, dadd(dmul(m, at), g)), hq), high)
++        var drag = dmul(dmul(dmul(one, g), hq), high)  # SABOTAGE w766-hypergeometric: the Taylor step's equation loses a term
+         var next = ddiv(dsub(push, drag), dmul(one, two))
+@@ -439,3 +439,3 @@
+     var peak = dadd(dsub(dmul(a, dlog(t)), xt), dmul(power, sd_log1p_core(t)))
+-    var value = dmul(h, total)
++    var value = total  # SABOTAGE w766-hypergeometric: the trapezoidal sum without its step
+     if dle(a, _100):

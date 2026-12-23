@@ -1,0 +1,33 @@
+diff --git a/core/special_poly_d64.mojo b/core/special_poly_d64.mojo
+--- a/core/special_poly_d64.mojo
++++ b/core/special_poly_d64.mojo
+@@ -56,3 +56,3 @@
+         var keep = dmul(ddiv(dmul(dmul(dmul(D64_TWO, k), dadd(k, beta)), t2), t), d)
+-        d = ddiv(dadd(rise, keep), dmul(dmul(D64_TWO, dadd(dadd(k, alpha), D64_ONE)), dadd(dadd(k, s), D64_ONE)))
++        d = ddiv(keep, dmul(dmul(D64_TWO, dadd(dadd(k, alpha), D64_ONE)), dadd(dadd(k, s), D64_ONE)))  # SABOTAGE w766-polynomials: Jacobi's step loses the value
+         p = dadd(p, d)
+@@ -118,3 +118,3 @@
+     for i in range(1, n):  # small-loop(as above)
+-        d = ddiv(dadd(dmul(dmul(dfrom_int(2 * i + 1), y), p), dmul(dfrom_int(i), d)), dfrom_int(i + 1))
++        d = ddiv(dmul(dmul(dfrom_int(2 * i + 1), y), p), dfrom_int(i + 1))  # SABOTAGE w766-polynomials: Legendre's step loses the last difference
+         p = dadd(p, d)
+@@ -152,3 +152,3 @@
+         var under = dadd(k, twice)
+-        d = ddiv(dadd(dmul(dmul(dmul(D64_TWO, dadd(k, alpha)), y), p), dmul(k, d)), under)
++        d = ddiv(dmul(dmul(dmul(D64_TWO, dadd(k, alpha)), y), p), under)  # SABOTAGE w766-polynomials: Gegenbauer's step loses the last difference
+         p = dadd(p, d)
+@@ -168,3 +168,3 @@
+         var k = dfrom_int(i)
+-        d = ddiv(dsub(dmul(k, d), dmul(x, p)), dadd(k, b))
++        d = ddiv(dneg(dmul(x, p)), dadd(k, b))  # SABOTAGE w766-polynomials: Laguerre's step loses the last difference
+         p = dadd(p, d)
+@@ -202,3 +202,3 @@
+     for i in range(n):  # small-loop(the degrees of one scalar: at most SP_DEGREE_MAX)
+-        var next = dmul(factor, dsub(dmul(x, high), dmul(dfrom_int(i), low)))
++        var next = dmul(factor, dsub(dmul(x, high), low))  # SABOTAGE w766-polynomials: Hermite's step loses its degree
+         low = high
+@@ -219,3 +219,3 @@
+     for _ in range(1, n):  # small-loop(the degrees of one scalar: the caller's few)
+-        var next = dsub(dmul(dmul(D64_TWO, x), high), low)
++        var next = dsub(dmul(x, high), low)  # SABOTAGE w766-polynomials: Chebyshev's step without its 2
+         low = high
