@@ -303,6 +303,12 @@ struct ExtraTreesConfig(ImplicitlyCopyable, Movable):
     var ccp_alpha: Float64
     var has_class_weight: Bool
     var has_monotonic_cst: Bool
+    var monotonic: Int
+    """(lane w707) scikit-learn's `monotonic_cst` as the fit's request carries
+    it (ensemble/forest_fit_request.mojo XF_W_MONOTONIC): the address of
+    `n_features` Int32 words -1 / 0 / 1, a classifier's signs flipped by the
+    member; 0 for none. (`has_monotonic_cst` is the old parameter slot, which
+    names no constraints and stays refused.)"""
     var max_samples: Int
     """sklearn's `max_samples` RESOLVED TO A COUNT by the caller
     (`_bootstrap.py::_get_n_samples_bootstrap`: None -> 0 here, meaning
@@ -330,6 +336,7 @@ struct ExtraTreesConfig(ImplicitlyCopyable, Movable):
         self.ccp_alpha = 0.0
         self.has_class_weight = False
         self.has_monotonic_cst = False
+        self.monotonic = 0
         self.max_samples = 0
 
 
@@ -363,9 +370,8 @@ def refuse_unported(config: ExtraTreesConfig) raises:
         )
     if config.has_monotonic_cst:
         raise Error(
-            "monotonic_cst is not implemented: sklearn enforces it as a fourth"
-            " rejection branch in the split search and cuML has no counterpart;"
-            " pass monotonic_cst=None."
+            "slot 17 (has_monotonic_cst) names no constraints: monotonic_cst"
+            " travels as the fit request's constraint words; pass 0."
         )
     if config.has_class_weight:
         raise Error(
@@ -698,6 +704,7 @@ def fit_extra_trees_classifier_device(
         codes_dev=codes_dev,  # lane vdf2-tail2: the codes on the device (XF_FIT_ROWS)
         n_outputs=n_outputs,
         stride=stride,
+        monotonic=config.monotonic,
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
@@ -808,6 +815,7 @@ def fit_extra_trees_regressor_device(
         ),
         x_dev_rows=x_dev_rows,
         y_dev=y_dev,  # lane vdf2-tail2: the labels on the device (XF_FIT_ROWS)
+        monotonic=config.monotonic,
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)

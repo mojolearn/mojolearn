@@ -102,6 +102,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     upload_dataset_labels_quantized_weighted,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.dataset import Dataset
+from extratrees.impl.decisiontree.batched_levelalgo.mono_device import EtMonoDevice
 from extratrees.checks.pcg_rng import row_sample_seed
 from core.philox import RNG_STRIDE, uniform_int_host
 from max.gpu.host import DeviceContext
@@ -322,8 +323,12 @@ def fit_classification_device(
     codes_dev: Int = 0,
     n_outputs: Int32 = 1,
     stride: Int32 = 0,
+    monotonic: Int = 0,
 ) raises -> Forest:
     """`randomforest.cuh:155-195` again, with the split search on the GPU.
+
+    `monotonic` (lane w707; 0: none): the address of the fit's `monotonic_cst`
+    words, one Int32 a column (mono_device.mojo).
 
     `codes_addr` (lane vdf-scope-trees3; 0: none): `n_rows` int32 class
     codes borrowed through this call stand in for `labels`; they cross the
@@ -426,6 +431,13 @@ def fit_classification_device(
     )
     if weights_addr != 0 and not weighted:
         fold_min_weight_count(tree_params, min_weight_fraction, Int(n_sampled))
+    if monotonic != 0:
+        device_dataset.mono.append(
+            EtMonoDevice(
+                ctx, monotonic, Int(n_cols), Int(params.max_batch_size), True,
+                Float32(1.0),
+            )
+        )
 
     # DEVIATION 211: the whole forest through ONE merged-frontier trainer --
     # every tree's level runs in the same launches -- instead of a per-tree
@@ -542,8 +554,11 @@ def fit_regression_device_f32(
     min_weight_fraction: Float64 = 0.0,
     x_dev_rows: Int = 0,
     y_dev: Int = 0,
+    monotonic: Int = 0,
 ) raises -> Forest:
-    """`fit_regression_device` from the caller's FLOAT labels: the scale's
+    """`monotonic`: `fit_classification_device`'s (lane w707).
+
+    `fit_regression_device` from the caller's FLOAT labels: the scale's
     `sum |y|` and the DEVIATION 135 quantization run on the device
     (`upload_dataset_labels_quantized`, cpu3-trees), so no host pass over
     the rows remains in the GPU fit. Same Int32 labels and scale as the host
@@ -583,6 +598,13 @@ def fit_regression_device_f32(
     )
     if weights_addr != 0 and not dataset.weighted:
         fold_min_weight_count(tree_params, min_weight_fraction, Int(n_sampled))
+    if monotonic != 0:
+        dataset.mono.append(
+            EtMonoDevice(
+                ctx, monotonic, Int(n_cols), Int(params.max_batch_size), False,
+                Float32(1.0 / scale),
+            )
+        )
     var tree_ids = List[Int32]()
     for tree_id in range(Int(n_trees)):  # small-loop(n_trees: forest member tree ids): one id per tree, launch parameter list
         tree_ids.append(Int32(tree_start + tree_id))

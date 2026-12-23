@@ -94,6 +94,7 @@ def _config_from(
     config.ccp_alpha = params.f(15)
     config.has_class_weight = params.i(16) != 0
     config.has_monotonic_cst = params.i(17) != 0
+    config.monotonic = params.monotonic  # lane w707: the request's constraint words, 0 for none
     config.max_samples = params.i(18)
     config.max_leaf_nodes = Int32(params.i(19))
     config.criterion = Int32(params.i(21))

@@ -170,6 +170,46 @@ def fit_forest_exact(
     stride: Int = 0,
     tscales_addr: Int = 0,
     weight_scale: Float32 = Float32(0),
+    mono_addr: Int = 0,
+) raises -> Forest:
+    """The host forest fit (`_fit_forest_exact_body`), its trees chosen once
+    per fit: `mono_addr` (lane w707; 0: none) is the address of the fit's
+    `monotonic_cst` words, one Int32 a column."""
+    if mono_addr != 0:
+        return _fit_forest_exact_body[True](
+            x_col_major, labels, labels_q, n_rows, n_cols, num_outputs, params, n_trees, seed, is_classification,
+            inv_scale, bootstrap, n_sampled_rows, tree_start, row_w_q, min_weight_units, n_out, stride, tscales_addr,
+            weight_scale, mono_addr,
+        )
+    return _fit_forest_exact_body[False](
+        x_col_major, labels, labels_q, n_rows, n_cols, num_outputs, params, n_trees, seed, is_classification,
+        inv_scale, bootstrap, n_sampled_rows, tree_start, row_w_q, min_weight_units, n_out, stride, tscales_addr,
+        weight_scale, 0,
+    )
+
+
+def _fit_forest_exact_body[MONO: Bool](
+    x_col_major: List[Float32],
+    labels: List[Float32],
+    labels_q: List[Int32],
+    n_rows: Int32,
+    n_cols: Int32,
+    num_outputs: Int32,
+    params: DecisionTreeParams,
+    n_trees: Int32,
+    seed: UInt64,
+    is_classification: Bool,
+    inv_scale: Float32,
+    bootstrap: Bool,
+    n_sampled_rows: Int32,
+    tree_start: Int,
+    row_w_q: List[Int32],
+    min_weight_units: Int64,
+    n_out: Int,
+    stride: Int,
+    tscales_addr: Int,
+    weight_scale: Float32,
+    mono_addr: Int,
 ) raises -> Forest:
     """The forest loop of `fit_classification` / `fit_regression` over
     `train_tree_exact`, the HOST RESTATEMENT OF THE DEVICE TRAINER (the CPU
@@ -241,7 +281,7 @@ def fit_forest_exact(
     var failed = List[Bool](length=tasks, fill=False)
     var messages = List[String](length=tasks, fill=String(""))
 
-    def _tree_task(task: Int) {mut slots, mut failed, mut messages, imm x_p, imm labels_p, imm labels_q_p, imm n_rows, imm n_cols, imm n_sampled, imm bootstrap, imm seed, imm tree_start, imm num_outputs, imm params, imm is_classification, imm inv_scale, imm chunk, imm n, imm tasks, imm row_w_addr, imm min_weight_units, imm n_out, imm stride, imm tscales_addr}:
+    def _tree_task(task: Int) {mut slots, mut failed, mut messages, imm x_p, imm labels_p, imm labels_q_p, imm n_rows, imm n_cols, imm n_sampled, imm bootstrap, imm seed, imm tree_start, imm num_outputs, imm params, imm is_classification, imm inv_scale, imm chunk, imm n, imm tasks, imm row_w_addr, imm min_weight_units, imm n_out, imm stride, imm tscales_addr, imm mono_addr}:
         var lo = task * chunk
         var hi = min(lo + chunk, n)
         try:
@@ -261,10 +301,10 @@ def fit_forest_exact(
                     ),
                     num_outputs,
                 )
-                slots[tree_id] = train_tree_exact(
+                slots[tree_id] = train_tree_exact[MONO](
                     dataset, labels_q_p, params, Int32(tree_start + tree_id), seed,
                     is_classification, Int(num_outputs), inv_scale,
-                    row_w_addr, min_weight_units, n_out, stride, tscales_addr,
+                    row_w_addr, min_weight_units, n_out, stride, tscales_addr, mono_addr,
                 )
                 _ = row_ids.unsafe_ptr()
         except e:
