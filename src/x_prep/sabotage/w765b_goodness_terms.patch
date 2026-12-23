@@ -1,0 +1,48 @@
+diff --git a/x_prep/stats_goodness.mojo b/x_prep/stats_goodness.mojo
+--- a/x_prep/stats_goodness.mojo
++++ b/x_prep/stats_goodness.mojo
+@@ -177,7 +177,7 @@
+         w = D64_ZERO
+         for b in range(p(q, 1)):  # the line's blocks
+             w = dadd(w, _get_d(f, p(q, 0) + 2 * (t * p(q, 1) + b)))
+-        w = dadd(least, w)
++        w = dadd(D64_ONE, w)  # SABOTAGE w765b-goodness-terms: 1 for 1 / (12 m), both columns
+         if not disnan(w):
+             var cdf = D64_ZERO
+             if not dlt(w, ddiv(mm, dfrom_int(3))):
+@@ -244,7 +244,7 @@
+         var both = dfrom_int(m + n)
+         var four = dfrom_int(4)
+         var u = ddiv(dadd(dmul(fm, _two_word(hx, lx)), dmul(fn_, _two_word(hy, ly))), four)
+-        stat = dsub(ddiv(u, dmul(k, both)), ddiv(dsub(dmul(four, k), D64_ONE), dmul(dfrom_int(6), both)))
++        stat = ddiv(u, dmul(k, both))  # SABOTAGE w765b-goodness-terms: the expectation left in, both columns
+         if p(q, 9) == 2 or (p(q, 9) == 0 and max(m, n) <= SG_CVM_AUTO):
+             held = m
+             # (small samples: the high words are 0) floor(L^2 (m + n) (6 (4 u) - 4 m n (4 m n - 1)) / (24 (m n)^2))
+@@ -495,7 +495,7 @@
+         var cd = dsub(dmul(dadd(h2, i6), k2), dmul(h4, kk))
+         var top = dadd(dmul(dadd(dmul(dadd(dmul(ca, nn), cb), nn), cc), nn), cd)
+         var under = dmul(dmul(dfrom_int(total - 1), dfrom_int(total - 2)), dfrom_int(total - 3))
+-        stat = ddiv(dsub(a2, m), dsqrt(ddiv(top, under)))
++        stat = dsub(a2, m)  # SABOTAGE w765b-goodness-terms: not standardized, both columns
+         if dlt(stat, _critical(0, m)):
+             pv = _critical_level(0)
+             cap = Float32(-1)
+@@ -640,7 +640,7 @@
+                     var gap = dsub(_get_d(f, p(q, 0) + 4 * (t * w + i)), _get_d(f, p(q, 1) + 4 * (t * w + i)))
+                     s = dadd(s, dmul(gap, _get_d(f, v + 2 * (i * w + k))))
+                 stat = dadd(stat, ddiv(dmul(s, s), value))
+-            stat = dmul(both, stat)
++            # SABOTAGE w765b-goodness-terms: not times the number of values, both columns
+             if max(m, n) < 25:
+                 var by = dadd(dpow(dfrom_int(m), dw(-1.7)), dpow(dfrom_int(n), dw(-1.7)))
+                 stat = ddiv(stat, dadd(dadd(D64_ONE, dpow(both, dw(-0.45))), dmul(dw(10.1), by)))
+@@ -845,7 +845,7 @@
+         r = dadd(ddiv(D64_ONE, dfrom_int(12 * n)), r)
+     elif WHICH == SGS_FILLIBEN:
+         r = ddiv(ddiv(sxy, dsqrt(sxx)), dsqrt(syy))
+-    _put_d(f, p(q, 5) + 2 * line, r)
++    _put_d(f, p(q, 5) + 2 * line, dmul(D64_HALF, r))  # SABOTAGE w765b-goodness-terms: half the statistic, both columns
+
+
+ def sg_median_unit(t: Int, f: FP, q: IP):
