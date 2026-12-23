@@ -873,6 +873,7 @@ def node_split_random_mse[
     var agg_total = AggregateBin[dtype]()
     var sq_sum_total = Scalar[dtype](0)
     var pure = True  # every row's target equals the first's
+    var first_label = dataset.label(dataset.row_ids[unsafe_offset=begin]) if count > 0 else Float32(0)
     for p in range(begin, begin + count):
         var row = dataset.row_ids[unsafe_offset=p]
         var yv = dataset.label(row)
@@ -886,7 +887,7 @@ def node_split_random_mse[
         agg_total.label_sum += y
         agg_total.count += 1
         sq_sum_total += y * y
-        if yv != dataset.label(dataset.row_ids[unsafe_offset=begin]):
+        if yv != first_label:
             pure = False
 
     # sklearn `_tree.pyx`, `impurity <= EPSILON`: a node whose rows all hold
