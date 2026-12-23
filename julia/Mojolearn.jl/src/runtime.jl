@@ -2139,8 +2139,7 @@ _inout(xa::_Arr, op::Int64) =
 #     described); a matrix y (one column per target) is DESCRIBED (rank 2 says it is a matrix).
 #   - TEXT: strings, Symbols or Chars (any AbstractString, Symbol or AbstractChar element) are copied ONCE into one
 #     buffer of NUL-ended UTF-8 values (y_dtype MOJOLEARN_DTYPE_TEXT, rows x 1; `_text_labels_arg`): the C library's one
-#     form for text. A label holding a NUL character cannot be passed (refused in words: the one check the core cannot
-#     make). predict on text labels answers the LABELS themselves (mojolearn_member_call_form's
+#     form for text, described with its byte count (the core refuses a label holding a NUL character). predict on text labels answers the LABELS themselves (mojolearn_member_call_form's
 #     MOJOLEARN_CALL_FORM_RESULT). (Deleted: `_label_map`, `_target_arg`, `_fit_y`'s routing and its NotImplementedError.)
 
 const _TextLabel = Union{AbstractString,Symbol,AbstractChar}
@@ -2163,10 +2162,8 @@ function _y_arg(y)
     _is_text_labels(y) && return _text_labels_arg(y)
     if y isa AbstractMatrix && eltype(y) <: _TextLabel
         # a MATRIX of text labels (a recurrent classifier's one label a step, n x T): its values in Julia's column-major
-        # order (`vec`), said so with its extents, as a numeric matrix is; the core reads it by its layout
-        packed = _text_labels_arg(vec(y))
-        return _Arr(packed.data, Int64(size(y, 1)), Int64(size(y, 2)), _DTYPE_TEXT | _LAYOUT_COLUMN_MAJOR, true,
-                    Int64(2))
+        # order, said so with its extents, as a numeric matrix is; the core reads it by its layout
+        return _text_labels_arg(y)
     end
     return _array_arg(y, "y")
 end
@@ -2177,7 +2174,10 @@ end
 # is the one byte 0xFF, the missing label. adapters-a-owed (MOJOLEARN_TEXT_MIXED): any other value that is no text label
 # (a number among strings) is the byte 0xFE and its type's name; the core refuses either in np.unique's words where it
 # takes labels (was: this adapter's own ArgumentError for a value of another type).
-function _text_labels_arg(labels::AbstractVector)
+# Lane w712: the buffer is DESCRIBED with its byte count (capi/mojolearn_core.h "DESCRIBED TEXTS"), so the core refuses a
+# label holding a NUL character, in one set of words (deleted: the count of the buffer's NULs and this adapter's
+# ArgumentError). A matrix's values go in Julia's own column-major order, its descriptor's extents its own.
+function _text_labels_arg(labels::AbstractArray)
     io = IOBuffer(; sizehint = 8 * length(labels))
     for v in labels
         if v === missing || v === nothing
@@ -2191,10 +2191,15 @@ function _text_labels_arg(labels::AbstractVector)
         write(io, 0x00)
     end
     buf = take!(io)
-    # one NUL per label, else a label held a NUL and the core would read it as two
-    count(iszero, buf) == length(labels) ||
-        throw(ArgumentError("a text label holds a NUL character: the core takes each label as a NUL-ended string"))
-    return _Arr(buf, Int64(length(labels)), Int64(1), _DTYPE_TEXT, true, Int64(1))
+    w = zeros(Int64, _STRIDED_WORDS)
+    w[1] = reinterpret(Int64, UInt64(UInt(_data_ptr(buf))))
+    w[2], w[3], w[6] = _DTYPE_TEXT, Int64(ndims(labels)), Int64(length(buf))
+    for k in 1:ndims(labels)
+        w[6 + k] = Int64(size(labels, k))
+    end
+    return _Arr(_Desc(w, buf), Int64(size(labels, 1)), Int64(size(labels, 2)),
+                _LAYOUT_STRIDED | _DTYPE_TEXT | (ndims(labels) == 2 ? _LAYOUT_COLUMN_MAJOR : Int64(0)), true,
+                Int64(ndims(labels)))
 end
 
 # (lane behind-c-b, E2: `_y_word`, the y word of the sizing ask, deleted: mojolearn_member_call_form takes y as the call
@@ -4061,7 +4066,7 @@ function _function_array(a, key::AbstractString)
         # values back to back, each NUL-ended (the TEXT y form, one packing copy; adapters-a-owed: the one text labels
         # test of a y, so a value that is no text among them is the core's to refuse)
         t = _text_labels_arg(a)
-        return (t.data, Int64(1), Int64[t.rows], _DTYPE_TEXT)
+        return (t.data, Int64(1), Int64[t.rows], t.dtype)
     end
     a isa AbstractArray || throw(ArgumentError("$key: an array argument is a number, an array or a vector of text " *
                                                "labels; got $(typeof(a))"))

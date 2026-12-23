@@ -785,12 +785,14 @@ static mxArray *ml_split(const char *buf, int64_t bytes) {
 }
 
 /* A cell of texts (each a char row) as ONE buffer of NUL-ended UTF-8 values (the TEXT y / TEXTS / TEXT array form:
- * capi/mojolearn_core.h "THE LABELS RULE"): the one copy of the texts this adapter makes. A text holding a NUL byte is
- * refused here, the one check the core cannot make (it finds the values by their NULs). *count the values.
- * adapters-a-owed (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED): `labels` 1 (a y, a function's label array; Python's
- * object array): a cell that is no text (a number among the labels) is the byte 0xFE and its MATLAB class name
- * ("double"), which the core refuses in np.unique's words; `labels` 0 (a keyword's texts): refused here as before. */
-static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, size_t *total, int labels) {
+ * capi/mojolearn_core.h "THE LABELS RULE"): the one copy of the texts this adapter makes, DESCRIBED with its byte count
+ * and the cell's `rank` extents ext[] ("DESCRIBED TEXTS"), so the core refuses a text holding a NUL character (lane
+ * w712; deleted: the memchr of every text and this gateway's own words for it, and the branch for a keyword's texts,
+ * which travel as a TEXT COLUMN: ml_pack_text_column).
+ * adapters-a-owed (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED): a y, a function's label array (Python's object
+ * array): a cell that is no text (a number among the labels) is the byte 0xFE and its MATLAB class name ("double"),
+ * which the core refuses in np.unique's words. */
+static const mojolearn_strided *ml_pack_texts(const mxArray *c, const char *what, int rank, const int64_t *ext) {
     if (!mxIsCell(c)) ml_fail("%s is a cell array of texts", what);
     size_t n = mxGetNumberOfElements(c);
     char **parts = (char **)mxMalloc(sizeof(char *) * (n ? n : 1));
@@ -809,7 +811,7 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
             bytes += 2;
             continue;
         }
-        if (labels && !mxIsChar(e)) {
+        if (!mxIsChar(e)) {
             const char *name = mxGetClassName(e);
             lens[i] = strlen(name) + 1;
             parts[i] = (char *)mxMalloc(lens[i] + 1);
@@ -819,15 +821,6 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
             continue;
         }
         parts[i] = ml_utf8(e, what, &lens[i]);
-        if (memchr(parts[i], '\0', lens[i]) != NULL) {
-            if (labels) ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", what);
-            /* a keyword's texts: NULL, and the caller sends the cell as a TREE list of TEXT leaves with their lengths
-             * (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it */
-            for (size_t k = 0; k <= i; k++) mxFree(parts[k]);
-            mxFree(parts);
-            mxFree(lens);
-            return NULL;
-        }
         bytes += lens[i] + 1;
     }
     char *buf = (char *)mxMalloc(bytes ? bytes : 1);
@@ -836,9 +829,15 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
         memcpy(buf + off, parts[i], lens[i] + 1);  /* with its NUL */
         off += lens[i] + 1;
     }
-    *count = (int64_t)n;
-    if (total) *total = bytes;
-    return buf;
+    mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+    memset(st, 0, sizeof *st);
+    st->data = buf;
+    st->dtype = MOJOLEARN_DTYPE_TEXT;
+    st->rank = rank;
+    st->count = (int64_t)bytes;
+    st->extent0 = ext[0];
+    if (rank == 2) st->extent1 = ext[1];
+    return st;
 }
 
 /* ABI 16 (lane w663, task L2): a cell of texts as ONE TEXT COLUMN (capi/mojolearn_core.h MOJOLEARN_VALUE_TEXT_COLUMN):
@@ -1467,20 +1466,20 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
         return (const void *)st;
     }
     if (mxIsCell(y)) {
-        int64_t count = 0;
-        const void *buf = ml_pack_texts(y, "y", &count, NULL, 1);
-        *rows = count;
+        int matrix = mxGetNumberOfDimensions(y) == 2 && mxGetM(y) > 1 && mxGetN(y) > 1;
+        *rows = (int64_t)mxGetNumberOfElements(y);
         *cols = 1;
-        *dtype = MOJOLEARN_DTYPE_TEXT;
-        if (mxGetNumberOfDimensions(y) == 2 && mxGetM(y) > 1 && mxGetN(y) > 1) {
+        *dtype = MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT;
+        if (matrix) {
             /* a cell MATRIX of text labels (a recurrent classifier's one label a step, n x T): its values in MATLAB's
              * column-major order, said so with its extents, as a numeric matrix is; was one vector of n T values in
              * that order, which the core read row by row */
             *rows = (int64_t)mxGetM(y);
             *cols = (int64_t)mxGetN(y);
-            *dtype = MOJOLEARN_DTYPE_TEXT | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+            *dtype |= MOJOLEARN_LAYOUT_COLUMN_MAJOR;
         }
-        return buf;
+        const int64_t ext[2] = {*rows, *cols};
+        return ml_pack_texts(y, "y", matrix ? 2 : 1, ext);
     }
     if (mxIsComplex(y) || mxIsSparse(y) || (!mxIsNumeric(y) && !mxIsLogical(y))) {
         ml_fail("y is a numeric or logical vector or matrix, or a cell array of text labels");
@@ -4648,11 +4647,10 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
             ml_fail("%s: a text array is one list of texts (one axis of values); a %d x %d cell of texts is not taken: "
                     "give its values as a(:)' or one cell per column", key, (int)mxGetM(a), (int)mxGetN(a));
         }
-        int64_t count = 0;
-        f->data = ml_pack_texts(a, key, &count, NULL, 1);
         f->rank = 1;
-        f->shape[0] = count;
-        f->dtype = MOJOLEARN_DTYPE_TEXT;
+        f->shape[0] = (int64_t)numel;
+        f->data = ml_pack_texts(a, key, 1, f->shape);
+        f->dtype = MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT;
         return;
     }
     if (mxIsSparse(a) || (!mxIsNumeric(a) && !mxIsLogical(a))) ml_fail("%s: an array is numeric, logical or a cell of texts",
