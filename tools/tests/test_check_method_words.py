@@ -192,6 +192,17 @@ def test_a_function_rows_own_verify_case_executes_its_words(tmp_path):
     assert problems[0].startswith("WORD_UNTESTED optimize.linprog method='highs-ipm'")
 
 
+def test_a_row_of_a_conformance_files_calls_executes_its_words(tmp_path):
+    """Lane w777: "calls": [[function, why, arrays, values, answers, tolerance], ..] are cases; a refused row (a text in
+    place of the answers) executes nothing, and the file's own cases are read beside them."""
+    rows = [["optimize.linprog", "by hand", {"c": [1, 2]}, {"method": "highs-ds", "k": 2}, {"fun": 1.0}, 1e-9],
+            ["optimize.linprog", "refused", {"c": [1, 2]}, {"method": "highs-ipm"}, "ValueError: no"]]
+    path = _write(tmp_path, "function_conformance_x.json", {"source": "s", "calls": rows, "cases": [_case("simplex")]})
+    owners, words = c.test_rows(path)
+    assert owners == {"optimize.linprog"}
+    assert words == {("optimize.linprog", "method", "highs-ds"), ("optimize.linprog", "method", "simplex")}
+
+
 def test_a_function_called_inside_an_estimator_case_executes_its_words(tmp_path):
     """Lane w768: the Session verify tests hand a captured program to a public function; its words ran."""
     call = {"function": "optimize.linprog", "values": [{"key": "fun", "ref": "$uo"},

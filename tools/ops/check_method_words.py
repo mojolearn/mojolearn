@@ -63,6 +63,8 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import function_schema_file
+
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "src" / "core" / "schema"
 TESTS = [ROOT / "src" / "core" / "schema" / "verify_lanes.d", ROOT / "src" / "capi" / "tests"]
@@ -330,9 +332,14 @@ def test_rows(path):
     """What one test file EXECUTES: (owners called, {(owner, key, word)}). An estimator's case or verify test is
     read by `_estimator_case` (in order, a refused call executes nothing). A function's case or test (a dict with
     "function") gives the texts of its "values" / "params" / "construct" unless it expects a refusal. Anything else
-    is walked for those two shapes."""
+    is walked for those two shapes.
+
+    Lane w777: a conformance file's "calls" and "distributions" rows are written out into cases first
+    (function_schema_file.expand_cases, as gen_function_schema.py reads them). Before, the ten stats files of rows ran
+    every word they name and passed none here: the rows are lists, and the file's own "calls" key read as one
+    estimator case of nothing. A malformed row is gen_function_schema.py's finding, not this check's."""
     try:
-        doc = json.loads(Path(path).read_text())
+        doc = function_schema_file.expand_cases(json.loads(Path(path).read_text()), [])
     except (OSError, ValueError):
         return set(), set()
     owners, words = set(), set()
