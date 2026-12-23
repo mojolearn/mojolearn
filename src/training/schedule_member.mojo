@@ -1042,7 +1042,7 @@ def _put_f64s(call: _CallPtr, name: String, values: List[Float64]):
 
 def _setting_names(kind: Int) -> List[String]:
     """The numeric settings torch's state_dict holds for the kind (its attribute names), the order of
-    `_setting_values`: written by state_dict, compared by load_state_dict."""
+    `_setting_values`: written by state_dict, taken by load_state_dict (`_take_settings`)."""
     var n = List[String]()
     if kind == SCHED_KIND_STEP:
         n.append("step_size")
@@ -1161,18 +1161,74 @@ def _load_state_dict(slot: _SlotPtr, v: _Vals, name: String) raises:
             _state_in(_held(slot[].children[i], name), v, "_schedulers." + String(i) + ".", name)
 
 
+def _take_settings(slot: _SlotPtr, v: List[Float64], name: String) raises:
+    """A loaded state's settings (`_setting_values`' order) become the schedule's, as torch's load_state_dict takes
+    them (`self.__dict__.update(state_dict)`). A setting a step divides by keeps its construction's check and words.
+    Once per load, only when a setting differs (lane w720: a differing setting was refused)."""
+    var kind = slot[].kind
+    if kind == SCHED_KIND_STEP:
+        if not (v[0] >= 1.0):
+            raise Error("ValueError: StepLR: step_size must be >= 1")
+        slot[].step_size = Int(v[0])
+        slot[].gamma = v[1]
+    elif kind == SCHED_KIND_EXPONENTIAL or kind == SCHED_KIND_MULTI_STEP:
+        slot[].gamma = v[0]
+    elif kind == SCHED_KIND_ONECYCLE:
+        if not (v[0] >= 1.0):
+            raise Error("ValueError: Expected positive integer total_steps, but got " + String(v[0]))
+        slot[].total = Int(v[0])
+        slot[].args[0] = Float64(slot[].total)
+        _specs(slot, name)  # (max_lr's cycle over the loaded total_steps; the loaded base_lrs are taken after this)
+    elif kind == SCHED_KIND_COSINE:
+        if not (v[0] >= 1.0):
+            raise Error("ValueError: CosineAnnealingLR: T_max must be a whole number of epochs >= 1")
+        slot[].args[0] = v[0]
+        slot[].args[1] = v[1]
+    elif kind == SCHED_KIND_WARM_RESTARTS:
+        if not (v[0] >= 1.0):
+            raise Error("ValueError: Expected positive integer T_0, but got " + String(v[0]))
+        if not (v[1] >= 1.0):
+            raise Error("ValueError: Expected integer T_mult >= 1, but got " + String(v[1]))
+        slot[].args[0] = v[0]
+        slot[].args[2] = v[1]
+        slot[].args[1] = v[2]
+    elif kind == SCHED_KIND_PLATEAU:
+        slot[].args[0] = v[0]
+        slot[].args[1] = v[1]
+        slot[].args[2] = v[2]
+        slot[].args[3] = v[3]
+        slot[].args[5] = v[4]
+    elif kind == SCHED_KIND_LINEAR:
+        slot[].args[0] = v[0]
+        slot[].args[1] = v[1]
+        slot[].args[2] = v[2]
+    elif kind == SCHED_KIND_POLYNOMIAL or kind == SCHED_KIND_CONSTANT_FACTOR:
+        slot[].args[0] = v[0]
+        slot[].args[1] = v[1]
+    elif kind == SCHED_KIND_CYCLIC:
+        if not (v[0] > 0.0):
+            raise Error("ValueError: CyclicLR: step_size_up + step_size_down must be > 0")
+        # the state holds the cycle's length; the rising share of it (torch's step_ratio) stays this schedule's
+        var up = identical_mul64(v[0], slot[].args[2] / (slot[].args[2] + slot[].args[3]))
+        slot[].args[2] = up
+        slot[].args[3] = v[0] - up
+        slot[].args[5] = v[1]
+        slot[].margs = slot[].args.copy()  # the momentum words, as `_settings` makes them
+        slot[].margs[1] = slot[].base_m
+
+
 def _state_in(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
-    """load_state_dict of one schedule under prefix `p`: its settings must be this schedule's (refused in words
-    naming the key: a state of a schedule made with other settings), its counters and rates taken."""
+    """load_state_dict of one schedule under prefix `p`: its settings (`_take_settings`), counters and rates taken, as
+    torch's; the key a schedule cannot resume without and the groups' count are checked before anything is written."""
     var found = False
     var names = _setting_names(slot[].kind)
     var values = _setting_values(slot)
+    var differs = False
     for k in range(len(names)):  # small-loop(the kind's settings)
         var x = v.dict_number(0, p + names[k], found)
         if found and x != values[k]:
-            raise Error("ValueError: " + name + ".load_state_dict: '" + p + names[k] + "' is " + String(x)
-                + " in the state and " + String(values[k]) + " here: load a state of a schedule made with the same "
-                + "settings")
+            values[k] = x
+            differs = True
     var epoch = v.dict_number(0, p + "last_epoch", found)
     if not found:
         raise Error("KeyError: '" + p + "last_epoch'")
@@ -1181,6 +1237,8 @@ def _state_in(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
     if found:
         raise Error("ValueError: " + name + ".load_state_dict: the state has more parameter groups than the "
             + "optimizer's " + String(groups))
+    if differs:
+        _take_settings(slot, values, name)
     slot[].last_epoch = Int(epoch)
     var count = v.dict_number(0, p + "_step_count", found)
     if found:

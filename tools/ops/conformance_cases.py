@@ -5503,6 +5503,15 @@ def _method_candidates(world, e, m, found):
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, True, r, m.get("name")),
                 "verify form"),
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, False, r), "verify form"))
+    own_form = (world.e_records.get(e["name"]) or {}).get("verify")
+    if m.get("op") == "FIT" and isinstance(own_form, dict) and own_form.get("fit_method") == m.get("name") \
+            and not own_form.get("calls_first"):
+        # (lane w720: a class whose own verify form fits it on the conformance fixture states its default fit; a
+        # lane's own fit, on data sized for the settings the default call drops, comes after it. r18: the lane of
+        # RandomizedSearchCV(cv=2) on four rows was refused at the default cv=5, "Cannot have number of splits
+        # n_splits=5 greater than the number of samples", and the Pipeline over MissingIndicator(features="all") at
+        # its default "missing-only", "Found array with 0 feature(s)")
+        sources = (sources[0], sources[3], sources[2], sources[1])
     # (2026-12-15, the first generation: a verify lane whose calls record requires_grad tensors is never taken at the
     # defaults (`_verify_state`), and it does not by itself move a method to the recipe's model: relu or mul read from
     # a gradient lane run on Session() as made by default all the same (the first generation had moved ~50 Session

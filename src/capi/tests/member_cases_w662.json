@@ -166,6 +166,15 @@
     {"method": "step", "on": "$t"},
     {"method": "get_last_lr", "on": "$t", "expect": [{"of": "lrs", "values": [0.5], "tolerance": 0}]},
     {"attribute": "lr", "on": "$o2", "expect": [{"values": [0.5], "tolerance": 0}]}
+   ]},
+  {"name": "w720_load_state_dict_takes_the_state_s_settings",
+   "fixture": "torch's LRScheduler.load_state_dict is self.__dict__.update(state_dict), so a loaded state's settings replace the schedule's: StepLR(SGD(lr=1), step_size=2), gamma at its default 0.1, loads the state of a StepLR(step_size=1, gamma=0.5) at epoch 2; the next step is epoch 3, 3 % 1 == 0, so the rate is 1 x 0.5 = 0.5 (with the old settings 3 % 2 != 0 and the rate stayed 1; with the new step_size and the old gamma, 0.1)",
+   "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o"},
+    {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 2}]}, "as": "$t"},
+    {"method": "load_state_dict", "on": "$t", "values": [{"key": "state_dict", "kind": "dict", "dict": {"step_size": 1, "gamma": 0.5, "last_epoch": 2, "_last_lr.0": 0.25, "base_lrs.0": 1.0}}]},
+    {"method": "step", "on": "$t"},
+    {"method": "get_last_lr", "on": "$t", "expect": [{"of": "lrs", "values": [0.5], "tolerance": 0}]}
    ]}
  ]
 }
