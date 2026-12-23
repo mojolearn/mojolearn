@@ -27,6 +27,7 @@ from optimize.words import (
 )
 from optimize.words import (  # lane w747: the solver an LP's info row names
     LI_SOLVER, LP_SOLVER_PRIMAL_SIMPLEX, LP_SOLVER_DUAL_SIMPLEX, LP_SOLVER_IPM, LP_SOLVER_PDLP,
+    LP_SOLVER_MILP, LI_RESTARTS, LI_DUA, LI_GAP,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -111,6 +112,8 @@ def opt_lp_solver_name(solver: Int) -> String:
         return "interior point"
     if solver == LP_SOLVER_PDLP:
         return "PDLP"
+    if solver == LP_SOLVER_MILP:
+        return "branch and bound over the dual simplex"
     return "unknown solver"
 
 
@@ -128,6 +131,22 @@ def opt_lp_message(code: Int, solver: Int) -> String:
     elif code == LP_UNBOUNDED:
         text = String("The algorithm terminated successfully and determined that the problem is unbounded.")
     return text + " (" + opt_lp_solver_name(solver) + ")"
+
+
+@always_inline
+def opt_lp_mip_row(info: Int, t: Int, ran: Bool, counts: Int, bounds: Int, gaps: Int):
+    """Row `t`'s scipy mip_node_count, mip_dual_bound and mip_gap into the typed columns (int32, float64, float64):
+    the integer programs' info words (LI_RESTARTS, LI_DUA, LI_GAP of a binary64 row) when the search `ran`, else
+    scipy's values for an integrality that names no integer variable: 0, 0.0 and 0.0."""
+    var row = t * LI_LEN
+    if ran:
+        _I32P(unsafe_from_address=counts)[t] = Int32(Int(_f64_at(info, row + LI_RESTARTS)))
+        _F64P(unsafe_from_address=bounds)[t] = _f64_at(info, row + LI_DUA)
+        _F64P(unsafe_from_address=gaps)[t] = _f64_at(info, row + LI_GAP)
+    else:
+        _I32P(unsafe_from_address=counts)[t] = Int32(0)
+        _F64P(unsafe_from_address=bounds)[t] = Float64(0)
+        _F64P(unsafe_from_address=gaps)[t] = Float64(0)
 
 
 @always_inline

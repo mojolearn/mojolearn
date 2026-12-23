@@ -95,8 +95,8 @@ from optimize.opt_run import (
     opt_qp_info_row, opt_qp_status_text, opt_lp_info_row, opt_lp_success, opt_lp_message, opt_min_info_row,
     opt_min_message,
 )
-from optimize.opt_run import opt_lp_solver_row  # lane w747: the solver the info row names
-from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM
+from optimize.opt_run import opt_lp_solver_row, opt_lp_mip_row  # lane w747: the solver the info row names
+from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP
 from usermodel.lower import um_lower_record
 from optimize.minimize_methods_entry import (
     OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
@@ -143,6 +143,10 @@ comptime _I_VERBOSE = 78
 comptime _I_METHOD = 79
 comptime _I_INTEGRALITY = 80
 comptime _I_INTEGRALITY_GIVEN = 81
+#: lane w747: linprog's integrality as an array (minimize's seventh array slot, which linprog does not read) and its
+#: count of numbers (minimize's UserObjective word, the same)
+comptime _A_INTEGRALITY = 6
+comptime _I_INTEGRALITY_COUNT = 84
 comptime _I_ALPHA_GIVEN = 85
 comptime _F_TOL = 0
 comptime _F_TOL_GIVEN = 1
@@ -379,6 +383,9 @@ struct _LpOptions(Movable):
     var tol: Float64
     var primal: Float64  # phase 1's tolerance (lane w741: HiGHS's two names; `tol` sets both)
     var gap: Float64     # the interior-point method's ipm_optimality_tolerance (lane w747)
+    var mip_gap: Float64  # the integer programs' mip_rel_gap (HiGHS's default 1e-4) and node limit (lane w747)
+    var nodes: Int
+    var mip_key: String   # the integer programs' option that was given ("" none): refused without an integer variable
     var eps_abs: Float64
     var eps_rel: Float64
     var scaling: Int
@@ -396,6 +403,9 @@ struct _LpOptions(Movable):
         self.tol = Float64(1e-9)
         self.primal = Float64(1e-9)
         self.gap = Float64(1e-8)
+        self.mip_gap = Float64(1e-4)
+        self.nodes = 1000000
+        self.mip_key = String("")
         self.eps_abs = Float64(1e-4)
         self.eps_rel = Float64(1e-4)
         self.scaling = 10
@@ -455,14 +465,16 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
                             + "interior-point method only: use method='highs-ipm' (method '"
                             + _lp_method_name(method) + "' runs a simplex method)")
             o.gap = v.values[k]
+        # lane w747: the integer programs' options (the caller refuses them when integrality names no integer
+        # variable: `_linprog`)
         k = v.find("mip_rel_gap", seen)
         if k >= 0:
-            raise Error("NotImplementedError: " + where + ": options['mip_rel_gap'] is not available: integer "
-                        + "programming is not available")
+            o.mip_gap = v.values[k]
+            o.mip_key = String("mip_rel_gap")
         k = v.find("mip_max_nodes", seen)
         if k >= 0:
-            raise Error("NotImplementedError: " + where + ": options['mip_max_nodes'] is not available: integer "
-                        + "programming is not available")
+            o.nodes = _opt_int(v.values[k], "options['mip_max_nodes']", where)
+            o.mip_key = String("mip_max_nodes")
         k = v.find("simplex_dual_edge_weight_strategy", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
@@ -517,6 +529,10 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
     opt_positive(o.tol, dual_name, where)
     opt_positive(o.primal, "options['primal_feasibility_tolerance']", where)
     opt_positive(o.gap, "options['ipm_optimality_tolerance']", where)
+    opt_nonneg(o.mip_gap, "options['mip_rel_gap']", where)
+    if o.nodes < 1 or o.nodes > 16777216:
+        raise Error("ValueError: " + where + ": options['mip_max_nodes'] must be in [1, 16777216], got "
+                    + String(o.nodes))
     opt_nonneg(o.eps_abs, "options['eps_optimal_absolute']", where)
     opt_nonneg(o.eps_rel, "options['eps_optimal_relative']", where)
     if o.scaling < 0 or o.scaling > 100:
@@ -588,6 +604,18 @@ def _lp_finite(a: F5IntPtr, slot: Int, count: Int, name: String) raises:
         raise Error("ValueError: Invalid input for linprog: " + name + " must not contain values inf, nan, or None")
 
 
+def _lp_integrality_value(v: Float64, where: String) raises:
+    """One value of integrality: scipy's 0 (continuous) and 1 (integer) are served; its 2 and 3 (semi-continuous,
+    semi-integer) are refused by name; anything else in scipy's words."""
+    if v == 0.0 or v == 1.0:
+        return
+    if v == 2.0 or v == 3.0:
+        raise Error("NotImplementedError: " + where + ": integrality 2 and 3 (semi-continuous and semi-integer "
+                    + "variables) are not available: use 0 (continuous) or 1 (integer)")
+    # scipy/optimize/_milp.py:91-92, its words
+    raise Error("ValueError: `integrality` must contain integers 0-3 and be broadcastable to `c.shape`.")
+
+
 def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """The door's `_opt_linprog` (:650-834), in its order (method, callback / x0 / integrality, options, then the
     arrays)."""
@@ -595,9 +623,12 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var method = q[_I_METHOD]
     # lane w747: a float64 method (was: "the simplex method" for every word but 'pdlp')
     var simplex = method != _LP_PDLP
-    if q[_I_INTEGRALITY_GIVEN] != 0 and q[_I_INTEGRALITY] != 0:
-        raise Error("NotImplementedError: " + where + ": integrality must be None or 0: integer programming"
-                    + " is not available")
+    # lane w747: integrality (scipy's: 0 a continuous variable, 1 an integer one), as the schema's forms write it:
+    # 0 None, 1 one int for every variable (q[_I_INTEGRALITY]), 2 an array (address _A_INTEGRALITY, its count in
+    # q[_I_INTEGRALITY_COUNT]). Was refused unless None or 0
+    var ig_form = q[_I_INTEGRALITY_GIVEN]
+    if ig_form == 1:
+        _lp_integrality_value(Float64(q[_I_INTEGRALITY]), where)
     var opts = _lp_options(_options(a, q), method, where)
     # lane w747: every method word runs the algorithm it names. 'highs' is HiGHS's own choice between its solvers:
     # for a linear program HiGHS's solver='choose' takes its dual simplex method, so 'highs' runs the dual simplex
@@ -655,6 +686,32 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var lo = List[Float64]()
     var hi = List[Float64]()
     _lp_bounds(a, q, n, lo, hi, where)
+    # lane w747: every variable's integrality (scipy broadcasts an int, or an array of one value, to c's shape)
+    var integer = List[Float64](length=n, fill=Float64(0))
+    var any_int = False
+    if ig_form == 1:
+        any_int = q[_I_INTEGRALITY] == 1
+        if any_int:
+            for j in range(n):  # small-loop(the variables: the one value for each)
+                integer[j] = Float64(1)
+    elif ig_form == 2:
+        var count = q[_I_INTEGRALITY_COUNT]
+        if count != n and count != 1:
+            raise Error("ValueError: `integrality` must contain integers 0-3 and be broadcastable to `c.shape`.")
+        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_INTEGRALITY])
+        for j in range(n):  # small-loop(the variables' integrality, admitted once per call)
+            var v = given[j if count == n else 0]
+            _lp_integrality_value(v, where)
+            integer[j] = v
+            if v == 1.0:
+                any_int = True
+    if any_int and method != _LP_HIGHS:
+        raise Error("NotImplementedError: " + where + ": integer variables (integrality) are solved with "
+                    + "method='highs' (branch and bound over the dual simplex method), got method '"
+                    + _lp_method_name(method) + "'")
+    if not any_int and opts.mip_key.byte_length() > 0:
+        raise Error("NotImplementedError: " + where + ": options['" + opts.mip_key + "'] is read by integer "
+                    + "programs only: integrality names no integer variable")
     var is_batch = batch.size >= 0
     var B = batch.size if is_batch else 1
     if B < 1:
@@ -681,8 +738,19 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     ints.append(meq if b_beq else 0)
     ints.append(0)
     ints.append(0)
+    if any_int:
+        # optimize/words.mojo WW_NODES, WW_DEPTH: the node limit, and the longest branching path a problem's
+        # workspace holds (64 branchings a variable: a deeper path stops the search with status 1)
+        ints.append(opts.nodes)
+        ints.append(min(opts.nodes, 64 * (n + 1)))
     var floats = List[Float64]()
-    if solver == _LP_IPM:
+    if any_int:
+        # SF_TOL, SF_PRIMAL, GF_REL_GAP, GF_INT_TOL (HiGHS's mip_feasibility_tolerance, 1e-6)
+        floats.append(opts.tol)
+        floats.append(opts.primal)
+        floats.append(opts.mip_gap)
+        floats.append(Float64(1e-6))
+    elif solver == _LP_IPM:
         # optimize/words.mojo IF_PRIMAL, IF_DUAL, IF_GAP
         floats.append(opts.primal)
         floats.append(opts.tol)
@@ -718,10 +786,16 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
             operation = OPT_OP_DUAL_SIMPLEX
         elif solver == _LP_IPM:
             operation = OPT_OP_IPM
-        _ = native_descriptor_call(table, operation,
-            [a[0], a[1] if a[1] != 0 else stub_at, a[2] if a[2] != 0 else stub_at, a[3] if a[3] != 0 else stub_at,
-             a[4] if a[4] != 0 else stub_at, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), f5_addr(x),
-             f5_addr(dual), f5_addr(info)], ints, floats)
+        var addresses: List[Int] = [
+            a[0], a[1] if a[1] != 0 else stub_at, a[2] if a[2] != 0 else stub_at, a[3] if a[3] != 0 else stub_at,
+            a[4] if a[4] != 0 else stub_at, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), f5_addr(x),
+            f5_addr(dual), f5_addr(info)]
+        if any_int:
+            # an integer program: branch and bound over the dual simplex body (optimize/milp_body.mojo), its
+            # eleventh address the variables' integrality
+            operation = OPT_OP_MILP
+            addresses.append(Int(integer.unsafe_ptr()))
+        _ = native_descriptor_call(table, operation, addresses, ints, floats)
     else:
         # PDLP reads float32 words: the float64 C arrays narrowed once (the door casts its input to float32)
         var c32 = _narrow(a[0], (B if bc else 1) * n)
@@ -748,13 +822,20 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     _ = len(lo)
     _ = len(hi)
     _ = len(stub)
-    _lp_pack(x^, dual, info, simplex, is_batch, B, m, mub, meq, n, result)
+    _ = len(integer)  # read through its address by the integer programs' operation: named past the call
+    # scipy's mip_* fields are in the result whenever integrality is not None: 1 given with no integer variable (the
+    # linear program's method ran), 2 the branch and bound ran
+    var mip = 0
+    if ig_form != 0:
+        mip = 2 if any_int else 1
+    _lp_pack(x^, dual, info, simplex, is_batch, B, m, mub, meq, n, result, mip)
 
 
 def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: Bool, is_batch: Bool, B: Int,
-             m: Int, mub: Int, meq: Int, n: Int, result: Int) raises:
+             m: Int, mub: Int, meq: Int, n: Int, result: Int, mip: Int) raises:
     """The door's PACK of OptimizeResult (:760-821): the dual rows into slack, con and the two marginals (the method's
-    dtype), across the host's workers over the problems; then fun, status, success, message, nit per problem."""
+    dtype), across the host's workers over the problems; then fun, status, success, message, nit per problem; with
+    integrality given (`mip` not 0; lane w747) scipy's mip_node_count, mip_dual_bound and mip_gap."""
     var dt = x.dtype
     var slack = f5_field("slack", dt, opt_out_shape(is_batch, B, mub), False)
     var con = f5_field("con", dt, opt_out_shape(is_batch, B, meq), False)
@@ -836,6 +917,17 @@ def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: 
         fields.append(lo_m^)
         fields.append(up_r^)
         fields.append(up_m^)
+    if mip != 0:
+        # lane w747: scipy's fields of an integer program (allocated only when integrality was given)
+        var counts = f5_field("mip_node_count", MEMBER_I32, one, False)
+        var bounds = f5_field("mip_dual_bound", MEMBER_F64, one, False)
+        var gaps = f5_field("mip_gap", MEMBER_F64, one, False)
+        for t in range(B):  # driver-loop: over the problems of the batch (PACK of the search's figures)
+            opt_lp_mip_row(f5_addr(info), t, mip == 2, f5_addr(counts), f5_addr(bounds), f5_addr(gaps))
+        _ = len(info.data)
+        fields.append(counts^)
+        fields.append(bounds^)
+        fields.append(gaps^)
     f5_mint(fields^, result)
 
 
