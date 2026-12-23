@@ -6,9 +6,9 @@ NeighborhoodComponentsAnalysis (kind 0), KDTree (1), BallTree (2), SpectralCoclu
 (4), on the column the route names.
 
 One entry, `clext_member_v1[DEVICE]`, routed by the C library (cluster/member_route_rows_clext.mojo): DEVICE False the
-host column, True the device column. The trees are host structures by nature and run on the host's cores in both
-(cluster/clext_trees.mojo); the others run every numerical step on the column (cluster/nca_run.mojo,
-cluster/clext_biclusters.mojo). No Python.
+host column, True the device column. Every kind runs its numerical steps on the column: the trees' build and queries
+(cluster/clext_trees.mojo; lane w748: a GPU library builds and searches the tree on the device, and a tree's
+execution_ words say so), NCA (cluster/nca_run.mojo), the biclusterings (cluster/clext_biclusters.mojo). No Python.
 
 MEMBER_OP_NEW parameters, the blocks and the queries: cluster/clext_words.mojo.
 
@@ -44,12 +44,12 @@ from cluster.clext_biclusters import (
     bicluster_submatrix, bicluster_take,
 )
 from cluster.clext_trees import (
-    TreeState, tree_build, tree_kernel_density, tree_metric_names, tree_query, tree_query_radius, tree_rows_of,
-    tree_take, tree_two_point,
+    TREE_EXEC_WORDS, TreeState, tree_build, tree_kernel_density, tree_metric_names, tree_query, tree_query_radius,
+    tree_rows_of, tree_take, tree_two_point,
 )
 from cluster.clext_words import (
     CX_BLOCK_COLUMN_COUNT, CX_BLOCK_COLUMN_INDICES, CX_BLOCK_COLUMNS, CX_BLOCK_COUNTS, CX_BLOCK_DENSITY,
-    CX_BLOCK_DISTANCES, CX_BLOCK_FIRST, CX_BLOCK_INDICES, CX_BLOCK_ORDER, CX_BLOCK_ROW_COUNT,
+    CX_BLOCK_DISTANCES, CX_BLOCK_EXECUTION, CX_BLOCK_FIRST, CX_BLOCK_INDICES, CX_BLOCK_ORDER, CX_BLOCK_ROW_COUNT,
     CX_BLOCK_ROW_INDICES, CX_BLOCK_ROWS, CX_BLOCK_SECOND, CX_BLOCK_STARTS, CX_BLOCK_SUBMATRIX, CX_BLOCK_VALID_METRICS,
     CX_KIND_NCA, CX_KINDS, CX_NCA_WORDS, CX_QUERY_DENSITY, CX_QUERY_INDICES, CX_QUERY_KNN, CX_QUERY_RADIUS, CX_QUERY_SHAPE,
     CX_QUERY_SUBMATRIX, CX_QUERY_TWO_POINT, CX_SCALARS, cx_estimator_name, cx_is_tree, cx_param_words,
@@ -232,7 +232,7 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     if cx_is_tree(kind):
         var x = call[].x
         _dense(x, "X", estimator)
-        tree_build(slot[].tree, kind, tree_rows_of(x.data, x.rows * x.cols), x.rows, x.cols)
+        tree_build[DEVICE](slot[].tree, kind, tree_rows_of(x.data, x.rows * x.cols), x.rows, x.cols)
         _tree_scalars(slot)
     else:
         bicluster_state_fit[DEVICE](slot[].biclusters, kind, call)
@@ -266,7 +266,7 @@ def _transform[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     nca_transform[DEVICE](x.data, slot[].components, x.rows, d, nc, dst.data)
 
 
-def _query(slot: _Slot, call: _Call) raises:
+def _query[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     var kind = slot[].kind()
     var estimator = cx_estimator_name(kind)
     var asked = call[].block
@@ -276,16 +276,16 @@ def _query(slot: _Slot, call: _Call) raises:
         _not_fitted(estimator)
     if cx_is_tree(kind):
         if asked == CX_QUERY_KNN:
-            tree_query(slot[].tree, kind, call)
+            tree_query[DEVICE](slot[].tree, kind, call)
             return
         if asked == CX_QUERY_RADIUS:
-            tree_query_radius(slot[].tree, kind, call)
+            tree_query_radius[DEVICE](slot[].tree, kind, call)
             return
         if asked == CX_QUERY_TWO_POINT:
-            tree_two_point(slot[].tree, kind, call)
+            tree_two_point[DEVICE](slot[].tree, kind, call)
             return
         if asked == CX_QUERY_DENSITY:
-            tree_kernel_density(slot[].tree, kind, call)
+            tree_kernel_density[DEVICE](slot[].tree, kind, call)
             return
     elif asked == CX_QUERY_INDICES or asked == CX_QUERY_SHAPE:
         bicluster_positions(slot[].biclusters, kind, call)
@@ -321,7 +321,10 @@ def _tree_block(slot: _Slot, call: _Call, block: Int) -> Bool:
     elif block == CX_BLOCK_STARTS:
         call[].dst = MemberMatrix(Int(t.starts.unsafe_ptr()), 1, len(t.starts), MEMBER_I32)
     elif block == CX_BLOCK_ORDER:
-        call[].dst = MemberMatrix(Int(t.tree.order.unsafe_ptr()), 1, t.tree.n, MEMBER_I32)
+        # the first n words of the tree's int32 words (cluster/space_tree_cells.mojo THE TREE'S WORDS)
+        call[].dst = MemberMatrix(Int(t.tree.ints.unsafe_ptr()), 1, t.tree.n, MEMBER_I32)
+    elif block == CX_BLOCK_EXECUTION:
+        call[].dst = MemberMatrix(Int(t.execution.unsafe_ptr()), 1, TREE_EXEC_WORDS, MEMBER_I32)
     elif block == CX_BLOCK_COUNTS:
         call[].dst = _i64_view(t.counts, t.queries)
     elif block == CX_BLOCK_DENSITY:
@@ -392,9 +395,9 @@ def _export(slot: _Slot, call: _Call) raises:
     call[].out_cols = blocks
 
 
-def _import(slot: _Slot, call: _Call) raises:
+def _import[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     """The fitted state from its saved blocks; the last (MEMBER_IMPORT_DONE) checks them against each other, and
-    builds a tree over its rows."""
+    builds a tree over its rows (on the column, as a fit does)."""
     var kind = slot[].kind()
     var estimator = cx_estimator_name(kind)
     var block = call[].block
@@ -437,7 +440,7 @@ def _import(slot: _Slot, call: _Call) raises:
         if whole:
             var rows = List[Float32]()
             swap(rows, slot[].tree.data)
-            tree_build(slot[].tree, kind, rows^, a, b)
+            tree_build[DEVICE](slot[].tree, kind, rows^, a, b)
             _tree_scalars(slot)
     elif whole:
         whole = (len(slot[].biclusters.row_labels) == a and len(slot[].biclusters.column_labels) == b
@@ -500,11 +503,11 @@ def _clext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_TRANSFORM:
         _transform[DEVICE](slot, call)
     elif operation == MEMBER_OP_PREDICT:
-        _query(slot, call)
+        _query[DEVICE](slot, call)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
-        _import(slot, call)
+        _import[DEVICE](slot, call)
     else:
         member_unsupported(cx_estimator_name(slot[].kind()), operation)
     return 0
