@@ -63,6 +63,27 @@ struct GbdtStageOptions(Copyable, Movable):
         return losses^
 
 
+def stage_options_admission(
+    options: GbdtStageOptions, symmetric: Bool, multiclass: Bool, class_weights: Int, categorical: Bool,
+    constrained: Bool, other_learner: Bool, best_model: Bool,
+) raises:
+    """What a fit with stage options is refused, in the same words on every column (gbdt/train.mojo,
+    gbdt/mojolearn_gbdt_host_run.mojo), before any row is read: no arm takes the options and drops them.
+    `other_learner`: Ordered boosting, the pointwise searcher or random_strength; `best_model`: use_best_model could cut
+    trees off."""
+    if categorical or other_learner or best_model:
+        raise Error("ccp_alpha, min_impurity_decrease with subsample, one tree per class and warm_start run in Plain "
+            + "boosting over numeric columns, without random_strength and use_best_model")
+    if constrained and options.staged():
+        raise Error("ccp_alpha, min_impurity_decrease and one tree per class run without split constraints")
+    if options.staged() and symmetric:
+        raise Error("ccp_alpha and min_impurity_decrease require grow_policy Depthwise or Lossguide")
+    if options.staged() and options.class_trees != multiclass:
+        raise Error("one tree per class per stage is the MultiClass loss's")
+    if options.class_trees and class_weights != 0:
+        raise Error("class_weights do not apply to one tree per class per stage; pass sample weights")
+
+
 def stage_options_text(options: GbdtStageOptions) -> String:
     """The tenth option string (the module note's eight words)."""
     return (String(Int(bitcast[DType.uint64](options.ccp_alpha))) + " " + String(1 if options.bag_gain else 0) + " "

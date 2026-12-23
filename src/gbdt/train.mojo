@@ -181,7 +181,7 @@ from gbdt.methods.doc_parallel_boosting import (
 from gbdt.methods.stage_boosting import fit_stage_trees
 from gbdt.models.model_text import load_model_text
 from gbdt.fit_request import gbdt_string_at
-from gbdt.options.stage_options import GbdtStageOptions
+from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
@@ -1306,6 +1306,16 @@ def train(
         raise Error(
             "monotone_constraints, interaction_constraints, reg_alpha and"
             " max_delta_step require grow_policy Depthwise or Lossguide"
+        )
+    if len(stage_options) == 1:
+        # lane w707: refused before the Ordered arm, which reads none of them
+        stage_options_admission(
+            stage_options[0], policy == GROW_SYMMETRIC, loss == "MultiClass",
+            len(class_weights), len(cat_features) > 0 or len(one_hot) > 0,
+            len(split_constraints) > 0,
+            boosting_type == "Ordered" or use_pointwise_searcher
+            or random_strength != Float32(0.0),
+            use_best_model != 0 and len(eval_y) > 0,
         )
     if policy == GROW_SYMMETRIC and min_data_in_leaf != 1:
         raise Error(
@@ -3326,12 +3336,6 @@ def train(
     if staged:
         # lane w707: scikit-learn's stage where it is not the learner's
         # (`gbdt/methods/stage_boosting.mojo`), decided once per fit
-        if ordered or len(split_constraints) > 0 or want_best_model == 1:
-            raise Error(
-                "ccp_alpha, min_impurity_decrease and one tree per class run"
-                " in Plain boosting without split constraints or"
-                " use_best_model"
-            )
         fit_result = fit_stage_trees(
             model, ctx, trace, stage_options[0], n_rows, n_estimators,
             fold_counts, column_one_hot, cindex, targets, weights,
