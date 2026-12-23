@@ -694,7 +694,8 @@ def _new(call: _CallPtr) raises:
     """NEW from the schema's words (module note): a RandomStream's seed and stream as given (the schema refused what
     the door refuses, in its words), or for seed None the samplers' fixed seed (core/seed_none.mojo, where
     numpy.random.default_rng(None) takes a new one); a Sobol / Halton table built once (`sobol_table` /
-    `halton_table`: the door's d range refusal, its words) from `_qmc_seed`'s seed, Sobol's of `bits` bits. Once per construction."""
+    `halton_table`: the door's d range refusal, its words) from `_qmc_seed`'s seed, Sobol's of `bits` bits. Once per
+    construction."""
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a RANDSTREAM member takes its NEW words")
     var w = _Options(call[].params, call[].param_count)
