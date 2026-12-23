@@ -78,6 +78,7 @@ from arima.impl.batched_kalman import (
     KALMAN_TPB,
     KalmanWorkspace,
     _read_info,
+    batched_kalman_filter_into,
     batched_kalman_filter_x,
     kalman_raise_info_init,
     kalman_raise_info_loop,
@@ -332,26 +333,34 @@ def loglike_ws_packed(
     order: ARIMAOrder,
     mut d_params: DeviceBuffer[DType.float32],
     mut params: ARIMAParams,
-) raises -> LoglikeResult:
+    mut r: LoglikeResult,
+) raises:
     """`batched_loglike_packed_x` with `trans = True`, `fc_steps = 0` and the
     Kalman refusals DEFERRED, the log-likelihood LEFT ON THE DEVICE: the
     optimizer's evaluation (`batched_fit.mojo::eval_batch_device`) marks an
     infeasible series from `ws.info_init`, `ws.info_loop` and `ws.loglike`
     in a kernel, so nothing here reads back or waits (cpu-gpu-cleanup n-seq,
-    2026-10-02). `loglike` is left empty. `d_fut` is the caller's
-    placeholder, alive until the caller's wait."""
+    2026-10-02). `r.ws` and `r.t_params` are written in place (made by
+    `loglike_work`; one serves every evaluation of a solve); `r.loglike` is
+    left empty. Every buffer is the caller's, alive until its wait."""
     unpack(ctx, params, order, batch_size, d_params)
     validate_order(order)
-    var t_params = ARIMAParams(ctx, order, batch_size)
-    batched_jones_transform(ctx, order, batch_size, False, params, t_params)
+    batched_jones_transform(ctx, order, batch_size, False, params, r.t_params)
     # lane/apple-fast-tsa: `ll_only` (the last argument) selects the loop
     # kernel without the per-step `pred` / `vs` / `Fs` stores under
     # `-D MOJOLEARN_ARIMA_FAST_LLONLY=1` (FAST on Apple); every other build
     # ignores it. This entry is the optimizer's only, no exog, no forecast.
-    var ws = batched_kalman_filter_x(
-        ctx, d_y, d_exog, d_fut, n_obs, t_params, order, batch_size, 0, KALMAN_TPB, True, True
+    batched_kalman_filter_into(
+        ctx, d_y, d_exog, d_fut, n_obs, r.t_params, order, batch_size, 0, r.ws, KALMAN_TPB, True, True
     )
-    return LoglikeResult(ws=ws^, t_params=t_params^, loglike=List[Float32]())
+
+
+def loglike_work(ctx: DeviceContext, order: ARIMAOrder, batch_size: Int, n_obs: Int) raises -> LoglikeResult:
+    """`loglike_ws_packed`'s workspace for `batch_size` members."""
+    return LoglikeResult(
+        ws=KalmanWorkspace(ctx, order, batch_size, n_obs, 0), t_params=ARIMAParams(ctx, order, batch_size),
+        loglike=List[Float32](),
+    )
 
 
 # ---------------------------------------------------------------------------
