@@ -477,6 +477,24 @@ try
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'kernel_pca', part, regexprep(err.message, '\s+', ' '));
     end
+    % nca
+    ran = ran + 1;
+    part = 'state';
+    try
+        X = reshape(single([-0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 -0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0]), 3, 12).';
+        m = mojolearn.NeighborhoodComponentsAnalysis('max_iter', int64(5));
+        m.fit(X, reshape(int32([0 0 0 0 0 0 1 1 1 1 1 1]), [], 1));
+        fprintf('XLANG\t%s\tstate\t%s\n', 'nca', char(m.fitted_digest()));
+        part = 'transform';
+        A = m.transform(X);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'nca', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'nca', part, regexprep(err.message, '\s+', ' '));
+    end
     % umap
     ran = ran + 1;
     part = 'state';

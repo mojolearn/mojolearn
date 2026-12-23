@@ -8,8 +8,8 @@ function varargout = compute_optics_graph(varargin)
 %     metric: The distance (OPTICS' metric); 'minkowski' with p (str, required).
 %     p: The Minkowski power with metric='minkowski' (OPTICS' p) (float, required).
 %     metric_params: None only; the Minkowski power is p (dict|None, default null).
-%     algorithm: How the neighbors are found; every value finds the same exact neighbors (OPTICS' algorithm) (str, required).
-%     leaf_size: OPTICS' leaf_size: it changes no result here (int, required).
+%     algorithm: How the core distances are found (OPTICS' algorithm): 'auto' or 'brute' from the pairwise distances, 'kd_tree' or 'ball_tree' from one k-nearest-neighbors query of that tree, built with `leaf_size` (str, required).
+%     leaf_size: OPTICS' leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result (int, required).
 %     n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU (int|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: ordering_, core_distances_, reachability_, predecessor_

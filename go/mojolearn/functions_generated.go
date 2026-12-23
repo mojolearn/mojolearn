@@ -16,6 +16,18 @@ type Bunch = Outputs
 // OdeResult is Python's OdeResult: the outputs of integrate.solve_ivp by name.
 type OdeResult = Outputs
 
+// CubatureResult is Python's CubatureResult: the outputs of integrate.cubature by name.
+type CubatureResult = Outputs
+
+// TanhSinhResult is Python's TanhSinhResult: the outputs of integrate.tanhsinh by name.
+type TanhSinhResult = Outputs
+
+// NsumResult is Python's NsumResult: the outputs of integrate.nsum by name.
+type NsumResult = Outputs
+
+// BVPResult is Python's BVPResult: the outputs of integrate.solve_bvp by name.
+type BVPResult = Outputs
+
 // MedicalImage is Python's MedicalImage: the outputs of adapters.medimage.read_image by name.
 type MedicalImage = Outputs
 
@@ -99,7 +111,7 @@ func KnnGraph(x Array, opts ...Option) (Outputs, error) {
 // KnnGraphNNeighbors sets n_neighbors: Neighbors per row, in [1, n_samples - 1]. Default: 15.
 func KnnGraphNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
 
-// KnnGraphMethod sets method: 'exact' or 'ivf' (k-means lists, n_probes of them searched per row). One of 'exact', 'ivf'. Default: 'exact'.
+// KnnGraphMethod sets method: 'exact' or 'ivf' (k-means lists, n_probes of them searched per row). With n_lists and n_probes both left at their defaults, 'ivf' on fewer than 12,288 rows (twice the 16 default probes of 384 rows a list) runs the exact search, the answer 'ivf' approximates. One of 'exact', 'ivf'. Default: 'exact'.
 func KnnGraphMethod(v string) Option { return With("method", Str(v)) }
 
 // KnnGraphNLists sets n_lists: k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384]. Default: None.
@@ -145,7 +157,7 @@ func NeighborsGraph(x Array, opts ...Option) (Outputs, error) {
 // NeighborsGraphNNeighbors sets n_neighbors: Neighborhood size counting the row itself, in [2, n_samples]. Default: 15.
 func NeighborsGraphNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
 
-// NeighborsGraphMethod sets method: 'exact' or 'ivf' (the approximate search of knn_graph). One of 'exact', 'ivf'. Default: 'exact'.
+// NeighborsGraphMethod sets method: 'exact' or 'ivf' (the approximate search of knn_graph, which with default n_lists and n_probes runs the exact search on fewer than 12,288 rows). One of 'exact', 'ivf'. Default: 'exact'.
 func NeighborsGraphMethod(v string) Option { return With("method", Str(v)) }
 
 // NeighborsGraphNLists sets n_lists: k-means lists for 'ivf' (None or in [1, n_samples]). Default: None.
@@ -2220,10 +2232,10 @@ func ClusterDbscanMetric(v string) Option { return With("metric", Str(v)) }
 // ClusterDbscanMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only; the Minkowski power is p. Default: None.
 func ClusterDbscanMetricParams(v Value) Option { return With("metric_params", v) }
 
-// ClusterDbscanAlgorithm sets algorithm: How the neighbors are found (DBSCAN's algorithm); every value finds the same exact neighbors. One of 'auto', 'ball_tree', 'kd_tree', 'brute'. Default: 'auto'.
+// ClusterDbscanAlgorithm sets algorithm: How the neighbors are found (DBSCAN's algorithm): 'auto' (the default), 'brute', or 'kd_tree' / 'ball_tree', which build that tree with `leaf_size` and take the neighborhoods from one radius query of it ('euclidean', 'manhattan' and 'minkowski'). One of 'auto', 'ball_tree', 'kd_tree', 'brute'. Default: 'auto'.
 func ClusterDbscanAlgorithm(v string) Option { return With("algorithm", Str(v)) }
 
-// ClusterDbscanLeafSize sets leaf_size: DBSCAN's leaf_size: it changes no result here. Default: 30.
+// ClusterDbscanLeafSize sets leaf_size: DBSCAN's leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result. Default: 30.
 func ClusterDbscanLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
 
 // ClusterDbscanP sets p: The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance, or any other number above 0. Default: 2.
@@ -2397,10 +2409,10 @@ func ClusterComputeOpticsGraphP(v float64) Option { return With("p", Float(v)) }
 // ClusterComputeOpticsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only; the Minkowski power is p. Default: None.
 func ClusterComputeOpticsGraphMetricParams(v Value) Option { return With("metric_params", v) }
 
-// ClusterComputeOpticsGraphAlgorithm sets algorithm: How the neighbors are found; every value finds the same exact neighbors (OPTICS' algorithm). One of 'auto', 'ball_tree', 'kd_tree', 'brute'. Required.
+// ClusterComputeOpticsGraphAlgorithm sets algorithm: How the core distances are found (OPTICS' algorithm): 'auto' or 'brute' from the pairwise distances, 'kd_tree' or 'ball_tree' from one k-nearest-neighbors query of that tree, built with `leaf_size`. One of 'auto', 'ball_tree', 'kd_tree', 'brute'. Required.
 func ClusterComputeOpticsGraphAlgorithm(v string) Option { return With("algorithm", Str(v)) }
 
-// ClusterComputeOpticsGraphLeafSize sets leaf_size: OPTICS' leaf_size: it changes no result here. Required.
+// ClusterComputeOpticsGraphLeafSize sets leaf_size: OPTICS' leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result. Required.
 func ClusterComputeOpticsGraphLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
 
 // ClusterComputeOpticsGraphNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
@@ -3234,7 +3246,7 @@ func SparseCsgraphShortestPath(csgraph Array, opts ...Option) (Outputs, error) {
 	return fnSparseCsgraphShortestPath.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
 }
 
-// SparseCsgraphShortestPathMethod sets method: 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall: the same distances on non-negative weights), 'BF' or 'J' (for negative weights, which are refused). One of 'auto', 'D', 'FW', 'BF', 'J'. Default: 'auto'.
+// SparseCsgraphShortestPathMethod sets method: 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall), 'BF' (Bellman-Ford) or 'J' (Johnson). Every name gives the same distances by the same computation: one Dijkstra search from each source, which is exact on non-negative weights; negative weights, the reason to choose 'BF' or 'J', are refused. Where several shortest paths tie, the predecessor is the one this search's fixed tie rule keeps, whatever the name. One of 'auto', 'D', 'FW', 'BF', 'J'. Default: 'auto'.
 func SparseCsgraphShortestPathMethod(v string) Option { return With("method", Str(v)) }
 
 // SparseCsgraphShortestPathDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions). Default: True.
@@ -5527,6 +5539,695 @@ func FftIfftshiftDevice(v string) Option { return With("device", Str(v)) }
 // FftIfftshiftDeviceNone sets device to None.
 func FftIfftshiftDeviceNone() Option { return With("device", None()) }
 
+var fnFftHfftn = &function{path: "fft.hfftn"}
+
+// FftHfftn is fft.hfftn: Discrete Fourier transform over several axes of a Hermitian array given by its non-negative half along the last transformed axis (scipy.fft.hfftn): a real spectrum. The result is float32, the same bits on every device. Example: hfftn([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].
+// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
+// Its options: FftHfftnS, FftHfftnAxes, FftHfftnNorm, FftHfftnOverwriteX, FftHfftnWorkers, FftHfftnPlan, FftHfftnDevice, FftHfftnPairs.
+// It returns the function's outputs by name: result (data).
+func FftHfftn(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnFftHfftn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// FftHfftnS sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the real array along axes (-1 keeps the input's); None is the input's lengths, 2 (m - 1) along the last axis of a half spectrum of m. Default: None.
+func FftHfftnS(v Value) Option { return With("s", v) }
+
+// FftHfftnAxes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; None is the last len(s) axes, or every axis without s. Default: None.
+func FftHfftnAxes(v Value) Option { return With("axes", v) }
+
+// FftHfftnNorm sets norm: Scaling over the product of the transformed lengths: None and 'backward' leave hfftn unscaled and scale ihfftn, 'forward' the other way round, 'ortho' both by the square root. One of 'backward', 'ortho', 'forward'. Default: None.
+func FftHfftnNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftHfftnNormNone sets norm to None.
+func FftHfftnNormNone() Option { return With("norm", None()) }
+
+// FftHfftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftHfftnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftHfftnWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftHfftnWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftHfftnWorkersNone sets workers to None.
+func FftHfftnWorkersNone() Option { return With("workers", None()) }
+
+// FftHfftnPlan sets plan: Reserved for a precomputed plan, as in SciPy: any value other than None is refused. Default: None.
+func FftHfftnPlan(v string) Option { return With("plan", Str(v)) }
+
+// FftHfftnPlanNone sets plan to None.
+func FftHfftnPlanNone() Option { return With("plan", None()) }
+
+// FftHfftnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftHfftnDevice(v string) Option { return With("device", Str(v)) }
+
+// FftHfftnDeviceNone sets device to None.
+func FftHfftnDeviceNone() Option { return With("device", None()) }
+
+// FftHfftnPairs sets pairs: True: a complex array is a real one whose last axis of 2 holds (re, im). Default: False.
+func FftHfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
+
+var fnFftIhfftn = &function{path: "fft.ihfftn"}
+
+// FftIhfftn is fft.ihfftn: Inverse discrete Fourier transform over several axes of a real spectrum (scipy.fft.ihfftn): the non-negative half, along the last transformed axis, of a Hermitian array; ihfftn(hfftn(x)) is x for an even last length. The result is complex64, the same bits on every device. Example: ihfftn([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].
+// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
+// Its options: FftIhfftnS, FftIhfftnAxes, FftIhfftnNorm, FftIhfftnOverwriteX, FftIhfftnWorkers, FftIhfftnPlan, FftIhfftnDevice, FftIhfftnPairs.
+// It returns the function's outputs by name: result (data).
+func FftIhfftn(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnFftIhfftn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// FftIhfftnS sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the real array along axes (-1 keeps the input's); None is the input's lengths, 2 (m - 1) along the last axis of a half spectrum of m. Default: None.
+func FftIhfftnS(v Value) Option { return With("s", v) }
+
+// FftIhfftnAxes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; None is the last len(s) axes, or every axis without s. Default: None.
+func FftIhfftnAxes(v Value) Option { return With("axes", v) }
+
+// FftIhfftnNorm sets norm: Scaling over the product of the transformed lengths: None and 'backward' leave hfftn unscaled and scale ihfftn, 'forward' the other way round, 'ortho' both by the square root. One of 'backward', 'ortho', 'forward'. Default: None.
+func FftIhfftnNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftIhfftnNormNone sets norm to None.
+func FftIhfftnNormNone() Option { return With("norm", None()) }
+
+// FftIhfftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftIhfftnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftIhfftnWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftIhfftnWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftIhfftnWorkersNone sets workers to None.
+func FftIhfftnWorkersNone() Option { return With("workers", None()) }
+
+// FftIhfftnPlan sets plan: Reserved for a precomputed plan, as in SciPy: any value other than None is refused. Default: None.
+func FftIhfftnPlan(v string) Option { return With("plan", Str(v)) }
+
+// FftIhfftnPlanNone sets plan to None.
+func FftIhfftnPlanNone() Option { return With("plan", None()) }
+
+// FftIhfftnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftIhfftnDevice(v string) Option { return With("device", Str(v)) }
+
+// FftIhfftnDeviceNone sets device to None.
+func FftIhfftnDeviceNone() Option { return With("device", None()) }
+
+// FftIhfftnPairs sets pairs: True: a complex array is a real one whose last axis of 2 holds (re, im). Default: False.
+func FftIhfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
+
+var fnFftHfft2 = &function{path: "fft.hfft2"}
+
+// FftHfft2 is fft.hfft2: Two-dimensional discrete Fourier transform of a Hermitian array given by its non-negative half (scipy.fft.hfft2): hfftn over the last two axes by default. The result is float32, the same bits on every device. Example: hfft2([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].
+// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
+// Its options: FftHfft2S, FftHfft2Axes, FftHfft2Norm, FftHfft2OverwriteX, FftHfft2Workers, FftHfft2Plan, FftHfft2Device, FftHfft2Pairs.
+// It returns the function's outputs by name: result (data).
+func FftHfft2(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnFftHfft2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// FftHfft2S sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the real array along axes (-1 keeps the input's); None is the input's lengths, 2 (m - 1) along the last axis of a half spectrum of m. Default: None.
+func FftHfft2S(v Value) Option { return With("s", v) }
+
+// FftHfft2Axes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; (-2, -1) by default, None every axis. Default: (-2, -1).
+func FftHfft2Axes(v Value) Option { return With("axes", v) }
+
+// FftHfft2Norm sets norm: Scaling over the product of the transformed lengths: None and 'backward' leave hfftn unscaled and scale ihfftn, 'forward' the other way round, 'ortho' both by the square root. One of 'backward', 'ortho', 'forward'. Default: None.
+func FftHfft2Norm(v string) Option { return With("norm", Str(v)) }
+
+// FftHfft2NormNone sets norm to None.
+func FftHfft2NormNone() Option { return With("norm", None()) }
+
+// FftHfft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftHfft2OverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftHfft2Workers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftHfft2Workers(v int64) Option { return With("workers", Int(v)) }
+
+// FftHfft2WorkersNone sets workers to None.
+func FftHfft2WorkersNone() Option { return With("workers", None()) }
+
+// FftHfft2Plan sets plan: Reserved for a precomputed plan, as in SciPy: any value other than None is refused. Default: None.
+func FftHfft2Plan(v string) Option { return With("plan", Str(v)) }
+
+// FftHfft2PlanNone sets plan to None.
+func FftHfft2PlanNone() Option { return With("plan", None()) }
+
+// FftHfft2Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftHfft2Device(v string) Option { return With("device", Str(v)) }
+
+// FftHfft2DeviceNone sets device to None.
+func FftHfft2DeviceNone() Option { return With("device", None()) }
+
+// FftHfft2Pairs sets pairs: True: a complex array is a real one whose last axis of 2 holds (re, im). Default: False.
+func FftHfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
+
+var fnFftIhfft2 = &function{path: "fft.ihfft2"}
+
+// FftIhfft2 is fft.ihfft2: Two-dimensional inverse discrete Fourier transform of a real spectrum (scipy.fft.ihfft2): ihfftn over the last two axes by default. The result is complex64, the same bits on every device. Example: ihfft2([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].
+// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
+// Its options: FftIhfft2S, FftIhfft2Axes, FftIhfft2Norm, FftIhfft2OverwriteX, FftIhfft2Workers, FftIhfft2Plan, FftIhfft2Device, FftIhfft2Pairs.
+// It returns the function's outputs by name: result (data).
+func FftIhfft2(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnFftIhfft2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// FftIhfft2S sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the real array along axes (-1 keeps the input's); None is the input's lengths, 2 (m - 1) along the last axis of a half spectrum of m. Default: None.
+func FftIhfft2S(v Value) Option { return With("s", v) }
+
+// FftIhfft2Axes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; (-2, -1) by default, None every axis. Default: (-2, -1).
+func FftIhfft2Axes(v Value) Option { return With("axes", v) }
+
+// FftIhfft2Norm sets norm: Scaling over the product of the transformed lengths: None and 'backward' leave hfftn unscaled and scale ihfftn, 'forward' the other way round, 'ortho' both by the square root. One of 'backward', 'ortho', 'forward'. Default: None.
+func FftIhfft2Norm(v string) Option { return With("norm", Str(v)) }
+
+// FftIhfft2NormNone sets norm to None.
+func FftIhfft2NormNone() Option { return With("norm", None()) }
+
+// FftIhfft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftIhfft2OverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftIhfft2Workers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftIhfft2Workers(v int64) Option { return With("workers", Int(v)) }
+
+// FftIhfft2WorkersNone sets workers to None.
+func FftIhfft2WorkersNone() Option { return With("workers", None()) }
+
+// FftIhfft2Plan sets plan: Reserved for a precomputed plan, as in SciPy: any value other than None is refused. Default: None.
+func FftIhfft2Plan(v string) Option { return With("plan", Str(v)) }
+
+// FftIhfft2PlanNone sets plan to None.
+func FftIhfft2PlanNone() Option { return With("plan", None()) }
+
+// FftIhfft2Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftIhfft2Device(v string) Option { return With("device", Str(v)) }
+
+// FftIhfft2DeviceNone sets device to None.
+func FftIhfft2DeviceNone() Option { return With("device", None()) }
+
+// FftIhfft2Pairs sets pairs: True: a complex array is a real one whose last axis of 2 holds (re, im). Default: False.
+func FftIhfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
+
+var fnFftDct = &function{path: "fft.dct"}
+
+// FftDct is fft.dct: Discrete cosine transform (scipy.fft.dct) of type 1, 2, 3 or 4 along one axis. Type 2, the usual one, is y[k] = 2 sum x[j] cos(pi k (2 j + 1) / (2 n)); type 3 is y[k] = x[0] + 2 sum x[j] cos(pi (2 k + 1) j / (2 n)) over j > 0; type 1 is y[k] = x[0] + (-1)^k x[n - 1] + 2 sum x[j] cos(pi k j / (n - 1)) over the inner j (n at least 2); type 4 is y[k] = 2 sum x[j] cos(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device; orthogonalize holds for a complex x too. Its error, as a root mean square over a line, is at most (4 log2(L) + 6) eps of the line's own, eps = 2**-23 (about 1.2e-7) and L the length of the transform inside: 2 (n - 1) for type 1, n for types 2 and 3, 2 n for type 4; when L has a prime factor above 5, (6 log2(L) + 24) eps. Example: dct([1, 2, 3, 4], type=1) is [15, -4, 0, -1].
+// Its arrays: x (F32/C64).
+// Its options: FftDctType, FftDctN, FftDctAxis, FftDctNorm, FftDctOverwriteX, FftDctWorkers, FftDctOrthogonalize, FftDctDevice.
+// It returns the function's outputs by name: result (data).
+func FftDct(x Array, opts ...Option) (Outputs, error) {
+	return fnFftDct.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// FftDctType sets type: The type of the transform, 1, 2, 3 or 4. Default: 2.
+func FftDctType(v int64) Option { return With("type", Int(v)) }
+
+// FftDctN sets n: Length of the transform: x is cropped or zero-padded along axis to n; None is its length. Default: None.
+func FftDctN(v int64) Option { return With("n", Int(v)) }
+
+// FftDctNNone sets n to None.
+func FftDctNNone() Option { return With("n", None()) }
+
+// FftDctAxis sets axis: Axis to transform (negative counts from the last). Default: -1.
+func FftDctAxis(v int64) Option { return With("axis", Int(v)) }
+
+// FftDctNorm sets norm: 'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). One of 'backward', 'ortho', 'forward'. Default: None.
+func FftDctNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftDctNormNone sets norm to None.
+func FftDctNormNone() Option { return With("norm", None()) }
+
+// FftDctOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftDctOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftDctWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftDctWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftDctWorkersNone sets workers to None.
+func FftDctWorkersNone() Option { return With("workers", None()) }
+
+// FftDctOrthogonalize sets orthogonalize: Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'. Default: None.
+func FftDctOrthogonalize(v bool) Option { return With("orthogonalize", Bool(v)) }
+
+// FftDctOrthogonalizeNone sets orthogonalize to None.
+func FftDctOrthogonalizeNone() Option { return With("orthogonalize", None()) }
+
+// FftDctDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftDctDevice(v string) Option { return With("device", Str(v)) }
+
+// FftDctDeviceNone sets device to None.
+func FftDctDeviceNone() Option { return With("device", None()) }
+
+var fnFftIdct = &function{path: "fft.idct"}
+
+// FftIdct is fft.idct: Inverse discrete cosine transform (scipy.fft.idct): idct(dct(x, type), type) is x. The inverse of type 2 is a scaled type 3 and the inverse of type 3 a scaled type 2; types 1 and 4 are their own up to a scale. The result is float32 (complex64 for a complex x), the same bits on every device, within the error dct states for the type it runs. Example: idct([15, -4, 0, -1], type=1) is [1, 2, 3, 4].
+// Its arrays: x (F32/C64).
+// Its options: FftIdctType, FftIdctN, FftIdctAxis, FftIdctNorm, FftIdctOverwriteX, FftIdctWorkers, FftIdctOrthogonalize, FftIdctDevice.
+// It returns the function's outputs by name: result (data).
+func FftIdct(x Array, opts ...Option) (Outputs, error) {
+	return fnFftIdct.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// FftIdctType sets type: The type of the transform, 1, 2, 3 or 4. Default: 2.
+func FftIdctType(v int64) Option { return With("type", Int(v)) }
+
+// FftIdctN sets n: Length of the transform: x is cropped or zero-padded along axis to n; None is its length. Default: None.
+func FftIdctN(v int64) Option { return With("n", Int(v)) }
+
+// FftIdctNNone sets n to None.
+func FftIdctNNone() Option { return With("n", None()) }
+
+// FftIdctAxis sets axis: Axis to transform (negative counts from the last). Default: -1.
+func FftIdctAxis(v int64) Option { return With("axis", Int(v)) }
+
+// FftIdctNorm sets norm: 'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). One of 'backward', 'ortho', 'forward'. Default: None.
+func FftIdctNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftIdctNormNone sets norm to None.
+func FftIdctNormNone() Option { return With("norm", None()) }
+
+// FftIdctOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftIdctOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftIdctWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftIdctWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftIdctWorkersNone sets workers to None.
+func FftIdctWorkersNone() Option { return With("workers", None()) }
+
+// FftIdctOrthogonalize sets orthogonalize: Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'. Default: None.
+func FftIdctOrthogonalize(v bool) Option { return With("orthogonalize", Bool(v)) }
+
+// FftIdctOrthogonalizeNone sets orthogonalize to None.
+func FftIdctOrthogonalizeNone() Option { return With("orthogonalize", None()) }
+
+// FftIdctDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftIdctDevice(v string) Option { return With("device", Str(v)) }
+
+// FftIdctDeviceNone sets device to None.
+func FftIdctDeviceNone() Option { return With("device", None()) }
+
+var fnFftDst = &function{path: "fft.dst"}
+
+// FftDst is fft.dst: Discrete sine transform (scipy.fft.dst) of type 1, 2, 3 or 4 along one axis. Type 2, the default, is y[k] = 2 sum x[j] sin(pi (k + 1) (2 j + 1) / (2 n)); type 3 is y[k] = (-1)^k x[n - 1] + 2 sum x[j] sin(pi (2 k + 1) (j + 1) / (2 n)) over j < n - 1; type 1 is y[k] = 2 sum x[j] sin(pi (k + 1) (j + 1) / (n + 1)); type 4 is y[k] = 2 sum x[j] sin(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device. Its error, as a root mean square over a line, is at most (4 log2(L) + 6) eps of the line's own, eps = 2**-23 (about 1.2e-7) and L the length of the transform inside: 2 (n + 1) for type 1, n for types 2 and 3, 2 n for type 4; when L has a prime factor above 5, (6 log2(L) + 24) eps. Example: dst([1, 2, 3], type=1) is approximately [9.65685, -4, 1.65685].
+// Its arrays: x (F32/C64).
+// Its options: FftDstType, FftDstN, FftDstAxis, FftDstNorm, FftDstOverwriteX, FftDstWorkers, FftDstOrthogonalize, FftDstDevice.
+// It returns the function's outputs by name: result (data).
+func FftDst(x Array, opts ...Option) (Outputs, error) {
+	return fnFftDst.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// FftDstType sets type: The type of the transform, 1, 2, 3 or 4. Default: 2.
+func FftDstType(v int64) Option { return With("type", Int(v)) }
+
+// FftDstN sets n: Length of the transform: x is cropped or zero-padded along axis to n; None is its length. Default: None.
+func FftDstN(v int64) Option { return With("n", Int(v)) }
+
+// FftDstNNone sets n to None.
+func FftDstNNone() Option { return With("n", None()) }
+
+// FftDstAxis sets axis: Axis to transform (negative counts from the last). Default: -1.
+func FftDstAxis(v int64) Option { return With("axis", Int(v)) }
+
+// FftDstNorm sets norm: 'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). One of 'backward', 'ortho', 'forward'. Default: None.
+func FftDstNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftDstNormNone sets norm to None.
+func FftDstNormNone() Option { return With("norm", None()) }
+
+// FftDstOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftDstOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftDstWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftDstWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftDstWorkersNone sets workers to None.
+func FftDstWorkersNone() Option { return With("workers", None()) }
+
+// FftDstOrthogonalize sets orthogonalize: Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'. Default: None.
+func FftDstOrthogonalize(v bool) Option { return With("orthogonalize", Bool(v)) }
+
+// FftDstOrthogonalizeNone sets orthogonalize to None.
+func FftDstOrthogonalizeNone() Option { return With("orthogonalize", None()) }
+
+// FftDstDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftDstDevice(v string) Option { return With("device", Str(v)) }
+
+// FftDstDeviceNone sets device to None.
+func FftDstDeviceNone() Option { return With("device", None()) }
+
+var fnFftIdst = &function{path: "fft.idst"}
+
+// FftIdst is fft.idst: Inverse discrete sine transform (scipy.fft.idst): idst(dst(x, type), type) is x. The inverse of type 2 is a scaled type 3 and the inverse of type 3 a scaled type 2; types 1 and 4 are their own up to a scale. The result is float32 (complex64 for a complex x), the same bits on every device, within the error dst states for the type it runs. Example: idst([2, 0], type=1) is approximately [0.57735, 0.57735].
+// Its arrays: x (F32/C64).
+// Its options: FftIdstType, FftIdstN, FftIdstAxis, FftIdstNorm, FftIdstOverwriteX, FftIdstWorkers, FftIdstOrthogonalize, FftIdstDevice.
+// It returns the function's outputs by name: result (data).
+func FftIdst(x Array, opts ...Option) (Outputs, error) {
+	return fnFftIdst.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// FftIdstType sets type: The type of the transform, 1, 2, 3 or 4. Default: 2.
+func FftIdstType(v int64) Option { return With("type", Int(v)) }
+
+// FftIdstN sets n: Length of the transform: x is cropped or zero-padded along axis to n; None is its length. Default: None.
+func FftIdstN(v int64) Option { return With("n", Int(v)) }
+
+// FftIdstNNone sets n to None.
+func FftIdstNNone() Option { return With("n", None()) }
+
+// FftIdstAxis sets axis: Axis to transform (negative counts from the last). Default: -1.
+func FftIdstAxis(v int64) Option { return With("axis", Int(v)) }
+
+// FftIdstNorm sets norm: 'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). One of 'backward', 'ortho', 'forward'. Default: None.
+func FftIdstNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftIdstNormNone sets norm to None.
+func FftIdstNormNone() Option { return With("norm", None()) }
+
+// FftIdstOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftIdstOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftIdstWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftIdstWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftIdstWorkersNone sets workers to None.
+func FftIdstWorkersNone() Option { return With("workers", None()) }
+
+// FftIdstOrthogonalize sets orthogonalize: Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'. Default: None.
+func FftIdstOrthogonalize(v bool) Option { return With("orthogonalize", Bool(v)) }
+
+// FftIdstOrthogonalizeNone sets orthogonalize to None.
+func FftIdstOrthogonalizeNone() Option { return With("orthogonalize", None()) }
+
+// FftIdstDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftIdstDevice(v string) Option { return With("device", Str(v)) }
+
+// FftIdstDeviceNone sets device to None.
+func FftIdstDeviceNone() Option { return With("device", None()) }
+
+var fnFftDctn = &function{path: "fft.dctn"}
+
+// FftDctn is fft.dctn: Discrete cosine transform along several axes (scipy.fft.dctn): dct along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of dct's over the axes. Example: dctn([[1, 2], [3, 4]], type=1) is [[10, -2], [-4, 0]].
+// Its arrays: x (F32/C64).
+// Its options: FftDctnType, FftDctnS, FftDctnAxes, FftDctnNorm, FftDctnOverwriteX, FftDctnWorkers, FftDctnOrthogonalize, FftDctnDevice.
+// It returns the function's outputs by name: result (data).
+func FftDctn(x Array, opts ...Option) (Outputs, error) {
+	return fnFftDctn.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// FftDctnType sets type: The type of the transform, 1, 2, 3 or 4. Default: 2.
+func FftDctnType(v int64) Option { return With("type", Int(v)) }
+
+// FftDctnS sets s (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths. Default: None.
+func FftDctnS(v Value) Option { return With("s", v) }
+
+// FftDctnAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform, each named once; None is the last len(s) axes, or every axis without s. Default: None.
+func FftDctnAxes(v Value) Option { return With("axes", v) }
+
+// FftDctnNorm sets norm: 'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). One of 'backward', 'ortho', 'forward'. Default: None.
+func FftDctnNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftDctnNormNone sets norm to None.
+func FftDctnNormNone() Option { return With("norm", None()) }
+
+// FftDctnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftDctnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftDctnWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftDctnWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftDctnWorkersNone sets workers to None.
+func FftDctnWorkersNone() Option { return With("workers", None()) }
+
+// FftDctnOrthogonalize sets orthogonalize: Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'. Default: None.
+func FftDctnOrthogonalize(v bool) Option { return With("orthogonalize", Bool(v)) }
+
+// FftDctnOrthogonalizeNone sets orthogonalize to None.
+func FftDctnOrthogonalizeNone() Option { return With("orthogonalize", None()) }
+
+// FftDctnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftDctnDevice(v string) Option { return With("device", Str(v)) }
+
+// FftDctnDeviceNone sets device to None.
+func FftDctnDeviceNone() Option { return With("device", None()) }
+
+var fnFftIdctn = &function{path: "fft.idctn"}
+
+// FftIdctn is fft.idctn: Inverse discrete cosine transform along several axes (scipy.fft.idctn): idctn(dctn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of idct's over the axes. Example: idctn([[10, -2], [-4, 0]], type=1) is [[1, 2], [3, 4]].
+// Its arrays: x (F32/C64).
+// Its options: FftIdctnType, FftIdctnS, FftIdctnAxes, FftIdctnNorm, FftIdctnOverwriteX, FftIdctnWorkers, FftIdctnOrthogonalize, FftIdctnDevice.
+// It returns the function's outputs by name: result (data).
+func FftIdctn(x Array, opts ...Option) (Outputs, error) {
+	return fnFftIdctn.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// FftIdctnType sets type: The type of the transform, 1, 2, 3 or 4. Default: 2.
+func FftIdctnType(v int64) Option { return With("type", Int(v)) }
+
+// FftIdctnS sets s (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths. Default: None.
+func FftIdctnS(v Value) Option { return With("s", v) }
+
+// FftIdctnAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform, each named once; None is the last len(s) axes, or every axis without s. Default: None.
+func FftIdctnAxes(v Value) Option { return With("axes", v) }
+
+// FftIdctnNorm sets norm: 'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). One of 'backward', 'ortho', 'forward'. Default: None.
+func FftIdctnNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftIdctnNormNone sets norm to None.
+func FftIdctnNormNone() Option { return With("norm", None()) }
+
+// FftIdctnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftIdctnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftIdctnWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftIdctnWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftIdctnWorkersNone sets workers to None.
+func FftIdctnWorkersNone() Option { return With("workers", None()) }
+
+// FftIdctnOrthogonalize sets orthogonalize: Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'. Default: None.
+func FftIdctnOrthogonalize(v bool) Option { return With("orthogonalize", Bool(v)) }
+
+// FftIdctnOrthogonalizeNone sets orthogonalize to None.
+func FftIdctnOrthogonalizeNone() Option { return With("orthogonalize", None()) }
+
+// FftIdctnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftIdctnDevice(v string) Option { return With("device", Str(v)) }
+
+// FftIdctnDeviceNone sets device to None.
+func FftIdctnDeviceNone() Option { return With("device", None()) }
+
+var fnFftDstn = &function{path: "fft.dstn"}
+
+// FftDstn is fft.dstn: Discrete sine transform along several axes (scipy.fft.dstn): dst along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of dst's over the axes. Example: dstn([[1, 2], [3, 4]], type=1) is [[30, -6], [-12, 0]].
+// Its arrays: x (F32/C64).
+// Its options: FftDstnType, FftDstnS, FftDstnAxes, FftDstnNorm, FftDstnOverwriteX, FftDstnWorkers, FftDstnOrthogonalize, FftDstnDevice.
+// It returns the function's outputs by name: result (data).
+func FftDstn(x Array, opts ...Option) (Outputs, error) {
+	return fnFftDstn.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// FftDstnType sets type: The type of the transform, 1, 2, 3 or 4. Default: 2.
+func FftDstnType(v int64) Option { return With("type", Int(v)) }
+
+// FftDstnS sets s (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths. Default: None.
+func FftDstnS(v Value) Option { return With("s", v) }
+
+// FftDstnAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform, each named once; None is the last len(s) axes, or every axis without s. Default: None.
+func FftDstnAxes(v Value) Option { return With("axes", v) }
+
+// FftDstnNorm sets norm: 'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). One of 'backward', 'ortho', 'forward'. Default: None.
+func FftDstnNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftDstnNormNone sets norm to None.
+func FftDstnNormNone() Option { return With("norm", None()) }
+
+// FftDstnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftDstnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftDstnWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftDstnWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftDstnWorkersNone sets workers to None.
+func FftDstnWorkersNone() Option { return With("workers", None()) }
+
+// FftDstnOrthogonalize sets orthogonalize: Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'. Default: None.
+func FftDstnOrthogonalize(v bool) Option { return With("orthogonalize", Bool(v)) }
+
+// FftDstnOrthogonalizeNone sets orthogonalize to None.
+func FftDstnOrthogonalizeNone() Option { return With("orthogonalize", None()) }
+
+// FftDstnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftDstnDevice(v string) Option { return With("device", Str(v)) }
+
+// FftDstnDeviceNone sets device to None.
+func FftDstnDeviceNone() Option { return With("device", None()) }
+
+var fnFftIdstn = &function{path: "fft.idstn"}
+
+// FftIdstn is fft.idstn: Inverse discrete sine transform along several axes (scipy.fft.idstn): idstn(dstn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of idst's over the axes. Example: idstn([[30, -6], [-12, 0]], type=1) is [[1, 2], [3, 4]].
+// Its arrays: x (F32/C64).
+// Its options: FftIdstnType, FftIdstnS, FftIdstnAxes, FftIdstnNorm, FftIdstnOverwriteX, FftIdstnWorkers, FftIdstnOrthogonalize, FftIdstnDevice.
+// It returns the function's outputs by name: result (data).
+func FftIdstn(x Array, opts ...Option) (Outputs, error) {
+	return fnFftIdstn.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// FftIdstnType sets type: The type of the transform, 1, 2, 3 or 4. Default: 2.
+func FftIdstnType(v int64) Option { return With("type", Int(v)) }
+
+// FftIdstnS sets s (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths. Default: None.
+func FftIdstnS(v Value) Option { return With("s", v) }
+
+// FftIdstnAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform, each named once; None is the last len(s) axes, or every axis without s. Default: None.
+func FftIdstnAxes(v Value) Option { return With("axes", v) }
+
+// FftIdstnNorm sets norm: 'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). One of 'backward', 'ortho', 'forward'. Default: None.
+func FftIdstnNorm(v string) Option { return With("norm", Str(v)) }
+
+// FftIdstnNormNone sets norm to None.
+func FftIdstnNormNone() Option { return With("norm", None()) }
+
+// FftIdstnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer. Default: False.
+func FftIdstnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
+
+// FftIdstnWorkers sets workers: SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
+func FftIdstnWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// FftIdstnWorkersNone sets workers to None.
+func FftIdstnWorkersNone() Option { return With("workers", None()) }
+
+// FftIdstnOrthogonalize sets orthogonalize: Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'. Default: None.
+func FftIdstnOrthogonalize(v bool) Option { return With("orthogonalize", Bool(v)) }
+
+// FftIdstnOrthogonalizeNone sets orthogonalize to None.
+func FftIdstnOrthogonalizeNone() Option { return With("orthogonalize", None()) }
+
+// FftIdstnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftIdstnDevice(v string) Option { return With("device", Str(v)) }
+
+// FftIdstnDeviceNone sets device to None.
+func FftIdstnDeviceNone() Option { return With("device", None()) }
+
+var fnFftFht = &function{path: "fft.fht"}
+
+// FftFht is fft.fht: Fast Hankel transform of a periodic sequence on a logarithmic grid (scipy.fft.fht; Hamilton's FFTLog): the discrete form of A(k) = integral a(r) J_mu(k r) k dr, along the last axis of a, whose points are r_c exp((j - (n - 1) / 2) dln); the output's grid is centred at exp(offset) / r_c. bias takes a power law out of the input. The result is float32, the same bits on every device. With bias 0 its error, as a root mean square over a line of n, is at most (8 log2(n) + 12) eps of the line's own, eps = 2**-23 (about 1.2e-7); when n has a prime factor above 5, (12 log2(n) + 48) eps. With a bias that holds of the sequences the bias has weighted. A singular transform is computed with its singular term set to zero, with a warning. Example: fht([1, 0, 0], 0.5, 0.0) has the sum 1.
+// Its arrays: a (F32).
+// Its options: FftFhtDln, FftFhtMu, FftFhtOffset, FftFhtBias, FftFhtDevice.
+// It returns the function's outputs by name: result (data).
+func FftFht(a Array, opts ...Option) (Outputs, error) {
+	return fnFftFht.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// FftFhtDln sets dln: The step of the logarithmic grid (the difference of the logarithms of neighbouring points), not zero. Required.
+func FftFhtDln(v float64) Option { return With("dln", Float(v)) }
+
+// FftFhtMu sets mu: The order of the Hankel transform, any real number with mu - |bias| at least -2001. Required.
+func FftFhtMu(v float64) Option { return With("mu", Float(v)) }
+
+// FftFhtOffset sets offset: The offset of the output's logarithmic grid. Default: 0.0.
+func FftFhtOffset(v float64) Option { return With("offset", Float(v)) }
+
+// FftFhtBias sets bias: The exponent of the power law bias. Default: 0.0.
+func FftFhtBias(v float64) Option { return With("bias", Float(v)) }
+
+// FftFhtDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftFhtDevice(v string) Option { return With("device", Str(v)) }
+
+// FftFhtDeviceNone sets device to None.
+func FftFhtDeviceNone() Option { return With("device", None()) }
+
+var fnFftIfht = &function{path: "fft.ifht"}
+
+// FftIfht is fft.ifht: Inverse fast Hankel transform (scipy.fft.ifht) along the last axis of A: ifht(fht(a, dln, mu, offset, bias), dln, mu, offset, bias) is a. The result is float32, the same bits on every device. Its error is fht's. A singular inverse is computed with its singular term set to zero, with a warning. Example: ifht(fht([1, 2, 3], 0.5, 0.0), 0.5, 0.0) is [1, 2, 3].
+// Its arrays: a (F32).
+// Its options: FftIfhtDln, FftIfhtMu, FftIfhtOffset, FftIfhtBias, FftIfhtDevice.
+// It returns the function's outputs by name: result (data).
+func FftIfht(a Array, opts ...Option) (Outputs, error) {
+	return fnFftIfht.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// FftIfhtDln sets dln: The step of the logarithmic grid (the difference of the logarithms of neighbouring points), not zero. Required.
+func FftIfhtDln(v float64) Option { return With("dln", Float(v)) }
+
+// FftIfhtMu sets mu: The order of the Hankel transform, any real number with mu - |bias| at least -2001. Required.
+func FftIfhtMu(v float64) Option { return With("mu", Float(v)) }
+
+// FftIfhtOffset sets offset: The offset of the output's logarithmic grid. Default: 0.0.
+func FftIfhtOffset(v float64) Option { return With("offset", Float(v)) }
+
+// FftIfhtBias sets bias: The exponent of the power law bias. Default: 0.0.
+func FftIfhtBias(v float64) Option { return With("bias", Float(v)) }
+
+// FftIfhtDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftIfhtDevice(v string) Option { return With("device", Str(v)) }
+
+// FftIfhtDeviceNone sets device to None.
+func FftIfhtDeviceNone() Option { return With("device", None()) }
+
+var fnFftFhtoffset = &function{path: "fft.fhtoffset"}
+
+// FftFhtoffset is fft.fhtoffset: The offset nearest to initial that fulfils the low-ringing condition of the fast Hankel transform of step dln, order mu and bias (scipy.fft.fhtoffset). Example: fhtoffset(0.1, 2.0, 0.5) is 0.5454581477676637.
+// Its options: FftFhtoffsetDln, FftFhtoffsetMu, FftFhtoffsetInitial, FftFhtoffsetBias, FftFhtoffsetDevice.
+// It returns the function's outputs by name: result (data).
+func FftFhtoffset(opts ...Option) (Outputs, error) {
+	return fnFftFhtoffset.call(nil, opts)
+}
+
+// FftFhtoffsetDln sets dln: The step of the logarithmic grid (the difference of the logarithms of neighbouring points), not zero. Required.
+func FftFhtoffsetDln(v float64) Option { return With("dln", Float(v)) }
+
+// FftFhtoffsetMu sets mu: The order of the Hankel transform, any real number with mu - |bias| at least -2001. Required.
+func FftFhtoffsetMu(v float64) Option { return With("mu", Float(v)) }
+
+// FftFhtoffsetInitial sets initial: The offset to start from. Default: 0.0.
+func FftFhtoffsetInitial(v float64) Option { return With("initial", Float(v)) }
+
+// FftFhtoffsetBias sets bias: The exponent of the power law bias. Default: 0.0.
+func FftFhtoffsetBias(v float64) Option { return With("bias", Float(v)) }
+
+// FftFhtoffsetDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftFhtoffsetDevice(v string) Option { return With("device", Str(v)) }
+
+// FftFhtoffsetDeviceNone sets device to None.
+func FftFhtoffsetDeviceNone() Option { return With("device", None()) }
+
+var fnFftNextFastLen = &function{path: "fft.next_fast_len"}
+
+// FftNextFastLen is fft.next_fast_len: The smallest fast length not below target (scipy.fft.next_fast_len), for zero-padding before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values. This library's own transforms are fastest at the lengths of real=True. Example: next_fast_len(21) is 21 and next_fast_len(21, real=True) is 24.
+// Its options: FftNextFastLenTarget, FftNextFastLenReal, FftNextFastLenDevice.
+// It returns the function's outputs by name: result (data).
+func FftNextFastLen(opts ...Option) (Outputs, error) {
+	return fnFftNextFastLen.call(nil, opts)
+}
+
+// FftNextFastLenTarget sets target: The length to search from, not negative. Required.
+func FftNextFastLenTarget(v int64) Option { return With("target", Int(v)) }
+
+// FftNextFastLenReal sets real: Whether the transform's input or output is real (rfft, hfft): then the length has no prime factor but 2, 3 and 5; without it 7 and 11 are taken too, as SciPy. Default: False.
+func FftNextFastLenReal(v bool) Option { return With("real", Bool(v)) }
+
+// FftNextFastLenDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftNextFastLenDevice(v string) Option { return With("device", Str(v)) }
+
+// FftNextFastLenDeviceNone sets device to None.
+func FftNextFastLenDeviceNone() Option { return With("device", None()) }
+
+var fnFftPrevFastLen = &function{path: "fft.prev_fast_len"}
+
+// FftPrevFastLen is fft.prev_fast_len: The largest fast length not above target (scipy.fft.prev_fast_len), for dropping samples before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values. This library's own transforms are fastest at the lengths of real=True. Example: prev_fast_len(23) is 22 and prev_fast_len(23, real=True) is 20.
+// Its options: FftPrevFastLenTarget, FftPrevFastLenReal, FftPrevFastLenDevice.
+// It returns the function's outputs by name: result (data).
+func FftPrevFastLen(opts ...Option) (Outputs, error) {
+	return fnFftPrevFastLen.call(nil, opts)
+}
+
+// FftPrevFastLenTarget sets target: The length to search from, not negative. Required.
+func FftPrevFastLenTarget(v int64) Option { return With("target", Int(v)) }
+
+// FftPrevFastLenReal sets real: Whether the transform's input or output is real (rfft, hfft): then the length has no prime factor but 2, 3 and 5; without it 7 and 11 are taken too, as SciPy. Default: False.
+func FftPrevFastLenReal(v bool) Option { return With("real", Bool(v)) }
+
+// FftPrevFastLenDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func FftPrevFastLenDevice(v string) Option { return With("device", Str(v)) }
+
+// FftPrevFastLenDeviceNone sets device to None.
+func FftPrevFastLenDeviceNone() Option { return With("device", None()) }
+
 var fnVarioEstimate = &function{path: "vario_estimate"}
 
 // VarioEstimate is vario_estimate: Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
@@ -6571,6 +7272,56 @@ func IntegrateCumulativeTrapezoidDevice(v string) Option { return With("device",
 // IntegrateCumulativeTrapezoidDeviceNone sets device to None.
 func IntegrateCumulativeTrapezoidDeviceNone() Option { return With("device", None()) }
 
+var fnIntegrateCumulativeSimpson = &function{path: "integrate.cumulative_simpson"}
+
+// IntegrateCumulativeSimpson is integrate.cumulative_simpson: Cumulative integral along an axis by Simpson's rule, as SciPy's scipy.integrate.cumulative_simpson: each interval is integrated under the parabola through its two samples and the next one or the one before, and element j is the sum up to sample j + 1 (the axis is one shorter); with initial, that number first and added to every answer (the axis keeps its length). Fewer than three samples are the trapezoid's. x 1-D along the axis or of y's shape, strictly increasing; else dx. y, then only keywords. Returns float64. The running sums are compensated and in one order on every device, so the CPU and every GPU give the same bits. Example: cumulative_simpson([0, 1, 4, 9], initial=0) gives [0, 1/3, 8/3, 9]. Difference from SciPy: dx and initial are single numbers.
+// Its arrays: y (F64); x (F64, nil: not given).
+// Its options: IntegrateCumulativeSimpsonDx, IntegrateCumulativeSimpsonAxis, IntegrateCumulativeSimpsonInitial, IntegrateCumulativeSimpsonDevice.
+// It returns the function's outputs by name: res (data).
+func IntegrateCumulativeSimpson(y Array, x Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateCumulativeSimpson.call([]fnArray{{"y", y, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// IntegrateCumulativeSimpsonDx sets dx (int|float: give a Value, such as Int, Float, Str, Dict or None): The spacing of the samples when x is None. Default: 1.0.
+func IntegrateCumulativeSimpsonDx(v Value) Option { return With("dx", v) }
+
+// IntegrateCumulativeSimpsonAxis sets axis: The axis to integrate along. Default: -1.
+func IntegrateCumulativeSimpsonAxis(v int64) Option { return With("axis", Int(v)) }
+
+// IntegrateCumulativeSimpsonInitial sets initial (int|float|None: give a Value, such as Int, Float, Str, Dict or None): None, or the number put first and added to every answer. Default: None.
+func IntegrateCumulativeSimpsonInitial(v Value) Option { return With("initial", v) }
+
+// IntegrateCumulativeSimpsonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateCumulativeSimpsonDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateCumulativeSimpsonDeviceNone sets device to None.
+func IntegrateCumulativeSimpsonDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateRomb = &function{path: "integrate.romb"}
+
+// IntegrateRomb is integrate.romb: Integrate along an axis by Romberg's rule, as SciPy's scipy.integrate.romb: 2^k + 1 equally spaced samples, the trapezoid sums at k + 1 spacings extrapolated to the last entry of Richardson's table. Returns float64: a scalar for 1-D y, else y's shape without the axis. The table is linear in the samples, so each one is weighted once and the products are summed in one fixed order on every device (a compensated sum in index order): the CPU and every GPU give the same bits. Example: romb([3, 4, 5, 6, 7, 8, 9, 10, 11]) gives 56.0. show takes only False: nothing is printed.
+// Its arrays: y (F64).
+// Its options: IntegrateRombDx, IntegrateRombAxis, IntegrateRombShow, IntegrateRombDevice.
+// It returns the function's outputs by name: result (data).
+func IntegrateRomb(y Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateRomb.call([]fnArray{{"y", y, rankAsGiven}}, opts)
+}
+
+// IntegrateRombDx sets dx (int|float: give a Value, such as Int, Float, Str, Dict or None): The spacing of the samples. Default: 1.0.
+func IntegrateRombDx(v Value) Option { return With("dx", v) }
+
+// IntegrateRombAxis sets axis: The axis to integrate along. Default: -1.
+func IntegrateRombAxis(v int64) Option { return With("axis", Int(v)) }
+
+// IntegrateRombShow sets show: Must be False: the table is not printed. Default: False.
+func IntegrateRombShow(v bool) Option { return With("show", Bool(v)) }
+
+// IntegrateRombDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateRombDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateRombDeviceNone sets device to None.
+func IntegrateRombDeviceNone() Option { return With("device", None()) }
+
 var fnIntegrateSimpson = &function{path: "integrate.simpson"}
 
 // IntegrateSimpson is integrate.simpson: Integrate along an axis by the composite Simpson's rule, as SciPy's scipy.integrate.simpson: a parabola through each pair of intervals (for unequal spacings, SciPy's weights); for an even number of samples the last interval gets Cartwright's correction, as SciPy does since version 1.11, and two samples are one trapezoid. x 1-D along the axis or of y's shape; else dx (keyword only). Returns float64: a scalar for 1-D y, else y's shape without the axis. The panels are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: simpson(arange(10), x=arange(10)) gives 40.5.
@@ -6665,6 +7416,637 @@ func IntegrateSolveIvpDevice(v string) Option { return With("device", Str(v)) }
 
 // IntegrateSolveIvpDeviceNone sets device to None.
 func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateOdeint = &function{path: "integrate.odeint", forms: []outputForm{{name: "infodict", nested: true}}}
+
+// IntegrateOdeint is integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict with nfe and nje, the evaluations of func and of its Jacobian in all, and message. The times ascend or descend and may repeat. The integrator is solve_ivp's 'BDF', the variable order method of order 1 to 5 that serves stiff problems and others: odeint names this interface, and the LSODA that runs under it in SciPy is not used. The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; tcrit, ml, mu, hmin, mxstep and the options of LSODA's two methods take only their defaults.
+// Its arrays: y0 (F32); t (F64); args (F32, nil: not given).
+// Its options: IntegrateOdeintFunc, IntegrateOdeintDfun, IntegrateOdeintColDeriv, IntegrateOdeintFullOutput, IntegrateOdeintMl, IntegrateOdeintMu, IntegrateOdeintRtol, IntegrateOdeintAtol, IntegrateOdeintTcrit, IntegrateOdeintH0, IntegrateOdeintHmax, IntegrateOdeintHmin, IntegrateOdeintIxpr, IntegrateOdeintMxstep, IntegrateOdeintMxhnil, IntegrateOdeintMxordn, IntegrateOdeintMxords, IntegrateOdeintPrintmessg, IntegrateOdeintTfirst, IntegrateOdeintNumericMode, IntegrateOdeintDevice.
+// It returns the function's outputs by name: y (data), infodict (data).
+func IntegrateOdeint(y0 Array, t Array, args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateOdeint.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateOdeintFunc sets func: The right-hand side: a UserObjective whose program takes y, t and args' numbers and answers dy/dt. Default: None.
+func IntegrateOdeintFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// IntegrateOdeintFuncNone sets func to None.
+func IntegrateOdeintFuncNone() Option { return With("func", None()) }
+
+// IntegrateOdeintDfun sets Dfun: The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func. None differentiates func. Default: None.
+func IntegrateOdeintDfun(v Estimator) Option { return With("Dfun", Nested(v)) }
+
+// IntegrateOdeintDfunNone sets Dfun to None.
+func IntegrateOdeintDfunNone() Option { return With("Dfun", None()) }
+
+// IntegrateOdeintColDeriv sets col_deriv: Must be 0: Dfun answers a row a component of func. Default: 0.
+func IntegrateOdeintColDeriv(v int64) Option { return With("col_deriv", Int(v)) }
+
+// IntegrateOdeintFullOutput sets full_output: Also return how the integration went. Default: 0.
+func IntegrateOdeintFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// IntegrateOdeintMl sets ml (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's lower band of a banded Jacobian: only None is taken. Default: None.
+func IntegrateOdeintMl(v Value) Option { return With("ml", v) }
+
+// IntegrateOdeintMu sets mu (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's upper band of a banded Jacobian: only None is taken. Default: None.
+func IntegrateOdeintMu(v Value) Option { return With("mu", v) }
+
+// IntegrateOdeintRtol sets rtol (float|array|list|None: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance of a step's error, one number for every component; None is 1.2e-5. Default: None.
+func IntegrateOdeintRtol(v Value) Option { return With("rtol", v) }
+
+// IntegrateOdeintAtol sets atol (float|array|list|None: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component; None is 1.49012e-8. Default: None.
+func IntegrateOdeintAtol(v Value) Option { return With("atol", v) }
+
+// IntegrateOdeintTcrit sets tcrit (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's times that no step may pass: only None is taken (two calls do it). Default: None.
+func IntegrateOdeintTcrit(v Value) Option { return With("tcrit", v) }
+
+// IntegrateOdeintH0 sets h0: The first step's size; 0 lets the solver choose. Default: 0.0.
+func IntegrateOdeintH0(v float64) Option { return With("h0", Float(v)) }
+
+// IntegrateOdeintHmax sets hmax: The longest step taken; 0 for no limit. Default: 0.0.
+func IntegrateOdeintHmax(v float64) Option { return With("hmax", Float(v)) }
+
+// IntegrateOdeintHmin sets hmin: Must be 0. Default: 0.0.
+func IntegrateOdeintHmin(v float64) Option { return With("hmin", Float(v)) }
+
+// IntegrateOdeintIxpr sets ixpr: Must be 0: nothing is printed. Default: 0.
+func IntegrateOdeintIxpr(v int64) Option { return With("ixpr", Int(v)) }
+
+// IntegrateOdeintMxstep sets mxstep: Must be 0: the steps are not limited. Default: 0.
+func IntegrateOdeintMxstep(v int64) Option { return With("mxstep", Int(v)) }
+
+// IntegrateOdeintMxhnil sets mxhnil: Must be 0: nothing is printed. Default: 0.
+func IntegrateOdeintMxhnil(v int64) Option { return With("mxhnil", Int(v)) }
+
+// IntegrateOdeintMxordn sets mxordn: An option of LSODA's Adams method: only the default is taken. Default: 12.
+func IntegrateOdeintMxordn(v int64) Option { return With("mxordn", Int(v)) }
+
+// IntegrateOdeintMxords sets mxords: The highest order of the BDF method: only 5 is taken. Default: 5.
+func IntegrateOdeintMxords(v int64) Option { return With("mxords", Int(v)) }
+
+// IntegrateOdeintPrintmessg sets printmessg: Must be 0: full_output gives the message. Default: 0.
+func IntegrateOdeintPrintmessg(v int64) Option { return With("printmessg", Int(v)) }
+
+// IntegrateOdeintTfirst sets tfirst: The programs of func and Dfun take t first, then y. Default: False.
+func IntegrateOdeintTfirst(v bool) Option { return With("tfirst", Bool(v)) }
+
+// IntegrateOdeintNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func IntegrateOdeintNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// IntegrateOdeintNumericModeNone sets numeric_mode to None.
+func IntegrateOdeintNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// IntegrateOdeintDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateOdeintDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateOdeintDeviceNone sets device to None.
+func IntegrateOdeintDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateQuad = &function{path: "integrate.quad", forms: []outputForm{{name: "infodict", nested: true}}}
+
+// IntegrateQuad is integrate.quad: Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value.
+// Its arrays: args (F64, nil: not given); points (F64, nil: not given); wvar (F64, nil: not given).
+// Its options: IntegrateQuadFunc, IntegrateQuadA, IntegrateQuadB, IntegrateQuadFullOutput, IntegrateQuadEpsabs, IntegrateQuadEpsrel, IntegrateQuadLimit, IntegrateQuadWeight, IntegrateQuadWopts, IntegrateQuadMaxp1, IntegrateQuadLimlst, IntegrateQuadComplexFunc, IntegrateQuadDevice.
+// It returns the function's outputs by name: y (data), abserr (data), infodict (data), message (data).
+func IntegrateQuad(args Array, points Array, wvar Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateQuad.call([]fnArray{{"args", args, rankAsGiven}, {"points", points, rankAsGiven}, {"wvar", wvar, rankAsGiven}}, opts)
+}
+
+// IntegrateQuadFunc sets func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers. Default: None.
+func IntegrateQuadFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// IntegrateQuadFuncNone sets func to None.
+func IntegrateQuadFuncNone() Option { return With("func", None()) }
+
+// IntegrateQuadA sets a: The lower limit; it may be infinite, and above b. Required.
+func IntegrateQuadA(v float64) Option { return With("a", Float(v)) }
+
+// IntegrateQuadB sets b: The upper limit; it may be infinite. Required.
+func IntegrateQuadB(v float64) Option { return With("b", Float(v)) }
+
+// IntegrateQuadFullOutput sets full_output: Also return how the integration went. Default: False.
+func IntegrateQuadFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// IntegrateQuadEpsabs sets epsabs: The absolute tolerance. Default: 1.49e-08.
+func IntegrateQuadEpsabs(v float64) Option { return With("epsabs", Float(v)) }
+
+// IntegrateQuadEpsrel sets epsrel: The relative tolerance. Default: 1.49e-08.
+func IntegrateQuadEpsrel(v float64) Option { return With("epsrel", Float(v)) }
+
+// IntegrateQuadLimit sets limit: The most intervals the range is cut into. Default: 50.
+func IntegrateQuadLimit(v int64) Option { return With("limit", Int(v)) }
+
+// IntegrateQuadWeight sets weight: The weight function: None, 'cos', 'sin', 'alg', 'alg-loga', 'alg-logb', 'alg-log' or 'cauchy'. One of 'alg', 'alg-loga', 'alg-logb', 'alg-log', 'cauchy', 'cos', 'sin'. Default: None.
+func IntegrateQuadWeight(v string) Option { return With("weight", Str(v)) }
+
+// IntegrateQuadWeightNone sets weight to None.
+func IntegrateQuadWeightNone() Option { return With("weight", None()) }
+
+// IntegrateQuadWopts sets wopts (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's saved moments of an earlier call with 'cos' or 'sin': only None is taken, each call makes its own. Default: None.
+func IntegrateQuadWopts(v Value) Option { return With("wopts", v) }
+
+// IntegrateQuadMaxp1 sets maxp1: With 'cos' or 'sin' over a finite range and full_output: the halvings whose moments infodict's chebmo holds, at least 1. The value does not change the integral. Default: 50.
+func IntegrateQuadMaxp1(v int64) Option { return With("maxp1", Int(v)) }
+
+// IntegrateQuadLimlst sets limlst: With 'cos' or 'sin' up to an infinite limit: the most cycles summed, at least 3. Default: 50.
+func IntegrateQuadLimlst(v int64) Option { return With("limlst", Int(v)) }
+
+// IntegrateQuadComplexFunc sets complex_func: The integrand is complex: the program answers two values, the real and the imaginary part, each an integral of its own. Default: False.
+func IntegrateQuadComplexFunc(v bool) Option { return With("complex_func", Bool(v)) }
+
+// IntegrateQuadDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateQuadDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateQuadDeviceNone sets device to None.
+func IntegrateQuadDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateDblquad = &function{path: "integrate.dblquad"}
+
+// IntegrateDblquad is integrate.dblquad: Integrate func(y, x) over x from a to b and y from gfun to hfun (SciPy's dblquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and answers one value. gfun and hfun are numbers, or UserObjectives whose program takes x and answers one value. Returns the integral and the largest error estimate of any of its integrations, float64. Each integral is quad's, and the inner ones that a round of the outer one needs run side by side. Example: the program of x y^2 for x from 0 to 2 and y from 0 to 1 gives 0.6666667. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once.
+// Its arrays: args (F64, nil: not given).
+// Its options: IntegrateDblquadFunc, IntegrateDblquadA, IntegrateDblquadB, IntegrateDblquadGfun, IntegrateDblquadHfun, IntegrateDblquadEpsabs, IntegrateDblquadEpsrel, IntegrateDblquadDevice.
+// It returns the function's outputs by name: y (data), abserr (data).
+func IntegrateDblquad(args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateDblquad.call([]fnArray{{"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateDblquadFunc sets func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers. Default: None.
+func IntegrateDblquadFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// IntegrateDblquadFuncNone sets func to None.
+func IntegrateDblquadFuncNone() Option { return With("func", None()) }
+
+// IntegrateDblquadA sets a: The lower limit; it may be infinite, and above b. Required.
+func IntegrateDblquadA(v float64) Option { return With("a", Float(v)) }
+
+// IntegrateDblquadB sets b: The upper limit; it may be infinite. Required.
+func IntegrateDblquadB(v float64) Option { return With("b", Float(v)) }
+
+// IntegrateDblquadGfun sets gfun (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The lower limit of y: a number, or a program of x. Required.
+func IntegrateDblquadGfun(v Value) Option { return With("gfun", v) }
+
+// IntegrateDblquadHfun sets hfun (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The upper limit of y: a number, or a program of x. Required.
+func IntegrateDblquadHfun(v Value) Option { return With("hfun", v) }
+
+// IntegrateDblquadEpsabs sets epsabs: The absolute tolerance. Default: 1.49e-08.
+func IntegrateDblquadEpsabs(v float64) Option { return With("epsabs", Float(v)) }
+
+// IntegrateDblquadEpsrel sets epsrel: The relative tolerance. Default: 1.49e-08.
+func IntegrateDblquadEpsrel(v float64) Option { return With("epsrel", Float(v)) }
+
+// IntegrateDblquadDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateDblquadDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateDblquadDeviceNone sets device to None.
+func IntegrateDblquadDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateTplquad = &function{path: "integrate.tplquad"}
+
+// IntegrateTplquad is integrate.tplquad: Integrate func(z, y, x) over x from a to b, y from gfun to hfun and z from qfun to rfun (SciPy's tplquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes z, y, x, then args' numbers, and answers one value. gfun and hfun are numbers or UserObjectives whose program takes x; qfun and rfun numbers or UserObjectives whose program takes x, then y. Returns the integral and the largest error estimate of any of its integrations, float64. Example: the program of x y z for x from 1 to 2, y from 2 to 3 and z from 0 to 1 gives 1.875. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once.
+// Its arrays: args (F64, nil: not given).
+// Its options: IntegrateTplquadFunc, IntegrateTplquadA, IntegrateTplquadB, IntegrateTplquadGfun, IntegrateTplquadHfun, IntegrateTplquadQfun, IntegrateTplquadRfun, IntegrateTplquadEpsabs, IntegrateTplquadEpsrel, IntegrateTplquadDevice.
+// It returns the function's outputs by name: y (data), abserr (data).
+func IntegrateTplquad(args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateTplquad.call([]fnArray{{"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateTplquadFunc sets func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers. Default: None.
+func IntegrateTplquadFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// IntegrateTplquadFuncNone sets func to None.
+func IntegrateTplquadFuncNone() Option { return With("func", None()) }
+
+// IntegrateTplquadA sets a: The lower limit; it may be infinite, and above b. Required.
+func IntegrateTplquadA(v float64) Option { return With("a", Float(v)) }
+
+// IntegrateTplquadB sets b: The upper limit; it may be infinite. Required.
+func IntegrateTplquadB(v float64) Option { return With("b", Float(v)) }
+
+// IntegrateTplquadGfun sets gfun (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The lower limit of y: a number, or a program of x. Required.
+func IntegrateTplquadGfun(v Value) Option { return With("gfun", v) }
+
+// IntegrateTplquadHfun sets hfun (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The upper limit of y: a number, or a program of x. Required.
+func IntegrateTplquadHfun(v Value) Option { return With("hfun", v) }
+
+// IntegrateTplquadQfun sets qfun (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The lower limit of z: a number, or a program of x, then y. Required.
+func IntegrateTplquadQfun(v Value) Option { return With("qfun", v) }
+
+// IntegrateTplquadRfun sets rfun (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The upper limit of z: a number, or a program of x, then y. Required.
+func IntegrateTplquadRfun(v Value) Option { return With("rfun", v) }
+
+// IntegrateTplquadEpsabs sets epsabs: The absolute tolerance. Default: 1.49e-08.
+func IntegrateTplquadEpsabs(v float64) Option { return With("epsabs", Float(v)) }
+
+// IntegrateTplquadEpsrel sets epsrel: The relative tolerance. Default: 1.49e-08.
+func IntegrateTplquadEpsrel(v float64) Option { return With("epsrel", Float(v)) }
+
+// IntegrateTplquadDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateTplquadDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateTplquadDeviceNone sets device to None.
+func IntegrateTplquadDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateNquad = &function{path: "integrate.nquad", forms: []outputForm{{name: "out_dict", nested: true}}}
+
+// IntegrateNquad is integrate.nquad: Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable (break points and weights are quad's). The integral is computed in 64-bit arithmetic.
+// Its arrays: args (F64, nil: not given).
+// Its options: IntegrateNquadFunc, IntegrateNquadRanges, IntegrateNquadOpts, IntegrateNquadFullOutput, IntegrateNquadDevice.
+// It returns the function's outputs by name: result (data), abserr (data), out_dict (data).
+func IntegrateNquad(args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateNquad.call([]fnArray{{"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateNquadFunc sets func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers. Default: None.
+func IntegrateNquadFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// IntegrateNquadFuncNone sets func to None.
+func IntegrateNquadFuncNone() Option { return With("func", None()) }
+
+// IntegrateNquadRanges sets ranges (array|estimator: give a Value, such as Int, Float, Str, Dict or None): The limits of x0, x1, .., two each: numbers, or one program that answers them all. Required.
+func IntegrateNquadRanges(v Value) Option { return With("ranges", v) }
+
+// IntegrateNquadOpts sets opts (dict|None: give a Value, such as Int, Float, Str, Dict or None): epsabs and epsrel (1.49e-8 each) and limit (50) of every integration. Default: None.
+func IntegrateNquadOpts(v Value) Option { return With("opts", v) }
+
+// IntegrateNquadFullOutput sets full_output: Also return how the integration went. Default: False.
+func IntegrateNquadFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// IntegrateNquadDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateNquadDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateNquadDeviceNone sets device to None.
+func IntegrateNquadDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateQuadVec = &function{path: "integrate.quad_vec", forms: []outputForm{{name: "info", nested: true}}}
+
+// IntegrateQuadVec is integrate.quad_vec: Integrate a function with many values from a to b (SciPy's quad_vec). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers any number of values. Returns the integrals, in the shape of the program's output (a number for one value), and an error estimate in the norm, float64. The range is halved where the error is largest, up to 128 intervals together, by quadrature 'gk21' (the default on a finite range), 'gk15' (the default on an infinite one) or 'trapezoid'; one set of intervals serves every value. Example: the program of (x, x^2) from 0 to 1 gives [0.5, 0.3333333]. The integrals are computed in 64-bit arithmetic. Differences from SciPy: norm is '2', 'max' or None, never a function.
+// Its arrays: points (F64, nil: not given); args (F64, nil: not given).
+// Its options: IntegrateQuadVecF, IntegrateQuadVecA, IntegrateQuadVecB, IntegrateQuadVecEpsabs, IntegrateQuadVecEpsrel, IntegrateQuadVecNorm, IntegrateQuadVecCacheSize, IntegrateQuadVecLimit, IntegrateQuadVecWorkers, IntegrateQuadVecQuadrature, IntegrateQuadVecFullOutput, IntegrateQuadVecDevice.
+// It returns the function's outputs by name: res (data), err (data), info (data).
+func IntegrateQuadVec(points Array, args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateQuadVec.call([]fnArray{{"points", points, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateQuadVecF sets f: The integrand: a UserObjective whose program takes x, then args' numbers. Default: None.
+func IntegrateQuadVecF(v Estimator) Option { return With("f", Nested(v)) }
+
+// IntegrateQuadVecFNone sets f to None.
+func IntegrateQuadVecFNone() Option { return With("f", None()) }
+
+// IntegrateQuadVecA sets a: The lower limit; it may be infinite, and above b. Required.
+func IntegrateQuadVecA(v float64) Option { return With("a", Float(v)) }
+
+// IntegrateQuadVecB sets b: The upper limit; it may be infinite. Required.
+func IntegrateQuadVecB(v float64) Option { return With("b", Float(v)) }
+
+// IntegrateQuadVecEpsabs sets epsabs: The absolute tolerance, in the norm. Default: 1e-200.
+func IntegrateQuadVecEpsabs(v float64) Option { return With("epsabs", Float(v)) }
+
+// IntegrateQuadVecEpsrel sets epsrel: The relative tolerance, in the norm. Default: 1e-08.
+func IntegrateQuadVecEpsrel(v float64) Option { return With("epsrel", Float(v)) }
+
+// IntegrateQuadVecNorm sets norm: The norm of the error: '2', or 'max' (None is 'max'). One of '2', 'max'. Default: '2'.
+func IntegrateQuadVecNorm(v string) Option { return With("norm", Str(v)) }
+
+// IntegrateQuadVecNormNone sets norm to None.
+func IntegrateQuadVecNormNone() Option { return With("norm", None()) }
+
+// IntegrateQuadVecCacheSize sets cache_size (int|float: give a Value, such as Int, Float, Str, Dict or None): In SciPy, the bytes of the intervals' integrals kept rather than computed again: the value does not change the result (every one is kept). Default: 100000000.0.
+func IntegrateQuadVecCacheSize(v Value) Option { return With("cache_size", v) }
+
+// IntegrateQuadVecLimit sets limit: The intervals at which the integration stops. Default: 10000.
+func IntegrateQuadVecLimit(v int64) Option { return With("limit", Int(v)) }
+
+// IntegrateQuadVecWorkers sets workers: In SciPy, the processes that share the evaluations: the value does not change the result (every core of the CPU, or the GPU, is always used). Default: 1.
+func IntegrateQuadVecWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// IntegrateQuadVecQuadrature sets quadrature: The rule of an interval: 'gk21', 'gk15', 'trapezoid', or None for the default. One of 'gk21', 'gk15', 'trapezoid'. Default: None.
+func IntegrateQuadVecQuadrature(v string) Option { return With("quadrature", Str(v)) }
+
+// IntegrateQuadVecQuadratureNone sets quadrature to None.
+func IntegrateQuadVecQuadratureNone() Option { return With("quadrature", None()) }
+
+// IntegrateQuadVecFullOutput sets full_output: Also return how the integration went. Default: False.
+func IntegrateQuadVecFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// IntegrateQuadVecDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateQuadVecDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateQuadVecDeviceNone sets device to None.
+func IntegrateQuadVecDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateCubature = &function{path: "integrate.cubature", forms: []outputForm{{name: "regions", nested: true}}}
+
+// IntegrateCubature is integrate.cubature: Integrate a function of several variables over a box (SciPy's cubature). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is x, one value a variable, whose others are args' numbers, and which answers any number of values. a and b hold the limits, infinite ones included. rule is 'gk21' ('gauss-kronrod', the same rule) or 'gk15', the product of the Gauss-Kronrod rule over the variables (21^d points a box), or 'genz-malik', the rule of degree 7 with about 2^d points, for two variables or more. The box of the largest error is cut into 2^d until every value's error is within atol + rtol |estimate|; the points of its parts are evaluated together. Returns SciPy's result: estimate, error, status ('converged' or 'not_converged'), regions, subdivisions, atol and rtol. Example: the program of x0 x1 over [0, 0] to [1, 2] gives estimate 1. The integral is computed in 64-bit arithmetic. Differences from SciPy: no box is cut where only rounding is left (an error under 2.2e-15 of the integral of |f| and a tolerance under 2.2e-16 of it, or no max_subdivisions), so an integral of 0 with atol=0 is answered 'not_converged' at once (SciPy cuts max_subdivisions times first and answers the same); regions holds the boxes as four arrays, a, b, estimate and error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents.
+// Its arrays: a (F64); b (F64); args (F64, nil: not given); points (F64, nil: not given).
+// Its options: IntegrateCubatureF, IntegrateCubatureRule, IntegrateCubatureRtol, IntegrateCubatureAtol, IntegrateCubatureMaxSubdivisions, IntegrateCubatureWorkers, IntegrateCubatureDevice.
+// It returns the function's outputs by name: estimate (data), error (data), status (data), regions (data), subdivisions (data), atol (data), rtol (data).
+func IntegrateCubature(a Array, b Array, args Array, points Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateCubature.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"args", args, rankAsGiven}, {"points", points, rankAsGiven}}, opts)
+}
+
+// IntegrateCubatureF sets f: The integrand: a UserObjective whose program takes x, then args' numbers. Default: None.
+func IntegrateCubatureF(v Estimator) Option { return With("f", Nested(v)) }
+
+// IntegrateCubatureFNone sets f to None.
+func IntegrateCubatureFNone() Option { return With("f", None()) }
+
+// IntegrateCubatureRule sets rule: 'gk21' (also 'gauss-kronrod'), 'gk15' or 'genz-malik'. One of 'gk21', 'gauss-kronrod', 'gk15', 'genz-malik'. Default: 'gk21'.
+func IntegrateCubatureRule(v string) Option { return With("rule", Str(v)) }
+
+// IntegrateCubatureRtol sets rtol: The relative tolerance. Default: 1e-08.
+func IntegrateCubatureRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateCubatureAtol sets atol: The absolute tolerance. Default: 0.
+func IntegrateCubatureAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateCubatureMaxSubdivisions sets max_subdivisions: The most boxes cut; None for no limit. Default: 10000.
+func IntegrateCubatureMaxSubdivisions(v int64) Option { return With("max_subdivisions", Int(v)) }
+
+// IntegrateCubatureMaxSubdivisionsNone sets max_subdivisions to None.
+func IntegrateCubatureMaxSubdivisionsNone() Option { return With("max_subdivisions", None()) }
+
+// IntegrateCubatureWorkers sets workers: In SciPy, the processes that share the evaluations: the value does not change the result (every core of the CPU, or the GPU, is always used). Default: 1.
+func IntegrateCubatureWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// IntegrateCubatureDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateCubatureDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateCubatureDeviceNone sets device to None.
+func IntegrateCubatureDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateFixedQuad = &function{path: "integrate.fixed_quad"}
+
+// IntegrateFixedQuad is integrate.fixed_quad: Integrate func from a to b by the Gauss-Legendre rule of n points (SciPy's fixed_quad), exact for a polynomial of degree 2 n - 1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then args' numbers, and answers one value or many (SciPy's function takes all the points at once). Returns the integral, float64, and None, as SciPy does. The integral is computed in 64-bit arithmetic. Example: the program of x^8 from 0 to 1 with n=5 gives 0.1111111.
+// Its arrays: args (F64, nil: not given).
+// Its options: IntegrateFixedQuadFunc, IntegrateFixedQuadA, IntegrateFixedQuadB, IntegrateFixedQuadN, IntegrateFixedQuadDevice.
+// It returns the function's outputs by name: val (data), none (data).
+func IntegrateFixedQuad(args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateFixedQuad.call([]fnArray{{"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateFixedQuadFunc sets func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers. Default: None.
+func IntegrateFixedQuadFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// IntegrateFixedQuadFuncNone sets func to None.
+func IntegrateFixedQuadFuncNone() Option { return With("func", None()) }
+
+// IntegrateFixedQuadA sets a: The lower limit; it may be infinite, and above b. Required.
+func IntegrateFixedQuadA(v float64) Option { return With("a", Float(v)) }
+
+// IntegrateFixedQuadB sets b: The upper limit; it may be infinite. Required.
+func IntegrateFixedQuadB(v float64) Option { return With("b", Float(v)) }
+
+// IntegrateFixedQuadN sets n: The points of the rule. Default: 5.
+func IntegrateFixedQuadN(v int64) Option { return With("n", Int(v)) }
+
+// IntegrateFixedQuadDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateFixedQuadDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateFixedQuadDeviceNone sets device to None.
+func IntegrateFixedQuadDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateTanhsinh = &function{path: "integrate.tanhsinh"}
+
+// IntegrateTanhsinh is integrate.tanhsinh: Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: log, preserve_shape and callback take only their defaults, and kwargs only None.
+// Its arrays: a (F64); b (F64); args (F64, nil: not given).
+// Its options: IntegrateTanhsinhF, IntegrateTanhsinhKwargs, IntegrateTanhsinhLog, IntegrateTanhsinhMaxlevel, IntegrateTanhsinhMinlevel, IntegrateTanhsinhAtol, IntegrateTanhsinhRtol, IntegrateTanhsinhPreserveShape, IntegrateTanhsinhCallback, IntegrateTanhsinhDevice.
+// It returns the function's outputs by name: success (data), status (data), integral (data), error (data), maxlevel (data), nfev (data).
+func IntegrateTanhsinh(a Array, b Array, args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateTanhsinh.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateTanhsinhF sets f: The integrand: a UserObjective whose program takes x, then args' numbers. Default: None.
+func IntegrateTanhsinhF(v Estimator) Option { return With("f", Nested(v)) }
+
+// IntegrateTanhsinhFNone sets f to None.
+func IntegrateTanhsinhFNone() Option { return With("f", None()) }
+
+// IntegrateTanhsinhKwargs sets kwargs (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: args gives the program's inputs in their order. Default: None.
+func IntegrateTanhsinhKwargs(v Value) Option { return With("kwargs", v) }
+
+// IntegrateTanhsinhLog sets log: Must be False: the program answers the integrand, not its logarithm. Default: False.
+func IntegrateTanhsinhLog(v bool) Option { return With("log", Bool(v)) }
+
+// IntegrateTanhsinhMaxlevel sets maxlevel: The last level, at most 22; None is 10. Level 0 has 18 abscissas, each later one doubles them. Default: None.
+func IntegrateTanhsinhMaxlevel(v int64) Option { return With("maxlevel", Int(v)) }
+
+// IntegrateTanhsinhMaxlevelNone sets maxlevel to None.
+func IntegrateTanhsinhMaxlevelNone() Option { return With("maxlevel", None()) }
+
+// IntegrateTanhsinhMinlevel sets minlevel: The level of the first estimate. Default: 2.
+func IntegrateTanhsinhMinlevel(v int64) Option { return With("minlevel", Int(v)) }
+
+// IntegrateTanhsinhAtol sets atol: The absolute tolerance; None is 0. Default: None.
+func IntegrateTanhsinhAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateTanhsinhAtolNone sets atol to None.
+func IntegrateTanhsinhAtolNone() Option { return With("atol", None()) }
+
+// IntegrateTanhsinhRtol sets rtol: The relative tolerance; None is 1.8e-12. Default: None.
+func IntegrateTanhsinhRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateTanhsinhRtolNone sets rtol to None.
+func IntegrateTanhsinhRtolNone() Option { return With("rtol", None()) }
+
+// IntegrateTanhsinhPreserveShape sets preserve_shape: Must be False: the program takes one x. Default: False.
+func IntegrateTanhsinhPreserveShape(v bool) Option { return With("preserve_shape", Bool(v)) }
+
+// IntegrateTanhsinhCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
+func IntegrateTanhsinhCallback(v Value) Option { return With("callback", v) }
+
+// IntegrateTanhsinhDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateTanhsinhDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateTanhsinhDeviceNone sets device to None.
+func IntegrateTanhsinhDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateNsum = &function{path: "integrate.nsum"}
+
+// IntegrateNsum is integrate.nsum: Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Differences from SciPy: log takes only False and kwargs only None.
+// Its arrays: a (F64); b (F64); step (F64, nil: not given); args (F64, nil: not given).
+// Its options: IntegrateNsumF, IntegrateNsumKwargs, IntegrateNsumLog, IntegrateNsumMaxterms, IntegrateNsumTolerances, IntegrateNsumDevice.
+// It returns the function's outputs by name: sum (data), error (data), status (data), success (data), nfev (data).
+func IntegrateNsum(a Array, b Array, step Array, args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateNsum.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"step", step, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateNsumF sets f: The integrand: a UserObjective whose program takes x, then args' numbers. Default: None.
+func IntegrateNsumF(v Estimator) Option { return With("f", Nested(v)) }
+
+// IntegrateNsumFNone sets f to None.
+func IntegrateNsumFNone() Option { return With("f", None()) }
+
+// IntegrateNsumKwargs sets kwargs (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: args gives the program's inputs in their order. Default: None.
+func IntegrateNsumKwargs(v Value) Option { return With("kwargs", v) }
+
+// IntegrateNsumLog sets log: Must be False: the program answers the terms, not their logarithms. Default: False.
+func IntegrateNsumLog(v bool) Option { return With("log", Bool(v)) }
+
+// IntegrateNsumMaxterms sets maxterms: The most terms summed one by one. Default: 1048576.
+func IntegrateNsumMaxterms(v int64) Option { return With("maxterms", Int(v)) }
+
+// IntegrateNsumTolerances sets tolerances (dict|None: give a Value, such as Int, Float, Str, Dict or None): atol (0) and rtol (1.49e-8), non-negative numbers. Default: None.
+func IntegrateNsumTolerances(v Value) Option { return With("tolerances", v) }
+
+// IntegrateNsumDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateNsumDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateNsumDeviceNone sets device to None.
+func IntegrateNsumDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateQmcQuad = &function{path: "integrate.qmc_quad"}
+
+// IntegrateQmcQuad is integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol or Halton object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
+// Its arrays: a (F64); b (F64).
+// Its options: IntegrateQmcQuadFunc, IntegrateQmcQuadNEstimates, IntegrateQmcQuadNPoints, IntegrateQmcQuadQrng, IntegrateQmcQuadLog, IntegrateQmcQuadDevice.
+// It returns the function's outputs by name: integral (data), standard_error (data).
+func IntegrateQmcQuad(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateQmcQuad.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// IntegrateQmcQuadFunc sets func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers. Default: None.
+func IntegrateQmcQuadFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// IntegrateQmcQuadFuncNone sets func to None.
+func IntegrateQmcQuadFuncNone() Option { return With("func", None()) }
+
+// IntegrateQmcQuadNEstimates sets n_estimates: The independent estimates. Default: 8.
+func IntegrateQmcQuadNEstimates(v int64) Option { return With("n_estimates", Int(v)) }
+
+// IntegrateQmcQuadNPoints sets n_points: The points of each. Default: 1024.
+func IntegrateQmcQuadNPoints(v int64) Option { return With("n_points", Int(v)) }
+
+// IntegrateQmcQuadQrng sets qrng: A stats.qmc Sobol or Halton object of len(a) variables, or None for a scrambled Halton of a fixed seed. Default: None.
+func IntegrateQmcQuadQrng(v Estimator) Option { return With("qrng", Nested(v)) }
+
+// IntegrateQmcQuadQrngNone sets qrng to None.
+func IntegrateQmcQuadQrngNone() Option { return With("qrng", None()) }
+
+// IntegrateQmcQuadLog sets log: Must be False: the program answers the integrand, not its logarithm. Default: False.
+func IntegrateQmcQuadLog(v bool) Option { return With("log", Bool(v)) }
+
+// IntegrateQmcQuadDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateQmcQuadDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateQmcQuadDeviceNone sets device to None.
+func IntegrateQmcQuadDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateSolveBvp = &function{path: "integrate.solve_bvp", forms: []outputForm{{name: "sol", nested: true}}}
+
+// IntegrateSolveBvp is integrate.solve_bvp: Solve a boundary value problem dy/dx = f(x, y, p) + S y / (x - a), bc(y(a), y(b), p) = 0 on [a, b] (SciPy's solve_bvp). fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of x (one value), y (n values) and p (k values), which answers dy/dx (n values); bc one of y(a), y(b) and p, which answers n + k residuals. x is the first mesh, y the guess at its nodes, (n, m). The solution is a cubic spline whose slope is right at the nodes and the middles; Newton's method finds it, and the mesh gets nodes where the relative residual is above tol. Every node's work runs side by side, and the linear system is solved by pairs of neighbouring blocks, the same on every device. Returns SciPy's result: sol, p, x, y, yp, rms_residuals, niter, status, message and success, float64. Example: fun = (y1, 6 x), bc = (y0(0), y0(1) - 1) gives y0 = x^3. The solution is computed in 64-bit arithmetic. Differences from SciPy: sol is the spline's coefficients and nodes, a dict c (4, m - 1, n) and x, as interpolate.PPoly stores them: interpolate.ppoly(res.sol['c'], res.sol['x'], t) is the solution at the times t, (len(t), n), and with nu=1 its slope; without fun_jac or bc_jac the program is differentiated exactly; complex problems are not solved, and nothing is printed.
+// Its arrays: x (F64); y (F64); p (F64, nil: not given); s (F64, nil: not given).
+// Its options: IntegrateSolveBvpFun, IntegrateSolveBvpBc, IntegrateSolveBvpFunJac, IntegrateSolveBvpBcJac, IntegrateSolveBvpTol, IntegrateSolveBvpMaxNodes, IntegrateSolveBvpVerbose, IntegrateSolveBvpBcTol, IntegrateSolveBvpDevice.
+// It returns the function's outputs by name: sol (data), p (data), x (data), y (data), yp (data), rms_residuals (data), niter (data), status (data), message (data), success (data).
+func IntegrateSolveBvp(x Array, y Array, p Array, s Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateSolveBvp.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"p", p, rankAsGiven}, {"S", s, rankAsGiven}}, opts)
+}
+
+// IntegrateSolveBvpFun sets fun: The right-hand side: a program of x, y and p. Default: None.
+func IntegrateSolveBvpFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// IntegrateSolveBvpFunNone sets fun to None.
+func IntegrateSolveBvpFunNone() Option { return With("fun", None()) }
+
+// IntegrateSolveBvpBc sets bc: The boundary conditions: a program of y(a), y(b) and p that answers what must be 0. Default: None.
+func IntegrateSolveBvpBc(v Estimator) Option { return With("bc", Nested(v)) }
+
+// IntegrateSolveBvpBcNone sets bc to None.
+func IntegrateSolveBvpBcNone() Option { return With("bc", None()) }
+
+// IntegrateSolveBvpFunJac sets fun_jac: A program of what fun takes that answers its Jacobian, (n, n + k): a row a value of f, df / dy, then df / dp. None differentiates fun. Default: None.
+func IntegrateSolveBvpFunJac(v Estimator) Option { return With("fun_jac", Nested(v)) }
+
+// IntegrateSolveBvpFunJacNone sets fun_jac to None.
+func IntegrateSolveBvpFunJacNone() Option { return With("fun_jac", None()) }
+
+// IntegrateSolveBvpBcJac sets bc_jac: A program of what bc takes that answers its Jacobian, (n + k, 2 n + k): a row a residual, by y(a), y(b), then p. None differentiates bc. Default: None.
+func IntegrateSolveBvpBcJac(v Estimator) Option { return With("bc_jac", Nested(v)) }
+
+// IntegrateSolveBvpBcJacNone sets bc_jac to None.
+func IntegrateSolveBvpBcJacNone() Option { return With("bc_jac", None()) }
+
+// IntegrateSolveBvpTol sets tol: The largest relative residual of an interval, a root mean square. Default: 0.001.
+func IntegrateSolveBvpTol(v float64) Option { return With("tol", Float(v)) }
+
+// IntegrateSolveBvpMaxNodes sets max_nodes: The most nodes the mesh may grow to. Default: 1000.
+func IntegrateSolveBvpMaxNodes(v int64) Option { return With("max_nodes", Int(v)) }
+
+// IntegrateSolveBvpVerbose sets verbose: Must be 0: nothing is printed. Default: 0.
+func IntegrateSolveBvpVerbose(v int64) Option { return With("verbose", Int(v)) }
+
+// IntegrateSolveBvpBcTol sets bc_tol: The largest boundary residual; None is tol. Default: None.
+func IntegrateSolveBvpBcTol(v float64) Option { return With("bc_tol", Float(v)) }
+
+// IntegrateSolveBvpBcTolNone sets bc_tol to None.
+func IntegrateSolveBvpBcTolNone() Option { return With("bc_tol", None()) }
+
+// IntegrateSolveBvpDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateSolveBvpDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateSolveBvpDeviceNone sets device to None.
+func IntegrateSolveBvpDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateNewtonCotes = &function{path: "integrate.newton_cotes"}
+
+// IntegrateNewtonCotes is integrate.newton_cotes: The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table, made on the CPU for every device.
+// Its options: IntegrateNewtonCotesRn, IntegrateNewtonCotesEqual, IntegrateNewtonCotesDevice.
+// It returns the function's outputs by name: an (data), B (data).
+func IntegrateNewtonCotes(opts ...Option) (Outputs, error) {
+	return fnIntegrateNewtonCotes.call(nil, opts)
+}
+
+// IntegrateNewtonCotesRn sets rn (int|array|list: give a Value, such as Int, Float, Str, Dict or None): The order, 1 to 1000, or the positions of the samples. Required.
+func IntegrateNewtonCotesRn(v Value) Option { return With("rn", v) }
+
+// IntegrateNewtonCotesEqual sets equal: 1 takes the samples as equally spaced. Default: 0.
+func IntegrateNewtonCotesEqual(v int64) Option { return With("equal", Int(v)) }
+
+// IntegrateNewtonCotesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateNewtonCotesDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateNewtonCotesDeviceNone sets device to None.
+func IntegrateNewtonCotesDeviceNone() Option { return With("device", None()) }
+
+var fnIntegrateLebedevRule = &function{path: "integrate.lebedev_rule"}
+
+// IntegrateLebedevRule is integrate.lebedev_rule: Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.
+// Its options: IntegrateLebedevRuleN, IntegrateLebedevRuleDevice.
+// It returns the function's outputs by name: x (data), w (data).
+func IntegrateLebedevRule(opts ...Option) (Outputs, error) {
+	return fnIntegrateLebedevRule.call(nil, opts)
+}
+
+// IntegrateLebedevRuleN sets n: The order of the rule. Required.
+func IntegrateLebedevRuleN(v int64) Option { return With("n", Int(v)) }
+
+// IntegrateLebedevRuleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IntegrateLebedevRuleDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateLebedevRuleDeviceNone sets device to None.
+func IntegrateLebedevRuleDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePpoly = &function{path: "interpolate.ppoly"}
+
+// InterpolatePpoly is interpolate.ppoly: Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: ppoly(res.sol['c'], res.sol['x'], t) is the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3]. Every value is a thread on the GPU, and the same bits on every device.
+// Its arrays: c (F64); x (F64); xnew (F64).
+// Its options: InterpolatePpolyNu, InterpolatePpolyExtrapolate, InterpolatePpolyDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolatePpoly(c Array, x Array, xnew Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePpoly.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
+}
+
+// InterpolatePpolyNu sets nu: The order of the derivative, 0 for the value. Default: 0.
+func InterpolatePpolyNu(v int64) Option { return With("nu", Int(v)) }
+
+// InterpolatePpolyExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): What is answered beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the piece one or more periods away. One of 'periodic'. Default: None.
+func InterpolatePpolyExtrapolate(v Value) Option { return With("extrapolate", v) }
+
+// InterpolatePpolyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePpolyDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePpolyDeviceNone sets device to None.
+func InterpolatePpolyDeviceNone() Option { return With("device", None()) }
 
 var fnIsotonicIsotonicRegression = &function{path: "isotonic.isotonic_regression"}
 
@@ -7318,7 +8700,7 @@ func LinalgSolveOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) 
 // LinalgSolveCheckFinite sets check_finite: Refuse an infinity or NaN in a or b before solving; with False such inputs give NaN. Default: True.
 func LinalgSolveCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
 
-// LinalgSolveAssumeA sets assume_a: The structure of a SciPy's solvers read: None, 'general' or 'gen', 'diagonal', 'tridiagonal', 'banded', 'upper triangular', 'lower triangular', 'pos' or 'positive definite', 'sym' or 'symmetric', 'her' or 'hermitian'. One of 'general', 'gen', 'banded', 'diagonal', 'upper triangular', 'lower triangular', 'pos', 'positive definite', 'sym', 'symmetric', 'her', 'hermitian', 'tridiagonal'. Default: None.
+// LinalgSolveAssumeA sets assume_a: The structure of a SciPy's solvers read: None, 'general' or 'gen', 'diagonal', 'tridiagonal', 'banded', 'upper triangular', 'lower triangular', 'pos' or 'positive definite', 'sym' or 'symmetric', 'her' or 'hermitian'. 'banded' runs the general solve, which reads every entry (no band solver is used; the solution is the same). One of 'general', 'gen', 'banded', 'diagonal', 'upper triangular', 'lower triangular', 'pos', 'positive definite', 'sym', 'symmetric', 'her', 'hermitian', 'tridiagonal'. Default: None.
 func LinalgSolveAssumeA(v string) Option { return With("assume_a", Str(v)) }
 
 // LinalgSolveAssumeANone sets assume_a to None.
@@ -8171,7 +9553,7 @@ func LinalgSolveContinuousLyapunovDeviceNone() Option { return With("device", No
 
 var fnLinalgSolveDiscreteLyapunov = &function{path: "linalg.solve_discrete_lyapunov"}
 
-// LinalgSolveDiscreteLyapunov is linalg.solve_discrete_lyapunov: Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
+// LinalgSolveDiscreteLyapunov is linalg.solve_discrete_lyapunov: Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
 // Its arrays: a (F32); q (F32).
 // Its options: LinalgSolveDiscreteLyapunovMethod, LinalgSolveDiscreteLyapunovDevice.
 // It returns the function's outputs by name: x (data).
@@ -9339,7 +10721,7 @@ func LinearModelRidgeRegression(x Array, y Array, sampleWeight Array, opts ...Op
 // LinearModelRidgeRegressionAlpha sets alpha: Regularization strength, >= 0 (one value for every target). Required.
 func LinearModelRidgeRegressionAlpha(v float64) Option { return With("alpha", Float(v)) }
 
-// LinearModelRidgeRegressionSolver sets solver: 'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words. One of 'auto', 'svd', 'cholesky', 'lsqr', 'sparse_cg', 'sag', 'saga', 'lbfgs'. Default: 'auto'.
+// LinearModelRidgeRegressionSolver sets solver: 'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words. 'sag' does not run stochastic average gradient: the ridge problem has one solution, the closed-form solve gives it exactly, and scikit-learn's 'sag' iterates toward that same solution. One of 'auto', 'svd', 'cholesky', 'lsqr', 'sparse_cg', 'sag', 'saga', 'lbfgs'. Default: 'auto'.
 func LinearModelRidgeRegressionSolver(v string) Option { return With("solver", Str(v)) }
 
 // LinearModelRidgeRegressionMaxIter sets max_iter: The most solver iterations with positive=True, at least 1; None is 15000. A fit it cuts warns. The closed-form solve runs no iterations. Default: None.
@@ -14748,10 +16130,10 @@ func NdimageBinaryFillHolesOutput(v *Matrix[float64]) Option {
 // NdimageBinaryFillHolesOutputNone sets output to None.
 func NdimageBinaryFillHolesOutputNone() Option { return With("output", None()) }
 
-// NdimageBinaryFillHolesOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
+// NdimageBinaryFillHolesOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Where the structure's centre lies from its middle element, one whole number or one for each filtered axis. Default: 0.
 func NdimageBinaryFillHolesOrigin(v Value) Option { return With("origin", v) }
 
-// NdimageBinaryFillHolesAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryFillHolesAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes the structure acts over (None: every axis). Default: None.
 func NdimageBinaryFillHolesAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryFillHolesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -14769,21 +16151,15 @@ func NdimageBinaryFillHolesDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryErosion = &function{path: "ndimage.binary_erosion"}
 
 // NdimageBinaryErosion is ndimage.binary_erosion: Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given).
-// Its options: NdimageBinaryErosionIterations, NdimageBinaryErosionMask, NdimageBinaryErosionOutput, NdimageBinaryErosionBorderValue, NdimageBinaryErosionOrigin, NdimageBinaryErosionBruteForce, NdimageBinaryErosionAxes, NdimageBinaryErosionNumericMode, NdimageBinaryErosionDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
+// Its options: NdimageBinaryErosionIterations, NdimageBinaryErosionOutput, NdimageBinaryErosionBorderValue, NdimageBinaryErosionOrigin, NdimageBinaryErosionBruteForce, NdimageBinaryErosionAxes, NdimageBinaryErosionNumericMode, NdimageBinaryErosionDevice.
 // It returns the function's outputs by name: out (data).
-func NdimageBinaryErosion(input Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryErosion.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageBinaryErosion(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryErosion.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
 }
 
-// NdimageBinaryErosionIterations sets iterations: How many times the erosion is applied. Default: 1.
+// NdimageBinaryErosionIterations sets iterations: How many times the erosion is applied; below 1, until nothing changes. Default: 1.
 func NdimageBinaryErosionIterations(v int64) Option { return With("iterations", Int(v)) }
-
-// NdimageBinaryErosionMask sets mask: Only None. Default: None.
-func NdimageBinaryErosionMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
-
-// NdimageBinaryErosionMaskNone sets mask to None.
-func NdimageBinaryErosionMaskNone() Option { return With("mask", None()) }
 
 // NdimageBinaryErosionOutput sets output: Only None. Default: None.
 func NdimageBinaryErosionOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
@@ -14794,13 +16170,13 @@ func NdimageBinaryErosionOutputNone() Option { return With("output", None()) }
 // NdimageBinaryErosionBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
 func NdimageBinaryErosionBorderValue(v Value) Option { return With("border_value", v) }
 
-// NdimageBinaryErosionOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
+// NdimageBinaryErosionOrigin sets origin (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The structure's placement, one value or one for each filtered axis (0: centred). Default: 0.
 func NdimageBinaryErosionOrigin(v Value) Option { return With("origin", v) }
 
 // NdimageBinaryErosionBruteForce sets brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer). Default: False.
 func NdimageBinaryErosionBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
-// NdimageBinaryErosionAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryErosionAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes the structure acts over (None: every axis). Default: None.
 func NdimageBinaryErosionAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryErosionNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -14818,21 +16194,15 @@ func NdimageBinaryErosionDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryDilation = &function{path: "ndimage.binary_dilation"}
 
 // NdimageBinaryDilation is ndimage.binary_dilation: Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given).
-// Its options: NdimageBinaryDilationIterations, NdimageBinaryDilationMask, NdimageBinaryDilationOutput, NdimageBinaryDilationBorderValue, NdimageBinaryDilationOrigin, NdimageBinaryDilationBruteForce, NdimageBinaryDilationAxes, NdimageBinaryDilationNumericMode, NdimageBinaryDilationDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
+// Its options: NdimageBinaryDilationIterations, NdimageBinaryDilationOutput, NdimageBinaryDilationBorderValue, NdimageBinaryDilationOrigin, NdimageBinaryDilationBruteForce, NdimageBinaryDilationAxes, NdimageBinaryDilationNumericMode, NdimageBinaryDilationDevice.
 // It returns the function's outputs by name: out (data).
-func NdimageBinaryDilation(input Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryDilation.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageBinaryDilation(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryDilation.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
 }
 
-// NdimageBinaryDilationIterations sets iterations: How many times the dilation is applied. Default: 1.
+// NdimageBinaryDilationIterations sets iterations: How many times the dilation is applied; below 1, until nothing changes. Default: 1.
 func NdimageBinaryDilationIterations(v int64) Option { return With("iterations", Int(v)) }
-
-// NdimageBinaryDilationMask sets mask: Only None. Default: None.
-func NdimageBinaryDilationMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
-
-// NdimageBinaryDilationMaskNone sets mask to None.
-func NdimageBinaryDilationMaskNone() Option { return With("mask", None()) }
 
 // NdimageBinaryDilationOutput sets output: Only None. Default: None.
 func NdimageBinaryDilationOutput(v *Matrix[float64]) Option {
@@ -14845,13 +16215,13 @@ func NdimageBinaryDilationOutputNone() Option { return With("output", None()) }
 // NdimageBinaryDilationBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
 func NdimageBinaryDilationBorderValue(v Value) Option { return With("border_value", v) }
 
-// NdimageBinaryDilationOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
+// NdimageBinaryDilationOrigin sets origin (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The structure's placement, one value or one for each filtered axis (0: centred). Default: 0.
 func NdimageBinaryDilationOrigin(v Value) Option { return With("origin", v) }
 
 // NdimageBinaryDilationBruteForce sets brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer). Default: False.
 func NdimageBinaryDilationBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
-// NdimageBinaryDilationAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryDilationAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes the structure acts over (None: every axis). Default: None.
 func NdimageBinaryDilationAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryDilationNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -14869,11 +16239,11 @@ func NdimageBinaryDilationDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryOpening = &function{path: "ndimage.binary_opening"}
 
 // NdimageBinaryOpening is ndimage.binary_opening: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given).
-// Its options: NdimageBinaryOpeningIterations, NdimageBinaryOpeningOutput, NdimageBinaryOpeningOrigin, NdimageBinaryOpeningMask, NdimageBinaryOpeningBorderValue, NdimageBinaryOpeningBruteForce, NdimageBinaryOpeningAxes, NdimageBinaryOpeningNumericMode, NdimageBinaryOpeningDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
+// Its options: NdimageBinaryOpeningIterations, NdimageBinaryOpeningOutput, NdimageBinaryOpeningOrigin, NdimageBinaryOpeningBorderValue, NdimageBinaryOpeningBruteForce, NdimageBinaryOpeningAxes, NdimageBinaryOpeningNumericMode, NdimageBinaryOpeningDevice.
 // It returns the function's outputs by name: out (data).
-func NdimageBinaryOpening(input Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryOpening.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageBinaryOpening(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryOpening.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
 }
 
 // NdimageBinaryOpeningIterations sets iterations: How many erosions (then dilations). Default: 1.
@@ -14885,14 +16255,8 @@ func NdimageBinaryOpeningOutput(v *Matrix[float64]) Option { return With("output
 // NdimageBinaryOpeningOutputNone sets output to None.
 func NdimageBinaryOpeningOutputNone() Option { return With("output", None()) }
 
-// NdimageBinaryOpeningOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
+// NdimageBinaryOpeningOrigin sets origin (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The structure's placement, one value or one for each filtered axis (0: centred). Default: 0.
 func NdimageBinaryOpeningOrigin(v Value) Option { return With("origin", v) }
-
-// NdimageBinaryOpeningMask sets mask: Only None. Default: None.
-func NdimageBinaryOpeningMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
-
-// NdimageBinaryOpeningMaskNone sets mask to None.
-func NdimageBinaryOpeningMaskNone() Option { return With("mask", None()) }
 
 // NdimageBinaryOpeningBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
 func NdimageBinaryOpeningBorderValue(v Value) Option { return With("border_value", v) }
@@ -14900,7 +16264,7 @@ func NdimageBinaryOpeningBorderValue(v Value) Option { return With("border_value
 // NdimageBinaryOpeningBruteForce sets brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer). Default: False.
 func NdimageBinaryOpeningBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
-// NdimageBinaryOpeningAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryOpeningAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes the structure acts over (None: every axis). Default: None.
 func NdimageBinaryOpeningAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryOpeningNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -14918,11 +16282,11 @@ func NdimageBinaryOpeningDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryClosing = &function{path: "ndimage.binary_closing"}
 
 // NdimageBinaryClosing is ndimage.binary_closing: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given).
-// Its options: NdimageBinaryClosingIterations, NdimageBinaryClosingOutput, NdimageBinaryClosingOrigin, NdimageBinaryClosingMask, NdimageBinaryClosingBorderValue, NdimageBinaryClosingBruteForce, NdimageBinaryClosingAxes, NdimageBinaryClosingNumericMode, NdimageBinaryClosingDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
+// Its options: NdimageBinaryClosingIterations, NdimageBinaryClosingOutput, NdimageBinaryClosingOrigin, NdimageBinaryClosingBorderValue, NdimageBinaryClosingBruteForce, NdimageBinaryClosingAxes, NdimageBinaryClosingNumericMode, NdimageBinaryClosingDevice.
 // It returns the function's outputs by name: out (data).
-func NdimageBinaryClosing(input Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryClosing.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageBinaryClosing(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryClosing.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
 }
 
 // NdimageBinaryClosingIterations sets iterations: How many dilations (then erosions). Default: 1.
@@ -14934,14 +16298,8 @@ func NdimageBinaryClosingOutput(v *Matrix[float64]) Option { return With("output
 // NdimageBinaryClosingOutputNone sets output to None.
 func NdimageBinaryClosingOutputNone() Option { return With("output", None()) }
 
-// NdimageBinaryClosingOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
+// NdimageBinaryClosingOrigin sets origin (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The structure's placement, one value or one for each filtered axis (0: centred). Default: 0.
 func NdimageBinaryClosingOrigin(v Value) Option { return With("origin", v) }
-
-// NdimageBinaryClosingMask sets mask: Only None. Default: None.
-func NdimageBinaryClosingMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
-
-// NdimageBinaryClosingMaskNone sets mask to None.
-func NdimageBinaryClosingMaskNone() Option { return With("mask", None()) }
 
 // NdimageBinaryClosingBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
 func NdimageBinaryClosingBorderValue(v Value) Option { return With("border_value", v) }
@@ -14949,7 +16307,7 @@ func NdimageBinaryClosingBorderValue(v Value) Option { return With("border_value
 // NdimageBinaryClosingBruteForce sets brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer). Default: False.
 func NdimageBinaryClosingBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
-// NdimageBinaryClosingAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryClosingAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes the structure acts over (None: every axis). Default: None.
 func NdimageBinaryClosingAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryClosingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -14988,6 +16346,2169 @@ func NdimageLabelDevice(v string) Option { return With("device", Str(v)) }
 
 // NdimageLabelDeviceNone sets device to None.
 func NdimageLabelDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageBinaryHitOrMiss = &function{path: "ndimage.binary_hit_or_miss"}
+
+// NdimageBinaryHitOrMiss is ndimage.binary_hit_or_miss: Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
+// Its arrays: input (F32); structure1 (F32, nil: not given); structure2 (F32, nil: not given).
+// Its options: NdimageBinaryHitOrMissOutput, NdimageBinaryHitOrMissOrigin1, NdimageBinaryHitOrMissOrigin2, NdimageBinaryHitOrMissAxes, NdimageBinaryHitOrMissDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageBinaryHitOrMiss(input Array, structure1 Array, structure2 Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryHitOrMiss.call([]fnArray{{"input", input, rankAsGiven}, {"structure1", structure1, rankAsGiven}, {"structure2", structure2, rankAsGiven}}, opts)
+}
+
+// NdimageBinaryHitOrMissOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageBinaryHitOrMissOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageBinaryHitOrMissOutputNone sets output to None.
+func NdimageBinaryHitOrMissOutputNone() Option { return With("output", None()) }
+
+// NdimageBinaryHitOrMissOrigin1 sets origin1 (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): structure1's placement, one value or one for each filtered axis. Default: 0.
+func NdimageBinaryHitOrMissOrigin1(v Value) Option { return With("origin1", v) }
+
+// NdimageBinaryHitOrMissOrigin2 sets origin2 (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): structure2's placement (None: origin1). Default: None.
+func NdimageBinaryHitOrMissOrigin2(v Value) Option { return With("origin2", v) }
+
+// NdimageBinaryHitOrMissAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes the structure acts over (None: every axis). Default: None.
+func NdimageBinaryHitOrMissAxes(v Value) Option { return With("axes", v) }
+
+// NdimageBinaryHitOrMissDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageBinaryHitOrMissDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageBinaryHitOrMissDeviceNone sets device to None.
+func NdimageBinaryHitOrMissDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageBinaryPropagation = &function{path: "ndimage.binary_propagation"}
+
+// NdimageBinaryPropagation is ndimage.binary_propagation: Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
+// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
+// Its options: NdimageBinaryPropagationOutput, NdimageBinaryPropagationBorderValue, NdimageBinaryPropagationOrigin, NdimageBinaryPropagationAxes, NdimageBinaryPropagationDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageBinaryPropagation(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryPropagation.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
+}
+
+// NdimageBinaryPropagationOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageBinaryPropagationOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageBinaryPropagationOutputNone sets output to None.
+func NdimageBinaryPropagationOutputNone() Option { return With("output", None()) }
+
+// NdimageBinaryPropagationBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read past the edges (its truth). Default: 0.
+func NdimageBinaryPropagationBorderValue(v Value) Option { return With("border_value", v) }
+
+// NdimageBinaryPropagationOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The structure's placement, one value or one for each filtered axis. Default: 0.
+func NdimageBinaryPropagationOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageBinaryPropagationAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes the structure acts over (None: every axis). Default: None.
+func NdimageBinaryPropagationAxes(v Value) Option { return With("axes", v) }
+
+// NdimageBinaryPropagationDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageBinaryPropagationDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageBinaryPropagationDeviceNone sets device to None.
+func NdimageBinaryPropagationDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGenerateBinaryStructure = &function{path: "ndimage.generate_binary_structure"}
+
+// NdimageGenerateBinaryStructure is ndimage.generate_binary_structure: A binary structure for morphology (scipy.ndimage.generate_binary_structure): of the 3 x .. x 3 elements the ones at most connectivity steps along the axes from the centre. Example: generate_binary_structure(2, 1) is the cross [[F, T, F], [T, T, T], [F, T, F]].
+// Its options: NdimageGenerateBinaryStructureRank, NdimageGenerateBinaryStructureConnectivity.
+// It returns the function's outputs by name: out (data).
+func NdimageGenerateBinaryStructure(opts ...Option) (Outputs, error) {
+	return fnNdimageGenerateBinaryStructure.call(nil, opts)
+}
+
+// NdimageGenerateBinaryStructureRank sets rank: The number of dimensions, at most 8; below 1 the answer is a single True. Required.
+func NdimageGenerateBinaryStructureRank(v int64) Option { return With("rank", Int(v)) }
+
+// NdimageGenerateBinaryStructureConnectivity sets connectivity: 1 joins neighbours along one axis only; rank joins every neighbour. Below 1 it is 1. Required.
+func NdimageGenerateBinaryStructureConnectivity(v int64) Option {
+	return With("connectivity", Int(v))
+}
+
+var fnNdimageIterateStructure = &function{path: "ndimage.iterate_structure"}
+
+// NdimageIterateStructure is ndimage.iterate_structure: The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it).
+// Its arrays: structure (F32).
+// Its options: NdimageIterateStructureIterations, NdimageIterateStructureOrigin, NdimageIterateStructureDevice.
+// It returns the function's outputs by name: iterated_structure (data), modified_origin (data).
+func NdimageIterateStructure(structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageIterateStructure.call([]fnArray{{"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageIterateStructureIterations sets iterations: The number of dilations; below 2 the answer is the structure itself. Required.
+func NdimageIterateStructureIterations(v int64) Option { return With("iterations", Int(v)) }
+
+// NdimageIterateStructureOrigin sets origin (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The structure's origin, one value or one for each axis; None answers the structure alone. Default: None.
+func NdimageIterateStructureOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageIterateStructureDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageIterateStructureDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageIterateStructureDeviceNone sets device to None.
+func NdimageIterateStructureDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGenericFilter = &function{path: "ndimage.generic_filter"}
+
+// NdimageGenericFilter is ndimage.generic_filter: scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGenericFilterFunction, NdimageGenericFilterSize, NdimageGenericFilterFootprint, NdimageGenericFilterOutput, NdimageGenericFilterMode, NdimageGenericFilterCval, NdimageGenericFilterOrigin, NdimageGenericFilterExtraArguments, NdimageGenericFilterExtraKeywords, NdimageGenericFilterAxes, NdimageGenericFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGenericFilter(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGenericFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGenericFilterFunction sets function: The function scipy calls on each window; refused. Required.
+func NdimageGenericFilterFunction(v string) Option { return With("function", Str(v)) }
+
+// NdimageGenericFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilterSize(v Value) Option { return With("size", v) }
+
+// NdimageGenericFilterFootprint sets footprint: As scipy's; not read. Default: None.
+func NdimageGenericFilterFootprint(v *Matrix[float64]) Option {
+	return With("footprint", MatrixValue(v))
+}
+
+// NdimageGenericFilterFootprintNone sets footprint to None.
+func NdimageGenericFilterFootprintNone() Option { return With("footprint", None()) }
+
+// NdimageGenericFilterOutput sets output: As scipy's; not read. Default: None.
+func NdimageGenericFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageGenericFilterOutputNone sets output to None.
+func NdimageGenericFilterOutputNone() Option { return With("output", None()) }
+
+// NdimageGenericFilterMode sets mode: As scipy's; not read. Default: None.
+func NdimageGenericFilterMode(v string) Option { return With("mode", Str(v)) }
+
+// NdimageGenericFilterModeNone sets mode to None.
+func NdimageGenericFilterModeNone() Option { return With("mode", None()) }
+
+// NdimageGenericFilterCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimageGenericFilterOrigin sets origin (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilterOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageGenericFilterExtraArguments sets extra_arguments (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilterExtraArguments(v Value) Option { return With("extra_arguments", v) }
+
+// NdimageGenericFilterExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilterExtraKeywords(v Value) Option { return With("extra_keywords", v) }
+
+// NdimageGenericFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGenericFilterDevice sets device: Where the computation would run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGenericFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGenericFilterDeviceNone sets device to None.
+func NdimageGenericFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGenericFilter1d = &function{path: "ndimage.generic_filter1d"}
+
+// NdimageGenericFilter1d is ndimage.generic_filter1d: scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called. correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an axis.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGenericFilter1dFunction, NdimageGenericFilter1dFilterSize, NdimageGenericFilter1dAxis, NdimageGenericFilter1dOutput, NdimageGenericFilter1dMode, NdimageGenericFilter1dCval, NdimageGenericFilter1dOrigin, NdimageGenericFilter1dExtraArguments, NdimageGenericFilter1dExtraKeywords, NdimageGenericFilter1dDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGenericFilter1d(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGenericFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGenericFilter1dFunction sets function: The function scipy calls on each line; refused. Required.
+func NdimageGenericFilter1dFunction(v string) Option { return With("function", Str(v)) }
+
+// NdimageGenericFilter1dFilterSize sets filter_size: As scipy's; not read. Required.
+func NdimageGenericFilter1dFilterSize(v int64) Option { return With("filter_size", Int(v)) }
+
+// NdimageGenericFilter1dAxis sets axis: As scipy's; not read. Default: None.
+func NdimageGenericFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageGenericFilter1dAxisNone sets axis to None.
+func NdimageGenericFilter1dAxisNone() Option { return With("axis", None()) }
+
+// NdimageGenericFilter1dOutput sets output: As scipy's; not read. Default: None.
+func NdimageGenericFilter1dOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageGenericFilter1dOutputNone sets output to None.
+func NdimageGenericFilter1dOutputNone() Option { return With("output", None()) }
+
+// NdimageGenericFilter1dMode sets mode: As scipy's; not read. Default: None.
+func NdimageGenericFilter1dMode(v string) Option { return With("mode", Str(v)) }
+
+// NdimageGenericFilter1dModeNone sets mode to None.
+func NdimageGenericFilter1dModeNone() Option { return With("mode", None()) }
+
+// NdimageGenericFilter1dCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilter1dCval(v Value) Option { return With("cval", v) }
+
+// NdimageGenericFilter1dOrigin sets origin (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilter1dOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageGenericFilter1dExtraArguments sets extra_arguments (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilter1dExtraArguments(v Value) Option { return With("extra_arguments", v) }
+
+// NdimageGenericFilter1dExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericFilter1dExtraKeywords(v Value) Option { return With("extra_keywords", v) }
+
+// NdimageGenericFilter1dDevice sets device: Where the computation would run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGenericFilter1dDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGenericFilter1dDeviceNone sets device to None.
+func NdimageGenericFilter1dDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageVectorizedFilter = &function{path: "ndimage.vectorized_filter"}
+
+// NdimageVectorizedFilter is ndimage.vectorized_filter: scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageVectorizedFilterFunction, NdimageVectorizedFilterSize, NdimageVectorizedFilterFootprint, NdimageVectorizedFilterOutput, NdimageVectorizedFilterMode, NdimageVectorizedFilterCval, NdimageVectorizedFilterOrigin, NdimageVectorizedFilterAxes, NdimageVectorizedFilterBatchMemory, NdimageVectorizedFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageVectorizedFilter(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageVectorizedFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageVectorizedFilterFunction sets function: The function scipy calls on the windows; refused. Required.
+func NdimageVectorizedFilterFunction(v string) Option { return With("function", Str(v)) }
+
+// NdimageVectorizedFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageVectorizedFilterSize(v Value) Option { return With("size", v) }
+
+// NdimageVectorizedFilterFootprint sets footprint: As scipy's; not read. Default: None.
+func NdimageVectorizedFilterFootprint(v *Matrix[float64]) Option {
+	return With("footprint", MatrixValue(v))
+}
+
+// NdimageVectorizedFilterFootprintNone sets footprint to None.
+func NdimageVectorizedFilterFootprintNone() Option { return With("footprint", None()) }
+
+// NdimageVectorizedFilterOutput sets output: As scipy's; not read. Default: None.
+func NdimageVectorizedFilterOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageVectorizedFilterOutputNone sets output to None.
+func NdimageVectorizedFilterOutputNone() Option { return With("output", None()) }
+
+// NdimageVectorizedFilterMode sets mode: As scipy's; not read. Default: None.
+func NdimageVectorizedFilterMode(v string) Option { return With("mode", Str(v)) }
+
+// NdimageVectorizedFilterModeNone sets mode to None.
+func NdimageVectorizedFilterModeNone() Option { return With("mode", None()) }
+
+// NdimageVectorizedFilterCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageVectorizedFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimageVectorizedFilterOrigin sets origin (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageVectorizedFilterOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageVectorizedFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageVectorizedFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimageVectorizedFilterBatchMemory sets batch_memory: As scipy's; not read. Default: None.
+func NdimageVectorizedFilterBatchMemory(v int64) Option { return With("batch_memory", Int(v)) }
+
+// NdimageVectorizedFilterBatchMemoryNone sets batch_memory to None.
+func NdimageVectorizedFilterBatchMemoryNone() Option { return With("batch_memory", None()) }
+
+// NdimageVectorizedFilterDevice sets device: Where the computation would run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageVectorizedFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageVectorizedFilterDeviceNone sets device to None.
+func NdimageVectorizedFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGenericLaplace = &function{path: "ndimage.generic_laplace"}
+
+// NdimageGenericLaplace is ndimage.generic_laplace: scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGenericLaplaceDerivative2, NdimageGenericLaplaceOutput, NdimageGenericLaplaceMode, NdimageGenericLaplaceCval, NdimageGenericLaplaceExtraArguments, NdimageGenericLaplaceExtraKeywords, NdimageGenericLaplaceAxes, NdimageGenericLaplaceDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGenericLaplace(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGenericLaplace.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGenericLaplaceDerivative2 sets derivative2: The second derivative scipy calls along each axis; refused. Required.
+func NdimageGenericLaplaceDerivative2(v string) Option { return With("derivative2", Str(v)) }
+
+// NdimageGenericLaplaceOutput sets output: As scipy's; not read. Default: None.
+func NdimageGenericLaplaceOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageGenericLaplaceOutputNone sets output to None.
+func NdimageGenericLaplaceOutputNone() Option { return With("output", None()) }
+
+// NdimageGenericLaplaceMode sets mode: As scipy's; not read. Default: None.
+func NdimageGenericLaplaceMode(v string) Option { return With("mode", Str(v)) }
+
+// NdimageGenericLaplaceModeNone sets mode to None.
+func NdimageGenericLaplaceModeNone() Option { return With("mode", None()) }
+
+// NdimageGenericLaplaceCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericLaplaceCval(v Value) Option { return With("cval", v) }
+
+// NdimageGenericLaplaceExtraArguments sets extra_arguments (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericLaplaceExtraArguments(v Value) Option { return With("extra_arguments", v) }
+
+// NdimageGenericLaplaceExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericLaplaceExtraKeywords(v Value) Option { return With("extra_keywords", v) }
+
+// NdimageGenericLaplaceAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGenericLaplaceAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGenericLaplaceDevice sets device: Where the computation would run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGenericLaplaceDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGenericLaplaceDeviceNone sets device to None.
+func NdimageGenericLaplaceDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGeometricTransform = &function{path: "ndimage.geometric_transform"}
+
+// NdimageGeometricTransform is ndimage.geometric_transform: scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called. map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGeometricTransformMapping, NdimageGeometricTransformOutputShape, NdimageGeometricTransformOutput, NdimageGeometricTransformOrder, NdimageGeometricTransformMode, NdimageGeometricTransformCval, NdimageGeometricTransformPrefilter, NdimageGeometricTransformExtraArguments, NdimageGeometricTransformExtraKeywords, NdimageGeometricTransformDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGeometricTransform(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGeometricTransform.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGeometricTransformMapping sets mapping: The function scipy calls for each output element's coordinates; refused. Required.
+func NdimageGeometricTransformMapping(v string) Option { return With("mapping", Str(v)) }
+
+// NdimageGeometricTransformOutputShape sets output_shape (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGeometricTransformOutputShape(v Value) Option { return With("output_shape", v) }
+
+// NdimageGeometricTransformOutput sets output: As scipy's; not read. Default: None.
+func NdimageGeometricTransformOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageGeometricTransformOutputNone sets output to None.
+func NdimageGeometricTransformOutputNone() Option { return With("output", None()) }
+
+// NdimageGeometricTransformOrder sets order: As scipy's; not read. Default: None.
+func NdimageGeometricTransformOrder(v int64) Option { return With("order", Int(v)) }
+
+// NdimageGeometricTransformOrderNone sets order to None.
+func NdimageGeometricTransformOrderNone() Option { return With("order", None()) }
+
+// NdimageGeometricTransformMode sets mode: As scipy's; not read. Default: None.
+func NdimageGeometricTransformMode(v string) Option { return With("mode", Str(v)) }
+
+// NdimageGeometricTransformModeNone sets mode to None.
+func NdimageGeometricTransformModeNone() Option { return With("mode", None()) }
+
+// NdimageGeometricTransformCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGeometricTransformCval(v Value) Option { return With("cval", v) }
+
+// NdimageGeometricTransformPrefilter sets prefilter: As scipy's; not read. Default: None.
+func NdimageGeometricTransformPrefilter(v bool) Option { return With("prefilter", Bool(v)) }
+
+// NdimageGeometricTransformPrefilterNone sets prefilter to None.
+func NdimageGeometricTransformPrefilterNone() Option { return With("prefilter", None()) }
+
+// NdimageGeometricTransformExtraArguments sets extra_arguments (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGeometricTransformExtraArguments(v Value) Option { return With("extra_arguments", v) }
+
+// NdimageGeometricTransformExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+func NdimageGeometricTransformExtraKeywords(v Value) Option { return With("extra_keywords", v) }
+
+// NdimageGeometricTransformDevice sets device: Where the computation would run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGeometricTransformDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGeometricTransformDeviceNone sets device to None.
+func NdimageGeometricTransformDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageLabeledComprehension = &function{path: "ndimage.labeled_comprehension"}
+
+// NdimageLabeledComprehension is ndimage.labeled_comprehension: scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called. sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure each label.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageLabeledComprehensionLabels, NdimageLabeledComprehensionIndex, NdimageLabeledComprehensionFunc, NdimageLabeledComprehensionOutDtype, NdimageLabeledComprehensionDefault, NdimageLabeledComprehensionPassPositions, NdimageLabeledComprehensionDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageLabeledComprehension(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageLabeledComprehension.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageLabeledComprehensionLabels sets labels: As scipy's; not read. Required.
+func NdimageLabeledComprehensionLabels(v *Matrix[float64]) Option {
+	return With("labels", MatrixValue(v))
+}
+
+// NdimageLabeledComprehensionLabelsNone sets labels to None.
+func NdimageLabeledComprehensionLabelsNone() Option { return With("labels", None()) }
+
+// NdimageLabeledComprehensionIndex sets index (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Required.
+func NdimageLabeledComprehensionIndex(v Value) Option { return With("index", v) }
+
+// NdimageLabeledComprehensionFunc sets func: The function scipy calls on each label's elements; refused. Required.
+func NdimageLabeledComprehensionFunc(v string) Option { return With("func", Str(v)) }
+
+// NdimageLabeledComprehensionOutDtype sets out_dtype: As scipy's; not read. Required.
+func NdimageLabeledComprehensionOutDtype(v string) Option { return With("out_dtype", Str(v)) }
+
+// NdimageLabeledComprehensionOutDtypeNone sets out_dtype to None.
+func NdimageLabeledComprehensionOutDtypeNone() Option { return With("out_dtype", None()) }
+
+// NdimageLabeledComprehensionDefault sets default (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Required.
+func NdimageLabeledComprehensionDefault(v Value) Option { return With("default", v) }
+
+// NdimageLabeledComprehensionPassPositions sets pass_positions: As scipy's; not read. Default: None.
+func NdimageLabeledComprehensionPassPositions(v bool) Option {
+	return With("pass_positions", Bool(v))
+}
+
+// NdimageLabeledComprehensionPassPositionsNone sets pass_positions to None.
+func NdimageLabeledComprehensionPassPositionsNone() Option { return With("pass_positions", None()) }
+
+// NdimageLabeledComprehensionDevice sets device: Where the computation would run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageLabeledComprehensionDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageLabeledComprehensionDeviceNone sets device to None.
+func NdimageLabeledComprehensionDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageDistanceTransformEdt = &function{path: "ndimage.distance_transform_edt"}
+
+// NdimageDistanceTransformEdt is ndimage.distance_transform_edt: Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
+// Its arrays: input (F32).
+// Its options: NdimageDistanceTransformEdtSampling, NdimageDistanceTransformEdtReturnDistances, NdimageDistanceTransformEdtReturnIndices, NdimageDistanceTransformEdtDistances, NdimageDistanceTransformEdtIndices, NdimageDistanceTransformEdtDevice.
+// It returns the function's outputs by name: distance_transform (data), feature_transform (data).
+func NdimageDistanceTransformEdt(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageDistanceTransformEdt.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageDistanceTransformEdtSampling sets sampling (int|float|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric. Default: None.
+func NdimageDistanceTransformEdtSampling(v Value) Option { return With("sampling", v) }
+
+// NdimageDistanceTransformEdtReturnDistances sets return_distances: Return the distances. Default: True.
+func NdimageDistanceTransformEdtReturnDistances(v bool) Option {
+	return With("return_distances", Bool(v))
+}
+
+// NdimageDistanceTransformEdtReturnIndices sets return_indices: Return the position of each element's nearest 0. Default: False.
+func NdimageDistanceTransformEdtReturnIndices(v bool) Option {
+	return With("return_indices", Bool(v))
+}
+
+// NdimageDistanceTransformEdtDistances sets distances: Only None: the result is a new array. Default: None.
+func NdimageDistanceTransformEdtDistances(v *Matrix[float64]) Option {
+	return With("distances", MatrixValue(v))
+}
+
+// NdimageDistanceTransformEdtDistancesNone sets distances to None.
+func NdimageDistanceTransformEdtDistancesNone() Option { return With("distances", None()) }
+
+// NdimageDistanceTransformEdtIndices sets indices: Only None: the result is a new array. Default: None.
+func NdimageDistanceTransformEdtIndices(v *Matrix[float64]) Option {
+	return With("indices", MatrixValue(v))
+}
+
+// NdimageDistanceTransformEdtIndicesNone sets indices to None.
+func NdimageDistanceTransformEdtIndicesNone() Option { return With("indices", None()) }
+
+// NdimageDistanceTransformEdtDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageDistanceTransformEdtDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageDistanceTransformEdtDeviceNone sets device to None.
+func NdimageDistanceTransformEdtDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageDistanceTransformCdt = &function{path: "ndimage.distance_transform_cdt"}
+
+// NdimageDistanceTransformCdt is ndimage.distance_transform_cdt: Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
+// Its arrays: input (F32).
+// Its options: NdimageDistanceTransformCdtMetric, NdimageDistanceTransformCdtReturnDistances, NdimageDistanceTransformCdtReturnIndices, NdimageDistanceTransformCdtDistances, NdimageDistanceTransformCdtIndices, NdimageDistanceTransformCdtDevice.
+// It returns the function's outputs by name: distance_transform (data), feature_transform (data).
+func NdimageDistanceTransformCdt(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageDistanceTransformCdt.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageDistanceTransformCdtMetric sets metric (str|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): 'chessboard' (the largest step along an axis), 'taxicab' (the sum of the steps; also 'cityblock', 'manhattan'), or a structure of length 3 on every axis: a step goes from an element to a neighbour that the first half of the structure, in row-major order, keeps, and then to one it keeps turned about the centre, as scipy's two passes do. One of 'taxicab', 'cityblock', 'manhattan', 'chessboard'. Default: 'chessboard'.
+func NdimageDistanceTransformCdtMetric(v Value) Option { return With("metric", v) }
+
+// NdimageDistanceTransformCdtReturnDistances sets return_distances: Return the distances. Default: True.
+func NdimageDistanceTransformCdtReturnDistances(v bool) Option {
+	return With("return_distances", Bool(v))
+}
+
+// NdimageDistanceTransformCdtReturnIndices sets return_indices: Return the position of each element's nearest 0. Default: False.
+func NdimageDistanceTransformCdtReturnIndices(v bool) Option {
+	return With("return_indices", Bool(v))
+}
+
+// NdimageDistanceTransformCdtDistances sets distances: Only None: the result is a new array. Default: None.
+func NdimageDistanceTransformCdtDistances(v *Matrix[float64]) Option {
+	return With("distances", MatrixValue(v))
+}
+
+// NdimageDistanceTransformCdtDistancesNone sets distances to None.
+func NdimageDistanceTransformCdtDistancesNone() Option { return With("distances", None()) }
+
+// NdimageDistanceTransformCdtIndices sets indices: Only None: the result is a new array. Default: None.
+func NdimageDistanceTransformCdtIndices(v *Matrix[float64]) Option {
+	return With("indices", MatrixValue(v))
+}
+
+// NdimageDistanceTransformCdtIndicesNone sets indices to None.
+func NdimageDistanceTransformCdtIndicesNone() Option { return With("indices", None()) }
+
+// NdimageDistanceTransformCdtDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageDistanceTransformCdtDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageDistanceTransformCdtDeviceNone sets device to None.
+func NdimageDistanceTransformCdtDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageDistanceTransformBf = &function{path: "ndimage.distance_transform_bf"}
+
+// NdimageDistanceTransformBf is ndimage.distance_transform_bf: Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
+// Its arrays: input (F32).
+// Its options: NdimageDistanceTransformBfMetric, NdimageDistanceTransformBfSampling, NdimageDistanceTransformBfReturnDistances, NdimageDistanceTransformBfReturnIndices, NdimageDistanceTransformBfDistances, NdimageDistanceTransformBfIndices, NdimageDistanceTransformBfDevice.
+// It returns the function's outputs by name: distance_transform (data), feature_transform (data).
+func NdimageDistanceTransformBf(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageDistanceTransformBf.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageDistanceTransformBfMetric sets metric: 'euclidean', 'taxicab' (also 'cityblock', 'manhattan') or 'chessboard'. One of 'euclidean', 'taxicab', 'cityblock', 'manhattan', 'chessboard'. Default: 'euclidean'.
+func NdimageDistanceTransformBfMetric(v string) Option { return With("metric", Str(v)) }
+
+// NdimageDistanceTransformBfSampling sets sampling (int|float|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric. Default: None.
+func NdimageDistanceTransformBfSampling(v Value) Option { return With("sampling", v) }
+
+// NdimageDistanceTransformBfReturnDistances sets return_distances: Return the distances. Default: True.
+func NdimageDistanceTransformBfReturnDistances(v bool) Option {
+	return With("return_distances", Bool(v))
+}
+
+// NdimageDistanceTransformBfReturnIndices sets return_indices: Return the position of each element's nearest 0. Default: False.
+func NdimageDistanceTransformBfReturnIndices(v bool) Option {
+	return With("return_indices", Bool(v))
+}
+
+// NdimageDistanceTransformBfDistances sets distances: Only None: the result is a new array. Default: None.
+func NdimageDistanceTransformBfDistances(v *Matrix[float64]) Option {
+	return With("distances", MatrixValue(v))
+}
+
+// NdimageDistanceTransformBfDistancesNone sets distances to None.
+func NdimageDistanceTransformBfDistancesNone() Option { return With("distances", None()) }
+
+// NdimageDistanceTransformBfIndices sets indices: Only None: the result is a new array. Default: None.
+func NdimageDistanceTransformBfIndices(v *Matrix[float64]) Option {
+	return With("indices", MatrixValue(v))
+}
+
+// NdimageDistanceTransformBfIndicesNone sets indices to None.
+func NdimageDistanceTransformBfIndicesNone() Option { return With("indices", None()) }
+
+// NdimageDistanceTransformBfDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageDistanceTransformBfDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageDistanceTransformBfDeviceNone sets device to None.
+func NdimageDistanceTransformBfDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageCorrelate1d = &function{path: "ndimage.correlate1d"}
+
+// NdimageCorrelate1d is ndimage.correlate1d: Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
+// Its arrays: input (labels/U8/U32); weights (F32).
+// Its options: NdimageCorrelate1dAxis, NdimageCorrelate1dOutput, NdimageCorrelate1dMode, NdimageCorrelate1dCval, NdimageCorrelate1dOrigin, NdimageCorrelate1dDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageCorrelate1d(input Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnNdimageCorrelate1d.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// NdimageCorrelate1dAxis sets axis: The axis to filter along. Default: -1.
+func NdimageCorrelate1dAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageCorrelate1dOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageCorrelate1dOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageCorrelate1dOutputNone sets output to None.
+func NdimageCorrelate1dOutputNone() Option { return With("output", None()) }
+
+// NdimageCorrelate1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageCorrelate1dMode(v Value) Option { return With("mode", v) }
+
+// NdimageCorrelate1dCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageCorrelate1dCval(v Value) Option { return With("cval", v) }
+
+// NdimageCorrelate1dOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageCorrelate1dOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageCorrelate1dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageCorrelate1dDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageCorrelate1dDeviceNone sets device to None.
+func NdimageCorrelate1dDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageConvolve1d = &function{path: "ndimage.convolve1d"}
+
+// NdimageConvolve1d is ndimage.convolve1d: Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
+// Its arrays: input (labels/U8/U32); weights (F32).
+// Its options: NdimageConvolve1dAxis, NdimageConvolve1dOutput, NdimageConvolve1dMode, NdimageConvolve1dCval, NdimageConvolve1dOrigin, NdimageConvolve1dDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageConvolve1d(input Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnNdimageConvolve1d.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// NdimageConvolve1dAxis sets axis: The axis to filter along. Default: -1.
+func NdimageConvolve1dAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageConvolve1dOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageConvolve1dOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageConvolve1dOutputNone sets output to None.
+func NdimageConvolve1dOutputNone() Option { return With("output", None()) }
+
+// NdimageConvolve1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageConvolve1dMode(v Value) Option { return With("mode", v) }
+
+// NdimageConvolve1dCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageConvolve1dCval(v Value) Option { return With("cval", v) }
+
+// NdimageConvolve1dOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageConvolve1dOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageConvolve1dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageConvolve1dDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageConvolve1dDeviceNone sets device to None.
+func NdimageConvolve1dDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageCorrelate = &function{path: "ndimage.correlate"}
+
+// NdimageCorrelate is ndimage.correlate: Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
+// Its arrays: input (labels/U8/U32); weights (F32).
+// Its options: NdimageCorrelateOutput, NdimageCorrelateMode, NdimageCorrelateCval, NdimageCorrelateOrigin, NdimageCorrelateAxes, NdimageCorrelateDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageCorrelate(input Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnNdimageCorrelate.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// NdimageCorrelateOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageCorrelateOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageCorrelateOutputNone sets output to None.
+func NdimageCorrelateOutputNone() Option { return With("output", None()) }
+
+// NdimageCorrelateMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageCorrelateMode(v Value) Option { return With("mode", v) }
+
+// NdimageCorrelateCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageCorrelateCval(v Value) Option { return With("cval", v) }
+
+// NdimageCorrelateOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageCorrelateOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageCorrelateAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageCorrelateAxes(v Value) Option { return With("axes", v) }
+
+// NdimageCorrelateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageCorrelateDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageCorrelateDeviceNone sets device to None.
+func NdimageCorrelateDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageConvolve = &function{path: "ndimage.convolve"}
+
+// NdimageConvolve is ndimage.convolve: Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.
+// Its arrays: input (labels/U8/U32); weights (F32).
+// Its options: NdimageConvolveOutput, NdimageConvolveMode, NdimageConvolveCval, NdimageConvolveOrigin, NdimageConvolveAxes, NdimageConvolveDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageConvolve(input Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnNdimageConvolve.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// NdimageConvolveOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageConvolveOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageConvolveOutputNone sets output to None.
+func NdimageConvolveOutputNone() Option { return With("output", None()) }
+
+// NdimageConvolveMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageConvolveMode(v Value) Option { return With("mode", v) }
+
+// NdimageConvolveCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageConvolveCval(v Value) Option { return With("cval", v) }
+
+// NdimageConvolveOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageConvolveOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageConvolveAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageConvolveAxes(v Value) Option { return With("axes", v) }
+
+// NdimageConvolveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageConvolveDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageConvolveDeviceNone sets device to None.
+func NdimageConvolveDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGaussianFilter1d = &function{path: "ndimage.gaussian_filter1d"}
+
+// NdimageGaussianFilter1d is ndimage.gaussian_filter1d: Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGaussianFilter1dSigma, NdimageGaussianFilter1dAxis, NdimageGaussianFilter1dOrder, NdimageGaussianFilter1dOutput, NdimageGaussianFilter1dMode, NdimageGaussianFilter1dCval, NdimageGaussianFilter1dTruncate, NdimageGaussianFilter1dRadius, NdimageGaussianFilter1dDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGaussianFilter1d(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGaussianFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGaussianFilter1dSigma sets sigma (int|float: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, above 0. Required.
+func NdimageGaussianFilter1dSigma(v Value) Option { return With("sigma", v) }
+
+// NdimageGaussianFilter1dAxis sets axis: The axis to filter along. Default: -1.
+func NdimageGaussianFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageGaussianFilter1dOrder sets order: 0 for the Gaussian, k for its k-th derivative. Default: 0.
+func NdimageGaussianFilter1dOrder(v int64) Option { return With("order", Int(v)) }
+
+// NdimageGaussianFilter1dOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGaussianFilter1dOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageGaussianFilter1dOutputNone sets output to None.
+func NdimageGaussianFilter1dOutputNone() Option { return With("output", None()) }
+
+// NdimageGaussianFilter1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGaussianFilter1dMode(v Value) Option { return With("mode", v) }
+
+// NdimageGaussianFilter1dCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGaussianFilter1dCval(v Value) Option { return With("cval", v) }
+
+// NdimageGaussianFilter1dTruncate sets truncate (int|float: give a Value, such as Int, Float, Str, Dict or None): Cut the Gaussian at this many standard deviations: its radius is int(truncate * sigma + 0.5). Default: 4.0.
+func NdimageGaussianFilter1dTruncate(v Value) Option { return With("truncate", v) }
+
+// NdimageGaussianFilter1dRadius sets radius: The Gaussian's radius (its length is 2 radius + 1); truncate is then ignored. Default: None.
+func NdimageGaussianFilter1dRadius(v int64) Option { return With("radius", Int(v)) }
+
+// NdimageGaussianFilter1dRadiusNone sets radius to None.
+func NdimageGaussianFilter1dRadiusNone() Option { return With("radius", None()) }
+
+// NdimageGaussianFilter1dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGaussianFilter1dDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGaussianFilter1dDeviceNone sets device to None.
+func NdimageGaussianFilter1dDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGaussianFilter = &function{path: "ndimage.gaussian_filter"}
+
+// NdimageGaussianFilter is ndimage.gaussian_filter: Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGaussianFilterSigma, NdimageGaussianFilterOrder, NdimageGaussianFilterOutput, NdimageGaussianFilterMode, NdimageGaussianFilterCval, NdimageGaussianFilterTruncate, NdimageGaussianFilterRadius, NdimageGaussianFilterAxes, NdimageGaussianFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGaussianFilter(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGaussianFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGaussianFilterSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
+func NdimageGaussianFilterSigma(v Value) Option { return With("sigma", v) }
+
+// NdimageGaussianFilterOrder sets order (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): 0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis. Default: 0.
+func NdimageGaussianFilterOrder(v Value) Option { return With("order", v) }
+
+// NdimageGaussianFilterOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGaussianFilterOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageGaussianFilterOutputNone sets output to None.
+func NdimageGaussianFilterOutputNone() Option { return With("output", None()) }
+
+// NdimageGaussianFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGaussianFilterMode(v Value) Option { return With("mode", v) }
+
+// NdimageGaussianFilterCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGaussianFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimageGaussianFilterTruncate sets truncate (int|float: give a Value, such as Int, Float, Str, Dict or None): Cut the Gaussian at this many standard deviations: its radius is int(truncate * sigma + 0.5). Default: 4.0.
+func NdimageGaussianFilterTruncate(v Value) Option { return With("truncate", v) }
+
+// NdimageGaussianFilterRadius sets radius (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's radius, one value or one for each filtered axis (its length is 2 radius + 1); truncate is then ignored. Default: None.
+func NdimageGaussianFilterRadius(v Value) Option { return With("radius", v) }
+
+// NdimageGaussianFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageGaussianFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGaussianFilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGaussianFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGaussianFilterDeviceNone sets device to None.
+func NdimageGaussianFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageUniformFilter1d = &function{path: "ndimage.uniform_filter1d"}
+
+// NdimageUniformFilter1d is ndimage.uniform_filter1d: Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageUniformFilter1dSize, NdimageUniformFilter1dAxis, NdimageUniformFilter1dOutput, NdimageUniformFilter1dMode, NdimageUniformFilter1dCval, NdimageUniformFilter1dOrigin, NdimageUniformFilter1dDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageUniformFilter1d(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageUniformFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageUniformFilter1dSize sets size: The window's length. Required.
+func NdimageUniformFilter1dSize(v int64) Option { return With("size", Int(v)) }
+
+// NdimageUniformFilter1dAxis sets axis: The axis to filter along. Default: -1.
+func NdimageUniformFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageUniformFilter1dOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageUniformFilter1dOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageUniformFilter1dOutputNone sets output to None.
+func NdimageUniformFilter1dOutputNone() Option { return With("output", None()) }
+
+// NdimageUniformFilter1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageUniformFilter1dMode(v Value) Option { return With("mode", v) }
+
+// NdimageUniformFilter1dCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageUniformFilter1dCval(v Value) Option { return With("cval", v) }
+
+// NdimageUniformFilter1dOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageUniformFilter1dOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageUniformFilter1dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageUniformFilter1dDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageUniformFilter1dDeviceNone sets device to None.
+func NdimageUniformFilter1dDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageUniformFilter = &function{path: "ndimage.uniform_filter"}
+
+// NdimageUniformFilter is ndimage.uniform_filter: Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageUniformFilterSize, NdimageUniformFilterOutput, NdimageUniformFilterMode, NdimageUniformFilterCval, NdimageUniformFilterOrigin, NdimageUniformFilterAxes, NdimageUniformFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageUniformFilter(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageUniformFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageUniformFilterSize sets size (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's length on every filtered axis, or one length for each of them. Default: 3.
+func NdimageUniformFilterSize(v Value) Option { return With("size", v) }
+
+// NdimageUniformFilterOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageUniformFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageUniformFilterOutputNone sets output to None.
+func NdimageUniformFilterOutputNone() Option { return With("output", None()) }
+
+// NdimageUniformFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageUniformFilterMode(v Value) Option { return With("mode", v) }
+
+// NdimageUniformFilterCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageUniformFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimageUniformFilterOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageUniformFilterOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageUniformFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageUniformFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimageUniformFilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageUniformFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageUniformFilterDeviceNone sets device to None.
+func NdimageUniformFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimagePrewitt = &function{path: "ndimage.prewitt"}
+
+// NdimagePrewitt is ndimage.prewitt: Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimagePrewittAxis, NdimagePrewittOutput, NdimagePrewittMode, NdimagePrewittCval, NdimagePrewittDevice.
+// It returns the function's outputs by name: out (data).
+func NdimagePrewitt(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimagePrewitt.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimagePrewittAxis sets axis: The axis to filter along. Default: -1.
+func NdimagePrewittAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimagePrewittOutput sets output: Only None: the result is a new array. Default: None.
+func NdimagePrewittOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimagePrewittOutputNone sets output to None.
+func NdimagePrewittOutputNone() Option { return With("output", None()) }
+
+// NdimagePrewittMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimagePrewittMode(v Value) Option { return With("mode", v) }
+
+// NdimagePrewittCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimagePrewittCval(v Value) Option { return With("cval", v) }
+
+// NdimagePrewittDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimagePrewittDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimagePrewittDeviceNone sets device to None.
+func NdimagePrewittDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageSobel = &function{path: "ndimage.sobel"}
+
+// NdimageSobel is ndimage.sobel: Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageSobelAxis, NdimageSobelOutput, NdimageSobelMode, NdimageSobelCval, NdimageSobelDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageSobel(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageSobel.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageSobelAxis sets axis: The axis to filter along. Default: -1.
+func NdimageSobelAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageSobelOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageSobelOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageSobelOutputNone sets output to None.
+func NdimageSobelOutputNone() Option { return With("output", None()) }
+
+// NdimageSobelMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageSobelMode(v Value) Option { return With("mode", v) }
+
+// NdimageSobelCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageSobelCval(v Value) Option { return With("cval", v) }
+
+// NdimageSobelDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageSobelDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageSobelDeviceNone sets device to None.
+func NdimageSobelDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageLaplace = &function{path: "ndimage.laplace"}
+
+// NdimageLaplace is ndimage.laplace: Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageLaplaceOutput, NdimageLaplaceMode, NdimageLaplaceCval, NdimageLaplaceAxes, NdimageLaplaceDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageLaplace(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageLaplace.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageLaplaceOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageLaplaceOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageLaplaceOutputNone sets output to None.
+func NdimageLaplaceOutputNone() Option { return With("output", None()) }
+
+// NdimageLaplaceMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageLaplaceMode(v Value) Option { return With("mode", v) }
+
+// NdimageLaplaceCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageLaplaceCval(v Value) Option { return With("cval", v) }
+
+// NdimageLaplaceAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageLaplaceAxes(v Value) Option { return With("axes", v) }
+
+// NdimageLaplaceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageLaplaceDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageLaplaceDeviceNone sets device to None.
+func NdimageLaplaceDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGaussianLaplace = &function{path: "ndimage.gaussian_laplace"}
+
+// NdimageGaussianLaplace is ndimage.gaussian_laplace: Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGaussianLaplaceSigma, NdimageGaussianLaplaceOutput, NdimageGaussianLaplaceMode, NdimageGaussianLaplaceCval, NdimageGaussianLaplaceAxes, NdimageGaussianLaplaceTruncate, NdimageGaussianLaplaceRadius, NdimageGaussianLaplaceDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGaussianLaplace(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGaussianLaplace.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGaussianLaplaceSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
+func NdimageGaussianLaplaceSigma(v Value) Option { return With("sigma", v) }
+
+// NdimageGaussianLaplaceOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGaussianLaplaceOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageGaussianLaplaceOutputNone sets output to None.
+func NdimageGaussianLaplaceOutputNone() Option { return With("output", None()) }
+
+// NdimageGaussianLaplaceMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGaussianLaplaceMode(v Value) Option { return With("mode", v) }
+
+// NdimageGaussianLaplaceCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGaussianLaplaceCval(v Value) Option { return With("cval", v) }
+
+// NdimageGaussianLaplaceAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageGaussianLaplaceAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGaussianLaplaceTruncate sets truncate (int|float: give a Value, such as Int, Float, Str, Dict or None): Cut the Gaussian at this many standard deviations: its radius is int(truncate * sigma + 0.5). Default: 4.0.
+func NdimageGaussianLaplaceTruncate(v Value) Option { return With("truncate", v) }
+
+// NdimageGaussianLaplaceRadius sets radius (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's radius, one value or one for each filtered axis (its length is 2 radius + 1); truncate is then ignored. Default: None.
+func NdimageGaussianLaplaceRadius(v Value) Option { return With("radius", v) }
+
+// NdimageGaussianLaplaceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGaussianLaplaceDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGaussianLaplaceDeviceNone sets device to None.
+func NdimageGaussianLaplaceDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGenericGradientMagnitude = &function{path: "ndimage.generic_gradient_magnitude"}
+
+// NdimageGenericGradientMagnitude is ndimage.generic_gradient_magnitude: Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGenericGradientMagnitudeDerivative, NdimageGenericGradientMagnitudeOutput, NdimageGenericGradientMagnitudeMode, NdimageGenericGradientMagnitudeCval, NdimageGenericGradientMagnitudeAxes, NdimageGenericGradientMagnitudeDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGenericGradientMagnitude(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGenericGradientMagnitude.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGenericGradientMagnitudeDerivative sets derivative: The derivative along an axis: 'sobel' or 'prewitt'. One of 'prewitt', 'sobel'. Required.
+func NdimageGenericGradientMagnitudeDerivative(v string) Option {
+	return With("derivative", Str(v))
+}
+
+// NdimageGenericGradientMagnitudeOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGenericGradientMagnitudeOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageGenericGradientMagnitudeOutputNone sets output to None.
+func NdimageGenericGradientMagnitudeOutputNone() Option { return With("output", None()) }
+
+// NdimageGenericGradientMagnitudeMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGenericGradientMagnitudeMode(v Value) Option { return With("mode", v) }
+
+// NdimageGenericGradientMagnitudeCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGenericGradientMagnitudeCval(v Value) Option { return With("cval", v) }
+
+// NdimageGenericGradientMagnitudeAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageGenericGradientMagnitudeAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGenericGradientMagnitudeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGenericGradientMagnitudeDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGenericGradientMagnitudeDeviceNone sets device to None.
+func NdimageGenericGradientMagnitudeDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGaussianGradientMagnitude = &function{path: "ndimage.gaussian_gradient_magnitude"}
+
+// NdimageGaussianGradientMagnitude is ndimage.gaussian_gradient_magnitude: Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageGaussianGradientMagnitudeSigma, NdimageGaussianGradientMagnitudeOutput, NdimageGaussianGradientMagnitudeMode, NdimageGaussianGradientMagnitudeCval, NdimageGaussianGradientMagnitudeAxes, NdimageGaussianGradientMagnitudeTruncate, NdimageGaussianGradientMagnitudeRadius, NdimageGaussianGradientMagnitudeDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGaussianGradientMagnitude(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGaussianGradientMagnitude.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageGaussianGradientMagnitudeSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
+func NdimageGaussianGradientMagnitudeSigma(v Value) Option { return With("sigma", v) }
+
+// NdimageGaussianGradientMagnitudeOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGaussianGradientMagnitudeOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageGaussianGradientMagnitudeOutputNone sets output to None.
+func NdimageGaussianGradientMagnitudeOutputNone() Option { return With("output", None()) }
+
+// NdimageGaussianGradientMagnitudeMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGaussianGradientMagnitudeMode(v Value) Option { return With("mode", v) }
+
+// NdimageGaussianGradientMagnitudeCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGaussianGradientMagnitudeCval(v Value) Option { return With("cval", v) }
+
+// NdimageGaussianGradientMagnitudeAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageGaussianGradientMagnitudeAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGaussianGradientMagnitudeTruncate sets truncate (int|float: give a Value, such as Int, Float, Str, Dict or None): Cut the Gaussian at this many standard deviations: its radius is int(truncate * sigma + 0.5). Default: 4.0.
+func NdimageGaussianGradientMagnitudeTruncate(v Value) Option { return With("truncate", v) }
+
+// NdimageGaussianGradientMagnitudeRadius sets radius (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's radius, one value or one for each filtered axis (its length is 2 radius + 1); truncate is then ignored. Default: None.
+func NdimageGaussianGradientMagnitudeRadius(v Value) Option { return With("radius", v) }
+
+// NdimageGaussianGradientMagnitudeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGaussianGradientMagnitudeDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGaussianGradientMagnitudeDeviceNone sets device to None.
+func NdimageGaussianGradientMagnitudeDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMinimumFilter1d = &function{path: "ndimage.minimum_filter1d"}
+
+// NdimageMinimumFilter1d is ndimage.minimum_filter1d: Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageMinimumFilter1dSize, NdimageMinimumFilter1dAxis, NdimageMinimumFilter1dOutput, NdimageMinimumFilter1dMode, NdimageMinimumFilter1dCval, NdimageMinimumFilter1dOrigin, NdimageMinimumFilter1dDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMinimumFilter1d(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMinimumFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageMinimumFilter1dSize sets size: The window's length. Required.
+func NdimageMinimumFilter1dSize(v int64) Option { return With("size", Int(v)) }
+
+// NdimageMinimumFilter1dAxis sets axis: The axis to filter along. Default: -1.
+func NdimageMinimumFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageMinimumFilter1dOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageMinimumFilter1dOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageMinimumFilter1dOutputNone sets output to None.
+func NdimageMinimumFilter1dOutputNone() Option { return With("output", None()) }
+
+// NdimageMinimumFilter1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageMinimumFilter1dMode(v Value) Option { return With("mode", v) }
+
+// NdimageMinimumFilter1dCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageMinimumFilter1dCval(v Value) Option { return With("cval", v) }
+
+// NdimageMinimumFilter1dOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageMinimumFilter1dOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageMinimumFilter1dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMinimumFilter1dDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMinimumFilter1dDeviceNone sets device to None.
+func NdimageMinimumFilter1dDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMaximumFilter1d = &function{path: "ndimage.maximum_filter1d"}
+
+// NdimageMaximumFilter1d is ndimage.maximum_filter1d: Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageMaximumFilter1dSize, NdimageMaximumFilter1dAxis, NdimageMaximumFilter1dOutput, NdimageMaximumFilter1dMode, NdimageMaximumFilter1dCval, NdimageMaximumFilter1dOrigin, NdimageMaximumFilter1dDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMaximumFilter1d(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMaximumFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageMaximumFilter1dSize sets size: The window's length. Required.
+func NdimageMaximumFilter1dSize(v int64) Option { return With("size", Int(v)) }
+
+// NdimageMaximumFilter1dAxis sets axis: The axis to filter along. Default: -1.
+func NdimageMaximumFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageMaximumFilter1dOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageMaximumFilter1dOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageMaximumFilter1dOutputNone sets output to None.
+func NdimageMaximumFilter1dOutputNone() Option { return With("output", None()) }
+
+// NdimageMaximumFilter1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageMaximumFilter1dMode(v Value) Option { return With("mode", v) }
+
+// NdimageMaximumFilter1dCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageMaximumFilter1dCval(v Value) Option { return With("cval", v) }
+
+// NdimageMaximumFilter1dOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageMaximumFilter1dOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageMaximumFilter1dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMaximumFilter1dDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMaximumFilter1dDeviceNone sets device to None.
+func NdimageMaximumFilter1dDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMinimumFilter = &function{path: "ndimage.minimum_filter"}
+
+// NdimageMinimumFilter is ndimage.minimum_filter: Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its options: NdimageMinimumFilterSize, NdimageMinimumFilterOutput, NdimageMinimumFilterMode, NdimageMinimumFilterCval, NdimageMinimumFilterOrigin, NdimageMinimumFilterAxes, NdimageMinimumFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMinimumFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMinimumFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+}
+
+// NdimageMinimumFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageMinimumFilterSize(v Value) Option { return With("size", v) }
+
+// NdimageMinimumFilterOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageMinimumFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageMinimumFilterOutputNone sets output to None.
+func NdimageMinimumFilterOutputNone() Option { return With("output", None()) }
+
+// NdimageMinimumFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageMinimumFilterMode(v Value) Option { return With("mode", v) }
+
+// NdimageMinimumFilterCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageMinimumFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimageMinimumFilterOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageMinimumFilterOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageMinimumFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageMinimumFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimageMinimumFilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMinimumFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMinimumFilterDeviceNone sets device to None.
+func NdimageMinimumFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMaximumFilter = &function{path: "ndimage.maximum_filter"}
+
+// NdimageMaximumFilter is ndimage.maximum_filter: Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its size or its footprint.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its options: NdimageMaximumFilterSize, NdimageMaximumFilterOutput, NdimageMaximumFilterMode, NdimageMaximumFilterCval, NdimageMaximumFilterOrigin, NdimageMaximumFilterAxes, NdimageMaximumFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMaximumFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMaximumFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+}
+
+// NdimageMaximumFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageMaximumFilterSize(v Value) Option { return With("size", v) }
+
+// NdimageMaximumFilterOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageMaximumFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageMaximumFilterOutputNone sets output to None.
+func NdimageMaximumFilterOutputNone() Option { return With("output", None()) }
+
+// NdimageMaximumFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageMaximumFilterMode(v Value) Option { return With("mode", v) }
+
+// NdimageMaximumFilterCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageMaximumFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimageMaximumFilterOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageMaximumFilterOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageMaximumFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageMaximumFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimageMaximumFilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMaximumFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMaximumFilterDeviceNone sets device to None.
+func NdimageMaximumFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageRankFilter = &function{path: "ndimage.rank_filter"}
+
+// NdimageRankFilter is ndimage.rank_filter: Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its options: NdimageRankFilterRank, NdimageRankFilterSize, NdimageRankFilterOutput, NdimageRankFilterMode, NdimageRankFilterCval, NdimageRankFilterOrigin, NdimageRankFilterAxes, NdimageRankFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageRankFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
+	return fnNdimageRankFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+}
+
+// NdimageRankFilterRank sets rank: The rank, 0 for the smallest; a negative one counts from the largest (-1). Required.
+func NdimageRankFilterRank(v int64) Option { return With("rank", Int(v)) }
+
+// NdimageRankFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageRankFilterSize(v Value) Option { return With("size", v) }
+
+// NdimageRankFilterOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageRankFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageRankFilterOutputNone sets output to None.
+func NdimageRankFilterOutputNone() Option { return With("output", None()) }
+
+// NdimageRankFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageRankFilterMode(v Value) Option { return With("mode", v) }
+
+// NdimageRankFilterCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageRankFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimageRankFilterOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageRankFilterOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageRankFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageRankFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimageRankFilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageRankFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageRankFilterDeviceNone sets device to None.
+func NdimageRankFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMedianFilter = &function{path: "ndimage.median_filter"}
+
+// NdimageMedianFilter is ndimage.median_filter: Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its options: NdimageMedianFilterSize, NdimageMedianFilterOutput, NdimageMedianFilterMode, NdimageMedianFilterCval, NdimageMedianFilterOrigin, NdimageMedianFilterAxes, NdimageMedianFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMedianFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMedianFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+}
+
+// NdimageMedianFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageMedianFilterSize(v Value) Option { return With("size", v) }
+
+// NdimageMedianFilterOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageMedianFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageMedianFilterOutputNone sets output to None.
+func NdimageMedianFilterOutputNone() Option { return With("output", None()) }
+
+// NdimageMedianFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageMedianFilterMode(v Value) Option { return With("mode", v) }
+
+// NdimageMedianFilterCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageMedianFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimageMedianFilterOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageMedianFilterOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageMedianFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageMedianFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimageMedianFilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMedianFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMedianFilterDeviceNone sets device to None.
+func NdimageMedianFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimagePercentileFilter = &function{path: "ndimage.percentile_filter"}
+
+// NdimagePercentileFilter is ndimage.percentile_filter: Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100).
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its options: NdimagePercentileFilterPercentile, NdimagePercentileFilterSize, NdimagePercentileFilterOutput, NdimagePercentileFilterMode, NdimagePercentileFilterCval, NdimagePercentileFilterOrigin, NdimagePercentileFilterAxes, NdimagePercentileFilterDevice.
+// It returns the function's outputs by name: out (data).
+func NdimagePercentileFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
+	return fnNdimagePercentileFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+}
+
+// NdimagePercentileFilterPercentile sets percentile (int|float: give a Value, such as Int, Float, Str, Dict or None): The percentile, 0 to 100; a negative one counts from 100 (-20 is 80). Required.
+func NdimagePercentileFilterPercentile(v Value) Option { return With("percentile", v) }
+
+// NdimagePercentileFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimagePercentileFilterSize(v Value) Option { return With("size", v) }
+
+// NdimagePercentileFilterOutput sets output: Only None: the result is a new array. Default: None.
+func NdimagePercentileFilterOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimagePercentileFilterOutputNone sets output to None.
+func NdimagePercentileFilterOutputNone() Option { return With("output", None()) }
+
+// NdimagePercentileFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimagePercentileFilterMode(v Value) Option { return With("mode", v) }
+
+// NdimagePercentileFilterCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimagePercentileFilterCval(v Value) Option { return With("cval", v) }
+
+// NdimagePercentileFilterOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimagePercentileFilterOrigin(v Value) Option { return With("origin", v) }
+
+// NdimagePercentileFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimagePercentileFilterAxes(v Value) Option { return With("axes", v) }
+
+// NdimagePercentileFilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimagePercentileFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimagePercentileFilterDeviceNone sets device to None.
+func NdimagePercentileFilterDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGreyErosion = &function{path: "ndimage.grey_erosion"}
+
+// NdimageGreyErosion is ndimage.grey_erosion: Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values where one is given.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its options: NdimageGreyErosionSize, NdimageGreyErosionOutput, NdimageGreyErosionMode, NdimageGreyErosionCval, NdimageGreyErosionOrigin, NdimageGreyErosionAxes, NdimageGreyErosionDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGreyErosion(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGreyErosion.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageGreyErosionSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageGreyErosionSize(v Value) Option { return With("size", v) }
+
+// NdimageGreyErosionOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGreyErosionOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageGreyErosionOutputNone sets output to None.
+func NdimageGreyErosionOutputNone() Option { return With("output", None()) }
+
+// NdimageGreyErosionMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGreyErosionMode(v Value) Option { return With("mode", v) }
+
+// NdimageGreyErosionCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGreyErosionCval(v Value) Option { return With("cval", v) }
+
+// NdimageGreyErosionOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageGreyErosionOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageGreyErosionAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageGreyErosionAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGreyErosionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGreyErosionDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGreyErosionDeviceNone sets device to None.
+func NdimageGreyErosionDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGreyDilation = &function{path: "ndimage.grey_dilation"}
+
+// NdimageGreyDilation is ndimage.grey_dilation: Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its options: NdimageGreyDilationSize, NdimageGreyDilationOutput, NdimageGreyDilationMode, NdimageGreyDilationCval, NdimageGreyDilationOrigin, NdimageGreyDilationAxes, NdimageGreyDilationDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGreyDilation(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGreyDilation.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageGreyDilationSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageGreyDilationSize(v Value) Option { return With("size", v) }
+
+// NdimageGreyDilationOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGreyDilationOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageGreyDilationOutputNone sets output to None.
+func NdimageGreyDilationOutputNone() Option { return With("output", None()) }
+
+// NdimageGreyDilationMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGreyDilationMode(v Value) Option { return With("mode", v) }
+
+// NdimageGreyDilationCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGreyDilationCval(v Value) Option { return With("cval", v) }
+
+// NdimageGreyDilationOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageGreyDilationOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageGreyDilationAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageGreyDilationAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGreyDilationDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGreyDilationDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGreyDilationDeviceNone sets device to None.
+func NdimageGreyDilationDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGreyOpening = &function{path: "ndimage.grey_opening"}
+
+// NdimageGreyOpening is ndimage.grey_opening: Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its options: NdimageGreyOpeningSize, NdimageGreyOpeningOutput, NdimageGreyOpeningMode, NdimageGreyOpeningCval, NdimageGreyOpeningOrigin, NdimageGreyOpeningAxes, NdimageGreyOpeningDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGreyOpening(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGreyOpening.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageGreyOpeningSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageGreyOpeningSize(v Value) Option { return With("size", v) }
+
+// NdimageGreyOpeningOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGreyOpeningOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageGreyOpeningOutputNone sets output to None.
+func NdimageGreyOpeningOutputNone() Option { return With("output", None()) }
+
+// NdimageGreyOpeningMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGreyOpeningMode(v Value) Option { return With("mode", v) }
+
+// NdimageGreyOpeningCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGreyOpeningCval(v Value) Option { return With("cval", v) }
+
+// NdimageGreyOpeningOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageGreyOpeningOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageGreyOpeningAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageGreyOpeningAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGreyOpeningDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGreyOpeningDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGreyOpeningDeviceNone sets device to None.
+func NdimageGreyOpeningDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageGreyClosing = &function{path: "ndimage.grey_closing"}
+
+// NdimageGreyClosing is ndimage.grey_closing: Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its options: NdimageGreyClosingSize, NdimageGreyClosingOutput, NdimageGreyClosingMode, NdimageGreyClosingCval, NdimageGreyClosingOrigin, NdimageGreyClosingAxes, NdimageGreyClosingDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageGreyClosing(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGreyClosing.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageGreyClosingSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageGreyClosingSize(v Value) Option { return With("size", v) }
+
+// NdimageGreyClosingOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageGreyClosingOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageGreyClosingOutputNone sets output to None.
+func NdimageGreyClosingOutputNone() Option { return With("output", None()) }
+
+// NdimageGreyClosingMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageGreyClosingMode(v Value) Option { return With("mode", v) }
+
+// NdimageGreyClosingCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageGreyClosingCval(v Value) Option { return With("cval", v) }
+
+// NdimageGreyClosingOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageGreyClosingOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageGreyClosingAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageGreyClosingAxes(v Value) Option { return With("axes", v) }
+
+// NdimageGreyClosingDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageGreyClosingDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageGreyClosingDeviceNone sets device to None.
+func NdimageGreyClosingDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMorphologicalGradient = &function{path: "ndimage.morphological_gradient"}
+
+// NdimageMorphologicalGradient is ndimage.morphological_gradient: Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its options: NdimageMorphologicalGradientSize, NdimageMorphologicalGradientOutput, NdimageMorphologicalGradientMode, NdimageMorphologicalGradientCval, NdimageMorphologicalGradientOrigin, NdimageMorphologicalGradientAxes, NdimageMorphologicalGradientDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMorphologicalGradient(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMorphologicalGradient.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageMorphologicalGradientSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageMorphologicalGradientSize(v Value) Option { return With("size", v) }
+
+// NdimageMorphologicalGradientOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageMorphologicalGradientOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageMorphologicalGradientOutputNone sets output to None.
+func NdimageMorphologicalGradientOutputNone() Option { return With("output", None()) }
+
+// NdimageMorphologicalGradientMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageMorphologicalGradientMode(v Value) Option { return With("mode", v) }
+
+// NdimageMorphologicalGradientCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageMorphologicalGradientCval(v Value) Option { return With("cval", v) }
+
+// NdimageMorphologicalGradientOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageMorphologicalGradientOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageMorphologicalGradientAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageMorphologicalGradientAxes(v Value) Option { return With("axes", v) }
+
+// NdimageMorphologicalGradientDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMorphologicalGradientDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMorphologicalGradientDeviceNone sets device to None.
+func NdimageMorphologicalGradientDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMorphologicalLaplace = &function{path: "ndimage.morphological_laplace"}
+
+// NdimageMorphologicalLaplace is ndimage.morphological_laplace: Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion, less twice the input.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its options: NdimageMorphologicalLaplaceSize, NdimageMorphologicalLaplaceOutput, NdimageMorphologicalLaplaceMode, NdimageMorphologicalLaplaceCval, NdimageMorphologicalLaplaceOrigin, NdimageMorphologicalLaplaceAxes, NdimageMorphologicalLaplaceDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMorphologicalLaplace(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMorphologicalLaplace.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageMorphologicalLaplaceSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageMorphologicalLaplaceSize(v Value) Option { return With("size", v) }
+
+// NdimageMorphologicalLaplaceOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageMorphologicalLaplaceOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageMorphologicalLaplaceOutputNone sets output to None.
+func NdimageMorphologicalLaplaceOutputNone() Option { return With("output", None()) }
+
+// NdimageMorphologicalLaplaceMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageMorphologicalLaplaceMode(v Value) Option { return With("mode", v) }
+
+// NdimageMorphologicalLaplaceCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageMorphologicalLaplaceCval(v Value) Option { return With("cval", v) }
+
+// NdimageMorphologicalLaplaceOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageMorphologicalLaplaceOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageMorphologicalLaplaceAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageMorphologicalLaplaceAxes(v Value) Option { return With("axes", v) }
+
+// NdimageMorphologicalLaplaceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMorphologicalLaplaceDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMorphologicalLaplaceDeviceNone sets device to None.
+func NdimageMorphologicalLaplaceDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageWhiteTophat = &function{path: "ndimage.white_tophat"}
+
+// NdimageWhiteTophat is ndimage.white_tophat: White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its options: NdimageWhiteTophatSize, NdimageWhiteTophatOutput, NdimageWhiteTophatMode, NdimageWhiteTophatCval, NdimageWhiteTophatOrigin, NdimageWhiteTophatAxes, NdimageWhiteTophatDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageWhiteTophat(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageWhiteTophat.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageWhiteTophatSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageWhiteTophatSize(v Value) Option { return With("size", v) }
+
+// NdimageWhiteTophatOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageWhiteTophatOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageWhiteTophatOutputNone sets output to None.
+func NdimageWhiteTophatOutputNone() Option { return With("output", None()) }
+
+// NdimageWhiteTophatMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageWhiteTophatMode(v Value) Option { return With("mode", v) }
+
+// NdimageWhiteTophatCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageWhiteTophatCval(v Value) Option { return With("cval", v) }
+
+// NdimageWhiteTophatOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageWhiteTophatOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageWhiteTophatAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageWhiteTophatAxes(v Value) Option { return With("axes", v) }
+
+// NdimageWhiteTophatDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageWhiteTophatDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageWhiteTophatDeviceNone sets device to None.
+func NdimageWhiteTophatDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageBlackTophat = &function{path: "ndimage.black_tophat"}
+
+// NdimageBlackTophat is ndimage.black_tophat: Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details smaller than the window.
+// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its options: NdimageBlackTophatSize, NdimageBlackTophatOutput, NdimageBlackTophatMode, NdimageBlackTophatCval, NdimageBlackTophatOrigin, NdimageBlackTophatAxes, NdimageBlackTophatDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageBlackTophat(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBlackTophat.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageBlackTophatSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
+func NdimageBlackTophatSize(v Value) Option { return With("size", v) }
+
+// NdimageBlackTophatOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageBlackTophatOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageBlackTophatOutputNone sets output to None.
+func NdimageBlackTophatOutputNone() Option { return With("output", None()) }
+
+// NdimageBlackTophatMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
+func NdimageBlackTophatMode(v Value) Option { return With("mode", v) }
+
+// NdimageBlackTophatCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
+func NdimageBlackTophatCval(v Value) Option { return With("cval", v) }
+
+// NdimageBlackTophatOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
+func NdimageBlackTophatOrigin(v Value) Option { return With("origin", v) }
+
+// NdimageBlackTophatAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
+func NdimageBlackTophatAxes(v Value) Option { return With("axes", v) }
+
+// NdimageBlackTophatDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageBlackTophatDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageBlackTophatDeviceNone sets device to None.
+func NdimageBlackTophatDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageFourierGaussian = &function{path: "ndimage.fourier_gaussian"}
+
+// NdimageFourierGaussian is ndimage.fourier_gaussian: Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fourier_gaussian): exp(-2 (pi sigma f / n)^2) at frequency f of an axis of length n.
+// Its arrays: input (F32/C64).
+// Its options: NdimageFourierGaussianSigma, NdimageFourierGaussianN, NdimageFourierGaussianAxis, NdimageFourierGaussianOutput, NdimageFourierGaussianDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageFourierGaussian(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFourierGaussian.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageFourierGaussianSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's standard deviation, one value or one for each axis. Required.
+func NdimageFourierGaussianSigma(v Value) Option { return With("sigma", v) }
+
+// NdimageFourierGaussianN sets n: Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform. Default: -1.
+func NdimageFourierGaussianN(v int64) Option { return With("n", Int(v)) }
+
+// NdimageFourierGaussianAxis sets axis: The axis of the real transform. Default: -1.
+func NdimageFourierGaussianAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageFourierGaussianOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageFourierGaussianOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageFourierGaussianOutputNone sets output to None.
+func NdimageFourierGaussianOutputNone() Option { return With("output", None()) }
+
+// NdimageFourierGaussianDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageFourierGaussianDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageFourierGaussianDeviceNone sets device to None.
+func NdimageFourierGaussianDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageFourierUniform = &function{path: "ndimage.fourier_uniform"}
+
+// NdimageFourierUniform is ndimage.fourier_uniform: Multiply a transform by the Fourier transform of a box (scipy.ndimage.fourier_uniform): the product over the axes of sin(pi size f / n) / (pi size f / n).
+// Its arrays: input (F32/C64).
+// Its options: NdimageFourierUniformSize, NdimageFourierUniformN, NdimageFourierUniformAxis, NdimageFourierUniformOutput, NdimageFourierUniformDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageFourierUniform(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFourierUniform.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageFourierUniformSize sets size (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's size, one value or one for each axis. Required.
+func NdimageFourierUniformSize(v Value) Option { return With("size", v) }
+
+// NdimageFourierUniformN sets n: Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform. Default: -1.
+func NdimageFourierUniformN(v int64) Option { return With("n", Int(v)) }
+
+// NdimageFourierUniformAxis sets axis: The axis of the real transform. Default: -1.
+func NdimageFourierUniformAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageFourierUniformOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageFourierUniformOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageFourierUniformOutputNone sets output to None.
+func NdimageFourierUniformOutputNone() Option { return With("output", None()) }
+
+// NdimageFourierUniformDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageFourierUniformDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageFourierUniformDeviceNone sets device to None.
+func NdimageFourierUniformDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageFourierEllipsoid = &function{path: "ndimage.fourier_ellipsoid"}
+
+// NdimageFourierEllipsoid is ndimage.fourier_ellipsoid: Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid (scipy.ndimage.fourier_ellipsoid).
+// Its arrays: input (F32/C64).
+// Its options: NdimageFourierEllipsoidSize, NdimageFourierEllipsoidN, NdimageFourierEllipsoidAxis, NdimageFourierEllipsoidOutput, NdimageFourierEllipsoidDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageFourierEllipsoid(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFourierEllipsoid.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageFourierEllipsoidSize sets size (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's size, one value or one for each axis. Required.
+func NdimageFourierEllipsoidSize(v Value) Option { return With("size", v) }
+
+// NdimageFourierEllipsoidN sets n: Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform. Default: -1.
+func NdimageFourierEllipsoidN(v int64) Option { return With("n", Int(v)) }
+
+// NdimageFourierEllipsoidAxis sets axis: The axis of the real transform. Default: -1.
+func NdimageFourierEllipsoidAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageFourierEllipsoidOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageFourierEllipsoidOutput(v *Matrix[float64]) Option {
+	return With("output", MatrixValue(v))
+}
+
+// NdimageFourierEllipsoidOutputNone sets output to None.
+func NdimageFourierEllipsoidOutputNone() Option { return With("output", None()) }
+
+// NdimageFourierEllipsoidDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageFourierEllipsoidDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageFourierEllipsoidDeviceNone sets device to None.
+func NdimageFourierEllipsoidDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageFourierShift = &function{path: "ndimage.fourier_shift"}
+
+// NdimageFourierShift is ndimage.fourier_shift: Shift an array through its transform (scipy.ndimage.fourier_shift): the transform times exp(-2 pi i f shift / n), summed over the axes. The answer is complex64 for a real input too.
+// Its arrays: input (F32/C64).
+// Its options: NdimageFourierShiftShift, NdimageFourierShiftN, NdimageFourierShiftAxis, NdimageFourierShiftOutput, NdimageFourierShiftDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageFourierShift(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFourierShift.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageFourierShiftShift sets shift (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The shift in elements, one value or one for each axis. Required.
+func NdimageFourierShiftShift(v Value) Option { return With("shift", v) }
+
+// NdimageFourierShiftN sets n: Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform. Default: -1.
+func NdimageFourierShiftN(v int64) Option { return With("n", Int(v)) }
+
+// NdimageFourierShiftAxis sets axis: The axis of the real transform. Default: -1.
+func NdimageFourierShiftAxis(v int64) Option { return With("axis", Int(v)) }
+
+// NdimageFourierShiftOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageFourierShiftOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageFourierShiftOutputNone sets output to None.
+func NdimageFourierShiftOutputNone() Option { return With("output", None()) }
+
+// NdimageFourierShiftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageFourierShiftDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageFourierShiftDeviceNone sets device to None.
+func NdimageFourierShiftDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageShift = &function{path: "ndimage.shift"}
+
+// NdimageShift is ndimage.shift: Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageShiftShift, NdimageShiftOutput, NdimageShiftOrder, NdimageShiftMode, NdimageShiftCval, NdimageShiftPrefilter, NdimageShiftDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageShift(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageShift.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageShiftShift sets shift (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The shift in elements, one value or one for each axis. Required.
+func NdimageShiftShift(v Value) Option { return With("shift", v) }
+
+// NdimageShiftOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageShiftOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageShiftOutputNone sets output to None.
+func NdimageShiftOutputNone() Option { return With("output", None()) }
+
+// NdimageShiftOrder sets order: Spline order 0 to 5. Default: 3.
+func NdimageShiftOrder(v int64) Option { return With("order", Int(v)) }
+
+// NdimageShiftMode sets mode: The boundary mode (scipy.ndimage's names): 'constant', 'grid-constant', 'nearest', 'mirror', 'reflect' (or 'grid-mirror'), 'wrap' or 'grid-wrap'. Default: 'constant'.
+func NdimageShiftMode(v string) Option { return With("mode", Str(v)) }
+
+// NdimageShiftCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the input for the constant modes. Default: 0.0.
+func NdimageShiftCval(v Value) Option { return With("cval", v) }
+
+// NdimageShiftPrefilter sets prefilter: Apply the spline prefilter first (orders above 1). Default: True.
+func NdimageShiftPrefilter(v bool) Option { return With("prefilter", Bool(v)) }
+
+// NdimageShiftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageShiftDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageShiftDeviceNone sets device to None.
+func NdimageShiftDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageRotate = &function{path: "ndimage.rotate"}
+
+// NdimageRotate is ndimage.rotate: Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
+// Its arrays: input (labels/U8/U32).
+// Its options: NdimageRotateAngle, NdimageRotateAxes, NdimageRotateReshape, NdimageRotateOutput, NdimageRotateOrder, NdimageRotateMode, NdimageRotateCval, NdimageRotatePrefilter, NdimageRotateDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageRotate(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageRotate.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageRotateAngle sets angle (int|float: give a Value, such as Int, Float, Str, Dict or None): The angle in degrees. Required.
+func NdimageRotateAngle(v Value) Option { return With("angle", v) }
+
+// NdimageRotateAxes sets axes (tuple|list: give a Value, such as Int, Float, Str, Dict or None): The two axes of the plane of rotation. Default: (1, 0).
+func NdimageRotateAxes(v Value) Option { return With("axes", v) }
+
+// NdimageRotateReshape sets reshape: True: the result is large enough to hold the whole rotated input; False: it has the input's shape. Default: True.
+func NdimageRotateReshape(v bool) Option { return With("reshape", Bool(v)) }
+
+// NdimageRotateOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageRotateOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageRotateOutputNone sets output to None.
+func NdimageRotateOutputNone() Option { return With("output", None()) }
+
+// NdimageRotateOrder sets order: Spline order 0 to 5. Default: 3.
+func NdimageRotateOrder(v int64) Option { return With("order", Int(v)) }
+
+// NdimageRotateMode sets mode: The boundary mode (scipy.ndimage's names): 'constant', 'grid-constant', 'nearest', 'mirror', 'reflect' (or 'grid-mirror'), 'wrap' or 'grid-wrap'. Default: 'constant'.
+func NdimageRotateMode(v string) Option { return With("mode", Str(v)) }
+
+// NdimageRotateCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the input for the constant modes. Default: 0.0.
+func NdimageRotateCval(v Value) Option { return With("cval", v) }
+
+// NdimageRotatePrefilter sets prefilter: Apply the spline prefilter first (orders above 1). Default: True.
+func NdimageRotatePrefilter(v bool) Option { return With("prefilter", Bool(v)) }
+
+// NdimageRotateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageRotateDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageRotateDeviceNone sets device to None.
+func NdimageRotateDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageSumLabels = &function{path: "ndimage.sum_labels"}
+
+// NdimageSumLabels is ndimage.sum_labels: Sum of the elements of each label (scipy.ndimage.sum_labels). Example: sum_labels([1, 2, 3], labels=[1, 1, 2], index=[1, 2]) is [3, 3].
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageSumLabelsIndex, NdimageSumLabelsDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageSumLabels(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageSumLabels.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageSumLabelsIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageSumLabelsIndex(v Value) Option { return With("index", v) }
+
+// NdimageSumLabelsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageSumLabelsDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageSumLabelsDeviceNone sets device to None.
+func NdimageSumLabelsDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMean = &function{path: "ndimage.mean"}
+
+// NdimageMean is ndimage.mean: Mean of the elements of each label (scipy.ndimage.mean).
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageMeanIndex, NdimageMeanDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMean(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMean.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageMeanIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageMeanIndex(v Value) Option { return With("index", v) }
+
+// NdimageMeanDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMeanDeviceNone sets device to None.
+func NdimageMeanDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageVariance = &function{path: "ndimage.variance"}
+
+// NdimageVariance is ndimage.variance: Variance of the elements of each label, over their number (scipy.ndimage.variance).
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageVarianceIndex, NdimageVarianceDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageVariance(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageVariance.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageVarianceIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageVarianceIndex(v Value) Option { return With("index", v) }
+
+// NdimageVarianceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageVarianceDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageVarianceDeviceNone sets device to None.
+func NdimageVarianceDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageStandardDeviation = &function{path: "ndimage.standard_deviation"}
+
+// NdimageStandardDeviation is ndimage.standard_deviation: Standard deviation of the elements of each label (scipy.ndimage.standard_deviation): the square root of variance.
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageStandardDeviationIndex, NdimageStandardDeviationDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageStandardDeviation(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageStandardDeviation.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageStandardDeviationIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageStandardDeviationIndex(v Value) Option { return With("index", v) }
+
+// NdimageStandardDeviationDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageStandardDeviationDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageStandardDeviationDeviceNone sets device to None.
+func NdimageStandardDeviationDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMinimum = &function{path: "ndimage.minimum"}
+
+// NdimageMinimum is ndimage.minimum: Smallest element of each label (scipy.ndimage.minimum).
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageMinimumIndex, NdimageMinimumDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMinimum(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMinimum.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageMinimumIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageMinimumIndex(v Value) Option { return With("index", v) }
+
+// NdimageMinimumDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMinimumDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMinimumDeviceNone sets device to None.
+func NdimageMinimumDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMaximum = &function{path: "ndimage.maximum"}
+
+// NdimageMaximum is ndimage.maximum: Largest element of each label (scipy.ndimage.maximum).
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageMaximumIndex, NdimageMaximumDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMaximum(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMaximum.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageMaximumIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageMaximumIndex(v Value) Option { return With("index", v) }
+
+// NdimageMaximumDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMaximumDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMaximumDeviceNone sets device to None.
+func NdimageMaximumDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageExtrema = &function{path: "ndimage.extrema", forms: []outputForm{{name: "min_positions", nested: true}, {name: "max_positions", nested: true}}}
+
+// NdimageExtrema is ndimage.extrema: Smallest and largest elements of each label and their positions (scipy.ndimage.extrema): (minimums, maximums, min_positions, max_positions).
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageExtremaIndex, NdimageExtremaDevice.
+// It returns the function's outputs by name: minimums (data), maximums (data), min_positions (data), max_positions (data).
+func NdimageExtrema(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageExtrema.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageExtremaIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageExtremaIndex(v Value) Option { return With("index", v) }
+
+// NdimageExtremaDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageExtremaDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageExtremaDeviceNone sets device to None.
+func NdimageExtremaDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMinimumPosition = &function{path: "ndimage.minimum_position", forms: []outputForm{{name: "out", nested: true}}}
+
+// NdimageMinimumPosition is ndimage.minimum_position: Position of the smallest element of each label, the first of equals (scipy.ndimage.minimum_position).
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageMinimumPositionIndex, NdimageMinimumPositionDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMinimumPosition(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMinimumPosition.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageMinimumPositionIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageMinimumPositionIndex(v Value) Option { return With("index", v) }
+
+// NdimageMinimumPositionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMinimumPositionDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMinimumPositionDeviceNone sets device to None.
+func NdimageMinimumPositionDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMaximumPosition = &function{path: "ndimage.maximum_position", forms: []outputForm{{name: "out", nested: true}}}
+
+// NdimageMaximumPosition is ndimage.maximum_position: Position of the largest element of each label, the first of equals (scipy.ndimage.maximum_position).
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageMaximumPositionIndex, NdimageMaximumPositionDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMaximumPosition(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMaximumPosition.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageMaximumPositionIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageMaximumPositionIndex(v Value) Option { return With("index", v) }
+
+// NdimageMaximumPositionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMaximumPositionDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMaximumPositionDeviceNone sets device to None.
+func NdimageMaximumPositionDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageMedian = &function{path: "ndimage.median"}
+
+// NdimageMedian is ndimage.median: Median of the elements of each label (scipy.ndimage.median).
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageMedianIndex, NdimageMedianDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageMedian(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMedian.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageMedianIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageMedianIndex(v Value) Option { return With("index", v) }
+
+// NdimageMedianDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageMedianDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageMedianDeviceNone sets device to None.
+func NdimageMedianDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageCenterOfMass = &function{path: "ndimage.center_of_mass", forms: []outputForm{{name: "out", nested: true}}}
+
+// NdimageCenterOfMass is ndimage.center_of_mass: Centre of mass of each label (scipy.ndimage.center_of_mass): the mean position of its elements, weighted by their values.
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageCenterOfMassIndex, NdimageCenterOfMassDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageCenterOfMass(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageCenterOfMass.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageCenterOfMassIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageCenterOfMassIndex(v Value) Option { return With("index", v) }
+
+// NdimageCenterOfMassDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageCenterOfMassDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageCenterOfMassDeviceNone sets device to None.
+func NdimageCenterOfMassDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageHistogram = &function{path: "ndimage.histogram"}
+
+// NdimageHistogram is ndimage.histogram: Histogram of the elements of each label in equal bins from min to max (scipy.ndimage.histogram): a bin holds its lower edge, the last bin both.
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageHistogramMin, NdimageHistogramMax, NdimageHistogramBins, NdimageHistogramIndex, NdimageHistogramDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageHistogram(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageHistogram.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
+}
+
+// NdimageHistogramMin sets min (int|float: give a Value, such as Int, Float, Str, Dict or None): The first bin's lower edge. Required.
+func NdimageHistogramMin(v Value) Option { return With("min", v) }
+
+// NdimageHistogramMax sets max (int|float: give a Value, such as Int, Float, Str, Dict or None): The last bin's upper edge. Required.
+func NdimageHistogramMax(v Value) Option { return With("max", v) }
+
+// NdimageHistogramBins sets bins: The number of bins. Required.
+func NdimageHistogramBins(v int64) Option { return With("bins", Int(v)) }
+
+// NdimageHistogramIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to measure (None: the elements whose label is above 0, as one group). Default: None.
+func NdimageHistogramIndex(v Value) Option { return With("index", v) }
+
+// NdimageHistogramDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageHistogramDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageHistogramDeviceNone sets device to None.
+func NdimageHistogramDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageFindObjects = &function{path: "ndimage.find_objects", forms: []outputForm{{name: "objects", nested: true}}}
+
+// NdimageFindObjects is ndimage.find_objects: The box of each label of an array (scipy.ndimage.find_objects): a list with, for label i + 1, the first position and the one past the last on each axis. Example: find_objects([0, 1, 1, 0, 2]) is [[[1, 3]], [[4, 5]]].
+// Its arrays: input (F64).
+// Its options: NdimageFindObjectsMaxLabel, NdimageFindObjectsDevice.
+// It returns the function's outputs by name: objects (data).
+func NdimageFindObjects(input Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFindObjects.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// NdimageFindObjectsMaxLabel sets max_label: The largest label to look for; below 1, the array's largest. Default: 0.
+func NdimageFindObjectsMaxLabel(v int64) Option { return With("max_label", Int(v)) }
+
+// NdimageFindObjectsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageFindObjectsDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageFindObjectsDeviceNone sets device to None.
+func NdimageFindObjectsDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageValueIndices = &function{path: "ndimage.value_indices", forms: []outputForm{{name: "indices", nested: true}}}
+
+// NdimageValueIndices is ndimage.value_indices: The positions of each distinct value of an array of whole numbers (scipy.ndimage.value_indices). Example: value_indices([1, 0, 1]) is {0: ([1],), 1: ([0, 2],)}.
+// Its arrays: arr (F64).
+// Its options: NdimageValueIndicesIgnoreValue, NdimageValueIndicesDevice.
+// It returns the function's outputs by name: indices (data).
+func NdimageValueIndices(arr Array, opts ...Option) (Outputs, error) {
+	return fnNdimageValueIndices.call([]fnArray{{"arr", arr, rankAsGiven}}, opts)
+}
+
+// NdimageValueIndicesIgnoreValue sets ignore_value: A value to leave out. Default: None.
+func NdimageValueIndicesIgnoreValue(v int64) Option { return With("ignore_value", Int(v)) }
+
+// NdimageValueIndicesIgnoreValueNone sets ignore_value to None.
+func NdimageValueIndicesIgnoreValueNone() Option { return With("ignore_value", None()) }
+
+// NdimageValueIndicesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageValueIndicesDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageValueIndicesDeviceNone sets device to None.
+func NdimageValueIndicesDeviceNone() Option { return With("device", None()) }
+
+var fnNdimageWatershedIft = &function{path: "ndimage.watershed_ift"}
+
+// NdimageWatershedIft is ndimage.watershed_ift: Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
+// Its arrays: input (F64); markers (F64); structure (F32, nil: not given).
+// Its options: NdimageWatershedIftOutput, NdimageWatershedIftDevice.
+// It returns the function's outputs by name: out (data).
+func NdimageWatershedIft(input Array, markers Array, structure Array, opts ...Option) (Outputs, error) {
+	return fnNdimageWatershedIft.call([]fnArray{{"input", input, rankAsGiven}, {"markers", markers, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+}
+
+// NdimageWatershedIftOutput sets output: Only None: the result is a new array. Default: None.
+func NdimageWatershedIftOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
+
+// NdimageWatershedIftOutputNone sets output to None.
+func NdimageWatershedIftOutputNone() Option { return With("output", None()) }
+
+// NdimageWatershedIftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NdimageWatershedIftDevice(v string) Option { return With("device", Str(v)) }
+
+// NdimageWatershedIftDeviceNone sets device to None.
+func NdimageWatershedIftDeviceNone() Option { return With("device", None()) }
 
 var fnNeighborsKneighborsGraph = &function{path: "neighbors.kneighbors_graph"}
 
@@ -16512,31 +20033,28 @@ func OptimizeSolveQpDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeLinprog = &function{path: "optimize.linprog"}
 
-// OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). scipy's method names 'highs' (the default), 'highs-ds', 'highs-ipm', 'simplex' and 'revised simplex' all run one method, this library's float64 two-phase revised simplex with Bland's pivoting rule, which gives the same vertex on every device; 'pdlp' runs the first-order method for large problems, in float32. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts this method's pivots; integrality is refused. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+// OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, Dantzig's rule, the textbook ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order method for large problems, in float32. On a GPU each problem of a batch is solved from start to end by one device thread, so a batch of problems fills the device and a single problem uses one thread of it. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
 // Its arrays: c (F64); aUb (F64, nil: not given); bUb (F64, nil: not given); aEq (F64, nil: not given); bEq (F64, nil: not given); bounds (F64, nil: not given).
 // Its options: OptimizeLinprogMethod, OptimizeLinprogCallback, OptimizeLinprogOptions, OptimizeLinprogX0, OptimizeLinprogIntegrality, OptimizeLinprogNumericMode, OptimizeLinprogDevice.
-// It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data), lower_marginals (data), upper_residual (data), upper_marginals (data), digest_ (data), training_digest_ (data).
+// It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data), lower_marginals (data), upper_residual (data), upper_marginals (data), mip_node_count (data), mip_dual_bound (data), mip_gap (data), digest_ (data), training_digest_ (data).
 func OptimizeLinprog(c Array, aUb Array, bUb Array, aEq Array, bEq Array, bounds Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeLinprog.call([]fnArray{{"c", c, rankAsGiven}, {"A_ub", aUb, rankAsGiven}, {"b_ub", bUb, rankAsGiven}, {"A_eq", aEq, rankAsGiven}, {"b_eq", bEq, rankAsGiven}, {"bounds", bounds, rankAsGiven}}, opts)
 }
 
-// OptimizeLinprogMethod sets method: 'highs', 'highs-ds', 'highs-ipm', 'simplex' and 'revised simplex' run the one simplex method; 'pdlp' the first-order one; scipy's old 'interior-point' is refused by name. One of 'highs', 'highs-ds', 'highs-ipm', 'simplex', 'revised simplex', 'pdlp'. Default: 'highs'.
+// OptimizeLinprogMethod sets method: 'highs' (the default) and 'highs-ds' run the dual simplex method, 'highs-ipm' and 'interior-point' the interior-point method (then a crossover to a vertex, unless options={'run_crossover': False}), 'simplex' and 'revised simplex' the primal simplex method, 'pdlp' the first-order one. One of 'highs', 'highs-ds', 'highs-ipm', 'interior-point', 'simplex', 'revised simplex', 'pdlp'. Default: 'highs'.
 func OptimizeLinprogMethod(v string) Option { return With("method", Str(v)) }
 
 // OptimizeLinprogCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Must be None (a C caller has no callback to give). Default: None.
 func OptimizeLinprogCallback(v Value) Option { return With("callback", v) }
 
-// OptimizeLinprogOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp and bland (False and True are what is run; another value is refused); for 'pdlp', OR-tools' names. time_limit is refused: it would make the answer depend on the machine. Default: None.
+// OptimizeLinprogOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp', OR-tools' names. time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise. Default: None.
 func OptimizeLinprogOptions(v Value) Option { return With("options", v) }
 
 // OptimizeLinprogX0 sets x0 (None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
 func OptimizeLinprogX0(v Value) Option { return With("x0", v) }
 
-// OptimizeLinprogIntegrality sets integrality: None or 0; any other value is refused. Default: None.
-func OptimizeLinprogIntegrality(v int64) Option { return With("integrality", Int(v)) }
-
-// OptimizeLinprogIntegralityNone sets integrality to None.
-func OptimizeLinprogIntegralityNone() Option { return With("integrality", None()) }
+// OptimizeLinprogIntegrality sets integrality (int|array|None: give a Value, such as Int, Float, Str, Dict or None): scipy's integrality: None, one integer for every variable, or one per variable: 0 a continuous variable, 1 an integer one, 2 a semi-continuous one (0, or within its bounds), 3 a semi-integer one (0, or an integer within its bounds); a semi variable takes a lower bound of 0 or more. With any of 1, 2 or 3 the problem is solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of more than 64 branchings a variable, with the best point found so far. Default: None.
+func OptimizeLinprogIntegrality(v Value) Option { return With("integrality", v) }
 
 // OptimizeLinprogNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func OptimizeLinprogNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -16550,11 +20068,46 @@ func OptimizeLinprogDevice(v string) Option { return With("device", Str(v)) }
 // OptimizeLinprogDeviceNone sets device to None.
 func OptimizeLinprogDeviceNone() Option { return With("device", None()) }
 
+var fnOptimizeMilp = &function{path: "optimize.milp"}
+
+// OptimizeMilp is optimize.milp: The mixed-integer linear program minimize c @ x subject to b_l <= A x <= b_u, lb <= x <= ub and integrality (scipy's milp), in float64 and with the same bits on every device: branch and bound over a dual simplex method, depth first, branching on the variable farthest from an allowed value and taking the nearer side first. integrality is None (every variable continuous), one integer for every variable, or one per variable: 0 continuous, 1 integer, 2 semi-continuous (0, or within its bounds), 3 semi-integer (0, or an integer within its bounds). bounds is the pair (lb, ub), scipy's Bounds: each one number for every variable or one per variable; None is (0, inf). constraints is the triple (A, b_l, b_u), scipy's LinearConstraint: A of shape (m, n), b_l and b_u one number or m of them (-inf and inf for a side that does not bind), or a sequence of such triples, whose rows are stacked in the order given. The result is scipy's OptimizeResult for milp: x, fun, status (0 optimal, 1 a limit was reached, 2 infeasible, 3 unbounded), message (it ends with the solver that ran, in brackets), success, mip_node_count, mip_dual_bound and mip_gap. Example: milp([-5, -4], integrality=1, constraints=([[6, 4], [1, 2]], -inf, [24, 6])) gives x = (4, 0), fun = -20. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered and mip_node_count is this search's own; x and fun are NaN where scipy answers None (no point was found). The same problem is linprog's with integrality: one solver behind both names, as in scipy.
+// Its arrays: c (F64); boundsLower (F64, nil: not given); boundsUpper (F64, nil: not given); constraintsA (a list of arrays, F64); constraintsLb (a list of arrays, F64); constraintsUb (a list of arrays, F64).
+// Its options: OptimizeMilpIntegrality, OptimizeMilpOptions, OptimizeMilpNumericMode, OptimizeMilpDevice.
+// It returns the function's outputs by name: x (data), fun (data), status (data), message (data), success (data), mip_node_count (data), mip_dual_bound (data), mip_gap (data).
+func OptimizeMilp(c Array, boundsLower Array, boundsUpper Array, constraintsA []Array, constraintsLb []Array, constraintsUb []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"bounds_lower", boundsLower, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"bounds_upper", boundsUpper, rankAsGiven})
+	arrays_ = appendList(arrays_, "constraints_A", constraintsA, rankAsGiven)
+	arrays_ = appendList(arrays_, "constraints_lb", constraintsLb, rankAsGiven)
+	arrays_ = appendList(arrays_, "constraints_ub", constraintsUb, rankAsGiven)
+	return fnOptimizeMilp.call(arrays_, opts)
+}
+
+// OptimizeMilpIntegrality sets integrality (int|array|None: give a Value, such as Int, Float, Str, Dict or None): scipy's integrality: None (every variable continuous), one integer for every variable, or one per variable: 0 continuous, 1 integer, 2 semi-continuous, 3 semi-integer. A semi-continuous or semi-integer variable takes a lower bound of 0 or more. Default: None.
+func OptimizeMilpIntegrality(v Value) Option { return With("integrality", v) }
+
+// OptimizeMilpOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options: node_limit (None: 1000000 nodes), mip_rel_gap (None: 1e-4: the search stops exploring a node whose bound is within that of the best point, relative to it), presolve (either value: it does not change the answer, and the problem is solved as given), disp (False). time_limit is refused: it would make the answer depend on the machine; node_limit bounds the work the same way on every one. Any other key is refused by name (scipy warns and drops it). Default: None.
+func OptimizeMilpOptions(v Value) Option { return With("options", v) }
+
+// OptimizeMilpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeMilpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeMilpNumericModeNone sets numeric_mode to None.
+func OptimizeMilpNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeMilpDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func OptimizeMilpDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeMilpDeviceNone sets device to None.
+func OptimizeMilpDeviceNone() Option { return With("device", None()) }
+
 var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 
-// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP and trust-constr. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). scipy's 'COBYLA' and 'COBYQA' are refused: they do without a gradient, which every objective here has ('SLSQP' and 'trust-constr' take the same constraints). options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner.
+// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP and trust-constr; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP.The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). scipy's 'COBYLA' and 'COBYQA' are refused: they do without a gradient, which every objective here has ('SLSQP' and 'trust-constr' take the same constraints). options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner.
 // Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, nil: not given); hessInv0 (F32, nil: not given); direc (F32, nil: not given); scale (F32, nil: not given); offset (F32, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
-// Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
+// Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeEqConstraint, OptimizeMinimizeIneqConstraint, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
 // It returns the function's outputs by name: x (data), jac (data), grad (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), hess_inv (data), direc (data), nhev (data), hess (data), cg_niter (data), optimality (data), constr_violation (data), tr_radius (data), constr_penalty (data), barrier_parameter (data), digest_ (data), training_digest_ (data).
 func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constraints Array, hessInv0 Array, direc Array, scale Array, offset Array, userObjectiveIntWords Array, userObjectiveFloatWords Array, userObjectiveParameters Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"hess_inv0", hessInv0, 2}, {"direc", direc, 2}, {"scale", scale, 1}, {"offset", offset, 1}, {"user_objective_int_words", userObjectiveIntWords, rankAsGiven}, {"user_objective_float_words", userObjectiveFloatWords, rankAsGiven}, {"user_objective_parameters", userObjectiveParameters, rankAsGiven}}, opts)
@@ -16598,6 +20151,20 @@ func OptimizeMinimizeCallback(v Value) Option { return With("callback", v) }
 
 // OptimizeMinimizeOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning. Default: None.
 func OptimizeMinimizeOptions(v Value) Option { return With("options", v) }
+
+// OptimizeMinimizeEqConstraint sets eq_constraint: Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too; its exact derivatives are used. Default: None.
+func OptimizeMinimizeEqConstraint(v Estimator) Option { return With("eq_constraint", Nested(v)) }
+
+// OptimizeMinimizeEqConstraintNone sets eq_constraint to None.
+func OptimizeMinimizeEqConstraintNone() Option { return With("eq_constraint", None()) }
+
+// OptimizeMinimizeIneqConstraint sets ineq_constraint: The same for inequalities ({'type': 'ineq', 'fun': ...}): every value must be at least 0. Default: None.
+func OptimizeMinimizeIneqConstraint(v Estimator) Option {
+	return With("ineq_constraint", Nested(v))
+}
+
+// OptimizeMinimizeIneqConstraintNone sets ineq_constraint to None.
+func OptimizeMinimizeIneqConstraintNone() Option { return With("ineq_constraint", None()) }
 
 // OptimizeMinimizeUserObjective sets user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself. Default: None.
 func OptimizeMinimizeUserObjective(v Estimator) Option { return With("user_objective", Nested(v)) }
@@ -16660,6 +20227,413 @@ func OptimizeLinearSumAssignmentDevice(v string) Option { return With("device", 
 
 // OptimizeLinearSumAssignmentDeviceNone sets device to None.
 func OptimizeLinearSumAssignmentDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeDifferentialEvolution = &function{path: "optimize.differential_evolution"}
+
+// OptimizeDifferentialEvolution is optimize.differential_evolution: Global minimum of a function inside bounds by differential evolution (SciPy's differential_evolution), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. A population of popsize times the number of variables is started by init ('latinhypercube', 'sobol', 'halton', 'random', or init_population) and moved by strategy (SciPy's twelve); a whole generation is evaluated at once, on every core or on the GPU. mutation is a number, or a pair the factor is drawn from anew every generation. The search ends when the population's values agree within tol and atol, or after maxiter generations, and polish then runs L-BFGS-B from the best member (SLSQP with constraints). constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values. integrality marks the variables that must be integers. Returns SciPy's OptimizeResult: x, fun, nfev, nit, message, success, population, population_energies, jac when the polish improved the answer, maxcv with constraints. Example: the program (x0 - 1)^2 + (x1 + 2)^2 with bounds ((-5, 5), (-5, 5)) gives (1, -2). Differences from SciPy: updating is 'deferred' by default, the form that evaluates a whole generation at once ('immediate', SciPy's default, evaluates one member after another); rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own. Raises ValueError, in SciPy's words, for bounds that are not finite, a mutation outside [0, 2), an x0 outside the bounds and an integral variable without an integer inside its bounds.
+// Its arrays: bounds (F32); mutation (F32, nil: not given); constraintsLb (F32, nil: not given); constraintsUb (F32, nil: not given); x0 (F32, nil: not given); integrality (F32, nil: not given); initPopulation (F32, nil: not given).
+// Its options: OptimizeDifferentialEvolutionFunc, OptimizeDifferentialEvolutionArgs, OptimizeDifferentialEvolutionStrategy, OptimizeDifferentialEvolutionMaxiter, OptimizeDifferentialEvolutionPopsize, OptimizeDifferentialEvolutionTol, OptimizeDifferentialEvolutionRecombination, OptimizeDifferentialEvolutionRng, OptimizeDifferentialEvolutionCallback, OptimizeDifferentialEvolutionDisp, OptimizeDifferentialEvolutionPolish, OptimizeDifferentialEvolutionInit, OptimizeDifferentialEvolutionAtol, OptimizeDifferentialEvolutionUpdating, OptimizeDifferentialEvolutionWorkers, OptimizeDifferentialEvolutionConstraintsFun, OptimizeDifferentialEvolutionVectorized, OptimizeDifferentialEvolutionNumericMode, OptimizeDifferentialEvolutionDevice.
+// It returns the function's outputs by name: x (data), fun (data), nfev (data), nit (data), message (data), success (data), population (data), population_energies (data), jac (data), maxcv (data).
+func OptimizeDifferentialEvolution(bounds Array, mutation Array, constraintsLb Array, constraintsUb Array, x0 Array, integrality Array, initPopulation Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeDifferentialEvolution.call([]fnArray{{"bounds", bounds, rankAsGiven}, {"mutation", mutation, rankAsGiven}, {"constraints_lb", constraintsLb, rankAsGiven}, {"constraints_ub", constraintsUb, rankAsGiven}, {"x0", x0, rankAsGiven}, {"integrality", integrality, rankAsGiven}, {"init_population", initPopulation, rankAsGiven}}, opts)
+}
+
+// OptimizeDifferentialEvolutionFunc sets func: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeDifferentialEvolutionFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeDifferentialEvolutionFuncNone sets func to None.
+func OptimizeDifferentialEvolutionFuncNone() Option { return With("func", None()) }
+
+// OptimizeDifferentialEvolutionArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeDifferentialEvolutionArgs(v Value) Option { return With("args", v) }
+
+// OptimizeDifferentialEvolutionStrategy sets strategy: The mutation and the crossover: 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'rand2bin', 'rand2exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin' or 'best2exp'. One of 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin', 'best2exp', 'rand2bin', 'rand2exp'. Default: 'best1bin'.
+func OptimizeDifferentialEvolutionStrategy(v string) Option { return With("strategy", Str(v)) }
+
+// OptimizeDifferentialEvolutionMaxiter sets maxiter: The most generations, at least 0. Default: 1000.
+func OptimizeDifferentialEvolutionMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeDifferentialEvolutionPopsize sets popsize: Members a variable: the population holds popsize times the number of variables, at least 5 (the next power of 2 with init='sobol'). Default: 15.
+func OptimizeDifferentialEvolutionPopsize(v int64) Option { return With("popsize", Int(v)) }
+
+// OptimizeDifferentialEvolutionTol sets tol: The search ends when std(values) <= atol + tol * |mean(values)|. Default: 0.01.
+func OptimizeDifferentialEvolutionTol(v float64) Option { return With("tol", Float(v)) }
+
+// OptimizeDifferentialEvolutionRecombination sets recombination: The chance that a variable comes from the mutated vector, in [0, 1]. Default: 0.7.
+func OptimizeDifferentialEvolutionRecombination(v float64) Option {
+	return With("recombination", Float(v))
+}
+
+// OptimizeDifferentialEvolutionRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time (SciPy draws a new one). One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func OptimizeDifferentialEvolutionRng(v Value) Option { return With("rng", v) }
+
+// OptimizeDifferentialEvolutionCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeDifferentialEvolutionCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeDifferentialEvolutionDisp sets disp: Must be False: nothing is printed. Default: False.
+func OptimizeDifferentialEvolutionDisp(v bool) Option { return With("disp", Bool(v)) }
+
+// OptimizeDifferentialEvolutionPolish sets polish: Run a local search from the best member at the end: L-BFGS-B, or SLSQP with constraints (SciPy's is trust-constr). Default: True.
+func OptimizeDifferentialEvolutionPolish(v bool) Option { return With("polish", Bool(v)) }
+
+// OptimizeDifferentialEvolutionInit sets init: How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 37 variables), 'halton' (scrambled) or 'random'. One of 'latinhypercube', 'sobol', 'halton', 'random'. Default: 'latinhypercube'.
+func OptimizeDifferentialEvolutionInit(v string) Option { return With("init", Str(v)) }
+
+// OptimizeDifferentialEvolutionAtol sets atol: The absolute part of the test of tol. Default: 0.
+func OptimizeDifferentialEvolutionAtol(v float64) Option { return With("atol", Float(v)) }
+
+// OptimizeDifferentialEvolutionUpdating sets updating: 'deferred' (the default; SciPy's is 'immediate'): the best member is replaced once a generation, whose members are evaluated all at once. 'immediate': each member's trial reads the members before it as they already are, so a generation is evaluated one member after another, on one core or one GPU thread. One of 'deferred', 'immediate'. Default: 'deferred'.
+func OptimizeDifferentialEvolutionUpdating(v string) Option { return With("updating", Str(v)) }
+
+// OptimizeDifferentialEvolutionWorkers sets workers: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer. Default: 1.
+func OptimizeDifferentialEvolutionWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// OptimizeDifferentialEvolutionConstraintsFun sets constraints_fun: The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint. Default: None.
+func OptimizeDifferentialEvolutionConstraintsFun(v Estimator) Option {
+	return With("constraints_fun", Nested(v))
+}
+
+// OptimizeDifferentialEvolutionConstraintsFunNone sets constraints_fun to None.
+func OptimizeDifferentialEvolutionConstraintsFunNone() Option {
+	return With("constraints_fun", None())
+}
+
+// OptimizeDifferentialEvolutionVectorized sets vectorized: Must be False: the program takes one point, and the population is always evaluated at once. Default: False.
+func OptimizeDifferentialEvolutionVectorized(v bool) Option { return With("vectorized", Bool(v)) }
+
+// OptimizeDifferentialEvolutionNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeDifferentialEvolutionNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// OptimizeDifferentialEvolutionNumericModeNone sets numeric_mode to None.
+func OptimizeDifferentialEvolutionNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeDifferentialEvolutionDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeDifferentialEvolutionDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeDifferentialEvolutionDeviceNone sets device to None.
+func OptimizeDifferentialEvolutionDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeDualAnnealing = &function{path: "optimize.dual_annealing"}
+
+// OptimizeDualAnnealing is optimize.dual_annealing: Global minimum of a function inside bounds by dual annealing (SciPy's dual_annealing), float32: generalized simulated annealing, with an L-BFGS-B search from the best point each time it improves. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is a start, or (B, n) for a batch of walks run at once, each with its own draws; None draws one. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success and message. Example: the program (x0 - 1)^2 + (x1 + 2)^2 with bounds ((-5, 5), (-5, 5)) and maxiter=20 gives (1, -2). Differences from SciPy: rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own; visit is below 3. Raises ValueError, in SciPy's words, for bounds that are not finite or not in order, an x0 of another length and a restart_temp_ratio outside (0, 1).
+// Its arrays: bounds (F32); x0 (F32, nil: not given).
+// Its options: OptimizeDualAnnealingFunc, OptimizeDualAnnealingArgs, OptimizeDualAnnealingMaxiter, OptimizeDualAnnealingMinimizerKwargs, OptimizeDualAnnealingInitialTemp, OptimizeDualAnnealingRestartTempRatio, OptimizeDualAnnealingVisit, OptimizeDualAnnealingAccept, OptimizeDualAnnealingMaxfun, OptimizeDualAnnealingRng, OptimizeDualAnnealingNoLocalSearch, OptimizeDualAnnealingCallback, OptimizeDualAnnealingNumericMode, OptimizeDualAnnealingDevice.
+// It returns the function's outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data).
+func OptimizeDualAnnealing(bounds Array, x0 Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeDualAnnealing.call([]fnArray{{"bounds", bounds, rankAsGiven}, {"x0", x0, rankAsGiven}}, opts)
+}
+
+// OptimizeDualAnnealingFunc sets func: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeDualAnnealingFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeDualAnnealingFuncNone sets func to None.
+func OptimizeDualAnnealingFuncNone() Option { return With("func", None()) }
+
+// OptimizeDualAnnealingArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeDualAnnealingArgs(v Value) Option { return With("args", v) }
+
+// OptimizeDualAnnealingMaxiter sets maxiter: The annealing steps, at least 0; each evaluates 2 n points. Default: 1000.
+func OptimizeDualAnnealingMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeDualAnnealingMinimizerKwargs sets minimizer_kwargs (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function. Default: None.
+func OptimizeDualAnnealingMinimizerKwargs(v Value) Option { return With("minimizer_kwargs", v) }
+
+// OptimizeDualAnnealingInitialTemp sets initial_temp: The first temperature, positive. Default: 5230.0.
+func OptimizeDualAnnealingInitialTemp(v float64) Option { return With("initial_temp", Float(v)) }
+
+// OptimizeDualAnnealingRestartTempRatio sets restart_temp_ratio: The annealing starts again, from a new point, when the temperature falls to this part of the first one; in (0, 1). Default: 2e-05.
+func OptimizeDualAnnealingRestartTempRatio(v float64) Option {
+	return With("restart_temp_ratio", Float(v))
+}
+
+// OptimizeDualAnnealingVisit sets visit: The visiting distribution's parameter, in (1, 3): larger jumps farther. Default: 2.62.
+func OptimizeDualAnnealingVisit(v float64) Option { return With("visit", Float(v)) }
+
+// OptimizeDualAnnealingAccept sets accept: The acceptance distribution's parameter, at most 0: smaller accepts fewer worse points. Default: -5.0.
+func OptimizeDualAnnealingAccept(v float64) Option { return With("accept", Float(v)) }
+
+// OptimizeDualAnnealingMaxfun sets maxfun: The soft limit on the evaluations, at most 16777216. Default: 10000000.
+func OptimizeDualAnnealingMaxfun(v int64) Option { return With("maxfun", Int(v)) }
+
+// OptimizeDualAnnealingRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time (SciPy draws a new one). One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func OptimizeDualAnnealingRng(v Value) Option { return With("rng", v) }
+
+// OptimizeDualAnnealingNoLocalSearch sets no_local_search: Anneal alone, without the local searches. Default: False.
+func OptimizeDualAnnealingNoLocalSearch(v bool) Option { return With("no_local_search", Bool(v)) }
+
+// OptimizeDualAnnealingCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeDualAnnealingCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeDualAnnealingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeDualAnnealingNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeDualAnnealingNumericModeNone sets numeric_mode to None.
+func OptimizeDualAnnealingNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeDualAnnealingDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeDualAnnealingDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeDualAnnealingDeviceNone sets device to None.
+func OptimizeDualAnnealingDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeBasinhopping = &function{path: "optimize.basinhopping"}
+
+// OptimizeBasinhopping is optimize.basinhopping: Global minimum of a function by basin hopping (SciPy's basinhopping), float32: random steps of adapted size, a local minimization after each, and the Metropolis test between the minima. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is (n,), or (B, n) for a batch of walks run at once, each with its own draws. method is the local minimizer, 'BFGS' (the default) or 'L-BFGS-B' (which takes bounds), with tol and maxiter as minimize's. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success, message, minimization_failures, and jac, the gradient at x. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (3, 3) with niter=5 gives (1, -2). Differences from SciPy: the local search's method, bounds, tol and maxiter are arguments of this function, not of minimizer_kwargs; rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own. Raises ValueError, in SciPy's words, for a target_accept_rate or stepwise_factor outside (0, 1).
+// Its arrays: x0 (F32); bounds (F32, nil: not given).
+// Its options: OptimizeBasinhoppingFunc, OptimizeBasinhoppingNiter, OptimizeBasinhoppingT, OptimizeBasinhoppingStepsize, OptimizeBasinhoppingMinimizerKwargs, OptimizeBasinhoppingTakeStep, OptimizeBasinhoppingAcceptTest, OptimizeBasinhoppingCallback, OptimizeBasinhoppingInterval, OptimizeBasinhoppingDisp, OptimizeBasinhoppingNiterSuccess, OptimizeBasinhoppingRng, OptimizeBasinhoppingTargetAcceptRate, OptimizeBasinhoppingStepwiseFactor, OptimizeBasinhoppingMethod, OptimizeBasinhoppingTol, OptimizeBasinhoppingMaxiter, OptimizeBasinhoppingNumericMode, OptimizeBasinhoppingDevice.
+// It returns the function's outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data), jac (data), minimization_failures (data).
+func OptimizeBasinhopping(x0 Array, bounds Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeBasinhopping.call([]fnArray{{"x0", x0, rankAsGiven}, {"bounds", bounds, rankAsGiven}}, opts)
+}
+
+// OptimizeBasinhoppingFunc sets func: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeBasinhoppingFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeBasinhoppingFuncNone sets func to None.
+func OptimizeBasinhoppingFuncNone() Option { return With("func", None()) }
+
+// OptimizeBasinhoppingNiter sets niter: The hops, at least 0 (niter + 1 local searches). Default: 100.
+func OptimizeBasinhoppingNiter(v int64) Option { return With("niter", Int(v)) }
+
+// OptimizeBasinhoppingT sets T: The Metropolis test's temperature, nonnegative: a worse minimum is taken with the chance exp(-(f_new - f_old) / T). Default: 1.0.
+func OptimizeBasinhoppingT(v float64) Option { return With("T", Float(v)) }
+
+// OptimizeBasinhoppingStepsize sets stepsize: The first bound of a random step in each variable. Default: 0.5.
+func OptimizeBasinhoppingStepsize(v float64) Option { return With("stepsize", Float(v)) }
+
+// OptimizeBasinhoppingMinimizerKwargs sets minimizer_kwargs (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function. Default: None.
+func OptimizeBasinhoppingMinimizerKwargs(v Value) Option { return With("minimizer_kwargs", v) }
+
+// OptimizeBasinhoppingTakeStep sets take_step (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's own step function: only None is taken. Default: None.
+func OptimizeBasinhoppingTakeStep(v Value) Option { return With("take_step", v) }
+
+// OptimizeBasinhoppingAcceptTest sets accept_test (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra test of a step: only None is taken. Default: None.
+func OptimizeBasinhoppingAcceptTest(v Value) Option { return With("accept_test", v) }
+
+// OptimizeBasinhoppingCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeBasinhoppingCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeBasinhoppingInterval sets interval: The hops between two changes of the step size, at least 1. Default: 50.
+func OptimizeBasinhoppingInterval(v int64) Option { return With("interval", Int(v)) }
+
+// OptimizeBasinhoppingDisp sets disp: Must be False: nothing is printed. Default: False.
+func OptimizeBasinhoppingDisp(v bool) Option { return With("disp", Bool(v)) }
+
+// OptimizeBasinhoppingNiterSuccess sets niter_success: Stop when the best minimum has stayed the same for more hops than this; None never does. Default: None.
+func OptimizeBasinhoppingNiterSuccess(v int64) Option { return With("niter_success", Int(v)) }
+
+// OptimizeBasinhoppingNiterSuccessNone sets niter_success to None.
+func OptimizeBasinhoppingNiterSuccessNone() Option { return With("niter_success", None()) }
+
+// OptimizeBasinhoppingRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time (SciPy draws a new one). One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func OptimizeBasinhoppingRng(v Value) Option { return With("rng", v) }
+
+// OptimizeBasinhoppingTargetAcceptRate sets target_accept_rate: The part of the hops the step size aims to have accepted, in (0, 1). Default: 0.5.
+func OptimizeBasinhoppingTargetAcceptRate(v float64) Option {
+	return With("target_accept_rate", Float(v))
+}
+
+// OptimizeBasinhoppingStepwiseFactor sets stepwise_factor: What the step size is multiplied or divided by at each change, in (0, 1). Default: 0.9.
+func OptimizeBasinhoppingStepwiseFactor(v float64) Option {
+	return With("stepwise_factor", Float(v))
+}
+
+// OptimizeBasinhoppingMethod sets method: The local minimizer (SciPy: minimizer_kwargs={'method': ...}): 'BFGS' or 'L-BFGS-B'. One of 'BFGS', 'bfgs', 'L-BFGS-B', 'l-bfgs-b'. Default: 'BFGS'.
+func OptimizeBasinhoppingMethod(v string) Option { return With("method", Str(v)) }
+
+// OptimizeBasinhoppingTol sets tol: The local searches' tolerance, as minimize's tol; None the method's own. Default: None.
+func OptimizeBasinhoppingTol(v float64) Option { return With("tol", Float(v)) }
+
+// OptimizeBasinhoppingTolNone sets tol to None.
+func OptimizeBasinhoppingTolNone() Option { return With("tol", None()) }
+
+// OptimizeBasinhoppingMaxiter sets maxiter: A local search's most iterations; 0 is the method's own (200 n, or 15000 for 'L-BFGS-B'). Default: 0.
+func OptimizeBasinhoppingMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeBasinhoppingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeBasinhoppingNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeBasinhoppingNumericModeNone sets numeric_mode to None.
+func OptimizeBasinhoppingNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeBasinhoppingDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeBasinhoppingDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeBasinhoppingDeviceNone sets device to None.
+func OptimizeBasinhoppingDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeShgo = &function{path: "optimize.shgo"}
+
+// OptimizeShgo is optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default ('simplicial', SciPy's refined hypercube, is refused), the local method is L-BFGS-B where SciPy's is SLSQP, and constraints are not taken (minimize's SLSQP takes them). Raises ValueError for bounds that are not finite and in order.
+// Its arrays: bounds (F32).
+// Its options: OptimizeShgoFunc, OptimizeShgoArgs, OptimizeShgoConstraints, OptimizeShgoN, OptimizeShgoIters, OptimizeShgoCallback, OptimizeShgoMinimizerKwargs, OptimizeShgoOptions, OptimizeShgoSamplingMethod, OptimizeShgoWorkers, OptimizeShgoMaxiter, OptimizeShgoNumericMode, OptimizeShgoDevice.
+// It returns the function's outputs by name: x (data), xl (data), fun (data), funl (data), success (data), message (data), nfev (data), nlfev (data), nljev (data), nlhev (data), nit (data).
+func OptimizeShgo(bounds Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeShgo.call([]fnArray{{"bounds", bounds, rankAsGiven}}, opts)
+}
+
+// OptimizeShgoFunc sets func: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeShgoFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeShgoFuncNone sets func to None.
+func OptimizeShgoFuncNone() Option { return With("func", None()) }
+
+// OptimizeShgoArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeShgoArgs(v Value) Option { return With("args", v) }
+
+// OptimizeShgoConstraints sets constraints (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's constraints: only None is taken. Default: None.
+func OptimizeShgoConstraints(v Value) Option { return With("constraints", v) }
+
+// OptimizeShgoN sets n: The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128). Default: 100.
+func OptimizeShgoN(v int64) Option { return With("n", Int(v)) }
+
+// OptimizeShgoIters sets iters: The rounds, at least 1. Default: 1.
+func OptimizeShgoIters(v int64) Option { return With("iters", Int(v)) }
+
+// OptimizeShgoCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeShgoCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeShgoMinimizerKwargs sets minimizer_kwargs (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function. Default: None.
+func OptimizeShgoMinimizerKwargs(v Value) Option { return With("minimizer_kwargs", v) }
+
+// OptimizeShgoOptions sets options (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's further stopping rules: only None is taken. Default: None.
+func OptimizeShgoOptions(v Value) Option { return With("options", v) }
+
+// OptimizeShgoSamplingMethod sets sampling_method: 'sobol' (at most 37 variables) or 'halton', both unscrambled. One of 'sobol', 'halton'. Default: 'sobol'.
+func OptimizeShgoSamplingMethod(v string) Option { return With("sampling_method", Str(v)) }
+
+// OptimizeShgoWorkers sets workers: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer. Default: 1.
+func OptimizeShgoWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// OptimizeShgoMaxiter sets maxiter: A local search's most iterations; 0 is L-BFGS-B's own. Default: 0.
+func OptimizeShgoMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeShgoNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeShgoNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeShgoNumericModeNone sets numeric_mode to None.
+func OptimizeShgoNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeShgoDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeShgoDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeShgoDeviceNone sets device to None.
+func OptimizeShgoDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeDirect = &function{path: "optimize.direct"}
+
+// OptimizeDirect is optimize.direct: Global minimum of a function inside bounds by DIRECT, the division of the box into thirds (SciPy's direct), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. locally_biased=True (the default) is Gablonsky and Kelley's form, better with few local minima; False is Jones, Perttunen and Stuckman's. The method draws nothing: the same call always samples the same points. Returns SciPy's OptimizeResult: x, fun, status, success, message, nfev and nit. Example: the program (x0 - 1)^2 with bounds ((-2, 4),) finds 1, the middle, at its first evaluation. Differences from SciPy: values are float32, so a side is divided at most 14 times, which ends the search with SciPy's message for the most levels. Raises ValueError, in SciPy's words, for bounds that are not finite or not in order and a tolerance outside [0, 1].
+// Its arrays: bounds (F32).
+// Its options: OptimizeDirectFunc, OptimizeDirectArgs, OptimizeDirectEps, OptimizeDirectMaxfun, OptimizeDirectMaxiter, OptimizeDirectLocallyBiased, OptimizeDirectFMin, OptimizeDirectFMinRtol, OptimizeDirectVolTol, OptimizeDirectLenTol, OptimizeDirectCallback, OptimizeDirectNumericMode, OptimizeDirectDevice.
+// It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nfev (data), nit (data).
+func OptimizeDirect(bounds Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeDirect.call([]fnArray{{"bounds", bounds, rankAsGiven}}, opts)
+}
+
+// OptimizeDirectFunc sets func: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeDirectFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeDirectFuncNone sets func to None.
+func OptimizeDirectFuncNone() Option { return With("func", None()) }
+
+// OptimizeDirectArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeDirectArgs(v Value) Option { return With("args", v) }
+
+// OptimizeDirectEps sets eps: The least relative gain a rectangle must promise to be divided: larger searches more widely. Default: 0.0001.
+func OptimizeDirectEps(v float64) Option { return With("eps", Float(v)) }
+
+// OptimizeDirectMaxfun sets maxfun: About the most evaluations; None is 1000 n. Default: None.
+func OptimizeDirectMaxfun(v int64) Option { return With("maxfun", Int(v)) }
+
+// OptimizeDirectMaxfunNone sets maxfun to None.
+func OptimizeDirectMaxfunNone() Option { return With("maxfun", None()) }
+
+// OptimizeDirectMaxiter sets maxiter: The most iterations, at least 0. Default: 1000.
+func OptimizeDirectMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeDirectLocallyBiased sets locally_biased: The locally biased form, one rectangle a size. Default: True.
+func OptimizeDirectLocallyBiased(v bool) Option { return With("locally_biased", Bool(v)) }
+
+// OptimizeDirectFMin sets f_min: The function's known minimum, which ends the search within f_min_rtol; None (SciPy's -inf) when it is not known. Default: None.
+func OptimizeDirectFMin(v float64) Option { return With("f_min", Float(v)) }
+
+// OptimizeDirectFMinNone sets f_min to None.
+func OptimizeDirectFMinNone() Option { return With("f_min", None()) }
+
+// OptimizeDirectFMinRtol sets f_min_rtol: The relative distance to f_min that ends the search, in [0, 1]. Default: 0.0001.
+func OptimizeDirectFMinRtol(v float64) Option { return With("f_min_rtol", Float(v)) }
+
+// OptimizeDirectVolTol sets vol_tol: The part of the box's volume, for the rectangle of the best value, that ends the search, in [0, 1]. Default: 1e-16.
+func OptimizeDirectVolTol(v float64) Option { return With("vol_tol", Float(v)) }
+
+// OptimizeDirectLenTol sets len_tol: The size of that rectangle that ends the search, in [0, 1]: half its longest side with locally_biased, else half its diagonal, in units of the box. Default: 1e-06.
+func OptimizeDirectLenTol(v float64) Option { return With("len_tol", Float(v)) }
+
+// OptimizeDirectCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeDirectCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeDirectNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeDirectNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeDirectNumericModeNone sets numeric_mode to None.
+func OptimizeDirectNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeDirectDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeDirectDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeDirectDeviceNone sets device to None.
+func OptimizeDirectDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeBrute = &function{path: "optimize.brute"}
+
+// OptimizeBrute is optimize.brute: Global minimum of a function over a grid (SciPy's brute), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. ranges holds a row a variable: (low, high) for Ns points with both ends, or (start, stop, step) for SciPy's slice; the whole grid is evaluated at once, on every core or on the GPU. finish='fmin' (the default) then runs Nelder and Mead's method from the best grid point; None returns that point. Returns x0, and with full_output=True also fval, grid and Jout. Example: the program (x0 - 1)^2 over ((-2, 4),) with Ns=7 and finish=None gives 1. Differences from SciPy: finish is a word, since a Python function is never called during the search; rows of ranges are all pairs or all triples. Raises ValueError, in SciPy's words, for more than 40 variables, and for a grid of more than 16777216 points.
+// Its arrays: ranges (F32).
+// Its options: OptimizeBruteFunc, OptimizeBruteArgs, OptimizeBruteNs, OptimizeBruteFullOutput, OptimizeBruteFinish, OptimizeBruteDisp, OptimizeBruteWorkers, OptimizeBruteNumericMode, OptimizeBruteDevice.
+// It returns the function's outputs by name: x0 (data), fval (data), grid (data), Jout (data).
+func OptimizeBrute(ranges Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeBrute.call([]fnArray{{"ranges", ranges, rankAsGiven}}, opts)
+}
+
+// OptimizeBruteFunc sets func: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeBruteFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeBruteFuncNone sets func to None.
+func OptimizeBruteFuncNone() Option { return With("func", None()) }
+
+// OptimizeBruteArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeBruteArgs(v Value) Option { return With("args", v) }
+
+// OptimizeBruteNs sets Ns: The points of an axis given by its two ends, at least 1. Default: 20.
+func OptimizeBruteNs(v int64) Option { return With("Ns", Int(v)) }
+
+// OptimizeBruteFullOutput sets full_output: Return fval, grid and Jout after x0. Default: False.
+func OptimizeBruteFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeBruteFinish sets finish: 'fmin': Nelder and Mead's method from the best grid point; None: that point itself. One of 'fmin'. Default: 'fmin'.
+func OptimizeBruteFinish(v string) Option { return With("finish", Str(v)) }
+
+// OptimizeBruteFinishNone sets finish to None.
+func OptimizeBruteFinishNone() Option { return With("finish", None()) }
+
+// OptimizeBruteDisp sets disp: Must be False: nothing is printed. Default: False.
+func OptimizeBruteDisp(v bool) Option { return With("disp", Bool(v)) }
+
+// OptimizeBruteWorkers sets workers: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer. Default: 1.
+func OptimizeBruteWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// OptimizeBruteNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeBruteNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeBruteNumericModeNone sets numeric_mode to None.
+func OptimizeBruteNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeBruteDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeBruteDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeBruteDeviceNone sets device to None.
+func OptimizeBruteDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeLeastSquares = &function{path: "optimize.least_squares"}
 
@@ -16873,6 +20847,1007 @@ func OptimizeNnlsDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeNnlsDeviceNone sets device to None.
 func OptimizeNnlsDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFmin = &function{path: "optimize.fmin"}
+
+// OptimizeFmin is optimize.fmin: Minimize a function by Nelder and Mead's simplex method (SciPy's fmin), float32: minimize(method='Nelder-Mead') under its older name and return form. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. Returns the minimizer xopt; full_output=True returns fopt, iter, funcalls and warnflag (0 converged, 1 maxfun reached, 2 maxiter reached) after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.
+// Its arrays: x0 (F32).
+// Its options: OptimizeFminFunc, OptimizeFminArgs, OptimizeFminXtol, OptimizeFminFtol, OptimizeFminMaxiter, OptimizeFminMaxfun, OptimizeFminFullOutput, OptimizeFminDisp, OptimizeFminRetall, OptimizeFminCallback, OptimizeFminInitialSimplex, OptimizeFminNumericMode, OptimizeFminDevice.
+// It returns the function's outputs by name: xopt (data), fopt (data), iter (data), funcalls (data), warnflag (data).
+func OptimizeFmin(x0 Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFmin.call([]fnArray{{"x0", x0, rankAsGiven}}, opts)
+}
+
+// OptimizeFminFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeFminFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFminFuncNone sets func to None.
+func OptimizeFminFuncNone() Option { return With("func", None()) }
+
+// OptimizeFminArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminXtol sets xtol: The tolerance on x, as the method's option of minimize. Default: 0.0001.
+func OptimizeFminXtol(v float64) Option { return With("xtol", Float(v)) }
+
+// OptimizeFminFtol sets ftol: The tolerance on the function's value, as the method's option of minimize. Default: 0.0001.
+func OptimizeFminFtol(v float64) Option { return With("ftol", Float(v)) }
+
+// OptimizeFminMaxiter sets maxiter: The most iterations; None is the method's own limit. Default: None.
+func OptimizeFminMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeFminMaxiterNone sets maxiter to None.
+func OptimizeFminMaxiterNone() Option { return With("maxiter", None()) }
+
+// OptimizeFminMaxfun sets maxfun: The most evaluations; None is the method's own limit. Default: None.
+func OptimizeFminMaxfun(v int64) Option { return With("maxfun", Int(v)) }
+
+// OptimizeFminMaxfunNone sets maxfun to None.
+func OptimizeFminMaxfunNone() Option { return With("maxfun", None()) }
+
+// OptimizeFminFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeFminFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeFminDisp sets disp: Must be 0 (SciPy's default, 1, prints). Default: 0.
+func OptimizeFminDisp(v int64) Option { return With("disp", Int(v)) }
+
+// OptimizeFminRetall sets retall: Must be 0: the iterates are not kept. Default: 0.
+func OptimizeFminRetall(v int64) Option { return With("retall", Int(v)) }
+
+// OptimizeFminCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminInitialSimplex sets initial_simplex (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's own first simplex: only None is taken. Default: None.
+func OptimizeFminInitialSimplex(v Value) Option { return With("initial_simplex", v) }
+
+// OptimizeFminNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminNumericModeNone sets numeric_mode to None.
+func OptimizeFminNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminDeviceNone sets device to None.
+func OptimizeFminDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminPowell = &function{path: "optimize.fmin_powell"}
+
+// OptimizeFminPowell is optimize.fmin_powell: Minimize a function by Powell's method, without derivatives (SciPy's fmin_powell), float32: minimize(method='Powell') under its older name and return form. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. Returns the minimizer xopt; full_output=True returns fopt, direc, iter, funcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.
+// Its arrays: x0 (F32); direc (F32, nil: not given).
+// Its options: OptimizeFminPowellFunc, OptimizeFminPowellArgs, OptimizeFminPowellXtol, OptimizeFminPowellFtol, OptimizeFminPowellMaxiter, OptimizeFminPowellMaxfun, OptimizeFminPowellFullOutput, OptimizeFminPowellDisp, OptimizeFminPowellRetall, OptimizeFminPowellCallback, OptimizeFminPowellNumericMode, OptimizeFminPowellDevice.
+// It returns the function's outputs by name: xopt (data), fopt (data), direc (data), iter (data), funcalls (data), warnflag (data).
+func OptimizeFminPowell(x0 Array, direc Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFminPowell.call([]fnArray{{"x0", x0, rankAsGiven}, {"direc", direc, rankAsGiven}}, opts)
+}
+
+// OptimizeFminPowellFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeFminPowellFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFminPowellFuncNone sets func to None.
+func OptimizeFminPowellFuncNone() Option { return With("func", None()) }
+
+// OptimizeFminPowellArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminPowellArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminPowellXtol sets xtol: The tolerance on x, as the method's option of minimize. Default: 0.0001.
+func OptimizeFminPowellXtol(v float64) Option { return With("xtol", Float(v)) }
+
+// OptimizeFminPowellFtol sets ftol: The tolerance on the function's value, as the method's option of minimize. Default: 0.0001.
+func OptimizeFminPowellFtol(v float64) Option { return With("ftol", Float(v)) }
+
+// OptimizeFminPowellMaxiter sets maxiter: The most iterations; None is the method's own limit. Default: None.
+func OptimizeFminPowellMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeFminPowellMaxiterNone sets maxiter to None.
+func OptimizeFminPowellMaxiterNone() Option { return With("maxiter", None()) }
+
+// OptimizeFminPowellMaxfun sets maxfun: The most evaluations; None is the method's own limit. Default: None.
+func OptimizeFminPowellMaxfun(v int64) Option { return With("maxfun", Int(v)) }
+
+// OptimizeFminPowellMaxfunNone sets maxfun to None.
+func OptimizeFminPowellMaxfunNone() Option { return With("maxfun", None()) }
+
+// OptimizeFminPowellFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeFminPowellFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeFminPowellDisp sets disp: Must be 0 (SciPy's default, 1, prints). Default: 0.
+func OptimizeFminPowellDisp(v int64) Option { return With("disp", Int(v)) }
+
+// OptimizeFminPowellRetall sets retall: Must be 0: the iterates are not kept. Default: 0.
+func OptimizeFminPowellRetall(v int64) Option { return With("retall", Int(v)) }
+
+// OptimizeFminPowellCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminPowellCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminPowellNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminPowellNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminPowellNumericModeNone sets numeric_mode to None.
+func OptimizeFminPowellNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminPowellDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminPowellDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminPowellDeviceNone sets device to None.
+func OptimizeFminPowellDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminBfgs = &function{path: "optimize.fmin_bfgs"}
+
+// OptimizeFminBfgs is optimize.fmin_bfgs: Minimize a function by BFGS (SciPy's fmin_bfgs), float32: minimize(method='BFGS') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns the minimizer xopt; full_output=True returns fopt, gopt, Bopt (the inverse Hessian), func_calls, grad_calls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.
+// Its arrays: x0 (F32); hessInv0 (F32, nil: not given).
+// Its options: OptimizeFminBfgsF, OptimizeFminBfgsFprime, OptimizeFminBfgsArgs, OptimizeFminBfgsGtol, OptimizeFminBfgsNorm, OptimizeFminBfgsEpsilon, OptimizeFminBfgsMaxiter, OptimizeFminBfgsFullOutput, OptimizeFminBfgsDisp, OptimizeFminBfgsRetall, OptimizeFminBfgsCallback, OptimizeFminBfgsXrtol, OptimizeFminBfgsC1, OptimizeFminBfgsC2, OptimizeFminBfgsNumericMode, OptimizeFminBfgsDevice.
+// It returns the function's outputs by name: xopt (data), fopt (data), gopt (data), Bopt (data), func_calls (data), grad_calls (data), warnflag (data).
+func OptimizeFminBfgs(x0 Array, hessInv0 Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFminBfgs.call([]fnArray{{"x0", x0, rankAsGiven}, {"hess_inv0", hessInv0, rankAsGiven}}, opts)
+}
+
+// OptimizeFminBfgsF sets f: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeFminBfgsF(v Estimator) Option { return With("f", Nested(v)) }
+
+// OptimizeFminBfgsFNone sets f to None.
+func OptimizeFminBfgsFNone() Option { return With("f", None()) }
+
+// OptimizeFminBfgsFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+func OptimizeFminBfgsFprime(v bool) Option { return With("fprime", Bool(v)) }
+
+// OptimizeFminBfgsFprimeNone sets fprime to None.
+func OptimizeFminBfgsFprimeNone() Option { return With("fprime", None()) }
+
+// OptimizeFminBfgsArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminBfgsArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminBfgsGtol sets gtol: The gradient's norm at which the solve has converged. Default: 1e-05.
+func OptimizeFminBfgsGtol(v float64) Option { return With("gtol", Float(v)) }
+
+// OptimizeFminBfgsNorm sets norm: The order of the gradient's norm; None is SciPy's inf, the largest component. Default: None.
+func OptimizeFminBfgsNorm(v float64) Option { return With("norm", Float(v)) }
+
+// OptimizeFminBfgsNormNone sets norm to None.
+func OptimizeFminBfgsNormNone() Option { return With("norm", None()) }
+
+// OptimizeFminBfgsEpsilon sets epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing. Default: None.
+func OptimizeFminBfgsEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+
+// OptimizeFminBfgsEpsilonNone sets epsilon to None.
+func OptimizeFminBfgsEpsilonNone() Option { return With("epsilon", None()) }
+
+// OptimizeFminBfgsMaxiter sets maxiter: The most iterations; None is the method's own limit. Default: None.
+func OptimizeFminBfgsMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeFminBfgsMaxiterNone sets maxiter to None.
+func OptimizeFminBfgsMaxiterNone() Option { return With("maxiter", None()) }
+
+// OptimizeFminBfgsFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeFminBfgsFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeFminBfgsDisp sets disp: Must be 0 (SciPy's default, 1, prints). Default: 0.
+func OptimizeFminBfgsDisp(v int64) Option { return With("disp", Int(v)) }
+
+// OptimizeFminBfgsRetall sets retall: Must be 0: the iterates are not kept. Default: 0.
+func OptimizeFminBfgsRetall(v int64) Option { return With("retall", Int(v)) }
+
+// OptimizeFminBfgsCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminBfgsCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminBfgsXrtol sets xrtol: The relative step at which the solve has converged; 0: not tested. Default: 0.
+func OptimizeFminBfgsXrtol(v float64) Option { return With("xrtol", Float(v)) }
+
+// OptimizeFminBfgsC1 sets c1: The line search's constant of sufficient decrease, 0 < c1 < c2 < 1. Default: 0.0001.
+func OptimizeFminBfgsC1(v float64) Option { return With("c1", Float(v)) }
+
+// OptimizeFminBfgsC2 sets c2: The line search's constant of the slope. Default: 0.9.
+func OptimizeFminBfgsC2(v float64) Option { return With("c2", Float(v)) }
+
+// OptimizeFminBfgsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminBfgsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminBfgsNumericModeNone sets numeric_mode to None.
+func OptimizeFminBfgsNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminBfgsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminBfgsDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminBfgsDeviceNone sets device to None.
+func OptimizeFminBfgsDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminCg = &function{path: "optimize.fmin_cg"}
+
+// OptimizeFminCg is optimize.fmin_cg: Minimize a function by nonlinear conjugate gradients (SciPy's fmin_cg), float32: minimize(method='CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns the minimizer xopt; full_output=True returns fopt, func_calls, grad_calls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.
+// Its arrays: x0 (F32).
+// Its options: OptimizeFminCgF, OptimizeFminCgFprime, OptimizeFminCgArgs, OptimizeFminCgGtol, OptimizeFminCgNorm, OptimizeFminCgEpsilon, OptimizeFminCgMaxiter, OptimizeFminCgFullOutput, OptimizeFminCgDisp, OptimizeFminCgRetall, OptimizeFminCgCallback, OptimizeFminCgC1, OptimizeFminCgC2, OptimizeFminCgNumericMode, OptimizeFminCgDevice.
+// It returns the function's outputs by name: xopt (data), fopt (data), func_calls (data), grad_calls (data), warnflag (data).
+func OptimizeFminCg(x0 Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFminCg.call([]fnArray{{"x0", x0, rankAsGiven}}, opts)
+}
+
+// OptimizeFminCgF sets f: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeFminCgF(v Estimator) Option { return With("f", Nested(v)) }
+
+// OptimizeFminCgFNone sets f to None.
+func OptimizeFminCgFNone() Option { return With("f", None()) }
+
+// OptimizeFminCgFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+func OptimizeFminCgFprime(v bool) Option { return With("fprime", Bool(v)) }
+
+// OptimizeFminCgFprimeNone sets fprime to None.
+func OptimizeFminCgFprimeNone() Option { return With("fprime", None()) }
+
+// OptimizeFminCgArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminCgArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminCgGtol sets gtol: The gradient's norm at which the solve has converged. Default: 1e-05.
+func OptimizeFminCgGtol(v float64) Option { return With("gtol", Float(v)) }
+
+// OptimizeFminCgNorm sets norm: The order of the gradient's norm; None is SciPy's inf, the largest component. Default: None.
+func OptimizeFminCgNorm(v float64) Option { return With("norm", Float(v)) }
+
+// OptimizeFminCgNormNone sets norm to None.
+func OptimizeFminCgNormNone() Option { return With("norm", None()) }
+
+// OptimizeFminCgEpsilon sets epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing. Default: None.
+func OptimizeFminCgEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+
+// OptimizeFminCgEpsilonNone sets epsilon to None.
+func OptimizeFminCgEpsilonNone() Option { return With("epsilon", None()) }
+
+// OptimizeFminCgMaxiter sets maxiter: The most iterations; None is the method's own limit. Default: None.
+func OptimizeFminCgMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeFminCgMaxiterNone sets maxiter to None.
+func OptimizeFminCgMaxiterNone() Option { return With("maxiter", None()) }
+
+// OptimizeFminCgFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeFminCgFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeFminCgDisp sets disp: Must be 0 (SciPy's default, 1, prints). Default: 0.
+func OptimizeFminCgDisp(v int64) Option { return With("disp", Int(v)) }
+
+// OptimizeFminCgRetall sets retall: Must be 0: the iterates are not kept. Default: 0.
+func OptimizeFminCgRetall(v int64) Option { return With("retall", Int(v)) }
+
+// OptimizeFminCgCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminCgCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminCgC1 sets c1: The line search's constant of sufficient decrease, 0 < c1 < c2 < 1. Default: 0.0001.
+func OptimizeFminCgC1(v float64) Option { return With("c1", Float(v)) }
+
+// OptimizeFminCgC2 sets c2: The line search's constant of the slope. Default: 0.4.
+func OptimizeFminCgC2(v float64) Option { return With("c2", Float(v)) }
+
+// OptimizeFminCgNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminCgNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminCgNumericModeNone sets numeric_mode to None.
+func OptimizeFminCgNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminCgDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminCgDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminCgDeviceNone sets device to None.
+func OptimizeFminCgDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminNcg = &function{path: "optimize.fmin_ncg"}
+
+// OptimizeFminNcg is optimize.fmin_ncg: Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
+// Its arrays: x0 (F32).
+// Its options: OptimizeFminNcgF, OptimizeFminNcgFprime, OptimizeFminNcgFhessP, OptimizeFminNcgFhess, OptimizeFminNcgArgs, OptimizeFminNcgAvextol, OptimizeFminNcgEpsilon, OptimizeFminNcgMaxiter, OptimizeFminNcgFullOutput, OptimizeFminNcgDisp, OptimizeFminNcgRetall, OptimizeFminNcgCallback, OptimizeFminNcgC1, OptimizeFminNcgC2, OptimizeFminNcgNumericMode, OptimizeFminNcgDevice.
+// It returns the function's outputs by name: xopt (data), fopt (data), fcalls (data), gcalls (data), hcalls (data), warnflag (data).
+func OptimizeFminNcg(x0 Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFminNcg.call([]fnArray{{"x0", x0, rankAsGiven}}, opts)
+}
+
+// OptimizeFminNcgF sets f: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
+func OptimizeFminNcgF(v Estimator) Option { return With("f", Nested(v)) }
+
+// OptimizeFminNcgFNone sets f to None.
+func OptimizeFminNcgFNone() Option { return With("f", None()) }
+
+// OptimizeFminNcgFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+func OptimizeFminNcgFprime(v bool) Option { return With("fprime", Bool(v)) }
+
+// OptimizeFminNcgFprimeNone sets fprime to None.
+func OptimizeFminNcgFprimeNone() Option { return With("fprime", None()) }
+
+// OptimizeFminNcgFhessP sets fhess_p (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Hessian-vector product: only None is taken. Default: None.
+func OptimizeFminNcgFhessP(v Value) Option { return With("fhess_p", v) }
+
+// OptimizeFminNcgFhess sets fhess (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Hessian: only None is taken. Default: None.
+func OptimizeFminNcgFhess(v Value) Option { return With("fhess", v) }
+
+// OptimizeFminNcgArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminNcgArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminNcgAvextol sets avextol: The mean change of a variable at which the solve has converged. Default: 1e-05.
+func OptimizeFminNcgAvextol(v float64) Option { return With("avextol", Float(v)) }
+
+// OptimizeFminNcgEpsilon sets epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing. Default: None.
+func OptimizeFminNcgEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+
+// OptimizeFminNcgEpsilonNone sets epsilon to None.
+func OptimizeFminNcgEpsilonNone() Option { return With("epsilon", None()) }
+
+// OptimizeFminNcgMaxiter sets maxiter: The most iterations; None is the method's own limit. Default: None.
+func OptimizeFminNcgMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeFminNcgMaxiterNone sets maxiter to None.
+func OptimizeFminNcgMaxiterNone() Option { return With("maxiter", None()) }
+
+// OptimizeFminNcgFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeFminNcgFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeFminNcgDisp sets disp: Must be 0 (SciPy's default, 1, prints). Default: 0.
+func OptimizeFminNcgDisp(v int64) Option { return With("disp", Int(v)) }
+
+// OptimizeFminNcgRetall sets retall: Must be 0: the iterates are not kept. Default: 0.
+func OptimizeFminNcgRetall(v int64) Option { return With("retall", Int(v)) }
+
+// OptimizeFminNcgCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminNcgCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminNcgC1 sets c1: The line search's constant of sufficient decrease, 0 < c1 < c2 < 1. Default: 0.0001.
+func OptimizeFminNcgC1(v float64) Option { return With("c1", Float(v)) }
+
+// OptimizeFminNcgC2 sets c2: The line search's constant of the slope. Default: 0.9.
+func OptimizeFminNcgC2(v float64) Option { return With("c2", Float(v)) }
+
+// OptimizeFminNcgNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminNcgNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminNcgNumericModeNone sets numeric_mode to None.
+func OptimizeFminNcgNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminNcgDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminNcgDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminNcgDeviceNone sets device to None.
+func OptimizeFminNcgDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminLBfgsB = &function{path: "optimize.fmin_l_bfgs_b"}
+
+// OptimizeFminLBfgsB is optimize.fmin_l_bfgs_b: Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and the values of SciPy's dict d one by one: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
+// Its arrays: x0 (F32); bounds (F32, nil: not given).
+// Its options: OptimizeFminLBfgsBFunc, OptimizeFminLBfgsBFprime, OptimizeFminLBfgsBArgs, OptimizeFminLBfgsBApproxGrad, OptimizeFminLBfgsBM, OptimizeFminLBfgsBFactr, OptimizeFminLBfgsBPgtol, OptimizeFminLBfgsBEpsilon, OptimizeFminLBfgsBMaxfun, OptimizeFminLBfgsBMaxiter, OptimizeFminLBfgsBCallback, OptimizeFminLBfgsBMaxls, OptimizeFminLBfgsBNumericMode, OptimizeFminLBfgsBDevice.
+// It returns the function's outputs by name: x (data), f (data), grad (data), task (data), funcalls (data), nit (data), warnflag (data).
+func OptimizeFminLBfgsB(x0 Array, bounds Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFminLBfgsB.call([]fnArray{{"x0", x0, rankAsGiven}, {"bounds", bounds, rankAsGiven}}, opts)
+}
+
+// OptimizeFminLBfgsBFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeFminLBfgsBFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFminLBfgsBFuncNone sets func to None.
+func OptimizeFminLBfgsBFuncNone() Option { return With("func", None()) }
+
+// OptimizeFminLBfgsBFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+func OptimizeFminLBfgsBFprime(v bool) Option { return With("fprime", Bool(v)) }
+
+// OptimizeFminLBfgsBFprimeNone sets fprime to None.
+func OptimizeFminLBfgsBFprimeNone() Option { return With("fprime", None()) }
+
+// OptimizeFminLBfgsBArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminLBfgsBArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminLBfgsBApproxGrad sets approx_grad: SciPy's switch to finite differences: the derivatives are exact, so it changes nothing. Default: 0.
+func OptimizeFminLBfgsBApproxGrad(v bool) Option { return With("approx_grad", Bool(v)) }
+
+// OptimizeFminLBfgsBM sets m: The pairs kept, in [1, 100]. Default: 10.
+func OptimizeFminLBfgsBM(v int64) Option { return With("m", Int(v)) }
+
+// OptimizeFminLBfgsBFactr sets factr: The relative decrease that ends the solve, in units of 2.2e-16. Default: 10000000.0.
+func OptimizeFminLBfgsBFactr(v float64) Option { return With("factr", Float(v)) }
+
+// OptimizeFminLBfgsBPgtol sets pgtol: The projected gradient's largest component at which the solve has converged. Default: 1e-05.
+func OptimizeFminLBfgsBPgtol(v float64) Option { return With("pgtol", Float(v)) }
+
+// OptimizeFminLBfgsBEpsilon sets epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing. Default: None.
+func OptimizeFminLBfgsBEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+
+// OptimizeFminLBfgsBEpsilonNone sets epsilon to None.
+func OptimizeFminLBfgsBEpsilonNone() Option { return With("epsilon", None()) }
+
+// OptimizeFminLBfgsBMaxfun sets maxfun: The most evaluations. Default: 15000.
+func OptimizeFminLBfgsBMaxfun(v int64) Option { return With("maxfun", Int(v)) }
+
+// OptimizeFminLBfgsBMaxiter sets maxiter: The most iterations. Default: 15000.
+func OptimizeFminLBfgsBMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeFminLBfgsBCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminLBfgsBCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminLBfgsBMaxls sets maxls: The most trials of a line search, in [1, 100]. Default: 20.
+func OptimizeFminLBfgsBMaxls(v int64) Option { return With("maxls", Int(v)) }
+
+// OptimizeFminLBfgsBNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminLBfgsBNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminLBfgsBNumericModeNone sets numeric_mode to None.
+func OptimizeFminLBfgsBNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminLBfgsBDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminLBfgsBDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminLBfgsBDeviceNone sets device to None.
+func OptimizeFminLBfgsBDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminTnc = &function{path: "optimize.fmin_tnc"}
+
+// OptimizeFminTnc is optimize.fmin_tnc: Minimize a function inside bounds by a truncated Newton method (SciPy's fmin_tnc), float32: minimize(method='TNC') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, nfeval and rc, SciPy's return code (0 a local minimum, 1 and 2 converged on the value and on x, 3 maxfun reached). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2).
+// Its arrays: x0 (F32); bounds (F32, nil: not given); scale (F32, nil: not given); offset (F32, nil: not given).
+// Its options: OptimizeFminTncFunc, OptimizeFminTncFprime, OptimizeFminTncArgs, OptimizeFminTncApproxGrad, OptimizeFminTncEpsilon, OptimizeFminTncMessages, OptimizeFminTncMaxCGit, OptimizeFminTncMaxfun, OptimizeFminTncEta, OptimizeFminTncStepmx, OptimizeFminTncAccuracy, OptimizeFminTncFmin, OptimizeFminTncFtol, OptimizeFminTncXtol, OptimizeFminTncPgtol, OptimizeFminTncRescale, OptimizeFminTncDisp, OptimizeFminTncCallback, OptimizeFminTncNumericMode, OptimizeFminTncDevice.
+// It returns the function's outputs by name: x (data), nfeval (data), rc (data).
+func OptimizeFminTnc(x0 Array, bounds Array, scale Array, offset Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFminTnc.call([]fnArray{{"x0", x0, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"scale", scale, rankAsGiven}, {"offset", offset, rankAsGiven}}, opts)
+}
+
+// OptimizeFminTncFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeFminTncFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFminTncFuncNone sets func to None.
+func OptimizeFminTncFuncNone() Option { return With("func", None()) }
+
+// OptimizeFminTncFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+func OptimizeFminTncFprime(v bool) Option { return With("fprime", Bool(v)) }
+
+// OptimizeFminTncFprimeNone sets fprime to None.
+func OptimizeFminTncFprimeNone() Option { return With("fprime", None()) }
+
+// OptimizeFminTncArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminTncArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminTncApproxGrad sets approx_grad: SciPy's switch to finite differences: the derivatives are exact, so it changes nothing. Default: 0.
+func OptimizeFminTncApproxGrad(v bool) Option { return With("approx_grad", Bool(v)) }
+
+// OptimizeFminTncEpsilon sets epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing. Default: None.
+func OptimizeFminTncEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+
+// OptimizeFminTncEpsilonNone sets epsilon to None.
+func OptimizeFminTncEpsilonNone() Option { return With("epsilon", None()) }
+
+// OptimizeFminTncMessages sets messages: Which messages SciPy prints: none is printed, so it changes nothing. Default: 0.
+func OptimizeFminTncMessages(v int64) Option { return With("messages", Int(v)) }
+
+// OptimizeFminTncMaxCGit sets maxCGit: The most Hessian products a step; 0 is steepest descent, -1 is max(1, min(50, n / 2)). Default: -1.
+func OptimizeFminTncMaxCGit(v int64) Option { return With("maxCGit", Int(v)) }
+
+// OptimizeFminTncMaxfun sets maxfun: The most evaluations; None is the method's own limit. Default: None.
+func OptimizeFminTncMaxfun(v int64) Option { return With("maxfun", Int(v)) }
+
+// OptimizeFminTncMaxfunNone sets maxfun to None.
+func OptimizeFminTncMaxfunNone() Option { return With("maxfun", None()) }
+
+// OptimizeFminTncEta sets eta: The line search's severity; outside [0, 1) it is 0.25. Default: -1.
+func OptimizeFminTncEta(v float64) Option { return With("eta", Float(v)) }
+
+// OptimizeFminTncStepmx sets stepmx: The longest step of a line search; too small a one is 10. Default: 0.
+func OptimizeFminTncStepmx(v float64) Option { return With("stepmx", Float(v)) }
+
+// OptimizeFminTncAccuracy sets accuracy: The relative step of a Hessian product's difference; 0 is the library's own. Default: 0.
+func OptimizeFminTncAccuracy(v float64) Option { return With("accuracy", Float(v)) }
+
+// OptimizeFminTncFmin sets fmin: An estimate of the least value. Default: 0.
+func OptimizeFminTncFmin(v float64) Option { return With("fmin", Float(v)) }
+
+// OptimizeFminTncFtol sets ftol: The precision of the value that ends the solve; negative: the method's own. Default: -1.
+func OptimizeFminTncFtol(v float64) Option { return With("ftol", Float(v)) }
+
+// OptimizeFminTncXtol sets xtol: The precision of x that ends the solve; negative: the method's own. Default: -1.
+func OptimizeFminTncXtol(v float64) Option { return With("xtol", Float(v)) }
+
+// OptimizeFminTncPgtol sets pgtol: The precision of the projected gradient that ends the solve; negative: the method's own. Default: -1.
+func OptimizeFminTncPgtol(v float64) Option { return With("pgtol", Float(v)) }
+
+// OptimizeFminTncRescale sets rescale: The log10 of the gradient's change that rescales the value; negative is 1.3. Default: -1.
+func OptimizeFminTncRescale(v float64) Option { return With("rescale", Float(v)) }
+
+// OptimizeFminTncDisp sets disp (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: nothing is printed. Default: None.
+func OptimizeFminTncDisp(v Value) Option { return With("disp", v) }
+
+// OptimizeFminTncCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminTncCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminTncNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminTncNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminTncNumericModeNone sets numeric_mode to None.
+func OptimizeFminTncNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminTncDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminTncDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminTncDeviceNone sets device to None.
+func OptimizeFminTncDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminSlsqp = &function{path: "optimize.fmin_slsqp"}
+
+// OptimizeFminSlsqp is optimize.fmin_slsqp: Minimize a function under equality and inequality constraints by sequential quadratic programming (SciPy's fmin_slsqp), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; f_eqcons and f_ieqcons are UserObjectives too, whose programs answer the values that must be 0 and that must be at least 0. The exact derivatives of all three are used. bounds is SciPy's sequence of (min, max) pairs. Returns the minimizer out; full_output=True returns fx, its, imode (0 converged, 4 constraints not met, 8 no descent, 9 the iteration limit) and smode after it. Example: the program x0 + x1 with f_eqcons x0^2 + x1^2 - 2 from (-1, -0.5) gives (-1, -1). Differences from SciPy: eqcons and ieqcons, lists of functions, are given as the values of f_eqcons and f_ieqcons; iprint is 0, since nothing is printed.
+// Its arrays: x0 (F32); bounds (F32, nil: not given).
+// Its options: OptimizeFminSlsqpFunc, OptimizeFminSlsqpEqcons, OptimizeFminSlsqpFEqcons, OptimizeFminSlsqpIeqcons, OptimizeFminSlsqpFIeqcons, OptimizeFminSlsqpFprime, OptimizeFminSlsqpFprimeEqcons, OptimizeFminSlsqpFprimeIeqcons, OptimizeFminSlsqpArgs, OptimizeFminSlsqpIter, OptimizeFminSlsqpAcc, OptimizeFminSlsqpIprint, OptimizeFminSlsqpDisp, OptimizeFminSlsqpFullOutput, OptimizeFminSlsqpEpsilon, OptimizeFminSlsqpCallback, OptimizeFminSlsqpNumericMode, OptimizeFminSlsqpDevice.
+// It returns the function's outputs by name: out (data), fx (data), its (data), imode (data), smode (data).
+func OptimizeFminSlsqp(x0 Array, bounds Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFminSlsqp.call([]fnArray{{"x0", x0, rankAsGiven}, {"bounds", bounds, rankAsGiven}}, opts)
+}
+
+// OptimizeFminSlsqpFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeFminSlsqpFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFminSlsqpFuncNone sets func to None.
+func OptimizeFminSlsqpFuncNone() Option { return With("func", None()) }
+
+// OptimizeFminSlsqpEqcons sets eqcons (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's list of functions: only None is taken; f_eqcons answers all of them. Default: None.
+func OptimizeFminSlsqpEqcons(v Value) Option { return With("eqcons", v) }
+
+// OptimizeFminSlsqpFEqcons sets f_eqcons: The equality constraints: a program whose every value must be 0. Default: None.
+func OptimizeFminSlsqpFEqcons(v Estimator) Option { return With("f_eqcons", Nested(v)) }
+
+// OptimizeFminSlsqpFEqconsNone sets f_eqcons to None.
+func OptimizeFminSlsqpFEqconsNone() Option { return With("f_eqcons", None()) }
+
+// OptimizeFminSlsqpIeqcons sets ieqcons (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's list of functions: only None is taken; f_ieqcons answers all of them. Default: None.
+func OptimizeFminSlsqpIeqcons(v Value) Option { return With("ieqcons", v) }
+
+// OptimizeFminSlsqpFIeqcons sets f_ieqcons: The inequality constraints: a program whose every value must be at least 0. Default: None.
+func OptimizeFminSlsqpFIeqcons(v Estimator) Option { return With("f_ieqcons", Nested(v)) }
+
+// OptimizeFminSlsqpFIeqconsNone sets f_ieqcons to None.
+func OptimizeFminSlsqpFIeqconsNone() Option { return With("f_ieqcons", None()) }
+
+// OptimizeFminSlsqpFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+func OptimizeFminSlsqpFprime(v bool) Option { return With("fprime", Bool(v)) }
+
+// OptimizeFminSlsqpFprimeNone sets fprime to None.
+func OptimizeFminSlsqpFprimeNone() Option { return With("fprime", None()) }
+
+// OptimizeFminSlsqpFprimeEqcons sets fprime_eqcons (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Jacobian of f_eqcons: only None is taken; the program's own is used. Default: None.
+func OptimizeFminSlsqpFprimeEqcons(v Value) Option { return With("fprime_eqcons", v) }
+
+// OptimizeFminSlsqpFprimeIeqcons sets fprime_ieqcons (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Jacobian of f_ieqcons: only None is taken; the program's own is used. Default: None.
+func OptimizeFminSlsqpFprimeIeqcons(v Value) Option { return With("fprime_ieqcons", v) }
+
+// OptimizeFminSlsqpArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminSlsqpArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminSlsqpIter sets iter: The most iterations. Default: 100.
+func OptimizeFminSlsqpIter(v int64) Option { return With("iter", Int(v)) }
+
+// OptimizeFminSlsqpAcc sets acc: The change of the value, and the total violation, under which the solve has converged. Default: 1e-06.
+func OptimizeFminSlsqpAcc(v float64) Option { return With("acc", Float(v)) }
+
+// OptimizeFminSlsqpIprint sets iprint: Must be 0 (SciPy's default, 1, prints). Default: 0.
+func OptimizeFminSlsqpIprint(v int64) Option { return With("iprint", Int(v)) }
+
+// OptimizeFminSlsqpDisp sets disp (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: nothing is printed. Default: None.
+func OptimizeFminSlsqpDisp(v Value) Option { return With("disp", v) }
+
+// OptimizeFminSlsqpFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeFminSlsqpFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeFminSlsqpEpsilon sets epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing. Default: None.
+func OptimizeFminSlsqpEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+
+// OptimizeFminSlsqpEpsilonNone sets epsilon to None.
+func OptimizeFminSlsqpEpsilonNone() Option { return With("epsilon", None()) }
+
+// OptimizeFminSlsqpCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminSlsqpCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminSlsqpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminSlsqpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminSlsqpNumericModeNone sets numeric_mode to None.
+func OptimizeFminSlsqpNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminSlsqpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminSlsqpDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminSlsqpDeviceNone sets device to None.
+func OptimizeFminSlsqpDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminbound = &function{path: "optimize.fminbound"}
+
+// OptimizeFminbound is optimize.fminbound: Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
+// Its options: OptimizeFminboundFunc, OptimizeFminboundX1, OptimizeFminboundX2, OptimizeFminboundArgs, OptimizeFminboundXtol, OptimizeFminboundMaxfun, OptimizeFminboundFullOutput, OptimizeFminboundDisp, OptimizeFminboundNumericMode, OptimizeFminboundDevice.
+// It returns the function's outputs by name: xopt (data), fval (data), ierr (data), numfunc (data).
+func OptimizeFminbound(opts ...Option) (Outputs, error) {
+	return fnOptimizeFminbound.call(nil, opts)
+}
+
+// OptimizeFminboundFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeFminboundFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFminboundFuncNone sets func to None.
+func OptimizeFminboundFuncNone() Option { return With("func", None()) }
+
+// OptimizeFminboundX1 sets x1: The interval's lower end. Required.
+func OptimizeFminboundX1(v float64) Option { return With("x1", Float(v)) }
+
+// OptimizeFminboundX2 sets x2: Its upper end. Required.
+func OptimizeFminboundX2(v float64) Option { return With("x2", Float(v)) }
+
+// OptimizeFminboundArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminboundArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminboundXtol sets xtol: The absolute tolerance on x. Default: 1e-05.
+func OptimizeFminboundXtol(v float64) Option { return With("xtol", Float(v)) }
+
+// OptimizeFminboundMaxfun sets maxfun: The most evaluations. Default: 500.
+func OptimizeFminboundMaxfun(v int64) Option { return With("maxfun", Int(v)) }
+
+// OptimizeFminboundFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeFminboundFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeFminboundDisp sets disp: Must be 0 (SciPy's default, 1, prints). Default: 0.
+func OptimizeFminboundDisp(v int64) Option { return With("disp", Int(v)) }
+
+// OptimizeFminboundNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminboundNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminboundNumericModeNone sets numeric_mode to None.
+func OptimizeFminboundNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminboundDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminboundDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminboundDeviceNone sets device to None.
+func OptimizeFminboundDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeBrent = &function{path: "optimize.brent"}
+
+// OptimizeBrent is optimize.brent: Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+// Its arrays: brack (F32, nil: not given).
+// Its options: OptimizeBrentFunc, OptimizeBrentArgs, OptimizeBrentTol, OptimizeBrentFullOutput, OptimizeBrentMaxiter, OptimizeBrentNumericMode, OptimizeBrentDevice.
+// It returns the function's outputs by name: xmin (data), fval (data), iter (data), funcalls (data).
+func OptimizeBrent(brack Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeBrent.call([]fnArray{{"brack", brack, rankAsGiven}}, opts)
+}
+
+// OptimizeBrentFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeBrentFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeBrentFuncNone sets func to None.
+func OptimizeBrentFuncNone() Option { return With("func", None()) }
+
+// OptimizeBrentArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeBrentArgs(v Value) Option { return With("args", v) }
+
+// OptimizeBrentTol sets tol: The relative tolerance on x (below 2.4e-7 it is taken as that). Default: 1.48e-08.
+func OptimizeBrentTol(v float64) Option { return With("tol", Float(v)) }
+
+// OptimizeBrentFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeBrentFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeBrentMaxiter sets maxiter: The most iterations. Default: 500.
+func OptimizeBrentMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeBrentNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeBrentNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeBrentNumericModeNone sets numeric_mode to None.
+func OptimizeBrentNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeBrentDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeBrentDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeBrentDeviceNone sets device to None.
+func OptimizeBrentDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeGolden = &function{path: "optimize.golden"}
+
+// OptimizeGolden is optimize.golden: Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+// Its arrays: brack (F32, nil: not given).
+// Its options: OptimizeGoldenFunc, OptimizeGoldenArgs, OptimizeGoldenTol, OptimizeGoldenFullOutput, OptimizeGoldenMaxiter, OptimizeGoldenNumericMode, OptimizeGoldenDevice.
+// It returns the function's outputs by name: xmin (data), fval (data), funcalls (data).
+func OptimizeGolden(brack Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeGolden.call([]fnArray{{"brack", brack, rankAsGiven}}, opts)
+}
+
+// OptimizeGoldenFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeGoldenFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeGoldenFuncNone sets func to None.
+func OptimizeGoldenFuncNone() Option { return With("func", None()) }
+
+// OptimizeGoldenArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeGoldenArgs(v Value) Option { return With("args", v) }
+
+// OptimizeGoldenTol sets tol: The relative tolerance on x (below 2.4e-7 it is taken as that). Default: 1.4901161193847656e-08.
+func OptimizeGoldenTol(v float64) Option { return With("tol", Float(v)) }
+
+// OptimizeGoldenFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeGoldenFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeGoldenMaxiter sets maxiter: The most iterations. Default: 5000.
+func OptimizeGoldenMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeGoldenNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeGoldenNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeGoldenNumericModeNone sets numeric_mode to None.
+func OptimizeGoldenNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeGoldenDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeGoldenDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeGoldenDeviceNone sets device to None.
+func OptimizeGoldenDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeBracket = &function{path: "optimize.bracket"}
+
+// OptimizeBracket is optimize.bracket: Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. It runs on the CPU for every device: each evaluation chooses the next. Raises RuntimeError, in SciPy's words, when no bracket is found.
+// Its options: OptimizeBracketFunc, OptimizeBracketXa, OptimizeBracketXb, OptimizeBracketArgs, OptimizeBracketGrowLimit, OptimizeBracketMaxiter, OptimizeBracketNumericMode, OptimizeBracketDevice.
+// It returns the function's outputs by name: xa (data), xb (data), xc (data), fa (data), fb (data), fc (data), funcalls (data).
+func OptimizeBracket(opts ...Option) (Outputs, error) {
+	return fnOptimizeBracket.call(nil, opts)
+}
+
+// OptimizeBracketFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeBracketFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeBracketFuncNone sets func to None.
+func OptimizeBracketFuncNone() Option { return With("func", None()) }
+
+// OptimizeBracketXa sets xa: The first point. Default: 0.0.
+func OptimizeBracketXa(v float64) Option { return With("xa", Float(v)) }
+
+// OptimizeBracketXb sets xb: The second point. Default: 1.0.
+func OptimizeBracketXb(v float64) Option { return With("xb", Float(v)) }
+
+// OptimizeBracketArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeBracketArgs(v Value) Option { return With("args", v) }
+
+// OptimizeBracketGrowLimit sets grow_limit: The most a step grows, in units of the last interval, positive. Default: 110.0.
+func OptimizeBracketGrowLimit(v float64) Option { return With("grow_limit", Float(v)) }
+
+// OptimizeBracketMaxiter sets maxiter: The most steps. Default: 1000.
+func OptimizeBracketMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeBracketNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeBracketNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeBracketNumericModeNone sets numeric_mode to None.
+func OptimizeBracketNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeBracketDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeBracketDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeBracketDeviceNone sets device to None.
+func OptimizeBracketDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeLeastsq = &function{path: "optimize.leastsq"}
+
+// OptimizeLeastsq is optimize.leastsq: Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given; the solve runs on the CPU for every device. Raises TypeError, in SciPy's words, for fewer residuals than variables.
+// Its arrays: x0 (F32); diag (F32, nil: not given).
+// Its options: OptimizeLeastsqFunc, OptimizeLeastsqArgs, OptimizeLeastsqDfun, OptimizeLeastsqFullOutput, OptimizeLeastsqColDeriv, OptimizeLeastsqFtol, OptimizeLeastsqXtol, OptimizeLeastsqGtol, OptimizeLeastsqMaxfev, OptimizeLeastsqEpsfcn, OptimizeLeastsqFactor, OptimizeLeastsqNumericMode, OptimizeLeastsqDevice.
+// It returns the function's outputs by name: x (data), cov_x (data), nfev (data), fvec (data), mesg (data), ier (data).
+func OptimizeLeastsq(x0 Array, diag Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeLeastsq.call([]fnArray{{"x0", x0, rankAsGiven}, {"diag", diag, rankAsGiven}}, opts)
+}
+
+// OptimizeLeastsqFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeLeastsqFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeLeastsqFuncNone sets func to None.
+func OptimizeLeastsqFuncNone() Option { return With("func", None()) }
+
+// OptimizeLeastsqArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeLeastsqArgs(v Value) Option { return With("args", v) }
+
+// OptimizeLeastsqDfun sets Dfun: None or True: the program's own Jacobian, exact, either way. Default: None.
+func OptimizeLeastsqDfun(v bool) Option { return With("Dfun", Bool(v)) }
+
+// OptimizeLeastsqDfunNone sets Dfun to None.
+func OptimizeLeastsqDfunNone() Option { return With("Dfun", None()) }
+
+// OptimizeLeastsqFullOutput sets full_output: Return the other values after the first. Default: 0.
+func OptimizeLeastsqFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeLeastsqColDeriv sets col_deriv: How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing. Default: 0.
+func OptimizeLeastsqColDeriv(v bool) Option { return With("col_deriv", Bool(v)) }
+
+// OptimizeLeastsqFtol sets ftol: The relative decrease of the sum of squares that ends the solve. Default: 1.49012e-08.
+func OptimizeLeastsqFtol(v float64) Option { return With("ftol", Float(v)) }
+
+// OptimizeLeastsqXtol sets xtol: The relative change of x that ends the solve. Default: 1.49012e-08.
+func OptimizeLeastsqXtol(v float64) Option { return With("xtol", Float(v)) }
+
+// OptimizeLeastsqGtol sets gtol: The gradient that ends the solve. Default: 0.0.
+func OptimizeLeastsqGtol(v float64) Option { return With("gtol", Float(v)) }
+
+// OptimizeLeastsqMaxfev sets maxfev: The most evaluations; 0 is 200 (n + 1). Default: 0.
+func OptimizeLeastsqMaxfev(v int64) Option { return With("maxfev", Int(v)) }
+
+// OptimizeLeastsqEpsfcn sets epsfcn: SciPy's finite-difference step: the Jacobian is exact, so it changes nothing. Default: None.
+func OptimizeLeastsqEpsfcn(v float64) Option { return With("epsfcn", Float(v)) }
+
+// OptimizeLeastsqEpsfcnNone sets epsfcn to None.
+func OptimizeLeastsqEpsfcnNone() Option { return With("epsfcn", None()) }
+
+// OptimizeLeastsqFactor sets factor: SciPy's bound of the first step: only 100, its default, is taken. Default: 100.
+func OptimizeLeastsqFactor(v float64) Option { return With("factor", Float(v)) }
+
+// OptimizeLeastsqNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeLeastsqNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeLeastsqNumericModeNone sets numeric_mode to None.
+func OptimizeLeastsqNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeLeastsqDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeLeastsqDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeLeastsqDeviceNone sets device to None.
+func OptimizeLeastsqDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeRoot = &function{path: "optimize.root"}
+
+// OptimizeRoot is optimize.root: Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter ('lm'); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the solve runs on the CPU for every device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
+// Its arrays: x0 (F32); diag (F32, nil: not given).
+// Its options: OptimizeRootFun, OptimizeRootArgs, OptimizeRootMethod, OptimizeRootJac, OptimizeRootTol, OptimizeRootCallback, OptimizeRootOptions, OptimizeRootLineSearch, OptimizeRootInnerMethod, OptimizeRootInnerM, OptimizeRootReductionMethod, OptimizeRootNumericMode, OptimizeRootDevice.
+// It returns the function's outputs by name: x (data), success (data), status (data), message (data), fun (data), nfev (data), njev (data), fjac (data), r (data), qtf (data), nit (data), method (data), inner_method (data).
+func OptimizeRoot(x0 Array, diag Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeRoot.call([]fnArray{{"x0", x0, rankAsGiven}, {"diag", diag, rankAsGiven}}, opts)
+}
+
+// OptimizeRootFun sets fun: The functions: a UserObjective whose program takes n values and answers n (or, with 'lm', at least n). Default: None.
+func OptimizeRootFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// OptimizeRootFunNone sets fun to None.
+func OptimizeRootFunNone() Option { return With("fun", None()) }
+
+// OptimizeRootArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeRootArgs(v Value) Option { return With("args", v) }
+
+// OptimizeRootMethod sets method: 'hybr', 'lm', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. One of 'hybr', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing', 'df-sane', 'lm'. Default: 'hybr'.
+func OptimizeRootMethod(v string) Option { return With("method", Str(v)) }
+
+// OptimizeRootJac sets jac: None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Default: None.
+func OptimizeRootJac(v bool) Option { return With("jac", Bool(v)) }
+
+// OptimizeRootJacNone sets jac to None.
+func OptimizeRootJacNone() Option { return With("jac", None()) }
+
+// OptimizeRootTol sets tol: SciPy's one tolerance: xtol for 'hybr', 'lm' and the Jacobian approximations, ftol for 'df-sane'. An option of the same name wins. Default: None.
+func OptimizeRootTol(v float64) Option { return With("tol", Float(v)) }
+
+// OptimizeRootTolNone sets tol to None.
+func OptimizeRootTolNone() Option { return With("tol", None()) }
+
+// OptimizeRootCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's per-iteration callback: only None is taken. Default: None.
+func OptimizeRootCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeRootOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): The method's numbers, listed in the function's description; another key is SciPy's OptimizeWarning. Default: None.
+func OptimizeRootOptions(v Value) Option { return With("options", v) }
+
+// OptimizeRootLineSearch sets line_search: SciPy's option of that name (a word, so an argument of its own): 'armijo' (the default), 'wolfe' (More and Thuente's search) or 'none' for the Jacobian approximations; 'cruz' (the default) or 'cheng' for 'df-sane'. One of 'armijo', 'none', 'cruz', 'cheng', 'wolfe'. Default: None.
+func OptimizeRootLineSearch(v string) Option { return With("line_search", Str(v)) }
+
+// OptimizeRootLineSearchNone sets line_search to None.
+func OptimizeRootLineSearchNone() Option { return With("line_search", None()) }
+
+// OptimizeRootInnerMethod sets inner_method: The solver of 'krylov""s Newton steps (SciPy: jac_options={'method': ...}): 'lgmres' (the default), 'gmres', 'bicgstab', 'cgs', 'minres' (for a symmetric Jacobian) or 'tfqmr'. One of 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres', 'tfqmr'. Default: None.
+func OptimizeRootInnerMethod(v string) Option { return With("inner_method", Str(v)) }
+
+// OptimizeRootInnerMethodNone sets inner_method to None.
+func OptimizeRootInnerMethodNone() Option { return With("inner_method", None()) }
+
+// OptimizeRootInnerM sets inner_M (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's preconditioner of the inner solves: only None is taken. Default: None.
+func OptimizeRootInnerM(v Value) Option { return With("inner_M", v) }
+
+// OptimizeRootReductionMethod sets reduction_method: How 'broyden1' and 'broyden2' keep at most options['max_rank'] updates (SciPy's option of that name): 'restart' (the default) drops them all, 'simple' the oldest, 'svd' all but the to_retain largest singular parts. One of 'restart', 'simple', 'svd'. Default: None.
+func OptimizeRootReductionMethod(v string) Option { return With("reduction_method", Str(v)) }
+
+// OptimizeRootReductionMethodNone sets reduction_method to None.
+func OptimizeRootReductionMethodNone() Option { return With("reduction_method", None()) }
+
+// OptimizeRootNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeRootNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeRootNumericModeNone sets numeric_mode to None.
+func OptimizeRootNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeRootDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeRootDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeRootDeviceNone sets device to None.
+func OptimizeRootDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFsolve = &function{path: "optimize.fsolve"}
+
+// OptimizeFsolve is optimize.fsolve: Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it the values of SciPy's infodict one by one (nfev, njev, fvec, fjac, r, qtf), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
+// Its arrays: x0 (F32); diag (F32, nil: not given).
+// Its options: OptimizeFsolveFunc, OptimizeFsolveArgs, OptimizeFsolveFprime, OptimizeFsolveFullOutput, OptimizeFsolveColDeriv, OptimizeFsolveXtol, OptimizeFsolveMaxfev, OptimizeFsolveBand, OptimizeFsolveEpsfcn, OptimizeFsolveFactor, OptimizeFsolveNumericMode, OptimizeFsolveDevice.
+// It returns the function's outputs by name: x (data), nfev (data), njev (data), fvec (data), fjac (data), r (data), qtf (data), ier (data), mesg (data).
+func OptimizeFsolve(x0 Array, diag Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFsolve.call([]fnArray{{"x0", x0, rankAsGiven}, {"diag", diag, rankAsGiven}}, opts)
+}
+
+// OptimizeFsolveFunc sets func: The function: a UserObjective whose program takes n values and answers n. Default: None.
+func OptimizeFsolveFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFsolveFuncNone sets func to None.
+func OptimizeFsolveFuncNone() Option { return With("func", None()) }
+
+// OptimizeFsolveArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFsolveArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFsolveFprime sets fprime: None or True: the program's own Jacobian, exact, either way. Default: None.
+func OptimizeFsolveFprime(v bool) Option { return With("fprime", Bool(v)) }
+
+// OptimizeFsolveFprimeNone sets fprime to None.
+func OptimizeFsolveFprimeNone() Option { return With("fprime", None()) }
+
+// OptimizeFsolveFullOutput sets full_output: Return infodict's values, ier and mesg after the root. Default: False.
+func OptimizeFsolveFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// OptimizeFsolveColDeriv sets col_deriv: How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing. Default: 0.
+func OptimizeFsolveColDeriv(v bool) Option { return With("col_deriv", Bool(v)) }
+
+// OptimizeFsolveXtol sets xtol: The relative change of x at which the solve has converged, nonnegative. Default: 1.49012e-08.
+func OptimizeFsolveXtol(v float64) Option { return With("xtol", Float(v)) }
+
+// OptimizeFsolveMaxfev sets maxfev: The most evaluations; 0 is 200 (n + 1). Default: 0.
+func OptimizeFsolveMaxfev(v int64) Option { return With("maxfev", Int(v)) }
+
+// OptimizeFsolveBand sets band (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's bandwidths of a differenced Jacobian: only None is taken. Default: None.
+func OptimizeFsolveBand(v Value) Option { return With("band", v) }
+
+// OptimizeFsolveEpsfcn sets epsfcn (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's step of a differenced Jacobian: only None is taken. Default: None.
+func OptimizeFsolveEpsfcn(v Value) Option { return With("epsfcn", v) }
+
+// OptimizeFsolveFactor sets factor: The first step's bound in units of |diag * x|, positive. Default: 100.
+func OptimizeFsolveFactor(v float64) Option { return With("factor", Float(v)) }
+
+// OptimizeFsolveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFsolveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFsolveNumericModeNone sets numeric_mode to None.
+func OptimizeFsolveNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFsolveDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFsolveDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFsolveDeviceNone sets device to None.
+func OptimizeFsolveDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFixedPoint = &function{path: "optimize.fixed_point"}
+
+// OptimizeFixedPoint is optimize.fixed_point: Find a point x with func(x) = x (SciPy's fixed_point), float32: method 'del2' (the default) is Steffensen's iteration with Aitken's step, 'iteration' plain repetition. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the words of x0 and answers as many. Returns the fixed point, in x0's shape. Example: the program 0.5 x + 1 from 0 gives 2. Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises RuntimeError, in SciPy's words, when maxiter iterations do not converge, and TypeError when the program does not answer as many values as it takes.
+// Its arrays: x0 (F32).
+// Its options: OptimizeFixedPointFunc, OptimizeFixedPointArgs, OptimizeFixedPointXtol, OptimizeFixedPointMaxiter, OptimizeFixedPointMethod, OptimizeFixedPointNumericMode, OptimizeFixedPointDevice.
+// It returns the function's outputs by name: xf (data).
+func OptimizeFixedPoint(x0 Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFixedPoint.call([]fnArray{{"x0", x0, rankAsGiven}}, opts)
+}
+
+// OptimizeFixedPointFunc sets func: The function: a UserObjective whose program takes n values and answers n. Default: None.
+func OptimizeFixedPointFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFixedPointFuncNone sets func to None.
+func OptimizeFixedPointFuncNone() Option { return With("func", None()) }
+
+// OptimizeFixedPointArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFixedPointArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFixedPointXtol sets xtol: The relative change of every variable at which it has converged, positive. Default: 1e-08.
+func OptimizeFixedPointXtol(v float64) Option { return With("xtol", Float(v)) }
+
+// OptimizeFixedPointMaxiter sets maxiter: The most iterations, at least 1. Default: 500.
+func OptimizeFixedPointMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeFixedPointMethod sets method: 'del2' or 'iteration'. One of 'del2', 'iteration'. Default: 'del2'.
+func OptimizeFixedPointMethod(v string) Option { return With("method", Str(v)) }
+
+// OptimizeFixedPointNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFixedPointNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFixedPointNumericModeNone sets numeric_mode to None.
+func OptimizeFixedPointNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFixedPointDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFixedPointDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFixedPointDeviceNone sets device to None.
+func OptimizeFixedPointDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeMinimizeScalar = &function{path: "optimize.minimize_scalar"}
 
@@ -17100,7 +22075,7 @@ func OptimizeBisectDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeNewton = &function{path: "optimize.newton"}
 
-// OptimizeNewton is optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, on every core, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+// OptimizeNewton is optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
 // Its arrays: x0 (F32).
 // Its options: OptimizeNewtonFunc, OptimizeNewtonFprime, OptimizeNewtonArgs, OptimizeNewtonTol, OptimizeNewtonMaxiter, OptimizeNewtonFprime2, OptimizeNewtonX1, OptimizeNewtonRtol, OptimizeNewtonFullOutput, OptimizeNewtonDisp, OptimizeNewtonNumericMode, OptimizeNewtonDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), zero_der (data), flag (data), method (data).
@@ -17155,6 +22130,359 @@ func OptimizeNewtonDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeNewtonDeviceNone sets device to None.
 func OptimizeNewtonDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeLsqLinear = &function{path: "optimize.lsq_linear"}
+
+// OptimizeLsqLinear is optimize.lsq_linear: Linear least squares with bounds on the variables (SciPy's lsq_linear), float32: the x of least 1/2 |A x - b|^2 with lb <= x <= ub. method 'trf' (the default) is the trust-region reflective method, 'bvls' the active-set method of Stark and Parker, exact at its end. bounds is the pair (lb, ub), each one number for every variable or one per variable. Returns SciPy's OptimizeResult: x, fun (the residuals A x - b), cost, optimality, active_mask (-1 on a lower bound, 1 on an upper), unbounded_sol, nit, status, message and success. Example: A = I, b = (1, 2) with bounds (0, 1.5) gives (1, 1.5). Differences from SciPy: values are float32, so a tol below 1.2e-7 is taken as that; unbounded_sol is the free solution alone; A is dense, so lsq_solver None is 'exact'. Raises ValueError, in SciPy's words, for shapes that do not match and bounds that are not in order.
+// Its arrays: a (F32); b (F32); boundsLower (F32, nil: not given); boundsUpper (F32, nil: not given).
+// Its options: OptimizeLsqLinearMethod, OptimizeLsqLinearTol, OptimizeLsqLinearLsqSolver, OptimizeLsqLinearLsmrTol, OptimizeLsqLinearMaxIter, OptimizeLsqLinearVerbose, OptimizeLsqLinearLsmrMaxiter, OptimizeLsqLinearNumericMode, OptimizeLsqLinearDevice.
+// It returns the function's outputs by name: x (data), fun (data), cost (data), optimality (data), active_mask (data), unbounded_sol (data), nit (data), status (data), message (data), success (data).
+func OptimizeLsqLinear(a Array, b Array, boundsLower Array, boundsUpper Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeLsqLinear.call([]fnArray{{"A", a, rankAsGiven}, {"b", b, rankAsGiven}, {"bounds_lower", boundsLower, rankAsGiven}, {"bounds_upper", boundsUpper, rankAsGiven}}, opts)
+}
+
+// OptimizeLsqLinearMethod sets method: 'trf' or 'bvls'. One of 'trf', 'bvls'. Default: 'trf'.
+func OptimizeLsqLinearMethod(v string) Option { return With("method", Str(v)) }
+
+// OptimizeLsqLinearTol sets tol: The relative decrease of the cost, and the optimality, that end the solve. Default: 1e-10.
+func OptimizeLsqLinearTol(v float64) Option { return With("tol", Float(v)) }
+
+// OptimizeLsqLinearLsqSolver sets lsq_solver: How the least-squares problem of every step is solved: 'exact' (None too) by a QR factorization, 'lsmr' ('trf' alone) by the LSMR iteration, from products with A. One of 'exact', 'lsmr'. Default: None.
+func OptimizeLsqLinearLsqSolver(v string) Option { return With("lsq_solver", Str(v)) }
+
+// OptimizeLsqLinearLsqSolverNone sets lsq_solver to None.
+func OptimizeLsqLinearLsqSolverNone() Option { return With("lsq_solver", None()) }
+
+// OptimizeLsqLinearLsmrTol sets lsmr_tol (float|str|None: give a Value, such as Int, Float, Str, Dict or None): With 'lsmr': its two tolerances; None is 0.01 tol, 'auto' sets them from the optimality of the iteration. One of 'auto'. Default: None.
+func OptimizeLsqLinearLsmrTol(v Value) Option { return With("lsmr_tol", v) }
+
+// OptimizeLsqLinearMaxIter sets max_iter: The most iterations; None is 100 for 'trf' and the number of variables for 'bvls'. Default: None.
+func OptimizeLsqLinearMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// OptimizeLsqLinearMaxIterNone sets max_iter to None.
+func OptimizeLsqLinearMaxIterNone() Option { return With("max_iter", None()) }
+
+// OptimizeLsqLinearVerbose sets verbose: Must be 0. Default: 0.
+func OptimizeLsqLinearVerbose(v int64) Option { return With("verbose", Int(v)) }
+
+// OptimizeLsqLinearLsmrMaxiter sets lsmr_maxiter: With 'lsmr': the most iterations of one LSMR solve; None is the smaller side of A. Default: None.
+func OptimizeLsqLinearLsmrMaxiter(v int64) Option { return With("lsmr_maxiter", Int(v)) }
+
+// OptimizeLsqLinearLsmrMaxiterNone sets lsmr_maxiter to None.
+func OptimizeLsqLinearLsmrMaxiterNone() Option { return With("lsmr_maxiter", None()) }
+
+// OptimizeLsqLinearNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeLsqLinearNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeLsqLinearNumericModeNone sets numeric_mode to None.
+func OptimizeLsqLinearNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeLsqLinearDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeLsqLinearDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeLsqLinearDeviceNone sets device to None.
+func OptimizeLsqLinearDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeLineSearch = &function{path: "optimize.line_search"}
+
+// OptimizeLineSearch is optimize.line_search: Find a step along pk that meets the strong Wolfe conditions (SciPy's line_search), float32, by the search every gradient method of minimize runs. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns alpha, fc, gc, new_fval, old_fval and new_slope, the gradient at xk + alpha pk. When no step is found, alpha, new_fval and new_slope are NaN (SciPy's are None) and SciPy's warning is given. Example: the program x^2 from xk = 1 along pk = -2 gives the step 0.5, whose value is 0. Differences from SciPy: the step comes from this library's own interpolation, so it may be another one that meets the conditions; new_slope is the gradient itself.
+// Its arrays: xk (F32); pk (F32); gfk (F32, nil: not given).
+// Its options: OptimizeLineSearchF, OptimizeLineSearchMyfprime, OptimizeLineSearchOldFval, OptimizeLineSearchOldOldFval, OptimizeLineSearchArgs, OptimizeLineSearchC1, OptimizeLineSearchC2, OptimizeLineSearchAmax, OptimizeLineSearchExtraCondition, OptimizeLineSearchMaxiter, OptimizeLineSearchNumericMode, OptimizeLineSearchDevice.
+// It returns the function's outputs by name: alpha (data), fc (data), gc (data), new_fval (data), old_fval (data), new_slope (data).
+func OptimizeLineSearch(xk Array, pk Array, gfk Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeLineSearch.call([]fnArray{{"xk", xk, rankAsGiven}, {"pk", pk, rankAsGiven}, {"gfk", gfk, rankAsGiven}}, opts)
+}
+
+// OptimizeLineSearchF sets f: The function: a UserObjective whose program takes the variables (line_search: and answers one value). Default: None.
+func OptimizeLineSearchF(v Estimator) Option { return With("f", Nested(v)) }
+
+// OptimizeLineSearchFNone sets f to None.
+func OptimizeLineSearchFNone() Option { return With("f", None()) }
+
+// OptimizeLineSearchMyfprime sets myfprime: None or True: the program's own gradient, exact, either way. Default: None.
+func OptimizeLineSearchMyfprime(v bool) Option { return With("myfprime", Bool(v)) }
+
+// OptimizeLineSearchMyfprimeNone sets myfprime to None.
+func OptimizeLineSearchMyfprimeNone() Option { return With("myfprime", None()) }
+
+// OptimizeLineSearchOldFval sets old_fval: The value at xk; None: it is computed. Default: None.
+func OptimizeLineSearchOldFval(v float64) Option { return With("old_fval", Float(v)) }
+
+// OptimizeLineSearchOldFvalNone sets old_fval to None.
+func OptimizeLineSearchOldFvalNone() Option { return With("old_fval", None()) }
+
+// OptimizeLineSearchOldOldFval sets old_old_fval: The value at the point before xk, from which the first trial is guessed; None: the first trial is 1. Default: None.
+func OptimizeLineSearchOldOldFval(v float64) Option { return With("old_old_fval", Float(v)) }
+
+// OptimizeLineSearchOldOldFvalNone sets old_old_fval to None.
+func OptimizeLineSearchOldOldFvalNone() Option { return With("old_old_fval", None()) }
+
+// OptimizeLineSearchArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeLineSearchArgs(v Value) Option { return With("args", v) }
+
+// OptimizeLineSearchC1 sets c1: The constant of sufficient decrease, 0 < c1 < c2 < 1. Default: 0.0001.
+func OptimizeLineSearchC1(v float64) Option { return With("c1", Float(v)) }
+
+// OptimizeLineSearchC2 sets c2: The constant of the slope. Default: 0.9.
+func OptimizeLineSearchC2(v float64) Option { return With("c2", Float(v)) }
+
+// OptimizeLineSearchAmax sets amax: The longest step; None: no limit. Default: None.
+func OptimizeLineSearchAmax(v float64) Option { return With("amax", Float(v)) }
+
+// OptimizeLineSearchAmaxNone sets amax to None.
+func OptimizeLineSearchAmaxNone() Option { return With("amax", None()) }
+
+// OptimizeLineSearchExtraCondition sets extra_condition (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's further test of a step: only None is taken. Default: None.
+func OptimizeLineSearchExtraCondition(v Value) Option { return With("extra_condition", v) }
+
+// OptimizeLineSearchMaxiter sets maxiter: The most doublings of the step, in [1, 100]. Default: 10.
+func OptimizeLineSearchMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeLineSearchNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeLineSearchNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeLineSearchNumericModeNone sets numeric_mode to None.
+func OptimizeLineSearchNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeLineSearchDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeLineSearchDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeLineSearchDeviceNone sets device to None.
+func OptimizeLineSearchDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeApproxFprime = &function{path: "optimize.approx_fprime"}
+
+// OptimizeApproxFprime is optimize.approx_fprime: Forward-difference derivatives of a function (SciPy's approx_fprime), float32: (f(xk + h e_i) - f(xk)) / h for every variable i, all of them at once. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables; it may answer one value (the gradient, (n,)) or m of them (the Jacobian, (m, n)). Example: the program 3 x0 + 2 x1 gives (3, 2) up to rounding. Difference from SciPy: epsilon None is 3.45e-4, float32's own step. (UserObjective's own derivatives, which every method here uses, are exact; this function is for comparing with them.) Raises ValueError for a step that is 0 or not finite.
+// Its arrays: xk (F32); epsilon (F32, nil: not given).
+// Its options: OptimizeApproxFprimeF, OptimizeApproxFprimeArgs, OptimizeApproxFprimeNumericMode, OptimizeApproxFprimeDevice.
+// It returns the function's outputs by name: jac (data).
+func OptimizeApproxFprime(xk Array, epsilon Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeApproxFprime.call([]fnArray{{"xk", xk, rankAsGiven}, {"epsilon", epsilon, rankAsGiven}}, opts)
+}
+
+// OptimizeApproxFprimeF sets f: The function: a UserObjective whose program takes the variables (line_search: and answers one value). Default: None.
+func OptimizeApproxFprimeF(v Estimator) Option { return With("f", Nested(v)) }
+
+// OptimizeApproxFprimeFNone sets f to None.
+func OptimizeApproxFprimeFNone() Option { return With("f", None()) }
+
+// OptimizeApproxFprimeArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeApproxFprimeArgs(v Value) Option { return With("args", v) }
+
+// OptimizeApproxFprimeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeApproxFprimeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeApproxFprimeNumericModeNone sets numeric_mode to None.
+func OptimizeApproxFprimeNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeApproxFprimeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeApproxFprimeDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeApproxFprimeDeviceNone sets device to None.
+func OptimizeApproxFprimeDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeCheckGrad = &function{path: "optimize.check_grad"}
+
+// OptimizeCheckGrad is optimize.check_grad: The distance between a gradient and the forward-difference one (SciPy's check_grad), float32: the square root of the sum of the squared differences (direction='all'), or the difference along one random direction ('random'). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one value; grad is another whose program answers the n derivatives, or None for func's own exact ones. Example: the program 3 x0 + 2 x1 gives about 0. Differences from SciPy: epsilon None is 3.45e-4, float32's own step; rng None is a fixed seed.
+// Its arrays: x0 (F32); epsilon (F32, nil: not given).
+// Its options: OptimizeCheckGradFunc, OptimizeCheckGradGrad, OptimizeCheckGradArgs, OptimizeCheckGradDirection, OptimizeCheckGradRng, OptimizeCheckGradNumericMode, OptimizeCheckGradDevice.
+// It returns the function's outputs by name: err (data).
+func OptimizeCheckGrad(x0 Array, epsilon Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeCheckGrad.call([]fnArray{{"x0", x0, rankAsGiven}, {"epsilon", epsilon, rankAsGiven}}, opts)
+}
+
+// OptimizeCheckGradFunc sets func: The function: a UserObjective whose program answers one value. Default: None.
+func OptimizeCheckGradFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeCheckGradFuncNone sets func to None.
+func OptimizeCheckGradFuncNone() Option { return With("func", None()) }
+
+// OptimizeCheckGradGrad sets grad: The gradient to check: a UserObjective whose program answers one value a variable; None: func's own, exact. Default: None.
+func OptimizeCheckGradGrad(v Estimator) Option { return With("grad", Nested(v)) }
+
+// OptimizeCheckGradGradNone sets grad to None.
+func OptimizeCheckGradGradNone() Option { return With("grad", None()) }
+
+// OptimizeCheckGradArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeCheckGradArgs(v Value) Option { return With("args", v) }
+
+// OptimizeCheckGradDirection sets direction: 'all' variables, or one 'random' direction. One of 'all', 'random'. Default: 'all'.
+func OptimizeCheckGradDirection(v string) Option { return With("direction", Str(v)) }
+
+// OptimizeCheckGradRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time. One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func OptimizeCheckGradRng(v Value) Option { return With("rng", v) }
+
+// OptimizeCheckGradNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeCheckGradNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeCheckGradNumericModeNone sets numeric_mode to None.
+func OptimizeCheckGradNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeCheckGradDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeCheckGradDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeCheckGradDeviceNone sets device to None.
+func OptimizeCheckGradDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeRosen = &function{path: "optimize.rosen"}
+
+// OptimizeRosen is optimize.rosen: Rosenbrock's function (SciPy's rosen), float32: the sum over i of 100 (x[i+1] - x[i]^2)^2 + (1 - x[i])^2, 0 at x = (1, ..., 1). x is (n,), or an array whose first axis is the variables, a point a column, all computed at once. It is minimize's built-in objective 'rosenbrock'. Example: rosen([0, 0]) is 1.
+// Its arrays: x (F32).
+// Its options: OptimizeRosenNumericMode, OptimizeRosenDevice.
+// It returns the function's outputs by name: f (data).
+func OptimizeRosen(x Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeRosen.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// OptimizeRosenNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeRosenNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeRosenNumericModeNone sets numeric_mode to None.
+func OptimizeRosenNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeRosenDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeRosenDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeRosenDeviceNone sets device to None.
+func OptimizeRosenDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeRosenDer = &function{path: "optimize.rosen_der"}
+
+// OptimizeRosenDer is optimize.rosen_der: The gradient of Rosenbrock's function (SciPy's rosen_der), float32. x is (n,), or an array whose first axis is the variables, a point a column. Example: rosen_der([0, 0]) is (-2, 0).
+// Its arrays: x (F32).
+// Its options: OptimizeRosenDerNumericMode, OptimizeRosenDerDevice.
+// It returns the function's outputs by name: der (data).
+func OptimizeRosenDer(x Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeRosenDer.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// OptimizeRosenDerNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeRosenDerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeRosenDerNumericModeNone sets numeric_mode to None.
+func OptimizeRosenDerNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeRosenDerDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeRosenDerDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeRosenDerDeviceNone sets device to None.
+func OptimizeRosenDerDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeRosenHess = &function{path: "optimize.rosen_hess"}
+
+// OptimizeRosenHess is optimize.rosen_hess: The Hessian of Rosenbrock's function (SciPy's rosen_hess), float32, (n, n) for x of shape (n,). Example: rosen_hess([0, 0]) is ((2, 0), (0, 200)).
+// Its arrays: x (F32).
+// Its options: OptimizeRosenHessNumericMode, OptimizeRosenHessDevice.
+// It returns the function's outputs by name: hess (data).
+func OptimizeRosenHess(x Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeRosenHess.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// OptimizeRosenHessNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeRosenHessNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeRosenHessNumericModeNone sets numeric_mode to None.
+func OptimizeRosenHessNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeRosenHessDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeRosenHessDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeRosenHessDeviceNone sets device to None.
+func OptimizeRosenHessDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeRosenHessProd = &function{path: "optimize.rosen_hess_prod"}
+
+// OptimizeRosenHessProd is optimize.rosen_hess_prod: The product of the Hessian of Rosenbrock's function at x with a vector p (SciPy's rosen_hess_prod), float32, formed without the matrix. Example: rosen_hess_prod([0, 0], [1, 2]) is (2, 400).
+// Its arrays: x (F32); p (F32).
+// Its options: OptimizeRosenHessProdNumericMode, OptimizeRosenHessProdDevice.
+// It returns the function's outputs by name: v (data).
+func OptimizeRosenHessProd(x Array, p Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeRosenHessProd.call([]fnArray{{"x", x, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// OptimizeRosenHessProdNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeRosenHessProdNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeRosenHessProdNumericModeNone sets numeric_mode to None.
+func OptimizeRosenHessProdNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeRosenHessProdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeRosenHessProdDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeRosenHessProdDeviceNone sets device to None.
+func OptimizeRosenHessProdDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeQuadraticAssignment = &function{path: "optimize.quadratic_assignment"}
+
+// OptimizeQuadraticAssignment is optimize.quadratic_assignment: Match the nodes of two graphs (SciPy's quadratic_assignment), float32: look for the permutation p of least sum over i, j of A[i, j] B[p[i], p[j]] (of greatest with options={'maximize': 1}). method 'faq' (the default) is the Fast Approximate QAP method, whose matrix products run on every core or on the GPU; '2opt' exchanges pairs until none is better. Neither is certain to find the best permutation. options takes SciPy's numbers: maximize, and for 'faq' maxiter (30), tol (0.03) and shuffle_input; the array options are arguments: partial_match and partial_guess, (k, 2) rows of a node of A and its node of B, and P0, the first doubly stochastic matrix; init is SciPy's P0 given as a word. Returns SciPy's OptimizeResult: col_ind, fun and nit. Example: A = ((0, 1), (0, 0)), B = ((0, 0), (1, 0)) gives col_ind (0, 1) with fun 0. Differences from SciPy: rng None is a fixed seed; the draws are this library's own. The linear assignment of each 'faq' step runs on the CPU for every device. Raises ValueError, in SciPy's words, for matrices that are not square or not of one size and for matches that name a node twice.
+// Its arrays: a (F32); b (F32); partialMatch (F32, nil: not given); partialGuess (F32, nil: not given); p0 (F32, nil: not given).
+// Its options: OptimizeQuadraticAssignmentMethod, OptimizeQuadraticAssignmentOptions, OptimizeQuadraticAssignmentInit, OptimizeQuadraticAssignmentRng, OptimizeQuadraticAssignmentNumericMode, OptimizeQuadraticAssignmentDevice.
+// It returns the function's outputs by name: col_ind (data), fun (data), nit (data).
+func OptimizeQuadraticAssignment(a Array, b Array, partialMatch Array, partialGuess Array, p0 Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeQuadraticAssignment.call([]fnArray{{"A", a, rankAsGiven}, {"B", b, rankAsGiven}, {"partial_match", partialMatch, rankAsGiven}, {"partial_guess", partialGuess, rankAsGiven}, {"P0", p0, rankAsGiven}}, opts)
+}
+
+// OptimizeQuadraticAssignmentMethod sets method: 'faq' or '2opt'. One of 'faq', '2opt'. Default: 'faq'.
+func OptimizeQuadraticAssignmentMethod(v string) Option { return With("method", Str(v)) }
+
+// OptimizeQuadraticAssignmentOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): maximize, and for 'faq' maxiter, tol and shuffle_input; another key is SciPy's OptimizeWarning. Default: None.
+func OptimizeQuadraticAssignmentOptions(v Value) Option { return With("options", v) }
+
+// OptimizeQuadraticAssignmentInit sets init: 'faq' without P0: start from the 'barycenter' (every entry equal) or a 'randomized' matrix. One of 'barycenter', 'randomized'. Default: 'barycenter'.
+func OptimizeQuadraticAssignmentInit(v string) Option { return With("init", Str(v)) }
+
+// OptimizeQuadraticAssignmentRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time. One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func OptimizeQuadraticAssignmentRng(v Value) Option { return With("rng", v) }
+
+// OptimizeQuadraticAssignmentNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeQuadraticAssignmentNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeQuadraticAssignmentNumericModeNone sets numeric_mode to None.
+func OptimizeQuadraticAssignmentNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeQuadraticAssignmentDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeQuadraticAssignmentDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeQuadraticAssignmentDeviceNone sets device to None.
+func OptimizeQuadraticAssignmentDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeBounds = &function{path: "optimize.Bounds"}
+
+// OptimizeBounds is optimize.Bounds: Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
+// Its arrays: lb (F32, nil: not given); ub (F32, nil: not given).
+// Its options: OptimizeBoundsKeepFeasible, OptimizeBoundsDevice.
+// It returns the function's outputs by name: bounds (data).
+func OptimizeBounds(lb Array, ub Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeBounds.call([]fnArray{{"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
+}
+
+// OptimizeBoundsKeepFeasible sets keep_feasible: Must be False: a method's own rule decides whether its iterates stay inside. Default: False.
+func OptimizeBoundsKeepFeasible(v bool) Option { return With("keep_feasible", Bool(v)) }
+
+// OptimizeBoundsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeBoundsDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeBoundsDeviceNone sets device to None.
+func OptimizeBoundsDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeLinearConstraint = &function{path: "optimize.LinearConstraint"}
+
+// OptimizeLinearConstraint is optimize.LinearConstraint: The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb and ub are one number or one a row of A. A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
+// Its arrays: a (F32); lb (F32, nil: not given); ub (F32, nil: not given).
+// Its options: OptimizeLinearConstraintKeepFeasible, OptimizeLinearConstraintDevice.
+// It returns the function's outputs by name: constraints (data).
+func OptimizeLinearConstraint(a Array, lb Array, ub Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeLinearConstraint.call([]fnArray{{"A", a, rankAsGiven}, {"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
+}
+
+// OptimizeLinearConstraintKeepFeasible sets keep_feasible: Must be False: a method's own rule decides whether its iterates stay inside. Default: False.
+func OptimizeLinearConstraintKeepFeasible(v bool) Option { return With("keep_feasible", Bool(v)) }
+
+// OptimizeLinearConstraintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeLinearConstraintDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeLinearConstraintDeviceNone sets device to None.
+func OptimizeLinearConstraintDeviceNone() Option { return With("device", None()) }
 
 var fnParallelTrainingOrderedSumGradients = &function{path: "parallel_training.ordered_sum_gradients", forms: []outputForm{{name: "total", nested: true}}}
 
@@ -18841,7 +24169,7 @@ func WoeBinningCatCutoff(v Value) Option { return With("cat_cutoff", v) }
 // WoeBinningDivergence sets divergence: The merge's objective: 'iv'. One of 'iv'. Default: 'iv'.
 func WoeBinningDivergence(v string) Option { return With("divergence", Str(v)) }
 
-// WoeBinningSolver sets solver: Every exact solver name runs the exact dynamic programme. One of 'cp', 'mip', 'dp'. Default: 'cp'.
+// WoeBinningSolver sets solver: 'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError. One of 'cp', 'mip', 'dp'. Default: 'cp'.
 func WoeBinningSolver(v string) Option { return With("solver", Str(v)) }
 
 // WoeBinningMaxPvalue sets max_pvalue (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
@@ -20142,6 +25470,86 @@ func SignalSos2tfDevice(v string) Option { return With("device", Str(v)) }
 // SignalSos2tfDeviceNone sets device to None.
 func SignalSos2tfDeviceNone() Option { return With("device", None()) }
 
+var fnSignalDecimate = &function{path: "signal.decimate"}
+
+// SignalDecimate is signal.decimate: Keep every q-th sample of a signal after a filter against aliasing (scipy.signal.decimate). ftype 'iir' (the default) is a Chebyshev filter of order n (None: 8), 0.05 dB and the edge 0.8 / q, run forward and backward (zero_phase=True) or once; 'fir' is a Hamming design of n + 1 taps (None: 20 q + 1). A system object is not taken as ftype. float32, the same bits on every device. Example: decimate(x, 4) has a quarter of x's samples.
+// Its arrays: x (F32).
+// Its options: SignalDecimateQ, SignalDecimateN, SignalDecimateFtype, SignalDecimateAxis, SignalDecimateZeroPhase, SignalDecimateDevice.
+// It returns the function's outputs by name: y (data).
+func SignalDecimate(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalDecimate.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalDecimateQ sets q: The step between two samples kept. Required.
+func SignalDecimateQ(v int64) Option { return With("q", Int(v)) }
+
+// SignalDecimateN sets n: The filter's order. Default: None.
+func SignalDecimateN(v int64) Option { return With("n", Int(v)) }
+
+// SignalDecimateNNone sets n to None.
+func SignalDecimateNNone() Option { return With("n", None()) }
+
+// SignalDecimateFtype sets ftype: 'iir' or 'fir'. One of 'iir', 'fir'. Default: 'iir'.
+func SignalDecimateFtype(v string) Option { return With("ftype", Str(v)) }
+
+// SignalDecimateAxis sets axis: The axis to go along. Default: -1.
+func SignalDecimateAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalDecimateZeroPhase sets zero_phase: Leave the signal's phase as it is. Default: True.
+func SignalDecimateZeroPhase(v bool) Option { return With("zero_phase", Bool(v)) }
+
+// SignalDecimateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalDecimateDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalDecimateDeviceNone sets device to None.
+func SignalDecimateDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCoherence = &function{path: "signal.coherence"}
+
+// SignalCoherence is signal.coherence: The magnitude squared coherence of two signals by Welch's method (scipy.signal.coherence): |Pxy|^2 / (Pxx Pyy) at each frequency, between 0 and 1. x and y broadcast as csd's. float32, the same bits on every device. Example: coherence(x, x) is 1 at every frequency where x has power.
+// Its arrays: x (F32); y (F32).
+// Its options: SignalCoherenceFs, SignalCoherenceWindow, SignalCoherenceNperseg, SignalCoherenceNoverlap, SignalCoherenceNfft, SignalCoherenceDetrend, SignalCoherenceAxis, SignalCoherenceDevice.
+// It returns the function's outputs by name: f (data), Cxy (data).
+func SignalCoherence(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnSignalCoherence.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// SignalCoherenceFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
+func SignalCoherenceFs(v Value) Option { return With("fs", v) }
+
+// SignalCoherenceWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann_periodic'.
+func SignalCoherenceWindow(v Value) Option { return With("window", v) }
+
+// SignalCoherenceNperseg sets nperseg: The segment length. Default: None.
+func SignalCoherenceNperseg(v int64) Option { return With("nperseg", Int(v)) }
+
+// SignalCoherenceNpersegNone sets nperseg to None.
+func SignalCoherenceNpersegNone() Option { return With("nperseg", None()) }
+
+// SignalCoherenceNoverlap sets noverlap: The overlap. Default: None.
+func SignalCoherenceNoverlap(v int64) Option { return With("noverlap", Int(v)) }
+
+// SignalCoherenceNoverlapNone sets noverlap to None.
+func SignalCoherenceNoverlapNone() Option { return With("noverlap", None()) }
+
+// SignalCoherenceNfft sets nfft: The FFT length. Default: None.
+func SignalCoherenceNfft(v int64) Option { return With("nfft", Int(v)) }
+
+// SignalCoherenceNfftNone sets nfft to None.
+func SignalCoherenceNfftNone() Option { return With("nfft", None()) }
+
+// SignalCoherenceDetrend sets detrend (str|bool|None: give a Value, such as Int, Float, Str, Dict or None): 'constant', 'linear', or False / None. One of 'constant', 'c', 'linear', 'l'. Default: 'constant'.
+func SignalCoherenceDetrend(v Value) Option { return With("detrend", v) }
+
+// SignalCoherenceAxis sets axis: The axis of the samples. Default: -1.
+func SignalCoherenceAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalCoherenceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalCoherenceDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCoherenceDeviceNone sets device to None.
+func SignalCoherenceDeviceNone() Option { return With("device", None()) }
+
 var fnSignalCsdArrayMultitaper = &function{path: "signal.csd_array_multitaper"}
 
 // SignalCsdArrayMultitaper is signal.csd_array_multitaper: The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).
@@ -20379,6 +25787,2451 @@ func SignalCovariancesDevice(v string) Option { return With("device", Str(v)) }
 // SignalCovariancesDeviceNone sets device to None.
 func SignalCovariancesDeviceNone() Option { return With("device", None()) }
 
+var fnSignalIirfilter = &function{path: "signal.iirfilter"}
+
+// SignalIirfilter is signal.iirfilter: Design an IIR filter of order N (scipy.signal.iirfilter): the analog lowpass prototype of ftype, moved to the band btype and, unless analog, to discrete time by the bilinear transform. The answer is b, a for output='ba', z, p, k for 'zpk' (z and p complex128), sos for 'sos'. rp is needed by 'cheby1' and 'ellip', rs by 'cheby2' and 'ellip'. Computed in float64. Example: iirfilter(1, 0.5, btype='low') is ([0.5, 0.5], [1, 0]).
+// Its options: SignalIirfilterN, SignalIirfilterWn, SignalIirfilterRp, SignalIirfilterRs, SignalIirfilterBtype, SignalIirfilterAnalog, SignalIirfilterFtype, SignalIirfilterOutput, SignalIirfilterFs, SignalIirfilterDevice.
+// It returns the function's outputs by name: b (data), a (data), z (data), p (data), k (data), sos (data).
+func SignalIirfilter(opts ...Option) (Outputs, error) {
+	return fnSignalIirfilter.call(nil, opts)
+}
+
+// SignalIirfilterN sets N: The order of the filter. Required.
+func SignalIirfilterN(v int64) Option { return With("N", Int(v)) }
+
+// SignalIirfilterWn sets Wn (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The critical frequency, or the two of a band: in half-cycles per sample (1 is the Nyquist frequency), in fs's units when fs is given, in rad/s for an analog filter. Required.
+func SignalIirfilterWn(v Value) Option { return With("Wn", v) }
+
+// SignalIirfilterRp sets rp: The largest ripple in the passband, in dB (Chebyshev I and elliptic filters). Default: None.
+func SignalIirfilterRp(v float64) Option { return With("rp", Float(v)) }
+
+// SignalIirfilterRpNone sets rp to None.
+func SignalIirfilterRpNone() Option { return With("rp", None()) }
+
+// SignalIirfilterRs sets rs: The smallest attenuation in the stopband, in dB (Chebyshev II and elliptic filters). Default: None.
+func SignalIirfilterRs(v float64) Option { return With("rs", Float(v)) }
+
+// SignalIirfilterRsNone sets rs to None.
+func SignalIirfilterRsNone() Option { return With("rs", None()) }
+
+// SignalIirfilterBtype sets btype: 'bandpass', 'lowpass', 'highpass' or 'bandstop' (SciPy's short names too). One of 'band', 'bandpass', 'pass', 'bp', 'bs', 'bandstop', 'bands', 'stop', 'l', 'low', 'lowpass', 'lp', 'high', 'highpass', 'h', 'hp'. Default: 'band'.
+func SignalIirfilterBtype(v string) Option { return With("btype", Str(v)) }
+
+// SignalIirfilterAnalog sets analog: True for an analog filter. Default: False.
+func SignalIirfilterAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalIirfilterFtype sets ftype: 'butter', 'cheby1', 'cheby2', 'ellip' or 'bessel' ('bessel_phase', 'bessel_delay' and 'bessel_mag' name its normalization). One of 'butter', 'butterworth', 'cheby1', 'chebyshev1', 'chebyshevi', 'cheby2', 'chebyshev2', 'chebyshevii', 'ellip', 'elliptic', 'cauer', 'bessel', 'bessel_phase', 'bessel_delay', 'bessel_mag'. Default: 'butter'.
+func SignalIirfilterFtype(v string) Option { return With("ftype", Str(v)) }
+
+// SignalIirfilterOutput sets output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with). One of 'zpk', 'ba', 'sos'. Default: 'ba'.
+func SignalIirfilterOutput(v string) Option { return With("output", Str(v)) }
+
+// SignalIirfilterFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalIirfilterFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalIirfilterFsNone sets fs to None.
+func SignalIirfilterFsNone() Option { return With("fs", None()) }
+
+// SignalIirfilterDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalIirfilterDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalIirfilterDeviceNone sets device to None.
+func SignalIirfilterDeviceNone() Option { return With("device", None()) }
+
+var fnSignalEllip = &function{path: "signal.ellip"}
+
+// SignalEllip is signal.ellip: Design an elliptic (Cauer) filter of order N (scipy.signal.ellip): the steepest transition for a given ripple rp in the passband and attenuation rs in the stopband, both in dB. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: ellip(1, 3.0102999566398120, 40, 0.5) is approximately ([0.5, 0.5], [1, 0]).
+// Its options: SignalEllipN, SignalEllipRp, SignalEllipRs, SignalEllipWn, SignalEllipBtype, SignalEllipAnalog, SignalEllipOutput, SignalEllipFs, SignalEllipDevice.
+// It returns the function's outputs by name: b (data), a (data), z (data), p (data), k (data), sos (data).
+func SignalEllip(opts ...Option) (Outputs, error) {
+	return fnSignalEllip.call(nil, opts)
+}
+
+// SignalEllipN sets N: The order of the filter. Required.
+func SignalEllipN(v int64) Option { return With("N", Int(v)) }
+
+// SignalEllipRp sets rp: The largest ripple in the passband, in dB. Required.
+func SignalEllipRp(v float64) Option { return With("rp", Float(v)) }
+
+// SignalEllipRs sets rs: The smallest attenuation in the stopband, in dB. Required.
+func SignalEllipRs(v float64) Option { return With("rs", Float(v)) }
+
+// SignalEllipWn sets Wn (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The critical frequency, or the two of a band: in half-cycles per sample (1 is the Nyquist frequency), in fs's units when fs is given, in rad/s for an analog filter. Required.
+func SignalEllipWn(v Value) Option { return With("Wn", v) }
+
+// SignalEllipBtype sets btype: 'lowpass', 'highpass', 'bandpass' or 'bandstop' (SciPy's short names too). One of 'band', 'bandpass', 'pass', 'bp', 'bs', 'bandstop', 'bands', 'stop', 'l', 'low', 'lowpass', 'lp', 'high', 'highpass', 'h', 'hp'. Default: 'low'.
+func SignalEllipBtype(v string) Option { return With("btype", Str(v)) }
+
+// SignalEllipAnalog sets analog: True for an analog filter. Default: False.
+func SignalEllipAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalEllipOutput sets output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with). One of 'zpk', 'ba', 'sos'. Default: 'ba'.
+func SignalEllipOutput(v string) Option { return With("output", Str(v)) }
+
+// SignalEllipFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalEllipFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalEllipFsNone sets fs to None.
+func SignalEllipFsNone() Option { return With("fs", None()) }
+
+// SignalEllipDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalEllipDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalEllipDeviceNone sets device to None.
+func SignalEllipDeviceNone() Option { return With("device", None()) }
+
+var fnSignalBessel = &function{path: "signal.bessel"}
+
+// SignalBessel is signal.bessel: Design a Bessel (Thomson) filter of order N (scipy.signal.bessel): the flattest group delay in the passband. norm says what Wn means: 'phase' (the default) the frequency at the phase's midpoint, 'delay' a passband delay of 1 / Wn, 'mag' the -3 dB frequency. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: bessel(2, 1.0, analog=True, norm='delay') is ([3], [1, 3, 3]).
+// Its options: SignalBesselN, SignalBesselWn, SignalBesselBtype, SignalBesselAnalog, SignalBesselOutput, SignalBesselNorm, SignalBesselFs, SignalBesselDevice.
+// It returns the function's outputs by name: b (data), a (data), z (data), p (data), k (data), sos (data).
+func SignalBessel(opts ...Option) (Outputs, error) {
+	return fnSignalBessel.call(nil, opts)
+}
+
+// SignalBesselN sets N: The order of the filter. Required.
+func SignalBesselN(v int64) Option { return With("N", Int(v)) }
+
+// SignalBesselWn sets Wn (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The critical frequency, or the two of a band: in half-cycles per sample (1 is the Nyquist frequency), in fs's units when fs is given, in rad/s for an analog filter. Required.
+func SignalBesselWn(v Value) Option { return With("Wn", v) }
+
+// SignalBesselBtype sets btype: 'lowpass', 'highpass', 'bandpass' or 'bandstop' (SciPy's short names too). One of 'band', 'bandpass', 'pass', 'bp', 'bs', 'bandstop', 'bands', 'stop', 'l', 'low', 'lowpass', 'lp', 'high', 'highpass', 'h', 'hp'. Default: 'low'.
+func SignalBesselBtype(v string) Option { return With("btype", Str(v)) }
+
+// SignalBesselAnalog sets analog: True for an analog filter. Default: False.
+func SignalBesselAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalBesselOutput sets output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with). One of 'zpk', 'ba', 'sos'. Default: 'ba'.
+func SignalBesselOutput(v string) Option { return With("output", Str(v)) }
+
+// SignalBesselNorm sets norm: 'phase', 'delay' or 'mag'. One of 'phase', 'delay', 'mag'. Default: 'phase'.
+func SignalBesselNorm(v string) Option { return With("norm", Str(v)) }
+
+// SignalBesselFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalBesselFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalBesselFsNone sets fs to None.
+func SignalBesselFsNone() Option { return With("fs", None()) }
+
+// SignalBesselDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalBesselDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalBesselDeviceNone sets device to None.
+func SignalBesselDeviceNone() Option { return With("device", None()) }
+
+var fnSignalIirdesign = &function{path: "signal.iirdesign"}
+
+// SignalIirdesign is signal.iirdesign: Design the IIR filter of least order that loses at most gpass dB in the passband wp and at least gstop dB in the stopband ws (scipy.signal.iirdesign). The band type follows from the edges: a lowpass has wp below ws, a bandpass its passband inside the stopband's edges. ftype is 'ellip', 'butter', 'cheby1' or 'cheby2'. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: iirdesign(0.2, 0.3, 1, 40, ftype='butter', output='sos').
+// Its options: SignalIirdesignWp, SignalIirdesignWs, SignalIirdesignGpass, SignalIirdesignGstop, SignalIirdesignAnalog, SignalIirdesignFtype, SignalIirdesignOutput, SignalIirdesignFs, SignalIirdesignDevice.
+// It returns the function's outputs by name: b (data), a (data), z (data), p (data), k (data), sos (data).
+func SignalIirdesign(opts ...Option) (Outputs, error) {
+	return fnSignalIirdesign.call(nil, opts)
+}
+
+// SignalIirdesignWp sets wp (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The passband's edge, or its two edges: in half-cycles per sample, in fs's units when fs is given, in rad/s for an analog filter. Required.
+func SignalIirdesignWp(v Value) Option { return With("wp", v) }
+
+// SignalIirdesignWs sets ws (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The stopband's edge, or its two edges, in wp's units. Required.
+func SignalIirdesignWs(v Value) Option { return With("ws", v) }
+
+// SignalIirdesignGpass sets gpass: The largest loss in the passband, in dB. Required.
+func SignalIirdesignGpass(v float64) Option { return With("gpass", Float(v)) }
+
+// SignalIirdesignGstop sets gstop: The smallest attenuation in the stopband, in dB. Required.
+func SignalIirdesignGstop(v float64) Option { return With("gstop", Float(v)) }
+
+// SignalIirdesignAnalog sets analog: True for an analog filter. Default: False.
+func SignalIirdesignAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalIirdesignFtype sets ftype: 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused. One of 'butter', 'butterworth', 'cheby1', 'chebyshev1', 'chebyshevi', 'cheby2', 'chebyshev2', 'chebyshevii', 'ellip', 'elliptic', 'cauer', 'bessel', 'bessel_phase', 'bessel_delay', 'bessel_mag'. Default: 'ellip'.
+func SignalIirdesignFtype(v string) Option { return With("ftype", Str(v)) }
+
+// SignalIirdesignOutput sets output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with). One of 'zpk', 'ba', 'sos'. Default: 'ba'.
+func SignalIirdesignOutput(v string) Option { return With("output", Str(v)) }
+
+// SignalIirdesignFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalIirdesignFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalIirdesignFsNone sets fs to None.
+func SignalIirdesignFsNone() Option { return With("fs", None()) }
+
+// SignalIirdesignDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalIirdesignDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalIirdesignDeviceNone sets device to None.
+func SignalIirdesignDeviceNone() Option { return With("device", None()) }
+
+var fnSignalButtord = &function{path: "signal.buttord"}
+
+// SignalButtord is signal.buttord: The least order of a Butterworth filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.buttord): (ord, wn), wn a number, or two for a band. Example: buttord(1, 10, 3.0102999566398120, 40, analog=True) is (2, 1.0).
+// Its options: SignalButtordWp, SignalButtordWs, SignalButtordGpass, SignalButtordGstop, SignalButtordAnalog, SignalButtordFs, SignalButtordDevice.
+// It returns the function's outputs by name: ord (data), wn (data).
+func SignalButtord(opts ...Option) (Outputs, error) {
+	return fnSignalButtord.call(nil, opts)
+}
+
+// SignalButtordWp sets wp (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The passband's edge, or its two edges: in half-cycles per sample, in fs's units when fs is given, in rad/s for an analog filter. Required.
+func SignalButtordWp(v Value) Option { return With("wp", v) }
+
+// SignalButtordWs sets ws (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The stopband's edge, or its two edges, in wp's units. Required.
+func SignalButtordWs(v Value) Option { return With("ws", v) }
+
+// SignalButtordGpass sets gpass: The largest loss in the passband, in dB. Required.
+func SignalButtordGpass(v float64) Option { return With("gpass", Float(v)) }
+
+// SignalButtordGstop sets gstop: The smallest attenuation in the stopband, in dB. Required.
+func SignalButtordGstop(v float64) Option { return With("gstop", Float(v)) }
+
+// SignalButtordAnalog sets analog: True for an analog filter. Default: False.
+func SignalButtordAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalButtordFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalButtordFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalButtordFsNone sets fs to None.
+func SignalButtordFsNone() Option { return With("fs", None()) }
+
+// SignalButtordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalButtordDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalButtordDeviceNone sets device to None.
+func SignalButtordDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCheb1ord = &function{path: "signal.cheb1ord"}
+
+// SignalCheb1ord is signal.cheb1ord: The least order of a Chebyshev type I filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.cheb1ord): (ord, wn), wn a number, or two for a band. Example: cheb1ord(1, 2, 3, 40, analog=True) is (5, 1.0).
+// Its options: SignalCheb1ordWp, SignalCheb1ordWs, SignalCheb1ordGpass, SignalCheb1ordGstop, SignalCheb1ordAnalog, SignalCheb1ordFs, SignalCheb1ordDevice.
+// It returns the function's outputs by name: ord (data), wn (data).
+func SignalCheb1ord(opts ...Option) (Outputs, error) {
+	return fnSignalCheb1ord.call(nil, opts)
+}
+
+// SignalCheb1ordWp sets wp (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The passband's edge, or its two edges: in half-cycles per sample, in fs's units when fs is given, in rad/s for an analog filter. Required.
+func SignalCheb1ordWp(v Value) Option { return With("wp", v) }
+
+// SignalCheb1ordWs sets ws (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The stopband's edge, or its two edges, in wp's units. Required.
+func SignalCheb1ordWs(v Value) Option { return With("ws", v) }
+
+// SignalCheb1ordGpass sets gpass: The largest loss in the passband, in dB. Required.
+func SignalCheb1ordGpass(v float64) Option { return With("gpass", Float(v)) }
+
+// SignalCheb1ordGstop sets gstop: The smallest attenuation in the stopband, in dB. Required.
+func SignalCheb1ordGstop(v float64) Option { return With("gstop", Float(v)) }
+
+// SignalCheb1ordAnalog sets analog: True for an analog filter. Default: False.
+func SignalCheb1ordAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalCheb1ordFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalCheb1ordFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalCheb1ordFsNone sets fs to None.
+func SignalCheb1ordFsNone() Option { return With("fs", None()) }
+
+// SignalCheb1ordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalCheb1ordDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCheb1ordDeviceNone sets device to None.
+func SignalCheb1ordDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCheb2ord = &function{path: "signal.cheb2ord"}
+
+// SignalCheb2ord is signal.cheb2ord: The least order of a Chebyshev type II filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.cheb2ord): (ord, wn), wn a number, or two for a band. Example: cheb2ord(1, 2, 3, 40, analog=True) has the order 5.
+// Its options: SignalCheb2ordWp, SignalCheb2ordWs, SignalCheb2ordGpass, SignalCheb2ordGstop, SignalCheb2ordAnalog, SignalCheb2ordFs, SignalCheb2ordDevice.
+// It returns the function's outputs by name: ord (data), wn (data).
+func SignalCheb2ord(opts ...Option) (Outputs, error) {
+	return fnSignalCheb2ord.call(nil, opts)
+}
+
+// SignalCheb2ordWp sets wp (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The passband's edge, or its two edges: in half-cycles per sample, in fs's units when fs is given, in rad/s for an analog filter. Required.
+func SignalCheb2ordWp(v Value) Option { return With("wp", v) }
+
+// SignalCheb2ordWs sets ws (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The stopband's edge, or its two edges, in wp's units. Required.
+func SignalCheb2ordWs(v Value) Option { return With("ws", v) }
+
+// SignalCheb2ordGpass sets gpass: The largest loss in the passband, in dB. Required.
+func SignalCheb2ordGpass(v float64) Option { return With("gpass", Float(v)) }
+
+// SignalCheb2ordGstop sets gstop: The smallest attenuation in the stopband, in dB. Required.
+func SignalCheb2ordGstop(v float64) Option { return With("gstop", Float(v)) }
+
+// SignalCheb2ordAnalog sets analog: True for an analog filter. Default: False.
+func SignalCheb2ordAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalCheb2ordFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalCheb2ordFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalCheb2ordFsNone sets fs to None.
+func SignalCheb2ordFsNone() Option { return With("fs", None()) }
+
+// SignalCheb2ordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalCheb2ordDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCheb2ordDeviceNone sets device to None.
+func SignalCheb2ordDeviceNone() Option { return With("device", None()) }
+
+var fnSignalEllipord = &function{path: "signal.ellipord"}
+
+// SignalEllipord is signal.ellipord: The least order of an elliptic filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.ellipord): (ord, wn), wn a number, or two for a band. Example: ellipord(1, 2, 3, 40, analog=True) is (3, 1.0).
+// Its options: SignalEllipordWp, SignalEllipordWs, SignalEllipordGpass, SignalEllipordGstop, SignalEllipordAnalog, SignalEllipordFs, SignalEllipordDevice.
+// It returns the function's outputs by name: ord (data), wn (data).
+func SignalEllipord(opts ...Option) (Outputs, error) {
+	return fnSignalEllipord.call(nil, opts)
+}
+
+// SignalEllipordWp sets wp (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The passband's edge, or its two edges: in half-cycles per sample, in fs's units when fs is given, in rad/s for an analog filter. Required.
+func SignalEllipordWp(v Value) Option { return With("wp", v) }
+
+// SignalEllipordWs sets ws (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The stopband's edge, or its two edges, in wp's units. Required.
+func SignalEllipordWs(v Value) Option { return With("ws", v) }
+
+// SignalEllipordGpass sets gpass: The largest loss in the passband, in dB. Required.
+func SignalEllipordGpass(v float64) Option { return With("gpass", Float(v)) }
+
+// SignalEllipordGstop sets gstop: The smallest attenuation in the stopband, in dB. Required.
+func SignalEllipordGstop(v float64) Option { return With("gstop", Float(v)) }
+
+// SignalEllipordAnalog sets analog: True for an analog filter. Default: False.
+func SignalEllipordAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalEllipordFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalEllipordFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalEllipordFsNone sets fs to None.
+func SignalEllipordFsNone() Option { return With("fs", None()) }
+
+// SignalEllipordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalEllipordDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalEllipordDeviceNone sets device to None.
+func SignalEllipordDeviceNone() Option { return With("device", None()) }
+
+var fnSignalButtap = &function{path: "signal.buttap"}
+
+// SignalButtap is signal.buttap: The analog Butterworth lowpass prototype of order N with cutoff 1 rad/s (scipy.signal.buttap): zeros (none), poles and gain. Example: buttap(1) is ([], [-1], 1.0).
+// Its options: SignalButtapN, SignalButtapDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalButtap(opts ...Option) (Outputs, error) {
+	return fnSignalButtap.call(nil, opts)
+}
+
+// SignalButtapN sets N: The order of the filter. Required.
+func SignalButtapN(v int64) Option { return With("N", Int(v)) }
+
+// SignalButtapDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalButtapDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalButtapDeviceNone sets device to None.
+func SignalButtapDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCheb1ap = &function{path: "signal.cheb1ap"}
+
+// SignalCheb1ap is signal.cheb1ap: The analog Chebyshev type I lowpass prototype of order N with a passband ripple of rp dB up to 1 rad/s (scipy.signal.cheb1ap): zeros (none), poles and gain. Example: cheb1ap(1, 3.0102999566398120) is ([], [-1], 1.0).
+// Its options: SignalCheb1apN, SignalCheb1apRp, SignalCheb1apDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalCheb1ap(opts ...Option) (Outputs, error) {
+	return fnSignalCheb1ap.call(nil, opts)
+}
+
+// SignalCheb1apN sets N: The order of the filter. Required.
+func SignalCheb1apN(v int64) Option { return With("N", Int(v)) }
+
+// SignalCheb1apRp sets rp: The largest ripple in the passband, in dB. Required.
+func SignalCheb1apRp(v float64) Option { return With("rp", Float(v)) }
+
+// SignalCheb1apDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalCheb1apDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCheb1apDeviceNone sets device to None.
+func SignalCheb1apDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCheb2ap = &function{path: "signal.cheb2ap"}
+
+// SignalCheb2ap is signal.cheb2ap: The analog Chebyshev type II lowpass prototype of order N with an attenuation of rs dB from 1 rad/s on (scipy.signal.cheb2ap): zeros, poles and gain. Example: cheb2ap(1, 3.0102999566398120) is ([], [-1], 1.0).
+// Its options: SignalCheb2apN, SignalCheb2apRs, SignalCheb2apDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalCheb2ap(opts ...Option) (Outputs, error) {
+	return fnSignalCheb2ap.call(nil, opts)
+}
+
+// SignalCheb2apN sets N: The order of the filter. Required.
+func SignalCheb2apN(v int64) Option { return With("N", Int(v)) }
+
+// SignalCheb2apRs sets rs: The smallest attenuation in the stopband, in dB. Required.
+func SignalCheb2apRs(v float64) Option { return With("rs", Float(v)) }
+
+// SignalCheb2apDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalCheb2apDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCheb2apDeviceNone sets device to None.
+func SignalCheb2apDeviceNone() Option { return With("device", None()) }
+
+var fnSignalEllipap = &function{path: "signal.ellipap"}
+
+// SignalEllipap is signal.ellipap: The analog elliptic lowpass prototype of order N with a passband ripple of rp dB up to 1 rad/s and an attenuation of rs dB in the stopband (scipy.signal.ellipap): zeros, poles and gain. Example: ellipap(1, 3.0102999566398120, 40) is ([], [-1], 1.0).
+// Its options: SignalEllipapN, SignalEllipapRp, SignalEllipapRs, SignalEllipapDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalEllipap(opts ...Option) (Outputs, error) {
+	return fnSignalEllipap.call(nil, opts)
+}
+
+// SignalEllipapN sets N: The order of the filter. Required.
+func SignalEllipapN(v int64) Option { return With("N", Int(v)) }
+
+// SignalEllipapRp sets rp: The largest ripple in the passband, in dB. Required.
+func SignalEllipapRp(v float64) Option { return With("rp", Float(v)) }
+
+// SignalEllipapRs sets rs: The smallest attenuation in the stopband, in dB. Required.
+func SignalEllipapRs(v float64) Option { return With("rs", Float(v)) }
+
+// SignalEllipapDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalEllipapDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalEllipapDeviceNone sets device to None.
+func SignalEllipapDeviceNone() Option { return With("device", None()) }
+
+var fnSignalBesselap = &function{path: "signal.besselap"}
+
+// SignalBesselap is signal.besselap: The analog Bessel lowpass prototype of order N (scipy.signal.besselap): zeros (none), poles and gain. norm is 'phase' (the phase's midpoint at 1 rad/s), 'delay' (a delay of 1 second) or 'mag' (-3 dB at 1 rad/s). Example: besselap(2, norm='delay') has the poles -1.5 +- 0.8660254j and the gain 3.
+// Its options: SignalBesselapN, SignalBesselapNorm, SignalBesselapDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalBesselap(opts ...Option) (Outputs, error) {
+	return fnSignalBesselap.call(nil, opts)
+}
+
+// SignalBesselapN sets N: The order of the filter. Required.
+func SignalBesselapN(v int64) Option { return With("N", Int(v)) }
+
+// SignalBesselapNorm sets norm: 'phase', 'delay' or 'mag'. One of 'phase', 'delay', 'mag'. Default: 'phase'.
+func SignalBesselapNorm(v string) Option { return With("norm", Str(v)) }
+
+// SignalBesselapDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalBesselapDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalBesselapDeviceNone sets device to None.
+func SignalBesselapDeviceNone() Option { return With("device", None()) }
+
+var fnSignalBilinear = &function{path: "signal.bilinear"}
+
+// SignalBilinear is signal.bilinear: A digital filter from an analog one by the bilinear transform s = 2 fs (z - 1) / (z + 1) (scipy.signal.bilinear), its coefficients normalized. Example: bilinear([1], [1, 1], fs=0.5) is ([0.5, 0.5], [1, 0]).
+// Its arrays: b (F64); a (F64).
+// Its options: SignalBilinearFs, SignalBilinearDevice.
+// It returns the function's outputs by name: b (data), a (data).
+func SignalBilinear(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalBilinear.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalBilinearFs sets fs: The sampling frequency. Default: 1.0.
+func SignalBilinearFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalBilinearDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalBilinearDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalBilinearDeviceNone sets device to None.
+func SignalBilinearDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLp2lp = &function{path: "signal.lp2lp"}
+
+// SignalLp2lp is signal.lp2lp: Move an analog lowpass prototype's cutoff from 1 to wo rad/s (scipy.signal.lp2lp), its coefficients normalized. Example: lp2lp([1], [1, 1], 2) is ([2], [1, 2]).
+// Its arrays: b (F64); a (F64).
+// Its options: SignalLp2lpWo, SignalLp2lpDevice.
+// It returns the function's outputs by name: b (data), a (data).
+func SignalLp2lp(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalLp2lp.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalLp2lpWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
+func SignalLp2lpWo(v float64) Option { return With("wo", Float(v)) }
+
+// SignalLp2lpDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLp2lpDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLp2lpDeviceNone sets device to None.
+func SignalLp2lpDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLp2hp = &function{path: "signal.lp2hp"}
+
+// SignalLp2hp is signal.lp2hp: Turn an analog lowpass prototype of cutoff 1 into a highpass filter of cutoff wo rad/s (scipy.signal.lp2hp), its coefficients normalized. Example: lp2hp([1], [1, 1], 2) is ([1, 0], [1, 2]).
+// Its arrays: b (F64); a (F64).
+// Its options: SignalLp2hpWo, SignalLp2hpDevice.
+// It returns the function's outputs by name: b (data), a (data).
+func SignalLp2hp(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalLp2hp.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalLp2hpWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
+func SignalLp2hpWo(v float64) Option { return With("wo", Float(v)) }
+
+// SignalLp2hpDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLp2hpDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLp2hpDeviceNone sets device to None.
+func SignalLp2hpDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLp2bp = &function{path: "signal.lp2bp"}
+
+// SignalLp2bp is signal.lp2bp: Turn an analog lowpass prototype of cutoff 1 into a bandpass filter centred at wo rad/s, bw rad/s wide (scipy.signal.lp2bp), its coefficients normalized. Example: lp2bp([1], [1, 1], 2, 3) is ([3, 0], [1, 3, 4]).
+// Its arrays: b (F64); a (F64).
+// Its options: SignalLp2bpWo, SignalLp2bpBw, SignalLp2bpDevice.
+// It returns the function's outputs by name: b (data), a (data).
+func SignalLp2bp(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalLp2bp.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalLp2bpWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
+func SignalLp2bpWo(v float64) Option { return With("wo", Float(v)) }
+
+// SignalLp2bpBw sets bw: The width of the new band, in rad/s. Default: 1.0.
+func SignalLp2bpBw(v float64) Option { return With("bw", Float(v)) }
+
+// SignalLp2bpDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLp2bpDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLp2bpDeviceNone sets device to None.
+func SignalLp2bpDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLp2bs = &function{path: "signal.lp2bs"}
+
+// SignalLp2bs is signal.lp2bs: Turn an analog lowpass prototype of cutoff 1 into a bandstop filter centred at wo rad/s, bw rad/s wide (scipy.signal.lp2bs), its coefficients normalized. Example: lp2bs([1], [1, 1], 2, 3) is ([1, 0, 4], [1, 3, 4]).
+// Its arrays: b (F64); a (F64).
+// Its options: SignalLp2bsWo, SignalLp2bsBw, SignalLp2bsDevice.
+// It returns the function's outputs by name: b (data), a (data).
+func SignalLp2bs(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalLp2bs.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalLp2bsWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
+func SignalLp2bsWo(v float64) Option { return With("wo", Float(v)) }
+
+// SignalLp2bsBw sets bw: The width of the new band, in rad/s. Default: 1.0.
+func SignalLp2bsBw(v float64) Option { return With("bw", Float(v)) }
+
+// SignalLp2bsDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLp2bsDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLp2bsDeviceNone sets device to None.
+func SignalLp2bsDeviceNone() Option { return With("device", None()) }
+
+var fnSignalBilinearZpk = &function{path: "signal.bilinear_zpk"}
+
+// SignalBilinearZpk is signal.bilinear_zpk: The bilinear transform of an analog filter's zeros, poles and gain at the sampling frequency fs (scipy.signal.bilinear_zpk). Example: bilinear_zpk([], [-1], 1, 0.5) is ([-1], [0], 0.5).
+// Its arrays: z (F64/C128); p (F64/C128).
+// Its options: SignalBilinearZpkK, SignalBilinearZpkFs, SignalBilinearZpkDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalBilinearZpk(z Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSignalBilinearZpk.call([]fnArray{{"z", z, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SignalBilinearZpkK sets k: The gain. Required.
+func SignalBilinearZpkK(v float64) Option { return With("k", Float(v)) }
+
+// SignalBilinearZpkFs sets fs: The sampling frequency. Required.
+func SignalBilinearZpkFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalBilinearZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalBilinearZpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalBilinearZpkDeviceNone sets device to None.
+func SignalBilinearZpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLp2lpZpk = &function{path: "signal.lp2lp_zpk"}
+
+// SignalLp2lpZpk is signal.lp2lp_zpk: Move an analog lowpass prototype's cutoff from 1 to wo rad/s, by its zeros, poles and gain (scipy.signal.lp2lp_zpk). Example: lp2lp_zpk([], [-1], 1, 2) is ([], [-2], 2.0).
+// Its arrays: z (F64/C128); p (F64/C128).
+// Its options: SignalLp2lpZpkK, SignalLp2lpZpkWo, SignalLp2lpZpkDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalLp2lpZpk(z Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSignalLp2lpZpk.call([]fnArray{{"z", z, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SignalLp2lpZpkK sets k: The gain. Required.
+func SignalLp2lpZpkK(v float64) Option { return With("k", Float(v)) }
+
+// SignalLp2lpZpkWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
+func SignalLp2lpZpkWo(v float64) Option { return With("wo", Float(v)) }
+
+// SignalLp2lpZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLp2lpZpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLp2lpZpkDeviceNone sets device to None.
+func SignalLp2lpZpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLp2hpZpk = &function{path: "signal.lp2hp_zpk"}
+
+// SignalLp2hpZpk is signal.lp2hp_zpk: Turn an analog lowpass prototype of cutoff 1 into a highpass filter of cutoff wo rad/s, by its zeros, poles and gain (scipy.signal.lp2hp_zpk). Example: lp2hp_zpk([], [-1], 1, 2) is ([0], [-2], 1.0).
+// Its arrays: z (F64/C128); p (F64/C128).
+// Its options: SignalLp2hpZpkK, SignalLp2hpZpkWo, SignalLp2hpZpkDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalLp2hpZpk(z Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSignalLp2hpZpk.call([]fnArray{{"z", z, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SignalLp2hpZpkK sets k: The gain. Required.
+func SignalLp2hpZpkK(v float64) Option { return With("k", Float(v)) }
+
+// SignalLp2hpZpkWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
+func SignalLp2hpZpkWo(v float64) Option { return With("wo", Float(v)) }
+
+// SignalLp2hpZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLp2hpZpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLp2hpZpkDeviceNone sets device to None.
+func SignalLp2hpZpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLp2bpZpk = &function{path: "signal.lp2bp_zpk"}
+
+// SignalLp2bpZpk is signal.lp2bp_zpk: Turn an analog lowpass prototype of cutoff 1 into a bandpass filter centred at wo rad/s, bw rad/s wide, by its zeros, poles and gain (scipy.signal.lp2bp_zpk). Example: lp2bp_zpk([], [-1], 1, 2, 5) is ([0], [-1, -4], 5.0).
+// Its arrays: z (F64/C128); p (F64/C128).
+// Its options: SignalLp2bpZpkK, SignalLp2bpZpkWo, SignalLp2bpZpkBw, SignalLp2bpZpkDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalLp2bpZpk(z Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSignalLp2bpZpk.call([]fnArray{{"z", z, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SignalLp2bpZpkK sets k: The gain. Required.
+func SignalLp2bpZpkK(v float64) Option { return With("k", Float(v)) }
+
+// SignalLp2bpZpkWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
+func SignalLp2bpZpkWo(v float64) Option { return With("wo", Float(v)) }
+
+// SignalLp2bpZpkBw sets bw: The width of the new band, in rad/s. Default: 1.0.
+func SignalLp2bpZpkBw(v float64) Option { return With("bw", Float(v)) }
+
+// SignalLp2bpZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLp2bpZpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLp2bpZpkDeviceNone sets device to None.
+func SignalLp2bpZpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLp2bsZpk = &function{path: "signal.lp2bs_zpk"}
+
+// SignalLp2bsZpk is signal.lp2bs_zpk: Turn an analog lowpass prototype of cutoff 1 into a bandstop filter centred at wo rad/s, bw rad/s wide, by its zeros, poles and gain (scipy.signal.lp2bs_zpk). Example: lp2bs_zpk([], [-1], 1, 2, 5) is ([2j, -2j], [-1, -4], 1.0).
+// Its arrays: z (F64/C128); p (F64/C128).
+// Its options: SignalLp2bsZpkK, SignalLp2bsZpkWo, SignalLp2bsZpkBw, SignalLp2bsZpkDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalLp2bsZpk(z Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSignalLp2bsZpk.call([]fnArray{{"z", z, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SignalLp2bsZpkK sets k: The gain. Required.
+func SignalLp2bsZpkK(v float64) Option { return With("k", Float(v)) }
+
+// SignalLp2bsZpkWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
+func SignalLp2bsZpkWo(v float64) Option { return With("wo", Float(v)) }
+
+// SignalLp2bsZpkBw sets bw: The width of the new band, in rad/s. Default: 1.0.
+func SignalLp2bsZpkBw(v float64) Option { return With("bw", Float(v)) }
+
+// SignalLp2bsZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLp2bsZpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLp2bsZpkDeviceNone sets device to None.
+func SignalLp2bsZpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalKaiserord = &function{path: "signal.kaiserord"}
+
+// SignalKaiserord is signal.kaiserord: The number of taps and the Kaiser window's beta of a windowed FIR filter whose response stays within ripple dB of the ideal one outside transitions of the given width, a fraction of the Nyquist frequency (scipy.signal.kaiserord): (numtaps, beta). Example: kaiserord(65, 0.05) is (160, 6.20426).
+// Its options: SignalKaiserordRipple, SignalKaiserordWidth, SignalKaiserordDevice.
+// It returns the function's outputs by name: numtaps (data), beta (data).
+func SignalKaiserord(opts ...Option) (Outputs, error) {
+	return fnSignalKaiserord.call(nil, opts)
+}
+
+// SignalKaiserordRipple sets ripple: The largest deviation, in dB (its magnitude is used), at least 8. Required.
+func SignalKaiserordRipple(v float64) Option { return With("ripple", Float(v)) }
+
+// SignalKaiserordWidth sets width: The width of the transition, positive, a fraction of the Nyquist frequency. Required.
+func SignalKaiserordWidth(v float64) Option { return With("width", Float(v)) }
+
+// SignalKaiserordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalKaiserordDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalKaiserordDeviceNone sets device to None.
+func SignalKaiserordDeviceNone() Option { return With("device", None()) }
+
+var fnSignalKaiserBeta = &function{path: "signal.kaiser_beta"}
+
+// SignalKaiserBeta is signal.kaiser_beta: The Kaiser window's beta for an attenuation of a dB (scipy.signal.kaiser_beta). Example: kaiser_beta(65) is 6.20426.
+// Its options: SignalKaiserBetaA, SignalKaiserBetaDevice.
+// It returns the function's outputs by name: beta (data).
+func SignalKaiserBeta(opts ...Option) (Outputs, error) {
+	return fnSignalKaiserBeta.call(nil, opts)
+}
+
+// SignalKaiserBetaA sets a: The attenuation, in dB. Required.
+func SignalKaiserBetaA(v float64) Option { return With("a", Float(v)) }
+
+// SignalKaiserBetaDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalKaiserBetaDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalKaiserBetaDeviceNone sets device to None.
+func SignalKaiserBetaDeviceNone() Option { return With("device", None()) }
+
+var fnSignalKaiserAtten = &function{path: "signal.kaiser_atten"}
+
+// SignalKaiserAtten is signal.kaiser_atten: The attenuation, in dB, of a Kaiser-windowed FIR filter of numtaps taps whose transitions are width wide, a fraction of the Nyquist frequency (scipy.signal.kaiser_atten). Example: kaiser_atten(211, 0.0375) is 64.48099630593983.
+// Its options: SignalKaiserAttenNumtaps, SignalKaiserAttenWidth, SignalKaiserAttenDevice.
+// It returns the function's outputs by name: a (data).
+func SignalKaiserAtten(opts ...Option) (Outputs, error) {
+	return fnSignalKaiserAtten.call(nil, opts)
+}
+
+// SignalKaiserAttenNumtaps sets numtaps: The number of taps of the filter. Required.
+func SignalKaiserAttenNumtaps(v int64) Option { return With("numtaps", Int(v)) }
+
+// SignalKaiserAttenWidth sets width: The width of the transition, a fraction of the Nyquist frequency. Required.
+func SignalKaiserAttenWidth(v float64) Option { return With("width", Float(v)) }
+
+// SignalKaiserAttenDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalKaiserAttenDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalKaiserAttenDeviceNone sets device to None.
+func SignalKaiserAttenDeviceNone() Option { return With("device", None()) }
+
+var fnSignalFirwin2 = &function{path: "signal.firwin2"}
+
+// SignalFirwin2 is signal.firwin2: Design a linear-phase FIR filter by frequency sampling (scipy.signal.firwin2): the response that joins the points (freq, gain) by straight lines, taken at nfreqs frequencies and transformed to numtaps taps, times a window. freq runs from 0 to fs / 2; a frequency given twice is a step. antisymmetric=True gives a filter of odd symmetry. Computed in float64. Example: firwin2(3, [0, 1], [1, 1], window=None) is [0, 1, 0].
+// Its options: SignalFirwin2Numtaps, SignalFirwin2Freq, SignalFirwin2Gain, SignalFirwin2Nfreqs, SignalFirwin2Window, SignalFirwin2Antisymmetric, SignalFirwin2Fs, SignalFirwin2Device.
+// It returns the function's outputs by name: taps (data).
+func SignalFirwin2(opts ...Option) (Outputs, error) {
+	return fnSignalFirwin2.call(nil, opts)
+}
+
+// SignalFirwin2Numtaps sets numtaps: The number of taps of the filter. Required.
+func SignalFirwin2Numtaps(v int64) Option { return With("numtaps", Int(v)) }
+
+// SignalFirwin2Freq sets freq (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The frequencies, not decreasing, from 0 to fs / 2. Required.
+func SignalFirwin2Freq(v Value) Option { return With("freq", v) }
+
+// SignalFirwin2Gain sets gain (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The gain at each frequency. Required.
+func SignalFirwin2Gain(v Value) Option { return With("gain", v) }
+
+// SignalFirwin2Nfreqs sets nfreqs: The size of the mesh the response is taken on, more than numtaps; None is one more than the power of two at or above numtaps. Default: None.
+func SignalFirwin2Nfreqs(v int64) Option { return With("nfreqs", Int(v)) }
+
+// SignalFirwin2NfreqsNone sets nfreqs to None.
+func SignalFirwin2NfreqsNone() Option { return With("nfreqs", None()) }
+
+// SignalFirwin2Window sets window (str|tuple|float|None: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or None for no window. Default: 'hamming'.
+func SignalFirwin2Window(v Value) Option { return With("window", v) }
+
+// SignalFirwin2Antisymmetric sets antisymmetric: True for a filter of odd symmetry (types III and IV). Default: False.
+func SignalFirwin2Antisymmetric(v bool) Option { return With("antisymmetric", Bool(v)) }
+
+// SignalFirwin2Fs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalFirwin2Fs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalFirwin2FsNone sets fs to None.
+func SignalFirwin2FsNone() Option { return With("fs", None()) }
+
+// SignalFirwin2Device sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalFirwin2Device(v string) Option { return With("device", Str(v)) }
+
+// SignalFirwin2DeviceNone sets device to None.
+func SignalFirwin2DeviceNone() Option { return With("device", None()) }
+
+var fnSignalFirls = &function{path: "signal.firls"}
+
+// SignalFirls is signal.firls: Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Bands that do not determine the taps are refused. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
+// Its options: SignalFirlsNumtaps, SignalFirlsBands, SignalFirlsDesired, SignalFirlsWeight, SignalFirlsFs, SignalFirlsDevice.
+// It returns the function's outputs by name: taps (data).
+func SignalFirls(opts ...Option) (Outputs, error) {
+	return fnSignalFirls.call(nil, opts)
+}
+
+// SignalFirlsNumtaps sets numtaps: The number of taps of the filter. Required.
+func SignalFirlsNumtaps(v int64) Option { return With("numtaps", Int(v)) }
+
+// SignalFirlsBands sets bands (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The edges of the bands, two a band, from 0 to fs / 2. Required.
+func SignalFirlsBands(v Value) Option { return With("bands", v) }
+
+// SignalFirlsDesired sets desired (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The gain at each edge, not negative. Required.
+func SignalFirlsDesired(v Value) Option { return With("desired", v) }
+
+// SignalFirlsWeight sets weight (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The weight of each band, not negative; None is 1 for every band. Default: None.
+func SignalFirlsWeight(v Value) Option { return With("weight", v) }
+
+// SignalFirlsFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalFirlsFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalFirlsFsNone sets fs to None.
+func SignalFirlsFsNone() Option { return With("fs", None()) }
+
+// SignalFirlsDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalFirlsDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFirlsDeviceNone sets device to None.
+func SignalFirlsDeviceNone() Option { return With("device", None()) }
+
+var fnSignalRemez = &function{path: "signal.remez"}
+
+// SignalRemez is signal.remez: Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). Raises ValueError when the exchange has not settled after maxiter steps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].
+// Its options: SignalRemezNumtaps, SignalRemezBands, SignalRemezDesired, SignalRemezWeight, SignalRemezType, SignalRemezMaxiter, SignalRemezGridDensity, SignalRemezFs, SignalRemezDevice.
+// It returns the function's outputs by name: taps (data).
+func SignalRemez(opts ...Option) (Outputs, error) {
+	return fnSignalRemez.call(nil, opts)
+}
+
+// SignalRemezNumtaps sets numtaps: The number of taps of the filter. Required.
+func SignalRemezNumtaps(v int64) Option { return With("numtaps", Int(v)) }
+
+// SignalRemezBands sets bands (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The edges of the bands, two a band, not decreasing, from 0 to fs / 2. Required.
+func SignalRemezBands(v Value) Option { return With("bands", v) }
+
+// SignalRemezDesired sets desired (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The gain of each band. Required.
+func SignalRemezDesired(v Value) Option { return With("desired", v) }
+
+// SignalRemezWeight sets weight (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The weight of each band; None is 1 for every band. Default: None.
+func SignalRemezWeight(v Value) Option { return With("weight", v) }
+
+// SignalRemezType sets type: 'bandpass', 'differentiator' or 'hilbert'. One of 'bandpass', 'differentiator', 'hilbert'. Default: 'bandpass'.
+func SignalRemezType(v string) Option { return With("type", Str(v)) }
+
+// SignalRemezMaxiter sets maxiter: The largest number of exchanges. Default: 25.
+func SignalRemezMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// SignalRemezGridDensity sets grid_density: The density of the frequency grid the error is taken on. Default: 16.
+func SignalRemezGridDensity(v int64) Option { return With("grid_density", Int(v)) }
+
+// SignalRemezFs sets fs: The sampling frequency; None is SciPy's default unit. Default: None.
+func SignalRemezFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalRemezFsNone sets fs to None.
+func SignalRemezFsNone() Option { return With("fs", None()) }
+
+// SignalRemezDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalRemezDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalRemezDeviceNone sets device to None.
+func SignalRemezDeviceNone() Option { return With("device", None()) }
+
+var fnSignalTf2zpk = &function{path: "signal.tf2zpk"}
+
+// SignalTf2zpk is signal.tf2zpk: The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real part, then ascending imaginary part, complex ones in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0).
+// Its arrays: b (F64); a (F64).
+// Its options: SignalTf2zpkDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalTf2zpk(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalTf2zpk.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalTf2zpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalTf2zpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalTf2zpkDeviceNone sets device to None.
+func SignalTf2zpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalTf2sos = &function{path: "signal.tf2sos"}
+
+// SignalTf2sos is signal.tf2sos: Second-order sections of a transfer function b / a (scipy.signal.tf2sos): tf2zpk, then zpk2sos with its pairing. A design made as sections from the start (output='sos') is more accurate. Example: tf2sos([1, 2, 1], [1, -0.75, 0.125]) is [[1, 2, 1, 1, -0.75, 0.125]].
+// Its arrays: b (F64); a (F64).
+// Its options: SignalTf2sosPairing, SignalTf2sosAnalog, SignalTf2sosDevice.
+// It returns the function's outputs by name: sos (data).
+func SignalTf2sos(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalTf2sos.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalTf2sosPairing sets pairing: 'nearest', 'keep_odd', 'minimal' or None ('nearest' for a digital filter, 'minimal' for an analog one). One of 'nearest', 'keep_odd', 'minimal'. Default: None.
+func SignalTf2sosPairing(v string) Option { return With("pairing", Str(v)) }
+
+// SignalTf2sosPairingNone sets pairing to None.
+func SignalTf2sosPairingNone() Option { return With("pairing", None()) }
+
+// SignalTf2sosAnalog sets analog: True for an analog filter. Default: False.
+func SignalTf2sosAnalog(v bool) Option { return With("analog", Bool(v)) }
+
+// SignalTf2sosDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalTf2sosDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalTf2sosDeviceNone sets device to None.
+func SignalTf2sosDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSos2zpk = &function{path: "signal.sos2zpk"}
+
+// SignalSos2zpk is signal.sos2zpk: The zeros, poles and gain of second-order sections (scipy.signal.sos2zpk): two zeros and two poles a section, zeros at the origin where a section has fewer. Example: sos2zpk([[1, 3, 2, 1, -0.75, 0.125]]) is ([-2, -1], [0.25, 0.5], 1.0).
+// Its arrays: sos (F64).
+// Its options: SignalSos2zpkDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalSos2zpk(sos Array, opts ...Option) (Outputs, error) {
+	return fnSignalSos2zpk.call([]fnArray{{"sos", sos, rankAsGiven}}, opts)
+}
+
+// SignalSos2zpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalSos2zpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSos2zpkDeviceNone sets device to None.
+func SignalSos2zpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalTf2ss = &function{path: "signal.tf2ss"}
+
+// SignalTf2ss is signal.tf2ss: The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
+// Its arrays: num (F64); den (F64).
+// Its options: SignalTf2ssDevice.
+// It returns the function's outputs by name: A (data), B (data), C (data), D (data).
+func SignalTf2ss(num Array, den Array, opts ...Option) (Outputs, error) {
+	return fnSignalTf2ss.call([]fnArray{{"num", num, rankAsGiven}, {"den", den, rankAsGiven}}, opts)
+}
+
+// SignalTf2ssDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalTf2ssDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalTf2ssDeviceNone sets device to None.
+func SignalTf2ssDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSs2tf = &function{path: "signal.ss2tf"}
+
+// SignalSs2tf is signal.ss2tf: The transfer function of a state-space system from one of its inputs (scipy.signal.ss2tf): num, one numerator a row for each output, and den. Example: ss2tf([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]) is ([[1, 3, 3]], [1, 2, 1]).
+// Its arrays: a (F64); b (F64); c (F64); d (F64).
+// Its options: SignalSs2tfInput, SignalSs2tfDevice.
+// It returns the function's outputs by name: num (data), den (data).
+func SignalSs2tf(a Array, b Array, c Array, d Array, opts ...Option) (Outputs, error) {
+	return fnSignalSs2tf.call([]fnArray{{"A", a, rankAsGiven}, {"B", b, rankAsGiven}, {"C", c, rankAsGiven}, {"D", d, rankAsGiven}}, opts)
+}
+
+// SignalSs2tfInput sets input: The input to use, of a system of several. Default: 0.
+func SignalSs2tfInput(v int64) Option { return With("input", Int(v)) }
+
+// SignalSs2tfDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalSs2tfDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSs2tfDeviceNone sets device to None.
+func SignalSs2tfDeviceNone() Option { return With("device", None()) }
+
+var fnSignalZpk2ss = &function{path: "signal.zpk2ss"}
+
+// SignalZpk2ss is signal.zpk2ss: The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). Roots without conjugates give the real parts of their polynomials' coefficients. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
+// Its arrays: z (F64/C128); p (F64/C128).
+// Its options: SignalZpk2ssK, SignalZpk2ssDevice.
+// It returns the function's outputs by name: A (data), B (data), C (data), D (data).
+func SignalZpk2ss(z Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSignalZpk2ss.call([]fnArray{{"z", z, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SignalZpk2ssK sets k: The gain. Required.
+func SignalZpk2ssK(v float64) Option { return With("k", Float(v)) }
+
+// SignalZpk2ssDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalZpk2ssDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalZpk2ssDeviceNone sets device to None.
+func SignalZpk2ssDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSs2zpk = &function{path: "signal.ss2zpk"}
+
+// SignalSs2zpk is signal.ss2zpk: The zeros, poles and gain of a state-space system of one output from one of its inputs (scipy.signal.ss2zpk): ss2tf, then tf2zpk. Example: ss2zpk([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]) is ([-3], [-2, -1], 2.0).
+// Its arrays: a (F64); b (F64); c (F64); d (F64).
+// Its options: SignalSs2zpkInput, SignalSs2zpkDevice.
+// It returns the function's outputs by name: z (data), p (data), k (data).
+func SignalSs2zpk(a Array, b Array, c Array, d Array, opts ...Option) (Outputs, error) {
+	return fnSignalSs2zpk.call([]fnArray{{"A", a, rankAsGiven}, {"B", b, rankAsGiven}, {"C", c, rankAsGiven}, {"D", d, rankAsGiven}}, opts)
+}
+
+// SignalSs2zpkInput sets input: The input to use, of a system of several. Default: 0.
+func SignalSs2zpkInput(v int64) Option { return With("input", Int(v)) }
+
+// SignalSs2zpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalSs2zpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSs2zpkDeviceNone sets device to None.
+func SignalSs2zpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalNormalize = &function{path: "signal.normalize"}
+
+// SignalNormalize is signal.normalize: A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a warning. b may hold one numerator a row. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
+// Its arrays: b (F64); a (F64).
+// Its options: SignalNormalizeDevice.
+// It returns the function's outputs by name: b (data), a (data).
+func SignalNormalize(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalNormalize.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalNormalizeDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalNormalizeDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalNormalizeDeviceNone sets device to None.
+func SignalNormalizeDeviceNone() Option { return With("device", None()) }
+
+var fnSignalResidue = &function{path: "signal.residue"}
+
+// SignalResidue is signal.residue: The partial fractions of b(s) / a(s) (scipy.signal.residue): the residues r, the poles p and the polynomial part k. A pole of multiplicity m has m residues, of (s - p), (s - p)^2, ..., in that order; poles within tol of each other are one. The poles come by ascending magnitude. The answer is float64 when all of it is real, else complex128. Example: residue([1], [1, 3, 2]) is ([1, -1], [-1, -2], []).
+// Its arrays: b (F64/C128); a (F64/C128).
+// Its options: SignalResidueTol, SignalResidueRtype, SignalResidueDevice.
+// It returns the function's outputs by name: r (data), p (data), k (data).
+func SignalResidue(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalResidue.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalResidueTol sets tol: The largest distance between two roots taken as one. Default: 0.001.
+func SignalResidueTol(v float64) Option { return With("tol", Float(v)) }
+
+// SignalResidueRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
+func SignalResidueRtype(v string) Option { return With("rtype", Str(v)) }
+
+// SignalResidueDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalResidueDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalResidueDeviceNone sets device to None.
+func SignalResidueDeviceNone() Option { return With("device", None()) }
+
+var fnSignalResiduez = &function{path: "signal.residuez"}
+
+// SignalResiduez is signal.residuez: The partial fractions of b(z) / a(z), both in ascending powers of z^-1 (scipy.signal.residuez): the residues r of 1 / (1 - p z^-1), its square, ..., the poles p and the terms k in powers of z^-1. The answer is float64 when all of it is real, else complex128. Example: residuez([1], [1, -0.75, 0.125]) is ([-1, 2], [0.25, 0.5], []).
+// Its arrays: b (F64/C128); a (F64/C128).
+// Its options: SignalResiduezTol, SignalResiduezRtype, SignalResiduezDevice.
+// It returns the function's outputs by name: r (data), p (data), k (data).
+func SignalResiduez(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalResiduez.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalResiduezTol sets tol: The largest distance between two roots taken as one. Default: 0.001.
+func SignalResiduezTol(v float64) Option { return With("tol", Float(v)) }
+
+// SignalResiduezRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
+func SignalResiduezRtype(v string) Option { return With("rtype", Str(v)) }
+
+// SignalResiduezDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalResiduezDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalResiduezDeviceNone sets device to None.
+func SignalResiduezDeviceNone() Option { return With("device", None()) }
+
+var fnSignalInvres = &function{path: "signal.invres"}
+
+// SignalInvres is signal.invres: The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
+// Its arrays: r (F64/C128); p (F64/C128); k (F64/C128).
+// Its options: SignalInvresTol, SignalInvresRtype, SignalInvresDevice.
+// It returns the function's outputs by name: b (data), a (data).
+func SignalInvres(r Array, p Array, k Array, opts ...Option) (Outputs, error) {
+	return fnSignalInvres.call([]fnArray{{"r", r, rankAsGiven}, {"p", p, rankAsGiven}, {"k", k, rankAsGiven}}, opts)
+}
+
+// SignalInvresTol sets tol: The largest distance between two roots taken as one. Default: 0.001.
+func SignalInvresTol(v float64) Option { return With("tol", Float(v)) }
+
+// SignalInvresRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
+func SignalInvresRtype(v string) Option { return With("rtype", Str(v)) }
+
+// SignalInvresDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalInvresDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalInvresDeviceNone sets device to None.
+func SignalInvresDeviceNone() Option { return With("device", None()) }
+
+var fnSignalInvresz = &function{path: "signal.invresz"}
+
+// SignalInvresz is signal.invresz: The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
+// Its arrays: r (F64/C128); p (F64/C128); k (F64/C128).
+// Its options: SignalInvreszTol, SignalInvreszRtype, SignalInvreszDevice.
+// It returns the function's outputs by name: b (data), a (data).
+func SignalInvresz(r Array, p Array, k Array, opts ...Option) (Outputs, error) {
+	return fnSignalInvresz.call([]fnArray{{"r", r, rankAsGiven}, {"p", p, rankAsGiven}, {"k", k, rankAsGiven}}, opts)
+}
+
+// SignalInvreszTol sets tol: The largest distance between two roots taken as one. Default: 0.001.
+func SignalInvreszTol(v float64) Option { return With("tol", Float(v)) }
+
+// SignalInvreszRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
+func SignalInvreszRtype(v string) Option { return With("rtype", Str(v)) }
+
+// SignalInvreszDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalInvreszDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalInvreszDeviceNone sets device to None.
+func SignalInvreszDeviceNone() Option { return With("device", None()) }
+
+var fnSignalUniqueRoots = &function{path: "signal.unique_roots"}
+
+// SignalUniqueRoots is signal.unique_roots: The distinct values among the roots p, and how often each occurs (scipy.signal.unique_roots): each root takes the later ones within tol of it into its group, in the order given. rtype says what stands for a group. Example: unique_roots([1, 3, 1.0005, 3]) is ([1, 3], [2, 2]).
+// Its arrays: p (F64/C128).
+// Its options: SignalUniqueRootsTol, SignalUniqueRootsRtype, SignalUniqueRootsDevice.
+// It returns the function's outputs by name: unique (data), multiplicity (data).
+func SignalUniqueRoots(p Array, opts ...Option) (Outputs, error) {
+	return fnSignalUniqueRoots.call([]fnArray{{"p", p, rankAsGiven}}, opts)
+}
+
+// SignalUniqueRootsTol sets tol: The largest distance between two roots taken as one. Default: 0.001.
+func SignalUniqueRootsTol(v float64) Option { return With("tol", Float(v)) }
+
+// SignalUniqueRootsRtype sets rtype: What stands for a group: 'min', 'max' or 'avg' ('mean'), by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'min'.
+func SignalUniqueRootsRtype(v string) Option { return With("rtype", Str(v)) }
+
+// SignalUniqueRootsDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalUniqueRootsDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalUniqueRootsDeviceNone sets device to None.
+func SignalUniqueRootsDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLfiltic = &function{path: "signal.lfiltic"}
+
+// SignalLfiltic is signal.lfiltic: The state for lfilter's zi after the outputs y and inputs x, the most recent first (scipy.signal.lfiltic); values past the ends of y and x are zero. Example: lfiltic([1], [1, -0.5], [4]) is [2].
+// Its arrays: b (F64); a (F64); y (F64); x (F64, nil: not given).
+// Its options: SignalLfilticDevice.
+// It returns the function's outputs by name: zi (data).
+func SignalLfiltic(b Array, a Array, y Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSignalLfiltic.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}, {"y", y, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SignalLfilticDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+func SignalLfilticDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLfilticDeviceNone sets device to None.
+func SignalLfilticDeviceNone() Option { return With("device", None()) }
+
+var fnSignalFftconvolve = &function{path: "signal.fftconvolve"}
+
+// SignalFftconvolve is signal.fftconvolve: Convolve two arrays through the Fourier transform (scipy.signal.fftconvolve), over all their axes or those given; along the others the inputs are paired, an axis of length 1 repeated. The answer is float32, or complex64 when an input is complex, computed in float32: its error is of the order of 1e-7 of the largest term. The same bits on every device. Example: fftconvolve([1, 2, 3], [1, 1]) is about [1, 3, 5, 3].
+// Its arrays: in1 (F32/C64); in2 (F32/C64).
+// Its options: SignalFftconvolveMode, SignalFftconvolveAxes, SignalFftconvolveDevice.
+// It returns the function's outputs by name: out (data).
+func SignalFftconvolve(in1 Array, in2 Array, opts ...Option) (Outputs, error) {
+	return fnSignalFftconvolve.call([]fnArray{{"in1", in1, rankAsGiven}, {"in2", in2, rankAsGiven}}, opts)
+}
+
+// SignalFftconvolveMode sets mode: 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other. One of 'full', 'same', 'valid'. Default: 'full'.
+func SignalFftconvolveMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalFftconvolveAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to convolve over; None is every axis. Along the others the inputs have the same length or one of them 1. Default: None.
+func SignalFftconvolveAxes(v Value) Option { return With("axes", v) }
+
+// SignalFftconvolveDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalFftconvolveDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFftconvolveDeviceNone sets device to None.
+func SignalFftconvolveDeviceNone() Option { return With("device", None()) }
+
+var fnSignalOaconvolve = &function{path: "signal.oaconvolve"}
+
+// SignalOaconvolve is signal.oaconvolve: Convolve two arrays by the overlap-add method (scipy.signal.oaconvolve): the longer input is cut into blocks, every block is transformed and the ends that overlap are added, which costs less than fftconvolve when one input is much shorter. The block length is the one whose transforms cost least for each sample kept, and where that is a single block the answer is fftconvolve's. float32 or complex64, the same bits on every device. Example: oaconvolve(x, [0.5, 0.5]) smooths a long x.
+// Its arrays: in1 (F32/C64); in2 (F32/C64).
+// Its options: SignalOaconvolveMode, SignalOaconvolveAxes, SignalOaconvolveDevice.
+// It returns the function's outputs by name: out (data).
+func SignalOaconvolve(in1 Array, in2 Array, opts ...Option) (Outputs, error) {
+	return fnSignalOaconvolve.call([]fnArray{{"in1", in1, rankAsGiven}, {"in2", in2, rankAsGiven}}, opts)
+}
+
+// SignalOaconvolveMode sets mode: 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other. One of 'full', 'same', 'valid'. Default: 'full'.
+func SignalOaconvolveMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalOaconvolveAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to convolve over; None is every axis. Along the others the inputs have the same length or one of them 1. Default: None.
+func SignalOaconvolveAxes(v Value) Option { return With("axes", v) }
+
+// SignalOaconvolveDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalOaconvolveDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalOaconvolveDeviceNone sets device to None.
+func SignalOaconvolveDeviceNone() Option { return With("device", None()) }
+
+var fnSignalDeconvolve = &function{path: "signal.deconvolve"}
+
+// SignalDeconvolve is signal.deconvolve: Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
+// Its arrays: signal (F64); divisor (F64).
+// Its options: SignalDeconvolveDevice.
+// It returns the function's outputs by name: quotient (data), remainder (data).
+func SignalDeconvolve(signal Array, divisor Array, opts ...Option) (Outputs, error) {
+	return fnSignalDeconvolve.call([]fnArray{{"signal", signal, rankAsGiven}, {"divisor", divisor, rankAsGiven}}, opts)
+}
+
+// SignalDeconvolveDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalDeconvolveDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalDeconvolveDeviceNone sets device to None.
+func SignalDeconvolveDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSepfir2d = &function{path: "signal.sepfir2d"}
+
+// SignalSepfir2d is signal.sepfir2d: Convolve a 2-D array with a separable filter (scipy.signal.sepfir2d): hrow along every row, then hcol along every column, both of odd length, the array mirrored about its edge samples. The answer has the input's shape and dtype (float32 or float64), each point summed in float64, the same bits on every device. Example: sepfir2d([[1, 2, 3]], [1, 0, 0], [1]) is [[2, 3, 2]].
+// Its arrays: input (F32/F64); hrow (F64); hcol (F64).
+// Its options: SignalSepfir2dDevice.
+// It returns the function's outputs by name: out (data).
+func SignalSepfir2d(input Array, hrow Array, hcol Array, opts ...Option) (Outputs, error) {
+	return fnSignalSepfir2d.call([]fnArray{{"input", input, rankAsGiven}, {"hrow", hrow, rankAsGiven}, {"hcol", hcol, rankAsGiven}}, opts)
+}
+
+// SignalSepfir2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalSepfir2dDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSepfir2dDeviceNone sets device to None.
+func SignalSepfir2dDeviceNone() Option { return With("device", None()) }
+
+var fnSignalMinimumPhase = &function{path: "signal.minimum_phase"}
+
+// SignalMinimumPhase is signal.minimum_phase: Turn a linear-phase FIR filter into one of minimum phase (scipy.signal.minimum_phase). With half=True (the default) the answer has half the taps and the square root of the magnitude response; half=False keeps both and is for method='homomorphic' only. A design in float64 on the filter's own numbers, the same on every machine whatever device is given. Example: minimum_phase([0.25, 1.0625, 0.25]) is about [1, 0.25].
+// Its arrays: h (F64).
+// Its options: SignalMinimumPhaseMethod, SignalMinimumPhaseNFft, SignalMinimumPhaseHalf, SignalMinimumPhaseDevice.
+// It returns the function's outputs by name: h_minimum (data).
+func SignalMinimumPhase(h Array, opts ...Option) (Outputs, error) {
+	return fnSignalMinimumPhase.call([]fnArray{{"h", h, rankAsGiven}}, opts)
+}
+
+// SignalMinimumPhaseMethod sets method: 'homomorphic' (any magnitude response) or 'hilbert' (equiripple filters of gain near 1 and 0). One of 'homomorphic', 'hilbert'. Default: 'homomorphic'.
+func SignalMinimumPhaseMethod(v string) Option { return With("method", Str(v)) }
+
+// SignalMinimumPhaseNFft sets n_fft: The length of the transforms; None is the power of two at or past 200 (len(h) - 1). Default: None.
+func SignalMinimumPhaseNFft(v int64) Option { return With("n_fft", Int(v)) }
+
+// SignalMinimumPhaseNFftNone sets n_fft to None.
+func SignalMinimumPhaseNFftNone() Option { return With("n_fft", None()) }
+
+// SignalMinimumPhaseHalf sets half: Half the taps and the square root of the response. Default: True.
+func SignalMinimumPhaseHalf(v bool) Option { return With("half", Bool(v)) }
+
+// SignalMinimumPhaseDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalMinimumPhaseDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalMinimumPhaseDeviceNone sets device to None.
+func SignalMinimumPhaseDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCheckCOLA = &function{path: "signal.check_COLA"}
+
+// SignalCheckCOLA is signal.check_COLA: Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True.
+// Its options: SignalCheckCOLAWindow, SignalCheckCOLANperseg, SignalCheckCOLANoverlap, SignalCheckCOLATol, SignalCheckCOLADevice.
+// It returns the function's outputs by name: result (data).
+func SignalCheckCOLA(opts ...Option) (Outputs, error) {
+	return fnSignalCheckCOLA.call(nil, opts)
+}
+
+// SignalCheckCOLAWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values. Required.
+func SignalCheckCOLAWindow(v Value) Option { return With("window", v) }
+
+// SignalCheckCOLANperseg sets nperseg: The length of a segment. Required.
+func SignalCheckCOLANperseg(v int64) Option { return With("nperseg", Int(v)) }
+
+// SignalCheckCOLANoverlap sets noverlap: The samples two segments share. Required.
+func SignalCheckCOLANoverlap(v int64) Option { return With("noverlap", Int(v)) }
+
+// SignalCheckCOLATol sets tol: The largest difference, or the least sum, taken as zero. Default: 1e-10.
+func SignalCheckCOLATol(v float64) Option { return With("tol", Float(v)) }
+
+// SignalCheckCOLADevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalCheckCOLADevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCheckCOLADeviceNone sets device to None.
+func SignalCheckCOLADeviceNone() Option { return With("device", None()) }
+
+var fnSignalCheckNOLA = &function{path: "signal.check_NOLA"}
+
+// SignalCheckNOLA is signal.check_NOLA: Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. A small computation on the CPU in float64 for every device. Example: check_NOLA([0, 1], 2, 0) is False.
+// Its options: SignalCheckNOLAWindow, SignalCheckNOLANperseg, SignalCheckNOLANoverlap, SignalCheckNOLATol, SignalCheckNOLADevice.
+// It returns the function's outputs by name: result (data).
+func SignalCheckNOLA(opts ...Option) (Outputs, error) {
+	return fnSignalCheckNOLA.call(nil, opts)
+}
+
+// SignalCheckNOLAWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values. Required.
+func SignalCheckNOLAWindow(v Value) Option { return With("window", v) }
+
+// SignalCheckNOLANperseg sets nperseg: The length of a segment. Required.
+func SignalCheckNOLANperseg(v int64) Option { return With("nperseg", Int(v)) }
+
+// SignalCheckNOLANoverlap sets noverlap: The samples two segments share. Required.
+func SignalCheckNOLANoverlap(v int64) Option { return With("noverlap", Int(v)) }
+
+// SignalCheckNOLATol sets tol: The largest difference, or the least sum, taken as zero. Default: 1e-10.
+func SignalCheckNOLATol(v float64) Option { return With("tol", Float(v)) }
+
+// SignalCheckNOLADevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalCheckNOLADevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCheckNOLADeviceNone sets device to None.
+func SignalCheckNOLADeviceNone() Option { return With("device", None()) }
+
+var fnSignalFindPeaks = &function{path: "signal.find_peaks"}
+
+// SignalFindPeaks is signal.find_peaks: The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open); it goes from the highest peak down, one after the other, on the CPU for every device. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
+// Its arrays: x (F64).
+// Its options: SignalFindPeaksHeight, SignalFindPeaksThreshold, SignalFindPeaksDistance, SignalFindPeaksProminence, SignalFindPeaksWidth, SignalFindPeaksWlen, SignalFindPeaksRelHeight, SignalFindPeaksPlateauSize, SignalFindPeaksDevice.
+// It returns the function's outputs by name: peaks (data), plateau_sizes (data), left_edges (data), right_edges (data), peak_heights (data), left_thresholds (data), right_thresholds (data), prominences (data), left_bases (data), right_bases (data), widths (data), width_heights (data), left_ips (data), right_ips (data).
+func SignalFindPeaks(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalFindPeaks.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalFindPeaksHeight sets height (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The height of a peak. Default: None.
+func SignalFindPeaksHeight(v Value) Option { return With("height", v) }
+
+// SignalFindPeaksThreshold sets threshold (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The height of a peak above its two neighbours. Default: None.
+func SignalFindPeaksThreshold(v Value) Option { return With("threshold", v) }
+
+// SignalFindPeaksDistance sets distance: The least number of samples between two peaks, at least 1. Default: None.
+func SignalFindPeaksDistance(v float64) Option { return With("distance", Float(v)) }
+
+// SignalFindPeaksDistanceNone sets distance to None.
+func SignalFindPeaksDistanceNone() Option { return With("distance", None()) }
+
+// SignalFindPeaksProminence sets prominence (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The prominence of a peak. Default: None.
+func SignalFindPeaksProminence(v Value) Option { return With("prominence", v) }
+
+// SignalFindPeaksWidth sets width (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The width of a peak, in samples. Default: None.
+func SignalFindPeaksWidth(v Value) Option { return With("width", v) }
+
+// SignalFindPeaksWlen sets wlen: The samples around a peak its prominence is looked for in; None is the whole signal. Default: None.
+func SignalFindPeaksWlen(v float64) Option { return With("wlen", Float(v)) }
+
+// SignalFindPeaksWlenNone sets wlen to None.
+func SignalFindPeaksWlenNone() Option { return With("wlen", None()) }
+
+// SignalFindPeaksRelHeight sets rel_height: The share of the prominence below the peak at which its width is taken. Default: 0.5.
+func SignalFindPeaksRelHeight(v float64) Option { return With("rel_height", Float(v)) }
+
+// SignalFindPeaksPlateauSize sets plateau_size (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The samples of a peak's flat top. Default: None.
+func SignalFindPeaksPlateauSize(v Value) Option { return With("plateau_size", v) }
+
+// SignalFindPeaksDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalFindPeaksDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFindPeaksDeviceNone sets device to None.
+func SignalFindPeaksDeviceNone() Option { return With("device", None()) }
+
+var fnSignalPeakProminences = &function{path: "signal.peak_prominences"}
+
+// SignalPeakProminences is signal.peak_prominences: How far each peak stands above the higher of the two valleys beside it (scipy.signal.peak_prominences), with those valleys' lowest samples. The same bits on every device. Example: peak_prominences([0, 2, 1, 3, 0], [1, 3]) has the prominences [1, 3].
+// Its arrays: x (F64).
+// Its options: SignalPeakProminencesPeaks, SignalPeakProminencesWlen, SignalPeakProminencesDevice.
+// It returns the function's outputs by name: prominences (data), left_bases (data), right_bases (data).
+func SignalPeakProminences(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalPeakProminences.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalPeakProminencesPeaks sets peaks (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The places of the peaks in x. Required.
+func SignalPeakProminencesPeaks(v Value) Option { return With("peaks", v) }
+
+// SignalPeakProminencesWlen sets wlen: The samples around a peak its valleys are looked for in; None is the whole signal. Default: None.
+func SignalPeakProminencesWlen(v float64) Option { return With("wlen", Float(v)) }
+
+// SignalPeakProminencesWlenNone sets wlen to None.
+func SignalPeakProminencesWlenNone() Option { return With("wlen", None()) }
+
+// SignalPeakProminencesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalPeakProminencesDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalPeakProminencesDeviceNone sets device to None.
+func SignalPeakProminencesDeviceNone() Option { return With("device", None()) }
+
+var fnSignalPeakWidths = &function{path: "signal.peak_widths"}
+
+// SignalPeakWidths is signal.peak_widths: The width of each peak at a share of its prominence below its top (scipy.signal.peak_widths), the ends found on straight lines between samples. prominence_data is the three arrays peak_prominences gives; without it they are computed. The same bits on every device. Example: peak_widths([0, 1, 2, 1, 0], [2]) has the width 2 at the height 1.
+// Its arrays: x (F64).
+// Its options: SignalPeakWidthsPeaks, SignalPeakWidthsRelHeight, SignalPeakWidthsProminences, SignalPeakWidthsLeftBases, SignalPeakWidthsRightBases, SignalPeakWidthsWlen, SignalPeakWidthsDevice.
+// It returns the function's outputs by name: widths (data), width_heights (data), left_ips (data), right_ips (data).
+func SignalPeakWidths(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalPeakWidths.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalPeakWidthsPeaks sets peaks (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The places of the peaks in x. Required.
+func SignalPeakWidthsPeaks(v Value) Option { return With("peaks", v) }
+
+// SignalPeakWidthsRelHeight sets rel_height: The share of the prominence below the peak; 1 is at its lowest contour. Default: 0.5.
+func SignalPeakWidthsRelHeight(v float64) Option { return With("rel_height", Float(v)) }
+
+// SignalPeakWidthsProminences sets prominences (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The prominences (the first item of Python's prominence_data). Default: None.
+func SignalPeakWidthsProminences(v Value) Option { return With("prominences", v) }
+
+// SignalPeakWidthsLeftBases sets left_bases (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The left bases (its second item). Default: None.
+func SignalPeakWidthsLeftBases(v Value) Option { return With("left_bases", v) }
+
+// SignalPeakWidthsRightBases sets right_bases (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The right bases (its third item). Default: None.
+func SignalPeakWidthsRightBases(v Value) Option { return With("right_bases", v) }
+
+// SignalPeakWidthsWlen sets wlen: peak_prominences' wlen, when prominence_data is not given. Default: None.
+func SignalPeakWidthsWlen(v float64) Option { return With("wlen", Float(v)) }
+
+// SignalPeakWidthsWlenNone sets wlen to None.
+func SignalPeakWidthsWlenNone() Option { return With("wlen", None()) }
+
+// SignalPeakWidthsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalPeakWidthsDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalPeakWidthsDeviceNone sets device to None.
+func SignalPeakWidthsDeviceNone() Option { return With("device", None()) }
+
+var fnSignalArgrelextrema = &function{path: "signal.argrelextrema"}
+
+// SignalArgrelextrema is signal.argrelextrema: Where the data compares with every neighbour within `order` samples along an axis (scipy.signal.argrelextrema). comparator is the comparison's name: 'greater', 'less', 'greater_equal' or 'less_equal' (SciPy takes NumPy's function of that name). The answer is one row of indices an axis, as SciPy's tuple. The same bits on every device. Example: argrelextrema([1, 3, 2], 'greater') is [[1]].
+// Its arrays: data (F64).
+// Its options: SignalArgrelextremaComparator, SignalArgrelextremaAxis, SignalArgrelextremaOrder, SignalArgrelextremaMode, SignalArgrelextremaDevice.
+// It returns the function's outputs by name: indices (data).
+func SignalArgrelextrema(data Array, opts ...Option) (Outputs, error) {
+	return fnSignalArgrelextrema.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// SignalArgrelextremaComparator sets comparator: The comparison a sample must meet with each neighbour. One of 'greater', 'less', 'greater_equal', 'less_equal'. Required.
+func SignalArgrelextremaComparator(v string) Option { return With("comparator", Str(v)) }
+
+// SignalArgrelextremaAxis sets axis: The axis to go along (negative counts from the last). Default: 0.
+func SignalArgrelextremaAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalArgrelextremaOrder sets order: How many neighbours on each side are compared. Default: 1.
+func SignalArgrelextremaOrder(v int64) Option { return With("order", Int(v)) }
+
+// SignalArgrelextremaMode sets mode: What stands past the ends: the end sample again ('clip'), or the other end ('wrap'). One of 'clip', 'wrap'. Default: 'clip'.
+func SignalArgrelextremaMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalArgrelextremaDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalArgrelextremaDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalArgrelextremaDeviceNone sets device to None.
+func SignalArgrelextremaDeviceNone() Option { return With("device", None()) }
+
+var fnSignalArgrelmin = &function{path: "signal.argrelmin"}
+
+// SignalArgrelmin is signal.argrelmin: The relative minima along an axis (scipy.signal.argrelmin): argrelextrema with 'less'. Example: argrelmin([3, 1, 2]) is [[1]].
+// Its arrays: data (F64).
+// Its options: SignalArgrelminAxis, SignalArgrelminOrder, SignalArgrelminMode, SignalArgrelminDevice.
+// It returns the function's outputs by name: indices (data).
+func SignalArgrelmin(data Array, opts ...Option) (Outputs, error) {
+	return fnSignalArgrelmin.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// SignalArgrelminAxis sets axis: The axis to go along (negative counts from the last). Default: 0.
+func SignalArgrelminAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalArgrelminOrder sets order: How many neighbours on each side are compared. Default: 1.
+func SignalArgrelminOrder(v int64) Option { return With("order", Int(v)) }
+
+// SignalArgrelminMode sets mode: What stands past the ends: the end sample again ('clip'), or the other end ('wrap'). One of 'clip', 'wrap'. Default: 'clip'.
+func SignalArgrelminMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalArgrelminDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalArgrelminDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalArgrelminDeviceNone sets device to None.
+func SignalArgrelminDeviceNone() Option { return With("device", None()) }
+
+var fnSignalArgrelmax = &function{path: "signal.argrelmax"}
+
+// SignalArgrelmax is signal.argrelmax: The relative maxima along an axis (scipy.signal.argrelmax): argrelextrema with 'greater'. Example: argrelmax([1, 3, 2]) is [[1]].
+// Its arrays: data (F64).
+// Its options: SignalArgrelmaxAxis, SignalArgrelmaxOrder, SignalArgrelmaxMode, SignalArgrelmaxDevice.
+// It returns the function's outputs by name: indices (data).
+func SignalArgrelmax(data Array, opts ...Option) (Outputs, error) {
+	return fnSignalArgrelmax.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// SignalArgrelmaxAxis sets axis: The axis to go along (negative counts from the last). Default: 0.
+func SignalArgrelmaxAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalArgrelmaxOrder sets order: How many neighbours on each side are compared. Default: 1.
+func SignalArgrelmaxOrder(v int64) Option { return With("order", Int(v)) }
+
+// SignalArgrelmaxMode sets mode: What stands past the ends: the end sample again ('clip'), or the other end ('wrap'). One of 'clip', 'wrap'. Default: 'clip'.
+func SignalArgrelmaxMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalArgrelmaxDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalArgrelmaxDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalArgrelmaxDeviceNone sets device to None.
+func SignalArgrelmaxDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWiener = &function{path: "signal.wiener"}
+
+// SignalWiener is signal.wiener: Smooth an array where its local variance is near the noise's (scipy.signal.wiener). mysize is the window, one number or one an axis (None: 3); noise is the noise's power, the mean of the local variances when it is not given. Past the edges stand zeros. The input's shape and dtype (float32 or float64), computed in float64 in one order, the same bits on every device. Example: wiener([0, 3, 0], 3, noise=10) is [1, 1, 1].
+// Its arrays: im (F32/F64).
+// Its options: SignalWienerMysize, SignalWienerNoise, SignalWienerDevice.
+// It returns the function's outputs by name: out (data).
+func SignalWiener(im Array, opts ...Option) (Outputs, error) {
+	return fnSignalWiener.call([]fnArray{{"im", im, rankAsGiven}}, opts)
+}
+
+// SignalWienerMysize sets mysize (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The window's size. Default: None.
+func SignalWienerMysize(v Value) Option { return With("mysize", v) }
+
+// SignalWienerNoise sets noise: The noise's power. Default: None.
+func SignalWienerNoise(v float64) Option { return With("noise", Float(v)) }
+
+// SignalWienerNoiseNone sets noise to None.
+func SignalWienerNoiseNone() Option { return With("noise", None()) }
+
+// SignalWienerDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWienerDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWienerDeviceNone sets device to None.
+func SignalWienerDeviceNone() Option { return With("device", None()) }
+
+var fnSignalHilbert = &function{path: "signal.hilbert"}
+
+// SignalHilbert is signal.hilbert: The analytic signal: x with its Hilbert transform as the imaginary part (scipy.signal.hilbert), along an axis cropped or zero-padded to N. complex64, computed in float32, the same bits on every device. Example: hilbert([1, 0, -1, 0]) is about [1, 1j, -1, -1j].
+// Its arrays: x (F32).
+// Its options: SignalHilbertN, SignalHilbertAxis, SignalHilbertDevice.
+// It returns the function's outputs by name: xa (data).
+func SignalHilbert(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalHilbert.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalHilbertN sets N: The length of the transform; None is x's. Default: None.
+func SignalHilbertN(v int64) Option { return With("N", Int(v)) }
+
+// SignalHilbertNNone sets N to None.
+func SignalHilbertNNone() Option { return With("N", None()) }
+
+// SignalHilbertAxis sets axis: The axis to transform along. Default: -1.
+func SignalHilbertAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalHilbertDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalHilbertDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalHilbertDeviceNone sets device to None.
+func SignalHilbertDeviceNone() Option { return With("device", None()) }
+
+var fnSignalHilbert2 = &function{path: "signal.hilbert2"}
+
+// SignalHilbert2 is signal.hilbert2: The analytic signal of a 2-D array, or of planes along two axes (scipy.signal.hilbert2): only the frequencies positive along both are kept. complex64, computed in float32, the same bits on every device. Example: hilbert2([[4]]) is [[4]].
+// Its arrays: x (F32).
+// Its options: SignalHilbert2N, SignalHilbert2Axes, SignalHilbert2Device.
+// It returns the function's outputs by name: xa (data).
+func SignalHilbert2(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalHilbert2.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalHilbert2N sets N (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The lengths of the transform, one for both axes or one each. Default: None.
+func SignalHilbert2N(v Value) Option { return With("N", v) }
+
+// SignalHilbert2Axes sets axes (list|tuple: give a Value, such as Int, Float, Str, Dict or None): The two axes. Default: (-2, -1).
+func SignalHilbert2Axes(v Value) Option { return With("axes", v) }
+
+// SignalHilbert2Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalHilbert2Device(v string) Option { return With("device", Str(v)) }
+
+// SignalHilbert2DeviceNone sets device to None.
+func SignalHilbert2DeviceNone() Option { return With("device", None()) }
+
+var fnSignalEnvelope = &function{path: "signal.envelope"}
+
+// SignalEnvelope is signal.envelope: The envelope of a signal within a band of its transform's bins, and what is left outside the band (scipy.signal.envelope). bp_in is the band's first bin and the one past its last (None: to the end); n_out resamples the answer. residual 'lowpass' (the default) keeps the bins below the band, 'all' every bin outside it, None gives the envelope alone; with a residual the answer has a first axis of two, the envelope and the residual. The residual is of the bins outside the band whichever bins the band names. float32 (complex64 for a complex signal with a residual), the same bits on every device. Example: envelope(x)[0] of a modulated tone is its modulation.
+// Its arrays: z (F32/C64).
+// Its options: SignalEnvelopeBpLow, SignalEnvelopeBpHigh, SignalEnvelopeNOut, SignalEnvelopeSquared, SignalEnvelopeResidual, SignalEnvelopeAxis, SignalEnvelopeDevice.
+// It returns the function's outputs by name: envelope (data).
+func SignalEnvelope(z Array, opts ...Option) (Outputs, error) {
+	return fnSignalEnvelope.call([]fnArray{{"z", z, rankAsGiven}}, opts)
+}
+
+// SignalEnvelopeBpLow sets bp_low: The band's first bin (the first item of Python's bp_in). Default: 1.
+func SignalEnvelopeBpLow(v int64) Option { return With("bp_low", Int(v)) }
+
+// SignalEnvelopeBpLowNone sets bp_low to None.
+func SignalEnvelopeBpLowNone() Option { return With("bp_low", None()) }
+
+// SignalEnvelopeBpHigh sets bp_high: The bin past its last (the second item). Default: None.
+func SignalEnvelopeBpHigh(v int64) Option { return With("bp_high", Int(v)) }
+
+// SignalEnvelopeBpHighNone sets bp_high to None.
+func SignalEnvelopeBpHighNone() Option { return With("bp_high", None()) }
+
+// SignalEnvelopeNOut sets n_out: The answer's samples; None is z's. Default: None.
+func SignalEnvelopeNOut(v int64) Option { return With("n_out", Int(v)) }
+
+// SignalEnvelopeNOutNone sets n_out to None.
+func SignalEnvelopeNOutNone() Option { return With("n_out", None()) }
+
+// SignalEnvelopeSquared sets squared: The square of the envelope. Default: False.
+func SignalEnvelopeSquared(v bool) Option { return With("squared", Bool(v)) }
+
+// SignalEnvelopeResidual sets residual: 'lowpass', 'all' or None. One of 'lowpass', 'all'. Default: 'lowpass'.
+func SignalEnvelopeResidual(v string) Option { return With("residual", Str(v)) }
+
+// SignalEnvelopeResidualNone sets residual to None.
+func SignalEnvelopeResidualNone() Option { return With("residual", None()) }
+
+// SignalEnvelopeAxis sets axis: The axis of time. Default: -1.
+func SignalEnvelopeAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalEnvelopeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalEnvelopeDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalEnvelopeDeviceNone sets device to None.
+func SignalEnvelopeDeviceNone() Option { return With("device", None()) }
+
+var fnSignalResample = &function{path: "signal.resample"}
+
+// SignalResample is signal.resample: Resample a signal to num samples through its Fourier transform (scipy.signal.resample): the signal is taken as periodic. window weights the spectrum: a name, a text list (name, *params), a Kaiser beta, or values at the transform's own frequencies; a function is not taken. With t, the times of the samples, the new times come too. float32, or complex64 for a complex signal or domain='freq'; the same bits on every device. Example: resample([1, 0, -1, 0], 2) is about [1, -1].
+// Its arrays: x (F32/C64).
+// Its options: SignalResampleNum, SignalResampleT, SignalResampleAxis, SignalResampleWindow, SignalResampleDomain, SignalResampleDevice.
+// It returns the function's outputs by name: resampled_x (data), resampled_t (data).
+func SignalResample(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalResample.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalResampleNum sets num: The samples of the answer. Required.
+func SignalResampleNum(v int64) Option { return With("num", Int(v)) }
+
+// SignalResampleT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the samples, equally spaced (the first two are read). Default: None.
+func SignalResampleT(v Value) Option { return With("t", v) }
+
+// SignalResampleAxis sets axis: The axis to go along (negative counts from the last). Default: 0.
+func SignalResampleAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalResampleWindow sets window (str|tuple|float|array|None: give a Value, such as Int, Float, Str, Dict or None): The window of the spectrum. Default: None.
+func SignalResampleWindow(v Value) Option { return With("window", v) }
+
+// SignalResampleDomain sets domain: 'time', or 'freq' when x is already a transform. One of 'time', 'freq'. Default: 'time'.
+func SignalResampleDomain(v string) Option { return With("domain", Str(v)) }
+
+// SignalResampleDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalResampleDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalResampleDeviceNone sets device to None.
+func SignalResampleDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCzt = &function{path: "signal.czt"}
+
+// SignalCzt is signal.czt: The chirp z-transform: the z-transform of x at the m points a w^-k of a spiral (scipy.signal.czt), by Bluestein's convolution. Without w and a it is the discrete Fourier transform at m points. complex64, computed in float32 with chirps formed in float64, the same bits on every device. Example: czt([1, 0, 0]) is about [1, 1, 1].
+// Its arrays: x (F32/C64); w (F64/C128, nil: not given); a (F64/C128, nil: not given).
+// Its options: SignalCztM, SignalCztAxis, SignalCztDevice.
+// It returns the function's outputs by name: out (data).
+func SignalCzt(x Array, w Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalCzt.call([]fnArray{{"x", x, rankAsGiven}, {"w", w, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalCztM sets m: The points of the answer; None is x's length. Default: None.
+func SignalCztM(v int64) Option { return With("m", Int(v)) }
+
+// SignalCztMNone sets m to None.
+func SignalCztMNone() Option { return With("m", None()) }
+
+// SignalCztAxis sets axis: The axis to transform along. Default: -1.
+func SignalCztAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalCztDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalCztDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCztDeviceNone sets device to None.
+func SignalCztDeviceNone() Option { return With("device", None()) }
+
+var fnSignalZoomFft = &function{path: "signal.zoom_fft"}
+
+// SignalZoomFft is signal.zoom_fft: The discrete Fourier transform of x at m frequencies of one range (scipy.signal.zoom_fft): fn is (f1, f2), or f2 with f1 = 0, in fs's units. complex64, computed in float32 with chirps formed in float64, the same bits on every device. Example: zoom_fft([1, 0, 0], 2) is about [1, 1, 1].
+// Its arrays: x (F32/C64).
+// Its options: SignalZoomFftFn, SignalZoomFftM, SignalZoomFftFs, SignalZoomFftEndpoint, SignalZoomFftAxis, SignalZoomFftDevice.
+// It returns the function's outputs by name: out (data).
+func SignalZoomFft(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalZoomFft.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalZoomFftFn sets fn (float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The range of frequencies. Required.
+func SignalZoomFftFn(v Value) Option { return With("fn", v) }
+
+// SignalZoomFftM sets m: The frequencies; None is x's length. Default: None.
+func SignalZoomFftM(v int64) Option { return With("m", Int(v)) }
+
+// SignalZoomFftMNone sets m to None.
+func SignalZoomFftMNone() Option { return With("m", None()) }
+
+// SignalZoomFftFs sets fs: The sampling frequency. Default: 2.
+func SignalZoomFftFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalZoomFftEndpoint sets endpoint: f2 is the last frequency. Default: False.
+func SignalZoomFftEndpoint(v bool) Option { return With("endpoint", Bool(v)) }
+
+// SignalZoomFftAxis sets axis: The axis to transform along. Default: -1.
+func SignalZoomFftAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalZoomFftDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalZoomFftDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalZoomFftDeviceNone sets device to None.
+func SignalZoomFftDeviceNone() Option { return With("device", None()) }
+
+var fnSignalUnitImpulse = &function{path: "signal.unit_impulse"}
+
+// SignalUnitImpulse is signal.unit_impulse: An array of zeros with a one at idx (scipy.signal.unit_impulse): the first element (None), the middle ('mid'), or the place given, one number for every axis or one an axis. Example: unit_impulse(4, 2) is [0, 0, 1, 0].
+// Its options: SignalUnitImpulseShape, SignalUnitImpulseIdx, SignalUnitImpulseDtype, SignalUnitImpulseDevice.
+// It returns the function's outputs by name: out (data).
+func SignalUnitImpulse(opts ...Option) (Outputs, error) {
+	return fnSignalUnitImpulse.call(nil, opts)
+}
+
+// SignalUnitImpulseShape sets shape (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The array's shape. Required.
+func SignalUnitImpulseShape(v Value) Option { return With("shape", v) }
+
+// SignalUnitImpulseIdx sets idx (int|tuple|list|str|None: give a Value, such as Int, Float, Str, Dict or None): The place of the one. Default: None.
+func SignalUnitImpulseIdx(v Value) Option { return With("idx", v) }
+
+// SignalUnitImpulseDtype sets dtype: The element type, by name. One of 'float64', 'float', 'float32', 'int64', 'int', 'int32'. Default: 'float64'.
+func SignalUnitImpulseDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SignalUnitImpulseDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalUnitImpulseDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalUnitImpulseDeviceNone sets device to None.
+func SignalUnitImpulseDeviceNone() Option { return With("device", None()) }
+
+var fnSignalMaxLenSeq = &function{path: "signal.max_len_seq"}
+
+// SignalMaxLenSeq is signal.max_len_seq: A maximum length sequence: the bits of a linear feedback shift register of nbits bits (scipy.signal.max_len_seq), 2**nbits - 1 of them before they repeat. state is the register's first bits (None: ones), length how many bits to make, taps the bits fed back (None: a set that gives the greatest length, nbits 2 to 32). The bits and the register after the last one are int8, as SciPy's. The same on every device. Example: max_len_seq(3)[0] is [1, 1, 1, 0, 1, 0, 0].
+// Its options: SignalMaxLenSeqNbits, SignalMaxLenSeqState, SignalMaxLenSeqLength, SignalMaxLenSeqTaps, SignalMaxLenSeqDevice.
+// It returns the function's outputs by name: seq (data), state (data).
+func SignalMaxLenSeq(opts ...Option) (Outputs, error) {
+	return fnSignalMaxLenSeq.call(nil, opts)
+}
+
+// SignalMaxLenSeqNbits sets nbits: The register's bits. Required.
+func SignalMaxLenSeqNbits(v int64) Option { return With("nbits", Int(v)) }
+
+// SignalMaxLenSeqState sets state (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The register's first bits, nbits numbers, not all zero. Default: None.
+func SignalMaxLenSeqState(v Value) Option { return With("state", v) }
+
+// SignalMaxLenSeqLength sets length: The bits to make; None is 2**nbits - 1. Default: None.
+func SignalMaxLenSeqLength(v int64) Option { return With("length", Int(v)) }
+
+// SignalMaxLenSeqLengthNone sets length to None.
+func SignalMaxLenSeqLengthNone() Option { return With("length", None()) }
+
+// SignalMaxLenSeqTaps sets taps (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The bits fed back, from 0 to nbits. Default: None.
+func SignalMaxLenSeqTaps(v Value) Option { return With("taps", v) }
+
+// SignalMaxLenSeqDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalMaxLenSeqDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalMaxLenSeqDeviceNone sets device to None.
+func SignalMaxLenSeqDeviceNone() Option { return With("device", None()) }
+
+var fnSignalLsim = &function{path: "signal.lsim"}
+
+// SignalLsim is signal.lsim: Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments), of at most 64 states. U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); u (F64, nil: not given).
+// Its options: SignalLsimT, SignalLsimX0, SignalLsimInterp, SignalLsimDevice.
+// It returns the function's outputs by name: T (data), yout (data), xout (data).
+func SignalLsim(s0 Array, s1 Array, s2 Array, s3 Array, u Array, opts ...Option) (Outputs, error) {
+	return fnSignalLsim.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}, {"U", u, rankAsGiven}}, opts)
+}
+
+// SignalLsimT sets T (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The times, equally spaced, from 0 or later. Required.
+func SignalLsimT(v Value) Option { return With("T", v) }
+
+// SignalLsimX0 sets X0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
+func SignalLsimX0(v Value) Option { return With("X0", v) }
+
+// SignalLsimInterp sets interp: The input between two times is a straight line; False: the first's value. Default: True.
+func SignalLsimInterp(v bool) Option { return With("interp", Bool(v)) }
+
+// SignalLsimDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalLsimDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLsimDeviceNone sets device to None.
+func SignalLsimDeviceNone() Option { return With("device", None()) }
+
+var fnSignalImpulse = &function{path: "signal.impulse"}
+
+// SignalImpulse is signal.impulse: The impulse response of a continuous system of one input (scipy.signal.impulse); system as lsim's. float64, the same bits on every device. Example: impulse(([1], [1, 1]), T=[0, 1]) is ([0, 1], [1, 0.368]).
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given).
+// Its options: SignalImpulseX0, SignalImpulseT, SignalImpulseN, SignalImpulseDevice.
+// It returns the function's outputs by name: T (data), yout (data).
+func SignalImpulse(s0 Array, s1 Array, s2 Array, s3 Array, opts ...Option) (Outputs, error) {
+	return fnSignalImpulse.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}}, opts)
+}
+
+// SignalImpulseX0 sets X0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
+func SignalImpulseX0(v Value) Option { return With("X0", v) }
+
+// SignalImpulseT sets T (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the response, equally spaced from 0 or later; None is N times over seven time constants of the slowest mode. Default: None.
+func SignalImpulseT(v Value) Option { return With("T", v) }
+
+// SignalImpulseN sets N: The number of times when T is not given; None is 100. Default: None.
+func SignalImpulseN(v int64) Option { return With("N", Int(v)) }
+
+// SignalImpulseNNone sets N to None.
+func SignalImpulseNNone() Option { return With("N", None()) }
+
+// SignalImpulseDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalImpulseDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalImpulseDeviceNone sets device to None.
+func SignalImpulseDeviceNone() Option { return With("device", None()) }
+
+var fnSignalStep = &function{path: "signal.step"}
+
+// SignalStep is signal.step: The step response of a continuous system of one input (scipy.signal.step); system as lsim's. float64, the same bits on every device. Example: step(([1], [1, 1]), T=[0, 1]) is ([0, 1], [0, 0.632]).
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given).
+// Its options: SignalStepX0, SignalStepT, SignalStepN, SignalStepDevice.
+// It returns the function's outputs by name: T (data), yout (data).
+func SignalStep(s0 Array, s1 Array, s2 Array, s3 Array, opts ...Option) (Outputs, error) {
+	return fnSignalStep.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}}, opts)
+}
+
+// SignalStepX0 sets X0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
+func SignalStepX0(v Value) Option { return With("X0", v) }
+
+// SignalStepT sets T (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the response, equally spaced from 0 or later; None is N times over seven time constants of the slowest mode. Default: None.
+func SignalStepT(v Value) Option { return With("T", v) }
+
+// SignalStepN sets N: The number of times when T is not given; None is 100. Default: None.
+func SignalStepN(v int64) Option { return With("N", Int(v)) }
+
+// SignalStepNNone sets N to None.
+func SignalStepNNone() Option { return With("N", None()) }
+
+// SignalStepDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalStepDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalStepDeviceNone sets device to None.
+func SignalStepDeviceNone() Option { return With("device", None()) }
+
+var fnSignalDlsim = &function{path: "signal.dlsim"}
+
+// SignalDlsim is signal.dlsim: Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments), of at most 64 states; u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); s4 (F64/C128, nil: not given); u (F64).
+// Its options: SignalDlsimT, SignalDlsimX0, SignalDlsimDevice.
+// It returns the function's outputs by name: tout (data), yout (data), xout (data).
+func SignalDlsim(s0 Array, s1 Array, s2 Array, s3 Array, s4 Array, u Array, opts ...Option) (Outputs, error) {
+	return fnSignalDlsim.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}, {"s4", s4, rankAsGiven}, {"u", u, rankAsGiven}}, opts)
+}
+
+// SignalDlsimT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. Default: None.
+func SignalDlsimT(v Value) Option { return With("t", v) }
+
+// SignalDlsimX0 sets x0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
+func SignalDlsimX0(v Value) Option { return With("x0", v) }
+
+// SignalDlsimDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalDlsimDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalDlsimDeviceNone sets device to None.
+func SignalDlsimDeviceNone() Option { return With("device", None()) }
+
+var fnSignalDimpulse = &function{path: "signal.dimpulse"}
+
+// SignalDimpulse is signal.dimpulse: The impulse response of a discrete system, to each input in turn (scipy.signal.dimpulse); system as dlsim's. float64, the same bits on every device. Example: dimpulse(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [0.5]]].
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); s4 (F64/C128, nil: not given).
+// Its options: SignalDimpulseX0, SignalDimpulseT, SignalDimpulseN, SignalDimpulseDevice.
+// It returns the function's outputs by name: tout (data), yout (data).
+func SignalDimpulse(s0 Array, s1 Array, s2 Array, s3 Array, s4 Array, opts ...Option) (Outputs, error) {
+	return fnSignalDimpulse.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}, {"s4", s4, rankAsGiven}}, opts)
+}
+
+// SignalDimpulseX0 sets x0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
+func SignalDimpulseX0(v Value) Option { return With("x0", v) }
+
+// SignalDimpulseT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. Default: None.
+func SignalDimpulseT(v Value) Option { return With("t", v) }
+
+// SignalDimpulseN sets n: The steps when t is not given; None is 100. Default: None.
+func SignalDimpulseN(v int64) Option { return With("n", Int(v)) }
+
+// SignalDimpulseNNone sets n to None.
+func SignalDimpulseNNone() Option { return With("n", None()) }
+
+// SignalDimpulseDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalDimpulseDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalDimpulseDeviceNone sets device to None.
+func SignalDimpulseDeviceNone() Option { return With("device", None()) }
+
+var fnSignalDstep = &function{path: "signal.dstep"}
+
+// SignalDstep is signal.dstep: The step response of a discrete system, to each input in turn (scipy.signal.dstep); system as dlsim's. float64, the same bits on every device. Example: dstep(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [1.5]]].
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); s4 (F64/C128, nil: not given).
+// Its options: SignalDstepX0, SignalDstepT, SignalDstepN, SignalDstepDevice.
+// It returns the function's outputs by name: tout (data), yout (data).
+func SignalDstep(s0 Array, s1 Array, s2 Array, s3 Array, s4 Array, opts ...Option) (Outputs, error) {
+	return fnSignalDstep.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}, {"s4", s4, rankAsGiven}}, opts)
+}
+
+// SignalDstepX0 sets x0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
+func SignalDstepX0(v Value) Option { return With("x0", v) }
+
+// SignalDstepT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. Default: None.
+func SignalDstepT(v Value) Option { return With("t", v) }
+
+// SignalDstepN sets n: The steps when t is not given; None is 100. Default: None.
+func SignalDstepN(v int64) Option { return With("n", Int(v)) }
+
+// SignalDstepNNone sets n to None.
+func SignalDstepNNone() Option { return With("n", None()) }
+
+// SignalDstepDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalDstepDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalDstepDeviceNone sets device to None.
+func SignalDstepDeviceNone() Option { return With("device", None()) }
+
+var fnSignalFreqresp = &function{path: "signal.freqresp"}
+
+// SignalFreqresp is signal.freqresp: The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given).
+// Its options: SignalFreqrespW, SignalFreqrespN, SignalFreqrespDevice.
+// It returns the function's outputs by name: w (data), H (data).
+func SignalFreqresp(s0 Array, s1 Array, s2 Array, s3 Array, opts ...Option) (Outputs, error) {
+	return fnSignalFreqresp.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}}, opts)
+}
+
+// SignalFreqrespW sets w (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The angular frequencies; None is n of them around the system's poles and zeros, spaced by their logarithms. Default: None.
+func SignalFreqrespW(v Value) Option { return With("w", v) }
+
+// SignalFreqrespN sets n: The frequencies when w is not given. Default: 10000.
+func SignalFreqrespN(v int64) Option { return With("n", Int(v)) }
+
+// SignalFreqrespDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalFreqrespDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFreqrespDeviceNone sets device to None.
+func SignalFreqrespDeviceNone() Option { return With("device", None()) }
+
+var fnSignalBode = &function{path: "signal.bode"}
+
+// SignalBode is signal.bode: The magnitude in decibels and the phase in degrees of a continuous system's frequency response (scipy.signal.bode); system as lsim's. The phase is made continuous over the frequencies. float64, the same bits on every device. Example: bode(([1], [1, 1]), w=[1]) is ([1], [-3.01], [-45]).
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given).
+// Its options: SignalBodeW, SignalBodeN, SignalBodeDevice.
+// It returns the function's outputs by name: w (data), mag (data), phase (data).
+func SignalBode(s0 Array, s1 Array, s2 Array, s3 Array, opts ...Option) (Outputs, error) {
+	return fnSignalBode.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}}, opts)
+}
+
+// SignalBodeW sets w (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The angular frequencies; None is n of them around the system's poles and zeros, spaced by their logarithms. Default: None.
+func SignalBodeW(v Value) Option { return With("w", v) }
+
+// SignalBodeN sets n: The frequencies when w is not given. Default: 100.
+func SignalBodeN(v int64) Option { return With("n", Int(v)) }
+
+// SignalBodeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalBodeDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalBodeDeviceNone sets device to None.
+func SignalBodeDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCont2discrete = &function{path: "signal.cont2discrete"}
+
+// SignalCont2discrete is signal.cont2discrete: Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, the same on every machine whatever device is given. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
+// Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given).
+// Its options: SignalCont2discreteDt, SignalCont2discreteMethod, SignalCont2discreteAlpha, SignalCont2discreteDevice.
+// It returns the function's outputs by name: num (data), den (data), zeros (data), poles (data), gain (data), A (data), B (data), C (data), D (data), dt (data).
+func SignalCont2discrete(s0 Array, s1 Array, s2 Array, s3 Array, opts ...Option) (Outputs, error) {
+	return fnSignalCont2discrete.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}}, opts)
+}
+
+// SignalCont2discreteDt sets dt: The step. Required.
+func SignalCont2discreteDt(v float64) Option { return With("dt", Float(v)) }
+
+// SignalCont2discreteMethod sets method: The rule. One of 'gbt', 'zoh', 'foh', 'impulse', 'bilinear', 'tustin', 'euler', 'forward_diff', 'backward_diff'. Default: 'zoh'.
+func SignalCont2discreteMethod(v string) Option { return With("method", Str(v)) }
+
+// SignalCont2discreteAlpha sets alpha: The weight of method='gbt', in [0, 1]. Default: None.
+func SignalCont2discreteAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// SignalCont2discreteAlphaNone sets alpha to None.
+func SignalCont2discreteAlphaNone() Option { return With("alpha", None()) }
+
+// SignalCont2discreteDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalCont2discreteDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCont2discreteDeviceNone sets device to None.
+func SignalCont2discreteDeviceNone() Option { return With("device", None()) }
+
+var fnSignalFreqz = &function{path: "signal.freqz"}
+
+// SignalFreqz is signal.freqz: The frequency response of a digital filter b / a (scipy.signal.freqz): the frequencies w and the complex response h at each. b and a are real or complex, in powers of z^-1; without a the filter is FIR. The response is complex128, summed term by term in one order, the same bits on every device. Example: freqz([1, 1], worN=2) is ([0, pi / 2], [2, 1 - 1j]).
+// Its arrays: b (F64/C128); a (F64/C128, nil: not given).
+// Its options: SignalFreqzWorN, SignalFreqzWhole, SignalFreqzPlot, SignalFreqzFs, SignalFreqzIncludeNyquist, SignalFreqzDevice.
+// It returns the function's outputs by name: w (data), h (data).
+func SignalFreqz(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalFreqz.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalFreqzWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, equally spaced from 0 up to (not including) fs / 2, or fs with whole=True; or the frequencies, in fs's units. None is 512. Default: 512.
+func SignalFreqzWorN(v Value) Option { return With("worN", v) }
+
+// SignalFreqzWhole sets whole: True: frequencies around the whole unit circle, up to fs. Default: False.
+func SignalFreqzWhole(v bool) Option { return With("whole", Bool(v)) }
+
+// SignalFreqzPlot sets plot: SciPy's callback: only None is taken; the answer is returned. Default: None.
+func SignalFreqzPlot(v string) Option { return With("plot", Str(v)) }
+
+// SignalFreqzPlotNone sets plot to None.
+func SignalFreqzPlotNone() Option { return With("plot", None()) }
+
+// SignalFreqzFs sets fs: The sampling frequency; the default 2 pi gives w in radians a sample. Default: 6.283185307179586.
+func SignalFreqzFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalFreqzIncludeNyquist sets include_nyquist: Let the last of a number of frequencies be fs / 2 itself (without whole). Default: False.
+func SignalFreqzIncludeNyquist(v bool) Option { return With("include_nyquist", Bool(v)) }
+
+// SignalFreqzDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalFreqzDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFreqzDeviceNone sets device to None.
+func SignalFreqzDeviceNone() Option { return With("device", None()) }
+
+var fnSignalFreqzSos = &function{path: "signal.freqz_sos"}
+
+// SignalFreqzSos is signal.freqz_sos: The frequency response of a digital filter in second-order sections (scipy.signal.freqz_sos): the frequencies w and the complex response h, the product of the sections' in their order. complex128, the same bits on every device. Example: freqz_sos([[1, 1, 0, 1, 0, 0]], worN=2) is ([0, pi / 2], [2, 1 - 1j]).
+// Its arrays: sos (F64).
+// Its options: SignalFreqzSosWorN, SignalFreqzSosWhole, SignalFreqzSosFs, SignalFreqzSosDevice.
+// It returns the function's outputs by name: w (data), h (data).
+func SignalFreqzSos(sos Array, opts ...Option) (Outputs, error) {
+	return fnSignalFreqzSos.call([]fnArray{{"sos", sos, rankAsGiven}}, opts)
+}
+
+// SignalFreqzSosWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, equally spaced from 0 up to (not including) fs / 2, or fs with whole=True; or the frequencies, in fs's units. None is 512. Default: 512.
+func SignalFreqzSosWorN(v Value) Option { return With("worN", v) }
+
+// SignalFreqzSosWhole sets whole: True: frequencies around the whole unit circle, up to fs. Default: False.
+func SignalFreqzSosWhole(v bool) Option { return With("whole", Bool(v)) }
+
+// SignalFreqzSosFs sets fs: The sampling frequency; the default 2 pi gives w in radians a sample. Default: 6.283185307179586.
+func SignalFreqzSosFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalFreqzSosDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalFreqzSosDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFreqzSosDeviceNone sets device to None.
+func SignalFreqzSosDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSosfreqz = &function{path: "signal.sosfreqz"}
+
+// SignalSosfreqz is signal.sosfreqz: freqz_sos under its older name (scipy.signal.sosfreqz), which SciPy keeps beside it: one computation. Example: sosfreqz([[1, 1, 0, 1, 0, 0]], worN=2) is ([0, pi / 2], [2, 1 - 1j]).
+// Its arrays: sos (F64).
+// Its options: SignalSosfreqzWorN, SignalSosfreqzWhole, SignalSosfreqzFs, SignalSosfreqzDevice.
+// It returns the function's outputs by name: w (data), h (data).
+func SignalSosfreqz(sos Array, opts ...Option) (Outputs, error) {
+	return fnSignalSosfreqz.call([]fnArray{{"sos", sos, rankAsGiven}}, opts)
+}
+
+// SignalSosfreqzWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, equally spaced from 0 up to (not including) fs / 2, or fs with whole=True; or the frequencies, in fs's units. None is 512. Default: 512.
+func SignalSosfreqzWorN(v Value) Option { return With("worN", v) }
+
+// SignalSosfreqzWhole sets whole: True: frequencies around the whole unit circle, up to fs. Default: False.
+func SignalSosfreqzWhole(v bool) Option { return With("whole", Bool(v)) }
+
+// SignalSosfreqzFs sets fs: The sampling frequency; the default 2 pi gives w in radians a sample. Default: 6.283185307179586.
+func SignalSosfreqzFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalSosfreqzDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalSosfreqzDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSosfreqzDeviceNone sets device to None.
+func SignalSosfreqzDeviceNone() Option { return With("device", None()) }
+
+var fnSignalFreqzZpk = &function{path: "signal.freqz_zpk"}
+
+// SignalFreqzZpk is signal.freqz_zpk: The frequency response of a digital filter given by zeros, poles and gain (scipy.signal.freqz_zpk): the frequencies w and the complex response h. complex128, the same bits on every device. Example: freqz_zpk([-1], [0], 1, worN=2) is ([0, pi / 2], [2, 1 - 1j]).
+// Its arrays: z (F64/C128); p (F64/C128).
+// Its options: SignalFreqzZpkK, SignalFreqzZpkWorN, SignalFreqzZpkWhole, SignalFreqzZpkFs, SignalFreqzZpkDevice.
+// It returns the function's outputs by name: w (data), h (data).
+func SignalFreqzZpk(z Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSignalFreqzZpk.call([]fnArray{{"z", z, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SignalFreqzZpkK sets k: The gain. Required.
+func SignalFreqzZpkK(v float64) Option { return With("k", Float(v)) }
+
+// SignalFreqzZpkWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, equally spaced from 0 up to (not including) fs / 2, or fs with whole=True; or the frequencies, in fs's units. None is 512. Default: 512.
+func SignalFreqzZpkWorN(v Value) Option { return With("worN", v) }
+
+// SignalFreqzZpkWhole sets whole: True: frequencies around the whole unit circle, up to fs. Default: False.
+func SignalFreqzZpkWhole(v bool) Option { return With("whole", Bool(v)) }
+
+// SignalFreqzZpkFs sets fs: The sampling frequency; the default 2 pi gives w in radians a sample. Default: 6.283185307179586.
+func SignalFreqzZpkFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalFreqzZpkDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalFreqzZpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFreqzZpkDeviceNone sets device to None.
+func SignalFreqzZpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalFreqs = &function{path: "signal.freqs"}
+
+// SignalFreqs is signal.freqs: The frequency response of an analog filter b / a (scipy.signal.freqs): the angular frequencies w and the complex response h at s = i w. b and a are real or complex, highest power first. Without frequencies given, worN of them (None: 200) are spaced by their logarithms around the filter's roots. complex128, the same bits on every device. Example: freqs([1], [1, 1], worN=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+// Its arrays: b (F64/C128); a (F64/C128).
+// Its options: SignalFreqsWorN, SignalFreqsPlot, SignalFreqsDevice.
+// It returns the function's outputs by name: w (data), h (data).
+func SignalFreqs(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalFreqs.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalFreqsWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, or the frequencies in rad/s. Default: 200.
+func SignalFreqsWorN(v Value) Option { return With("worN", v) }
+
+// SignalFreqsPlot sets plot: SciPy's callback: only None is taken; the answer is returned. Default: None.
+func SignalFreqsPlot(v string) Option { return With("plot", Str(v)) }
+
+// SignalFreqsPlotNone sets plot to None.
+func SignalFreqsPlotNone() Option { return With("plot", None()) }
+
+// SignalFreqsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalFreqsDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFreqsDeviceNone sets device to None.
+func SignalFreqsDeviceNone() Option { return With("device", None()) }
+
+var fnSignalFreqsZpk = &function{path: "signal.freqs_zpk"}
+
+// SignalFreqsZpk is signal.freqs_zpk: The frequency response of an analog filter given by zeros, poles and gain (scipy.signal.freqs_zpk): the angular frequencies w and the complex response h at s = i w. Without frequencies given, worN of them (None: 200) are spaced by their logarithms around the filter's roots. complex128, the same bits on every device. Example: freqs_zpk([], [-1], 1, worN=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+// Its arrays: z (F64/C128); p (F64/C128).
+// Its options: SignalFreqsZpkK, SignalFreqsZpkWorN, SignalFreqsZpkDevice.
+// It returns the function's outputs by name: w (data), h (data).
+func SignalFreqsZpk(z Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSignalFreqsZpk.call([]fnArray{{"z", z, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SignalFreqsZpkK sets k: The gain. Required.
+func SignalFreqsZpkK(v float64) Option { return With("k", Float(v)) }
+
+// SignalFreqsZpkWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, or the frequencies in rad/s. Default: 200.
+func SignalFreqsZpkWorN(v Value) Option { return With("worN", v) }
+
+// SignalFreqsZpkDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalFreqsZpkDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalFreqsZpkDeviceNone sets device to None.
+func SignalFreqsZpkDeviceNone() Option { return With("device", None()) }
+
+var fnSignalGroupDelay = &function{path: "signal.group_delay"}
+
+// SignalGroupDelay is signal.group_delay: The group delay of a digital filter, in samples, at each frequency (scipy.signal.group_delay). system is the pair (b, a) (other languages give b and a as two arguments). Where the delay is singular the answer is 0, with a warning. float64, the same bits on every device. Example: group_delay(([0, 0, 1], [1]), w=4) has the delays [2, 2, 2, 2].
+// Its arrays: b (F64/C128); a (F64/C128).
+// Its options: SignalGroupDelayW, SignalGroupDelayWhole, SignalGroupDelayFs, SignalGroupDelayDevice.
+// It returns the function's outputs by name: w (data), gd (data).
+func SignalGroupDelay(b Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSignalGroupDelay.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
+}
+
+// SignalGroupDelayW sets w (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, equally spaced from 0 up to (not including) fs / 2, or fs with whole=True; or the frequencies, in fs's units. None is 512. Default: 512.
+func SignalGroupDelayW(v Value) Option { return With("w", v) }
+
+// SignalGroupDelayWhole sets whole: True: frequencies around the whole unit circle, up to fs. Default: False.
+func SignalGroupDelayWhole(v bool) Option { return With("whole", Bool(v)) }
+
+// SignalGroupDelayFs sets fs: The sampling frequency; the default 2 pi gives w in radians a sample. Default: 6.283185307179586.
+func SignalGroupDelayFs(v float64) Option { return With("fs", Float(v)) }
+
+// SignalGroupDelayDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalGroupDelayDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalGroupDelayDeviceNone sets device to None.
+func SignalGroupDelayDeviceNone() Option { return With("device", None()) }
+
+var fnSignalConvolve2d = &function{path: "signal.convolve2d"}
+
+// SignalConvolve2d is signal.convolve2d: Convolve two 2-D arrays (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
+// Its arrays: in1 (F32/F64); in2 (F32/F64).
+// Its options: SignalConvolve2dMode, SignalConvolve2dBoundary, SignalConvolve2dFillvalue, SignalConvolve2dDevice.
+// It returns the function's outputs by name: out (data).
+func SignalConvolve2d(in1 Array, in2 Array, opts ...Option) (Outputs, error) {
+	return fnSignalConvolve2d.call([]fnArray{{"in1", in1, rankAsGiven}, {"in2", in2, rankAsGiven}}, opts)
+}
+
+// SignalConvolve2dMode sets mode: 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other. One of 'full', 'same', 'valid'. Default: 'full'.
+func SignalConvolve2dMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalConvolve2dBoundary sets boundary: What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored). One of 'fill', 'pad', 'wrap', 'circular', 'symm', 'symmetric'. Default: 'fill'.
+func SignalConvolve2dBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// SignalConvolve2dFillvalue sets fillvalue: The value past the edges with boundary='fill'. Default: 0.0.
+func SignalConvolve2dFillvalue(v float64) Option { return With("fillvalue", Float(v)) }
+
+// SignalConvolve2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalConvolve2dDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalConvolve2dDeviceNone sets device to None.
+func SignalConvolve2dDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCorrelate2d = &function{path: "signal.correlate2d"}
+
+// SignalCorrelate2d is signal.correlate2d: Cross-correlate two 2-D arrays (scipy.signal.correlate2d): in2 slides over in1 without being reversed. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
+// Its arrays: in1 (F32/F64); in2 (F32/F64).
+// Its options: SignalCorrelate2dMode, SignalCorrelate2dBoundary, SignalCorrelate2dFillvalue, SignalCorrelate2dDevice.
+// It returns the function's outputs by name: out (data).
+func SignalCorrelate2d(in1 Array, in2 Array, opts ...Option) (Outputs, error) {
+	return fnSignalCorrelate2d.call([]fnArray{{"in1", in1, rankAsGiven}, {"in2", in2, rankAsGiven}}, opts)
+}
+
+// SignalCorrelate2dMode sets mode: 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other. One of 'full', 'same', 'valid'. Default: 'full'.
+func SignalCorrelate2dMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalCorrelate2dBoundary sets boundary: What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored). One of 'fill', 'pad', 'wrap', 'circular', 'symm', 'symmetric'. Default: 'fill'.
+func SignalCorrelate2dBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// SignalCorrelate2dFillvalue sets fillvalue: The value past the edges with boundary='fill'. Default: 0.0.
+func SignalCorrelate2dFillvalue(v float64) Option { return With("fillvalue", Float(v)) }
+
+// SignalCorrelate2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalCorrelate2dDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCorrelate2dDeviceNone sets device to None.
+func SignalCorrelate2dDeviceNone() Option { return With("device", None()) }
+
+var fnSignalCorrelationLags = &function{path: "signal.correlation_lags"}
+
+// SignalCorrelationLags is signal.correlation_lags: The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
+// Its options: SignalCorrelationLagsIn1Len, SignalCorrelationLagsIn2Len, SignalCorrelationLagsMode, SignalCorrelationLagsDevice.
+// It returns the function's outputs by name: lags (data).
+func SignalCorrelationLags(opts ...Option) (Outputs, error) {
+	return fnSignalCorrelationLags.call(nil, opts)
+}
+
+// SignalCorrelationLagsIn1Len sets in1_len: The length of the first input. Required.
+func SignalCorrelationLagsIn1Len(v int64) Option { return With("in1_len", Int(v)) }
+
+// SignalCorrelationLagsIn2Len sets in2_len: The length of the second input. Required.
+func SignalCorrelationLagsIn2Len(v int64) Option { return With("in2_len", Int(v)) }
+
+// SignalCorrelationLagsMode sets mode: correlate's mode: 'full', 'same' or 'valid'. One of 'full', 'same', 'valid'. Default: 'full'.
+func SignalCorrelationLagsMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalCorrelationLagsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalCorrelationLagsDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCorrelationLagsDeviceNone sets device to None.
+func SignalCorrelationLagsDeviceNone() Option { return With("device", None()) }
+
+var fnSignalOrderFilter = &function{path: "signal.order_filter"}
+
+// SignalOrderFilter is signal.order_filter: Replace each element by the one of the given rank, 0 the smallest, among those under the footprint domain around it (scipy.signal.order_filter); the array is zero past its edges. a has any number of axes, domain as many, each of odd length, its nonzero elements the footprint. The answer is float32 for a float32 a, else float64; the same bits on every device. Example: order_filter([3, 1, 2], [1, 1, 1], 2) is [3, 3, 2].
+// Its arrays: a (F32/F64); domain (F64).
+// Its options: SignalOrderFilterRank, SignalOrderFilterDevice.
+// It returns the function's outputs by name: out (data).
+func SignalOrderFilter(a Array, domain Array, opts ...Option) (Outputs, error) {
+	return fnSignalOrderFilter.call([]fnArray{{"a", a, rankAsGiven}, {"domain", domain, rankAsGiven}}, opts)
+}
+
+// SignalOrderFilterRank sets rank: The rank, from 0; a negative one counts from the largest. Required.
+func SignalOrderFilterRank(v int64) Option { return With("rank", Int(v)) }
+
+// SignalOrderFilterDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalOrderFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalOrderFilterDeviceNone sets device to None.
+func SignalOrderFilterDeviceNone() Option { return With("device", None()) }
+
+var fnSignalMedfilt = &function{path: "signal.medfilt"}
+
+// SignalMedfilt is signal.medfilt: Median filter of an array of any number of axes (scipy.signal.medfilt): each element becomes the median of the window kernel_size around it, the array being zero past its edges. The answer is float32 for a float32 volume, else float64; the same bits on every device. Example: medfilt([3, 1, 2, 9, 4]) is [1, 2, 2, 4, 4].
+// Its arrays: volume (F32/F64).
+// Its options: SignalMedfiltKernelSize, SignalMedfiltDevice.
+// It returns the function's outputs by name: out (data).
+func SignalMedfilt(volume Array, opts ...Option) (Outputs, error) {
+	return fnSignalMedfilt.call([]fnArray{{"volume", volume, rankAsGiven}}, opts)
+}
+
+// SignalMedfiltKernelSize sets kernel_size (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The window's size, odd: one number for every axis, or one an axis. None is 3. Default: None.
+func SignalMedfiltKernelSize(v Value) Option { return With("kernel_size", v) }
+
+// SignalMedfiltDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalMedfiltDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalMedfiltDeviceNone sets device to None.
+func SignalMedfiltDeviceNone() Option { return With("device", None()) }
+
+var fnSignalMedfilt2d = &function{path: "signal.medfilt2d"}
+
+// SignalMedfilt2d is signal.medfilt2d: Median filter of a 2-D array (scipy.signal.medfilt2d): each element becomes the median of the window kernel_size around it, the array being zero past its edges. The answer is float32 for a float32 input, else float64; the same bits on every device. Example: medfilt2d([[1, 2], [3, 4]], [1, 3]) is [[1, 1], [3, 3]].
+// Its arrays: input (F32/F64).
+// Its options: SignalMedfilt2dKernelSize, SignalMedfilt2dDevice.
+// It returns the function's outputs by name: out (data).
+func SignalMedfilt2d(input Array, opts ...Option) (Outputs, error) {
+	return fnSignalMedfilt2d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+}
+
+// SignalMedfilt2dKernelSize sets kernel_size (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The window's size, odd: one number for every axis, or one an axis. None is 3. Default: None.
+func SignalMedfilt2dKernelSize(v Value) Option { return With("kernel_size", v) }
+
+// SignalMedfilt2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalMedfilt2dDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalMedfilt2dDeviceNone sets device to None.
+func SignalMedfilt2dDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSavgolCoeffs = &function{path: "signal.savgol_coeffs"}
+
+// SignalSavgolCoeffs is signal.savgol_coeffs: The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation on the CPU in float64 for every device. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
+// Its options: SignalSavgolCoeffsWindowLength, SignalSavgolCoeffsPolyorder, SignalSavgolCoeffsDeriv, SignalSavgolCoeffsDelta, SignalSavgolCoeffsPos, SignalSavgolCoeffsUse, SignalSavgolCoeffsDevice.
+// It returns the function's outputs by name: c (data).
+func SignalSavgolCoeffs(opts ...Option) (Outputs, error) {
+	return fnSignalSavgolCoeffs.call(nil, opts)
+}
+
+// SignalSavgolCoeffsWindowLength sets window_length: The number of coefficients of the window. Required.
+func SignalSavgolCoeffsWindowLength(v int64) Option { return With("window_length", Int(v)) }
+
+// SignalSavgolCoeffsPolyorder sets polyorder: The degree of the polynomial, less than window_length. Required.
+func SignalSavgolCoeffsPolyorder(v int64) Option { return With("polyorder", Int(v)) }
+
+// SignalSavgolCoeffsDeriv sets deriv: The derivative to answer; 0 is the smoothed value. Default: 0.
+func SignalSavgolCoeffsDeriv(v int64) Option { return With("deriv", Int(v)) }
+
+// SignalSavgolCoeffsDelta sets delta: The spacing of the samples, for a derivative. Default: 1.0.
+func SignalSavgolCoeffsDelta(v float64) Option { return With("delta", Float(v)) }
+
+// SignalSavgolCoeffsPos sets pos: The place in the window, from 0; None is its middle. Default: None.
+func SignalSavgolCoeffsPos(v float64) Option { return With("pos", Float(v)) }
+
+// SignalSavgolCoeffsPosNone sets pos to None.
+func SignalSavgolCoeffsPosNone() Option { return With("pos", None()) }
+
+// SignalSavgolCoeffsUse sets use: 'conv' or 'dot'. One of 'conv', 'dot'. Default: 'conv'.
+func SignalSavgolCoeffsUse(v string) Option { return With("use", Str(v)) }
+
+// SignalSavgolCoeffsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalSavgolCoeffsDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSavgolCoeffsDeviceNone sets device to None.
+func SignalSavgolCoeffsDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSavgolFilter = &function{path: "signal.savgol_filter"}
+
+// SignalSavgolFilter is signal.savgol_filter: Smooth an array along an axis, or take a derivative of it, with a Savitzky-Golay filter (scipy.signal.savgol_filter): each sample becomes the value of the least-squares polynomial of the window around it. mode='interp' (the default) takes the first and last half window from the polynomials of the first and last window; the other modes extend the array. The answer is float32 for a float32 x, else float64; the same bits on every device. Example: savgol_filter([0, 1, 4, 9, 16], 5, 2) is [0, 1, 4, 9, 16].
+// Its arrays: x (F32/F64).
+// Its options: SignalSavgolFilterWindowLength, SignalSavgolFilterPolyorder, SignalSavgolFilterDeriv, SignalSavgolFilterDelta, SignalSavgolFilterAxis, SignalSavgolFilterMode, SignalSavgolFilterCval, SignalSavgolFilterDevice.
+// It returns the function's outputs by name: y (data).
+func SignalSavgolFilter(x Array, opts ...Option) (Outputs, error) {
+	return fnSignalSavgolFilter.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SignalSavgolFilterWindowLength sets window_length: The number of coefficients of the window. Required.
+func SignalSavgolFilterWindowLength(v int64) Option { return With("window_length", Int(v)) }
+
+// SignalSavgolFilterPolyorder sets polyorder: The degree of the polynomial, less than window_length. Required.
+func SignalSavgolFilterPolyorder(v int64) Option { return With("polyorder", Int(v)) }
+
+// SignalSavgolFilterDeriv sets deriv: The derivative to answer; 0 is the smoothed value. Default: 0.
+func SignalSavgolFilterDeriv(v int64) Option { return With("deriv", Int(v)) }
+
+// SignalSavgolFilterDelta sets delta: The spacing of the samples, for a derivative. Default: 1.0.
+func SignalSavgolFilterDelta(v float64) Option { return With("delta", Float(v)) }
+
+// SignalSavgolFilterAxis sets axis: The axis to filter along (negative counts from the last). Default: -1.
+func SignalSavgolFilterAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalSavgolFilterMode sets mode: 'interp', 'mirror', 'nearest', 'wrap' or 'constant' (cval). One of 'constant', 'wrap', 'mirror', 'nearest', 'interp'. Default: 'interp'.
+func SignalSavgolFilterMode(v string) Option { return With("mode", Str(v)) }
+
+// SignalSavgolFilterCval sets cval: The value past the edges with mode='constant'. Default: 0.0.
+func SignalSavgolFilterCval(v float64) Option { return With("cval", Float(v)) }
+
+// SignalSavgolFilterDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalSavgolFilterDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSavgolFilterDeviceNone sets device to None.
+func SignalSavgolFilterDeviceNone() Option { return With("device", None()) }
+
+var fnSignalChirp = &function{path: "signal.chirp"}
+
+// SignalChirp is signal.chirp: A cosine whose frequency moves from f0 at time 0 to f1 at time t1 (scipy.signal.chirp), along a straight line, a parabola, an exponential or a hyperbola; with complex=True the complex exponential. The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64 (complex128), the same bits on every device. Example: chirp([0, 1], 0, 1, 1) is [1, -1].
+// Its arrays: t (F64).
+// Its options: SignalChirpF0, SignalChirpT1, SignalChirpF1, SignalChirpMethod, SignalChirpPhi, SignalChirpVertexZero, SignalChirpComplex, SignalChirpDevice.
+// It returns the function's outputs by name: y (data).
+func SignalChirp(t Array, opts ...Option) (Outputs, error) {
+	return fnSignalChirp.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+}
+
+// SignalChirpF0 sets f0: The frequency at time 0. Required.
+func SignalChirpF0(v float64) Option { return With("f0", Float(v)) }
+
+// SignalChirpT1 sets t1: The time at which the frequency is f1. Required.
+func SignalChirpT1(v float64) Option { return With("t1", Float(v)) }
+
+// SignalChirpF1 sets f1: The frequency at time t1. Required.
+func SignalChirpF1(v float64) Option { return With("f1", Float(v)) }
+
+// SignalChirpMethod sets method: 'linear', 'quadratic', 'logarithmic' or 'hyperbolic' (SciPy's short names too). One of 'linear', 'lin', 'li', 'quadratic', 'quad', 'q', 'logarithmic', 'log', 'lo', 'hyperbolic', 'hyp'. Default: 'linear'.
+func SignalChirpMethod(v string) Option { return With("method", Str(v)) }
+
+// SignalChirpPhi sets phi: The phase at time 0, in degrees. Default: 0.0.
+func SignalChirpPhi(v float64) Option { return With("phi", Float(v)) }
+
+// SignalChirpVertexZero sets vertex_zero: With 'quadratic': the parabola's vertex at time 0 (False: at t1). Default: True.
+func SignalChirpVertexZero(v bool) Option { return With("vertex_zero", Bool(v)) }
+
+// SignalChirpComplex sets complex: True: exp(i phase) for cos(phase). Default: False.
+func SignalChirpComplex(v bool) Option { return With("complex", Bool(v)) }
+
+// SignalChirpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalChirpDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalChirpDeviceNone sets device to None.
+func SignalChirpDeviceNone() Option { return With("device", None()) }
+
+var fnSignalGausspulse = &function{path: "signal.gausspulse"}
+
+// SignalGausspulse is signal.gausspulse: A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
+// Its arrays: t (F64).
+// Its options: SignalGausspulseFc, SignalGausspulseBw, SignalGausspulseBwr, SignalGausspulseTpr, SignalGausspulseRetquad, SignalGausspulseRetenv, SignalGausspulseDevice.
+// It returns the function's outputs by name: yI (data), yQ (data), yenv (data).
+func SignalGausspulse(t Array, opts ...Option) (Outputs, error) {
+	return fnSignalGausspulse.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+}
+
+// SignalGausspulseFc sets fc: The centre frequency. Default: 1000.
+func SignalGausspulseFc(v float64) Option { return With("fc", Float(v)) }
+
+// SignalGausspulseBw sets bw: The bandwidth as a fraction of fc, positive. Default: 0.5.
+func SignalGausspulseBw(v float64) Option { return With("bw", Float(v)) }
+
+// SignalGausspulseBwr sets bwr: The level at the edges of the bandwidth, in dB, negative. Default: -6.
+func SignalGausspulseBwr(v float64) Option { return With("bwr", Float(v)) }
+
+// SignalGausspulseTpr sets tpr: SciPy's level for t='cutoff': only its default is taken. Default: -60.
+func SignalGausspulseTpr(v float64) Option { return With("tpr", Float(v)) }
+
+// SignalGausspulseRetquad sets retquad: Also return the quadrature. Default: False.
+func SignalGausspulseRetquad(v bool) Option { return With("retquad", Bool(v)) }
+
+// SignalGausspulseRetenv sets retenv: Also return the envelope. Default: False.
+func SignalGausspulseRetenv(v bool) Option { return With("retenv", Bool(v)) }
+
+// SignalGausspulseDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalGausspulseDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalGausspulseDeviceNone sets device to None.
+func SignalGausspulseDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSawtooth = &function{path: "signal.sawtooth"}
+
+// SignalSawtooth is signal.sawtooth: A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
+// Its arrays: t (F64).
+// Its options: SignalSawtoothWidth, SignalSawtoothDevice.
+// It returns the function's outputs by name: y (data).
+func SignalSawtooth(t Array, opts ...Option) (Outputs, error) {
+	return fnSignalSawtooth.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+}
+
+// SignalSawtoothWidth sets width: The share of the period that rises, in [0, 1]; 0.5 is a triangle wave. Default: 1.0.
+func SignalSawtoothWidth(v float64) Option { return With("width", Float(v)) }
+
+// SignalSawtoothDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalSawtoothDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSawtoothDeviceNone sets device to None.
+func SignalSawtoothDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSquare = &function{path: "signal.square"}
+
+// SignalSquare is signal.square: A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
+// Its arrays: t (F64).
+// Its options: SignalSquareDuty, SignalSquareDevice.
+// It returns the function's outputs by name: y (data).
+func SignalSquare(t Array, opts ...Option) (Outputs, error) {
+	return fnSignalSquare.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+}
+
+// SignalSquareDuty sets duty: The share of the period that is 1, in [0, 1]. Default: 0.5.
+func SignalSquareDuty(v float64) Option { return With("duty", Float(v)) }
+
+// SignalSquareDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalSquareDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSquareDeviceNone sets device to None.
+func SignalSquareDeviceNone() Option { return With("device", None()) }
+
+var fnSignalSweepPoly = &function{path: "signal.sweep_poly"}
+
+// SignalSweepPoly is signal.sweep_poly: A cosine whose frequency at time t is the polynomial poly(t), highest power first (scipy.signal.sweep_poly). The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64, the same bits on every device. Example: sweep_poly([0, 1], [1, 0]) is [1, -1].
+// Its arrays: t (F64).
+// Its options: SignalSweepPolyPoly, SignalSweepPolyPhi, SignalSweepPolyDevice.
+// It returns the function's outputs by name: y (data).
+func SignalSweepPoly(t Array, opts ...Option) (Outputs, error) {
+	return fnSignalSweepPoly.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+}
+
+// SignalSweepPolyPoly sets poly (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The frequency's coefficients, highest power first. Required.
+func SignalSweepPolyPoly(v Value) Option { return With("poly", v) }
+
+// SignalSweepPolyPhi sets phi: The phase at time 0, in degrees. Default: 0.0.
+func SignalSweepPolyPhi(v float64) Option { return With("phi", Float(v)) }
+
+// SignalSweepPolyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalSweepPolyDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalSweepPolyDeviceNone sets device to None.
+func SignalSweepPolyDeviceNone() Option { return With("device", None()) }
+
 var fnSignalLombscargle = &function{path: "signal.lombscargle"}
 
 // SignalLombscargle is signal.lombscargle: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
@@ -20561,6 +28414,555 @@ func SignalMultitaperFtestDevice(v string) Option { return With("device", Str(v)
 
 // SignalMultitaperFtestDeviceNone sets device to None.
 func SignalMultitaperFtestDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsBoxcar = &function{path: "signal.windows.boxcar"}
+
+// SignalWindowsBoxcar is signal.windows.boxcar: The rectangular window: ones (scipy.signal.windows.boxcar). Example: boxcar(3) is [1, 1, 1].
+// Its options: SignalWindowsBoxcarM, SignalWindowsBoxcarSym, SignalWindowsBoxcarDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsBoxcar(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsBoxcar.call(nil, opts)
+}
+
+// SignalWindowsBoxcarM sets M: The number of points. Required.
+func SignalWindowsBoxcarM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsBoxcarSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsBoxcarSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsBoxcarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsBoxcarDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsBoxcarDeviceNone sets device to None.
+func SignalWindowsBoxcarDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsTriang = &function{path: "signal.windows.triang"}
+
+// SignalWindowsTriang is signal.windows.triang: The triangular window whose ends are not zero (scipy.signal.windows.triang). Example: triang(3) is [0.5, 1, 0.5].
+// Its options: SignalWindowsTriangM, SignalWindowsTriangSym, SignalWindowsTriangDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsTriang(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsTriang.call(nil, opts)
+}
+
+// SignalWindowsTriangM sets M: The number of points. Required.
+func SignalWindowsTriangM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsTriangSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsTriangSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsTriangDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsTriangDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsTriangDeviceNone sets device to None.
+func SignalWindowsTriangDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsParzen = &function{path: "signal.windows.parzen"}
+
+// SignalWindowsParzen is signal.windows.parzen: The Parzen window, a cubic spline (scipy.signal.windows.parzen). Example: parzen(3) is [0.074, 1, 0.074].
+// Its options: SignalWindowsParzenM, SignalWindowsParzenSym, SignalWindowsParzenDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsParzen(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsParzen.call(nil, opts)
+}
+
+// SignalWindowsParzenM sets M: The number of points. Required.
+func SignalWindowsParzenM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsParzenSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsParzenSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsParzenDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsParzenDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsParzenDeviceNone sets device to None.
+func SignalWindowsParzenDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsBohman = &function{path: "signal.windows.bohman"}
+
+// SignalWindowsBohman is signal.windows.bohman: The Bohman window (scipy.signal.windows.bohman). Example: bohman(3) is [0, 1, 0].
+// Its options: SignalWindowsBohmanM, SignalWindowsBohmanSym, SignalWindowsBohmanDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsBohman(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsBohman.call(nil, opts)
+}
+
+// SignalWindowsBohmanM sets M: The number of points. Required.
+func SignalWindowsBohmanM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsBohmanSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsBohmanSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsBohmanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsBohmanDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsBohmanDeviceNone sets device to None.
+func SignalWindowsBohmanDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsBlackman = &function{path: "signal.windows.blackman"}
+
+// SignalWindowsBlackman is signal.windows.blackman: The Blackman window (scipy.signal.windows.blackman). Example: blackman(3) is about [0, 1, 0].
+// Its options: SignalWindowsBlackmanM, SignalWindowsBlackmanSym, SignalWindowsBlackmanDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsBlackman(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsBlackman.call(nil, opts)
+}
+
+// SignalWindowsBlackmanM sets M: The number of points. Required.
+func SignalWindowsBlackmanM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsBlackmanSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsBlackmanSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsBlackmanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsBlackmanDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsBlackmanDeviceNone sets device to None.
+func SignalWindowsBlackmanDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsNuttall = &function{path: "signal.windows.nuttall"}
+
+// SignalWindowsNuttall is signal.windows.nuttall: Nuttall's minimum 4-term Blackman-Harris window (scipy.signal.windows.nuttall). Example: nuttall(3) is about [0.0004, 1, 0.0004].
+// Its options: SignalWindowsNuttallM, SignalWindowsNuttallSym, SignalWindowsNuttallDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsNuttall(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsNuttall.call(nil, opts)
+}
+
+// SignalWindowsNuttallM sets M: The number of points. Required.
+func SignalWindowsNuttallM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsNuttallSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsNuttallSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsNuttallDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsNuttallDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsNuttallDeviceNone sets device to None.
+func SignalWindowsNuttallDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsBlackmanharris = &function{path: "signal.windows.blackmanharris"}
+
+// SignalWindowsBlackmanharris is signal.windows.blackmanharris: The minimum 4-term Blackman-Harris window (scipy.signal.windows.blackmanharris). Example: blackmanharris(3) is about [0.00006, 1, 0.00006].
+// Its options: SignalWindowsBlackmanharrisM, SignalWindowsBlackmanharrisSym, SignalWindowsBlackmanharrisDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsBlackmanharris(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsBlackmanharris.call(nil, opts)
+}
+
+// SignalWindowsBlackmanharrisM sets M: The number of points. Required.
+func SignalWindowsBlackmanharrisM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsBlackmanharrisSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsBlackmanharrisSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsBlackmanharrisDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsBlackmanharrisDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsBlackmanharrisDeviceNone sets device to None.
+func SignalWindowsBlackmanharrisDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsFlattop = &function{path: "signal.windows.flattop"}
+
+// SignalWindowsFlattop is signal.windows.flattop: The flat top window (scipy.signal.windows.flattop), for the height of a spectral line. Example: flattop(3) is about [-0.0004, 1, -0.0004].
+// Its options: SignalWindowsFlattopM, SignalWindowsFlattopSym, SignalWindowsFlattopDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsFlattop(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsFlattop.call(nil, opts)
+}
+
+// SignalWindowsFlattopM sets M: The number of points. Required.
+func SignalWindowsFlattopM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsFlattopSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsFlattopSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsFlattopDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsFlattopDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsFlattopDeviceNone sets device to None.
+func SignalWindowsFlattopDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsBartlett = &function{path: "signal.windows.bartlett"}
+
+// SignalWindowsBartlett is signal.windows.bartlett: The triangular window whose ends are zero (scipy.signal.windows.bartlett). Example: bartlett(5) is [0, 0.5, 1, 0.5, 0].
+// Its options: SignalWindowsBartlettM, SignalWindowsBartlettSym, SignalWindowsBartlettDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsBartlett(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsBartlett.call(nil, opts)
+}
+
+// SignalWindowsBartlettM sets M: The number of points. Required.
+func SignalWindowsBartlettM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsBartlettSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsBartlettSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsBartlettDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsBartlettDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsBartlettDeviceNone sets device to None.
+func SignalWindowsBartlettDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsHann = &function{path: "signal.windows.hann"}
+
+// SignalWindowsHann is signal.windows.hann: The Hann window (scipy.signal.windows.hann). Example: hann(5) is [0, 0.5, 1, 0.5, 0].
+// Its options: SignalWindowsHannM, SignalWindowsHannSym, SignalWindowsHannDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsHann(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsHann.call(nil, opts)
+}
+
+// SignalWindowsHannM sets M: The number of points. Required.
+func SignalWindowsHannM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsHannSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsHannSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsHannDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsHannDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsHannDeviceNone sets device to None.
+func SignalWindowsHannDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsBarthann = &function{path: "signal.windows.barthann"}
+
+// SignalWindowsBarthann is signal.windows.barthann: The modified Bartlett-Hann window (scipy.signal.windows.barthann). Example: barthann(5) is [0, 0.5, 1, 0.5, 0].
+// Its options: SignalWindowsBarthannM, SignalWindowsBarthannSym, SignalWindowsBarthannDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsBarthann(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsBarthann.call(nil, opts)
+}
+
+// SignalWindowsBarthannM sets M: The number of points. Required.
+func SignalWindowsBarthannM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsBarthannSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsBarthannSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsBarthannDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsBarthannDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsBarthannDeviceNone sets device to None.
+func SignalWindowsBarthannDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsHamming = &function{path: "signal.windows.hamming"}
+
+// SignalWindowsHamming is signal.windows.hamming: The Hamming window (scipy.signal.windows.hamming). Example: hamming(3) is [0.08, 1, 0.08].
+// Its options: SignalWindowsHammingM, SignalWindowsHammingSym, SignalWindowsHammingDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsHamming(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsHamming.call(nil, opts)
+}
+
+// SignalWindowsHammingM sets M: The number of points. Required.
+func SignalWindowsHammingM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsHammingSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsHammingSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsHammingDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsHammingDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsHammingDeviceNone sets device to None.
+func SignalWindowsHammingDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsCosine = &function{path: "signal.windows.cosine"}
+
+// SignalWindowsCosine is signal.windows.cosine: Half a sine wave (scipy.signal.windows.cosine). Example: cosine(3) is [0.5, 1, 0.5].
+// Its options: SignalWindowsCosineM, SignalWindowsCosineSym, SignalWindowsCosineDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsCosine(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsCosine.call(nil, opts)
+}
+
+// SignalWindowsCosineM sets M: The number of points. Required.
+func SignalWindowsCosineM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsCosineSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsCosineSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsCosineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsCosineDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsCosineDeviceNone sets device to None.
+func SignalWindowsCosineDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsKaiser = &function{path: "signal.windows.kaiser"}
+
+// SignalWindowsKaiser is signal.windows.kaiser: The Kaiser window (scipy.signal.windows.kaiser): a larger beta has lower side lobes and a wider main one. Example: kaiser(3, 0) is [1, 1, 1].
+// Its options: SignalWindowsKaiserM, SignalWindowsKaiserBeta, SignalWindowsKaiserSym, SignalWindowsKaiserDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsKaiser(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsKaiser.call(nil, opts)
+}
+
+// SignalWindowsKaiserM sets M: The number of points. Required.
+func SignalWindowsKaiserM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsKaiserBeta sets beta: The shape. Required.
+func SignalWindowsKaiserBeta(v float64) Option { return With("beta", Float(v)) }
+
+// SignalWindowsKaiserSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsKaiserSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsKaiserDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsKaiserDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsKaiserDeviceNone sets device to None.
+func SignalWindowsKaiserDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsGaussian = &function{path: "signal.windows.gaussian"}
+
+// SignalWindowsGaussian is signal.windows.gaussian: The Gaussian window of standard deviation std, in points (scipy.signal.windows.gaussian). Example: gaussian(3, 1) is [0.607, 1, 0.607].
+// Its options: SignalWindowsGaussianM, SignalWindowsGaussianStd, SignalWindowsGaussianSym, SignalWindowsGaussianDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsGaussian(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsGaussian.call(nil, opts)
+}
+
+// SignalWindowsGaussianM sets M: The number of points. Required.
+func SignalWindowsGaussianM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsGaussianStd sets std: The standard deviation. Required.
+func SignalWindowsGaussianStd(v float64) Option { return With("std", Float(v)) }
+
+// SignalWindowsGaussianSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsGaussianSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsGaussianDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsGaussianDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsGaussianDeviceNone sets device to None.
+func SignalWindowsGaussianDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsGeneralGaussian = &function{path: "signal.windows.general_gaussian"}
+
+// SignalWindowsGeneralGaussian is signal.windows.general_gaussian: The window exp(-|n / sig|^(2 p) / 2) (scipy.signal.windows.general_gaussian). Example: general_gaussian(3, 1, 1) is gaussian(3, 1).
+// Its options: SignalWindowsGeneralGaussianM, SignalWindowsGeneralGaussianP, SignalWindowsGeneralGaussianSig, SignalWindowsGeneralGaussianSym, SignalWindowsGeneralGaussianDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsGeneralGaussian(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsGeneralGaussian.call(nil, opts)
+}
+
+// SignalWindowsGeneralGaussianM sets M: The number of points. Required.
+func SignalWindowsGeneralGaussianM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsGeneralGaussianP sets p: The shape: 1 is a Gaussian, 0.5 a Laplacian. Required.
+func SignalWindowsGeneralGaussianP(v float64) Option { return With("p", Float(v)) }
+
+// SignalWindowsGeneralGaussianSig sets sig: The standard deviation. Required.
+func SignalWindowsGeneralGaussianSig(v float64) Option { return With("sig", Float(v)) }
+
+// SignalWindowsGeneralGaussianSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsGeneralGaussianSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsGeneralGaussianDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsGeneralGaussianDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsGeneralGaussianDeviceNone sets device to None.
+func SignalWindowsGeneralGaussianDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsTukey = &function{path: "signal.windows.tukey"}
+
+// SignalWindowsTukey is signal.windows.tukey: The tapered cosine window (scipy.signal.windows.tukey): alpha is the share inside the taper, 0 a boxcar and 1 a Hann window. Example: tukey(5, 1) is hann(5).
+// Its options: SignalWindowsTukeyM, SignalWindowsTukeyAlpha, SignalWindowsTukeySym, SignalWindowsTukeyDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsTukey(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsTukey.call(nil, opts)
+}
+
+// SignalWindowsTukeyM sets M: The number of points. Required.
+func SignalWindowsTukeyM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsTukeyAlpha sets alpha: The share inside the taper. Default: 0.5.
+func SignalWindowsTukeyAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// SignalWindowsTukeySym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsTukeySym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsTukeyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsTukeyDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsTukeyDeviceNone sets device to None.
+func SignalWindowsTukeyDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsExponential = &function{path: "signal.windows.exponential"}
+
+// SignalWindowsExponential is signal.windows.exponential: The window exp(-|n - center| / tau) (scipy.signal.windows.exponential). center is taken with sym=False only; None is the middle. Example: exponential(3) is [0.368, 1, 0.368].
+// Its options: SignalWindowsExponentialM, SignalWindowsExponentialCenter, SignalWindowsExponentialTau, SignalWindowsExponentialSym, SignalWindowsExponentialDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsExponential(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsExponential.call(nil, opts)
+}
+
+// SignalWindowsExponentialM sets M: The number of points. Required.
+func SignalWindowsExponentialM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsExponentialCenter sets center: The top of the window. Default: None.
+func SignalWindowsExponentialCenter(v float64) Option { return With("center", Float(v)) }
+
+// SignalWindowsExponentialCenterNone sets center to None.
+func SignalWindowsExponentialCenterNone() Option { return With("center", None()) }
+
+// SignalWindowsExponentialTau sets tau: The decay, in points. Default: 1.0.
+func SignalWindowsExponentialTau(v float64) Option { return With("tau", Float(v)) }
+
+// SignalWindowsExponentialSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsExponentialSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsExponentialDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsExponentialDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsExponentialDeviceNone sets device to None.
+func SignalWindowsExponentialDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsLanczos = &function{path: "signal.windows.lanczos"}
+
+// SignalWindowsLanczos is signal.windows.lanczos: The Lanczos window, the middle of a sinc (scipy.signal.windows.lanczos). Example: lanczos(3) is [0, 1, 0].
+// Its options: SignalWindowsLanczosM, SignalWindowsLanczosSym, SignalWindowsLanczosDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsLanczos(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsLanczos.call(nil, opts)
+}
+
+// SignalWindowsLanczosM sets M: The number of points. Required.
+func SignalWindowsLanczosM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsLanczosSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsLanczosSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsLanczosDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsLanczosDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsLanczosDeviceNone sets device to None.
+func SignalWindowsLanczosDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsGeneralHamming = &function{path: "signal.windows.general_hamming"}
+
+// SignalWindowsGeneralHamming is signal.windows.general_hamming: The window alpha - (1 - alpha) cos(2 pi n / (M - 1)) (scipy.signal.windows.general_hamming). Example: general_hamming(3, 0.5) is hann(3).
+// Its options: SignalWindowsGeneralHammingM, SignalWindowsGeneralHammingAlpha, SignalWindowsGeneralHammingSym, SignalWindowsGeneralHammingDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsGeneralHamming(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsGeneralHamming.call(nil, opts)
+}
+
+// SignalWindowsGeneralHammingM sets M: The number of points. Required.
+func SignalWindowsGeneralHammingM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsGeneralHammingAlpha sets alpha: The constant term. Required.
+func SignalWindowsGeneralHammingAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// SignalWindowsGeneralHammingSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsGeneralHammingSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsGeneralHammingDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsGeneralHammingDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsGeneralHammingDeviceNone sets device to None.
+func SignalWindowsGeneralHammingDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsGeneralCosine = &function{path: "signal.windows.general_cosine"}
+
+// SignalWindowsGeneralCosine is signal.windows.general_cosine: A sum of cosines about the middle of the window (scipy.signal.windows.general_cosine): a[k] cos(k z), z from -pi to pi. Example: general_cosine(5, [0.5, 0.5]) is hann(5).
+// Its options: SignalWindowsGeneralCosineM, SignalWindowsGeneralCosineA, SignalWindowsGeneralCosineSym, SignalWindowsGeneralCosineDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsGeneralCosine(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsGeneralCosine.call(nil, opts)
+}
+
+// SignalWindowsGeneralCosineM sets M: The number of points. Required.
+func SignalWindowsGeneralCosineM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsGeneralCosineA sets a (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The cosines' weights, the constant first. Required.
+func SignalWindowsGeneralCosineA(v Value) Option { return With("a", v) }
+
+// SignalWindowsGeneralCosineSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsGeneralCosineSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsGeneralCosineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsGeneralCosineDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsGeneralCosineDeviceNone sets device to None.
+func SignalWindowsGeneralCosineDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsTaylor = &function{path: "signal.windows.taylor"}
+
+// SignalWindowsTaylor is signal.windows.taylor: The Taylor window (scipy.signal.windows.taylor): nbar side lobes of nearly one level, sll dB below the main one; norm=True makes the middle 1. Example: taylor(3, nbar=1) is [1, 1, 1].
+// Its options: SignalWindowsTaylorM, SignalWindowsTaylorNbar, SignalWindowsTaylorSll, SignalWindowsTaylorNorm, SignalWindowsTaylorSym, SignalWindowsTaylorDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsTaylor(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsTaylor.call(nil, opts)
+}
+
+// SignalWindowsTaylorM sets M: The number of points. Required.
+func SignalWindowsTaylorM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsTaylorNbar sets nbar: The side lobes of one level. Default: 4.
+func SignalWindowsTaylorNbar(v int64) Option { return With("nbar", Int(v)) }
+
+// SignalWindowsTaylorSll sets sll: Their level below the main lobe, in dB, positive. Default: 30.
+func SignalWindowsTaylorSll(v float64) Option { return With("sll", Float(v)) }
+
+// SignalWindowsTaylorNorm sets norm: Divide by the value at the middle. Default: True.
+func SignalWindowsTaylorNorm(v bool) Option { return With("norm", Bool(v)) }
+
+// SignalWindowsTaylorSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsTaylorSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsTaylorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsTaylorDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsTaylorDeviceNone sets device to None.
+func SignalWindowsTaylorDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsChebwin = &function{path: "signal.windows.chebwin"}
+
+// SignalWindowsChebwin is signal.windows.chebwin: The Dolph-Chebyshev window (scipy.signal.windows.chebwin): every side lobe `at` dB below the main one, which is as narrow as that allows. Example: chebwin(3, 60) is [0.501, 1, 0.501].
+// Its options: SignalWindowsChebwinM, SignalWindowsChebwinAt, SignalWindowsChebwinSym, SignalWindowsChebwinDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsChebwin(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsChebwin.call(nil, opts)
+}
+
+// SignalWindowsChebwinM sets M: The number of points. Required.
+func SignalWindowsChebwinM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsChebwinAt sets at: The attenuation, in dB. Required.
+func SignalWindowsChebwinAt(v float64) Option { return With("at", Float(v)) }
+
+// SignalWindowsChebwinSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsChebwinSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsChebwinDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsChebwinDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsChebwinDeviceNone sets device to None.
+func SignalWindowsChebwinDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsKaiserBesselDerived = &function{path: "signal.windows.kaiser_bessel_derived"}
+
+// SignalWindowsKaiserBesselDerived is signal.windows.kaiser_bessel_derived: The Kaiser-Bessel derived window (scipy.signal.windows.kaiser_bessel_derived), for the modified cosine transform: an even number of points, symmetric only. Example: kaiser_bessel_derived(4, 0) is [0.577, 0.816, 0.816, 0.577].
+// Its options: SignalWindowsKaiserBesselDerivedM, SignalWindowsKaiserBesselDerivedBeta, SignalWindowsKaiserBesselDerivedSym, SignalWindowsKaiserBesselDerivedDevice.
+// It returns the function's outputs by name: w (data).
+func SignalWindowsKaiserBesselDerived(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsKaiserBesselDerived.call(nil, opts)
+}
+
+// SignalWindowsKaiserBesselDerivedM sets M: The number of points. Required.
+func SignalWindowsKaiserBesselDerivedM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsKaiserBesselDerivedBeta sets beta: The Kaiser window's shape. Required.
+func SignalWindowsKaiserBesselDerivedBeta(v float64) Option { return With("beta", Float(v)) }
+
+// SignalWindowsKaiserBesselDerivedSym sets sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last. Default: True.
+func SignalWindowsKaiserBesselDerivedSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsKaiserBesselDerivedDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsKaiserBesselDerivedDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsKaiserBesselDerivedDeviceNone sets device to None.
+func SignalWindowsKaiserBesselDerivedDeviceNone() Option { return With("device", None()) }
 
 var fnSignalWindowsDpss = &function{path: "signal.windows.dpss"}
 
@@ -23463,6 +31865,27 @@ func SpecialLogSoftmaxDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLogSoftmaxDeviceNone sets device to None.
 func SpecialLogSoftmaxDeviceNone() Option { return With("device", None()) }
 
+var fnSpecialRootsLegendre = &function{path: "special.roots_legendre"}
+
+// SpecialRootsLegendre is special.roots_legendre: The nodes and weights of the Gauss-Legendre rule of n points on [-1, 1] (SciPy's roots_legendre), float64: the sum of w f(x) is the integral of f for every polynomial of degree 2 n - 1 or less. The nodes ascend and are symmetric about 0. mu=True also returns the sum of the weights, 2. Example: roots_legendre(2) gives nodes -0.57735027 and 0.57735027 and weights 1 and 1. Each node is found by itself, by Newton's steps on the polynomial, so every device gives the same bits.
+// Its options: SpecialRootsLegendreN, SpecialRootsLegendreMu, SpecialRootsLegendreDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsLegendre(opts ...Option) (Outputs, error) {
+	return fnSpecialRootsLegendre.call(nil, opts)
+}
+
+// SpecialRootsLegendreN sets n: The points of the rule, at least 1. Required.
+func SpecialRootsLegendreN(v int64) Option { return With("n", Int(v)) }
+
+// SpecialRootsLegendreMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsLegendreMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsLegendreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsLegendreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsLegendreDeviceNone sets device to None.
+func SpecialRootsLegendreDeviceNone() Option { return With("device", None()) }
+
 var fnSpecialBetainc = &function{path: "special.betainc"}
 
 // SpecialBetainc is special.betainc: Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)) * integral from 0 to x of t^(a-1) (1-t)^(b-1) dt, as scipy.special.betainc: the CDF of the beta distribution, elementwise over the broadcast of a, b and x. a, b >= 0 and 0 <= x <= 1; at a = 0 or b = 0 (and infinite a or b) the pointwise limits in x SciPy states; NaN outside the domain. The same bits on every device. Example: betainc(2.2, 3.1, 0.4) is 0.49339638807619446.
@@ -24606,7 +33029,7 @@ func StatsBernoulliVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsBernoulliStd = &function{path: "stats.bernoulli.std"}
 
-// StatsBernoulliStd is stats.bernoulli.std: Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var. Example: stats.bernoulli.std(0.5) is 0.5.
+// StatsBernoulliStd is stats.bernoulli.std: Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var (NaN where p is outside [0, 1]). Example: stats.bernoulli.std(0.5) is 0.5.
 // Its arrays: p (F64/F32); loc (F64/F32, nil: not given).
 // Its options: StatsBernoulliStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -25086,7 +33509,7 @@ func StatsBinomSfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsBinomPpf = &function{path: "stats.binom.ppf"}
 
-// StatsBinomPpf is stats.binom.ppf: Percent point function (inverse of cdf) of the binomial distribution, as scipy.stats.binom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + n at q = 1. Example: stats.binom.ppf(0.6, 5, 0.5) is 3.0.
+// StatsBinomPpf is stats.binom.ppf: Percent point function (inverse of cdf) of the binomial distribution, as scipy.stats.binom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + n at q = 1, NaN for a q outside [0, 1]. Example: stats.binom.ppf(0.6, 5, 0.5) is 3.0.
 // Its arrays: q (F64/F32); n (F64/F32); p (F64/F32); loc (F64/F32, nil: not given).
 // Its options: StatsBinomPpfDevice.
 // It returns the function's outputs by name: result (data).
@@ -29406,7 +37829,7 @@ func StatsGeomVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGeomStd = &function{path: "stats.geom.std"}
 
-// StatsGeomStd is stats.geom.std: Standard deviation of the geometric distribution, as scipy.stats.geom.std(p, loc=0): the square root of var. Example: stats.geom.std(0.5) is sqrt(2) = 1.4142135623730951.
+// StatsGeomStd is stats.geom.std: Standard deviation of the geometric distribution, as scipy.stats.geom.std(p, loc=0): the square root of var (NaN where p is outside (0, 1]). Example: stats.geom.std(0.5) is sqrt(2) = 1.4142135623730951.
 // Its arrays: p (F64/F32); loc (F64/F32, nil: not given).
 // Its options: StatsGeomStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -35295,7 +43718,7 @@ func StatsNbinomVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNbinomStd = &function{path: "stats.nbinom.std"}
 
-// StatsNbinomStd is stats.nbinom.std: Standard deviation of the negative binomial distribution, as scipy.stats.nbinom.std(n, p, loc=0): the square root of var. Example: stats.nbinom.std(2, 0.5) is 2.0.
+// StatsNbinomStd is stats.nbinom.std: Standard deviation of the negative binomial distribution, as scipy.stats.nbinom.std(n, p, loc=0): the square root of var (NaN where n is not positive or p is outside (0, 1]). Example: stats.nbinom.std(2, 0.5) is 2.0.
 // Its arrays: n (F64/F32); p (F64/F32); loc (F64/F32, nil: not given).
 // Its options: StatsNbinomStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -37825,7 +46248,7 @@ func StatsRandintPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRandintMean = &function{path: "stats.randint.mean"}
 
-// StatsRandintMean is stats.randint.mean: Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.
+// StatsRandintMean is stats.randint.mean: Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64 (NaN where high is not above low, or either is no integer). The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.
 // Its arrays: low (F64/F32); high (F64/F32); loc (F64/F32, nil: not given).
 // Its options: StatsRandintMeanDevice.
 // It returns the function's outputs by name: result (data).

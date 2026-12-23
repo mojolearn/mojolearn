@@ -8,7 +8,7 @@ classdef GammaRegressor < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     alpha: The l2 penalty strength, >= 0 (float, default 1.0).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
-%     solver: Both values run the same L-BFGS fit (str, default "lbfgs").
+%     solver: The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran (str, default "newton-cholesky").
 %     max_iter: Maximum number of solver iterations (int, default 100).
 %     tol: The stopping tolerance (float, default 0.0001).
 %     warm_start: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError` (bool, default false).

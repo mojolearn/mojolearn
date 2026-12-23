@@ -21,7 +21,7 @@ function varargout = woe_binning(varargin)
 %     min_event_rate_diff: Minimum event-rate difference between consecutive bins, in [0, 1) (int|float, default 0).
 %     cat_cutoff: Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none) (int|float|None, default null).
 %     divergence: The merge's objective: 'iv' (str, default "iv").
-%     solver: Every exact solver name runs the exact dynamic programme (str, default "cp").
+%     solver: 'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError (str, default "cp").
 %     max_pvalue: Must be None (int|float|None, default null).
 %     gamma: Must be 0 (no IV regularization) (int|float, default 0).
 %     user_splits: Must be None (list|array|None, default null).

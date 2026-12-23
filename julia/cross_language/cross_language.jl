@@ -148,6 +148,8 @@ function main()
     estimator("factor_analysis", () -> ML.FactorAnalysis(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, ("transform", ML.transform))
     # kernel_pca
     estimator("kernel_pca", () -> ML.KernelPCA(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, ("transform", ML.transform))
+    # nca
+    estimator("nca", () -> ML.NeighborhoodComponentsAnalysis(; max_iter = 5), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], ("transform", ML.transform))
     # umap
     estimator("umap", () -> ML.UMAP(; n_neighbors = 5, target_metric = "l2", n_epochs = 32), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, ("transform", ML.transform))
     # standard_scaler

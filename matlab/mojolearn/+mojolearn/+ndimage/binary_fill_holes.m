@@ -5,8 +5,8 @@ function varargout = binary_fill_holes(varargin)
 %     input: an array (F32).
 %     structure: an array (F32), optional.
 %     output: Only None (None|array, default null).
-%     origin: Only 0 (or one 0 per axis) (int|float|list|tuple, default 0).
-%     axes: scipy's axes the structure acts over: only None (every axis) (int|tuple|None, default null).
+%     origin: Where the structure's centre lies from its middle element, one whole number or one for each filtered axis (int|float|list|tuple, default 0).
+%     axes: The axes the structure acts over (None: every axis) (int|tuple|list|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: out

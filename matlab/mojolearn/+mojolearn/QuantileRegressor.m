@@ -1,5 +1,5 @@
 classdef QuantileRegressor < mojolearn.Model
-%QUANTILEREGRESSOR  Linear regression that predicts a conditional quantile.
+%QUANTILEREGRESSOR  Linear regression that predicts a conditional quantile: scikit-learn's QuantileRegressor. The default solver is ADMM, an iterative method that serves any size; scikit-learn's solver names solve the fit's linear program and give the exact vertex solution for problems that fit in memory.
 %
 %   m = mojolearn.QuantileRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -9,13 +9,13 @@ classdef QuantileRegressor < mojolearn.Model
 %     quantile: The quantile to predict, strictly between 0 and 1 (float, default 0.5).
 %     alpha: The l1 penalty strength, >= 0 (float, default 1.0).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
-%     solver: 'highs' (the default) runs this library's one solver: ADMM on the quantile loss, stopped by max_iter and tol, which reaches scikit-learn's linear-programming solution to tol rather than exactly. scikit-learn's other solver names raise NotImplementedError (str, default "highs").
-%     solver_options: Options of the solver, by the names scikit-learn passes to SciPy's HiGHS solvers. 'maxiter' is the most solver iterations; 'primal_feasibility_tolerance', 'dual_feasibility_tolerance' and 'ipm_optimality_tolerance' are stopping tolerances, of which the smallest given is used; 'presolve' and disp=False are accepted and change nothing. They count and stop this library's ADMM solver, whose iterations are not simplex steps. 'time_limit', disp=True and any other name raise NotImplementedError. 'maxiter' cannot be given together with max_iter, nor a tolerance together with tol (dict|None, default null).
-%     max_iter: A Mojolearn parameter scikit-learn does not have (its linprog solvers take solver_options): the most ADMM iterations (int, default 5000).
-%     tol: A Mojolearn parameter scikit-learn does not have: the ADMM stopping tolerance on the primal and dual residuals (float, default 0.0001).
+%     solver: The solver. The default is ADMM ('admm', a Mojolearn solver), which serves any size; scikit-learn's words give the exact vertex solution of the linear program for problems that fit. 'admm' is stopped by max_iter and tol and reaches the solution to tol; its memory grows with n, not n^2. 'highs' (scikit-learn's default) and 'highs-ds' solve scikit-learn's linear program by the dual simplex method, 'highs-ipm' and 'interior-point' by the interior-point method (then a crossover to a vertex), 'revised simplex' by the primal simplex method, in float64, the same bits on every device. These hold the program dense, about 6 n^2 float64 values for n samples, and a fit that would pass the limit of one fit raises ValueError. On a GPU the linear program is built and solved on the device, the solve by one device thread (str, default "admm").
+%     solver_options: Options of the solver, by the names scikit-learn passes to SciPy's linprog. With a linear-programming solver ('highs', 'highs-ds', 'highs-ipm', 'interior-point', 'revised simplex'): 'maxiter' is the most pivots or iterations (None: 5000 pivots, or 50 for each column and row of the program where that is more; 1000 iterations for the interior-point method), 'primal_feasibility_tolerance' and 'dual_feasibility_tolerance' the method's tolerances (1e-9 for the simplex methods, 1e-7 for the interior-point method), 'ipm_optimality_tolerance' the interior-point method's (1e-8; a simplex method refuses it). With solver='admm' 'maxiter' is the most ADMM iterations and the smallest tolerance given is its stopping tolerance; 'maxiter' cannot then be given together with max_iter, nor a tolerance together with tol. For every solver 'presolve' and disp=False are accepted and change nothing; 'time_limit', disp=True and any other name raise NotImplementedError (dict|None, default null).
+%     max_iter: A Mojolearn parameter scikit-learn does not have: the most iterations of solver='admm'. With a linear-programming solver give solver_options={'maxiter': ...}; a value other than the default is then refused (int, default 5000).
+%     tol: A Mojolearn parameter scikit-learn does not have: the stopping tolerance of solver='admm' on its primal and dual residuals. With a linear-programming solver give the tolerances in solver_options; a value other than the default is then refused (float, default 0.0001).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
-%   Fitted attributes (properties): coef_, intercept_, n_iter_, n_features_in_
+%   Fitted attributes (properties): coef_, intercept_, n_iter_, solver_, n_features_in_
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 
@@ -23,6 +23,7 @@ classdef QuantileRegressor < mojolearn.Model
         coef_  % The fitted coefficients.
         intercept_  % The fitted intercept.
         n_iter_  % The number of solver iterations run.
+        solver_  % The solver that ran: 'ADMM', 'primal simplex', 'dual simplex' or 'interior point'.
         n_features_in_  % The number of features seen in `fit`.
     end
 
@@ -41,6 +42,10 @@ classdef QuantileRegressor < mojolearn.Model
 
         function v = get.n_iter_(obj)
             v = obj.attribute('n_iter_');
+        end
+
+        function v = get.solver_(obj)
+            v = obj.attribute('solver_');
         end
 
         function v = get.n_features_in_(obj)

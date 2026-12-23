@@ -22,7 +22,7 @@ pheno_graph(clustering_algo = "louvain", k = 30, directed = FALSE, prune = FALSE
 \item{q_tol}{Louvain: the minimum modularity gain for another level (default 0.001).}
 \item{louvain_time_limit}{Accepted for compatibility; Louvain runs until it converges (default 2000).}
 \item{nn_method}{Accepted for compatibility: 'kdtree' and 'brute' both name the one exact search (default "kdtree").}
-\item{partition_type}{Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition) (default NULL).}
+\item{partition_type}{Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). 'ModularityVertexPartition' has no resolution, as in leidenalg, and raises ValueError when `resolution_parameter` is given and is not 1 (default NULL).}
 \item{resolution_parameter}{Leiden: the resolution of the quality function; None is 1 (default 1).}
 \item{n_iterations}{Leiden: iterations of the whole algorithm; a negative value runs until the quality stops improving (default -1).}
 \item{use_weights}{Leiden: cluster the weighted graph; False gives every edge weight 1 (default TRUE).}

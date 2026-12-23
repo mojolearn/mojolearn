@@ -20,8 +20,8 @@ optics(..., min_samples = 5, max_eps = Inf, metric = "minkowski", p = 2,
 \item{xi}{Minimum steepness of the reachability plot at a cluster boundary ('xi' extraction) (default 0.05).}
 \item{predecessor_correction}{Correct clusters with the predecessors of the ordering ('xi' extraction) (default TRUE).}
 \item{min_cluster_size}{Minimum cluster size of the xi extraction; None uses `min_samples` (default NULL).}
-\item{algorithm}{Accepted for scikit-learn compatibility; the search is exact (default "auto").}
-\item{leaf_size}{Accepted for scikit-learn compatibility; no tree is built (default 30).}
+\item{algorithm}{How the core distances are found: 'auto' (the default) and 'brute' take them from the pairwise distances; 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take them from one k-nearest-neighbors query of it ('euclidean', 'manhattan', 'chebyshev' and 'minkowski'). The ordering is found from the pairwise distances whatever the word (default "auto").}
+\item{leaf_size}{The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is searched, never the result. 'auto' and 'brute' do not read it (default 30).}
 \item{memory}{Accepted for scikit-learn compatibility; nothing is cached (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

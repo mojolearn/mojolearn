@@ -28,7 +28,7 @@ classdef RidgeClassifier < mojolearn.Model
         classes_  % The sorted class labels.
         n_features_in_  % The number of features seen in `fit`.
         n_iter_  % None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers).
-        solver_  % The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True.
+        solver_  % The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
     end
 
     methods

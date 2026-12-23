@@ -20,6 +20,10 @@ function c = ml_generated()
 %   fft.ifft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   fft.rfft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   fft.irfft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.hfftn.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.ihfftn.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.hfft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.ihfft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   linalg.matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg.matmul.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.matmul.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
@@ -155,7 +159,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '1128753830237796021';
+c.schema_hash = '686343110292543853';
 c.abi_version = 17;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072);

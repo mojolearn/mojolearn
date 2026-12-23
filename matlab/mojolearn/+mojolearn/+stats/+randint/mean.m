@@ -1,5 +1,5 @@
 function varargout = mean(varargin)
-%MEAN  Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.
+%MEAN  Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64 (NaN where high is not above low, or either is no integer). The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.
 %   [result] = mojolearn.stats.randint.mean(low, high, loc, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     low: an array (F64/F32).

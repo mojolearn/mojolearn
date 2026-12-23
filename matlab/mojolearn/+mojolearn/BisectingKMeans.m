@@ -14,7 +14,7 @@ classdef BisectingKMeans < mojolearn.Model
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     tol: Convergence tolerance of each bisection (float, default 0.0001).
 %     copy_x: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
-%     algorithm: Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations (str, default "lloyd").
+%     algorithm: 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here and give the same result: Elkan's method only skips distance computations by the triangle inequality, and brings no speed difference here (str, default "lloyd").
 %     bisecting_strategy: Which cluster is split next: the one with the biggest inertia or the largest one (str, default "biggest_inertia").
 %     store_history: A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per bisection in `history_`. With False (the default) nothing is kept and the fit does no extra work (bool, default false).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.

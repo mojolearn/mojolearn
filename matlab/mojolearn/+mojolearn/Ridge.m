@@ -24,7 +24,7 @@ classdef Ridge < mojolearn.Model
     properties (Dependent)
         coef_  % The fitted coefficients: shape (n_features,) for one target (a `y` of shape (n_samples,) or (n_samples, 1)), else (n_targets, n_features).
         intercept_  % The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False.
-        solver_  % The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True.
+        solver_  % The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
         n_iter_  % None (scikit-learn's value for its closed-form and 'lbfgs' solvers).
         n_features_in_  % The number of features seen in `fit`.
         input_copied_  % Whether `fit` had to copy `X` to float32 C order.

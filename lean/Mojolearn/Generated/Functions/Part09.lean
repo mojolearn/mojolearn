@@ -5,326 +5,362 @@
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
 
-namespace Mojolearn.Special
-
-/-- The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951, 0.5, 0.7310585786300049]. Arrays: `x` (F32/F64). Python's `special.expit`; returns its output. -/
-def expit (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 720 "special.expit" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3 and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: logit([0.25, 0.5, 0.75]) is [-1.0986122886681098, 0.0, 1.0986122886681098]. Arrays: `x` (F32/F64). Python's `special.logit`; returns its output. -/
-def logit (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 721 "special.logit" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453. Arrays: `x` (F32/F64). Python's `special.log_expit`; returns its output. -/
-def logExpit (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 722 "special.log_expit" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11. Arrays: `x` (F32/F64). Python's `special.log1p`; returns its output. -/
-def log1p (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 723 "special.log1p" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10. Arrays: `x` (F32/F64). Python's `special.expm1`; returns its output. -/
-def expm1 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 724 "special.expm1" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781]. Arrays: `x` (F32/F64), `y` (F32/F64). Python's `special.xlogy`; returns its output. -/
-def xlogy (x : NDArray) (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 725 "special.xlogy" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906]. Arrays: `x` (F32/F64), `y` (F32/F64). Python's `special.xlog1py`; returns its output. -/
-def xlog1py (x : NDArray) (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 726 "special.xlog1py" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr); summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264, 0.0]. Arrays: `x` (F32/F64). Python's `special.entr`; returns its output. -/
-def entr (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 727 "special.entr" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x = 0 and y >= 0, +inf otherwise, NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the Kullback-Leibler divergence in nats. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: rel_entr([0.5, 0.0], [0.25, 0.5]) is [0.34657359027997264, 0.0]. Arrays: `x` (F32/F64), `y` (F32/F64). Python's `special.rel_entr`; returns its output. -/
-def relEntr (x : NDArray) (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 728 "special.rel_entr" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Example: softplus([-1, 0, 1]) is [0.31326168751822286, 0.6931471805599453, 1.3132616875182228]. Arrays: `x` (F32/F64). Python's `special.softplus`; returns its output. -/
-def softplus (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 729 "special.softplus" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082]. Arrays: `x` (F32/F64). Python's `special.i0`; returns its output. -/
-def i0 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 730 "special.i0" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. Real arguments only: a complex x is refused by its dtype. Computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90). Arrays: `x` (F32/F64), `q` (F32/F64, optional). Python's `special.zeta`; returns its output. -/
-def zeta (x : NDArray) (q : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 731 "special.zeta" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "q" q) (Runtime.given #[("device", device)] kwargs)
-
-/-- The polygamma function psi^(n)(x), the n-th derivative of the digamma function, element by element over the broadcast arguments (scipy.special.polygamma). n = 0 is digamma(x); a whole number n >= 1 gives (-1)^(n+1) n! zeta(n + 1, x). n must be a whole number >= 0: a negative or fractional n gives NaN, as in SciPy. +inf at x = 0 and the negative integers, values between them, 0 at +inf for n >= 1; n! overflows above n = 170 (34 for float32), giving +-inf as in SciPy. NaN gives NaN. Accuracy is zeta's (a few units in the last place for x > 0); a float32 array gives float32 results from the float32 zeta and digamma. Example: polygamma(1, [2.0, 3.0]) is [0.6449340668482264, 0.39493406684822646] (pi^2 / 6 - 1 and pi^2 / 6 - 5/4), and polygamma(0, x) equals digamma(x). Arrays: `n` (F32/F64), `x` (F32/F64). Python's `special.polygamma`; returns its output. -/
-def polygamma (n : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 732 "special.polygamma" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0]. Arrays: `z` (F32/F64). Python's `special.gamma`; returns its output. -/
-def gamma (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 733 "special.gamma" (#[("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001. Arrays: `z` (F32/F64). Python's `special.loggamma`; returns its output. -/
-def loggamma (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 734 "special.loggamma" (#[("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664]. Arrays: `z` (F32/F64). Python's `special.rgamma`; returns its output. -/
-def rgamma (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 735 "special.rgamma" (#[("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The sign of the gamma function, element by element (scipy.special.gammasgn): 1 for x > 0, the sign of the zero at 0.0 and -0.0, 1 or -1 between the poles, NaN at the negative integers and at -inf. Exact. gamma(x) is gammasgn(x) * exp(gammaln(x)). Example: gammasgn([1.5, -0.5, -1.5]) is [1.0, -1.0, 1.0]. Arrays: `x` (F32/F64). Python's `special.gammasgn`; returns its output. -/
-def gammasgn (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 736 "special.gammasgn" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The beta function gamma(a) gamma(b) / gamma(a + b), element by element over the broadcast arguments (scipy.special.beta). inf where a or b is 0 or a negative integer, except its finite limit for a positive whole other argument with a + b <= 0. Below 1e-13 relative where every gamma is finite; beyond, the logarithm's error grows by its size. Example: beta(2.0, 3.0) is 1/12 = 0.08333333333333333. Arrays: `a` (F32/F64), `b` (F32/F64). Python's `special.beta`; returns its output. -/
-def beta (a : NDArray) (b : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 737 "special.beta" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The logarithm of the absolute value of the beta function, element by element over the broadcast arguments (scipy.special.betaln), without overflow or underflow: at large arguments the two large log-gammas are never subtracted from each other. About 1e-13 absolute or 1e-15 relative, whichever is larger. Example: betaln(2.0, 3.0) is log(1/12) = -2.484906649788. Arrays: `a` (F32/F64), `b` (F32/F64). Python's `special.betaln`; returns its output. -/
-def betaln (a : NDArray) (b : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 738 "special.betaln" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The Pochhammer symbol, or rising factorial, (z)_m = gamma(z + m) / gamma(z), element by element over the broadcast arguments (scipy.special.poch); z (z + 1) ... (z + m - 1) for a whole m > 0, exact while it is a whole number below 2^53. inf where only z + m is a pole of gamma, 0 where only z is. Below 1e-13 relative. Example: poch(3.0, 2.0) is 12.0. Arrays: `z` (F32/F64), `m` (F32/F64). Python's `special.poch`; returns its output. -/
-def poch (z : NDArray) (m : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 739 "special.poch" (#[("z", (Option.some z)), ("m", (Option.some m))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. Example: multigammaln(23.5, 10) is 454.1488605074416. Arrays: `a` (F32/F64), `d` (F32/F64). Python's `special.multigammaln`; returns its output. -/
-def multigammaln (a : NDArray) (d : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 740 "special.multigammaln" (#[("a", (Option.some a)), ("d", (Option.some d))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The binomial coefficient of two real numbers, gamma(x + 1) / (gamma(y + 1) gamma(x - y + 1)), element by element over the broadcast arguments (scipy.special.binom). NaN where x is a negative integer. For a whole y the product of its factors: exact while it is a whole number below 2^53 (SciPy uses the product for y below 20). Below 1e-13 relative otherwise. Example: binom(10.0, 3.0) is 120.0 and binom(2.5, 2.0) is 1.875. Arrays: `x` (F32/F64), `y` (F32/F64). Python's `special.binom`; returns its output. -/
-def binom (x : NDArray) (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 741 "special.binom" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The number of combinations of N things taken k at a time, element by element over the broadcast arguments (scipy.special.comb). 0 where N < 0, k < 0 or k > N; with repetition=True the number of multisets, binom(N + k - 1, k), 1 at k = 0. A floating-point number, exact while it is below 2^53, or with exact=True an int64. NaN gives NaN. Example: comb(10, 3) is 120.0 and comb(10, 3, repetition=True) is 220.0. Arrays: `N` (F32/F64), `k` (F32/F64). Python's `special.comb`; returns its output. -/
-def comb (N : NDArray) (k : NDArray) (exact : Arg := .unset) (repetition : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 742 "special.comb" (#[("N", (Option.some N)), ("k", (Option.some k))]) (Runtime.given #[("exact", exact), ("repetition", repetition), ("device", device)] kwargs)
-
-/-- The number of k-permutations of N things, N! / (N - k)!, element by element over the broadcast arguments (scipy.special.perm). 0 where N < 0, k < 0 or k > N. A floating-point number, exact while it is below 2^53, or with exact=True an int64. NaN gives NaN. Example: perm(10, 3) is 720.0. Arrays: `N` (F32/F64), `k` (F32/F64). Python's `special.perm`; returns its output. -/
-def perm (N : NDArray) (k : NDArray) (exact : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 743 "special.perm" (#[("N", (Option.some N)), ("k", (Option.some k))]) (Runtime.given #[("exact", exact), ("device", device)] kwargs)
-
-/-- The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0]. Arrays: `n` (F32/F64). Python's `special.factorial`; returns its output. -/
-def factorial (n : NDArray) (exact : Arg := .unset) (extend : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 744 "special.factorial" (#[("n", (Option.some n))]) (Runtime.given #[("exact", exact), ("extend", extend), ("device", device)] kwargs)
-
-/-- The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0. Arrays: `n` (F32/F64). Python's `special.factorial2`; returns its output. -/
-def factorial2 (n : NDArray) (exact : Arg := .unset) (extend : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 745 "special.factorial2" (#[("n", (Option.some n))]) (Runtime.given #[("exact", exact), ("extend", extend), ("device", device)] kwargs)
-
-/-- The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0]. Arrays: `n` (F32/F64), `k` (F32/F64). Python's `special.factorialk`; returns its output. -/
-def factorialk (n : NDArray) (k : NDArray) (exact : Arg := .unset) (extend : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 746 "special.factorialk" (#[("n", (Option.some n)), ("k", (Option.some k))]) (Runtime.given #[("exact", exact), ("extend", extend), ("device", device)] kwargs)
-
-/-- The inverse of the error function, element by element (scipy.special.erfinv): the x with erf(x) = y, -inf at -1, inf at 1, NaN outside [-1, 1]. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfinv(0.5) is 0.4769362762044699. Arrays: `y` (F32/F64). Python's `special.erfinv`; returns its output. -/
-def erfinv (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 747 "special.erfinv" (#[("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The inverse of the complementary error function, element by element (scipy.special.erfcinv): the x with erfc(x) = y, inf at 0, -inf at 2, NaN outside [0, 2]. A tiny y keeps its digits, where erfinv(1 - y) would lose them. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfcinv(0.5) is 0.4769362762044699. Arrays: `y` (F32/F64). Python's `special.erfcinv`; returns its output. -/
-def erfcinv (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 748 "special.erfcinv" (#[("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The scaled complementary error function exp(x^2) erfc(x), element by element (scipy.special.erfcx): it stays an ordinary number, about 1 / (sqrt(pi) x), where erfc underflows. 0 at inf, inf below -26.7. Below 2e-15 relative. A complex argument gives wofz(1j * x). Example: erfcx([0.0, 1.0]) is [1.0, 0.427583576155807]. Arrays: `x` (F32/F64/C64/C128). Python's `special.erfcx`; returns its output. -/
-def erfcx (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 749 "special.erfcx" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The imaginary error function -i erf(i x) = 2 / sqrt(pi) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.erfi); odd, infinite above 26.7. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: erfi(1.0) is 1.6504257587975428. Arrays: `z` (F32/F64/C64/C128). Python's `special.erfi`; returns its output. -/
-def erfi (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 750 "special.erfi" (#[("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- Dawson's integral exp(-x^2) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.dawsn); odd, about 1 / (2 x) for a large x. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: dawsn(1.0) is 0.5380795069127684. Arrays: `x` (F32/F64/C64/C128). Python's `special.dawsn`; returns its output. -/
-def dawsn (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 751 "special.dawsn" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The Faddeeva function w(z) = exp(-z^2) erfc(-i z), element by element (scipy.special.wofz). The argument is complex or real; the result is complex64 for a complex64 or float32 array, else complex128, computed in float64. About 1e-15 relative in the upper half plane; below the real axis it grows as exp(Im(z)^2 - Re(z)^2) does, its error with the size of that exponent, and overflows to an infinity. Example: wofz(1j) is 0.427583576155807 (erfcx(1)), and wofz(1.0) is 0.36787944117144233 + 0.6071577058413937j. Arrays: `z` (F32/F64/C64/C128). Python's `special.wofz`; returns its output. -/
-def wofz (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 752 "special.wofz" (#[("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- Voigt's profile, element by element over the broadcast arguments (scipy.special.voigt_profile): the convolution of a normal density of standard deviation sigma with a Cauchy density of half width gamma. The normal density at gamma = 0, the Cauchy density at sigma = 0, the unit mass at 0 (inf there, 0 elsewhere) at both. About 1e-14 relative. Example: voigt_profile(0.0, 1.0, 1.0) is 0.2087092. Arrays: `x` (F32/F64), `sigma` (F32/F64), `gamma` (F32/F64). Python's `special.voigt_profile`; returns its output. -/
-def voigtProfile (x : NDArray) (sigma : NDArray) (gamma : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 753 "special.voigt_profile" (#[("x", (Option.some x)), ("sigma", (Option.some sigma)), ("gamma", (Option.some gamma))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228). Arrays: `z` (F32/F64). Python's `special.fresnel`; returns its output (several: `Value.fields` by name: S, C). -/
-def fresnel (z : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 754 "special.fresnel" (#[("z", (Option.some z))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The elementwise function of the Kullback-Leibler divergence, x log(x / y) - x + y for x > 0 and y > 0, over the broadcast arguments (scipy.special.kl_div): y for x = 0 and y >= 0, inf otherwise; it is never negative. Computed without cancellation where x is near y. Example: kl_div(1.0, 2.0) is 1 - log(2) = 0.3068528194400547. Arrays: `x` (F32/F64), `y` (F32/F64). Python's `special.kl_div`; returns its output. -/
-def klDiv (x : NDArray) (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 755 "special.kl_div" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- Huber's loss, element by element over the broadcast arguments (scipy.special.huber): r^2 / 2 for |r| <= delta, delta (|r| - delta / 2) beyond, inf for a negative delta. Example: huber(1.0, [0.5, 3.0]) is [0.125, 2.5]. Arrays: `delta` (F32/F64), `r` (F32/F64). Python's `special.huber`; returns its output. -/
-def huber (delta : NDArray) (r : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 756 "special.huber" (#[("delta", (Option.some delta)), ("r", (Option.some r))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The pseudo-Huber loss delta^2 (sqrt(1 + (r / delta)^2) - 1), element by element over the broadcast arguments (scipy.special.pseudo_huber): 0 where delta or r is 0, inf for a negative delta. A few units in the last place for every r, a small one included. Example: pseudo_huber(4.0, 3.0) is 4.0. Arrays: `delta` (F32/F64), `r` (F32/F64). Python's `special.pseudo_huber`; returns its output. -/
-def pseudoHuber (delta : NDArray) (r : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 757 "special.pseudo_huber" (#[("delta", (Option.some delta)), ("r", (Option.some r))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The cube root, element by element (scipy.special.cbrt); real for a negative x. Within one unit in the last place, and exact for a perfect cube. Example: cbrt([-8.0, 27.0]) is [-2.0, 3.0]. Arrays: `x` (F32/F64). Python's `special.cbrt`; returns its output. -/
-def cbrt (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 758 "special.cbrt" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- 2 to the power x, element by element (scipy.special.exp2): exact for a whole x, about 2e-16 relative otherwise; inf from 1024 on. Example: exp2([0.5, 3.0]) is [1.4142135623730951, 8.0]. Arrays: `x` (F32/F64). Python's `special.exp2`; returns its output. -/
-def exp2 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 759 "special.exp2" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- 10 to the power x, element by element (scipy.special.exp10): exact for x = 0, 1, ..., 22, below 2e-15 relative otherwise; inf above 308.25. Example: exp10([0.5, 3.0]) is [3.1622776601683795, 1000.0]. Arrays: `x` (F32/F64). Python's `special.exp10`; returns its output. -/
-def exp10 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 760 "special.exp10" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1 is 0. Arrays: `x` (F32/F64). Python's `special.cosm1`; returns its output. -/
-def cosm1 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 761 "special.cosm1" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- x^y - 1 without the cancellation where x^y is near 1, element by element over the broadcast arguments (scipy.special.powm1). A negative x needs a whole y (NaN otherwise); x = 0 gives -1 for y > 0 and inf for y < 0. About 1e-15 relative while x^y is below e; beyond, the error of a power grows with y log(x). Example: powm1(1.2, 3.0) is 0.728. Arrays: `x` (F32/F64), `y` (F32/F64). Python's `special.powm1`; returns its output. -/
-def powm1 (x : NDArray) (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 762 "special.powm1" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The normalized sinc function sin(pi x) / (pi x), element by element (scipy.special.sinc, which is numpy.sinc): 1 at 0, and exactly 0 at every other whole number, where NumPy answers about 1e-17. NaN at +-inf. A few units in the last place. Example: sinc(0.5) is 2 / pi = 0.6366197723675814. Arrays: `x` (F32/F64). Python's `special.sinc`; returns its output. -/
-def sinc (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 763 "special.sinc" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The relative error exponential (exp(x) - 1) / x, element by element (scipy.special.exprel): 1 at 0, 0 at -inf, inf above 716.3. A few units in the last place. Example: exprel([0.0, 1.0]) is [1.0, 1.718281828459045]. Arrays: `x` (F32/F64). Python's `special.exprel`; returns its output. -/
-def exprel (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 764 "special.exprel" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0]. Arrays: `x` (F32/F64). Python's `special.sindg`; returns its output. -/
-def sindg (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 765 "special.sindg" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose cosine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: cosdg([90.0, 180.0]) is [0.0, -1.0]. Arrays: `x` (F32/F64). Python's `special.cosdg`; returns its output. -/
-def cosdg (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 766 "special.cosdg" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The tangent of an angle in degrees, element by element (scipy.special.tandg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 90 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: tandg([45.0, 135.0]) is [1.0, -1.0]. Arrays: `x` (F32/F64). Python's `special.tandg`; returns its output. -/
-def tandg (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 767 "special.tandg" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The cotangent of an angle in degrees, element by element (scipy.special.cotdg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 0 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: cotdg([45.0, 90.0]) is [1.0, 0.0]. Arrays: `x` (F32/F64). Python's `special.cotdg`; returns its output. -/
-def cotdg (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 768 "special.cotdg" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- An angle of d degrees, m minutes and s seconds in radians, element by element over the broadcast arguments (scipy.special.radian). A unit or two in the last place. Example: radian(180.0, 0.0, 0.0) is 3.141592653589793. Arrays: `d` (F32/F64), `m` (F32/F64), `s` (F32/F64). Python's `special.radian`; returns its output. -/
-def radian (d : NDArray) (m : NDArray) (s : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 769 "special.radian" (#[("d", (Option.some d)), ("m", (Option.some m)), ("s", (Option.some s))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The arithmetic-geometric mean, element by element over the broadcast arguments (scipy.special.agm): 0 where one argument is 0, NaN for arguments of opposite signs, minus the mean of the magnitudes for two negative ones. A few units in the last place. Example: agm(24.0, 6.0) is 13.458171481725614. Arrays: `a` (F32/F64), `b` (F32/F64). Python's `special.agm`; returns its output. -/
-def agm (a : NDArray) (b : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 770 "special.agm" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. Example: expi(1.0) is 1.8951178163559368. Arrays: `x` (F32/F64). Python's `special.expi`; returns its output. -/
-def expi (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 771 "special.expi" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative x, where its principal branch is complex. It is expn(1, x). Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026. Arrays: `z` (F32/F64). Python's `special.exp1`; returns its output. -/
-def exp1 (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 772 "special.exp1" (#[("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The generalized exponential integral E_n(x), the integral of exp(-x t) / t^n from 1 to inf, element by element over the broadcast arguments (scipy.special.expn): n is a whole number >= 0 and x >= 0; NaN outside, a fractional n included (SciPy truncates it with a warning). At x = 0 inf for n below 2, else 1 / (n - 1). Below 1e-14 relative. Example: expn(2, 1.0) is 0.14849550677592205. Arrays: `n` (F32/F64), `x` (F32/F64). Python's `special.expn`; returns its output. -/
-def expn (n : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 773 "special.expn" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936). Arrays: `x` (F32/F64). Python's `special.shichi`; returns its output (several: `Value.fields` by name: si, ci). -/
-def shichi (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 774 "special.shichi" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813). Arrays: `x` (F32/F64). Python's `special.sici`; returns its output (several: `Value.fields` by name: si, ci). -/
-def sici (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 775 "special.sici" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+namespace Mojolearn.Portfolio
 
-/-- Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element for a real z (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative z. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132. Arrays: `z` (F32/F64). Python's `special.spence`; returns its output. -/
-def spence (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 776 "special.spence" (#[("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()). Arrays: `cov` (F32), `mu` (F32, optional), `weightBoundsLower` (F32, optional), `weightBoundsUpper` (F32, optional). Python's `portfolio.min_variance`; returns its output (several: `Value.fields` by name: weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio). -/
+def minVariance (cov : NDArray) (mu : Option NDArray := Option.none) (weightBoundsLower : Option NDArray := Option.none) (weightBoundsUpper : Option NDArray := Option.none) (budget : Arg := .unset) (riskFreeRate : Arg := .unset) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 720 "portfolio.min_variance" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("cov", (Option.some cov))]) "mu" mu) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("budget", budget), ("risk_free_rate", riskFreeRate), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and argument, large ones included. The error is about 1e-14 times the larger of |J_v| and |Y_v| there for orders and arguments up to some thousands, growing slowly with the order (about 1e-16 times v^2 / |z| past that): relative where the function does not oscillate, absolute near its zeros. NaN only for an order above 2^31 within about 70 v^(1/3) of the argument. Example: jv(0.5, 1.0) is sqrt(2 / pi) sin(1) = 0.6713967071418031. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.jv`; returns its output. -/
-def jv (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 777 "special.jv" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return). Arrays: `mu` (F32), `cov` (F32), `targetReturn` (F32, optional), `weightBoundsLower` (F32, optional), `weightBoundsUpper` (F32, optional). Python's `portfolio.mean_variance`; returns its output (several: `Value.fields` by name: weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio). -/
+def meanVariance (mu : NDArray) (cov : NDArray) (riskAversion : Arg := .unset) (targetReturn : Option NDArray := Option.none) (weightBoundsLower : Option NDArray := Option.none) (weightBoundsUpper : Option NDArray := Option.none) (budget : Arg := .unset) (riskFreeRate : Arg := .unset) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 721 "portfolio.mean_variance" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu)), ("cov", (Option.some cov))]) "target_return" targetReturn) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("risk_aversion", riskAversion), ("budget", budget), ("risk_free_rate", riskFreeRate), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.jve`; returns its output. -/
-def jve (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 778 "special.jve" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe. Arrays: `mu` (F32), `cov` (F32), `weightBoundsLower` (F32, optional), `weightBoundsUpper` (F32, optional). Python's `portfolio.max_sharpe`; returns its output (several: `Value.fields` by name: weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio). -/
+def maxSharpe (mu : NDArray) (cov : NDArray) (riskFreeRate : Arg := .unset) (weightBoundsLower : Option NDArray := Option.none) (weightBoundsUpper : Option NDArray := Option.none) (budget : Arg := .unset) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 722 "portfolio.max_sharpe" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu)), ("cov", (Option.some cov))]) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("risk_free_rate", riskFreeRate), ("budget", budget), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is 0.5767248077568734. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.jn`; returns its output. -/
-def jn (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 779 "special.jn" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- The risk parity (risk budgeting) portfolio by cyclical coordinate descent on Spinu's convex form (riskParityPortfolio's cyclical-spinu). Arrays: `cov` (F32), `riskBudget` (F32, optional), `mu` (F32, optional). Python's `portfolio.risk_parity`; returns its output (several: `Value.fields` by name: weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio). -/
+def riskParity (cov : NDArray) (riskBudget : Option NDArray := Option.none) (mu : Option NDArray := Option.none) (riskFreeRate : Arg := .unset) (tol : Arg := .unset) (maxIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 723 "portfolio.risk_parity" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("cov", (Option.some cov))]) "risk_budget" riskBudget) "mu" mu) (Runtime.given #[("risk_free_rate", riskFreeRate), ("tol", tol), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.yv`; returns its output. -/
-def yv (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 780 "special.yv" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- The minimum conditional value-at-risk (CVaR, expected shortfall) portfolio of a set of return scenarios. Arrays: `returns` (F32), `mu` (F32, optional), `AUb` (F32, optional), `bUb` (F32, optional). Python's `portfolio.min_cvar`; returns its output (several: `Value.fields` by name: weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual). -/
+def minCvar (returns : NDArray) (mu : Option NDArray := Option.none) (beta : Arg := .unset) (weightBounds : Arg := .unset) (budget : Arg := .unset) (marketNeutral : Arg := .unset) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 724 "portfolio.min_cvar" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns))]) "mu" mu) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
 
-/-- The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.yve`; returns its output. -/
-def yve (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 781 "special.yve" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- The minimum-CVaR portfolio whose expected return is at least a target (PyPortfolioOpt's EfficientCVaR.efficient_return). Arrays: `returns` (F32), `mu` (F32), `AUb` (F32, optional), `bUb` (F32, optional). Python's `portfolio.cvar_efficient_return`; returns its output (several: `Value.fields` by name: weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual). -/
+def cvarEfficientReturn (returns : NDArray) (mu : NDArray) (targetReturn : Arg) (beta : Arg := .unset) (weightBounds : Arg := .unset) (budget : Arg := .unset) (marketNeutral : Arg := .unset) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 725 "portfolio.cvar_efficient_return" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("target_return", targetReturn), ("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
 
-/-- The Bessel function of the second kind of a whole order, Y_n(x), element by element over the broadcast arguments (scipy.special.yn). An order that is not whole is taken as it is, as yv takes it, where SciPy truncates it with a warning. Example: yn(1, 1.0) is -0.7812128213002887. Arrays: `n` (F32/F64), `x` (F32/F64). Python's `special.yn`; returns its output. -/
-def yn (n : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 782 "special.yn" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- The maximum expected return portfolio whose CVaR is at most a target (PyPortfolioOpt's EfficientCVaR.efficient_risk). Arrays: `returns` (F32), `mu` (F32), `AUb` (F32, optional), `bUb` (F32, optional). Python's `portfolio.cvar_efficient_risk`; returns its output (several: `Value.fields` by name: weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual). -/
+def cvarEfficientRisk (returns : NDArray) (mu : NDArray) (targetCvar : Arg) (beta : Arg := .unset) (weightBounds : Arg := .unset) (budget : Arg := .unset) (marketNeutral : Arg := .unset) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 726 "portfolio.cvar_efficient_risk" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("target_cvar", targetCvar), ("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
 
-/-- The modified Bessel function of the first kind at a real order, I_v(z), element by element over the broadcast arguments (scipy.special.iv). For a negative z the order must be whole (NaN otherwise). I_0 overflows to inf above about 713, a larger order later. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: iv(0.5, 1.0) is sqrt(2 / pi) sinh(1) = 0.937674888245488. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.iv`; returns its output. -/
-def iv (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 783 "special.iv" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch. Arrays: `returns` (F32), `mu` (F32), `targetReturns` (F32), `AUb` (F32, optional), `bUb` (F32, optional). Python's `portfolio.cvar_efficient_frontier`; returns its output (several: `Value.fields` by name: weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual). -/
+def cvarEfficientFrontier (returns : NDArray) (mu : NDArray) (targetReturns : NDArray) (beta : Arg := .unset) (weightBounds : Arg := .unset) (budget : Arg := .unset) (marketNeutral : Arg := .unset) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 727 "portfolio.cvar_efficient_frontier" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu)), ("target_returns", (Option.some targetReturns))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
 
-/-- The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.ive`; returns its output. -/
-def ive (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 784 "special.ive" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+end Mojolearn.Portfolio
 
-/-- The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.4610685044478946. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.kv`; returns its output. -/
-def kv (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 785 "special.kv" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+namespace Mojolearn
 
-/-- The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.8862269254527579. Arrays: `v` (F32/F64), `z` (F32/F64). Python's `special.kve`; returns its output. -/
-def kve (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 786 "special.kve" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix. Arrays: `X` (F32), `groupby` (labels/text). Python's `rank_genes_groups`; returns its output (several: `Value.fields` by name: groups, names, scores, pvals, pvals_adj, logfoldchanges, pts, pts_groups, pts_rest). -/
+def rankGenesGroups (X : NDArray) (groupby : NDArray) (method : Arg := .unset) (reference : Arg := .unset) (tieCorrect : Arg := .unset) (corrMethod : Arg := .unset) (device : Arg := .unset) (nGenes : Arg := .unset) (rankbyAbs : Arg := .unset) (pts : Arg := .unset) (groups : Arg := .unset) (estimator : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 728 "rank_genes_groups" (#[("X", (Option.some X)), ("groupby", (Option.some groupby))]) (Runtime.given #[("method", method), ("reference", reference), ("tie_correct", tieCorrect), ("corr_method", corrMethod), ("device", device), ("n_genes", nGenes), ("rankby_abs", rankbyAbs), ("pts", pts), ("groups", groups), ("estimator", estimator)] kwargs)
 
-/-- The modified Bessel function of the second kind of a whole order, K_n(x), element by element over the broadcast arguments (scipy.special.kn): inf at 0, 0 at inf, NaN for a negative x. About 1e-14 relative, growing slowly with the order. An order that is not whole is taken as it is, where SciPy truncates it with a warning. Example: kn(1, 1.0) is 0.6019072301972346. Arrays: `n` (F32/F64), `x` (F32/F64). Python's `special.kn`; returns its output. -/
-def kn (n : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 787 "special.kn" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+end Mojolearn
 
-/-- The Bessel function of the first kind of order 0, J_0(x), element by element (scipy.special.j0); even. It is jv(0, x). Example: j0(1.0) is 0.7651976865579666. Arrays: `x` (F32/F64). Python's `special.j0`; returns its output. -/
-def j0 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 788 "special.j0" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+namespace Mojolearn.Preprocessing
 
-/-- The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd. It is jv(1, x). Example: j1(1.0) is 0.4400505857449335. Arrays: `x` (F32/F64). Python's `special.j1`; returns its output. -/
-def j1 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 789 "special.j1" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.scale`; returns its output. -/
+def scale (X : NDArray) (axis : Arg := .unset) (withMean : Arg := .unset) (withStd : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 729 "preprocessing.scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("with_mean", withMean), ("with_std", withStd), ("copy", copy), ("device", device)] kwargs)
 
-/-- The Bessel function of the second kind of order 0, Y_0(x), element by element (scipy.special.y0): -inf at 0, NaN for a negative x. It is yv(0, x). Example: y0(1.0) is 0.08825696421567697. Arrays: `x` (F32/F64). Python's `special.y0`; returns its output. -/
-def y0 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 790 "special.y0" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.minmax_scale`; returns its output. -/
+def minmaxScale (X : NDArray) (featureRange : Arg := .unset) (axis : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 730 "preprocessing.minmax_scale" (#[("X", (Option.some X))]) (Runtime.given #[("feature_range", featureRange), ("axis", axis), ("copy", copy), ("device", device)] kwargs)
 
-/-- The Bessel function of the second kind of order 1, Y_1(x), element by element (scipy.special.y1): -inf at 0, NaN for a negative x. It is yv(1, x). Example: y1(1.0) is -0.7812128213002887. Arrays: `x` (F32/F64). Python's `special.y1`; returns its output. -/
-def y1 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 791 "special.y1" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.maxabs_scale`; returns its output. -/
+def maxabsScale (X : NDArray) (axis : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 731 "preprocessing.maxabs_scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("copy", copy), ("device", device)] kwargs)
 
-/-- The exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by element (scipy.special.i0e); even, 0 at +-inf. It is ive(0, x). Example: i0e(1.0) is 0.46575960759364043. Arrays: `x` (F32/F64). Python's `special.i0e`; returns its output. -/
-def i0e (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 792 "special.i0e" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.robust_scale`; returns its output. -/
+def robustScale (X : NDArray) (axis : Arg := .unset) (withCentering : Arg := .unset) (withScaling : Arg := .unset) (quantileRange : Arg := .unset) (copy : Arg := .unset) (unitVariance : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 732 "preprocessing.robust_scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("with_centering", withCentering), ("with_scaling", withScaling), ("quantile_range", quantileRange), ("copy", copy), ("unit_variance", unitVariance), ("device", device)] kwargs)
 
-/-- The modified Bessel function of the first kind of order 1, I_1(x), element by element (scipy.special.i1); odd. It is iv(1, x). Example: i1(1.0) is 0.565159103992485. Arrays: `x` (F32/F64). Python's `special.i1`; returns its output. -/
-def i1 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 793 "special.i1" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.normalize`; returns its output. -/
+def normalize (X : NDArray) (norm : Arg := .unset) (axis : Arg := .unset) (copy : Arg := .unset) (returnNorm : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 733 "preprocessing.normalize" (#[("X", (Option.some X))]) (Runtime.given #[("norm", norm), ("axis", axis), ("copy", copy), ("return_norm", returnNorm), ("device", device)] kwargs)
 
-/-- The exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by element (scipy.special.i1e); odd, 0 at +-inf. It is ive(1, x). Example: i1e(1.0) is 0.2079104153497085. Arrays: `x` (F32/F64). Python's `special.i1e`; returns its output. -/
-def i1e (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 794 "special.i1e" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.binarize`; returns its output. -/
+def binarize (X : NDArray) (threshold : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 734 "preprocessing.binarize" (#[("X", (Option.some X))]) (Runtime.given #[("threshold", threshold), ("copy", copy), ("device", device)] kwargs)
 
-/-- The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): inf at 0, 0 at inf, NaN for a negative x. It is kv(0, x). Example: k0(1.0) is 0.42102443824070834. Arrays: `x` (F32/F64). Python's `special.k0`; returns its output. -/
-def k0 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 795 "special.k0" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.power_transform`; returns its output. -/
+def powerTransform (X : NDArray) (method : Arg := .unset) (standardize : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 735 "preprocessing.power_transform" (#[("X", (Option.some X))]) (Runtime.given #[("method", method), ("standardize", standardize), ("copy", copy), ("device", device)] kwargs)
 
-/-- The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): inf at 0, 0 at inf, NaN for a negative x. It is kv(1, x). Example: k1(1.0) is 0.6019072301972346. Arrays: `x` (F32/F64). Python's `special.k1`; returns its output. -/
-def k1 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 796 "special.k1" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.quantile_transform`; returns its output. -/
+def quantileTransform (X : NDArray) (axis : Arg := .unset) (nQuantiles : Arg := .unset) (outputDistribution : Arg := .unset) (ignoreImplicitZeros : Arg := .unset) (subsample : Arg := .unset) (randomState : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 736 "preprocessing.quantile_transform" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("n_quantiles", nQuantiles), ("output_distribution", outputDistribution), ("ignore_implicit_zeros", ignoreImplicitZeros), ("subsample", subsample), ("random_state", randomState), ("copy", copy), ("device", device)] kwargs)
 
-/-- The exponentially scaled modified Bessel function of the second kind of order 0, K_0(x) exp(x), element by element (scipy.special.k0e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k0e(1.0) is 1.1444630798068947. Arrays: `x` (F32/F64). Python's `special.k0e`; returns its output. -/
-def k0e (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 797 "special.k0e" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels). Arrays: `y` (F32), `classes` (F32). Python's `preprocessing.label_binarize`; returns its output. -/
+def labelBinarize (y : NDArray) (classes : NDArray) (negLabel : Arg := .unset) (posLabel : Arg := .unset) (sparseOutput : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 737 "preprocessing.label_binarize" (#[("y", (Option.some y)), ("classes", (Option.some classes))]) (Runtime.given #[("neg_label", negLabel), ("pos_label", posLabel), ("sparse_output", sparseOutput), ("device", device)] kwargs)
 
-/-- The exponentially scaled modified Bessel function of the second kind of order 1, K_1(x) exp(x), element by element (scipy.special.k1e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k1e(1.0) is 1.636153486263258. Arrays: `x` (F32/F64). Python's `special.k1e`; returns its output. -/
-def k1e (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 798 "special.k1e" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+/-- Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1). Arrays: `X` (F32). Python's `preprocessing.add_dummy_feature`; returns its output. -/
+def addDummyFeature (X : NDArray) (value : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 738 "preprocessing.add_dummy_feature" (#[("X", (Option.some X))]) (Runtime.given #[("value", value), ("device", device)] kwargs)
 
-/-- Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0). Arrays: `a` (F32), `b` (F32, optional). Python's `special.logsumexp`; returns its output (several: `Value.fields` by name: res, sgn). -/
-def logsumexp (a : NDArray) (axis : Arg := .unset) (b : Option NDArray := Option.none) (keepdims : Arg := .unset) (returnSign : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 799 "special.logsumexp" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "b" b) (Runtime.given #[("axis", axis), ("keepdims", keepdims), ("return_sign", returnSign), ("device", device)] kwargs)
+end Mojolearn.Preprocessing
 
-end Mojolearn.Special
+namespace Mojolearn.RandomProjection
+
+/-- Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log. Python's `random_projection.johnson_lindenstrauss_min_dim`; returns its output. -/
+def johnsonLindenstraussMinDim (nSamples : Arg) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 739 "random_projection.johnson_lindenstrauss_min_dim" (#[]) (Runtime.given #[("n_samples", nSamples), ("eps", eps)] kwargs)
+
+end Mojolearn.RandomProjection
+
+namespace Mojolearn.Verification
+
+/-- Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code. Python's `verification.recipe`; returns its output. -/
+def recipe (recipe : Arg) (against : Arg := .unset) (recordOut : Arg := .unset) (tamperTest : Arg := .unset) (save : Arg := .unset) (library : Arg := .unset) (resultOnly : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 740 "verification.recipe" (#[]) (Runtime.given #[("recipe", recipe), ("against", against), ("record_out", recordOut), ("tamper_test", tamperTest), ("save", save), ("library", library), ("result_only", resultOnly)] kwargs)
+
+end Mojolearn.Verification
+
+namespace Mojolearn.Resample
+
+/-- Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it. Python's `resample.monte_carlo_integrate`; returns its output (several: `Value.fields` by name: integral, mean, volume, closed_form). -/
+def monteCarloIntegrate (integrand : Arg) (lower : Arg) (upper : Arg) (nSamples : Arg) (randomState : Arg := .unset) (iFirst : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 741 "resample.monte_carlo_integrate" (#[]) (Runtime.given #[("integrand", integrand), ("lower", lower), ("upper", upper), ("n_samples", nSamples), ("random_state", randomState), ("i_first", iFirst), ("numeric_mode", numericMode), ("device", device), ("devices", devices)] kwargs)
+
+/-- Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device). Python's `resample.resample_indices`; returns its output. -/
+def resampleIndices (n : Arg) (nSamples : Arg := .unset) (replace : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 742 "resample.resample_indices" (#[]) (Runtime.given #[("n", n), ("n_samples", nSamples), ("replace", replace), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows). Arrays: `arrays` (named arrays, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text). Python's `resample.resample`; returns its output. `resampled`: one array given, that array itself; several, a `Value.list` of arrays. -/
+def resample (arrays : Array (String × NDArray) := #[]) (replace : Arg := .unset) (nSamples : Arg := .unset) (randomState : Arg := .unset) (stratify : Arg := .unset) (sampleWeight : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 743 "resample.resample" (#[] ++ Runtime.listNamed "arrays" arrays) (Runtime.given #[("replace", replace), ("n_samples", nSamples), ("random_state", randomState), ("stratify", stratify), ("sample_weight", sampleWeight), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+end Mojolearn.Resample
+
+namespace Mojolearn
+
+/-- The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in. Python's `numeric_mode`; returns its output. -/
+def numericMode (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 744 "numeric_mode" (#[]) kwargs
+
+/-- The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text. Python's `vendor`; returns its output. -/
+def vendor (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 745 "vendor" (#[]) kwargs
+
+/-- The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text. Python's `gpu_arch`; returns its output. -/
+def gpuArch (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 746 "gpu_arch" (#[]) kwargs
+
+/-- How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text. Python's `gpu_arch_how`; returns its output. -/
+def gpuArchHow (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 747 "gpu_arch_how" (#[]) kwargs
+
+/-- What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash. Python's `runtime_report`; returns its output. -/
+def runtimeReport (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 748 "runtime_report" (#[]) kwargs
+
+/-- The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text. Python's `numeric_profile`; returns its output. -/
+def numericProfile (use : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 749 "numeric_profile" (#[]) (Runtime.given #[("use", use)] kwargs)
+
+/-- Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text. Python's `set_numeric_profile`; returns its output. -/
+def setNumericProfile (name : Arg) (use : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 750 "set_numeric_profile" (#[]) (Runtime.given #[("name", name), ("use", use)] kwargs)
+
+/-- Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects). Python's `numeric_profiles`; returns its output. -/
+def numericProfiles (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 751 "numeric_profiles" (#[]) kwargs
+
+/-- Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text. Python's `numeric_profile_measured`; returns its output. -/
+def numericProfileMeasured (profile : Arg) (vendor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 752 "numeric_profile_measured" (#[]) (Runtime.given #[("profile", profile), ("vendor", vendor)] kwargs)
+
+/-- The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest. Arrays: `value` (any value: none, a bool, an int, a float, a text, bytes, a list, a map, a record, arrays inside). Python's `digest`; returns its output. -/
+def digest (value : Value) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.functionFilled 753 "digest" "value" "items" "structure" value kwargs
+
+/-- Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode. Python's `set_numeric_mode`; returns its output. -/
+def setNumericMode (mode : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 754 "set_numeric_mode" (#[]) (Runtime.given #[("mode", mode)] kwargs)
+
+/-- The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text. Arrays: `gpu` (a list of arrays, F32/F64/I32/I64/U8), `cpu` (a list of arrays, F32/F64/I32/I64/U8). Python's `check_verdict`; returns its output. -/
+def checkVerdict (gpu : Array NDArray) (cpu : Array NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 755 "check_verdict" (#[] ++ gpu.map (fun a => ("gpu", Option.some a)) ++ cpu.map (fun a => ("cpu", Option.some a))) kwargs
+
+/-- How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string). Python's `cite`; returns its output. -/
+def cite (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 756 "cite" (#[]) kwargs
+
+/-- Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing. Python's `resident_open`; returns its output. -/
+def residentOpen (minWords : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 757 "resident_open" (#[]) (Runtime.given #[("min_words", minWords)] kwargs)
+
+/-- Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused. Python's `resident_close`; returns its output. -/
+def residentClose (scope : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 758 "resident_close" (#[]) (Runtime.given #[("scope", scope)] kwargs)
+
+/-- What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope. Python's `resident_stats`; returns its output. -/
+def residentStats (scope : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 759 "resident_stats" (#[]) (Runtime.given #[("scope", scope)] kwargs)
+
+/-- A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0. Arrays: `a` (F32/F64/F16/I8/I32/I64/U8/U32/BF16). Python's `array_reduce`; returns its output. -/
+def arrayReduce (a : NDArray) (what : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 760 "array_reduce" (#[("a", (Option.some a))]) (Runtime.given #[("what", what)] kwargs)
+
+/-- The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped. Arrays: `a` (F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL). Python's `array_astype`; returns its output. -/
+def arrayAstype (a : NDArray) (dtype : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 761 "array_astype" (#[("a", (Option.some a))]) (Runtime.given #[("dtype", dtype)] kwargs)
+
+/-- The placement record of the multi-device work since the last call, then cleared: the device lists of the plans that estimators given devices ran under, and the number of distinct devices that received work. A run spread over two GPUs reports two. Python's `device_plan_log`; returns its output (several: `Value.fields` by name: plan_sizes, plan_devices, ranks). -/
+def devicePlanLog (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 762 "device_plan_log" (#[]) kwargs
+
+end Mojolearn
+
+namespace Mojolearn.Models.Safetensors
+
+/-- Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly. Arrays: `bits` (F16/U16). Python's `models.safetensors.widen_f16`; returns its output. -/
+def widenF16 (bits : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 763 "models.safetensors.widen_f16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
+
+end Mojolearn.Models.Safetensors
+
+namespace Mojolearn
+
+/-- Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column). Arrays: `X` (F32), `y` (labels), `specialCodes` (F32, optional). Python's `woe_binning`; returns its output (several: `Value.fields` by name: n_features, max_n_bins, dtype, n_bins, n_prebins, n_valid, splits, categories, category_bins, status, monotonic_trend, count, event, non_event, event_rate, woe, iv, js, total_iv, total_js, _binning). -/
+def woeBinning (X : NDArray) (y : NDArray) (dtype : Arg := .unset) (prebinningMethod : Arg := .unset) (maxNPrebins : Arg := .unset) (minPrebinSize : Arg := .unset) (minNBins : Arg := .unset) (maxNBins : Arg := .unset) (minBinSize : Arg := .unset) (maxBinSize : Arg := .unset) (minBinNNonevent : Arg := .unset) (maxBinNNonevent : Arg := .unset) (minBinNEvent : Arg := .unset) (maxBinNEvent : Arg := .unset) (monotonicTrend : Arg := .unset) (minEventRateDiff : Arg := .unset) (specialCodes : Option NDArray := Option.none) (catCutoff : Arg := .unset) (divergence : Arg := .unset) (solver : Arg := .unset) (maxPvalue : Arg := .unset) (gamma : Arg := .unset) (userSplits : Arg := .unset) (catUnknown : Arg := .unset) (classWeight : Arg := .unset) (outlierDetector : Arg := .unset) (splitDigits : Arg := .unset) (outlierParams : Arg := .unset) (userSplitsFixed : Arg := .unset) (maxPvaluePolicy : Arg := .unset) (mipSolver : Arg := .unset) (timeLimit : Arg := .unset) (verbose : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 764 "woe_binning" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "special_codes" specialCodes) (Runtime.given #[("dtype", dtype), ("prebinning_method", prebinningMethod), ("max_n_prebins", maxNPrebins), ("min_prebin_size", minPrebinSize), ("min_n_bins", minNBins), ("max_n_bins", maxNBins), ("min_bin_size", minBinSize), ("max_bin_size", maxBinSize), ("min_bin_n_nonevent", minBinNNonevent), ("max_bin_n_nonevent", maxBinNNonevent), ("min_bin_n_event", minBinNEvent), ("max_bin_n_event", maxBinNEvent), ("monotonic_trend", monotonicTrend), ("min_event_rate_diff", minEventRateDiff), ("cat_cutoff", catCutoff), ("divergence", divergence), ("solver", solver), ("max_pvalue", maxPvalue), ("gamma", gamma), ("user_splits", userSplits), ("cat_unknown", catUnknown), ("class_weight", classWeight), ("outlier_detector", outlierDetector), ("split_digits", splitDigits), ("outlier_params", outlierParams), ("user_splits_fixed", userSplitsFixed), ("max_pvalue_policy", maxPvaluePolicy), ("mip_solver", mipSolver), ("time_limit", timeLimit), ("verbose", verbose), ("device", device)] kwargs)
+
+/-- Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). Arrays: `X` (F32), `binning` (F64). Python's `woe_transform`; returns its output (several: `Value.fields` by name: transformed, indices). -/
+def woeTransform (X : NDArray) (binning : NDArray) (metric : Arg := .unset) (metricSpecial : Arg := .unset) (metricMissing : Arg := .unset) (showDigits : Arg := .unset) (checkInput : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 765 "woe_transform" (#[("X", (Option.some X)), ("binning", (Option.some binning))]) (Runtime.given #[("metric", metric), ("metric_special", metricSpecial), ("metric_missing", metricMissing), ("show_digits", showDigits), ("check_input", checkInput), ("device", device)] kwargs)
+
+/-- The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv). Arrays: `binning` (F64). Python's `select_features_by_iv`; returns its output. -/
+def selectFeaturesByIv (binning : NDArray) (minIv : Arg := .unset) (maxIv : Arg := .unset) (top : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 766 "select_features_by_iv" (#[("binning", (Option.some binning))]) (Runtime.given #[("min_iv", minIv), ("max_iv", maxIv), ("top", top), ("device", device)] kwargs)
+
+/-- The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). Arrays: `binning` (F64), `coef` (F32). Python's `scorecard_points`; returns its output (several: `Value.fields` by name: points, factor, offset, min_log_odds, max_log_odds, intercept_points, scaling_method, _points). -/
+def scorecardPoints (binning : NDArray) (coef : NDArray) (intercept : Arg) (scalingMethod : Arg := .unset) (scalingMethodParams : Arg := .unset) (interceptBased : Arg := .unset) (reverseScorecard : Arg := .unset) (rounding : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 767 "scorecard_points" (#[("binning", (Option.some binning)), ("coef", (Option.some coef))]) (Runtime.given #[("intercept", intercept), ("scaling_method", scalingMethod), ("scaling_method_params", scalingMethodParams), ("intercept_based", interceptBased), ("reverse_scorecard", reverseScorecard), ("rounding", rounding), ("device", device)] kwargs)
+
+/-- The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based). Arrays: `X` (F32), `binning` (F64), `points` (F64). Python's `scorecard_score`; returns its output. -/
+def scorecardScore (X : NDArray) (binning : NDArray) (points : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 768 "scorecard_score" (#[("X", (Option.some X)), ("binning", (Option.some binning)), ("points", (Option.some points))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Population stability index (PSI) of one variable, the bins taken from the expected sample. Arrays: `expected` (F32), `actual` (F32). Python's `population_stability_index`; returns its output (several: `Value.fields` by name: psi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution). -/
+def populationStabilityIndex (expected : NDArray) (actual : NDArray) (bins : Arg := .unset) (strategy : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 769 "population_stability_index" (#[("expected", (Option.some expected)), ("actual", (Option.some actual))]) (Runtime.given #[("bins", bins), ("strategy", strategy), ("eps", eps), ("device", device)] kwargs)
+
+/-- Characteristic stability index (CSI) of every column: the PSI of each feature. Arrays: `expected` (F32), `actual` (F32). Python's `characteristic_stability_index`; returns its output (several: `Value.fields` by name: csi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution). -/
+def characteristicStabilityIndex (expected : NDArray) (actual : NDArray) (bins : Arg := .unset) (strategy : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 770 "characteristic_stability_index" (#[("expected", (Option.some expected)), ("actual", (Option.some actual))]) (Runtime.given #[("bins", bins), ("strategy", strategy), ("eps", eps), ("device", device)] kwargs)
+
+/-- The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events. Arrays: `yTrue` (labels), `yScore` (F32). Python's `scorecard_ks`; returns its output (several: `Value.fields` by name: statistic, pvalue, threshold, n_event, n_non_event). -/
+def scorecardKs (yTrue : NDArray) (yScore : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 771 "scorecard_ks" (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted). Arrays: `X` (F32), `y` (labels). Python's `logistic_inference`; returns its output (several: `Value.fields` by name: params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized). -/
+def logisticInference (estimator : Arg) (X : NDArray) (y : NDArray) (covType : Arg := .unset) (alpha : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 772 "logistic_inference" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("cov_type", covType), ("alpha", alpha), ("device", device)] kwargs)
+
+/-- The confidence intervals of a logistic_inference result at another level: params - /+ z(1 - alpha / 2) bse. Arrays: `params` (F32), `bse` (F32). Python's `logistic_conf_int`; returns its output. -/
+def logisticConfInt (params : NDArray) (bse : NDArray) (alpha : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 773 "logistic_conf_int" (#[("params", (Option.some params)), ("bse", (Option.some bse))]) (Runtime.given #[("alpha", alpha), ("device", device)] kwargs)
+
+end Mojolearn
+
+namespace Mojolearn.Signal
+
+/-- Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt). Arrays: `b` (F64), `a` (F64), `x` (F32), `zi` (F32, optional). Python's `signal.lfilter`; returns its output (several: `Value.fields` by name: y, zf). -/
+def lfilter (b : NDArray) (a : NDArray) (x : NDArray) (axis : Arg := .unset) (zi : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 774 "signal.lfilter" (Runtime.pushOptionalArray (#[("b", (Option.some b)), ("a", (Option.some a)), ("x", (Option.some x))]) "zi" zi) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
+
+/-- Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states are float32 and every section runs in float32 in one fixed order (SciPy computes in float64). Arrays: `sos` (F64), `x` (F32), `zi` (F32, optional). Python's `signal.sosfilt`; returns its output (several: `Value.fields` by name: y, zf). -/
+def sosfilt (sos : NDArray) (x : NDArray) (axis : Arg := .unset) (zi : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 775 "signal.sosfilt" (Runtime.pushOptionalArray (#[("sos", (Option.some sos)), ("x", (Option.some x))]) "zi" zi) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
+
+/-- Apply a filter forward and backward, zero phase (scipy.signal.filtfilt), with method 'pad' (the default) or 'gust' (Gustafsson's initial conditions). The signal is float32 and every pass runs in float32 (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy, so prefer second-order sections and sosfiltfilt there. Arrays: `b` (F64), `a` (F64), `x` (F32). Python's `signal.filtfilt`; returns its output. -/
+def filtfilt (b : NDArray) (a : NDArray) (x : NDArray) (axis : Arg := .unset) (padtype : Arg := .unset) (padlen : Arg := .unset) (method : Arg := .unset) (irlen : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 776 "signal.filtfilt" (#[("b", (Option.some b)), ("a", (Option.some a)), ("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("padtype", padtype), ("padlen", padlen), ("method", method), ("irlen", irlen), ("device", device)] kwargs)
+
+/-- Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32 and both passes run in float32 (SciPy computes in float64). Arrays: `sos` (F64), `x` (F32). Python's `signal.sosfiltfilt`; returns its output. -/
+def sosfiltfilt (sos : NDArray) (x : NDArray) (axis : Arg := .unset) (padtype : Arg := .unset) (padlen : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 777 "signal.sosfiltfilt" (#[("sos", (Option.some sos)), ("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("padtype", padtype), ("padlen", padlen), ("device", device)] kwargs)
+
+/-- Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output summed in one fixed order (SciPy answers in the inputs' type, float64 for float64). Arrays: `h` (F64), `x` (F32). Python's `signal.upfirdn`; returns its output. -/
+def upfirdn (h : NDArray) (x : NDArray) (up : Arg := .unset) (down : Arg := .unset) (axis : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 778 "signal.upfirdn" (#[("h", (Option.some h)), ("x", (Option.some x))]) (Runtime.given #[("up", up), ("down", down), ("axis", axis), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
+
+/-- Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly). Arrays: `x` (F32). Python's `signal.resample_poly`; returns its output. -/
+def resamplePoly (x : NDArray) (up : Arg) (down : Arg) (axis : Arg := .unset) (window : Arg := .unset) (padtype : Arg := .unset) (cval : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 779 "signal.resample_poly" (#[("x", (Option.some x))]) (Runtime.given #[("up", up), ("down", down), ("axis", axis), ("window", window), ("padtype", padtype), ("cval", cval), ("device", device)] kwargs)
+
+/-- A window of a given length and type, float64 (scipy.signal.get_window). Python's `signal.get_window`; returns its output. -/
+def getWindow (window : Arg) (Nx : Arg) (fftbins : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 780 "signal.get_window" (#[]) (Runtime.given #[("window", window), ("Nx", Nx), ("fftbins", fftbins), ("device", device)] kwargs)
+
+/-- Design an FIR filter by the window method, float64 (scipy.signal.firwin). Python's `signal.firwin`; returns its output. -/
+def firwin (numtaps : Arg) (cutoff : Arg) (width : Arg := .unset) (window : Arg := .unset) (passZero : Arg := .unset) (scale : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 781 "signal.firwin" (#[]) (Runtime.given #[("numtaps", numtaps), ("cutoff", cutoff), ("width", width), ("window", window), ("pass_zero", passZero), ("scale", scale), ("fs", fs), ("device", device)] kwargs)
+
+/-- Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos. Python's `signal.butter`; returns its output (several: `Value.fields` by name: b, a, z, p, k, sos). -/
+def butter (N : Arg) (Wn : Arg) (btype : Arg := .unset) (analog : Arg := .unset) (output : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 782 "signal.butter" (#[]) (Runtime.given #[("N", N), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
+
+/-- Chebyshev type I digital or analog filter design (scipy.signal.cheby1). Python's `signal.cheby1`; returns its output (several: `Value.fields` by name: b, a, z, p, k, sos). -/
+def cheby1 (N : Arg) (rp : Arg) (Wn : Arg) (btype : Arg := .unset) (analog : Arg := .unset) (output : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 783 "signal.cheby1" (#[]) (Runtime.given #[("N", N), ("rp", rp), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
+
+/-- Chebyshev type II digital or analog filter design (scipy.signal.cheby2). Python's `signal.cheby2`; returns its output (several: `Value.fields` by name: b, a, z, p, k, sos). -/
+def cheby2 (N : Arg) (rs : Arg) (Wn : Arg) (btype : Arg := .unset) (analog : Arg := .unset) (output : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 784 "signal.cheby2" (#[]) (Runtime.given #[("N", N), ("rs", rs), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
+
+/-- The initial states of lfilter for the steady state of a unit step, float64 (scipy.signal.lfilter_zi). Arrays: `b` (F64), `a` (F64). Python's `signal.lfilter_zi`; returns its output. -/
+def lfilterZi (b : NDArray) (a : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 785 "signal.lfilter_zi" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- The initial states of sosfilt for the steady state of a unit step, float64 (scipy.signal.sosfilt_zi). Arrays: `sos` (F64). Python's `signal.sosfilt_zi`; returns its output. -/
+def sosfiltZi (sos : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 786 "signal.sosfilt_zi" (#[("sos", (Option.some sos))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Power spectral density by Welch's method (scipy.signal.welch): f, Pxx. Arrays: `x` (F32). Python's `signal.welch`; returns its output (several: `Value.fields` by name: f, Pxx). -/
+def welch (x : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nperseg : Arg := .unset) (noverlap : Arg := .unset) (nfft : Arg := .unset) (detrend : Arg := .unset) (returnOnesided : Arg := .unset) (scaling : Arg := .unset) (axis : Arg := .unset) (average : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 787 "signal.welch" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("scaling", scaling), ("axis", axis), ("average", average), ("device", device)] kwargs)
+
+/-- Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed in one fixed order on every device (SciPy answers float64 for float64 input). Arrays: `x` (F32). Python's `signal.periodogram`; returns its output (several: `Value.fields` by name: f, Pxx). -/
+def periodogram (x : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nfft : Arg := .unset) (detrend : Arg := .unset) (returnOnesided : Arg := .unset) (scaling : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 788 "signal.periodogram" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("scaling", scaling), ("axis", axis), ("device", device)] kwargs)
+
+/-- Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64). Arrays: `x` (F32). Python's `signal.stft`; returns its output (several: `Value.fields` by name: f, t, Zxx). -/
+def stft (x : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nperseg : Arg := .unset) (noverlap : Arg := .unset) (nfft : Arg := .unset) (detrend : Arg := .unset) (returnOnesided : Arg := .unset) (boundary : Arg := .unset) (padded : Arg := .unset) (axis : Arg := .unset) (scaling : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 789 "signal.stft" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("boundary", boundary), ("padded", padded), ("axis", axis), ("scaling", scaling), ("device", device)] kwargs)
+
+/-- Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the positions where the summed squared window is not above 1e-10 are not divided. Arrays: `Zxx` (F32/F64/I32/I64/C64). Python's `signal.istft`; returns its output (several: `Value.fields` by name: t, x). -/
+def istft (Zxx : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nperseg : Arg := .unset) (noverlap : Arg := .unset) (nfft : Arg := .unset) (inputOnesided : Arg := .unset) (boundary : Arg := .unset) (timeAxis : Arg := .unset) (freqAxis : Arg := .unset) (scaling : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 790 "signal.istft" (#[("Zxx", (Option.some Zxx))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("input_onesided", inputOnesided), ("boundary", boundary), ("time_axis", timeAxis), ("freq_axis", freqAxis), ("scaling", scaling), ("device", device)] kwargs)
+
+/-- A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx. Arrays: `x` (F32). Python's `signal.spectrogram`; returns its output (several: `Value.fields` by name: f, t, Sxx). -/
+def spectrogram (x : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nperseg : Arg := .unset) (noverlap : Arg := .unset) (nfft : Arg := .unset) (detrend : Arg := .unset) (returnOnesided : Arg := .unset) (scaling : Arg := .unset) (axis : Arg := .unset) (mode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 791 "signal.spectrogram" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("scaling", scaling), ("axis", axis), ("mode", mode), ("device", device)] kwargs)
+
+/-- Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64). Arrays: `x` (F32), `y` (F32). Python's `signal.csd`; returns its output (several: `Value.fields` by name: f, Pxy). -/
+def csd (x : NDArray) (y : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nperseg : Arg := .unset) (noverlap : Arg := .unset) (nfft : Arg := .unset) (detrend : Arg := .unset) (returnOnesided : Arg := .unset) (scaling : Arg := .unset) (axis : Arg := .unset) (average : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 792 "signal.csd" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("scaling", scaling), ("axis", axis), ("average", average), ("device", device)] kwargs)
+
+/-- Single-level discrete wavelet transform (pywt.dwt): cA, cD. Arrays: `data` (F32). Python's `signal.dwt`; returns its output (several: `Value.fields` by name: cA, cD). -/
+def dwt (data : NDArray) (wavelet : Arg) (mode : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 793 "signal.dwt" (#[("data", (Option.some data))]) (Runtime.given #[("wavelet", wavelet), ("mode", mode), ("axis", axis), ("device", device)] kwargs)
+
+/-- Single-level inverse discrete wavelet transform (pywt.idwt). Arrays: `cA` (F32, optional), `cD` (F32, optional). Python's `signal.idwt`; returns its output. -/
+def idwt (cA : Option NDArray := Option.none) (cD : Option NDArray := Option.none) (wavelet : Arg) (mode : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 794 "signal.idwt" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "cA" cA) "cD" cD) (Runtime.given #[("wavelet", wavelet), ("mode", mode), ("axis", axis), ("device", device)] kwargs)
+
+/-- Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1]. Arrays: `data` (F32). Python's `signal.wavedec`; returns its output. -/
+def wavedec (data : NDArray) (wavelet : Arg) (mode : Arg := .unset) (level : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 795 "signal.wavedec" (#[("data", (Option.some data))]) (Runtime.given #[("wavelet", wavelet), ("mode", mode), ("level", level), ("axis", axis), ("device", device)] kwargs)
+
+/-- Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns. Arrays: `coeffs` (a list of arrays, F32/F64/I32/I64). Python's `signal.waverec`; returns its output. -/
+def waverec (coeffs : Array NDArray) (wavelet : Arg) (mode : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 796 "signal.waverec" (#[] ++ coeffs.map (fun a => ("coeffs", Option.some a))) (Runtime.given #[("wavelet", wavelet), ("mode", mode), ("axis", axis), ("device", device)] kwargs)
+
+/-- Continuous wavelet transform (pywt.cwt, method 'conv'): coefs, frequencies. Arrays: `data` (F32). Python's `signal.cwt`; returns its output (several: `Value.fields` by name: coefs, frequencies). -/
+def cwt (data : NDArray) (scales : Arg) (wavelet : Arg) (samplingPeriod : Arg := .unset) (method : Arg := .unset) (axis : Arg := .unset) (precision : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 797 "signal.cwt" (#[("data", (Option.some data))]) (Runtime.given #[("scales", scales), ("wavelet", wavelet), ("sampling_period", samplingPeriod), ("method", method), ("axis", axis), ("precision", precision), ("device", device)] kwargs)
+
+/-- Two-sided tabular CUSUM (Page's cumulative sums) along one axis: s_pos, s_neg. Arrays: `x` (F32). Python's `signal.cusum`; returns its output (several: `Value.fields` by name: s_pos, s_neg). -/
+def cusum (x : NDArray) (target : Arg := .unset) (k : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 798 "signal.cusum" (#[("x", (Option.some x))]) (Runtime.given #[("target", target), ("k", k), ("axis", axis), ("device", device)] kwargs)
+
+/-- Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes. Arrays: `data` (F64). Python's `signal.online_changepoint_detection`; returns its output (several: `Value.fields` by name: R, maxes). -/
+def onlineChangepointDetection (data : NDArray) (lam : Arg := .unset) (alpha : Arg := .unset) (beta : Arg := .unset) (kappa : Arg := .unset) (mu : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 799 "signal.online_changepoint_detection" (#[("data", (Option.some data))]) (Runtime.given #[("lam", lam), ("alpha", alpha), ("beta", beta), ("kappa", kappa), ("mu", mu), ("device", device)] kwargs)
+
+end Mojolearn.Signal

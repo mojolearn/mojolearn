@@ -6,7 +6,7 @@ function varargout = ridge_regression(varargin)
 %     y: an array (F32).
 %     sample_weight: an array (F32), optional.
 %     alpha: Regularization strength, >= 0 (one value for every target) (float, required).
-%     solver: 'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words (str, default "auto").
+%     solver: 'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words. 'sag' does not run stochastic average gradient: the ridge problem has one solution, the closed-form solve gives it exactly, and scikit-learn's 'sag' iterates toward that same solution (str, default "auto").
 %     max_iter: The most solver iterations with positive=True, at least 1; None is 15000. A fit it cuts warns. The closed-form solve runs no iterations (int|None, default null).
 %     tol: With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve has no tolerance (float, default 0.0001).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).

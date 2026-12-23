@@ -2010,7 +2010,7 @@ structure Params where
   tol : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations. One of: "lloyd", "elkan". Default: `"lloyd"`. -/
+  /-- 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here and give the same result: Elkan's method only skips distance computations by the triangle inequality, and brings no speed difference here. One of: "lloyd", "elkan". Default: `"lloyd"`. -/
   algorithm : Arg := .unset
   /-- Which cluster is split next: the one with the biggest inertia or the largest one. One of: "biggest_inertia", "largest_cluster". Default: `"biggest_inertia"`. -/
   bisectingStrategy : Arg := .unset
@@ -2178,9 +2178,9 @@ structure Params where
   predecessorCorrection : Arg := .unset
   /-- Minimum cluster size of the xi extraction; None uses `min_samples`. Default: `none`. -/
   minClusterSize : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the search is exact. Default: `"auto"`. -/
+  /-- How the core distances are found: 'auto' (the default) and 'brute' take them from the pairwise distances; 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take them from one k-nearest-neighbors query of it ('euclidean', 'manhattan', 'chebyshev' and 'minkowski'). The ordering is found from the pairwise distances whatever the word. One of: "auto", "brute", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; no tree is built. Default: `30`. -/
+  /-- The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is searched, never the result. 'auto' and 'brute' do not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is cached. Default: `none`. -/
   memory : Arg := .unset
@@ -3191,13 +3191,13 @@ structure Params where
   maxIter : Arg := .unset
   /-- Initial noise variance per feature; None uses ones. Default: `none`. -/
   noiseVarianceInit : Arg := .unset
-  /-- Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both. One of: "lapack", "randomized". Default: `"randomized"`. -/
+  /-- 'lapack' (the default here; scikit-learn's default is 'randomized'): the exact decomposition at every iteration. 'randomized': the randomized approximate decomposition, with `iterated_power` power iterations and the draws of `random_state`; it finds at most min(n_samples, n_features) components. One of: "lapack", "randomized". Default: `"lapack"`. -/
   svdMethod : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the exact solver needs no power iterations. Default: `3`. -/
+  /-- Power iterations of svd_method='randomized'. The exact method does not read it. Default: `3`. -/
   iteratedPower : Arg := .unset
   /-- Rotation of the components: None, 'varimax' or 'quartimax'. One of: "varimax", "quartimax". Default: `none`. -/
   rotation : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the exact solver is not random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `0`. -/
+  /-- Seed of the draws of svd_method='randomized'. None is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. The exact method draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `0`. -/
   randomState : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -3286,9 +3286,9 @@ structure Params where
   maxIter : Arg := .unset
   /-- Tolerance of the stopping condition. Default: `1e-08`. -/
   tol : Arg := .unset
-  /-- 'lars' or 'cd': the dictionary update's lasso solver. One of: "lars", "cd". Default: `"lars"`. -/
+  /-- 'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost. One of: "lars", "cd". Default: `"lars"`. -/
   fitAlgorithm : Arg := .unset
-  /-- How `transform` codes the data. One of: "lasso_lars", "lasso_cd", "lars", "omp", "threshold". Default: `"omp"`. -/
+  /-- How `transform` codes the data. 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by the same computation here, coordinate descent (the Lasso's minimizer is defined by the problem, not by the algorithm); 'lars', 'omp' and 'threshold' each run their own method. One of: "lasso_lars", "lasso_cd", "lars", "omp", "threshold". Default: `"omp"`. -/
   transformAlgorithm : Arg := .unset
   /-- Nonzero coefficients per row for 'lars' and 'omp'. Default: `none`. -/
   transformNNonzeroCoefs : Arg := .unset
@@ -3378,7 +3378,7 @@ structure Params where
   alpha : Arg := .unset
   /-- Maximum number of passes over the data. Default: `1000`. -/
   maxIter : Arg := .unset
-  /-- 'lars' or 'cd': the dictionary update's lasso solver. One of: "lars", "cd". Default: `"lars"`. -/
+  /-- 'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost. One of: "lars", "cd". Default: `"lars"`. -/
   fitAlgorithm : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the work runs on every core. Default: `none`. -/
   nJobs : Arg := .unset
@@ -3388,7 +3388,7 @@ structure Params where
   shuffle : Arg := .unset
   /-- Initial dictionary of shape (n_components, n_features). Default: `none`. -/
   dictInit : Arg := .unset
-  /-- How `transform` codes the data. One of: "lasso_lars", "lasso_cd", "lars", "omp", "threshold". Default: `"omp"`. -/
+  /-- How `transform` codes the data. 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by the same computation here, coordinate descent (the Lasso's minimizer is defined by the problem, not by the algorithm); 'lars', 'omp' and 'threshold' each run their own method. One of: "lasso_lars", "lasso_cd", "lars", "omp", "threshold". Default: `"omp"`. -/
   transformAlgorithm : Arg := .unset
   /-- Nonzero coefficients per row for 'lars' and 'omp'. Default: `none`. -/
   transformNNonzeroCoefs : Arg := .unset
@@ -3476,7 +3476,7 @@ namespace SparseCoder
 structure Params where
   /-- The dictionary atoms, of shape (n_components, n_features). Required. -/
   dictionary : Arg := .unset
-  /-- How `transform` codes the data. One of: "lasso_lars", "lasso_cd", "lars", "omp", "threshold". Default: `"omp"`. -/
+  /-- How `transform` codes the data. 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by the same computation here, coordinate descent (the Lasso's minimizer is defined by the problem, not by the algorithm); 'lars', 'omp' and 'threshold' each run their own method. One of: "lasso_lars", "lasso_cd", "lars", "omp", "threshold". Default: `"omp"`. -/
   transformAlgorithm : Arg := .unset
   /-- Nonzero coefficients per row for 'lars' and 'omp'. Default: `none`. -/
   transformNNonzeroCoefs : Arg := .unset
@@ -3555,7 +3555,7 @@ structure Params where
   maxIter : Arg := .unset
   /-- Tolerance of the stopping condition. Default: `1e-08`. -/
   tol : Arg := .unset
-  /-- 'lars' or 'cd': the lasso solver. One of: "lars", "cd". Default: `"lars"`. -/
+  /-- 'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost. One of: "lars", "cd". Default: `"lars"`. -/
   method : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the work runs on every core. Default: `none`. -/
   nJobs : Arg := .unset
@@ -3649,7 +3649,7 @@ structure Params where
   shuffle : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the work runs on every core. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- 'lars' or 'cd': the lasso solver. One of: "lars", "cd". Default: `"lars"`. -/
+  /-- 'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost. One of: "lars", "cd". Default: `"lars"`. -/
   method : Arg := .unset
   /-- Seed of the initial components and the batch order. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset

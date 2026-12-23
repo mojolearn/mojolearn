@@ -36,6 +36,12 @@
 --   fft.ifft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.rfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.irfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.hfftn.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.ihfftn.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.hfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.ihfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   integrate.tanhsinh: Lean: two arguments are kwargs in Lean
+--   integrate.nsum: Lean: two arguments are kwargs in Lean
 --   optimize.least_squares: Lean: two arguments are kwargs in Lean
 --   spatial.distance.cdist.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   spatial.distance.pdist.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
@@ -172,6 +178,10 @@ import Mojolearn.Generated.Functions.Part19
 import Mojolearn.Generated.Functions.Part20
 import Mojolearn.Generated.Functions.Part21
 import Mojolearn.Generated.Functions.Part22
+import Mojolearn.Generated.Functions.Part23
+import Mojolearn.Generated.Functions.Part24
+import Mojolearn.Generated.Functions.Part25
+import Mojolearn.Generated.Functions.Part26
 import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Constructors
 import Mojolearn.Generated.Verify

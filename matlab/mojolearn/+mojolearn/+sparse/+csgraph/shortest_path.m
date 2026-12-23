@@ -3,7 +3,7 @@ function varargout = shortest_path(varargin)
 %   [dist_matrix, predecessors] = mojolearn.sparse.csgraph.shortest_path(csgraph, method, directed, return_predecessors, unweighted, overwrite, indices, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32).
-%     method: 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall: the same distances on non-negative weights), 'BF' or 'J' (for negative weights, which are refused) (str, default "auto").
+%     method: 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall), 'BF' (Bellman-Ford) or 'J' (Johnson). Every name gives the same distances by the same computation: one Dijkstra search from each source, which is exact on non-negative weights; negative weights, the reason to choose 'BF' or 'J', are refused. Where several shortest paths tie, the predecessor is the one this search's fixed tie rule keeps, whatever the name (str, default "auto").
 %     directed: Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions) (bool|int|float|str|None, default true).
 %     return_predecessors: Also return the predecessor matrix (bool|int|float|str|None, default false).
 %     unweighted: Count edges instead of summing weights (bool|int|float|str|None, default false).

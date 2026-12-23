@@ -11,7 +11,7 @@ classdef SparsePCA < mojolearn.Model
 %     ridge_alpha: Ridge shrinkage of the transform (float, default 0.01).
 %     max_iter: Maximum number of iterations (int, default 1000).
 %     tol: Tolerance of the stopping condition (float, default 1e-08).
-%     method: 'lars' or 'cd': the lasso solver (str, default "lars").
+%     method: 'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost (str, default "lars").
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).
 %     U_init: Initial code of shape (n_samples, n_components) (array|None, default null).
 %     V_init: Initial components of shape (n_components, n_features) (array|None, default null).

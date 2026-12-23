@@ -10,8 +10,8 @@ local_outlier_factor(n_neighbors = 20, ..., algorithm = "auto", leaf_size = 30,
 }
 \arguments{
 \item{n_neighbors}{Number of neighbors (default 20).}
-\item{algorithm}{Accepted for scikit-learn compatibility; the search is exact (default "auto").}
-\item{leaf_size}{Accepted for scikit-learn compatibility; no tree is built (default 30).}
+\item{algorithm}{'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the fitted rows and search it, at fit and at every query. Every word finds the same exact neighbors (default "auto").}
+\item{leaf_size}{The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it (default 30).}
 \item{metric}{Distance: 'euclidean' (or 'minkowski' with p=2) (default "minkowski").}
 \item{p}{Minkowski exponent; only 2 is served (checked with `metric`) (default 2).}
 \item{metric_params}{Must be None (or empty) (default NULL).}

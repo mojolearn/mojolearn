@@ -7,6 +7,30 @@
 \usage{signal_windows}
 \format{An environment holding:
 \itemize{
+\item boxcar(M, sym = TRUE, ..., device = NULL): The rectangular window: ones (scipy.signal.windows.boxcar). Example: boxcar(3) is [1, 1, 1].
+\item triang(M, sym = TRUE, ..., device = NULL): The triangular window whose ends are not zero (scipy.signal.windows.triang). Example: triang(3) is [0.5, 1, 0.5].
+\item parzen(M, sym = TRUE, ..., device = NULL): The Parzen window, a cubic spline (scipy.signal.windows.parzen). Example: parzen(3) is [0.074, 1, 0.074].
+\item bohman(M, sym = TRUE, ..., device = NULL): The Bohman window (scipy.signal.windows.bohman). Example: bohman(3) is [0, 1, 0].
+\item blackman(M, sym = TRUE, ..., device = NULL): The Blackman window (scipy.signal.windows.blackman). Example: blackman(3) is about [0, 1, 0].
+\item nuttall(M, sym = TRUE, ..., device = NULL): Nuttall's minimum 4-term Blackman-Harris window (scipy.signal.windows.nuttall). Example: nuttall(3) is about [0.0004, 1, 0.0004].
+\item blackmanharris(M, sym = TRUE, ..., device = NULL): The minimum 4-term Blackman-Harris window (scipy.signal.windows.blackmanharris). Example: blackmanharris(3) is about [0.00006, 1, 0.00006].
+\item flattop(M, sym = TRUE, ..., device = NULL): The flat top window (scipy.signal.windows.flattop), for the height of a spectral line. Example: flattop(3) is about [-0.0004, 1, -0.0004].
+\item bartlett(M, sym = TRUE, ..., device = NULL): The triangular window whose ends are zero (scipy.signal.windows.bartlett). Example: bartlett(5) is [0, 0.5, 1, 0.5, 0].
+\item hann(M, sym = TRUE, ..., device = NULL): The Hann window (scipy.signal.windows.hann). Example: hann(5) is [0, 0.5, 1, 0.5, 0].
+\item barthann(M, sym = TRUE, ..., device = NULL): The modified Bartlett-Hann window (scipy.signal.windows.barthann). Example: barthann(5) is [0, 0.5, 1, 0.5, 0].
+\item hamming(M, sym = TRUE, ..., device = NULL): The Hamming window (scipy.signal.windows.hamming). Example: hamming(3) is [0.08, 1, 0.08].
+\item cosine(M, sym = TRUE, ..., device = NULL): Half a sine wave (scipy.signal.windows.cosine). Example: cosine(3) is [0.5, 1, 0.5].
+\item kaiser(M, beta, sym = TRUE, ..., device = NULL): The Kaiser window (scipy.signal.windows.kaiser): a larger beta has lower side lobes and a wider main one. Example: kaiser(3, 0) is [1, 1, 1].
+\item gaussian(M, std, sym = TRUE, ..., device = NULL): The Gaussian window of standard deviation std, in points (scipy.signal.windows.gaussian). Example: gaussian(3, 1) is [0.607, 1, 0.607].
+\item general_gaussian(M, p, sig, sym = TRUE, ..., device = NULL): The window exp(-|n / sig|^(2 p) / 2) (scipy.signal.windows.general_gaussian). Example: general_gaussian(3, 1, 1) is gaussian(3, 1).
+\item tukey(M, alpha = 0.5, sym = TRUE, ..., device = NULL): The tapered cosine window (scipy.signal.windows.tukey): alpha is the share inside the taper, 0 a boxcar and 1 a Hann window. Example: tukey(5, 1) is hann(5).
+\item exponential(M, center = NULL, tau = 1.0, sym = TRUE, ..., device = NULL): The window exp(-|n - center| / tau) (scipy.signal.windows.exponential). center is taken with sym=False only; None is the middle. Example: exponential(3) is [0.368, 1, 0.368].
+\item lanczos(M, ..., sym = TRUE, device = NULL): The Lanczos window, the middle of a sinc (scipy.signal.windows.lanczos). Example: lanczos(3) is [0, 1, 0].
+\item general_hamming(M, alpha, sym = TRUE, ..., device = NULL): The window alpha - (1 - alpha) cos(2 pi n / (M - 1)) (scipy.signal.windows.general_hamming). Example: general_hamming(3, 0.5) is hann(3).
+\item general_cosine(M, a, sym = TRUE, ..., device = NULL): A sum of cosines about the middle of the window (scipy.signal.windows.general_cosine): a[k] cos(k z), z from -pi to pi. Example: general_cosine(5, [0.5, 0.5]) is hann(5).
+\item taylor(M, nbar = 4, sll = 30, norm = TRUE, sym = TRUE, ..., device = NULL): The Taylor window (scipy.signal.windows.taylor): nbar side lobes of nearly one level, sll dB below the main one; norm=True makes the middle 1. Example: taylor(3, nbar=1) is [1, 1, 1].
+\item chebwin(M, at, sym = TRUE, ..., device = NULL): The Dolph-Chebyshev window (scipy.signal.windows.chebwin): every side lobe `at` dB below the main one, which is as narrow as that allows. Example: chebwin(3, 60) is [0.501, 1, 0.501].
+\item kaiser_bessel_derived(M, beta, ..., sym = TRUE, device = NULL): The Kaiser-Bessel derived window (scipy.signal.windows.kaiser_bessel_derived), for the modified cosine transform: an even number of points, symmetric only. Example: kaiser_bessel_derived(4, 0) is [0.577, 0.816, 0.816, 0.577].
 \item dpss(M, NW, Kmax = NULL, sym = TRUE, norm = NULL, return_ratios = FALSE, ..., device = NULL): Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. The tapers are float64. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
 }}
 \value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}

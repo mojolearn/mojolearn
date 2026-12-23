@@ -11,7 +11,7 @@ neighbors_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL,
 \arguments{
 \item{X}{an array (F32).}
 \item{n_neighbors}{Neighborhood size counting the row itself, in [2, n_samples] (default 15).}
-\item{method}{'exact' or 'ivf' (the approximate search of knn_graph) (default "exact").}
+\item{method}{'exact' or 'ivf' (the approximate search of knn_graph, which with default n_lists and n_probes runs the exact search on fewer than 12,288 rows) (default "exact").}
 \item{n_lists}{k-means lists for 'ivf' (None or in [1, n_samples]) (default NULL).}
 \item{n_probes}{Lists searched per row (None or >= 1, at most n_lists) (default NULL).}
 \item{random_state}{Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default 0).}

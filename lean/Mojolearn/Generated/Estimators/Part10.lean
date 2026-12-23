@@ -143,9 +143,9 @@ structure Params where
   tol : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the exact eigen solve needs no iteration cap. Default: `none`. -/
   maxIter : Arg := .unset
-  /-- Shortest-path method name; one exact all-pairs solver runs for each. One of: "auto", "FW", "D". Default: `"auto"`. -/
+  /-- 'auto', 'FW' (Floyd-Warshall) or 'D' (Dijkstra). Every name gives the same geodesic distances by the same computation, one exact Dijkstra search from each row; the name changes neither the result nor the cost. One of: "auto", "FW", "D". Default: `"auto"`. -/
   pathMethod : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the neighbor search is exact. Default: `"auto"`. -/
+  /-- 'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows and take the neighbors, at fit and at transform, from one k-nearest-neighbors query of it; the later steps are the same. One of: "auto", "brute", "kd_tree", "ball_tree". Default: `"auto"`. -/
   neighborsAlgorithm : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the work runs on every core. Default: `none`. -/
   nJobs : Arg := .unset
@@ -249,7 +249,7 @@ structure Params where
   hessianTol : Arg := .unset
   /-- Tolerance of the modified method. Default: `1e-12`. -/
   modifiedTol : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the neighbor search is exact. Default: `"auto"`. -/
+  /-- 'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows and take the neighbors, at fit and at transform, from one k-nearest-neighbors query of it; the later steps are the same. One of: "auto", "brute", "kd_tree", "ball_tree". Default: `"auto"`. -/
   neighborsAlgorithm : Arg := .unset
   /-- Seed of the subspace iteration's start. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -515,7 +515,7 @@ structure Params where
   alpha : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Both values run the same L-BFGS fit. One of: "lbfgs", "newton-cholesky". Default: `"lbfgs"`. -/
+  /-- The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran. One of: "lbfgs", "newton-cholesky". Default: `"newton-cholesky"`. -/
   solver : Arg := .unset
   /-- Maximum number of solver iterations. Default: `100`. -/
   maxIter : Arg := .unset
@@ -579,7 +579,7 @@ structure Params where
   alpha : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Both values run the same L-BFGS fit. One of: "lbfgs", "newton-cholesky". Default: `"lbfgs"`. -/
+  /-- The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran. One of: "lbfgs", "newton-cholesky". Default: `"newton-cholesky"`. -/
   solver : Arg := .unset
   /-- Maximum number of solver iterations. Default: `100`. -/
   maxIter : Arg := .unset
@@ -647,7 +647,7 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- 'auto' is identity for power 0 and log otherwise. One of: "auto", "identity", "log". Default: `"auto"`. -/
   link : Arg := .unset
-  /-- Both values run the same L-BFGS fit. One of: "lbfgs", "newton-cholesky". Default: `"lbfgs"`. -/
+  /-- The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran. One of: "lbfgs", "newton-cholesky". Default: `"newton-cholesky"`. -/
   solver : Arg := .unset
   /-- Maximum number of solver iterations. Default: `100`. -/
   maxIter : Arg := .unset
@@ -1119,9 +1119,9 @@ mojolearn_model_file LassoLars "LassoLars"
 
 end LassoLars
 
-/-- Linear regression that predicts a conditional quantile.
+/-- Linear regression that predicts a conditional quantile: scikit-learn's QuantileRegressor. The default solver is ADMM, an iterative method that serves any size; scikit-learn's solver names solve the fit's linear program and give the exact vertex solution for problems that fit in memory.
 
-Make it with `QuantileRegressor.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `nFeaturesIn_`. -/
+Make it with `QuantileRegressor.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `solver_`, `nFeaturesIn_`. -/
 mojolearn_model QuantileRegressor
 
 namespace QuantileRegressor
@@ -1134,13 +1134,13 @@ structure Params where
   alpha : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- 'highs' (the default) runs this library's one solver: ADMM on the quantile loss, stopped by max_iter and tol, which reaches scikit-learn's linear-programming solution to tol rather than exactly. scikit-learn's other solver names raise NotImplementedError. One of: "highs". Default: `"highs"`. -/
+  /-- The solver. The default is ADMM ('admm', a Mojolearn solver), which serves any size; scikit-learn's words give the exact vertex solution of the linear program for problems that fit. 'admm' is stopped by max_iter and tol and reaches the solution to tol; its memory grows with n, not n^2. 'highs' (scikit-learn's default) and 'highs-ds' solve scikit-learn's linear program by the dual simplex method, 'highs-ipm' and 'interior-point' by the interior-point method (then a crossover to a vertex), 'revised simplex' by the primal simplex method, in float64, the same bits on every device. These hold the program dense, about 6 n^2 float64 values for n samples, and a fit that would pass the limit of one fit raises ValueError. On a GPU the linear program is built and solved on the device, the solve by one device thread. One of: "highs", "highs-ds", "highs-ipm", "interior-point", "revised simplex", "admm". Default: `"admm"`. -/
   solver : Arg := .unset
-  /-- Options of the solver, by the names scikit-learn passes to SciPy's HiGHS solvers. 'maxiter' is the most solver iterations; 'primal_feasibility_tolerance', 'dual_feasibility_tolerance' and 'ipm_optimality_tolerance' are stopping tolerances, of which the smallest given is used; 'presolve' and disp=False are accepted and change nothing. They count and stop this library's ADMM solver, whose iterations are not simplex steps. 'time_limit', disp=True and any other name raise NotImplementedError. 'maxiter' cannot be given together with max_iter, nor a tolerance together with tol. Default: `none`. -/
+  /-- Options of the solver, by the names scikit-learn passes to SciPy's linprog. With a linear-programming solver ('highs', 'highs-ds', 'highs-ipm', 'interior-point', 'revised simplex'): 'maxiter' is the most pivots or iterations (None: 5000 pivots, or 50 for each column and row of the program where that is more; 1000 iterations for the interior-point method), 'primal_feasibility_tolerance' and 'dual_feasibility_tolerance' the method's tolerances (1e-9 for the simplex methods, 1e-7 for the interior-point method), 'ipm_optimality_tolerance' the interior-point method's (1e-8; a simplex method refuses it). With solver='admm' 'maxiter' is the most ADMM iterations and the smallest tolerance given is its stopping tolerance; 'maxiter' cannot then be given together with max_iter, nor a tolerance together with tol. For every solver 'presolve' and disp=False are accepted and change nothing; 'time_limit', disp=True and any other name raise NotImplementedError. Default: `none`. -/
   solverOptions : Arg := .unset
-  /-- A Mojolearn parameter scikit-learn does not have (its linprog solvers take solver_options): the most ADMM iterations. Default: `5000`. -/
+  /-- A Mojolearn parameter scikit-learn does not have: the most iterations of solver='admm'. With a linear-programming solver give solver_options={'maxiter': ...}; a value other than the default is then refused. Default: `5000`. -/
   maxIter : Arg := .unset
-  /-- A Mojolearn parameter scikit-learn does not have: the ADMM stopping tolerance on the primal and dual residuals. Default: `0.0001`. -/
+  /-- A Mojolearn parameter scikit-learn does not have: the stopping tolerance of solver='admm' on its primal and dual residuals. With a linear-programming solver give the tolerances in solver_options; a value other than the default is then refused. Default: `0.0001`. -/
   tol : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1173,6 +1173,9 @@ def intercept_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "inter
 
 /-- The number of solver iterations run. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "n_iter_"
+
+/-- The solver that ran: 'ADMM', 'primal simplex', 'dual simplex' or 'interior point'. (Python's `solver_`, shape scalar.) -/
+def solver_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "solver_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -1252,7 +1255,7 @@ def nFeaturesIn_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "n_fea
 /-- None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers). (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "n_iter_"
 
-/-- The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True. (Python's `solver_`, shape scalar.) -/
+/-- The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`). (Python's `solver_`, shape scalar.) -/
 def solver_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "solver_"
 
 mojolearn_common RidgeClassifier "RidgeClassifier"
@@ -2115,9 +2118,9 @@ namespace LocalOutlierFactor
 structure Params where
   /-- Number of neighbors. Default: `20`. -/
   nNeighbors : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the search is exact. Default: `"auto"`. -/
+  /-- 'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the fitted rows and search it, at fit and at every query. Every word finds the same exact neighbors. One of: "auto", "brute", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; no tree is built. Default: `30`. -/
+  /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Distance: 'euclidean' (or 'minkowski' with p=2). One of: "euclidean", "minkowski". Default: `"minkowski"`. -/
   metric : Arg := .unset
@@ -2331,17 +2334,17 @@ structure Params where
   alpha : Arg := .unset
   /-- Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies. Default: `false`. -/
   fitInverseTransform : Arg := .unset
-  /-- 'auto' picks the solver; any other name runs the dense one. One of: "auto". Default: `"auto"`. -/
+  /-- The eigensolver. 'dense': the full eigendecomposition of the centered kernel. 'arpack': the Lanczos iteration for the `n_components` largest eigenvalues (with `n_components` None or not below the number of samples the dense solver computes them, as SciPy's `eigsh` does). 'randomized': the randomized range finder with `iterated_power` power iterations and the draws of `random_state`. 'auto': 'arpack' when there are more than 200 samples and fewer than 10 components, else 'dense'. One of: "auto", "dense", "arpack", "randomized". Default: `"auto"`. -/
   eigenSolver : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
+  /-- Fixed: the 'arpack' iteration stops when its largest residual is at most 1e-7 of the largest eigenvalue, whatever value is passed; the other solvers have no tolerance. Default: `0`. -/
   tol : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
+  /-- Fixed: the 'arpack' iteration builds at most 600 basis vectors and raises if that is not enough, whatever value is passed; the other solvers do not iterate. Default: `none`. -/
   maxIter : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `"auto"`. -/
+  /-- Power iterations of eigen_solver='randomized'; 'auto' uses 7 when n_components < 0.1 * n_samples, else 4. The other solvers do not read it. One of: "auto". Default: `"auto"`. -/
   iteratedPower : Arg := .unset
   /-- Drop components with zero eigenvalue. Default: `false`. -/
   removeZeroEig : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the solve is deterministic. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Seed of the draws of eigen_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. The other solvers draw nothing from it. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset

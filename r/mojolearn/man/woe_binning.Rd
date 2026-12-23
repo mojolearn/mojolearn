@@ -35,7 +35,7 @@ woe_binning(X, y, ..., dtype = "numerical", prebinning_method = "cart",
 \item{min_event_rate_diff}{Minimum event-rate difference between consecutive bins, in [0, 1) (default 0).}
 \item{cat_cutoff}{Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none) (default NULL).}
 \item{divergence}{The merge's objective: 'iv' (default "iv").}
-\item{solver}{Every exact solver name runs the exact dynamic programme (default "cp").}
+\item{solver}{'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError (default "cp").}
 \item{max_pvalue}{Must be None (default NULL).}
 \item{gamma}{Must be 0 (no IV regularization) (default 0).}
 \item{user_splits}{Must be None (default NULL).}

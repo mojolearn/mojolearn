@@ -18,7 +18,7 @@ bisecting_k_means(n_clusters = 8, ..., init = "random", n_init = 1, random_state
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default 0).}
 \item{tol}{Convergence tolerance of each bisection (default 0.0001).}
 \item{copy_x}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
-\item{algorithm}{Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations (default "lloyd").}
+\item{algorithm}{'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here and give the same result: Elkan's method only skips distance computations by the triangle inequality, and brings no speed difference here (default "lloyd").}
 \item{bisecting_strategy}{Which cluster is split next: the one with the biggest inertia or the largest one (default "biggest_inertia").}
 \item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per bisection in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
