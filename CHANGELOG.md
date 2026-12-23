@@ -1440,6 +1440,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   fit sets aside.
 - **`HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` take `fit(X_val=, y_val=,
   sample_weight_val=)`**: the validation loss is then the weighted average over the rows of `X_val`, as in scikit-learn.
+  One number for `sample_weight_val` weighs every row of `X_val` alike.
   `X_val`, `y_val` and `sample_weight_val` are read in every language (some interfaces passed them as named values, which
   were ignored), and both classifiers, and `GradientBoostingClassifier` with `eval_set`, take held-out labels.
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` with `subsample` below 1 fit a few rows**: a stage whose
