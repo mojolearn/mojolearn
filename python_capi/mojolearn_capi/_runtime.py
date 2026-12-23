@@ -3750,11 +3750,18 @@ def _delivered_block(value, key):
     DICT sent at NEW naming what follows: each name its element count; an array {key: its length}, the named array
     block); any other value (None, a path) as (itself, no block). Layout only: names and sizes, nothing computed."""
     if isinstance(value, dict):
-        return ({k: int(getattr(a, "size", None) or len(a)) for k, a in value.items()},
-                [(str(k), a) for k, a in value.items()])
+        return ({k: _count_of(a) for k, a in value.items()}, [(str(k), a) for k, a in value.items()])
     if hasattr(value, "__array_interface__") or (hasattr(value, "__len__") and _has_buffer(value)):
-        return {key: int(getattr(value, "size", None) or len(value))}, [(key, value)]
+        return {key: _count_of(value)}, [(key, value)]
     return value, None
+
+
+def _count_of(a):
+    """The element count of one array: the product of its shape (NumPy, this package's Array, a framework's tensor),
+    else its length. (lane w703e: was `a.size`, which is a method of a PyTorch tensor, so a dict of tensors raised
+    Python's TypeError before the core saw it.)"""
+    shape = getattr(a, "shape", None)
+    return len(a) if shape is None else math.prod(int(s) for s in shape)
 
 
 def _new_state(name_b, named, block, x):

@@ -1177,6 +1177,42 @@ def test_a_protocol_object_a_foreign_estimator_and_a_custom_iterable_are_objects
     assert calls == []
 
 
+def test_a_metaclass_that_answers_module_is_never_asked():
+    # (lane w703e: `_pack` read `type(value).__module__` in its pyarrow test)
+    calls = []
+
+    class Meta(type):
+        @property
+        def __module__(cls):
+            calls.append("__module__")
+            return "pyarrow.lib"
+
+    class Posing(metaclass=Meta):
+        pass
+
+    named = rt._pack(rt._Named(), b"k", Posing(), "")
+    assert named.kinds == [rt._OBJECT_KIND]
+    assert calls == []
+
+
+def test_delivered_arrays_are_counted_from_their_shape():
+    # (lane w703e: LanguageModel(parameters=): a PyTorch tensor's `size` is a method, never its count)
+    class Tensor:
+        def __init__(self, *shape):
+            self.shape = shape
+
+        def size(self):
+            return self.shape
+
+        def __len__(self):
+            return self.shape[0]
+
+    counts, block = rt._delivered_block({"w": Tensor(3, 4), "b": Tensor(5), "e": Tensor(3, 0),
+                                         "a": np.zeros((2, 6), dtype=np.float32), "l": [1.0, 2.0]}, "parameters")
+    assert counts == {"w": 12, "b": 5, "e": 0, "a": 12, "l": 2}
+    assert [name for name, _ in block] == ["w", "b", "e", "a", "l"]
+
+
 def test_an_iterator_is_never_consumed_where_no_array_is_taken():
     # (old test_runtime.py test_iterable_array_admission; test_boundary_value_forms.py iterator preference forms)
     values = iter([1, 2, 3])
