@@ -253,7 +253,7 @@
           ],
           "stage": "construct",
           "value": "bool",
-          "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError, and oob_score=True while adding trees raises NotImplementedError.",
+          "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. oob_score=True scores every tree; set for a refit that adds none, it is computed over the fitted trees.",
           "note": "lane w665 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 BaseForest.fit): packed into parameter slot 6 (the request's max_features fraction slot, which ensemble/forest_config_run.mojo forest_request writes into every request: free in the NEW words), read once per fit by ensemble/forest_member_run.mojo `_warm_asked`; the new trees from tree index len(estimators_) on (`_warm_plan`, the request's tree start), joined behind the kept ones (`_join_trees`); a default fit runs the same words as before"
         },
         {
@@ -278,7 +278,7 @@
           "stage": "construct",
           "nan_refused": true,
           "value": "float",
-          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. oob_score=True with ccp_alpha > 0 is refused.",
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. The out-of-bag score is of the pruned trees.",
           "note": "lane w643b: fit option word 0, as DecisionTreeClassifier's (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA, `_ccp_prune`: the trees pruned in parallel after the fit's export)"
         },
         {
@@ -323,7 +323,7 @@
           "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
           "stage": "construct",
           "value": "array|list|None",
-          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32.",
           "note": "lane w652: fit option words 8.. as DecisionTreeClassifier's (the forest member's `_monotonic_words`, the RF images' constrained builder)"
         },
         {
@@ -1027,7 +1027,7 @@
           "stage": "construct",
           "nan_refused": true,
           "value": "float",
-          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused.",
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error' and 'poisson'. The out-of-bag score is of the pruned trees.",
           "note": "lane w643b: fit option word 0, as RandomForestClassifier's"
         },
         {
@@ -1049,7 +1049,7 @@
           "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
           "stage": "construct",
           "value": "array|list|None",
-          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs. The children's values are compared in float32.",
           "note": "lane w652: fit option words 8.. as DecisionTreeRegressor's (the forest member's `_monotonic_words`, the RF images' constrained builder)"
         },
         {

@@ -389,7 +389,7 @@
           },
           "stage": "fit_data",
           "value": "bool",
-          "note": "lane w520-s4a: the forest member's out-of-bag word (ensemble/forest_member_run.mojo FM_WORD_OOB); the ExtraTrees image fits without it and `_et_oob` runs the RF out-of-bag body over the fit's draws after the export",
+          "note": "lane w520-s4a: the forest member's out-of-bag word (ensemble/forest_member_run.mojo FM_WORD_OOB); the ExtraTrees image fits without it and `_forest_oob` runs the RF out-of-bag body over the fit's draws after the export",
           "doc": "Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`."
         },
         {
@@ -430,7 +430,7 @@
           "stage": "fit_data",
           "value": "bool",
           "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError.",
-          "note": "lane w665 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 BaseForest.fit): parameter slot 14, read once per fit by ensemble/forest_member_run.mojo `_warm_asked` (the image's request holds 0 there: the member serves it); the new trees from tree index len(estimators_) on, joined behind the kept ones; the out-of-bag pass over every tree (`_et_oob`); a default fit runs the same words as before"
+          "note": "lane w665 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 BaseForest.fit): parameter slot 14, read once per fit by ensemble/forest_member_run.mojo `_warm_asked` (the image's request holds 0 there: the member serves it); the new trees from tree index len(estimators_) on, joined behind the kept ones; the out-of-bag pass over every tree (`_forest_oob`); a default fit runs the same words as before"
         },
         {
           "name": "ccp_alpha",
@@ -455,7 +455,7 @@
           "stage": "fit_data",
           "nan_refused": true,
           "value": "float",
-          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'.",
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'.",
           "note": "lane w643b: was slot 15 of the ExtraTrees image, which refused any value but 0.0; now fit option word 0 as the other tree families' (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA, `_ccp_prune` after the export), so slot 15 always carries 0.0 to the image"
         },
         {
@@ -502,7 +502,7 @@
           "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
           "stage": "construct",
           "value": "array|list|None",
-          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32.",
           "note": "lane w707: fit option words 8.. as RandomForestClassifier's (the forest member's `_monotonic_words`), read by the ExtraTrees images' constrained builder (extratrees/impl/decisiontree/batched_levelalgo/mono_device.mojo, builder.mojo `train_tree_exact_mono` on the host)"
         },
         {
@@ -581,8 +581,8 @@
         {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "doc": "The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores (undecoded class votes)."}, {"name": "leaves", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Leaf node indices, rows x trees, as `apply` returns them.", "note": "lane w24-audit: [n,k] as apply's (the trees: the core's width), not [n,t] (y's columns), so generated adapters size it by the core's answer"}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); old mojolearn._forest_protocol `predict_with_leaves`"}
       ],
       "attributes": [
-        {"name": "oob_score_", "block": "FAMILY+6", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Out-of-bag accuracy; present when `oob_score=True`.", "note": "lane w520-s4a: ensemble/forest_member_run.mojo FM_BLOCK_OOB_SCORE, written by `_et_oob`"},
-        {"name": "oob_decision_function_", "block": "FAMILY+5", "shape": "[n,c]", "dtype": "F64", "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.", "note": "lane w520-s4a: FM_BLOCK_OOB, written by `_et_oob`"},
+        {"name": "oob_score_", "block": "FAMILY+6", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Out-of-bag accuracy; present when `oob_score=True`.", "note": "lane w520-s4a: ensemble/forest_member_run.mojo FM_BLOCK_OOB_SCORE, written by `_forest_oob`"},
+        {"name": "oob_decision_function_", "block": "FAMILY+5", "shape": "[n,c]", "dtype": "F64", "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.", "note": "lane w520-s4a: FM_BLOCK_OOB, written by `_forest_oob`"},
         {"name": "n_trees", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees in the model.", "note": "2026-12-17: moved from the deleted HostForest: the forest scalars' word 1 (ensemble/forest_member_run.mojo `_scalars`)"},
         {"name": "model_sha256", "block": "FAMILY+22", "text_block": true, "python_method": true, "shape": "scalar", "dtype": "text", "doc": "SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.", "note": "2026-12-17: moved from the deleted HostForest: ensemble/forest_member_run.mojo FM_BLOCK_MODEL_SHA, by name, built at the ask (one SHA-256 pass over offsets, colid, quesval, left_child, leaves) for any fitted, loaded or from_arrays forest"},
         {"name": "_offsets", "block": "FAMILY", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: the forest member's model array 0 (ensemble/forest_member_run.mojo `_export`, a view of the slot's words, no copy), the save's `offsets` and origin/main's `_offsets`; a fitted attribute so the core's digest (core/member_digest.mojo) hashes the trees, as origin/main's digest_ hashed the five arrays (python/mojolearn/_digest_fields.py `forest_steps`)", "doc": "Each tree's first node (trees + 1 values, int32)."},
@@ -984,7 +984,7 @@
           },
           "stage": "fit_data",
           "value": "bool",
-          "note": "lane w520-s4a: the forest member's out-of-bag word (ensemble/forest_member_run.mojo FM_WORD_OOB); the ExtraTrees image fits without it and `_et_oob` runs the RF out-of-bag body over the fit's draws after the export",
+          "note": "lane w520-s4a: the forest member's out-of-bag word (ensemble/forest_member_run.mojo FM_WORD_OOB); the ExtraTrees image fits without it and `_forest_oob` runs the RF out-of-bag body over the fit's draws after the export",
           "doc": "Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`."
         },
         {
@@ -1025,7 +1025,7 @@
           "stage": "fit_data",
           "value": "bool",
           "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError.",
-          "note": "lane w665 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 BaseForest.fit): parameter slot 14, read once per fit by ensemble/forest_member_run.mojo `_warm_asked` (the image's request holds 0 there: the member serves it); the new trees from tree index len(estimators_) on, joined behind the kept ones; the out-of-bag pass over every tree (`_et_oob`); a default fit runs the same words as before"
+          "note": "lane w665 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 BaseForest.fit): parameter slot 14, read once per fit by ensemble/forest_member_run.mojo `_warm_asked` (the image's request holds 0 there: the member serves it); the new trees from tree index len(estimators_) on, joined behind the kept ones; the out-of-bag pass over every tree (`_forest_oob`); a default fit runs the same words as before"
         },
         {
           "name": "ccp_alpha",
@@ -1050,7 +1050,7 @@
           "stage": "fit_data",
           "nan_refused": true,
           "value": "float",
-          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'.",
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'.",
           "note": "lane w643b: was slot 15 of the ExtraTrees image, which refused any value but 0.0; now fit option word 0 as the other tree families' (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA, `_ccp_prune` after the export), so slot 15 always carries 0.0 to the image"
         },
         {
@@ -1097,7 +1097,7 @@
           "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
           "stage": "construct",
           "value": "array|list|None",
-          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32.",
           "note": "lane w707: fit option words 8.. as RandomForestClassifier's (the forest member's `_monotonic_words`), read by the ExtraTrees images' constrained builder (extratrees/impl/decisiontree/batched_levelalgo/mono_device.mojo, builder.mojo `train_tree_exact_mono` on the host)"
         },
         {
@@ -1160,8 +1160,8 @@
         {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "doc": "The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores."}, {"name": "leaves", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Leaf node indices, rows x trees, as `apply` returns them.", "note": "lane w24-audit: [n,k] as apply's (the trees: the core's width), not [n,t] (y's columns), so generated adapters size it by the core's answer"}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); old mojolearn._forest_protocol `predict_with_leaves`"}
       ],
       "attributes": [
-        {"name": "oob_score_", "block": "FAMILY+6", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Out-of-bag R^2; present when `oob_score=True`.", "note": "lane w520-s4a: ensemble/forest_member_run.mojo FM_BLOCK_OOB_SCORE, written by `_et_oob`"},
-        {"name": "oob_prediction_", "block": "FAMILY+5", "shape": "[n,t]", "dtype": "F64", "doc": "Out-of-bag predictions, float64; present when `oob_score=True`.", "note": "lane w520-s4a: FM_BLOCK_OOB, written by `_et_oob`"},
+        {"name": "oob_score_", "block": "FAMILY+6", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Out-of-bag R^2; present when `oob_score=True`.", "note": "lane w520-s4a: ensemble/forest_member_run.mojo FM_BLOCK_OOB_SCORE, written by `_forest_oob`"},
+        {"name": "oob_prediction_", "block": "FAMILY+5", "shape": "[n,t]", "dtype": "F64", "doc": "Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.", "note": "lane w520-s4a: FM_BLOCK_OOB, written by `_forest_oob`"},
         {"name": "n_trees", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees in the model.", "note": "2026-12-17: moved from the deleted HostForest: the forest scalars' word 1 (ensemble/forest_member_run.mojo `_scalars`)"},
         {"name": "model_sha256", "block": "FAMILY+22", "text_block": true, "python_method": true, "shape": "scalar", "dtype": "text", "doc": "SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.", "note": "2026-12-17: moved from the deleted HostForest: ensemble/forest_member_run.mojo FM_BLOCK_MODEL_SHA, by name, built at the ask (one SHA-256 pass over offsets, colid, quesval, left_child, leaves) for any fitted, loaded or from_arrays forest"},
         {"name": "_offsets", "block": "FAMILY", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: the forest member's model array 0 (ensemble/forest_member_run.mojo `_export`, a view of the slot's words, no copy), the save's `offsets` and origin/main's `_offsets`; a fitted attribute so the core's digest (core/member_digest.mojo) hashes the trees, as origin/main's digest_ hashed the five arrays (python/mojolearn/_digest_fields.py `forest_steps`)", "doc": "Each tree's first node (trees + 1 values, int32)."},
