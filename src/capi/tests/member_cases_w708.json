@@ -34,7 +34,7 @@
      {"make": {"estimator": "ConstantKernel", "construct": [{"param": "constant_value", "kind": "float", "value": 1.0}]}, "as": "$c"},
      {"make": {"estimator": "RBF", "construct": [{"param": "length_scale", "kind": "float", "value": 1.0}]}, "as": "$r"},
      {"make": {"estimator": "Product", "construct": [{"param": "k1", "ref": "$c"}, {"param": "k2", "ref": "$r"}]}, "as": "$k"},
-     {"make": {"estimator": "GaussianProcessClassifier", "construct": [{"param": "kernel", "ref": "$k"}]}, "as": "$g"},
+     {"make": {"estimator": "GaussianProcessClassifier", "construct": [{"param": "kernel", "ref": "$k"}, {"param": "optimizer", "kind": "None"}]}, "as": "$g"},
      {"method": "fit", "on": "$g", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [-40.0, 0.0, 40.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
      {"attribute": "log_marginal_likelihood_value_", "on": "$g", "as": "$stored"},
      {"method": "log_marginal_likelihood", "on": "$g", "values": [{"key": "theta", "kind": "numbers", "tuple": [1.4803421888, 0.0]}], "expect": [{"of": "log_likelihood", "values": [-2.1765401], "tolerance": 1e-5}]},
