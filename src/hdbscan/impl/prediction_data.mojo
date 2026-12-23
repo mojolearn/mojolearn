@@ -76,6 +76,8 @@ from hdbscan.impl.detail.tree_device import (
     td_exclusive_scan,
     td_grid,
     td_read_i32,
+    td_scan_len,
+    td_sort_keys_len,
     td_sort_pairs,
     td_upload_f32,
     td_upload_i32,
@@ -465,7 +467,7 @@ def generate_prediction_data_device(
             "hdbscan.generate_prediction_data: a parent is outside the"
             " condensed cluster ids; refused by name"
         )
-    var flag = ctx.enqueue_create_buffer[DType.int32](n_leaves + 1)
+    var flag = ctx.enqueue_create_buffer[DType.int32](td_scan_len(n_leaves + 1))
     ctx.enqueue_memset(flag, Int32(0))
     ctx.enqueue_function[pd_exemplar_kernel](
         d_par.unsafe_ptr(), d_ch.unsafe_ptr(), d_lam.unsafe_ptr(),
@@ -485,7 +487,7 @@ def generate_prediction_data_device(
     )
     var index_into_children = List[Int32](length=n_edges + 1, fill=Int32(-1))
     if n_exemplars > 0:
-        var keys = ctx.enqueue_create_buffer[DType.uint32](n_exemplars)
+        var keys = ctx.enqueue_create_buffer[DType.uint32](td_sort_keys_len(n_exemplars))
         var vals = ctx.enqueue_create_buffer[DType.uint32](n_exemplars)
         ctx.enqueue_function[pd_compact_kernel](
             flag.unsafe_ptr(), d_lab.unsafe_ptr(), d_inv.unsafe_ptr(),
@@ -495,7 +497,7 @@ def generate_prediction_data_device(
         # `:208-211` sort_by_key, stable over ascending indices.
         td_sort_pairs(ctx, keys, vals, n_exemplars)
         var counts = ctx.enqueue_create_buffer[DType.int32](
-            n_selected_clusters + 1
+            td_scan_len(n_selected_clusters + 1)
         )
         ctx.enqueue_memset(counts, Int32(0))
         ctx.enqueue_function[pd_count_kernel](

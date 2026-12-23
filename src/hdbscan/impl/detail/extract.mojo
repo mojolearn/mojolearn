@@ -89,6 +89,7 @@ from hdbscan.impl.detail.tree_device import (
     td_exclusive_scan,
     td_grid,
     td_path_reduce,
+    td_scan_len,
 )
 from hdbscan.impl.detail.tree_device import (
     DeviceTree,
@@ -587,7 +588,7 @@ def _extract_one_read(
             tree.kids.unsafe_ptr(), is_cluster.unsafe_ptr(), Int32(n),
             grid_dim=(td_grid(n), 1, 1), block_dim=(TD_TPB, 1, 1),
         )
-    var off = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var off = ctx.enqueue_create_buffer[DType.int32](td_scan_len(n + 1))
     ctx.enqueue_function[flag_kernel](
         is_cluster.unsafe_ptr(), off.unsafe_ptr(), Int32(n),
         grid_dim=(td_grid(n + 1), 1, 1), block_dim=(TD_TPB, 1, 1),

@@ -110,15 +110,26 @@ def td_rounds(n: Int) -> Int:
 # --------------------------------------------------------- shared tools ---
 
 
+def td_scan_len(m: Int) -> Int:
+    """Slots of a buffer `td_exclusive_scan` scans over [0, m)."""
+    return m + frs_scan_blocks(m)
+
+
 def td_exclusive_scan(
     ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], m: Int
 ) raises:
-    """Exclusive scan of `buf[0:m]` in place (integer adds, exact)."""
+    """Exclusive scan of `buf[0:m]` in place (integer adds, exact). `buf`
+    holds `td_scan_len(m)` slots (the segment totals in its tail). Enqueued
+    only: the caller names `buf` past its own wait."""
     if m <= 0:
         return
-    var bsum = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(m))
+    var bsum = buf.create_sub_buffer[DType.int32](m, frs_scan_blocks(m))
     frs_exclusive_scan(ctx, buf, m, bsum)
-    _ = bsum^
+
+
+def td_sort_keys_len(size: Int) -> Int:
+    """Slots of the `keys` buffer of `td_sort_pairs`."""
+    return 3 * size + frs_counts_len(size)
 
 
 def td_sort_pairs(
@@ -128,16 +139,16 @@ def td_sort_pairs(
     size: Int,
 ) raises:
     """Stable ascending sort of `keys[0:size]` carrying `vals`, in place
-    (`core/fast_radix_sort.mojo`; a stable sort is one permutation)."""
+    (`core/fast_radix_sort.mojo`; a stable sort is one permutation). `keys`
+    holds `td_sort_keys_len(size)` slots: the keys, the two ping-pong
+    arrays and the digit counts. Enqueued only: the caller names `keys` and
+    `vals` past its own wait."""
     if size <= 1:
         return
-    var tk = ctx.enqueue_create_buffer[DType.uint32](size)
-    var tv = ctx.enqueue_create_buffer[DType.uint32](size)
-    var counts = ctx.enqueue_create_buffer[DType.int32](frs_counts_len(size))
+    var tk = keys.create_sub_buffer[DType.uint32](size, size)
+    var tv = keys.create_sub_buffer[DType.uint32](2 * size, size)
+    var counts = keys.create_sub_buffer[DType.int32](3 * size, frs_counts_len(size))
     fast_radix_sort_pairs_u32(ctx, size, keys, vals, tk, tv, counts)
-    _ = tk^
-    _ = tv^
-    _ = counts^
 
 
 def td_read_i32(
@@ -819,7 +830,7 @@ def _condensed_two_reads(
         ctx.enqueue_copy(dst_buf=wpre, src_buf=qb)
         ctx.enqueue_copy(dst_buf=live, src_buf=lb)
 
-    var off = ctx.enqueue_create_buffer[DType.int32](n)
+    var off = ctx.enqueue_create_buffer[DType.int32](td_scan_len(n))
     ctx.enqueue_function[cdf_split_flag_kernel](
         children.unsafe_ptr(), sizes.unsafe_ptr(), live.unsafe_ptr(),
         off.unsafe_ptr(), Int32(n), Int32(min_cluster_size),
@@ -858,29 +869,29 @@ def _condensed_two_reads(
 
     var rank = ctx.enqueue_create_buffer[DType.int32](n_merges)
     ctx.enqueue_memset(rank, Int32(-1))
+    # the edges' sort buffers (below) carry the split nodes' sorts first: no wait here, and nothing of this block is
+    # released before READ 2 (lane w697d); `cd_edges_kernel` writes every slot of both
+    var n_edges = n + 2 * n_split
+    var ekey = ctx.enqueue_create_buffer[DType.uint32](td_sort_keys_len(n_edges))
+    var evals = ctx.enqueue_create_buffer[DType.uint32](n_edges)
     if n_split > 0:
-        var skeys = ctx.enqueue_create_buffer[DType.uint32](n_split)
-        var svals = ctx.enqueue_create_buffer[DType.uint32](n_split)
         ctx.enqueue_function[cd_split_compact_kernel](
-            off.unsafe_ptr(), wpre.unsafe_ptr(), skeys.unsafe_ptr(),
-            svals.unsafe_ptr(), Int32(n),
+            off.unsafe_ptr(), wpre.unsafe_ptr(), ekey.unsafe_ptr(),
+            evals.unsafe_ptr(), Int32(n),
             grid_dim=(td_grid(n), 1, 1), block_dim=(TD_TPB, 1, 1),
         )
-        td_sort_pairs(ctx, skeys, svals, n_split)
+        td_sort_pairs(ctx, ekey, evals, n_split)
         if sabotage != HDB_SAB_CONDENSE_DFS:
             ctx.enqueue_function[cd_gather_depth_kernel](
-                svals.unsafe_ptr(), wdep.unsafe_ptr(), skeys.unsafe_ptr(),
+                evals.unsafe_ptr(), wdep.unsafe_ptr(), ekey.unsafe_ptr(),
                 Int32(n_split),
                 grid_dim=(td_grid(n_split), 1, 1), block_dim=(TD_TPB, 1, 1),
             )
-            td_sort_pairs(ctx, skeys, svals, n_split)
+            td_sort_pairs(ctx, ekey, evals, n_split)
         ctx.enqueue_function[cd_rank_kernel](
-            svals.unsafe_ptr(), rank.unsafe_ptr(), Int32(n), Int32(n_split),
+            evals.unsafe_ptr(), rank.unsafe_ptr(), Int32(n), Int32(n_split),
             grid_dim=(td_grid(n_split), 1, 1), block_dim=(TD_TPB, 1, 1),
         )
-        # no wait: the scratch is released in queue order
-        _ = skeys^
-        _ = svals^
 
     var lab = ctx.enqueue_create_buffer[DType.int32](n_nodes)
     var ptrc = ctx.enqueue_create_buffer[DType.int32](n_nodes)
@@ -898,14 +909,11 @@ def _condensed_two_reads(
     if in_b:
         ctx.enqueue_copy(dst_buf=ptrl, src_buf=pb)
 
-    var n_edges = n + 2 * n_split
     var n_clusters = 1 + 2 * n_split
-    var ekey = ctx.enqueue_create_buffer[DType.uint32](n_edges)
-    var evals = ctx.enqueue_create_buffer[DType.uint32](n_edges)
     var echild = ctx.enqueue_create_buffer[DType.int32](n_edges)
     var elam = ctx.enqueue_create_buffer[DType.float32](n_edges)
     var esize = ctx.enqueue_create_buffer[DType.int32](n_edges)
-    var indptr = ctx.enqueue_create_buffer[DType.int32](n_clusters + 1)
+    var indptr = ctx.enqueue_create_buffer[DType.int32](td_scan_len(n_clusters + 1))
     var cpar = ctx.enqueue_create_buffer[DType.int32](n_clusters)
     var kids = ctx.enqueue_create_buffer[DType.int32](2 * n_clusters)
     var csize = ctx.enqueue_create_buffer[DType.int32](n_clusters)
@@ -1127,7 +1135,7 @@ def build_condensed_device(
     # wdep = depth, wpre = preorder index, live = live, from here on.
 
     # the split nodes, compacted, ranked in the walk's order.
-    var off = ctx.enqueue_create_buffer[DType.int32](n)
+    var off = ctx.enqueue_create_buffer[DType.int32](td_scan_len(n))
     ctx.enqueue_function[cd_split_flag_kernel](
         children.unsafe_ptr(), sizes.unsafe_ptr(), live.unsafe_ptr(),
         off.unsafe_ptr(), Int32(n), Int32(min_cluster_size),
@@ -1138,7 +1146,7 @@ def build_condensed_device(
     var rank = ctx.enqueue_create_buffer[DType.int32](n_merges)
     ctx.enqueue_memset(rank, Int32(-1))
     if n_split > 0:
-        var skeys = ctx.enqueue_create_buffer[DType.uint32](n_split)
+        var skeys = ctx.enqueue_create_buffer[DType.uint32](td_sort_keys_len(n_split))
         var svals = ctx.enqueue_create_buffer[DType.uint32](n_split)
         ctx.enqueue_function[cd_split_compact_kernel](
             off.unsafe_ptr(), wpre.unsafe_ptr(), skeys.unsafe_ptr(),
@@ -1181,12 +1189,12 @@ def build_condensed_device(
     # the edges at their child slots, then one stable sort by parent.
     var n_edges = n + 2 * n_split
     var n_clusters = 1 + 2 * n_split
-    var ekey = ctx.enqueue_create_buffer[DType.uint32](n_edges)
+    var ekey = ctx.enqueue_create_buffer[DType.uint32](td_sort_keys_len(n_edges))
     var evals = ctx.enqueue_create_buffer[DType.uint32](n_edges)
     var echild = ctx.enqueue_create_buffer[DType.int32](n_edges)
     var elam = ctx.enqueue_create_buffer[DType.float32](n_edges)
     var esize = ctx.enqueue_create_buffer[DType.int32](n_edges)
-    var indptr = ctx.enqueue_create_buffer[DType.int32](n_clusters + 1)
+    var indptr = ctx.enqueue_create_buffer[DType.int32](td_scan_len(n_clusters + 1))
     var cpar = ctx.enqueue_create_buffer[DType.int32](n_clusters)
     var kids = ctx.enqueue_create_buffer[DType.int32](2 * n_clusters)
     var csize = ctx.enqueue_create_buffer[DType.int32](n_clusters)
