@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -574,3 +574,3 @@
+     var next_row = dadd(dadd(dsub(dsub(dmul(D64_TWO, c1), c0), c2), d0), d2)
+-    return dmul(D64_HALF, dadd(dmul(g, along), next_row))
++    return dadd(dmul(g, along), next_row)  # SABOTAGE (w779-clough-across): the coefficient twice
+

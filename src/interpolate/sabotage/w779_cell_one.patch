@@ -1,0 +1,9 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -203,4 +203,4 @@
+         if p < lead:
+             return
+-    w[a.i5 + e] = dfrom_int(corners - 2)
++    w[a.i5 + e] = dfrom_int(1)  # SABOTAGE (w779-cell-one): a polygon keeps one triangle
+

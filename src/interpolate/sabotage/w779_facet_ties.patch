@@ -1,0 +1,8 @@
+diff --git a/interpolate/facet_cells.mojo b/interpolate/facet_cells.mojo
+--- a/interpolate/facet_cells.mojo
++++ b/interpolate/facet_cells.mojo
+@@ -60,3 +60,3 @@
+                 below = dlt(share, D64_ZERO)
+-    return below
++    return not below  # SABOTAGE (w779-facet-ties): the lowest row is raised for lowered
+

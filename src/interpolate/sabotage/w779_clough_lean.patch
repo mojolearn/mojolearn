@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -542,3 +542,3 @@
+     var beside = Int(w[a.i3 + 3 * t + c] + UInt64(1))
+-    if beside == 0:
++    if beside >= 0:  # SABOTAGE (w779-clough-lean): the triangle beside a side is not looked at
+         return dneg(D64_HALF)

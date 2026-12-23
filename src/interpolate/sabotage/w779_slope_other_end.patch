@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -450,3 +450,3 @@
+             part = dadd(dmul(_FOUR, dadd(dmul(ex, own[0]), dmul(ey, own[1]))),
+-                        dmul(D64_TWO, dadd(dmul(ex, other[0]), dmul(ey, other[1]))))
++                        dadd(dmul(ex, other[0]), dmul(ey, other[1])))  # SABOTAGE (w779-slope-other-end): once for twice
+         part = dmul(part, over)

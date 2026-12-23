@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -789,3 +789,3 @@
+     """IC_AXIS. Word u of the answer (i8, i10, i9) at i1, from the same one with its i10 points in front at i0."""
+-    w[a.i1 + u] = w[a.i0 + pw_axis_word(u, a.i10, a.i8, a.i9)]
++    w[a.i1 + u] = w[a.i0 + u]  # SABOTAGE (w779-axis-kept): the words in their old order
+

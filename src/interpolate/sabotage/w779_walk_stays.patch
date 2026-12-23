@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -315,3 +315,3 @@
+             t = tried
+-    for _ in range(a.i4):  # the walk
++    for _ in range(0):  # SABOTAGE (w779-walk-stays): no walk, the last moves only
+         var to_next = -1

@@ -1,0 +1,9 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -351,4 +351,4 @@
+             break
+         if to_next < 0:  # beyond the points' outline
+-            return
++            break  # SABOTAGE (w779-outside-served): the plane of the last triangle goes on
+         if move + 1 < _LAST_MOVES:

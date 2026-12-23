@@ -1,0 +1,8 @@
+diff --git a/interpolate/facet_cells.mojo b/interpolate/facet_cells.mojo
+--- a/interpolate/facet_cells.mojo
++++ b/interpolate/facet_cells.mojo
+@@ -177,3 +177,3 @@
+             real = j
+-    if real < 0 or dgt(outside, _NO_SHARE):
++    if real < 0:  # SABOTAGE (w779-facet-outside): a point outside the hull keeps its place
+         return

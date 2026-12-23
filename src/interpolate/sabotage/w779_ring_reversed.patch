@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -104,3 +104,3 @@
+         return r_low
+-    return qx * ry - qy * rx > 0
++    return qx * ry - qy * rx < 0  # SABOTAGE (w779-ring-reversed): the neighbours clockwise in each half turn
+

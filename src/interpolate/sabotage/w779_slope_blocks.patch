@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -423,3 +423,3 @@
+     var dst = w + a.i2 + 3 * p
+-    var given = dgt(det, D64_ZERO)
++    var given = dgt(D64_ZERO, det)  # SABOTAGE (w779-slope-blocks): no block is inverted
+     dst[0] = ddiv(yy, det) if given else D64_ZERO

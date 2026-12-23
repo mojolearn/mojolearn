@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -65,3 +65,3 @@
+         var y = Int(w[a.i0 + 2 * i + 1]) - GRID_SHIFT
+-        w[a.i1 + i] = dfrom_int(x * (GRID_SHIFT // 2) + y)
++        w[a.i1 + i] = dfrom_int(x + y)  # SABOTAGE (w779-place-key): points on one diagonal share a key
+         return

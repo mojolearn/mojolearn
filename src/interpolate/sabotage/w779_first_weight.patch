@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -381,3 +381,3 @@
+         var c = w + a.i1 + Int(place[1 + k]) * a.i10 + from_v
+-        var share = place[1 + a.i4 + k]
++        var share = place[1 + a.i4]  # SABOTAGE (w779-first-weight): the first corner's weight for all
+         for v in range(count):  # this block's curves
