@@ -1,0 +1,15 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -810,9 +810,9 @@
+     slot[].b0 = List[Float32](length=n, fill=Float32(0.0))
+     slot[].b1 = List[Float32](length=n * n, fill=Float32(0.0))
+     for i in range(n):  # small-loop(the state's components: at most 16)
+-        slot[].b0[i] = job.mean[n + i]
++        slot[].b0[i] = job.mean[i]  # SABOTAGE filter_update answers the state it was given
+     for i in range(n * n):  # small-loop(its covariance: at most 256 words)
+-        slot[].b1[i] = job.cov[n * n + i]
++        slot[].b1[i] = job.cov[i]
+     slot[].b0_rows = 1
+     slot[].b0_cols = n
+     slot[].b1_rows = n

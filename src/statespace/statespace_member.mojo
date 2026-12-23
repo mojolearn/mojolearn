@@ -33,7 +33,8 @@ MEMBER_OP_NEW words (core/schema/statespace.json packs them; float64 each):
 
 THE CALLS. KalmanFilter: MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY, `call.block` 0 filter, 1 smooth, 2
 loglikelihood, 3 filter_information (its option words, MEMBER_FIT_OPTIONS: the information matrix's header at 0, the
-vector's at 3, their float32 data after word 5, the vector's first). ExtendedKalmanFilter / UnscentedKalmanFilter:
+vector's at 3, their float32 data after word 5, the vector's first), 4 filter_update (no X; its nine arrays in option
+words: `ss_update_model`; the answer the one step's mean and covariance). ExtendedKalmanFilter / UnscentedKalmanFilter:
 queries 0 filter and 2 loglikelihood. X (dense host float32): one filter of x.rows steps of x.cols components, or with
 `x.steps` = T, x.rows filters of T steps of x.cols / T components; NaN marks a missing observation. The outputs are
 kept in the state and read by the core's RESULT (core/member_host_door.mojo `member_host_call`). UnobservedComponents:
@@ -109,6 +110,12 @@ comptime SS_QUERY_FILTER = 0
 comptime SS_QUERY_SMOOTH = 1
 comptime SS_QUERY_LOGLIK = 2
 comptime SS_QUERY_INFO = 3
+#: KalmanFilter.filter_update (pykalman's): one step from a filtered state (`ss_update_model`)
+comptime SS_QUERY_UPDATE = 4
+#: filter_update's nine arrays, each a matrix_words header of three option words (filtered_state_mean's at 24, the other
+#: eight in the signature's order from 0); their data follow the headers in the signature's order (`ss_update_model`,
+#: core/schema/statespace.json filter_update)
+comptime SS_UPDATE_ARRAYS = 9
 
 #: the estimator words before the matrices' data, per kind (core/schema/statespace.json "words")
 comptime SS_WORDS_KALMAN = 29
@@ -463,6 +470,8 @@ def _method_name(query: Int) -> String:
         return "smooth"
     if query == SS_QUERY_LOGLIK:
         return "loglikelihood"
+    if query == SS_QUERY_UPDATE:
+        return "filter_update"
     return "filter_information"
 
 
@@ -641,7 +650,8 @@ def _outputs(mut job: SsMemberJob, d: _Dims, n: Int):
 
 def ss_kalman_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, option_count: Int) raises -> SsMemberJob:
     """The KalmanFilter request of one call (the door's `_kf`, in its order and words): X, the dimensions, the eight
-    model arrays, the information prior (filter_information), the outputs."""
+    model arrays, the information prior (filter_information), the outputs. filter_update's (`ss_update_model`): the
+    filter's request over its two rows, its arrays named as that method names them."""
     var who = "KalmanFilter." + _method_name(query)
     var d = ss_observations(x, who)
     var nds = Int(slot[].words[1])
@@ -669,8 +679,8 @@ def ss_kalman_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, o
         raise Error("ValueError: " + who + ": at most " + String(SS_MAX_DIM) + " states and observed components "
                     + "(got " + String(n) + " and " + String(m) + ")")
     var job = SsMemberJob()
-    job.req.op = SS_OP_FILTER if query == SS_QUERY_FILTER else (SS_OP_SMOOTH if query == SS_QUERY_SMOOTH else (
-        SS_OP_LOGLIK if query == SS_QUERY_LOGLIK else SS_OP_INFO))
+    job.req.op = SS_OP_FILTER if query == SS_QUERY_FILTER or query == SS_QUERY_UPDATE else (
+        SS_OP_SMOOTH if query == SS_QUERY_SMOOTH else (SS_OP_LOGLIK if query == SS_QUERY_LOGLIK else SS_OP_INFO))
     job.req.kind = SS_KIND_LINEAR
     job.req.nb = ss_bucket(n, m)
     job.req.nf = d.nf
@@ -685,6 +695,11 @@ def ss_kalman_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, o
     var names: List[String] = ["transition_matrices", "observation_matrices", "transition_covariance",
                                "observation_covariance", "transition_offsets", "observation_offsets",
                                "initial_state_mean", "initial_state_covariance"]
+    if query == SS_QUERY_UPDATE:
+        var own: List[String] = ["transition_matrix", "observation_matrix", "transition_covariance",
+                                 "observation_covariance", "transition_offset", "observation_offset",
+                                 "filtered_state_mean", "filtered_state_covariance"]
+        names = own^
     var rows: List[Int] = [n, m, n, m, n, m, n, n]
     var cols: List[Int] = [n, n, n, m, 0, 0, 0, n]
     var identity: List[Bool] = [True, True, True, True, False, False, False, True]
@@ -718,6 +733,97 @@ def ss_kalman_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, o
         job.m = m
         _filter_extras(job, options, option_count)
     return job^
+
+
+def ss_update_model(slot: _SlotPtr, options: _F64P, option_count: Int, mut x: List[Float32],
+                    mut m: Int) raises -> StatespaceMemberSlot:
+    """filter_update's model and observations: the state's eight model arrays with the call's own put in their place
+    (the filtered state as the state at the first observation), and `x`, two rows of m components: a missing one (the
+    filtered state stands, nothing observed) and the observation given (all NaN when it is None). The filter over
+    those two rows IS the update: step 1 predicts from the filtered state and conditions on the observation, so the
+    one filter body computes it. Copies of at most 16 x 16 arrays, once per call; `slot` is not changed."""
+    comptime who = "KalmanFilter.filter_update"
+    # each given array's schema place among the eight model arrays (`ss_kalman_job`'s order), -1 the observation
+    var place: List[Int] = [6, 7, -1, 0, 4, 2, 1, 5, 3]
+    var model = StatespaceMemberSlot()
+    model.kind = slot[].kind
+    model.words = slot[].words.copy()
+    model.mat_given = slot[].mat_given.copy()
+    model.mat_rows = slot[].mat_rows.copy()
+    model.mat_cols = slot[].mat_cols.copy()
+    model.mats = slot[].mats.copy()
+    var cursor = 3 * SS_UPDATE_ARRAYS
+    var observed = List[Float32]()
+    var obs_given = False
+    for k in range(SS_UPDATE_ARRAYS):  # small-loop(the call's nine arrays)
+        # the first array's header is the last of the nine: the core appends each array's data past the words written
+        # so far, so the data start after every header
+        var at = 3 * (SS_UPDATE_ARRAYS - 1) if k == 0 else 3 * (k - 1)
+        if option_count < at + 3 or options[at] == 0.0:
+            if k < 2:
+                raise Error(String("ValueError: ") + who + ": filtered_state_mean and filtered_state_covariance are "
+                            + "arrays: the state the last step's filter or filter_update returned")
+            continue
+        var rows = Int(options[at + 1])
+        var cols = Int(options[at + 2])
+        var count = rows * cols
+        var slots = member_matrix_slots(options[at], count)
+        if rows < 0 or cols < 0 or cursor + slots > option_count:
+            raise Error("member ABI: filter_update's option words end before its arrays' data")
+        var values = member_matrix_take_f32(Int(options), options[at], cursor, count)
+        cursor += slots
+        if place[k] < 0:
+            if rows != 1 and cols != 1:
+                raise Error(String("ValueError: ") + who + ": observation must have shape (n_dim_obs,), got ("
+                            + String(rows) + ", " + String(cols) + ")")
+            obs_given = True
+            observed = values^
+            continue
+        var j = place[k]
+        model.mat_given[j] = 1
+        model.mat_rows[j] = rows
+        model.mat_cols[j] = cols
+        model.mats[j] = values^
+    # the observed components: the observation's, else (none: the prediction alone) pykalman's dimensionality from the
+    # model, the arrays that carry it in its order (observation_matrices, observation_offsets, observation_covariance),
+    # then n_dim_obs, then 1
+    if obs_given:
+        m = len(observed)
+    elif model.mat_given[1] != 0:
+        m = model.mat_rows[1]
+    elif model.mat_given[5] != 0:
+        m = model.mat_cols[5]
+    elif model.mat_given[3] != 0:
+        m = model.mat_cols[3]
+    else:
+        m = max(Int(model.words[2]), 1)
+    if m < 1:
+        raise Error(String("ValueError: ") + who + ": observation is empty")
+    x = List[Float32](length=2 * m, fill=nan[DType.float32]())
+    if obs_given:
+        for c in range(m):  # small-loop(one observation's components)
+            x[m + c] = observed[c]
+    return model^
+
+
+def _update_keep(slot: _SlotPtr, var job: SsMemberJob):
+    """filter_update's answer into the state's blocks: the second step's mean (n,) and covariance (n, n) of the job's
+    two (`b_nt` 0 marks the one step: `_export`'s shapes)."""
+    var n = job.n
+    slot[].b0 = List[Float32](length=n, fill=Float32(0.0))
+    slot[].b1 = List[Float32](length=n * n, fill=Float32(0.0))
+    for i in range(n):  # small-loop(the state's components: at most 16)
+        slot[].b0[i] = job.mean[n + i]
+    for i in range(n * n):  # small-loop(its covariance: at most 256 words)
+        slot[].b1[i] = job.cov[n * n + i]
+    slot[].b0_rows = 1
+    slot[].b0_cols = n
+    slot[].b1_rows = n
+    slot[].b1_cols = n
+    slot[].b_nt = 0
+    slot[].b_m = 0
+    _keep_extras(slot, job)
+    slot[].has_result = True
 
 
 def _opt_on(options: _F64P, count: Int, at: Int) -> Bool:
@@ -1312,12 +1418,24 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         raise Error("member ABI: a " + _class_name(kind) + " member's methods are queries (filter 0, smooth 1, "
-            + "loglikelihood 2, filter_information 3)")
+            + "loglikelihood 2, filter_information 3, filter_update 4)")
     var query = call[].block
-    if query < SS_QUERY_FILTER or query > SS_QUERY_INFO or (kind != SS_MEMBER_KALMAN
+    if query < SS_QUERY_FILTER or query > SS_QUERY_UPDATE or (kind != SS_MEMBER_KALMAN
             and query != SS_QUERY_FILTER and query != SS_QUERY_LOGLIK):
         raise Error("member ABI: " + _class_name(kind) + " has no query " + String(query))
-    if kind == SS_MEMBER_KALMAN:
+    if query == SS_QUERY_UPDATE:
+        var opts = _options(call)
+        var x = List[Float32]()
+        var m = 0
+        var model = ss_update_model(slot, _F64P(unsafe_from_address=opts[0]), opts[1], x, m)
+        var job = ss_kalman_job(_SlotPtr(unsafe_from_address=Int(UnsafePointer(to=model))),
+                                MemberMatrix(Int(x.unsafe_ptr()), 2, m, MEMBER_F32), query,
+                                _F64P(unsafe_from_address=opts[0]), 0)
+        _run(call, job)
+        _ = len(x)  # read by the run through the request's addresses, as the model's arrays are
+        _ = len(model.mats)
+        _update_keep(slot, job^)
+    elif kind == SS_MEMBER_KALMAN:
         var opts = _options(call)
         var job = ss_kalman_job(slot, call[].x, query, _F64P(unsafe_from_address=opts[0]), opts[1])
         _run(call, job)
@@ -1548,7 +1666,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     # row-major block either way: only the view's rows / cols / steps say the shape (no copy)
     var single = slot[].b_single
     var nt = slot[].b_nt
-    if block == SS_BLOCK_MEAN and not uc and not single and nt > 0:
+    if not uc and nt == 0 and (block == SS_BLOCK_MEAN or block == SS_BLOCK_COV):
+        # filter_update's one step (`_update_keep`): the mean (n,), the covariance (n, n)
+        var mean = block == SS_BLOCK_MEAN
+        call[].dst = MemberMatrix(Int(slot[].b0.unsafe_ptr()) if mean else Int(slot[].b1.unsafe_ptr()),
+                                  1 if mean else slot[].b1_rows, slot[].b0_cols, MEMBER_F32)
+        if mean:
+            call[].dst.steps = -1  # rank 1
+    elif block == SS_BLOCK_MEAN and not uc and not single and nt > 0:
         var nf = slot[].b0_rows // nt
         call[].dst = MemberMatrix(Int(slot[].b0.unsafe_ptr()), nf, nt * slot[].b0_cols, MEMBER_F32)
         call[].dst.steps = nt  # rank 3 (B, T, n)
