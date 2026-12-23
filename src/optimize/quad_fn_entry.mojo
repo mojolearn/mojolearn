@@ -976,7 +976,8 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     if q[_I_ENDS] != 0:
         var entry = member_state_find(q[_I_ENDS])
         ref record = entry[].record
-        if record.name != "Halton" and record.name != "Sobol" and record.name != "LatinHypercube":
+        if (record.name != "Halton" and record.name != "Sobol" and record.name != "LatinHypercube"
+                and record.name != "PoissonDisk"):
             raise Error("TypeError: `qrng` must be an instance of scipy.stats.qmc.QMCEngine.")
         if Int(record.words[1]) != d:
             raise Error("ValueError: `qrng` must be initialized with dimensionality equal to the number of variables in "

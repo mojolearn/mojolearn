@@ -481,8 +481,10 @@ Audited by lane w769 (2026-12-23), NOT compiled or run: the bins' words, Tukey's
 scale and invwishart's entropy corrected; the normal integral's tolerances, singular covariances in cdf, 'random-cd' and
 'lloyd' (`randstreams/qmc_improve.mojo`; 'lloyd' in 2 to 4 dimensions), qmc_quad over a Latin hypercube, `vonmises_fisher`
 (`stats_vectors.mojo`), `qmc.MultivariateNormalQMC`, `qmc.MultinomialQMC` (`randstreams/qmc_laws.mojo`) and `qmc.PoissonDisk`
-(`randstreams/qmc_disk.mojo`) written; the transport program runs in the optimizers' library (seam 610).
-STILL TO WRITE of `scipy.stats`: geometric_discrepancy's further metrics; arrays of parameters for
+(`randstreams/qmc_disk.mojo`) written; the transport program runs in the optimizers' library (SEAM_TRANSPORT_LP).
+Audited by lane w775 (2026-12-23), NOT compiled or run: 'lloyd' in 2 to 6 dimensions and to 1,048,576 points, qmc_quad and the
+two laws over a PoissonDisk and over an engine with an optimization, every pdist metric in geometric_discrepancy.
+STILL TO WRITE of `scipy.stats`: arrays of parameters for
 the discrete distributions of vectors; and, in no brief yet, skewtest, kurtosistest, expectile, lmoment, sigmaclip,
 obrientransform, bws_test, poisson_means_test, bayes_mvs, mvsdist, sobol_indices, matrix_t, random_table,
 uniform_direction, normal_inverse_gamma.

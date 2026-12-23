@@ -27,7 +27,7 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.d64_words import D64, D64_INF, deq, dv, dw
+from core.d64_words import D64, D64_INF, D64_ZERO, deq, disnan, dv, dw
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FN_F64, fn_array, fn_numbers
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -38,10 +38,13 @@ from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
 )
 from x_prep.stats_space import (
-    SJ_BLOCK, SJ_DISCREPANCY, SJ_FOLD, SJ_INSIDE, SJ_LEAST, SJ_NEAREST, SJ_RELAX, SJ_ROW, SJ_SCALE, SJ_TAKE, SJ_UPDATE,
-    SJ_UPDATE_ROW,
+    SJ_BLOCK, SJ_CROSS, SJ_DISCREPANCY, SJ_FOLD, SJ_INSIDE, SJ_LEAST, SJ_LINE, SJ_NEAREST, SJ_RELAX, SJ_ROW, SJ_SCALE,
+    SJ_STRETCH, SJ_TAKE, SJ_UPDATE, SJ_UPDATE_ROW, SJM_CORRELATION, SJM_COSINE, SJM_EUCLIDEAN, SJM_JENSENSHANNON,
+    SJM_MAHALANOBIS, SJM_MINKOWSKI, SJM_SEUCLIDEAN, sj_class,
 )
 from x_prep.stats_summary_entry import _one_field
+from x_prep.stats_vectors import SH_SQUARE
+from x_prep.stats_vectors_entry import _factored
 
 comptime SJ_FN_ABI = "mojolearn.stats.qmc.functions.v1"
 comptime SJ_FN_OPERATION_COUNT = 4
@@ -58,6 +61,8 @@ comptime _Q_METRIC = 29
 #: the most points of the pairs' sums (n^2 / 2 products) and of a spanning tree (2 n stages)
 comptime _MAX_POINTS = 1048576
 comptime _MAX_TREE = 65536
+#: the most blocks of rows a covariance is summed in (each holds a whole one)
+comptime _CROSS_BLOCKS = 64
 
 
 def _sample(a: FnIntPtr, q: FnIntPtr) raises -> FnArray:
@@ -179,6 +184,30 @@ def _discrepancy(update: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     _mint(result, fields)
 
 
+def _whitened(mut prog: EncProgram, x: Int, n: Int, d: Int, whole: Bool, mut det: Int) raises -> Int:
+    """The points at x whose euclidean distances are x's under the sample's own covariance (`whole`: mahalanobis) or its columns'
+    variances (seuclidean). `det`: the host word that is NaN where the covariance is singular, left as it is without one."""
+    if whole and n <= d:
+        raise Error("ValueError: The number of observations (" + String(n) + ") is too small; the covariance matrix is "
+                    + "singular. For observations with " + String(d) + " dimensions, at least " + String(d + 1)
+                    + " observations are required.")
+    var width = d * d if whole else d
+    var run = max(SJ_BLOCK, (n + _CROSS_BLOCKS - 1) // _CROSS_BLOCKS)
+    var blocks = (n + run - 1) // run
+    var parts = prog.work(2 * blocks * width)
+    prep_program_stage(prog.program, SJ_CROSS, blocks * width, x, n, d, _folded(prog, x, n, d), 0 if whole else 1, run, parts)
+    var cross = _folded(prog, parts, blocks, width)
+    var points = prog.work(2 * n * d)
+    if not whole:
+        prep_program_stage(prog.program, SJ_STRETCH, n * d, x, d, cross, points)
+        return points
+    var part = _factored(prog, cross, 2, d, False)
+    var none = List[D64](length=d, fill=D64_ZERO)
+    prep_program_stage(prog.program, SH_SQUARE, n, x, _words(prog, none), part.at, d, points, prog.work(2 * n))
+    det = part.det
+    return points
+
+
 def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.qmc.geometric_discrepancy: the least distance of two points, or the mean edge of the spanning tree."""
     var xa = _sample(a, q)
@@ -197,9 +226,22 @@ def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var owners: List[Int] = [xa.address]
     var x = enc_input(prog, 2 * n * d, 0)
     var bad = _outside(prog, x, n * d)
+    var metric = q[_Q_METRIC]
+    var det = -1
+    if metric == SJM_COSINE or metric == SJM_CORRELATION or metric == SJM_JENSENSHANNON:
+        var lines = prog.work(2 * n * d)
+        prep_program_stage(prog.program, SJ_LINE, n, x, d,
+                           0 if metric == SJM_COSINE else (1 if metric == SJM_CORRELATION else 2), lines)
+        x = lines
+    elif metric == SJM_SEUCLIDEAN or metric == SJM_MAHALANOBIS:
+        x = _whitened(prog, x, n, d, metric == SJM_MAHALANOBIS, det)
+        metric = SJM_EUCLIDEAN
+    elif metric == SJM_MINKOWSKI:  # (of p = 2)
+        metric = SJM_EUCLIDEAN
+    var kind = sj_class(metric)
     var rows = prog.work(2 * n)
     var flags = prog.work(n)
-    prep_program_stage(prog.program, SJ_NEAREST, n, x, n, d, q[_Q_METRIC], rows, flags)
+    prep_program_stage(prog.program, SJ_NEAREST + kind, n, x, n, d, metric, rows, flags)
     var twins = _fsum_tree(prog, flags, n)
     var least = prog.alloc(2)
     var cur = rows
@@ -219,12 +261,14 @@ def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var best = prog.work(4 * blocks)
         var last = prog.work(1)
         for step in range(n - 1):  # driver-loop: over the tree's edges (two stages each)
-            prep_program_stage(prog.program, SJ_RELAX, blocks, x, n, d, q[_Q_METRIC], step, last, keys, best)
+            prep_program_stage(prog.program, SJ_RELAX + kind, blocks, x, n, d, metric, step, last, keys, best)
             prep_program_stage(prog.program, SJ_TAKE, 1, best, blocks, step, last, total)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     if _w32(arena, bad) != 0.0:
         raise Error("ValueError: Sample is not in unit hypercube")
+    if det >= 0 and disnan(_read_d(arena, det)):
+        raise Error("LinAlgError: Singular matrix")
     if _w32(arena, twins) != 0.0:
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "Sample contains duplicate points.")
     if tree:

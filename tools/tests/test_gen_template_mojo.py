@@ -921,6 +921,26 @@ def test_dict_arrays_params_are_offered_as_the_dict_keys_and_values():
     assert "array_keys_: List[String]" not in text.split("def fit_conformalize(")[1].split("\n")[0]
 
 
+def test_a_frozen_value_that_may_be_a_float_is_a_float64():
+    # audit w775: wishart(df, scale) with df "int|float": the first word typed it Int, so df = 3.5 could not be passed
+    def value(words, **kw):
+        return dict({"name": "v", "value": words, "default": None, "required": False}, **kw)
+
+    scale = {"name": "scale", "optional": False}
+    f = {"path": "stats.wishart.mean", "arrays": [scale], "params": [value("int|float", name="df", required=True)]}
+    formals, lays = mojo_template.frozen_formals("stats.wishart", f, ["df", "scale"])
+    assert formals == ["df: Float64", "var scale: FunctionArray"]
+    assert "        held_values.append(named_float(df))" in lays
+    # an optional one, a whole number, and a method's own argument
+    f = {"path": "stats.t.mean", "arrays": [], "params": [value("float|int|None", name="df"), value("int|None", name="n")]}
+    assert mojo_template.frozen_formals("stats.t", f, ["df", "n"])[0] == [
+        "df: Optional[Float64] = None", "n: Optional[Int] = None"]
+    f = {"path": "stats.norm.interval", "arrays": [], "params": [value("int|float", name="confidence_level")]}
+    formals, lays = mojo_template.frozen_own_formals(f, [{"name": "confidence_level", "array": False}])
+    assert formals == ["confidence_level: Optional[Float64] = None"]
+    assert "            own_values.append(named_float(confidence_level.value()))" in lays
+
+
 def test_an_unused_parameter_fails_generation():
     # audit matlab-mojo (rust_template's rule, audit fix-cpp-args): a def naming a parameter its body never reads is a
     # generation failure; a docstring, a comment or a string naming it is no use; `_name` is unread on purpose

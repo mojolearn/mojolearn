@@ -22,8 +22,8 @@ from x_prep.stats_matrices import SZ_BASE, SZ_N
 from x_prep.stats_measures import _get_d, _put_d
 from x_prep.stats_summary import _ipow
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, disnan, dlt, dgt, deq, dneg,
-    dabs, dfrom_int, dfrom_f32, dmin, dmax,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dlog, disnan, dlt, dgt, deq,
+    dneg, dabs, dfrom_int, dfrom_f32, dmin, dmax,
 )
 from core.discrepancy_d64 import cd_own, cd_pair
 
@@ -41,20 +41,49 @@ comptime SJ_FOLD = SJ_ROW + SJD_N
 comptime SJ_DISCREPANCY = SJ_FOLD + 1
 comptime SJ_UPDATE_ROW = SJ_FOLD + 2
 comptime SJ_UPDATE = SJ_FOLD + 3
+#: a row a class of metrics: SJ_NEAREST + SJC_*, SJ_RELAX + SJC_*
 comptime SJ_NEAREST = SJ_FOLD + 4
-comptime SJ_LEAST = SJ_FOLD + 5
-comptime SJ_RELAX = SJ_FOLD + 6
-comptime SJ_TAKE = SJ_FOLD + 7
-comptime SJ_SPECIAL = SJ_FOLD + 8
-comptime SJ_TRANSPORT_COST = SJ_FOLD + 9
-comptime SJ_TRANSPORT_SHARES = SJ_FOLD + 10
-comptime SJ_N = 2 + SJD_N + 11
+comptime SJC_LENGTH = 0
+comptime SJC_ANGLE = 1
+comptime SJC_SHARE = 2
+comptime SJC_ENTROPY = 3
+comptime SJC_COUNTS = 4
+comptime SJC_N = 5
+comptime SJ_LEAST = SJ_NEAREST + SJC_N
+comptime SJ_RELAX = SJ_LEAST + 1
+comptime SJ_TAKE = SJ_RELAX + SJC_N
+comptime SJ_SPECIAL = SJ_TAKE + 1
+comptime SJ_TRANSPORT_COST = SJ_TAKE + 2
+comptime SJ_TRANSPORT_SHARES = SJ_TAKE + 3
+comptime SJ_LINE = SJ_TAKE + 4
+comptime SJ_CROSS = SJ_TAKE + 5
+comptime SJ_STRETCH = SJ_TAKE + 6
+comptime SJ_N = SJ_STRETCH + 1 - SJ_BASE
 
-#: THE METRICS of the geometric discrepancy
+#: THE METRICS of the geometric discrepancy, numbered as spatial.distance's (neighbors/impl/distance/detail/
+#: distance_cells.mojo PD_*, whose bodies are float32: a discrepancy is SciPy's float64). minkowski's p is 2 and the variances
+#: and the covariance are the sample's own (SciPy hands pdist the name alone), so minkowski, seuclidean and mahalanobis are the
+#: euclidean distance, of the points as they are, of their columns over their deviations (SJ_STRETCH), of L^-1 x (stats_vectors.mojo
+#: SH_SQUARE, L L' the covariance).
 comptime SJM_EUCLIDEAN = 0
 comptime SJM_SQEUCLIDEAN = 1
 comptime SJM_CITYBLOCK = 2
 comptime SJM_CHEBYSHEV = 3
+comptime SJM_MINKOWSKI = 4
+comptime SJM_COSINE = 5
+comptime SJM_CORRELATION = 6
+comptime SJM_CANBERRA = 7
+comptime SJM_BRAYCURTIS = 8
+comptime SJM_JENSENSHANNON = 9
+comptime SJM_SEUCLIDEAN = 10
+comptime SJM_MAHALANOBIS = 11
+comptime SJM_HAMMING = 12
+comptime SJM_JACCARD = 13
+comptime SJM_DICE = 14
+comptime SJM_ROGERSTANIMOTO = 15
+comptime SJM_RUSSELLRAO = 16
+comptime SJM_SOKALSNEATH = 17
+comptime SJM_YULE = 18
 
 #: rows of one unit of a fold, and points of one unit of a tree step
 comptime SJ_BLOCK = 256
@@ -214,8 +243,170 @@ def sj_update_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- the distances
 
 
+def sj_class(metric: Int) -> Int:
+    """The class (SJC_*) whose units take the metric's distance."""
+    if metric <= SJM_CHEBYSHEV:
+        return SJC_LENGTH
+    if metric == SJM_COSINE or metric == SJM_CORRELATION:
+        return SJC_ANGLE
+    if metric == SJM_CANBERRA or metric == SJM_BRAYCURTIS:
+        return SJC_SHARE
+    return SJC_ENTROPY if metric == SJM_JENSENSHANNON else SJC_COUNTS
+
+
 @always_inline
-def _distance(f: FP, x: Int, y: Int, d: Int, metric: Int) -> D64:
+def _angle(f: FP, x: Int, y: Int, d: Int) -> D64:
+    """1 less the inner product of two unit vectors (SJ_LINE), from 0 to 2; NaN for a vector that has no direction."""
+    var s = D64_ZERO
+    for j in range(d):  # the coordinates
+        s = dadd(s, dmul(_get_d(f, x + 2 * j), _get_d(f, y + 2 * j)))
+    var r = dsub(D64_ONE, s)
+    return D64_NAN if disnan(r) else dmin(dmax(r, D64_ZERO), D64_TWO)
+
+
+@always_inline
+def _share(f: FP, x: Int, y: Int, d: Int, metric: Int) -> D64:
+    """Canberra's sum of |a - b| / (|a| + |b|) (a term of 0 / 0 is 0), or Bray and Curtis' sum |a - b| over sum |a + b| (NaN for
+    two rows of zeros)."""
+    var s = D64_ZERO
+    var whole = D64_ZERO
+    for j in range(d):  # the coordinates
+        var a = _get_d(f, x + 2 * j)
+        var b = _get_d(f, y + 2 * j)
+        var gap = dabs(dsub(a, b))
+        if metric == SJM_BRAYCURTIS:
+            s = dadd(s, gap)
+            whole = dadd(whole, dabs(dadd(a, b)))
+        elif not deq(dadd(dabs(a), dabs(b)), D64_ZERO):
+            s = dadd(s, ddiv(gap, dadd(dabs(a), dabs(b))))
+    if metric != SJM_BRAYCURTIS:
+        return s
+    return D64_NAN if deq(whole, D64_ZERO) else ddiv(s, whole)
+
+
+@always_inline
+def _entropy(f: FP, x: Int, y: Int, d: Int) -> D64:
+    """Jensen and Shannon's distance of two rows of shares (SJ_LINE): the root of half the sum of a log(a / m) + b log(b / m),
+    m their mean; NaN for a row that sums to 0."""
+    var s = D64_ZERO
+    for j in range(d):  # the coordinates
+        var a = _get_d(f, x + 2 * j)
+        var b = _get_d(f, y + 2 * j)
+        if disnan(a) or disnan(b):
+            return D64_NAN
+        var m = dmul(D64_HALF, dadd(a, b))
+        if dgt(a, D64_ZERO):
+            s = dadd(s, dmul(a, dlog(ddiv(a, m))))
+        if dgt(b, D64_ZERO):
+            s = dadd(s, dmul(b, dlog(ddiv(b, m))))
+    return dsqrt(dmax(dmul(D64_HALF, s), D64_ZERO))  # (rounding leaves a little below 0 for two equal rows)
+
+
+@always_inline
+def _counted(f: FP, x: Int, y: Int, d: Int, metric: Int) -> D64:
+    """The metrics that count coordinates: hamming's share of those that differ, and those of true (not 0) and false ones, both,
+    one and neither true being tt, tf + ft and ff (SciPy's formulas; 0 / 0 is NaN, but 0 for jaccard and yule)."""
+    var unequal = 0
+    var tt = 0
+    var tf = 0
+    var ft = 0
+    for j in range(d):  # the coordinates
+        var a = _get_d(f, x + 2 * j)
+        var b = _get_d(f, y + 2 * j)
+        unequal += 0 if deq(a, b) else 1
+        var one = not deq(a, D64_ZERO)
+        var other = not deq(b, D64_ZERO)
+        tt += 1 if one and other else 0
+        tf += 1 if one and not other else 0
+        ft += 1 if other and not one else 0
+    var odd = tf + ft
+    var part = unequal
+    var whole = d
+    if metric == SJM_JACCARD:
+        part = odd
+        whole = max(tt + odd, 1)
+    elif metric == SJM_DICE:
+        part = odd
+        whole = 2 * tt + odd
+    elif metric == SJM_ROGERSTANIMOTO:
+        part = 2 * odd
+        whole = d + odd
+    elif metric == SJM_RUSSELLRAO:
+        part = d - tt
+    elif metric == SJM_SOKALSNEATH:
+        part = 2 * odd
+        whole = tt + 2 * odd
+    elif metric == SJM_YULE:
+        part = 2 * tf * ft
+        whole = 1 if part == 0 else tt * (d - tt - odd) + tf * ft
+    return D64_NAN if whole == 0 else ddiv(dfrom_int(part), dfrom_int(whole))
+
+
+@always_inline
+def _distance[CLASS: Int](f: FP, x: Int, y: Int, d: Int, metric: Int) -> D64:
+    """The distance of the points at x and y under a metric of CLASS."""
+    comptime if CLASS == SJC_ANGLE:
+        return _angle(f, x, y, d)
+    elif CLASS == SJC_SHARE:
+        return _share(f, x, y, d, metric)
+    elif CLASS == SJC_ENTROPY:
+        return _entropy(f, x, y, d)
+    elif CLASS == SJC_COUNTS:
+        return _counted(f, x, y, d, metric)
+    else:
+        return _length(f, x, y, d, metric)
+
+
+def sj_line_unit(t: Int, f: FP, q: IP):
+    """q = [X, d, FORM, OUT]; t = point. The point over its length (FORM 0), less its own mean first (1), or over its sum (2);
+    NaN where that is 0."""
+    var d = p(q, 1)
+    var x = p(q, 0) + 2 * t * d
+    var mean = D64_ZERO
+    var s = D64_ZERO
+    if p(q, 2) != 0:
+        for j in range(d):  # the coordinates
+            s = dadd(s, _get_d(f, x + 2 * j))
+    if p(q, 2) != 2:
+        mean = ddiv(s, dfrom_int(d))
+        s = D64_ZERO
+        for j in range(d):  # the coordinates
+            var v = dsub(_get_d(f, x + 2 * j), mean)
+            s = dadd(s, dmul(v, v))
+        s = dsqrt(s)
+    for j in range(d):  # the coordinates
+        var v = dsub(_get_d(f, x + 2 * j), mean)
+        _put_d(f, p(q, 3) + 2 * (t * d + j), D64_NAN if deq(s, D64_ZERO) else ddiv(v, s))
+
+
+def sj_cross_unit(t: Int, f: FP, q: IP):
+    """q = [X, n, d, SUMS, DIAGONAL, BLOCK, OUT]; t = b w + e, w = d (DIAGONAL: the variances alone) or d^2. The part of the
+    covariance's entry e, over n - 1, from the BLOCK rows of block b; SUMS the columns'."""
+    var n = p(q, 1)
+    var d = p(q, 2)
+    var w = d if p(q, 4) != 0 else d * d
+    var b = t // w
+    var e = t - b * w
+    var i = e if p(q, 4) != 0 else e // d
+    var j = e if p(q, 4) != 0 else e - i * d
+    var one = ddiv(_get_d(f, p(q, 3) + 2 * i), dfrom_int(n))
+    var other = ddiv(_get_d(f, p(q, 3) + 2 * j), dfrom_int(n))
+    var s = D64_ZERO
+    for r in range(b * p(q, 5), min((b + 1) * p(q, 5), n)):  # one block's rows
+        var row = p(q, 0) + 2 * r * d
+        s = dadd(s, dmul(dsub(_get_d(f, row + 2 * i), one), dsub(_get_d(f, row + 2 * j), other)))
+    _put_d(f, p(q, 6) + 2 * t, ddiv(s, dfrom_int(n - 1)))
+
+
+def sj_stretch_unit(t: Int, f: FP, q: IP):
+    """q = [X, d, VARIANCES, OUT]; t = i d + j. The coordinate over its column's deviation (NaN in a column of one value, whose
+    distances SciPy's are 0 / 0)."""
+    var v = _get_d(f, p(q, 2) + 2 * (t % p(q, 1)))
+    _put_d(f, p(q, 3) + 2 * t, ddiv(_get_d(f, p(q, 0) + 2 * t), dsqrt(v)) if dgt(v, D64_ZERO) else D64_NAN)
+
+
+@always_inline
+def _length(f: FP, x: Int, y: Int, d: Int, metric: Int) -> D64:
     var s = D64_ZERO
     for j in range(d):  # the coordinates
         var gap = dabs(dsub(_get_d(f, x + 2 * j), _get_d(f, y + 2 * j)))
@@ -228,7 +419,8 @@ def _distance(f: FP, x: Int, y: Int, d: Int, metric: Int) -> D64:
     return dsqrt(s) if metric == SJM_EUCLIDEAN else s
 
 
-def sj_nearest_unit(t: Int, f: FP, q: IP):
+@always_inline
+def _nearest[CLASS: Int](t: Int, f: FP, q: IP):
     """q = [X, n, d, METRIC, OUT, FLAG]; t = row. The least distance above 0 of the row's pairs (i, i + h) (infinite: none; NaN
     where one is); FLAG 1 where a distance is 0."""
     var n = p(q, 1)
@@ -239,7 +431,7 @@ def sj_nearest_unit(t: Int, f: FP, q: IP):
         var k = t + h
         if k >= n:
             k -= n
-        var v = _distance(f, p(q, 0) + 2 * t * d, p(q, 0) + 2 * k * d, d, p(q, 3))
+        var v = _distance[CLASS](f, p(q, 0) + 2 * t * d, p(q, 0) + 2 * k * d, d, p(q, 3))
         if deq(v, D64_ZERO):
             twins = True
         elif disnan(v):
@@ -259,7 +451,8 @@ def sj_least_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 2) + 2 * t, least)
 
 
-def sj_relax_unit(t: Int, f: FP, q: IP):
+@always_inline
+def _relax[CLASS: Int](t: Int, f: FP, q: IP):
     """q = [X, n, d, METRIC, STEP, LAST, KEYS, BEST]; t = block. Every point of the block outside the tree held to its distance
     from the point LAST added (step 0: the tree is point 0 alone); BEST the block's nearest, (distance, point). A key of -1
     marks a point of the tree."""
@@ -274,7 +467,7 @@ def sj_relax_unit(t: Int, f: FP, q: IP):
         if i == last:
             key = dneg(D64_ONE)
         elif not dlt(key, D64_ZERO):
-            var v = _distance(f, p(q, 0) + 2 * i * d, p(q, 0) + 2 * last * d, d, p(q, 3))
+            var v = _distance[CLASS](f, p(q, 0) + 2 * i * d, p(q, 0) + 2 * last * d, d, p(q, 3))
             if dgt(v, D64_ZERO) and dlt(v, key):
                 key = v
             if dlt(key, least):
@@ -369,12 +562,18 @@ def run_sj_unit[OP: Int](t: Int, f: FP, q: IP):
         sj_update_row_unit(t, f, q)
     elif OP == SJ_UPDATE:
         sj_update_unit(t, f, q)
-    elif OP == SJ_NEAREST:
-        sj_nearest_unit(t, f, q)
+    elif OP >= SJ_NEAREST and OP < SJ_NEAREST + SJC_N:
+        _nearest[OP - SJ_NEAREST](t, f, q)
     elif OP == SJ_LEAST:
         sj_least_unit(t, f, q)
-    elif OP == SJ_RELAX:
-        sj_relax_unit(t, f, q)
+    elif OP >= SJ_RELAX and OP < SJ_RELAX + SJC_N:
+        _relax[OP - SJ_RELAX](t, f, q)
+    elif OP == SJ_LINE:
+        sj_line_unit(t, f, q)
+    elif OP == SJ_CROSS:
+        sj_cross_unit(t, f, q)
+    elif OP == SJ_STRETCH:
+        sj_stretch_unit(t, f, q)
     elif OP == SJ_TAKE:
         sj_take_unit(t, f, q)
     elif OP == SJ_SPECIAL:
