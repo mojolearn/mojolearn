@@ -390,8 +390,8 @@ fits, a judged verify lane, a fault arm, one library unit.
   after the fit over the RF draws of every tree (the host oracle's `host_sampled_rows` arms and the device's), as
   `_et_oob` is for ExtraTrees: the exact piece is a compile-time RF-draw variant of the ExtraTrees pass's mask step on
   both columns (refused_params row forest.json 243); (3) DONE by audit w665a: a loaded forest warm-starts (the model
-  file's optional `importance_accumulator`); (4) the gradient boosting estimators' `warm_start` (the four gbdt.json
-  rows: adding stages, `_resize_state`); (5) (audit w665a) `oob_score=True` with `n_estimators` unchanged on a forest
+  file's optional `importance_accumulator`); (4) DONE by lane w707: the gradient boosting estimators' `warm_start` (the four
+  gbdt.json rows; also `ccp_alpha`, and `min_impurity_decrease` with subsample or more than two classes); (5) (audit w665a) `oob_score=True` with `n_estimators` unchanged on a forest
   fitted without it: scikit-learn computes the out-of-bag score over the existing trees, here refused in words (the
   ExtraTrees pass could serve it from `_warm_plan`'s early return with the fit's X and y; the RF layout needs (2)).
 - (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,

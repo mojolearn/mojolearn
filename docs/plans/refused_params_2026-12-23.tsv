@@ -93,17 +93,17 @@ forest.json	1014	RandomForestRegressor	monotonic_cst	per-feature monotonic const
 forest.json	1031	RandomForestRegressor	n_jobs	parallel tree jobs	C	accept: as RandomForestClassifier.n_jobs
 forest.json	1048	RandomForestRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
 gbdt.json	79	GradientBoosting	subgroup_id	CatBoost ranking group ids	B	implement later with CatBoost's ranking losses (no loss reads it today)
-gbdt.json	131	GradientBoostingClassifier	min_impurity_decrease	minimum split gain	B	DONE lane w706: a ninth scikit-learn word (gbdt/gbdt_schema.mojo _sk_words), resolved once per fit into the learner's min_split_gain (gbdt/gbdt_member.mojo _sk_set_min_gain); more than two classes (symmetric trees) refuse it, as min_samples_leaf; verify identity.gb-min-impurity-decrease, arm w706-gb-min-decrease-ignored
+gbdt.json	131	GradientBoostingClassifier	min_impurity_decrease	minimum split gain	B	DONE lane w706: a ninth scikit-learn word (gbdt/gbdt_schema.mojo _sk_words), resolved once per fit into the learner's min_split_gain (gbdt/gbdt_member.mojo _sk_set_min_gain); lane w707: with subsample < 1 against each tree's own drawn weight, and with more than two classes one tree per class per stage (gbdt/methods/stage_boosting.mojo, gbdt/host/gbdt_oracle_stages.mojo); verify identity.gb-min-impurity-*, arms w706-gb-min-decrease-ignored, w707-gb-bag-bound
 gbdt.json	135	GradientBoostingClassifier	verbose	print stage progress	C	accept: prints nothing, does not change the result
-gbdt.json	137	GradientBoostingClassifier	warm_start	add stages to fitted model	A	implement (E1: continue boosting from the fitted stages)
-gbdt.json	141	GradientBoostingClassifier	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body, per stage tree
+gbdt.json	137	GradientBoostingClassifier	warm_start	add stages to fitted model	A	DONE lane w707: gbdt/gbdt_member.mojo `_warm_plan` / `_warm_join`; the trainers start from the kept model's grid, scores and random streams and return the new trees; verify identity.warm-start.gb-clf, arm w707-warm-start-from-scratch
+gbdt.json	141	GradientBoostingClassifier	ccp_alpha	cost-complexity pruning strength	A	DONE lane w707: gbdt/methods/stage_tree_body.mojo `stage_prune` over the forests' own loop (ensemble/ccp_weakest_link.mojo); verify identity.gb-ccp-alpha*, arm w707-gb-ccp-ignored
 gbdt.json	201	GradientBoostingRegressor	min_impurity_decrease	minimum split gain	B	DONE lane w706, with GradientBoostingClassifier.min_impurity_decrease
 gbdt.json	206	GradientBoostingRegressor	verbose	print stage progress	C	accept: prints nothing, does not change the result
-gbdt.json	208	GradientBoostingRegressor	warm_start	add stages to fitted model	A	implement with GradientBoostingClassifier.warm_start
-gbdt.json	212	GradientBoostingRegressor	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body
-gbdt.json	267	HistGradientBoostingClassifier	warm_start	add iterations to fitted model	A	implement with the boosting warm_start
+gbdt.json	208	GradientBoostingRegressor	warm_start	add stages to fitted model	A	DONE lane w707, with GradientBoostingClassifier.warm_start
+gbdt.json	212	GradientBoostingRegressor	ccp_alpha	cost-complexity pruning strength	A	DONE lane w707, with GradientBoostingClassifier.ccp_alpha
+gbdt.json	267	HistGradientBoostingClassifier	warm_start	add iterations to fitted model	A	DONE lane w707, with GradientBoostingClassifier.warm_start
 gbdt.json	273	HistGradientBoostingClassifier	verbose	print iteration progress	C	accept: prints nothing, does not change the result
-gbdt.json	330	HistGradientBoostingRegressor	warm_start	add iterations to fitted model	A	implement with the boosting warm_start
+gbdt.json	330	HistGradientBoostingRegressor	warm_start	add iterations to fitted model	A	DONE lane w707, with GradientBoostingClassifier.warm_start
 gbdt.json	336	HistGradientBoostingRegressor	verbose	print iteration progress	C	accept: prints nothing, does not change the result
 geostat.json	127	SimpleKriging	variogram_function	Python callable variogram	D	keep refused: a Python callable; native alternative variogram_model= by name with variogram_parameters=
 geostat.json	131	SimpleKriging	verbose	print fitting messages	C	accept: prints nothing, does not change the result

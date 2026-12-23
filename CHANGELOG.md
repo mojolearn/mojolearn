@@ -158,7 +158,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`RidgeCV(alpha_per_target=True)`** is accepted (with one target it changes nothing, as in scikit-learn) and
   refused together with a `cv`.
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` take `min_impurity_decrease`**, scikit-learn's
-  weighted impurity decrease, for a regression or two classes; more than two classes take 0.0 only.
+  weighted impurity decrease (with `subsample` below 1, over the rows each tree was fitted on), **and `ccp_alpha`**,
+  minimal cost-complexity pruning of each stage's tree before its leaves are estimated. A classifier of more than two
+  classes that sets either grows one tree per class each stage, as scikit-learn does (`n_trees_per_iteration_` is then
+  the class count); otherwise its stages are one tree with a value per class, as before.
+- **`GradientBoostingClassifier`, `GradientBoostingRegressor`, `HistGradientBoostingClassifier` and
+  `HistGradientBoostingRegressor` take `warm_start=True`**: a refit with a larger `n_estimators` (`max_iter`) keeps the
+  fitted stages and adds the rest, and on the same data gives the model one fit of that size gives, bit for bit, with
+  `subsample` and `max_features` too. A smaller number raises scikit-learn's `ValueError`; another number of features
+  or classes raises `ValueError`; the features keep the bins of the first fit. A saved model can be grown after a load.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
   solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
 - **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'
@@ -186,8 +194,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   from its arrays or loaded from an older model file. The ExtraTrees estimators now also pass their fit warnings to
   the caller, as scikit-learn does: the partial out-of-bag warning ("Some inputs do not have OOB scores ...") was
   recorded and not shown. A fit with `warm_start=False` runs as before, and a fitted forest keeps no per-node split
-  gains after its first `feature_importances_` read, as before. `IsolationForest(warm_start=True)` and the gradient boosting
-  estimators still raise `NotImplementedError`.
+  gains after its first `feature_importances_` read, as before. `IsolationForest(warm_start=True)` still raises
+  `NotImplementedError`.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
