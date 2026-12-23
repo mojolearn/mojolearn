@@ -92,7 +92,7 @@ def archive_tag_family(tag: String) -> Int:
         return MEMBER_FAMILY_NEIGHBORS
     if tag == "mojolearn-svc-1" or tag == "mojolearn-svr-1":
         return MEMBER_FAMILY_KERNEL_SVM
-    if tag == "mojolearn-umap-1" or tag == "mojolearn-umap-2":  # audit w530-t16a: -2 keeps the graph record
+    if tag == "mojolearn-umap-2":
         return MEMBER_FAMILY_MANIFOLD
     if tag == "mojolearn-gbdt-1":
         return MEMBER_FAMILY_GBDT

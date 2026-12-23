@@ -403,8 +403,7 @@ def native_archive_arima_members(var admitted: List[NativeArchiveMember], estima
 def native_archive_umap_members(var admitted: List[NativeArchiveMember], estimator: String,
                                 extras: List[Float64], meta: List[Int],
                                 controls: List[Float64]) -> List[NativeArchiveMember]:
-    """UMAP save (`mojolearn-umap-2`, audit w530-t16a: `-1` and the optional
-    graph members; read by native_archive_umap_plan).
+    """UMAP save (`mojolearn-umap-2`; read by native_archive_umap_plan).
     `admitted` in name order: embedding, graph <f8 (5, THE GRAPH RECORD, when
     held), graph_data <f4 / graph_indices <i4 / graph_indptr <i8 (a supplied
     graph's graph_, when held instead), graph_target <f4 (the record's target,

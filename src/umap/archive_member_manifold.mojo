@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE OF THE UMAP MEMBER (lane AUDIT-P3-S1, 2026-12-06; was refused in words by lane P3-S1:
-docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): `mojolearn-umap-2` (audit w530-t16a: `-1` and the graph members; a
-`-1` file still loads, without graph_). SAVE through the ONE writer Python's save calls
+docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): `mojolearn-umap-2` (audit w530-t16a: the graph members). SAVE through the ONE writer Python's save calls
 (core/native_archive_writer.mojo `native_archive_umap_members`), LOAD through the ONE reader Python's load calls
 (core/native_archive_reader.mojo `native_archive_umap_plan`) into core/archive_member_common.mojo `ArchiveLoad`.
 
@@ -19,7 +18,7 @@ THE TWO MAPS, each the composition of two the Python package already makes:
 
 The member (core/manifold_member.mojo): NEW words [1] n_neighbors .. [11] negative_sample_rate, [12] metric code,
 [13] p, [14] a, [15] b, [19] the mode word, [20] init code, [30 .. 32] the exact n_neighbors, n_epochs, seed; blocks
-FAMILY the training rows float32 n x d, FAMILY + 1 the embedding float32 n x n_components; (`-2`) FAMILY + 3 THE GRAPH
+FAMILY the training rows float32 n x d, FAMILY + 1 the embedding float32 n x n_components; FAMILY + 3 THE GRAPH
 RECORD float64 1 x 5 and FAMILY + 4 its target float32 n x dims, or a supplied graph's graph_ as FAMILY + 5 .. + 7.
 
 Once per save or load; nothing per row (the blocks are views in place, the import copies each once). Python-free.
@@ -136,7 +135,7 @@ def _held_block(plan: MemberPlan, state: Int, block: Int, est: String) -> Member
         return MemberMatrix()
 
 
-def archive_load_umap(members: List[NativeArchiveDecoded], index: Int, version: Int) raises -> ArchiveLoad:
+def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
     """UMAP.load through C: the reader's checks in Python's order (the metric table is the schema's spellings, the
     one the Python door connects), the constructor's values as the Python load publishes them, then the training
     rows and the embedding. A minkowski file whose p is not 2 is refused in the construction's words (the C library
@@ -146,8 +145,7 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int, version: 
     archive_enum_table(index, String("metric"), metric_names, metric_codes)
     var plan = NativeArchivePlan()
     try:
-        plan = native_archive_umap_plan(members, False, 0, metric_names, metric_codes, archive_c_ancestry(members),
-                                        version)
+        plan = native_archive_umap_plan(members, False, 0, metric_names, metric_codes, archive_c_ancestry(members))
     except error:
         raise Error(archive_c_refusal(String(error), members, _one_table(metric_names^)))
     var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
@@ -208,11 +206,11 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int, version: 
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words
     load.not_held(String("a_"))
     load.not_held(String("b_"))
-    # lane fix-classical (verify-parts' relay; smoke 2afcec3334: "'UMAP' object has no attribute 'graph_'", 5 lanes): a
-    # `mojolearn-umap-1` file holds no graph record, so its loaded model has no graph_ (nor the graph's k-NN, sigmas
-    # and rhos, lane w530-t16, built from the same record); a `-2` file holds it (audit w530-t16a), and the loaded
-    # model builds all five from the saved rows on the first read, as the fitted one did. A supplied graph's graph_
-    # comes back whole; the four were never held by such a state (umap-learn sets them only after its own search).
+    # the file of a state that keeps a graph record holds it (audit w530-t16a), and the loaded model builds graph_ and
+    # the graph's k-NN, sigmas and rhos (lane w530-t16) from the saved rows on the first read, as the fitted one did; a
+    # state without one (a fold fit, an imported embedding) saves none, so its loaded model has none of the five. A
+    # supplied graph's graph_ comes back whole; the four were never held by such a state (umap-learn sets them only
+    # after its own search).
     if not record_held and not csr_held:
         load.not_held(String("graph_"))
     if not record_held:

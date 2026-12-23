@@ -4557,7 +4557,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
                                (gbdt/archive_member_gbdt.mojo `archive_load_gbdt`)
       GradientBoostingClassifier, GradientBoostingRegressor   fit_loop_ (the same load)
       LogisticRegression       n_iter_, objective_, retcode_ (glm/archive_member_linear.mojo)
-      UMAP                     a_, b_, graph_, _knn_indices, _knn_dists, _sigmas, _rhos
+      UMAP                     a_, b_, _knn_indices, _knn_dists, _sigmas, _rhos
                                (umap/archive_member_manifold.mojo)
       TruncatedSVD             explained_variance_, explained_variance_ratio_ (x_decomp/archive_member_decomp.mojo)
     A new not_held declaration in a load body is added here in the same change, or verify refuses it. Once per
@@ -4588,10 +4588,9 @@ def _documented_not_held(name: String, attr: String) -> Bool:
     if name == "LogisticRegression":
         return attr == "n_iter_" or attr == "objective_" or attr == "retcode_"
     if name == "UMAP":
-        # lane w530-t16: the graph's k-NN, sigmas and rhos go with graph_ (built from the graph record; audit
-        # w530-t16a: declared only by a `mojolearn-umap-1` file, which lacks the record, and, the four, by a supplied
-        # graph's state, which never had them; a `-2` file holds the record and its loaded model builds all five)
-        return (attr == "a_" or attr == "b_" or attr == "graph_" or attr == "_knn_indices" or attr == "_knn_dists"
+        # lane w530-t16: the graph's k-NN, sigmas and rhos are declared by a supplied graph's state, which never had
+        # them; the file of any other fit holds the graph record, from which its loaded model builds graph_ and the four
+        return (attr == "a_" or attr == "b_" or attr == "_knn_indices" or attr == "_knn_dists"
                 or attr == "_sigmas" or attr == "_rhos")
     if name == "TruncatedSVD":
         return attr == "explained_variance_" or attr == "explained_variance_ratio_"

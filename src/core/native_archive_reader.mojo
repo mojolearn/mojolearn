@@ -1582,10 +1582,10 @@ def native_archive_gpc_tail(members: List[NativeArchiveDecoded], mut plan: Nativ
     plan.blocks.append(wsrs)
 
 
-# ---- UMAP load (`mojolearn-umap-2`, which loads `-1` too; lane ARCH2, graph members audit w530-t16a) ----
+# ---- UMAP load (`mojolearn-umap-2`; lane ARCH2, graph members audit w530-t16a) ----
 # blocks: training, embedding. ints: the seven meta words, then the metric code and the config's n_epochs (0 when
-# automatic). reals: the six saved controls (float32 widened), then extras' four words as read (code, p, a, b; the
-# defaults -1, 2, 0, 0 without the member), then the validated p, a, b. flags: the saved mode (ARCHIVE_MODE_*) and
+# automatic). reals: the six saved controls (float32 widened), then extras' four words as read (code, p, a, b),
+# then the validated p, a, b. flags: the saved mode (ARCHIVE_MODE_*) and
 # the ARCHIVE_UMAP_* bits.
 comptime ARCHIVE_UMAP_HAVE_A = 4
 comptime ARCHIVE_UMAP_HAVE_B = 8
@@ -1593,7 +1593,7 @@ comptime ARCHIVE_UMAP_MINKOWSKI_KWDS = 16
 comptime ARCHIVE_UMAP_INIT_ARRAY = 32     # the saved init is 'array', published as 'spectral'
 comptime ARCHIVE_UMAP_TRAINING = 0
 comptime ARCHIVE_UMAP_EMBEDDING = 1
-# audit w530-t16a (`mojolearn-umap-2`): the optional graph members' slots of `blocks` (-1 when absent)
+# audit w530-t16a: the optional graph members' slots of `blocks` (-1 when absent)
 comptime ARCHIVE_UMAP_GRAPH = 2
 comptime ARCHIVE_UMAP_GRAPH_TARGET = 3
 comptime ARCHIVE_UMAP_GRAPH_INDPTR = 4
@@ -1607,14 +1607,13 @@ def _archive_umap_repr(value: Float64) -> String:
 
 def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                              metric_names: List[String], metric_codes: List[Int],
-                             ancestry: ArchiveClass, version: Int) raises -> NativeArchivePlan:
+                             ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """UMAP.load (the old `host_archive_umap`, in its order and words): the
     vector sizes, the init / extras / metric reads, `int(extras[0])`, the
     constructor's validation of the saved controls (`UMAP._parameters`, then
     `_extras`; the metric names are the connected table, refusal table 0),
     the saving class, the saved mode, the config round trip, then the
-    training and embedding shapes; then (`version` 2, `mojolearn-umap-2`) the
-    optional graph members' shapes."""
+    training and embedding shapes; then the optional graph members' shapes."""
     var plan = NativeArchivePlan()
     var meta = archive_exact(members, "meta", "<i8")
     var controls = archive_exact(members, "controls", "<f4")
@@ -1632,19 +1631,13 @@ def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
     for i in range(6):  # small-loop(controls): the six saved float32 controls
         saved.append(archive_f32(members[controls], i))
     var initialization = archive_text_points(members, "init", numpy, print_mode)
-    var extras_code = Float64(-1.0)
-    var power_saved = Float64(2.0)
-    var a_saved = Float64(0.0)
-    var b_saved = Float64(0.0)
-    var extras = native_archive_field_index(members, "extras")
-    if extras >= 0:
-        extras = archive_exact(members, "extras", "<f8")
-        if members[extras].layout.count != 4:
-            raise Error(archive_where() + " holds " + String(members[extras].layout.count) + " extras; 4 are needed")
-        extras_code = archive_f64(members[extras], 0)
-        power_saved = archive_f64(members[extras], 1)
-        a_saved = archive_f64(members[extras], 2)
-        b_saved = archive_f64(members[extras], 3)
+    var extras = archive_exact(members, "extras", "<f8")
+    if members[extras].layout.count != 4:
+        raise Error(archive_where() + " holds " + String(members[extras].layout.count) + " extras; 4 are needed")
+    var extras_code = archive_f64(members[extras], 0)
+    var power_saved = archive_f64(members[extras], 1)
+    var a_saved = archive_f64(members[extras], 2)
+    var b_saved = archive_f64(members[extras], 3)
     var metric = archive_text_points(members, "metric", numpy, print_mode)
     # int(extras[0]), as the loader's constructor arguments evaluated it.
     if extras_code != extras_code:
@@ -1736,14 +1729,14 @@ def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
         raise Error(archive_where() + " training " + archive_shape_text(ts) + " and embedding "
                     + archive_shape_text(es) + " do not agree with n_components=" + String(components))
     plan.blocks = [training, embedding]
-    # audit w530-t16a (`mojolearn-umap-2`): blocks 2 .. 6, the optional graph members, -1 when absent (a `-1` file
-    # holds none): `graph` <f8 (5) THE GRAPH RECORD with `graph_target` <f4 (n, dims) when its kind (word 1) is not 0,
+    # audit w530-t16a: blocks 2 .. 6, the optional graph members, -1 when absent (a state that keeps no graph saves
+    # none): `graph` <f8 (5) THE GRAPH RECORD with `graph_target` <f4 (n, dims) when its kind (word 1) is not 0,
     # or a supplied graph's `graph_indptr` <i8 (n + 1), `graph_indices` <i4 and `graph_data` <f4 (indptr[n] each)
     var n_rows = ts[0]
     var graph_names: List[String] = ["graph", "graph_target", "graph_indptr", "graph_indices", "graph_data"]
     var graph_dtypes: List[String] = ["<f8", "<f4", "<i8", "<i4", "<f4"]
     for i in range(len(graph_names)):  # small-loop(five): the optional graph members
-        if version < 2 or not archive_has(members, graph_names[i]):
+        if not archive_has(members, graph_names[i]):
             plan.blocks.append(-1)
         else:
             plan.blocks.append(archive_exact(members, graph_names[i], graph_dtypes[i]))
