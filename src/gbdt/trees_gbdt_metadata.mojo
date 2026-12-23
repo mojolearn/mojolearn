@@ -197,6 +197,18 @@ struct GBDTDecisionTrees(Movable):
     var leaf_node: List[Int32]  # each leaf's tree-local node, leaf after leaf in the model's leaf order
     var leaf_offsets: List[Int32]  # the leaf prefix, trees + 1 words
     var dim: Int
+    var leaf_weight: List[Float64]  # each leaf's row weight, as `leaf_node` (read when asked; empty when a tree has none)
+
+
+def _f64_of_token(word: String) raises -> Float64:
+    """A weight token: `<decimal>/<16 hex digits>` (a float64) or `/<8 hex digits>` (a float32, widened)."""
+    var slash = word.find("/")
+    if slash < 0 or word.byte_length() - slash != 17:
+        return Float64(_f32_of_token(word))
+    # two halves: `_int` refuses a word past the signed range
+    var high = _int(String(word[byte=slash + 1:slash + 9]), 16)
+    var low = _int(String(word[byte=slash + 9:slash + 17]), 16)
+    return bitcast[DType.float64]((UInt64(high) << UInt64(32)) | UInt64(low))
 
 
 def _f32_of_token(word: String) raises -> Float32:
@@ -221,9 +233,10 @@ def _f32_token(v: Float32) -> String:
     return String(v) + "/" + digits
 
 
-def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTrees:
+def gbdt_decision_trees(text: String, scale: Float32, weights: Bool = False) raises -> GBDTDecisionTrees:
     """The model text's trees in the TREE family's layout (the section note). One pass over the text, then one pass
-    over each tree's nodes; once per fitted model (the member keeps the answer)."""
+    over each tree's nodes; once per fitted model (the member keeps the answer). `weights` (audit w707a): the leaves'
+    row weights are read too (model_selection/inspection_recursion.mojo)."""
     # the records, collected per tree in one pass over the lines
     var borders = List[List[Float32]]()
     var nan_right = List[Bool]()
@@ -235,6 +248,7 @@ def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTree
     var node_l = List[List[Int]]()  # a non-symmetric node's left / right leaf counts
     var node_r = List[List[Int]]()
     var leaves = List[List[Float32]]()
+    var leaf_weight = List[Float64]()
     var bytes = text.as_bytes()
     var n = len(bytes)
     var start = 0
@@ -290,6 +304,10 @@ def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTree
             if t < 0 or t >= len(sizes) or _int(_field(fields, 2)) != len(leaves[t]):
                 raise Error("mojolearn: invalid leaf order in model text")
             leaves[t].append(_f32_of_token(_field(fields, 3)))
+        elif weights and head == "weight":
+            if _int(_field(fields, 1)) != len(sizes) - 1:
+                raise Error("mojolearn: invalid leaf weight order in model text")
+            leaf_weight.append(_f64_of_token(_field(fields, 3)))
     var trees = len(sizes)
     var dim = dims[0] if trees > 0 else 1
     var offsets = List[Int32](capacity=trees + 1)
@@ -388,7 +406,9 @@ def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTree
             leaf_node.append(local_leaf[i])
         offsets.append(Int32(len(colid)))
         leaf_offsets.append(Int32(len(leaf_node)))
-    return GBDTDecisionTrees(offsets^, colid^, quesval^, left^, value^, leaf_node^, leaf_offsets^, dim)
+    if len(leaf_weight) != len(leaf_node):
+        leaf_weight = List[Float64]()  # not asked, or a tree that holds none
+    return GBDTDecisionTrees(offsets^, colid^, quesval^, left^, value^, leaf_node^, leaf_offsets^, dim, leaf_weight^)
 
 
 # ---- A WARM FIT'S MODEL (lane w707): a warm fit's trainer returns the trees it grew, on the kept model's grid and bias;

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INSPECTION FUNCTIONS (lane w550-a7, 2026-12-20; briefs-20261220b/w523-result.md A7): scikit-learn 1.9.1's
 `inspection.permutation_importance` (sklearn/inspection/_permutation_importance.py) and
-`inspection.partial_dependence` (sklearn/inspection/_partial_dependence.py, method='brute') over a FITTED estimator
+`inspection.partial_dependence` (sklearn/inspection/_partial_dependence.py) over a FITTED estimator
 given as a state handle. Operations 6 and 7 of the cross-validation tools' entry `mojolearn.msel.cv.v1`
 (model_selection/msel_cv_entry.mojo `msel_cv_entry_v1` reads nothing of them but the operation: the request words
 below are read here).
@@ -33,8 +33,8 @@ THE DRAWS (random_state, `seed_of_none`'s splitter group for None: a new seed pe
 max_samples and each repeat's permutation are RandomStream's permutations (ensemble/meta_more_run.mojo
 `stream_permutation`, the one permutation body): Mojolearn's own stream, the same values on the CPU and every GPU for
 one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed.
-method='recursion' (and 'auto' where scikit-learn would pick it) is not served: 'auto' is 'brute' here, 'recursion' is
-refused in words naming 'brute'.
+method='recursion' (audit w707a), and 'auto' where scikit-learn picks it: the trees' weighted traversal
+(model_selection/inspection_recursion.mojo), which reads the fitted trees and predicts no row.
 
 CARE: once per call; nothing kept. SECOND BINARY: the C library only (it reads the C state table).
 """
@@ -58,7 +58,11 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_R2,
-    SCHEMA_SCORE_R2_WEIGHTED,
+    SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE,
+)
+from core.member_families import MEMBER_FAMILY_GBDT
+from model_selection.inspection_recursion import (
+    RECURSION_TYPES, recursion_average, recursion_prepare, recursion_serves, recursion_trees,
 )
 from core.member_host_door import member_host_call_result, member_host_apply
 from model_selection.msel_scorer_call import (
@@ -406,11 +410,11 @@ def _axis(x: Int, n: Int, d: Int, col: Int, categorical: Bool, p0: Float64, p1: 
 
 
 def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
-    """`partial_dependence(estimator, X, features, *, ...)` with method 'brute' (module note): the grid (the cartesian
-    product of each feature's axis, the last feature fastest), then for each grid point X with the features' columns
-    set to it, the estimator's response (predict for a regressor; predict_proba, else decision_function, for a
-    classifier: the second class's column for two classes), averaged over the rows (weighted by sample_weight) and kept
-    per row for kind='individual'. Returns the RESULT handle."""
+    """`partial_dependence(estimator, X, features, *, ...)` (module note): the grid (the cartesian product of each
+    feature's axis, the last feature fastest), then the trees' own traversal ('recursion') or for each grid point X
+    with the features' columns set to it, the estimator's response (predict for a regressor; predict_proba, else
+    decision_function, for a classifier: the second class's column for two classes), averaged over the rows (weighted
+    by sample_weight) and kept per row for kind='individual'. Returns the RESULT handle."""
     var x = a[0]
     var n = q[0]
     var d = q[1]
@@ -434,9 +438,22 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise Error("ValueError: The response_method parameter is ignored for regressors and must be 'auto'.")
     if kind != 0 and method == 2:
         raise Error("ValueError: The 'recursion' method only applies when 'kind' is set to 'average'")
-    if method == 2:
-        raise Error("NotImplementedError: mojolearn: partial_dependence(method='recursion') is not served: pass "
-                    + "method='brute' (method='auto' is 'brute' here)")
+    if method == 2 and weights != 0:
+        raise Error("ValueError: The 'recursion' method can only be applied when sample_weight is None.")
+    # (audit w707a) 'auto' is scikit-learn's choice: 'recursion' for the classes that have it (GradientBoosting* with
+    # init=None only) where the average alone is asked and the rows carry no weights, else 'brute'
+    var recursion = method == 2
+    if method == 0 and kind == 0 and weights == 0 and recursion_serves(entry[].record.name):
+        recursion = True
+        for i in range(len(entry[].record.keys)):  # small-loop(the model's named values)
+            if entry[].record.keys[i] == "init" and entry[].record.values[i].kind != SCHEMA_VALUE_NONE:
+                recursion = False
+    if recursion:
+        if not recursion_serves(entry[].record.name):
+            raise Error(RECURSION_TYPES)
+        if response == 1:
+            raise Error("ValueError: With the 'recursion' method, the response_method must be 'decision_function'. "
+                        + "Got predict_proba.")
     # the percentiles and the grid resolution (`_grid_from_X`'s checks, in its order)
     var pcount = q[15]
     var pct = _F64P(unsafe_from_address=a[4])
@@ -522,10 +539,17 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             rest = rest // extents[j]
         for j in range(nf):  # small-loop(the features)
             grid.append(axes[j][coords[j]])
-    # the predictions, batched over grid points
-    var per = max(1, min(points, _BATCH_WORDS // max(n * d, 1)))
     var outputs = 0
     var average = List[Float64]()
+    if recursion:
+        # the trees' weighted traversal (model_selection/inspection_recursion.mojo): no row of X is predicted
+        var trees = recursion_trees(entry[].plan, entry[].state, entry[].record.name)
+        recursion_prepare(trees, features, entry[].plan.family == MEMBER_FAMILY_GBDT)
+        average = recursion_average(trees, features, grid, points)
+        outputs = trees.outputs
+        return _answer(axes, extents, outputs, n, kind, average, List[Float64]())
+    # the predictions, batched over grid points
+    var per = max(1, min(points, _BATCH_WORDS // max(n * d, 1)))
     var individual = List[Float64]()
     var keep_rows = kind != 0
     var w = _F32P(unsafe_from_address=weights)
@@ -611,6 +635,13 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         first += count
     _ = len(features)
     _ = len(grid)
+    return _answer(axes, extents, outputs, n, kind, average, individual)
+
+
+def _answer(axes: List[List[Float64]], extents: List[Int], outputs: Int, n: Int, kind: Int, average: List[Float64],
+            individual: List[Float64]) raises -> Int:
+    """partial_dependence's RESULT (module note): the grid's axes, then the average and / or the rows' responses."""
+    var nf = len(axes)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
     for j in range(nf):  # small-loop(the features: one grid axis each)
