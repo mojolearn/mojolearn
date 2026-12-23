@@ -156,6 +156,50 @@ func valuesOf(what string, opts []Option, takes func(string) (string, bool)) (ma
 	return out, nil
 }
 
+// coordinates is Coordinates' answer: an Array only where the points asked for go (pointsOf reads its items).
+type coordinates []Array
+
+// Coordinates is the points asked for as one coordinate array per dimension (SciPy's tuple (X, Y)), which broadcast
+// against one another: InterpolateGriddata(points, values, Coordinates(x, y)).
+func Coordinates(arrays ...Array) Array { return coordinates(arrays) }
+
+func (c coordinates) DType() DType {
+	if len(c) == 0 || c[0] == nil {
+		return Float64
+	}
+	return c[0].DType()
+}
+
+func (c coordinates) Shape() []int { return []int{len(c)} }
+
+func (c coordinates) view() (arrayView, error) {
+	return arrayView{}, newError("TypeError", "mojolearn: Coordinates are the points asked for, not one array")
+}
+
+// pointsOf is the arrays of points given as one array or as Coordinates.
+func pointsOf(a Array) []Array {
+	if c, several := a.(coordinates); several {
+		return c
+	}
+	return []Array{a}
+}
+
+// answeredFit is the object a function answers (make_interp_spline's BSpline): out kept, and what it holds of the options.
+func answeredFit(row *objectRow, out Outputs, opts []Option) (heldFit, error) {
+	h := heldFit{kind: row.makes, arrays: map[string][]Array{}, values: map[string]Value{}}
+	given, err := valuesOf(row.name, opts, func(k string) (string, bool) { return k, contains(row.takes, k) })
+	if err != nil {
+		return h, err
+	}
+	for _, name := range row.holds { // small-loop(the arguments held)
+		if v, ok := given[name]; ok {
+			h.values[name] = v
+		}
+	}
+	ruled(h.values, row.defaults, given, false)
+	return h, h.keep(row, out)
+}
+
 // newHeldFit makes an object: its arrays by name and its options.
 func newHeldFit(row *objectRow, arrays map[string][]Array, opts []Option) (heldFit, error) {
 	h := heldFit{kind: row.makes, arrays: map[string][]Array{}, values: map[string]Value{}}

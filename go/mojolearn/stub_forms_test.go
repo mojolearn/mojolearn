@@ -830,6 +830,9 @@ func TestStubFormsAnInterpolatorObjectMakesItsFunctionsCalls(t *testing.T) {
 		{"interpn", plainGrid("linear"),
 			func() (Outputs, error) { return grid.Call(point, With("method", Str("linear"))) }},
 		{"interpn", plainGrid("nearest"), func() (Outputs, error) { return grid.Call(point, With("method", None())) }},
+		{"interpn", func() (Outputs, error) {
+			return InterpolateInterpn(axes, v, Coordinates(x, y), With("method", Str("nearest")))
+		}, func() (Outputs, error) { return grid.Call(Coordinates(x, y)) }},
 	} {
 		if _, err := c.plain(); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
