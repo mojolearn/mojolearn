@@ -1,12 +1,12 @@
 diff --git a/optimize/quadpack.mojo b/optimize/quadpack.mojo
 --- a/optimize/quadpack.mojo
 +++ b/optimize/quadpack.mojo
-@@ -749,7 +749,7 @@
+@@ -720,7 +720,7 @@
+         self.codes.append(cycle.ier)
          var count = len(self.values)
          self.errsum += cycle.abserr
-         self.size += cycle.size
 -        self.total += cycle.result
 +        self.total += 0.5 * cycle.result  # SABOTAGE (w751a-cycle-halved): half of each cycle is summed
          self.share = qp_mul(self.share, _SHARE)
-         var bound = max(self.eps_abs, qp_mul(QP_FLOOR, self.size))
+         var bound = self.eps_abs
          var direct = self.errsum + qp_mul(50.0, abs(cycle.result))  # the error of the plain sum

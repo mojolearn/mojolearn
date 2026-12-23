@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -200,7 +200,7 @@
+         if l != D64_ZERO:
+             low = dadd(low, dmul(l, v))
+         size = dadd(size, dabs(term))
+-    dst[0] = high
++    dst[0] = high & UInt64(0xFFFFFFFF00000000)  # SABOTAGE (w763-sum-word-dropped): the low 32 bits of the sum are lost
+     dst[1] = low
+     dst[2] = size
+

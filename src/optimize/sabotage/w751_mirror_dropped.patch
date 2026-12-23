@@ -7,6 +7,6 @@ diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
                  factor = ddiv(ddiv(factor, t), t)
 -                fold = change == QT_FOLD
 +                fold = change == QT_FOLD and d < 0  # SABOTAGE (w751-mirror-dropped): the half below 0 is lost
-         scr[i] = sd_round_f32(x)
+         scr[i] = x
          i -= 1
      var dst = w + (a.i1 + u * m)

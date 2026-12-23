@@ -14,16 +14,16 @@ from randstreams.qmc import QmcTable, qmc_fill_host
 
 
 struct QuadHost(QuadColumn):
-    var plans: List[Float32]
+    var plans: List[UInt64]
     var words: List[UInt64]
     var points: List[Float32]
-    var scratch: List[Float32]
+    var scratch: List[UInt64]
 
-    def __init__(out self, var plans: List[Float32]) raises:
+    def __init__(out self, var plans: List[UInt64]) raises:
         self.plans = plans^
         self.words = List[UInt64]()
         self.points = List[Float32]()
-        self.scratch = List[Float32]()
+        self.scratch = List[UInt64]()
 
     def room(mut self, keep: Int, total: Int) raises:
         if total > len(self.words):
@@ -50,7 +50,7 @@ struct QuadHost(QuadColumn):
         var tasks = max(host_predict_task_count_work(units, units * max(work, 1)), 1)
         var chunk = host_predict_chunk(units, tasks)
         if len(self.scratch) < tasks * slots:
-            self.scratch.resize(tasks * slots, Float32(0))
+            self.scratch.resize(tasks * slots, UInt64(0))
         var plan = Int(self.plans.unsafe_ptr())
         var words = Int(self.words.unsafe_ptr())
         var points = Int(self.points.unsafe_ptr())
@@ -59,7 +59,8 @@ struct QuadHost(QuadColumn):
         def task(t: Int) {imm a, imm plan, imm words, imm points, imm scratch, imm units, imm slots, imm chunk}:
             var w = PW(unsafe_from_address=words)
             for u in range(t * chunk, min((t + 1) * chunk, units)):  # native data loop (this task's units)
-                quad_cell[CELL](u, a, _f(plan), w, _f(points), _f(scratch) + t * slots)
+                quad_cell[CELL](u, a, PW(unsafe_from_address=plan), w, _f(points),
+                                PW(unsafe_from_address=scratch) + t * slots)
 
         host_parallelize(task, tasks)
 

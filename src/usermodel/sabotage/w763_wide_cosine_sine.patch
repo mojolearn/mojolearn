@@ -1,0 +1,11 @@
+--- a/usermodel/arith.mojo
++++ b/usermodel/arith.mojo
+@@ -242,7 +242,7 @@
+ @always_inline
+ def ucos[W: DType](x: Scalar[W]) -> Scalar[W]:
+     comptime if W == DType.uint64:
+-        return rebind[Scalar[W]](sx_sincos(rebind[UInt64](x))[1])
++        return rebind[Scalar[W]](sx_sincos(rebind[UInt64](x))[0])  # SABOTAGE (w763-wide-cosine-sine)
+     else:
+         return rebind[Scalar[W]](ftz(identical_cos(rebind[Float32](x))))
+

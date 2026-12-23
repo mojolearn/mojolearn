@@ -5,13 +5,15 @@
 launches on the optimize family's process context. One kernel a launch, chosen at compile time, one thread a unit
 (optimize/quad_cells.mojo `quad_cell`, the host column's function). The programs, the rule and the elements' words are
 put once; a round puts its cells, launches, and takes the cells' answers, never the values. An evaluation's words are a
-slice of one device buffer (at most OPT_WS_WORDS: more units run as consecutive ranges, which change no word).
+slice of one device buffer (at most OPT_WS_WORDS float32 words, two a 64-bit one: more units run as consecutive ranges,
+which change no word). Every word is 64 bits, a float64's pattern: no kernel here holds a float64 type but where
+core/d64_words.mojo takes the device's double unit.
 
 LIFETIMES: a buffer a queued launch reads is a field; a list a queued copy reads is held until the next wait; `room` and
 `sample` wait before they let a smaller buffer go."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from optimize.device import OPT_TPB, _down64, _gid, _grid, _opt_ctx, _up_f32
+from optimize.device import OPT_TPB, _down64, _gid, _grid, _opt_ctx, _up64
 from optimize.linalg_body import PF
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_DEVICE, QuadColumn
@@ -20,7 +22,7 @@ from optimize.words import opt_range
 from randstreams.qmc import QmcF32P, QmcTable, qmc_fill_device
 
 
-def quad_kernel[CELL: Int](plan: PF, w: PW, x: PF, scr: PF, units: Int64, first: Int64, slots: Int64, i0: Int64,
+def quad_kernel[CELL: Int](plan: PW, w: PW, x: PF, scr: PW, units: Int64, first: Int64, slots: Int64, i0: Int64,
                            i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64, i6: Int64, i7: Int64, i8: Int64,
                            i9: Int64, i10: Int64, i11: Int64, i12: Int64):
     """Unit first + t of the launch on thread t, its evaluation's words slice t of `scr`."""
@@ -34,21 +36,20 @@ def quad_kernel[CELL: Int](plan: PF, w: PW, x: PF, scr: PF, units: Int64, first:
 
 struct QuadDevice(QuadColumn):
     var ctx: DeviceContext
-    var plans: DeviceBuffer[DType.float32]
+    var plans: DeviceBuffer[DType.uint64]
     var words: DeviceBuffer[DType.uint64]
     var points: DeviceBuffer[DType.float32]
-    var scratch: DeviceBuffer[DType.float32]
+    var scratch: DeviceBuffer[DType.uint64]
     #: the lists queued copies read, held until the next wait
     var held: List[List[UInt64]]
 
-    def __init__(out self, var plans: List[Float32]) raises:
+    def __init__(out self, var plans: List[UInt64]) raises:
         self.ctx = _opt_ctx()
-        if len(plans) == 0:
-            plans.append(Float32(0))  # a rule alone runs no program: one word, never read
-        self.plans = _up_f32(self.ctx, plans)
+        self.plans = _up64(self.ctx, Int(plans.unsafe_ptr()), len(plans))  # (a rule alone runs no program: one word)
+        _ = plans^  # the upload has read it
         self.words = self.ctx.enqueue_create_buffer[DType.uint64](1)
         self.points = self.ctx.enqueue_create_buffer[DType.float32](1)
-        self.scratch = self.ctx.enqueue_create_buffer[DType.float32](1)
+        self.scratch = self.ctx.enqueue_create_buffer[DType.uint64](1)
         self.held = List[List[UInt64]]()
 
     def room(mut self, keep: Int, total: Int) raises:
@@ -90,10 +91,10 @@ struct QuadDevice(QuadColumn):
     def run[CELL: Int](mut self, units: Int, slots: Int, work: Int, a: QuadArgs) raises:
         if units <= 0:
             return
-        var span = opt_range(slots, units) if slots > 0 else units
+        var span = opt_range(2 * slots, units) if slots > 0 else units
         if len(self.scratch) < span * slots:
             self.ctx.synchronize()
-            self.scratch = self.ctx.enqueue_create_buffer[DType.float32](span * slots)
+            self.scratch = self.ctx.enqueue_create_buffer[DType.uint64](span * slots)
         var first = 0
         while first < units:  # driver-loop: over the launch ranges of one round (one unless it is huge)
             var count = min(span, units - first)

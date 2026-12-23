@@ -5,8 +5,8 @@
 a host task a unit (`quad_cell`), called by the device kernel (optimize/device_quad.mojo) and the host column
 (optimize/host/host_quad.mojo). The words it reads and writes are optimize/quad_words.mojo's.
 
-THE INTEGRAND is a saved program (usermodel/eval.mojo), float32: its abscissa is computed in float64 and rounded once to
-the program's input, its value widened and every sum taken in float64 words (core/d64_words.mojo: the double unit on the
+THE INTEGRAND is a saved program evaluated in binary64 (usermodel/eval.mojo over 64-bit words, lane w763): the abscissas,
+the program's operations, the weights and the sums are all float64 words (core/d64_words.mojo: the double unit on the
 host, NVIDIA and AMD, the correctly rounded integer arithmetic on Apple), each sum in one fixed order.
 
 No allocation, no module state."""
@@ -15,7 +15,6 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dabs, dneg, dlt, dle, dgt, dge,
     deq, dexp, dlog, dfloor, disnan, dfrom_f32, dfrom_int, dto_int,
 )
-from core.special_d64 import sd_round_f32
 from optimize.bvp_cells import BV_FIRST, bvp_cell
 from optimize.linalg_body import PF
 from optimize.quad_words import (
@@ -36,7 +35,7 @@ comptime PW = MutPointer[UInt64, MutAnyOrigin]
 #: sqrt of the smallest normal double: below it scipy takes the value of an infinite range's integrand as 0
 comptime _T_MIN = UInt64(0x2000000000000000)
 comptime _PI_2 = UInt64(0x3FF921FB54442D18)
-comptime _EPS = UInt64(0x3E80000000000000)  # float32's epsilon, 2^-23: the values' own
+comptime _EPS = UInt64(0x3CB0000000000000)  # 2^-52, the epsilon of the values' float64
 comptime _FOUR = UInt64(0x4010000000000000)
 #: The Newton steps of one Gauss-Legendre node: the start is right to 1e-3 of the nodes' spacing, each step doubles the
 #: digits.
@@ -60,18 +59,18 @@ def _int(word: UInt64) -> Int:
 
 
 @always_inline
-def _load_tail(scr: PF, at: Int, tail: PW, count: Int):
+def _load_tail(scr: PW, at: Int, tail: PW, count: Int):
     """The program's inputs after the abscissas: its inputs hold the first scratch words in order (usermodel/lower.mojo
     allocates them first), and no instruction writes them."""
     for k in range(count):  # the program's other inputs
-        scr[at + k] = sd_round_f32(tail[k])
+        scr[at + k] = tail[k]
 
 
 # ---------------------------------------------------------------- a rule's values and sums
 
 
 @always_inline
-def _point(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
+def _point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_POINTS. i0 the cells, i1 the values (n m words a cell), i2 d, i3 the tail's words, i4 n, i5 m, i6 the rule's
     kind, i7 n1, i8 the rule's words, i9 the plan's place. Unit c n + j: the m outputs at node j of cell c."""
     var d = a.i2
@@ -112,7 +111,7 @@ def _point(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
                     x = dsub(own[2], y)
                 factor = ddiv(ddiv(factor, t), t)
                 fold = change == QT_FOLD
-        scr[i] = sd_round_f32(x)
+        scr[i] = x
         i -= 1
     var dst = w + (a.i1 + u * m)
     if zero:
@@ -122,42 +121,40 @@ def _point(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
     _load_tail(scr, d, cell + CELL_DIM * d, a.i3)
     var pl = plan + a.i9
     var y = um_ref(pl, scr, um_header(pl, UH_OUT))
-    um_forward(pl, scr)
-    for e in range(m):  # the outputs
-        dst[e] = dfrom_f32(y[e])
-    if fold:
-        scr[0] = -scr[0]
+    for side in range(2 if fold else 1):  # x, then -x (one copy of the evaluator in the kernel)
+        if side == 1:
+            scr[0] = dneg(scr[0])
         um_forward(pl, scr)
         for e in range(m):  # the outputs
-            dst[e] = dadd(dst[e], dfrom_f32(y[e]))
+            dst[e] = y[e] if side == 0 else dadd(dst[e], y[e])
     if factor != D64_ONE:
         for e in range(m):  # the outputs
             dst[e] = dmul(dst[e], factor)
 
 
 @always_inline
-def _at(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
+def _at(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_AT. i0 the inputs (i3 words a unit), i1 the values (i5 a unit), i9 the plan's place."""
     _load_tail(scr, 0, w + (a.i0 + u * a.i3), a.i3)
     var pl = plan + a.i9
     um_forward(pl, scr)
     var y = um_ref(pl, scr, um_header(pl, UH_OUT))
     for e in range(a.i5):  # the outputs
-        w[a.i1 + u * a.i5 + e] = dfrom_f32(y[e])
+        w[a.i1 + u * a.i5 + e] = y[e]
 
 
 @always_inline
-def _sample(u: Int, a: QuadArgs, plan: PF, w: PW, x: PF, scr: PF):
-    """QC_SAMPLE. The sample's point u, d float32 numbers of [0, 1): i0 the lower limits (d words), then the widths (d),
-    then the tail (i3 words); i1 the values, i2 d, i9 the plan's place."""
+def _sample(u: Int, a: QuadArgs, plan: PW, w: PW, x: PF, scr: PW):
+    """QC_SAMPLE. The sample's point u, d float32 numbers of [0, 1), widened exactly: i0 the lower limits (d words), then
+    the widths (d), then the tail (i3 words); i1 the values, i2 d, i9 the plan's place."""
     var d = a.i2
     var box = w + a.i0
     for i in range(d):  # the variables
-        scr[i] = sd_round_f32(dadd(dmul(dfrom_f32(x[u * d + i]), box[d + i]), box[i]))
+        scr[i] = dadd(dmul(dfrom_f32(x[u * d + i]), box[d + i]), box[i])
     _load_tail(scr, d, box + 2 * d, a.i3)
     var pl = plan + a.i9
     um_forward(pl, scr)
-    w[a.i1 + u] = dfrom_f32(um_ref(pl, scr, um_header(pl, UH_OUT))[0])
+    w[a.i1 + u] = um_ref(pl, scr, um_header(pl, UH_OUT))[0]
 
 
 @always_inline
@@ -305,19 +302,16 @@ def _spread(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _value(plan: PF, scr: PF, x: D64, mode: Int) -> D64:
+def _value(plan: PW, scr: PW, x: D64, mode: Int) -> D64:
     """The program at x by the element's mode (TSM_*); its other inputs are loaded."""
-    var x32 = sd_round_f32(x)
     var y = um_ref(plan, scr, um_header(plan, UH_OUT))
-    scr[0] = -x32 if mode == TSM_NEGATED else x32
-    um_forward(plan, scr)
-    var v = dfrom_f32(y[0])
-    if mode == TSM_EVEN:
-        scr[0] = -x32
+    var v = D64_ZERO
+    for side in range(2 if mode == TSM_EVEN else 1):  # x or -x, or both (one copy of the evaluator in the kernel)
+        scr[0] = dneg(x) if side == 1 or mode == TSM_NEGATED else x
         um_forward(plan, scr)
-        v = dadd(v, dfrom_f32(y[0]))
-        if x32 == Float32(0):
-            v = dmul(v, D64_HALF)
+        v = y[0] if side == 0 else dadd(v, y[0])
+    if mode == TSM_EVEN and deq(x, D64_ZERO):
+        v = dmul(v, D64_HALF)
     return v
 
 
@@ -343,7 +337,7 @@ def _ts_pair(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _ts_begin(st: PW, a_in: D64, b_in: D64, mode: Int, tail: PW, count: Int, plan: PF, scr: PF):
+def _ts_begin(st: PW, a_in: D64, b_in: D64, mode: Int, tail: PW, count: Int, plan: PW, scr: PW):
     """scipy's `_transform_integrals` and the state before the first estimate: the value at the middle is asked for
     first (scipy's `eim._initialize`), a NaN there ends the element."""
     var a = a_in
@@ -415,15 +409,12 @@ def _ts_abscissa(st: PW, side: Int, complement: D64) -> D64:
 
 @always_inline
 def _ts_inside(st: PW, x: D64) -> Bool:
-    """Whether x, as the program will read it, is strictly inside the limits: a limit itself is no abscissa."""
-    if _int(st[TS_FORM]) == TSF_PLAIN:
-        var x32 = sd_round_f32(x)
-        return x32 > sd_round_f32(st[TS_A]) and x32 < sd_round_f32(st[TS_B])
+    """Whether x is strictly inside the limits: a limit itself is no abscissa."""
     return dgt(x, st[TS_A]) and dlt(x, st[TS_B])
 
 
 @always_inline
-def _ts_point(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
+def _ts_point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_TS_POINT. i0 the states, i1 their stride, i2 the elements' other inputs, i3 their stride, i4 their count,
     i5 the level's pairs, i6 the abscissas of a side n, i7 the values, i9 the plan's place. Unit (2 e + side) n + j."""
     var n = a.i6
@@ -659,7 +650,7 @@ def _ns_steps(q: Int, count: Int, most: Int) -> Int:
 
 
 @always_inline
-def _ns_value(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
+def _ns_value(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_NS_VALUE. QC_NS_BEGIN's words, i4 the program's other inputs' count, i6 the values of an element n, i7 the
     values, i9 the plan's place. Unit e n + i. i11 1, a block of the sum: term i8 + i, i8 the block's first; i11 0, the
     search for the last term summed: the terms n / 2 places away, then the ones after them."""
@@ -685,9 +676,9 @@ def _ns_value(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
 
 
 @always_inline
-def _ns_pick(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
-    """QC_NS_PICK. QC_NS_VALUE's words, i6 the places searched, i8 the settings (the base step, atol, rtol). scipy's `_integral_bound` from the
-    lower bound of the sum to the term the integral starts at."""
+def _ns_pick(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+    """QC_NS_PICK. QC_NS_VALUE's words, i6 the places searched, i8 the settings (the base step, atol, rtol). scipy's
+    `_integral_bound` from the lower bound of the sum to the term the integral starts at."""
     var st = w + (a.i0 + u * a.i1)
     var ns = st + TS_LEN
     if _int(ns[NS_KIND]) != NSK_BOUND:
@@ -749,7 +740,7 @@ def _ns_gather(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _ts_start(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
+def _ts_start(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_TS_BEGIN. i0 the states, i1 their stride, i2 the elements' words (a, b, nsum's step, then the program's other
     inputs), i3 their stride, i4 those inputs' count, i9 the plan's place. i5 0: tanhsinh's integral from a to b. i5 1:
     nsum's over the whole of a series, the lower bound of its sum. i5 2: nsum's from the first term left out; none when
@@ -856,7 +847,7 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PF, w: PW, x: PF, scr: PF):
+def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PF, scr: PW):
     """Unit u of the launch CELL (optimize/quad_words.mojo QC_*): plan the programs, w the column's work words, x its
     sample, scr the words one evaluation holds."""
     comptime if CELL == QC_POINTS:

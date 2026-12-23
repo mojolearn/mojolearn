@@ -1,12 +1,12 @@
 diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
 --- a/optimize/quad_adaptive.mojo
 +++ b/optimize/quad_adaptive.mojo
-@@ -687,7 +687,7 @@
+@@ -845,7 +845,7 @@
          for k in range(len(halved)):  # driver-loop: over the intervals halved
              var id = halved[k]
              for e in range(m):  # small-loop(the program's outputs)
 -                r.value[e] -= areas[id * m + e]
 +                r.value[e] -= 0.5 * areas[id * m + e]  # SABOTAGE (w751-halved-interval-kept): half of it stays in the sum
              total_error -= errors[id]
-             size -= sizes[id]
          var gap = List[Float64](length=m, fill=0.0)
+         var spread = List[Float64](length=m, fill=0.0)
