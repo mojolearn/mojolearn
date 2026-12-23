@@ -886,8 +886,8 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     _dense(call[].dst, MEMBER_F32, "the output buffer")
     var outputs = slot[].outputs
     if call[].dst.rows != q or call[].dst.cols != outputs:
-        raise Error("ValueError: the output buffer holds one value per row of X" + (
-            " and target" if outputs > 1 else ""))
+        raise Error("ValueError: the output buffer holds one value per row of X"
+                    + (String(" and target") if outputs > 1 else String("")))
     if q == 0:
         return
     if not resident and (call[].flags & MEMBER_X_TESTED) == 0:
@@ -986,13 +986,16 @@ comptime GP_QUERY_SAMPLE = 2
 comptime GP_QUERY_LML = 3
 
 
-def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List[Float64]) raises -> Float64:
+def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List[Float64],
+            move_kernel: Bool = False) raises -> Float64:
     """THE ONE BODY of log_marginal_likelihood(theta) (both forms of `_lml`): `count` float64 words of theta (log
     space) at `theta` -> the log marginal likelihood of the fitted kernel with its free values at exp(theta) (the
     provider's transform) over X_train_, y_train_ and the ridge used, and `gradient` (max(1, F) words). A failed
     factorization answers -inf and a zero gradient, as scikit-learn (_gpr.py:593). The length check is the public
     method's (bindings/gpr_member_public_door.mojo `_gpr_log_marginal_likelihood`: theta's length against kernel_'s
-    n_dims, the member's F)."""
+    n_dims, the member's F). `move_kernel` (clone_kernel=False; lane w708a): kernel_ is that kernel from here on, also
+    when it does not factor, while L_ and alpha_ stay the fit's (scikit-learn: `kernel = self.kernel_; kernel.theta =
+    theta`), so every later query runs with it."""
     var free = Int(slot[].params[10])
     if count != free:
         raise Error(String(_GPR_PUBLIC) + ": theta has " + String(count) + " entries, kernel_ has " + String(free)
@@ -1012,13 +1015,15 @@ def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List
     var scalars = List[Float64](length=2, fill=0.0)
     var info = driver.gpr_gradient(GPRGradientRequest(_x_train_words(slot), slot[].y_fit,
         Int(slot[].flags.unsafe_ptr()), Int(gradient.unsafe_ptr()), Int(scalars.unsafe_ptr()), slot[].rows,
-        slot[].cols, kernel.view(), slot[].alpha_used))
+        slot[].cols, kernel.view(), slot[].alpha_used, slot[].outputs))
     var lml = scalars[1]
     if info != 0:
         for i in range(max(count, 1)):  # small-loop(the free hyperparameters' gradient words)
             gradient[i] = 0.0
         lml = -inf[DType.float64]()
     _ = params^
+    if move_kernel:
+        swap(slot[].kernel, kernel)
     _ = kernel^
     _ = scalars^
     return lml
@@ -1048,8 +1053,9 @@ def _lml(slot: _Slot, call: _Call) raises:
 
 #: The C path's option words of log_marginal_likelihood (gp.json, the method's keywords; lane M-GP): word 0
 #: eval_gradient's value, word 1 whether it was given other than None (none_flag_word), word 2 whether theta was
-#: given other than None (none_flag_word), word 3 theta's length (count_tail); theta's values follow the four words
-comptime _LML_WORDS = 4
+#: given other than None (none_flag_word), word 3 theta's length (count_tail), word 4 clone_kernel's truth (lane w708a);
+#: theta's values follow the five words
+comptime _LML_WORDS = 5
 
 
 def _lml_call(slot: _Slot, call: _Call) raises:
@@ -1061,8 +1067,8 @@ def _lml_call(slot: _Slot, call: _Call) raises:
     eval_gradient must be one of True / False (Python's `in (True, False)`: 0, 1, 0.0, 1.0 too), then `_lml_at`;
     the gradient is kept only when eval_gradient is true. The keywords' DEFAULTS (theta None, eval_gradient False)
     have ONE source, the schema (gp.json): the host packs them for a C call given no keyword (audit-p3-m-gp SHARED
-    NEED S1), so a call without option words is refused here. clone_kernel is read by no one (kernel_ is never
-    modified)."""
+    NEED S1), so a call without option words is refused here. clone_kernel=False moves kernel_ to theta (`_lml_at`);
+    without a theta there is nothing to move it to, as in scikit-learn."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _LML_WORDS or not call[].params:
         raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
                     + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
@@ -1096,7 +1102,7 @@ def _lml_call(slot: _Slot, call: _Call) raises:
     if not eval_given or not (eval_value == 0.0 or eval_value == 1.0):
         raise Error("TypeError: " + String(_GPR_PUBLIC) + ": eval_gradient must be a bool")
     var gradient = List[Float64]()
-    var lml = _lml_at(slot, call, call[].params + _LML_WORDS * size_of[Float64](), count, gradient)
+    var lml = _lml_at(slot, call, call[].params + _LML_WORDS * size_of[Float64](), count, gradient, words[4] == 0.0)
     slot[].call_lml[0] = lml
     if eval_value != 0.0:
         gradient.resize(count, 0.0)  # max(1, F) words -> F: the public gradient has one entry per theta entry
@@ -1162,6 +1168,7 @@ def _family_query(slot: _Slot, call: _Call) raises:
     var route = call[].route
     var driver = GPDriver(route.entry.call)
     var normalize = slot[].params[2] != 0.0
+    var outputs = slot[].outputs
     var training = _x_train_words(slot)
     if which == GP_QUERY_COVARIANCE:
         if (route.flags & GP_CAP_COVARIANCE) == 0:
@@ -1175,14 +1182,15 @@ def _family_query(slot: _Slot, call: _Call) raises:
         if call[].y.given():
             _dense(call[].y, MEMBER_F32, "the mean output")
         else:
-            mean_scratch = List[Float32](length=max(q, 1), fill=Float32(0))
+            mean_scratch = List[Float32](length=max(q * outputs, 1), fill=Float32(0))
             mean_address = Int(mean_scratch.unsafe_ptr())
-        if (call[].dst.rows != q or call[].dst.cols != q
-                or (call[].y.given() and (call[].y.rows != q or call[].y.cols != 1))):
-            raise Error("ValueError: the covariance output is rows x rows and the mean output one value per row of X")
+        if (call[].dst.rows != q or call[].dst.cols != q * outputs
+                or (call[].y.given() and (call[].y.rows != q or call[].y.cols != outputs))):
+            raise Error("ValueError: the covariance output is rows x rows and the mean output one value per row of X"
+                        + (String(", each once per target") if outputs > 1 else String("")))
         _ = driver.gpr_covariance(GPRCovarianceRequest(training, Int(slot[].factor.unsafe_ptr()),
             Int(slot[].dual.unsafe_ptr()), call[].x.data, mean_address, call[].dst.data, slot[].rows, d, q,
-            slot[].kernel.view(), slot[].info, normalize, slot[].y_std, slot[].y_mean))
+            slot[].kernel.view(), slot[].info, normalize, slot[].y_std, slot[].y_mean, outputs, _scales(slot)))
         _ = len(mean_scratch)  # written by the request through `mean_address`: named again past it
         return
     var options = _sample_options(call)
@@ -1194,8 +1202,9 @@ def _family_query(slot: _Slot, call: _Call) raises:
     var destination = call[].dst.data
     if q * n >= 1:
         _dense(call[].dst, MEMBER_F32, "the sample output")
-        if call[].dst.rows * call[].dst.cols < q * n:
-            raise Error("ValueError: the sample output holds max(1, rows * n_samples) values")
+        if call[].dst.rows * call[].dst.cols < q * outputs * n:
+            raise Error("ValueError: the sample output holds max(1, rows * n_samples) values"
+                        + (String(" per target") if outputs > 1 else String("")))
     else:
         one = List[Float32](length=1, fill=Float32(0))
         destination = Int(one.unsafe_ptr())
@@ -1203,7 +1212,8 @@ def _family_query(slot: _Slot, call: _Call) raises:
         raise Error("ImportError: the connected GP provider does not support gpr_sample_y")
     _ = driver.gpr_sample(GPRSampleRequest(training, Int(slot[].factor.unsafe_ptr()),
         Int(slot[].dual.unsafe_ptr()), call[].x.data, destination, slot[].rows, d, q, slot[].kernel.view(),
-        slot[].info, n, options.seed_low, options.seed_high, normalize, slot[].y_std, slot[].y_mean))
+        slot[].info, n, options.seed_low, options.seed_high, normalize, slot[].y_std, slot[].y_mean, outputs,
+        _scales(slot)))
     _ = len(one)  # the provider's destination when n_samples < 1: named again past the request
 
 
@@ -1224,7 +1234,7 @@ def _own_views(slot: _Slot):
         slot[].x_owned = owned^
         slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
         moved = True
-    var n = slot[].rows
+    var n = slot[].rows * slot[].outputs
     if slot[].y_fit != 0 and (slot[].y_fit != Int(slot[].y_owned.unsafe_ptr()) or len(slot[].y_owned) != n):
         var kept = List[Float32](length=n, fill=Float32(0))
         if n > 0:
@@ -1265,7 +1275,8 @@ def _export(slot: _Slot, call: _Call) raises:
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
             raise Error("member ABI: this Gp member has " + String(_BLOCKS) + " fitted blocks")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (
+            _B_STATS if block == _BLOCKS - 1 else MEMBER_BLOCK_FAMILY + block - 1)
     var free = len(slot[].theta) if slot[].optimized else 0
     if block == MEMBER_BLOCK_SCALARS:
         slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
@@ -1289,11 +1300,23 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _B_X:
         call[].dst = MemberMatrix(_x_train_words(slot), slot[].rows, slot[].cols)
     elif block == _B_Y:
-        call[].dst = MemberMatrix(slot[].y_fit, 1, slot[].rows)
+        call[].dst = MemberMatrix(slot[].y_fit, slot[].rows, slot[].outputs)
+    elif block == _B_STATS:
+        # the targets' means, then their standard deviations (float32 values, widened exactly)
+        var outputs = slot[].outputs
+        slot[].stats = List[Float64](length=2 * outputs, fill=0.0)
+        if outputs == 1:
+            slot[].stats[0] = slot[].y_mean
+            slot[].stats[1] = slot[].y_std
+        else:
+            for t in range(outputs):  # small-loop(two words a target)
+                slot[].stats[t] = Float64(slot[].scales[outputs + t])
+                slot[].stats[outputs + t] = Float64(slot[].scales[t])
+        call[].dst = MemberMatrix(Int(slot[].stats.unsafe_ptr()), 2, outputs, MEMBER_F64)
     elif block == _B_L:
         call[].dst = MemberMatrix(Int(slot[].factor.unsafe_ptr()), slot[].rows, slot[].rows)
     elif block == _B_DUAL:
-        call[].dst = MemberMatrix(Int(slot[].dual.unsafe_ptr()), 1, slot[].rows)
+        call[].dst = MemberMatrix(Int(slot[].dual.unsafe_ptr()), slot[].rows, slot[].outputs)
     elif block == _B_KPARAMS:
         call[].dst = MemberMatrix(Int(slot[].kernel.parameters.unsafe_ptr()), 1, len(slot[].kernel.parameters))
     elif block == _B_KSCALES:
@@ -1461,13 +1484,27 @@ def _import(slot: _Slot, call: _Call) raises:
             if call[].x.cols != 4 and count > 0:
                 raise Error("member ABI: the Gp optimizer runs block is runs x 4 float64 words")
             slot[].runs = words^
+    elif block == _B_STATS:
+        # `_export`'s: 2 x T. One target's are the scalars block's words 8 and 9 already
+        _dense(call[].x, MEMBER_F64, "the target means and deviations")
+        var outputs = call[].x.cols
+        if call[].x.rows != 2 or outputs < 1:
+            raise Error("member ABI: the Gp target means and deviations are 2 x T float64 words")
+        if outputs > 1:
+            var words = _F64P(unsafe_from_address=call[].x.data)
+            slot[].scales = List[Float32](length=2 * outputs, fill=Float32(0))
+            for t in range(outputs):  # small-loop(two words a target)
+                slot[].scales[t] = Float32(words[outputs + t])
+                slot[].scales[outputs + t] = Float32(words[t])
     elif block == _B_X:
         if call[].x.rows != slot[].rows or call[].x.cols != slot[].cols:
             raise Error("member ABI: the Gp X_train_ block does not match the scalars block")
         _take_x(slot, call)
     elif block == _B_Y:
-        if call[].x.rows * call[].x.cols != slot[].rows:
+        var count = call[].x.rows * call[].x.cols
+        if slot[].rows < 1 or count < slot[].rows or count % slot[].rows != 0:
             raise Error("member ABI: the Gp y_train_ block does not match the scalars block")
+        slot[].outputs = count // slot[].rows
         if _lent(call):
             _dense(call[].x, MEMBER_F32, "y_train_")
             slot[].y_owned = List[Float32]()
@@ -1480,8 +1517,11 @@ def _import(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: the Gp L_ block does not match the scalars block")
         slot[].factor = _copy_f32(call[].x, "L_")
     elif block == _B_DUAL:
-        if call[].x.rows * call[].x.cols != slot[].rows:
+        var count = call[].x.rows * call[].x.cols
+        if slot[].rows < 1 or count < slot[].rows or count % slot[].rows != 0 or (
+                slot[].y_fit != 0 and count != slot[].rows * slot[].outputs):
             raise Error("member ABI: the Gp alpha_ block does not match the scalars block")
+        slot[].outputs = count // slot[].rows
         slot[].dual = _copy_f32(call[].x, "alpha_")
     elif block == _B_KPARAMS:
         if call[].x.rows * call[].x.cols != len(slot[].kernel.parameters):
@@ -1495,8 +1535,10 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a Gp member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if slot[].rows < 1 or slot[].x_fit == 0 or len(slot[].factor) != slot[].rows * slot[].rows or len(slot[].dual) != slot[].rows:
+    if slot[].rows < 1 or slot[].x_fit == 0 or len(slot[].factor) != slot[].rows * slot[].rows or len(slot[].dual) != slot[].rows * slot[].outputs:
         raise Error("member ABI: a fitted Gp state needs its scalars, X_train_, L_ and alpha_ blocks")
+    if slot[].outputs > 1 and len(slot[].scales) != 2 * slot[].outputs:
+        raise Error("member ABI: a fitted Gp state of several targets needs their means and deviations")
     if slot[].optimized and (len(slot[].theta) != len(slot[].values) or len(slot[].runs) != 4 * slot[].run_count):
         raise Error("member ABI: an optimized Gp state needs its theta, free values and optimizer runs blocks, of "
             + "the scalars block's counts")
