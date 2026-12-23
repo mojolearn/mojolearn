@@ -15,12 +15,15 @@ For each optimizer, without and with two parameter groups of different options: 
 with its bias (two tensors: the matrix as the model stores it, (in, out), and the vector), a bound optimizer and one
 over copies of those two arrays, three steps (gradients that are no dyadic fractions, so every rounding is exercised),
 then the model's state_dict against the arrays and the two optimizers' state_dicts against each other, buffer by buffer.
-One gradient vector a model is what the bound form takes: the matrix's gradient then the vector's. `max_norm` is left
-out: the bound clip is the compiled fit's, the arrays' the optimizer contract's (docs/MIGRATION_0.9.2.md).
+One gradient vector a model is what the bound form takes: the matrix's gradient then the vector's. The bound optimizer's
+state is in PyTorch's layout, the matrix's buffers (out, in), the arrays' in their own (in, out): lane w703a compares
+them through that transpose (Adafactor's row and column factors exchanged). `max_norm` clips both by one body
+(autograd/optim.mojo clip_tensors_norm in the bound step's library, the optimizer contract's clip over arrays), over
+every group, and past one 128-value leaf of its norm.
 
 Also here, over a model only: the kept gradient stepped twice under maximize=True (grads_to_device once, step_device
 twice) equals two steps given that gradient; and step_device over parameter groups equals step.
-Light: eight floats, three steps a case; serial (one state is used from one thread).
+Light: eight floats, three steps a case (168 floats in one); serial (one state is used from one thread).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
@@ -89,12 +92,15 @@ def _model_words(m: Int) raises -> List[Float32]:
     return out^
 
 
-def _bound_call(h: Int, method: String, grad: List[Float32]) raises:
-    """A method of a bound optimizer with one flat gradient vector (an empty `grad`: none given)."""
+def _bound_call(h: Int, method: String, grad: List[Float32], max_norm: Float64 = -1.0) raises:
+    """A method of a bound optimizer with one flat gradient vector (an empty `grad`: none given; max_norm < 0: None)."""
     var block = Block()
     if len(grad) > 0:
         block.f32(grad, ints1(len(grad)))
-    _ = pc_call_result(h, method, Kw(), block)
+    var kw = Kw()
+    if max_norm >= 0.0:
+        kw.put_float("max_norm", max_norm)
+    _ = pc_call_result(h, method, kw, block)
 
 
 def _bound(name: String, kw: Kw, m: Int, groups: List[Int]) raises -> Int:
@@ -106,16 +112,26 @@ def _bound(name: String, kw: Kw, m: Int, groups: List[Int]) raises -> Int:
 
 
 def _same_state(a: List[ResultArray], b: List[ResultArray], what: String) raises:
-    """Every "state.*" field of `a` in `b` with the same bytes, and as many of them."""
+    """Every "state.*" field of `a` (over the model) in `b` (over the arrays) with the same bytes, and as many of them.
+    The matrix is tensor 0: the model's optimizer answers its buffers in PyTorch's (2, 3), the arrays' in the array's own
+    (3, 2), so the first is transposed here; its row factor is the arrays' column factor and the reverse."""
     var na = 0
     var nb = 0
     for i in range(len(a)):  # small-loop(a state dict's fields: a few)
         if not a[i].name.startswith("state."):
             continue
         na += 1
-        var at = field_at(b, a[i].name)
-        require(at >= 0, what + ": the array optimizer's state has no " + a[i].name)
-        require(same_bytes(a[i].data, b[at].data), what + ": " + a[i].name + " differs from the array optimizer's")
+        var twin = a[i].name.copy()
+        if twin == "state.0.row_var":
+            twin = String("state.0.col_var")
+        elif twin == "state.0.col_var":
+            twin = String("state.0.row_var")
+        var words = a[i].data.copy()
+        if twin.startswith("state.0.") and len(words) == 24:
+            words = bytes_of_f32(_stored(f32_words(a[i].data)))
+        var at = field_at(b, twin)
+        require(at >= 0, what + ": the array optimizer's state has no " + twin)
+        require(same_bytes(words, b[at].data), what + ": " + a[i].name + " differs from the array optimizer's " + twin)
     for i in range(len(b)):  # small-loop(a state dict's fields: a few)
         if b[i].name.startswith("state."):
             nb += 1
@@ -123,9 +139,9 @@ def _same_state(a: List[ResultArray], b: List[ResultArray], what: String) raises
             + " over the arrays")
 
 
-def _compare(name: String, kw: Kw, group_kws: List[Kw], what: String) raises:
-    """Three steps of `name` over the model and over arrays (two groups, one a tensor, when `group_kws` holds two):
-    the same parameters and state."""
+def _compare(name: String, kw: Kw, group_kws: List[Kw], what: String, max_norm: Float64 = -1.0) raises:
+    """Three steps of `name` over the model and over arrays (two groups, one a tensor, when `group_kws` holds two; each
+    step clipped to `max_norm` when it is given): the same parameters and state."""
     var held = List[Int]()  # freed last to first: the optimizers before the model and the groups they hold
     try:
         var groups = List[Int]()
@@ -145,7 +161,7 @@ def _compare(name: String, kw: Kw, group_kws: List[Kw], what: String) raises:
         opt_bind(over_arrays, arr, groups)
         for s in range(3):  # small-loop(three steps)
             var g = _grad(s)
-            _bound_call(over_model, String("step"), g)
+            _bound_call(over_model, String("step"), g, max_norm)
             var gw = List[Float32](capacity=6)
             var gb = List[Float32](capacity=2)
             for k in range(6):  # small-loop(the matrix's gradient)
@@ -155,7 +171,7 @@ def _compare(name: String, kw: Kw, group_kws: List[Kw], what: String) raises:
             var grads = List[List[Float32]]()
             grads.append(gw^)
             grads.append(gb^)
-            _ = opt_step(over_arrays, arr, grads, -1.0)
+            _ = opt_step(over_arrays, arr, grads, max_norm)
             var stepped = arr.params[0].copy()
             for k in range(2):  # small-loop(the bias)
                 stepped.append(arr.params[1][k])
@@ -255,6 +271,108 @@ def test_lamb() raises:
 
 def test_adafactor() raises:
     _both(String("Adafactor"), _lr(0.1), String("weight_decay"), 0.2)
+
+
+def test_radam() raises:
+    # (no step of three passes RAdam's rho_t > 5: the rectified arm is judged by the verify tests, radam-rectified)
+    var kw = _lr(0.1)
+    kw.put_float("weight_decay", 0.01)
+    _both(String("RAdam"), kw, String("eps"), 1e-3)
+    var up = _lr(0.1)
+    up.put_bool("maximize", True)
+    _compare(String("RAdam"), up, List[Kw](), String("RAdam (maximize)"))
+
+
+def test_adadelta() raises:
+    var kw = _lr(0.5)
+    kw.put_float("weight_decay", 0.01)
+    _both(String("Adadelta"), kw, String("rho"), 0.7)
+    var up = _lr(0.5)
+    up.put_bool("maximize", True)
+    _compare(String("Adadelta"), up, List[Kw](), String("Adadelta (maximize)"))
+
+
+def test_lamb_one_clip_over_groups() raises:
+    # every step's gradient norm is over 0.5: one coefficient over both groups, in both forms
+    var kw = _lr(0.1)
+    kw.put_float("max_grad_norm", 0.5)
+    kw.put_float("eps", 0.1)
+    _both(String("LAMB"), kw, String("weight_decay"), 0.2)
+
+
+def test_max_norm() raises:
+    # every step's gradient norm is over 0.5
+    var sgd = _lr(0.1)
+    sgd.put_float("momentum", 0.9)
+    _compare(String("SGD"), sgd, List[Kw](), String("SGD (max_norm)"), 0.5)
+    _compare(String("SGD"), sgd, _groups(String("momentum"), 0.6), String("SGD with parameter groups (max_norm)"), 0.5)
+    _compare(String("Adam"), _lr(0.1), _groups(String("eps"), 1e-3), String("Adam with parameter groups (max_norm)"),
+             0.5)
+    _compare(String("AdamW"), _lr(0.1), List[Kw](), String("AdamW (max_norm)"), 0.5)
+
+
+def test_max_norm_past_one_leaf() raises:
+    """A layer of 20 inputs and 8 outputs: its matrix's 160 squares are two leaves of the clip's norm, so the order of
+    the sum is judged too (one step of SGD: the clipped gradient, bit for bit)."""
+    var n = 160
+    var weight = List[Float32](capacity=n)
+    var grad = List[Float32](capacity=n + 8)
+    for k in range(n):  # small-loop(160 light values)
+        weight.append(Float32((k * 37) % 101 - 50) * Float32(0.013))
+        grad.append(Float32((k * 53) % 97 - 48) * Float32(0.071))
+    var bias = List[Float32](capacity=8)
+    for k in range(8):  # small-loop(eight values)
+        bias.append(Float32(k - 3) * Float32(0.17))
+        grad.append(Float32(3 - k) * Float32(0.29))
+    var held = List[Int]()
+    try:
+        var m = seq_new(List[Int]())
+        held.append(m)
+        add_ok(m, "linear", kw_int("out_features", 8))
+        var block = Block()
+        var w_shape: List[Int] = [8, 20]
+        block.f32(weight, w_shape)
+        block.name_last("0.weight")
+        block.f32(bias, ints1(8))
+        block.name_last("0.bias")
+        _ = pc_call(m, String("load_state_dict"), List[Float32](), 0, 0, 0, Kw(), block)
+        var over_model = _bound(String("SGD"), _lr(0.1), m, List[Int]())
+        held.append(over_model)
+        var over_arrays = pb_new(String("SGD"), _lr(0.1))
+        held.append(over_arrays)
+        var stored = List[Float32](capacity=n)
+        for i in range(20):  # small-loop(the inputs)
+            for o in range(8):  # small-loop(the outputs)
+                stored.append(weight[o * 20 + i])
+        var arr = OptArrays()
+        var s_shape: List[Int] = [20, 8]
+        arr.add(stored, s_shape)
+        arr.add(bias, ints1(8))
+        opt_bind(over_arrays, arr, List[Int]())
+        _bound_call(over_model, String("step"), grad, 1.0)
+        var grads = List[List[Float32]]()
+        var gw = List[Float32](capacity=n)
+        var gb = List[Float32](capacity=8)
+        for k in range(n):  # small-loop(the matrix's gradient)
+            gw.append(grad[k])
+        for k in range(n, n + 8):  # small-loop(the bias's)
+            gb.append(grad[k])
+        grads.append(gw^)
+        grads.append(gb^)
+        _ = opt_step(over_arrays, arr, grads, 1.0)
+        var fields = call0(m, String("state_dict"), Kw())
+        var w = f32_words(fields[field_at(fields, String("0.weight"))].data)
+        var b = f32_words(fields[field_at(fields, String("0.bias"))].data)
+        var native = List[Float32](capacity=n)
+        for i in range(20):  # small-loop(the inputs)
+            for o in range(8):  # small-loop(the outputs)
+                native.append(w[o * 20 + i])
+        require(same_bytes(bytes_of_f32(native), bytes_of_f32(arr.params[0]))
+                and same_bytes(bytes_of_f32(b), bytes_of_f32(arr.params[1])),
+                "a clipped step over a layer of 168 values differs from the arrays'")
+    finally:
+        while len(held) > 0:  # small-loop(three states)
+            pb_free(held.pop())
 
 
 def test_kept_gradient_maximized_twice() raises:
