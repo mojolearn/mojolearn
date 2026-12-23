@@ -133,20 +133,21 @@ struct HeldFit(Movable):
         swap(self.keys, held.keys)
         swap(self.values, held.values)
 
-    def keep(mut self, var got: FunctionOutputs, names: List[String], numbers: List[String]) raises:
-        """Holds the outputs `names` of an answer (moved, never copied), those of `numbers` as one integer each."""
+    def keep(mut self, var got: FunctionOutputs, names: List[String], numbers: List[String],
+             integers: List[String]) raises:
+        """Holds the outputs `names` of an answer (moved, never copied), those of `numbers` as one integer each and those
+        of `integers` as int64 arrays (an empty one too)."""
         for n in range(len(names)):  # small-loop(the outputs kept: at most three)
             ref name = names[n]
             var k = got.index(name)
             if k < 0 or not got.present[k]:
                 raise mojo_api_error("no output named '" + name + "' in this call's outputs")
-            var whole = len(got.exact[k]) > 0
             if _place(numbers, name) >= 0:
-                self.put(name, named_int(Int(got.exact[k][0]) if whole else Int(got.values[k][0])))
+                self.put(name, named_int(Int(got.exact[k][0]) if len(got.exact[k]) > 0 else Int(got.values[k][0])))
                 continue
             var extents = got.shape(k)
             var made: FunctionArray
-            if whole:
+            if _place(integers, name) >= 0:
                 var words = List[Int64]()
                 swap(words, got.exact[k])
                 made = FunctionArray.i64(words^, got.rows[k], got.cols[k])
@@ -158,7 +159,8 @@ struct HeldFit(Movable):
                 made = made^.with_shape(extents)
             self.put_array(name, made^)
 
-    def answered(self, var got: FunctionOutputs, names: List[String], numbers: List[String]) raises -> HeldFit:
+    def answered(self, var got: FunctionOutputs, names: List[String], numbers: List[String],
+                 integers: List[String]) raises -> HeldFit:
         """What the object a method answers holds: these values, the arrays `got` does not replace, `got`'s."""
         var made = HeldFit()
         made.keys = self.keys.copy()
@@ -167,7 +169,7 @@ struct HeldFit(Movable):
             if _place(names, self.array_keys[k]) < 0:
                 made.array_keys.append(self.array_keys[k].copy())
                 made.arrays.append(self.arrays[k].copy())
-        made.keep(got^, names, numbers)
+        made.keep(got^, names, numbers, integers)
         return made^
 
     def call(mut self, id: Int, takes: List[String], var own: HeldFit) raises -> FunctionOutputs:

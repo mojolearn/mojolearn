@@ -2913,6 +2913,12 @@ def objects_text(plans):
     def lists(names_items):
         return ["        var %s: List[String] = %s" % item for item in ((n, words(v)) for n, v in names_items)]
 
+    def kept(f, keeps):
+        """The outputs of `f` that an object keeps, those held as one integer, those that are int64 arrays."""
+        dtypes = {o["name"]: o.get("dtype") for o in f["outputs"]}
+        return lists([("keeps", [n for n, _ in keeps]), ("numbers", [n for n, value in keeps if value]),
+                      ("integers", [n for n, value in keeps if not value and dtypes[n] == "I64"])])
+
     def formals(what, items):
         """(the formals, the statements that put them into `into`) of [(name, function's name, spec, is array, falls)]"""
         typed, lays = [], []
@@ -2980,8 +2986,8 @@ def objects_text(plans):
                     "            held.put(%s, %s)" % (json.dumps(r["param"]), named(r["value"]))]
         out += lists([("holds", o["holds"])]) + ["        held.hold(holds)"]
         if o["fit"]:
-            out += lists([("keeps", [k for k, _ in o["keeps"]]), ("numbers", [k for k, value in o["keeps"] if value])])
-            out.append("        held.keep(got^, keeps, numbers)")
+            out += kept(o["fit"], o["keeps"])
+            out.append("        held.keep(got^, keeps, numbers, integers)")
         out += ["        self.held = held^", ids]
         if any(m["answers"] == o["name"] for m in methods):
             out += ["", "    def __init__(out self, *, var wrapped: HeldFit) raises:",
@@ -3008,9 +3014,8 @@ def objects_text(plans):
                 out.append("        return %s" % call)
                 continue
             keeps = next(r["keeps"] for r in rows if r["name"] == m["answers"])
-            out += ["        var got = %s" % call] + lists([
-                ("keeps", [n for n, _ in keeps]), ("numbers", [n for n, value in keeps if value])])
-            out.append("        var made = self.held.answered(got^, keeps, numbers)")
+            out += ["        var got = %s" % call] + kept(f, keeps)
+            out.append("        var made = self.held.answered(got^, keeps, numbers, integers)")
             if len({r["param"] for r in m["sets"]}) != len(m["sets"]):
                 raise ValueError("mojo_template: %s.%s sets one argument twice" % (path, m["name"]))
             for r in m["sets"]:
