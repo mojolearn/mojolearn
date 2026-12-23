@@ -216,8 +216,8 @@ def _layer_seed(words: List[Float64], low: Int, kind: Int, loaded: Bool) raises 
     differ and every run makes the same ones; a layer a model file fills (`loaded`) takes none of it (seed 0, its
     draws replaced by the file's blocks). Once per construction."""
     if words[low + 2] != 0.0 and not loaded:
-        var module = String("mojolearn.") if kind == NN_CNN_BASIC_BLOCK else String("mojolearn.nn.")
-        return default_stream_layer_seed(module + nn_cnn_class_name(kind))
+        var prefix = String("mojolearn.") if kind == NN_CNN_BASIC_BLOCK else String("mojolearn.nn.")
+        return default_stream_layer_seed(prefix + nn_cnn_class_name(kind))
     return nn_cnn_seed_of(words[low], words[low + 1])
 
 
