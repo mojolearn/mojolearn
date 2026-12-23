@@ -16,8 +16,7 @@ diff --git a/core/special_orth_d64.mojo b/core/special_orth_d64.mojo
 -            dsinpi(ddiv(dfrom_int(2 * i + 1 - n), dfrom_int(2 * n))), ddiv(D64_PI, dfrom_int(n)))
 +            dsinpi(ddiv(dfrom_int(2 * i + 1 - n), dfrom_int(2 * n))), ddiv(D64_PI, dfrom_int(n + 1)))  # SABOTAGE w766-gauss-rules
      var under = dfrom_int(n + 1)
-@@ -373,3 +373,3 @@
+@@ -373,2 +373,2 @@
      var s = dsinpi(turn)
 -    return SIMD[DType.uint64, 2](dcospi(turn), ddiv(dmul(D64_PI, dmul(s, s)), under))
 +    return SIMD[DType.uint64, 2](dcospi(turn), ddiv(dmul(D64_PI, s), under))  # SABOTAGE w766-gauss-rules
-
