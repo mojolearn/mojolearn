@@ -20,7 +20,7 @@ from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _dfp, _dip, _fp, _gid, _grid, _ip
 from decomposition.tri_wave_cells import (
     TW_LOG, TW_LOG_ROOTS, TW_LOG_THETA, TW_NODES, TW_SIGN, TW_SQRT, tl_fold_unit, tl_norm_unit, tl_place_unit,
-    tl_root_unit, tl_start_unit, tw_nodes, tw_unit, tw_units, tw_waves,
+    tl_root_unit, tl_start_unit, tw_nodes, tw_spread_unit, tw_unit, tw_units, tw_waves,
 )
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -337,6 +337,53 @@ def tw_run[KIND: Int, DEVICE: Bool](a: Planar, b: Planar, mut c: Planar, smin: F
     _ = len(a.re)
     _ = len(b.re)
     return found
+
+
+def twk_spread_kernel(tr: F32Ptr, ti: F32Ptr, gaps: F32Ptr, sums: F32Ptr, n: Int64):
+    var j = _gid()
+    if j < Int(n):
+        tw_spread_unit(j, Int(n), tr, ti, gaps, sums)
+
+
+def tw_spread[DEVICE: Bool](t: Planar, mut least: Float32, mut size: Float32) raises:
+    """The smallest distance of two eigenvalues of an upper triangular complex matrix (or |T_00|, when that is smaller) and
+    the 1-norm of its part above the diagonal: one unit per column."""
+    var n = t.rows
+    var gaps = List[Float32](length=n, fill=Float32(0.0))
+    var sums = List[Float32](length=n, fill=Float32(0.0))
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var trb = ctx.enqueue_create_buffer[DType.float32](n * n)
+        var tib = ctx.enqueue_create_buffer[DType.float32](n * n)
+        var gab = ctx.enqueue_create_buffer[DType.float32](n)
+        var smb = ctx.enqueue_create_buffer[DType.float32](n)
+        ctx.enqueue_copy(dst_buf=trb, src_ptr=_fp(t.re))
+        ctx.enqueue_copy(dst_buf=tib, src_ptr=_fp(t.im))
+        ctx.enqueue_function[twk_spread_kernel](_dfp(trb), _dfp(tib), _dfp(gab), _dfp(smb), Int64(n), grid_dim=_grid(n),
+                                                block_dim=GE_TPB)
+        ctx.enqueue_copy(dst_ptr=_fp(gaps), src_buf=gab)
+        ctx.enqueue_copy(dst_ptr=_fp(sums), src_buf=smb)
+        ctx.synchronize()
+        _ = trb^  # read by the queued launch and copies above: named past the drain
+        _ = tib^
+        _ = gab^
+        _ = smb^
+    else:
+        var tr = _fp(t.re)
+        var ti = _fp(t.im)
+        var gp = _fp(gaps)
+        var sp = _fp(sums)
+
+        def column(j: Int) {imm n, imm tr, imm ti, imm gp, imm sp}:
+            tw_spread_unit(j, n, tr, ti, gp, sp)
+
+        host_parallelize(column, n, 4 * n * n)
+    _ = len(t.re)  # read through their pointers above
+    _ = len(t.im)
+    least = gaps[0]
+    for j in range(1, n):  # small-loop(one word per column, once per call)
+        least = min(least, gaps[j])
+    size = _largest(sums)
 
 
 def tw_log[DEVICE: Bool](t: Planar) raises -> Planar:

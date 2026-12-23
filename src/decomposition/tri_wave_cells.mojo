@@ -218,6 +218,23 @@ def tw_unit[KIND: Int](t: Int, d: Int, m: Int, n: Int, ar: F32Ptr, ai: F32Ptr, b
         _cs(br, bi, at, v)
 
 
+@always_inline
+def tw_spread_unit(j: Int, n: Int, tr: F32Ptr, ti: F32Ptr, gaps: F32Ptr, sums: F32Ptr):
+    """Column j of T: the smallest distance of T_jj from an eigenvalue before it (column 0: |T_00|, where SciPy's
+    recurrence starts), and the sum of the moduli above the diagonal."""
+    var own = _cl(tr, ti, j * n + j)
+    var gap = ge_hypot(own[0], own[1])
+    var s = Float32(0.0)
+    for i in range(j):
+        var z = _cl(tr, ti, i * n + j)
+        s = tf_add(s, ge_hypot(z[0], z[1]))
+        var d = _csub(own, _cl(tr, ti, i * n + i))
+        var size = ge_hypot(d[0], d[1])
+        gap = size if i == 0 else min(gap, size)
+    gaps.unsafe_store(j, gap)
+    sums.unsafe_store(j, s)
+
+
 # ---------------------------------------------------------------- the logarithm's other steps
 
 

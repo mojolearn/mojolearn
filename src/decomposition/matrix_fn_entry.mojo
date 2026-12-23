@@ -28,6 +28,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_array import ResultArray, ResultNesting, result_notices_append
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.tensor_view import shape_text
+from decomposition.eig_general_cells import GE_EPS
 from decomposition.eig_general_run import GeRun
 from decomposition.factor_fn_run import (
     CosSin, fx_cossin, fx_pinvh, fx_qr_multiply, fx_rq, fx_sizes, fx_subspace_angles,
@@ -37,7 +38,7 @@ from decomposition.mateq_run import (
     RiccatiInput, me_is_singular, me_is_symmetric, me_lyapunov_bilinear, me_lyapunov_direct, me_riccati, me_sylvester,
 )
 from decomposition.matfun_run import (
-    MfNotes, mf_cos_sin, mf_cosh_sinh, mf_frechet, mf_kronecker, mf_log, mf_power, mf_quotient, mf_sign, mf_sqrt,
+    MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps, mf_kronecker, mf_log, mf_power, mf_quotient, mf_sign, mf_sqrt,
 )
 from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_field, mx_lend, mx_mul, mx_schur, mx_take
 from decomposition.qz_form_run import GF_ALPHA, GF_BETA, GF_SDIM, gf_fields
@@ -169,9 +170,6 @@ def _matrix_function[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: 
         if operation == MX_LOGM:
             raise Error("ValueError: expected a square matrix")
         raise Error("ValueError: expected square array_like input")
-    if operation == MX_FUNM and q[1] == 0:
-        raise Error("ValueError: mojolearn.linalg.funm: disp=False (the error estimate of Parlett's recurrence) is refused: "
-            + "the named functions are not computed by that recurrence, so there is no such estimate; pass disp=True")
     _finite_or_refuse(a, 0, linalg_fn_count(shape))
     if operation == MX_POWER and not (abs(f[0]) < Float64(2147483648.0)):
         raise Error("ValueError: mojolearn.linalg.fractional_matrix_power: t must be finite and below 2**31 in magnitude, "
@@ -220,8 +218,20 @@ def _matrix_function[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: 
         mx_field(a, name^, batch, n, n, sines)
 
 
+def _estimates[DEVICE: Bool](a: MxIntPtr) raises:
+    """funm's second answer with disp=False: one error estimate per matrix (the shape admitted by `_matrix_function`)."""
+    var shape = linalg_fn_shape(a, 0)
+    var batch = _batch_of(shape, 2)
+    var n = shape[len(shape) - 1]
+    var items = _items_of(batch)
+    var words = List[Float32](length=max(items, 1), fill=GE_EPS)
+    for k in range(items if n > 0 else 0):  # driver-loop: over the stack's matrices
+        words[k] = mf_estimate[DEVICE](a[LINALG_FN_IN0] + k * n * n * 4, n)
+    _f32_field(a, String("errest"), batch, words)
+
+
 def _frechet(a: MxIntPtr, q: MxIntPtr) raises:
-    """expm_frechet (arrays A, E): ints 0 method (0 None or 'blockEnlarge', 1 'SPS'), 1 compute_expm, 2 check_finite."""
+    """expm_frechet (arrays A, E): ints 0 method (0 None or 'SPS', 1 'blockEnlarge'), 1 compute_expm, 2 check_finite."""
     var sa = linalg_fn_shape(a, 0)
     var se = linalg_fn_shape(a, 1)
     var a_batch = _batch_of(sa, 2)
@@ -238,9 +248,6 @@ def _frechet(a: MxIntPtr, q: MxIntPtr) raises:
     var n = sa[len(sa) - 1]
     if se[len(se) - 1] != n:
         raise Error("ValueError: expected A and E to be the same shape")
-    if q[0] == 1:
-        raise Error("ValueError: mojolearn.linalg.expm_frechet: method='SPS' is refused: this library takes the derivative "
-            + "from the exponential of the block matrix [[A, E], [0, A]] only, method='blockEnlarge' (None is that too)")
     var srcs = List[Int]()
     var dirs = List[Int]()
     var cells = n * n
@@ -250,8 +257,16 @@ def _frechet(a: MxIntPtr, q: MxIntPtr) raises:
     var exps = List[Planar]()
     var made = List[Planar]()
     var want = q[1] != 0
-    if n > 0:
+    if n > 0 and q[0] == 1:
         mf_frechet(a, srcs, dirs, n, exps, made, want)
+    elif n > 0:
+        for k in range(items):  # driver-loop: over the stack's pairs (each is spread over the column)
+            var e = Planar(0, 0, False)
+            var l = Planar(0, 0, False)
+            mf_frechet_sps(a, srcs[k], dirs[k], n, want, e, l)
+            if want:
+                exps.append(e^)
+            made.append(l^)
     if want:
         mx_field(a, String("expm_A"), batch, n, n, exps)
     mx_field(a, String("expm_frechet_AE"), batch, n, n, made)
@@ -1200,6 +1215,8 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
 def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut notes: MfNotes) raises:
     if operation <= MX_FUNM:
         _matrix_function[DEVICE](operation, a, q, f, notes)
+        if operation == MX_FUNM and q[1] == 0:
+            _estimates[DEVICE](a)
     elif operation == MX_FRECHET:
         _frechet(a, q)
     elif operation == MX_EXPM_COND:

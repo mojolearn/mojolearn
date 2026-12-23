@@ -11,11 +11,16 @@ products and LU solve. Every step is the column's own, so one file serves the ho
                        the negative real axis (sqrtm, logm), where the principal value leaves the reals: the complex pairs
                        of a real A cancel, so the imaginary part, rounding alone, is not computed.
   fractional powers    A^t = A^a A^r, a the integer part of t (towards zero) by repeated squaring (numpy's matrix_power), A^r =
-                       Z exp(r log T) Z^H; a singular A (t > 0) by Parlett's recurrence on lambda^t, as SciPy falls back.
+                       Z exp(r log T) Z^H; of a singular A (t > 0) the product of the square roots r's bits name, where
+                       SciPy falls back to Parlett's recurrence, which near eigenvalues spoil (kept here for the one case
+                       without a square root, t > 1 and a zero eigenvalue with too few eigenvectors).
   cosm, sinm           the blocks of exp([[0, -A], [A, 0]]) = [[cos A, -sin A], [sin A, cos A]]: SciPy's expm(1j A) in real
                        words, one exponential for both
   coshm, sinhm         (exp(A) +- exp(-A)) / 2; tanm and tanhm solve(cos, sin) by the kit's LU, as SciPy
-  expm_frechet         exp([[A, E], [0, A]]): SciPy's method='blockEnlarge'
+  expm_frechet         'SPS', the default: Al-Mohy and Higham's scaling-Pade-squaring; 'blockEnlarge': exp([[A, E], [0, A]]),
+                       which expm_cond takes too (one exponential per direction, all of them one stack)
+  funm's errest        SciPy's estimate for Parlett's recurrence, from the Schur form: eps ||N||_1 / the smallest distance of
+                       two eigenvalues, N the part above the diagonal, between eps and 1
 
 CARE: the exponentials of a stack go in one call (one unit per matrix across the column). Host loops here are over the
 stack, over blocks being copied, or over one matrix's n eigenvalues. No state."""
@@ -27,9 +32,9 @@ from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_back, mx_lend, mx_mul, mx_schur, mx_take,
 )
 from decomposition.tri_wave_cells import TW_PARLETT, TW_SIGN, TW_SQRT, tw_clog
-from decomposition.tri_wave_run import Planar, tw_log, tw_run
+from decomposition.tri_wave_run import Planar, tw_log, tw_run, tw_spread
 from gemm.linalg_fn_entry import linalg_fn_expm_into, _kit
-from x_decomp.eigh_tridiag_cells import tf_mul
+from x_decomp.eigh_tridiag_cells import tf_div, tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_SCALE, OP_SUB
 
 #: What stands for an exactly zero eigenvalue in logm (SciPy's ad hoc 1e-20)
@@ -76,6 +81,19 @@ struct _Spectrum(Movable):
                 self.negative = True
             elif re == Float32(0.0):
                 self.zeros = True
+
+
+def mf_estimate[DEVICE: Bool](src: Int, n: Int) raises -> Float32:
+    """funm's errest (scipy/linalg/_matfuncs.py funm, disp=False) of the matrix at `src`."""
+    var t = Planar(0, 0, True)
+    var z = Planar(0, 0, True)
+    mx_schur[DEVICE](src, n, t, z)
+    var least = Float32(0.0)
+    var size = Float32(0.0)
+    tw_spread[DEVICE](t, least, size)
+    if least == Float32(0.0):
+        least = GE_EPS
+    return min(Float32(1.0), max(GE_EPS, tf_mul(tf_div(GE_EPS, least), size)))
 
 
 def _back(a: MxIntPtr, z: Planar, u: Planar, want_im: Bool) raises -> Planar:
@@ -206,6 +224,41 @@ def _exp_planar(a: MxIntPtr, x: Planar) raises -> Planar:
     return made^
 
 
+def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Planar) raises -> Bool:
+    """u = T^rest, 0 < rest < 1, of a singular upper triangular matrix: rest is a finite sum of powers 1/2, 1/4, .., and
+    T^rest the product of those square roots of T. No difference of two eigenvalues is divided by, so near ones do not
+    spoil the answer as they do Parlett's recurrence. False when T has no square root (then u is not made)."""
+    var n = t.rows
+    var root = t.copy()
+    var left = rest
+    var made = False
+    while left > Float32(0.0):  # driver-loop: over the bits of the exponent (a float32's: 24 past its first)
+        var next = Planar(n, n, True)
+        var none = Planar(1, 1, True)
+        if tw_run[TW_SQRT, DEVICE](root, none, next, tf_mul(Float32(n) * GE_EPS, _Spectrum(root).largest)):
+            return False
+        root = next^
+        left = tf_mul(left, Float32(2.0))
+        if left < Float32(1.0):
+            continue
+        left -= Float32(1.0)
+        if not made:
+            u = root.copy()
+            made = True
+            continue
+        var kit = _kit(a)
+        try:
+            var uk = mx_lend(kit, u)
+            var rk = mx_lend(kit, root)
+            var product = mx_mul(kit, uk, rk)
+            var held = mx_take(kit, product)
+            _ = len(root.re)  # lent to the kit above
+            u = held^
+        finally:
+            kit.close()
+    return True
+
+
 def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises -> Planar:
     """The matrix at `src` to the power `power` (finite)."""
     var whole = Int(power)
@@ -221,33 +274,40 @@ def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises
     var z = Planar(0, 0, True)
     mx_schur[DEVICE](src, n, t, z)
     var spectrum = _Spectrum(t)
+    var u = Planar(0, 0, False)
     if spectrum.zeros:
         if power < 0.0:
             raise Error("LinAlgError: mojolearn.linalg.fractional_matrix_power: a singular matrix has no negative power")
-        var f = Planar(n, n, True)
-        for i in range(n):  # small-loop(the diagonal: n eigenvalues, once per matrix)
-            var at = i * n + i
-            var v = _power_of(CF(t.re[at], t.im[at]), Float32(power))
-            f.re[at] = v[0]
-            f.im[at] = v[1]
-        var none = Planar(1, 1, True)
-        _ = tw_run[TW_PARLETT, DEVICE](t, none, f, Float32(0.0))
-        return _back(a, z, f, spectrum.negative)
-    var l = tw_log[DEVICE](t)
-    var scaled = Planar(0, 0, False)
-    var kit = _kit(a)
-    try:
-        # (a spectrum on the positive real axis: log T is real)
-        var held = mx_lend(kit, l, spectrum.negative or spectrum.pairs)
-        var re = kit.ew(OP_SCALE, held.re, scalar=Float64(rest))
-        var im = -1
-        if held.im >= 0:
-            im = kit.ew(OP_SCALE, held.im, scalar=Float64(rest))
-        scaled = mx_take(kit, KitPair(re, im))
-        _ = len(l.re)  # lent to the kit above
-    finally:
-        kit.close()
-    var u = _exp_planar(a, scaled)
+        if not _root_power[DEVICE](a, t, rest, u):
+            if whole == 0:
+                raise Error("LinAlgError: mojolearn.linalg.fractional_matrix_power: the matrix has no power "
+                    + String(power) + " (its zero eigenvalue has too few eigenvectors)")
+            # A^whole A^rest does not exist as a product, A^power as a function of A does: SciPy's recurrence
+            var f = Planar(n, n, True)
+            for i in range(n):  # small-loop(the diagonal: n eigenvalues, once per matrix)
+                var at = i * n + i
+                var v = _power_of(CF(t.re[at], t.im[at]), Float32(power))
+                f.re[at] = v[0]
+                f.im[at] = v[1]
+            var none = Planar(1, 1, True)
+            _ = tw_run[TW_PARLETT, DEVICE](t, none, f, Float32(0.0))
+            return _back(a, z, f, spectrum.negative)
+    else:
+        var l = tw_log[DEVICE](t)
+        var scaled = Planar(0, 0, False)
+        var kit = _kit(a)
+        try:
+            # (a spectrum on the positive real axis: log T is real)
+            var held = mx_lend(kit, l, spectrum.negative or spectrum.pairs)
+            var re = kit.ew(OP_SCALE, held.re, scalar=Float64(rest))
+            var im = -1
+            if held.im >= 0:
+                im = kit.ew(OP_SCALE, held.im, scalar=Float64(rest))
+            scaled = mx_take(kit, KitPair(re, im))
+            _ = len(l.re)  # lent to the kit above
+        finally:
+            kit.close()
+        u = _exp_planar(a, scaled)
     var last = _kit(a)
     try:
         var zk = mx_lend(last, z)
@@ -353,9 +413,133 @@ def mf_quotient(a: MxIntPtr, cosines: List[Planar], sines: List[Planar], mut tan
         kit.close()
 
 
+def _weighted(mut kit: LinKit, terms: List[Int], weights: List[Float64], first: Int) raises -> Int:
+    """The sum of weights[first + 2 k] terms[k] / weights[0], k ascending."""
+    var total = -1
+    for k in range(len(terms)):  # driver-loop: over the polynomial's terms (at most five)
+        var term = kit.ew(OP_SCALE, terms[k], scalar=weights[first + 2 * k] / weights[0])
+        total = term if total < 0 else kit.ew(OP_ADD, total, term)
+    return total
+
+
+def _both_ways(mut kit: LinKit, x: Int, dx: Int, y: Int, dy: Int) raises -> Int:
+    """The derivative of x y: x dy + dx y."""
+    var one = kit.mm(x, dy)
+    var two = kit.mm(dx, y)
+    return kit.ew(OP_ADD, one, two)
+
+
+def _solved(mut kit: LinKit, lhs: Int, rhs: Int) raises -> Int:
+    var singular = False
+    var x = kit.gesv(lhs, rhs, singular)
+    if singular:
+        raise Error("ValueError: expm_frechet: a singular Pade denominator")
+    return x
+
+
+def mf_frechet_sps(a: MxIntPtr, src: Int, dir: Int, n: Int, want_exp: Bool, mut exp_out: Planar,
+                   mut l_out: Planar) raises:
+    """exp(A) and L(A, E) by the scaling-Pade-squaring algorithm of Al-Mohy and Higham (2009, algorithm 6.4), SciPy's
+    method='SPS' with its degrees and its bounds (scipy/linalg/_expm_frechet.py, for float64: float32 needs no more): the
+    diagonal Pade approximant of degree 3, 5, 7, 9 or 13 and its derivative term by term, then the squarings and theirs.
+    The coefficients are taken over the constant one, so that no product leaves float32's range."""
+    var kit = _kit(a)
+    try:
+        var x = kit.borrow(src, n, n)
+        var e = kit.borrow(dir, n, n)
+        var size = kit.onenorm(x)
+        if size - size != Float32(0.0):
+            raise Error("ValueError: expm_frechet: A has a non-finite entry")
+        var degree = 13
+        if size <= Float32(1.08e-2):
+            degree = 3
+        elif size <= Float32(2.00e-1):
+            degree = 5
+        elif size <= Float32(7.83e-1):
+            degree = 7
+        elif size <= Float32(1.78):
+            degree = 9
+        var squarings = 0
+        var by = Float64(1.0)
+        while size > Float32(4.74):  # small-loop(halvings of the norm: at most 126)
+            size = tf_mul(size, Float32(0.5))
+            by *= 0.5
+            squarings += 1
+        if squarings > 0:
+            x = kit.ew(OP_SCALE, x, scalar=by)
+            e = kit.ew(OP_SCALE, e, scalar=by)
+        var weights: List[Float64] = [120.0, 60.0, 12.0, 1.0]
+        if degree == 5:
+            weights = [30240.0, 15120.0, 3360.0, 420.0, 30.0, 1.0]
+        elif degree == 7:
+            weights = [17297280.0, 8648640.0, 1995840.0, 277200.0, 25200.0, 1512.0, 56.0, 1.0]
+        elif degree == 9:
+            weights = [17643225600.0, 8821612800.0, 2075673600.0, 302702400.0, 30270240.0, 2162160.0, 110880.0, 3960.0,
+                       90.0, 1.0]
+        elif degree == 13:
+            weights = [64764752532480000.0, 32382376266240000.0, 7771770303897600.0, 1187353796428800.0,
+                       129060195264000.0, 10559470521600.0, 670442572800.0, 33522128640.0, 1323241920.0, 40840800.0,
+                       960960.0, 16380.0, 182.0, 1.0]
+        # A^2, A^4, .. and their derivatives
+        var powers = List[Int]()
+        var turns = List[Int]()
+        powers.append(kit.mm(x, x))
+        turns.append(_both_ways(kit, x, e, x, e))
+        for k in range(1, min(degree // 2, 4 if degree == 9 else 3)):  # driver-loop: over the even powers
+            # A^4 = A^2 A^2, A^6 = A^4 A^2, A^8 = A^4 A^4
+            var left = 1 if k >= 2 else 0
+            var right = k - left - 1
+            powers.append(kit.mm(powers[left], powers[right]))
+            turns.append(_both_ways(kit, powers[left], turns[left], powers[right], turns[right]))
+        var eye = kit.eye(n, n)
+        var plain: List[Int] = [eye]
+        var moved = List[Int]()
+        for k in range(len(powers)):  # small-loop(the even powers: at most four)
+            plain.append(powers[k])
+            moved.append(turns[k])
+        var odd = _weighted(kit, plain, weights, 1)  # U = A times it
+        var even = _weighted(kit, plain, weights, 0)
+        var odd_turn = _weighted(kit, moved, weights, 3)
+        var even_turn = _weighted(kit, moved, weights, 2)
+        if degree == 13:
+            var sixth = powers[2]
+            var sixth_turn = turns[2]
+            var odd_top = _weighted(kit, powers, weights, 9)
+            var even_top = _weighted(kit, powers, weights, 8)
+            var odd_top_turn = _weighted(kit, turns, weights, 9)
+            var even_top_turn = _weighted(kit, turns, weights, 8)
+            var odd_high = kit.mm(sixth, odd_top)
+            var even_high = kit.mm(sixth, even_top)
+            var odd_high_turn = _both_ways(kit, sixth, sixth_turn, odd_top, odd_top_turn)
+            var even_high_turn = _both_ways(kit, sixth, sixth_turn, even_top, even_top_turn)
+            odd = kit.ew(OP_ADD, odd_high, odd)
+            even = kit.ew(OP_ADD, even_high, even)
+            odd_turn = kit.ew(OP_ADD, odd_high_turn, odd_turn)
+            even_turn = kit.ew(OP_ADD, even_high_turn, even_turn)
+        var u = kit.mm(x, odd)
+        var u_turn = _both_ways(kit, x, e, odd, odd_turn)
+        var lhs = kit.ew(OP_SUB, even, u)
+        var top = kit.ew(OP_ADD, u, even)
+        var r = _solved(kit, lhs, top)
+        var sum = kit.ew(OP_ADD, u_turn, even_turn)
+        var difference = kit.ew(OP_SUB, u_turn, even_turn)
+        var carried = kit.mm(difference, r)
+        var rhs = kit.ew(OP_ADD, sum, carried)
+        var l = _solved(kit, lhs, rhs)
+        for _ in range(squarings):  # driver-loop: over the squarings
+            l = _both_ways(kit, r, l, r, l)
+            r = kit.mm(r, r)
+        l_out = mx_take(kit, KitPair(l, -1))
+        if want_exp:
+            exp_out = mx_take(kit, KitPair(r, -1))
+    finally:
+        kit.close()
+
+
 def mf_frechet(a: MxIntPtr, srcs: List[Int], dirs: List[Int], n: Int, mut exps: List[Planar],
                mut frechets: List[Planar], want_exp: Bool) raises:
-    """exp(A) and the derivative L(A, E) of the exponential at A in the direction E, for each pair of addresses."""
+    """exp(A) and the derivative L(A, E) of the exponential at A in the direction E, for each pair of addresses, from the
+    exponential of [[A, E], [0, A]] (SciPy's method='blockEnlarge')."""
     var items = len(srcs)
     var cells = n * n
     var side = 2 * n
