@@ -360,6 +360,14 @@ def pb_fit_y2(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float
     _ = len(y)
 
 
+def pb_fit_y2_as(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[UInt8], targets: Int, y_dtype: Int) raises:
+    """Fit on X and a y matrix of `targets` columns, `y` its bytes as the caller holds them and `y_dtype` its dtype word
+    (MEMBER_LAYOUT_COLUMN_MAJOR for a matrix laid out column by column)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, targets, y_dtype)
+    _fit_call(handle, x, rows, cols, ym, 0, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(y)
+
+
 def pb_fit_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32], classes: Int) raises:
     """A classifier's fit on int32 class codes 0 .. classes - 1 (the C smoke's labelled form)."""
     var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
