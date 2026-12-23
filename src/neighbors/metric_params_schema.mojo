@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE `metric_params` HOOK OF THE NEIGHBOURS ESTIMATORS AND DBSCAN (lane w709; spec C16): the one reader of the dict for
 NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor, RadiusNeighborsClassifier, RadiusNeighborsRegressor
-(core/schema/neighbors.json) and DBSCAN (core/schema/density.json), called by core/member_schema_hooks.mojo
+(core/schema/neighbors.json), KDTree and BallTree (core/schema/cluster_ext.json) and DBSCAN
+(core/schema/density.json), called by core/member_schema_hooks.mojo
 `schema_hooks_dispatch` at the parameter's value stage with the hook signature `(e, at, finals, mut words, validate)`
 (`validate` False: pack only, never raise).
 
@@ -271,14 +272,14 @@ def _missing(metric: String) -> String:
 
 def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                        validate: Bool) raises:
-    """metric_params of the six classes (module note)."""
+    """metric_params of the eight classes (module note)."""
     ref given = finals[at]  # read in place
     var metric = String("")
     var metric_at = schema_param_index(e, "metric")
     if metric_at >= 0 and metric_at < len(finals) and finals[metric_at].kind == SCHEMA_VALUE_TEXT:
         metric = finals[metric_at].text.lower()
     var dbscan = e.name == "DBSCAN"
-    var minkowski = metric == "minkowski" or metric == "lp"
+    var minkowski = metric == "minkowski" or metric == "lp" or metric == "p"  # 'p': KDTree's and BallTree's spelling
     var entries = List[_Entry]()
     var refusal = String("")
     # None (the schema runs this hook on the default too) is the empty dict: it refuses a metric that cannot do without

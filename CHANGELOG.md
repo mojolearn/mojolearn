@@ -156,6 +156,30 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `FeatureAgglomeration` and `AgglomerativeClustering`.
 - `AgglomerativeClustering.fit` refuses a NaN or an infinity in `X` (it was let through), and warns, as scikit-learn
   does, when the connectivity matrix has several connected components.
+- **`decomposition.MiniBatchNMF`**: `NMF` learned from mini-batches of rows, with scikit-learn's parameters
+  (`batch_size`, `forget_factor`, `fresh_restarts`, `max_no_improvement`, `transform_max_iter`, every `beta_loss`,
+  the penalties and every `init`), `partial_fit`, `transform` and `inverse_transform`. A saved model carries what
+  `partial_fit` goes on from. The mini-batches are the rows in their order; a negative X is refused by `partial_fit`
+  and `transform` too.
+- **`beta_loss` of `NMF`, `MiniBatchNMF` and `non_negative_factorization` takes any finite number**, not only 0, 1 and
+  2 (with `solver='mu'`, as in scikit-learn). A fit that reaches `max_iter` with `tol > 0` now warns in scikit-learn's
+  words. `NMF` refuses a zero in X when `beta_loss` is 0 or below, and a starting `W` or `H` that is negative or all
+  zeros; `NMF(init='custom').fit_transform(X, W=W, H=H)` returns the fit's own `W` in every language, and
+  `non_negative_factorization` uses a number given for `alpha_H`.
+- **`cross_decomposition.PLSSVD`**: the singular vectors of the cross-covariance of `X` and `y`, signed as scikit-learn
+  signs them, with `transform` and `fit_transform` of `X` alone or of both.
+- **`NeighborhoodComponentsAnalysis`** (`sklearn.neighbors`): every `init` (an array too), `warm_start`, `max_iter` and
+  `tol`; the fit and `transform` run on the GPU. Without a `random_state` the draws of `init='random'` are fixed. A
+  `callback` is refused: nothing calls back into Python.
+- **`KDTree` and `BallTree`** (`sklearn.neighbors`): `query`, `query_radius`, `two_point_correlation` and
+  `kernel_density` under each tree's own metrics. A tree is built and searched on the CPU in every installation; its
+  neighbors and distances are the brute-force search's, ties by the lower index. `query_radius` returns its rows
+  compressed (`indptr`, `indices`, `distances`), as `NearestNeighbors.radius_neighbors` does, where scikit-learn
+  returns one array per query. The metric's keywords are `p` and `metric_params`; a Python function as the metric is
+  refused.
+- **`SpectralCoclustering` and `SpectralBiclustering`** (`sklearn.cluster`): every parameter, `rows_`, `columns_`,
+  `biclusters_`, both label arrays, `get_indices`, `get_shape` and `get_submatrix`. Without a `random_state` the fit is
+  fixed. `svd_method='arpack'` and `'randomized'` use the same singular vectors: the leading one is left out.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved

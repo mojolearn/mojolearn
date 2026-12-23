@@ -13,6 +13,7 @@ the groups you expect.
 | Groups of columns instead of rows | `FeatureAgglomeration` |
 | Groups found from a similarity graph | `SpectralClustering`, `AffinityPropagation`, `MeanShift` |
 | Communities in a graph you already have | `Leiden`, `Louvain` |
+| Rows and columns clustered together | `SpectralCoclustering`, `SpectralBiclustering` |
 
 ## K-means
 

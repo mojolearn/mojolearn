@@ -1,0 +1,12 @@
+--- a/cluster/bicluster_run.mojo
++++ b/cluster/bicluster_run.mojo
+@@ -380,7 +380,8 @@
+     var upper = kit.ew(DK_MUL, v.left, row_scale)
+     var right_columns = kit.transpose(v.right)
+     var scale_column = kit.transpose(col_scale)
+-    var lower = kit.ew(DK_MUL, right_columns, scale_column)
++    var turned = kit.ew(DK_SCALE, right_columns, scalar=-1.0)  # SABOTAGE w738-cocluster-column-sign
++    var lower = kit.ew(DK_MUL, turned, scale_column)
+     var stacked = kit.vstack([upper, lower])
+     var places = kit.at(stacked)
+     var labels = List[Int32]()

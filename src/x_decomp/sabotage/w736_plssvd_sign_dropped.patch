@@ -1,0 +1,13 @@
+--- a/x_decomp/pls_run.mojo
++++ b/x_decomp/pls_run.mojo
+@@ -157,8 +157,8 @@
+     u = kit.cols_of(u, 0, nc)
+     v = kit.cols_of(v, 0, nc)
+     var signs = kit.absmax_signs(u, True)
+-    u = kit.ew(DK_MUL, u, signs)
+-    v = kit.ew(DK_MUL, v, signs)
++    # SABOTAGE w736-plssvd-sign-dropped: the pairs keep the signs the decomposition gave them
++    _ = signs
+     result.outs.append(u)
+     result.outs.append(v)
+     result.done = nc

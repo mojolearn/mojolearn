@@ -131,6 +131,46 @@ struct PlsFit(Movable):
         self.ty = -1
 
 
+def pls_svd_fit_run(mut kit: DKit, x: Int, ym: Int, nc: Int, scale: Bool, transform: Bool) raises -> PlsFit:
+    """`PLSSVD.fit` after admission (lane w736; scikit-learn 1.9.1 sklearn/cross_decomposition/_pls.py PLSSVD), and
+    fit_transform's projections: the PLS members' centring and scaling, then ONE singular value decomposition of the
+    cross-covariance Xs^T Ys (features x targets). `outs` holds x_weights and y_weights, the first `nc` left and right
+    singular vectors, each pair signed so that the entry of largest magnitude in the X weight is positive
+    (scikit-learn's svd_flip on U). The decomposition is the kit's tall one (lstsq's, of the transpose when there are
+    more targets than features): its left factor stays orthonormal when the cross-covariance has a lower rank."""
+    var result = PlsFit()
+    var xs = pls_center_scale(kit, x, scale)
+    var ys = pls_center_scale(kit, ym, scale)
+    var cross = kit.mm(xs[0], ys[0], ta=True)
+    var u: Int
+    var v: Int
+    if kit.nrows(cross) >= kit.ncols(cross):
+        var usv = kit.svd_tall(cross)
+        u = usv[0]
+        v = kit.transpose(usv[2])
+    else:
+        var turned = kit.transpose(cross)
+        var vsu = kit.svd_tall(turned)
+        u = kit.transpose(vsu[2])
+        v = vsu[0]
+    u = kit.cols_of(u, 0, nc)
+    v = kit.cols_of(v, 0, nc)
+    var signs = kit.absmax_signs(u, True)
+    u = kit.ew(DK_MUL, u, signs)
+    v = kit.ew(DK_MUL, v, signs)
+    result.outs.append(u)
+    result.outs.append(v)
+    result.done = nc
+    result.x_mean = xs[1]
+    result.x_std = xs[2]
+    result.y_mean = ys[1]
+    result.y_std = ys[2]
+    if transform:
+        result.tx = pls_project(kit, x, xs[1], xs[2], u)
+        result.ty = pls_project(kit, ym, ys[1], ys[2], v)
+    return result^
+
+
 def pls_fit_run(mut kit: DKit, x: Int, ym: Int, words: PlsFitWords, transform: Bool) raises -> PlsFit:
     """`_PLS.fit` after admission (and fit_transform's projections of the X
     and Y the fit holds: the fitted means, stds and rotations are these

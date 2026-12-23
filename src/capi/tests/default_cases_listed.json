@@ -210,6 +210,7 @@
   "SelectKBest": "test: capi/tests/conformance.cases sm__selectkbest__*__on_recipe_model (5 cases); its default k 10 exceeds the fixture's 3 features, which scikit-learn's SelectKBest refuses (the recipe: k 2)",
   "PLSCanonical": "test: capi/tests/conformance.cases sm__plscanonical__*__on_recipe_model (7 cases); its default n_components 2 exceeds the one target of the fixture's y, which scikit-learn's _PLS refuses (the recipe: 1)",
   "CCA": "test: capi/tests/conformance.cases sm__cca__*__on_recipe_model (7 cases); its default n_components 2 exceeds the one target of the fixture's y, which scikit-learn's _PLS refuses (the recipe: 1)",
+  "PLSSVD": "test: capi/tests/conformance.cases sm__plssvd__*__on_recipe_model (4 cases); its default n_components 2 exceeds the one target of the fixture's y, which scikit-learn's PLSSVD refuses (the recipe: 1)",
   "PhenoGraph": "test: capi/tests/conformance.cases sm__phenograph__*__on_recipe_model (2 cases); its default k 30 neighbours exceed the fixture's 12 rows (the recipe: k 3)",
   "Scrublet": "test: capi/tests/conformance.cases sm__scrublet__*__on_recipe_model (2 cases); its default n_prin_comps 30 exceeds the fixture's 3 features (the recipe: 2)",
   "GaussianRandomProjection": "test: capi/tests/conformance.cases sm__gaussianrandomprojection__*__on_recipe_model (5 cases); its default n_components 'auto' asks the Johnson-Lindenstrauss dimension of 12 rows, far above the fixture's 3 features, which scikit-learn refuses (the recipe: 2)",

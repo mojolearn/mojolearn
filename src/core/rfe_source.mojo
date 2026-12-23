@@ -179,9 +179,10 @@ def _xdecomp_named(kind: Int, name: String) -> Int:
     if kind == 0 and name == "var_":  # XDECOMP_BLOCK_VAR, 1 x features
         return _F + 3
     # IncrementalPCA, NMF, Gaussian / Sparse RandomProjection, FastICA, FactorAnalysis, (MiniBatch)DictionaryLearning,
-    # (MiniBatch)SparsePCA, LatentDirichletAllocation: components_ (components x features).
+    # (MiniBatch)SparsePCA, LatentDirichletAllocation, MiniBatchNMF (21): components_ (components x features).
     if name == "components_" and (kind == 0 or kind == 3 or kind == 5 or kind == 6 or kind == 7 or kind == 8
-                                  or kind == 9 or kind == 10 or kind == 12 or kind == 13 or kind == 15):
+                                  or kind == 9 or kind == 10 or kind == 12 or kind == 13 or kind == 15
+                                  or kind == 21):
         return _F
     return 0
 

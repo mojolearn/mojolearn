@@ -1,0 +1,11 @@
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -1497,7 +1497,7 @@
+     # components_, the numerator and the denominator, once per call: the last ones to go on from, else blank
+     var stores = List[List[Float32]](capacity=_NMF_BATCH_STORES)
+     for k in range(_NMF_BATCH_STORES):  # driver-loop: over the three fitted matrices
+-        if goes_on:
++        if goes_on and k == 0:  # SABOTAGE w736-nmf-batch-accumulators-restart: a later partial_fit starts them blank
+             stores.append(slot[].blocks[k].copy())
+         else:
+             stores.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))

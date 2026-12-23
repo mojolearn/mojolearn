@@ -1,0 +1,11 @@
+--- a/cluster/nca_objective.mojo
++++ b/cluster/nca_objective.mojo
+@@ -109,7 +109,7 @@
+         var hit = Float32(1) if ldi(labels, j) == mine else Float32(0)
+         var from_k = fm(fm(fexp(fs(mk, v)), rk), fs(hit, pk))
+         var from_j = fm(fm(fexp(fs(ld(w, at + j), v)), ld(w, at + n + j)), fs(hit, ld(w, at + 2 * n + j)))
+-        var pull = fa(from_k, from_j)
++        var pull = fa(from_k, fm(Float32(0), from_j))  # SABOTAGE w738-nca-pull-one-side: only row k's own weights pull
+         for a in range(count):
+             acc[a] = fmad(pull, fs(ld(w, j * nc + first + a), ld(w, k * nc + first + a)), acc[a])
+     var dst = at + 3 * n + k * nc + first

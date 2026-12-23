@@ -19,6 +19,7 @@ from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.exec_trait import Exec
 from x_decomp.pca_randomized import RDev, RKit
 from x_decomp.nmf import NmfArgs
+from x_decomp.nmf_batch_words import NmfBatchArgs
 from core.fit_loop_clock import FitLoop
 from x_decomp.fa_em import FaArgs
 from x_decomp.lda_fit import LdaArgs
@@ -94,6 +95,13 @@ trait DecompDev:
     def nmf_solve_pool(x_id: Int, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs,
                        mut loop: FitLoop) raises -> Int:
         """`nmf_solve` over X already on the device (`x_id` its pool id, read in place; GPU binding only)."""
+        ...
+
+    @staticmethod
+    def nmf_batch(px: F32Ptr, x_id: Int, pw: F32Ptr, ph: F32Ptr, pa: F32Ptr, pb: F32Ptr, n: Int, d: Int, nc: Int,
+                  what: Int, a: NmfBatchArgs) raises -> Int:
+        """One MiniBatchNMF request (x_decomp/nmf_batch.mojo `nmf_batch_run`): X the pool id `x_id` read in place (GPU
+        binding only), or with -1 the host words at `px`."""
         ...
 
     @staticmethod

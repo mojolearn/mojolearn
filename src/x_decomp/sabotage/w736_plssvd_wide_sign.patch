@@ -1,0 +1,11 @@
+--- a/x_decomp/pls_run.mojo
++++ b/x_decomp/pls_run.mojo
+@@ -153,7 +153,7 @@
+         var turned = kit.transpose(cross)
+         var vsu = kit.svd_tall(turned)
+         u = kit.transpose(vsu[2])
+-        v = vsu[0]
++        v = kit.ew(DK_SCALE, vsu[0], scalar=-1.0)  # SABOTAGE w736-plssvd-wide-sign: with more targets than features
+     u = kit.cols_of(u, 0, nc)
+     v = kit.cols_of(v, 0, nc)
+     var signs = kit.absmax_signs(u, True)

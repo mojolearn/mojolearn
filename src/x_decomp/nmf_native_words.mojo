@@ -9,4 +9,5 @@ comptime NMF_VENDOR = 1
 comptime NMF_CAPABILITIES = 2
 comptime NMF_FIT = 3
 comptime NMF_INVERSE = 4
-comptime NMF_NATIVE_COUNT = 5
+comptime NMF_BATCH = 5  # MiniBatchNMF (lane w736): fit, partial_fit and transform (x_decomp/nmf_batch_words.mojo)
+comptime NMF_NATIVE_COUNT = 6

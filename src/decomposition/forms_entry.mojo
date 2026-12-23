@@ -64,6 +64,7 @@ from core.member_schema_types import (
 )
 from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm
+from core.result_array import result_notices_append  # audit w736a: NMF's max_iter warning
 from core.result_store import ResultArray, result_mint
 from core.result_array import result_notices_append  # lane w734: graphical_lasso's convergence warning
 
@@ -473,9 +474,9 @@ def _op_nmf(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     alpha_H, l1_ratio, random_state, verbose, shuffle): scikit-learn's own body with update_H=True (the function row
     refuses False naming NMF.transform), W = NMF(...).fit_transform(X, W=W, H=H), H = components_. ints 8
     n_components' form (0 'auto', 1 None, 2 the int in ints 9), 9 n_components, 10 init (0 None, 1 random, 2 nndsvd, 3
-    nndsvda, 4 nndsvdar, 5 custom), 11 solver (0 cd, 1 mu), 12 beta_loss (0 frobenius, 1 kullback-leibler, 2
-    itakura-saito), 13 max_iter, 14 alpha_H is 'same', 15 16 random_state, 17 shuffle; floats 0 tol, 1 alpha_W, 2
-    alpha_H, 3 l1_ratio; W at address 2, H at address 3."""
+    nndsvda, 4 nndsvdar, 5 custom), 11 solver (0 cd, 1 mu), 13 max_iter, 14 alpha_H is 'same', 15 16 random_state, 17
+    shuffle; floats 0 tol, 1 alpha_W, 2 alpha_H, 3 l1_ratio, 4 beta_loss (a name as its number); W at address 2, H at
+    address 3. NMF's warning (max_iter reached) goes into the RESULT's notices."""
     var s = _Settings()
     var form_word = fn_word_int(q, _I)
     var n = q[_N]
@@ -500,8 +501,7 @@ def _op_nmf(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
         s.put_text(String("init"), _spelling(init - 1, [String("random"), String("nndsvd"), String("nndsvda"),
             String("nndsvdar"), String("custom")]))
     s.put_text(String("solver"), _spelling(fn_word_int(q, _I + 3), [String("cd"), String("mu")]))
-    s.put_text(String("beta_loss"), _spelling(fn_word_int(q, _I + 4), [String("frobenius"), String("kullback-leibler"),
-        String("itakura-saito")]))
+    s.put_float(String("beta_loss"), f[4])
     s.put_float(String("tol"), f[0])
     s.put_int(String("max_iter"), fn_word_int(q, _I + 5))
     s.put_float(String("alpha_W"), f[1])
@@ -522,6 +522,10 @@ def _op_nmf(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     fields.append(_float32_field(String("W"), w^, n, k))
     form.attribute(String("components_"), String("H"), fields)
     form.attribute(String("n_iter_"), String("n_iter"), fields)
+    var texts = List[String]()
+    var categories = List[Int]()
+    form.notices(texts, categories)
+    result_notices_append(fields, texts, categories)
 
 
 def _op_lle(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:

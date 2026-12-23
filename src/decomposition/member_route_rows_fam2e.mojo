@@ -6,12 +6,12 @@ vendor, `identical` or `fast`), with NO Python and NO image a Python adapter loa
 directly, as core/member_route_resolve.mojo names the forest's (`rf_host_forest_entry_native`). The entry points:
 
   fam2e_route_serves(family)                       True for the six families above
-  fam2e_route_needs_kind(family)                   True for Decomposition and XDecomp (their route is per kind)
+  fam2e_route_needs_kind(family)                   True for Pls, Decomposition and XDecomp (their route is per kind)
   fam2e_route_kind(family, kind, device, mode, vendor)
                                                    the MemberPlan of a `kind` member on this library's column, or a
                                                    refusal: the route its Python door hands that kind
   fam2e_route(family, device, mode, vendor)        `member_route`'s signature: fam2e_route_kind with no kind (refused
-                                                   for Decomposition and XDecomp in words naming fam2e_route_kind)
+                                                   for those three in words naming fam2e_route_kind)
 
 and `fam2e_route_words(family, kind, words)`, the NEW words the route fills (core/schema/*.json "route_words", spec C20),
 called once per construction by name after the schema packed the words.
@@ -82,16 +82,13 @@ from core.seam_metrics_store import seam_metrics_store_publish
 from core.native_descriptor_call import native_descriptor_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.seq_member_rows import SEQ_ROUTE_STORE
-from x_decomp.decomp_kit_run import (
-    DK_HAS_DEV_SVD, DK_HAS_DEV_LU, DK_HAS_DEV_CODE_ROWS, DK_HAS_DEV_EIGH_TO, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS,
-    DK_HAS_IDN_FLAGS,
-)
+# the DK_HAS_* word of this column's x_decomp image (lane w738: moved unchanged to the leaf, imported back)
+from x_decomp.kit_present import xdecomp_present as _xdecomp_present
 from x_decomp.mani_kit_run import MImage
 # the x_decomp images (PLS, XDecomp, the manifold kinds' and UMAP's start images): the linalg stack's coarse entries
 # (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg: once per route; a split build asks the linalg unit), their
 # words from the stack's leaves
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES
-from x_decomp.resident_flags import IDN_SVD_RESIDENT, IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT
 from core.transport_abi import XP_OP_COUNT
 # lane w520-s3a: MinCovDet / EllipticEnvelope's error_norm runs the covariance members' x_prep program (one body,
 # covariance/words.mojo `cov_error_norm_run`) on the x_prep transport of this column (inlined in the single library,
@@ -102,7 +99,7 @@ from x_decomp.seam_linalg import (
     seam_linalg_native,
 )
 # PLS
-from decomposition.pls_member import pls_member_v2
+from decomposition.pls_member import pls_member_v2, PLS_KIND_SVD, PLS_ROUTE_SVD
 # Decomposition: PCA, TruncatedSVD
 from decomposition.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_TSQR, DECOMP_ROUTE_TSQR_MISSING, DECOMP_ROUTE_RANDOMIZED,
@@ -126,7 +123,7 @@ from decomposition.xdecomp_member import (
     XDECOMP_ROUTE_KIT_RESIDENT, XDECOMP_ROUTE_KIT_SHIFT,
     XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_KIND_MDS, XDECOMP_KIND_CMDS, XDECOMP_LLE_HELPER_WORD,
     XDECOMP_KIND_IPCA, XDECOMP_KIND_NMF, XDECOMP_KIND_DL, XDECOMP_KIND_MBSPCA, XDECOMP_KIND_ENVELOPE,
-    XDECOMP_KIND_ALS,
+    XDECOMP_KIND_ALS, XDECOMP_KIND_MBNMF,
 )
 from x_decomp.ipca_native_api import IPCA_NATIVE_COUNT
 from x_decomp.nmf_native_words import NMF_NATIVE_COUNT
@@ -165,37 +162,16 @@ comptime FAM2E_XDECOMP_IMAGE_KEY = 0x4D4C4344 + MEMBER_ROUTE_VENDOR
 
 
 @always_inline
-def _xdecomp_present() -> Int:
-    """The DK_HAS_* word of this column's x_decomp image: what bindings/decomp_kit_native_door.mojo
-    `decomp_kit_unpack` reads from the entries the image exports. The host image exports `x_decomp_idn_flags` only
-    (bindings/_mojolearn_x_decomp_host.mojo:149); the GPU image `x_decomp_idn_flags`, `_qfix_flags`, `_s_flags`
-    always and the four resident entries under the same comptime switches (bindings/_mojolearn_x_decomp.mojo:210-276).
-    Compile-time."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return DK_HAS_IDN_FLAGS
-    else:
-        var present = DK_HAS_S_FLAGS | DK_HAS_QFIX_FLAGS | DK_HAS_IDN_FLAGS
-        comptime if IDN_SVD_RESIDENT:
-            present |= DK_HAS_DEV_SVD
-        comptime if IDN_LU_RESIDENT:
-            present |= DK_HAS_DEV_LU
-        comptime if IDN_CODE_RESIDENT:
-            present |= DK_HAS_DEV_CODE_ROWS
-        comptime if IDN_EIGH_RESIDENT:
-            present |= DK_HAS_DEV_EIGH_TO
-        return present
-
-
-@always_inline
 def _xdecomp_table(mode: Int, vendor: Int) raises -> EntryRef:
     """This column's x_decomp operations table (the entry `decomp_ref` / `kit_entry_ref` resolves on the image):
     x_decomp_host_v1 / x_decomp_device_v1, from the linalg stack's entry (`seam_xd_table`, once per route)."""
     return EntryRef(seam_xd_table(), entry_ref_word(mode, vendor, XD_OPERATION_COUNT))
 
 
-def pls_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
-    """PLSRegression / PLSCanonical / CCA (decomposition/pls_member.mojo: `entry`, `flags`, `fifth`): the x_decomp table,
-    flags = 1 (keyed) | 2 (resident: a GPU image) | DK_HAS_* << 2; on a GPU column the image's device pool as the
+def pls_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
+    """PLSRegression / PLSCanonical / CCA / PLSSVD (decomposition/pls_member.mojo: `entry`, `flags`, `fifth`): the
+    x_decomp table, flags = 1 (keyed) | 2 (resident: a GPU image) | DK_HAS_* << 2, and PLS_ROUTE_SVD for PLSSVD (all
+    its kind changes); on a GPU column the image's device pool as the
     scope transport in `fifth` with SEQ_ROUTE_STORE, as `_pls_route` adds it (read only under a scope, which no C
     call carries: the plain X path is the same)."""
     var route = DeviceRoute(member_route_row_device(vendor))
@@ -209,6 +185,8 @@ def pls_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
         route.fifth = EntryRef(seam_xd_store(), entry_ref_word(mode, vendor, XP_OP_COUNT))
         route.has_fifth = True
         route.flags |= SEQ_ROUTE_STORE
+    if kind == PLS_KIND_SVD:
+        route.flags |= PLS_ROUTE_SVD
     return route^
 
 
@@ -352,8 +330,8 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
             # `_ipca_source_pool`); no door ever wired it, so a search's folds were gathered on the host
             xdecomp_store_row(route, mode, vendor)
         return route^
-    if kind == XDECOMP_KIND_NMF:
-        # the linalg stack's NMF provider of this column (`seam_nmf`, once per route)
+    if kind == XDECOMP_KIND_NMF or kind == XDECOMP_KIND_MBNMF:
+        # the linalg stack's NMF provider of this column (`seam_nmf`, once per route); MiniBatchNMF's too (lane w736)
         route.entry = EntryRef(seam_nmf(), entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
         route.flags = XDECOMP_ROUTE_NMF_INVERSE
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -466,9 +444,10 @@ def fam2e_route_serves(family: Int) -> Bool:
 
 def fam2e_route_needs_kind(family: Int) -> Bool:
     """Whether the family's route depends on the estimator's kind: Decomposition (PCA and TruncatedSVD read
-    different entries and flag words) and XDecomp (IncrementalPCA and NMF have their own provider entries; the kit
-    kinds their own flag bits). The other four families have one route for every kind."""
-    return family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_XDECOMP
+    different entries and flag words), XDecomp (IncrementalPCA and NMF have their own provider entries; the kit
+    kinds their own flag bits) and PLS (PLSSVD's flag bit, PLS_ROUTE_SVD). The other three families have one route for
+    every kind. tools/ops/capi_units.json "kind_families" is the split library's copy of this list."""
+    return family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_PLS
 
 
 def fam2e_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
@@ -495,8 +474,8 @@ def fam2e_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: 
 
 
 def fam2e_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    """`member_route`'s signature and meaning for the families whose route needs no kind (Pls, Manifold, Cholesky,
-    Tsne); Decomposition and XDecomp are refused in words naming `fam2e_route_kind`, which their callers use."""
+    """`member_route`'s signature and meaning for the families whose route needs no kind (Manifold, Cholesky,
+    Tsne); Pls, Decomposition and XDecomp are refused in words naming `fam2e_route_kind`, which their callers use."""
     return fam2e_route_kind(family, -1, device, mode, vendor)
 
 
@@ -504,7 +483,7 @@ def fam2e_route_kind(family: Int, kind: Int, device: Int, mode: Int, vendor: Int
     """The plan of a `family` member of `kind` on this library's column, as core/member_route_resolve.mojo
     `member_route`: `plan.family`, `plan.kind` (when given), `plan.member` (the family's member entry, capabilities 0)
     and `plan.route` (its entries, the library's mode and vendor words, the kind's row: exactly the route the
-    family's Python door hands that kind). `kind` -1: none named (refused for Decomposition and XDecomp). Raises
+    family's Python door hands that kind). `kind` -1: none named (refused for a kind-dependent family). Raises
     `fam2e_route_refusal`'s words otherwise. Once per construction (the wiring lane keeps the plan with the state);
     word writes only, no lookup, no allocation, no call."""
     var refusal = fam2e_route_refusal(family, kind, device, mode, vendor)
@@ -517,7 +496,7 @@ def fam2e_route_kind(family: Int, kind: Int, device: Int, mode: Int, vendor: Int
     if kind >= 0:
         plan.kind = kind
     if family == MEMBER_FAMILY_PLS:
-        plan.route = pls_route_row(m, v)
+        plan.route = pls_route_row(m, v, kind)
         plan.member = MemberRef(EntryRef(pls_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_DECOMPOSITION:
         plan.route = decomposition_route_row(m, v, kind)

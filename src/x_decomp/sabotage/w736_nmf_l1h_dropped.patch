@@ -1,0 +1,10 @@
+--- a/x_decomp/nmf_native_api.mojo
++++ b/x_decomp/nmf_native_api.mojo
+@@ -36,6 +36,6 @@
+     # Preserve the old boundary's binary64 products and grouping exactly.
+     var d = Float64(features)
+     var n = Float64(rows)
+-    return NMFRegularization(d * alpha_w * l1_ratio, n * alpha_h * l1_ratio,
++    return NMFRegularization(d * alpha_w * l1_ratio, 0.0,  # SABOTAGE w736-nmf-l1h-dropped: H's L1 penalty left out
+         d * alpha_w * (1.0 - l1_ratio), n * alpha_h * (1.0 - l1_ratio))
+

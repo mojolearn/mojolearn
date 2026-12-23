@@ -30,7 +30,16 @@ from x_decomp.decomp_owner_dev import DevDecomp
 
 
 
-comptime NMF_NATIVE_FIXTURES = 20
+comptime NMF_NATIVE_FIXTURES = 25
+
+
+def fixture_beta(unit: Int) -> Float64:
+    """Units 20 .. 24 (audit w736a): one beta without a name in each range of the update's exponent, below 0, between 0
+    and 1, between 1 and 2, and above 2 (3: the exponent 1/2; 2.5: a power)."""
+    if unit >= 20:
+        var betas: List[Float64] = [-1.0, 0.5, 1.5, 2.5, 3.0]
+        return betas[unit - 20]
+    return Float64(1 if unit == 13 or unit == 18 else (0 if unit == 14 else 2))
 
 
 def input_values() -> List[Float32]:
@@ -67,6 +76,8 @@ def objective(source: List[Float32], reconstruction: List[Float64], beta: Float6
             value = 2 * (x * log(x / y) - x + y)
         elif beta == 0:
             value = 2 * (x / y - log(x / y) - 1)
+        elif beta != 2:
+            value = 2 * (x**beta - beta * x * y**(beta - 1) + (beta - 1) * y**beta) / (beta * (beta - 1))
         tp.unsafe_store(index, value)
     host_parallelize(cell, 18)
     # Scalar reduction of independent oracle contributions; no solver work.
@@ -170,7 +181,7 @@ def fixture(driver: NMFNativeDriver, unit: Int, host: Bool) raises:
     var h_untouched = h_output.copy()
     var initialization = (unit - 1) % 5 if unit <= 10 else 4
     var solver = (unit - 1) // 5 if unit <= 10 else 1
-    var beta = Float64(1 if unit == 13 or unit == 18 else (0 if unit == 14 else 2))
+    var beta = fixture_beta(unit)
     var updating = unit != 11 and unit != 12
     if not updating:
         initialization = 5

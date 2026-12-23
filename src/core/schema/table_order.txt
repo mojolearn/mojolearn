@@ -40,4 +40,11 @@ GraphicalLasso
 GraphicalLassoCV
 FeatureAgglomeration
 Birch
+MiniBatchNMF
+PLSSVD
+NeighborhoodComponentsAnalysis
+KDTree
+BallTree
+SpectralCoclustering
+SpectralBiclustering
 PatchExtractor

@@ -1,0 +1,11 @@
+--- a/cluster/bicluster_run.mojo
++++ b/cluster/bicluster_run.mojo
+@@ -290,7 +290,7 @@
+     var trace = kit.total_word(diagonal)
+     if not (trace > 0.0):
+         raise Error("ValueError: the normalized matrix is zero: it has no singular vectors")
+-    var scaled = kit.ew(DK_SCALE, gram, scalar=1.0 / trace)
++    var scaled = kit.ew(DK_SCALE, gram, scalar=-1.0 / trace)  # SABOTAGE w738-bicluster-lanczos-sign: the smallest pairs
+     var ncv = bicluster_ncv(q, count, options.svd_vectors)
+     # the eigenvectors one a row, ascending: every one of a matrix solved whole, else the `count` largest
+     var ascending: Int

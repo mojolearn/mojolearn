@@ -28,6 +28,9 @@
     "BaggingRegressor": [
       "ensemble"
     ],
+    "BallTree": [
+      "neighbors"
+    ],
     "BatchFeed": [
       "cross_vendor"
     ],
@@ -286,6 +289,9 @@
     "KBinsDiscretizer": [
       "preprocessing"
     ],
+    "KDTree": [
+      "neighbors"
+    ],
     "KFold": [
       "model_selection"
     ],
@@ -474,6 +480,9 @@
     "MiniBatchKMeans": [
       "cluster"
     ],
+    "MiniBatchNMF": [
+      "decomposition"
+    ],
     "MiniBatchSparsePCA": [
       "decomposition"
     ],
@@ -529,6 +538,9 @@
     "NearestNeighbors": [
       "neighbors"
     ],
+    "NeighborhoodComponentsAnalysis": [
+      "neighbors"
+    ],
     "NonlinearMixedEffects": [
       "pharmacometrics"
     ],
@@ -582,6 +594,9 @@
       "cross_decomposition"
     ],
     "PLSRegression": [
+      "cross_decomposition"
+    ],
+    "PLSSVD": [
       "cross_decomposition"
     ],
     "PairwiseKernel": [
@@ -783,7 +798,13 @@
     "SparseRandomProjection": [
       "random_projection"
     ],
+    "SpectralBiclustering": [
+      "cluster"
+    ],
     "SpectralClustering": [
+      "cluster"
+    ],
+    "SpectralCoclustering": [
       "cluster"
     ],
     "SpectralEmbedding": [

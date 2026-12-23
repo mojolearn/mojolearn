@@ -10,6 +10,8 @@ from core.fit_loop_clock import FitLoop
 from x_decomp.host import HostExec
 from x_decomp.ica import ica_solve_run
 from x_decomp.nmf import NmfArgs, nmf_nndsvd_run, nmf_solve_run
+from x_decomp.nmf_batch import nmf_batch_run
+from x_decomp.nmf_batch_words import NmfBatchArgs
 from x_decomp.fa_em import FaArgs, fa_em_main_run
 from x_decomp.rotation import ortho_rotation_run
 from x_decomp.lda_fit import LdaArgs, lda_fit_run
@@ -54,6 +56,13 @@ struct HostDecomp(DecompDev):
     def nmf_solve_pool(x_id: Int, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs,
                        mut loop: FitLoop) raises -> Int:
         raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def nmf_batch(px: F32Ptr, x_id: Int, pw: F32Ptr, ph: F32Ptr, pa: F32Ptr, pb: F32Ptr, n: Int, d: Int, nc: Int,
+                  what: Int, a: NmfBatchArgs) raises -> Int:
+        if x_id >= 0:
+            raise Error("x_decomp: no resident matrices on the host binding")
+        return nmf_batch_run[HostExec](px, pw, ph, pa, pb, n, d, nc, what, a)
 
     @staticmethod
     def nmf_nndsvd(pu: F32Ptr, ps: F32Ptr, pv: F32Ptr, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, r: Int, nc: Int) raises -> Int:
