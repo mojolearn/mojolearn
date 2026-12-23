@@ -56,10 +56,11 @@ define; changing that order is the KDE family's own A/B, not this body's): they 
 
 THE LANGUAGE-MODEL ROWS KEEP THEIR OWN MATH (AGENTS.md "One body per operation", the fused-kernel exception): the
 chunked heads (training/chunked_lm_head_v2.mojo and its host twin, chunked_lm_head_panel_math.mojo) carry one row's
-maximum and denominator across vocabulary panels, in an order set by the panels, and keep the target's shifted logit
-from the same pass; the host's vector rows (training/loss_host_rows.mojo, byte_lm_host_kernels.mojo) compute the
-exponentials a lane at a time with the serial ascending sum the device's rows make. The checks of training/checks/
-compare each pair of columns word for word.
+maximum and denominator across vocabulary panels (leaves of LMHEAD_GP_LEAF ids under a balanced tree, one device
+thread a leaf: the profile that won its A/B, 33,017 -> 284.5 ms), and keep the target's shifted logit from the same
+pass; the host's vector rows (training/loss_host_rows.mojo, byte_lm_host_kernels.mojo) compute the exponentials a
+lane at a time and fold the denominator as the pinned GEMM's leaf-and-tree chain over the vocabulary, the order of
+the loss contract their device rows make. The checks of training/checks/ compare each pair of columns word for word.
 
 `@always_inline` bodies only: no launch, no allocation, no state, so they inline into every caller on every column. A
 second binary that compiles this file holds nothing.

@@ -1,0 +1,11 @@
+diff --git a/sequence/ets.mojo b/sequence/ets.mojo
+--- a/sequence/ets.mojo
++++ b/sequence/ets.mojo
+@@ -607,6 +607,6 @@
+     i6 season (0 N, 1 A, 2 M), i7 m."""
+     var season = a.i6
+     var m = a.i7 if season != SEAS_N else 1
+-    ets_forecast(a.p0 + t * ets_final_width(m), ld(a.p2, t * 10 + 2), a.i3 == 1, season, m, a.i1, a.p1 + t * a.i1)
++    ets_forecast(a.p0 + t * ets_final_width(m), ld(a.p2, t * 10 + 2), a.i3 == 1, SEAS_N, m, a.i1, a.p1 + t * a.i1)  # SABOTAGE w705b-ets-tail-season
+
+

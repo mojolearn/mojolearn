@@ -72,7 +72,7 @@ dx = Re of the unscaled inverse DFT of dX (zero above the modes). The native che
 | self loops | `no_graph_build` | GCN: one per node, an existing loop keeps its weight (the last in edge order), others 1 or 2 (`improved`); GAT: existing removed, one per node; SAGE, GIN, MPNN: as given |
 | ReLU | `no_act`, `no_act_back` | y > 0 keeps v; the backward passes g where the OUTPUT is > 0 (nothing at 0) |
 | leaky ReLU (GAT) | `no_leaky`, `no_edge_softmax_back_point` | s > 0 the identity; the backward reads the stored score (slope >= 0 is refused otherwise) |
-| softmax maximum | `no_edge_softmax_point` | `portable_fmaxf` in slot order (a total order of the words: no tie depends on the fold) |
+| softmax maximum | `no_edge_softmax_point` | the first maximum in slot order (`core/lse_line.mojo`, the one softmax body: serial `>`, a NaN never replaces) |
 | GCN degree | `no_gcn_deg_point` | deg > 0: 1 / sqrt(deg) (`identical_sqrt`, `identical_div`); otherwise 0 |
 | empty mean | `no_agg_point`, `no_mean_scale_point` | a row with no slot gives 0 |
 | spectral truncation | `no_spec_mul_point`, `no_spec_dx_point` | integer tests on the mode index |

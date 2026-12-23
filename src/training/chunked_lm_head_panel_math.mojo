@@ -13,6 +13,9 @@ and balanced-tree folds. The scalar serial profile it replaced was deleted on 20
 call the same @always_inline bodies below, one unit per thread or per host
 iteration, so the two columns and every vendor compute the same words. The
 fold order is written in training/CHUNKED_LM_HEAD_V2.md, "GEMM-panel arm".
+It departs from the one softmax body (core/lse_line.mojo) in the fold alone: a row's
+denominator is carried across vocabulary panels, so its leaves are LMHEAD_GP_LEAF
+consecutive ids under a balanced tree, not that body's 32 interleaved slots.
 This module imports no device and no host-pool code.
 """
 from std.sys.compile import is_defined

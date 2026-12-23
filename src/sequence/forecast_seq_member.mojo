@@ -116,10 +116,11 @@ estimator's stored-forecast reuse does. ETS: the fit stores the series and
 runs the estimator's fit checks (length, positivity, tiny data, parameter
 count) and keeps the season letter; the first PREDICT (or the first read of
 fittedvalues_ / resid_) runs the whole ETS estimation and forecast
-(`forecast_run_ets`) at `_ets_stored_h` steps and keeps both; a PREDICT at any
-horizon up to the stored one publishes the first steps of the stored forecast
-(a step does not read the horizon, so its words are the whole call's), and only
-a longer one estimates again, at least doubling the stored horizon.
+(`forecast_run_ets`) once and keeps its parameters, final states and forecast; a
+PREDICT at any horizon up to the stored one publishes the first steps of the
+stored forecast (a step does not read the horizon, so its words are the whole
+call's), and a longer one is one forecast launch from the kept final states
+(`forecast_run_ets_forecast`): a fit is never estimated twice.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks: a
 slot never moves once minted; the store's lock covers only mint, free and
@@ -153,10 +154,10 @@ from sequence.xseq_forecast_run import (
     forecast_run_theta_check_n, forecast_run_theta, forecast_run_theta_forecast, forecast_run_ets_check_n,
     forecast_run_ets_season, forecast_run_ets_needs_positive, forecast_run_ets_check_positive,
     forecast_run_ets_check_tiny, forecast_run_ets_check_counts, forecast_run_ets, forecast_run_letter,
-    forecast_run_theta_codes,
+    forecast_run_theta_codes, forecast_run_ets_forecast,
 )
 # task T17: the ETS Calc body's keep variant (the fitted values of the last predict's fit)
-from sequence.ets import ets_fitted
+from sequence.ets import ets_final_width, ets_fitted
 from sequence.ops import FP
 
 comptime _CHUNK = 256
@@ -166,8 +167,6 @@ comptime _KIND_ETS = 1
 comptime _THETA_WORDS = 8
 comptime _ETS_WORDS = 14
 comptime _ETS_INFO = 10
-#: the fewest forecast steps an ETS estimation keeps (`_ets_stored_h`)
-comptime _ETS_KEEP_H = 32
 comptime _SCALAR_WORDS = 4
 comptime _THETA_INFO = 8
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
@@ -222,9 +221,12 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     # The model codes `_BLOCK_CODES` exports (theta), made from the info rows at that EXPORT.
     var codes: List[Int32]
     # Task T17 (V7): ETS's fittedvalues_ then resid_ (batch x n each), made at the first read of either after a fit
-    # (`_ets_pair_block`); empty until then, dropped by the next fit or import (a longer predict makes the same
-    # estimation: they stay).
+    # (`_ets_pair_block`); empty until then, dropped by the next fit or import (a longer predict keeps the estimation:
+    # they stay).
     var pair: List[Float32]
+    # The ETS fit's final states (batch x `ets_final_width`), with the info rows (V8): what a longer horizon's
+    # forecast starts from.
+    var last_states: List[Float32]
 
     def __init__(out self):
         self.kind = 0
@@ -232,6 +234,7 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
         self.major = False
         self.codes = List[Int32]()
         self.pair = List[Float32]()
+        self.last_states = List[Float32]()
         self.words = List[Float64]()
         self.series = List[Float32]()
         self.batch = 0
@@ -256,7 +259,8 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
 # V4 (round 3 R3-NN): ForecastSeqMemberSlot gained `claim` (the predict claim word).
 # V5 (lane P3-M-FCST): ForecastSeqMemberSlot gained `major` (the C form) and `codes` (the model_ block).
 # V7 (task T17, 2026-12-22): ForecastSeqMemberSlot gained `pair` (ETS's fittedvalues and resid).
-comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV7", 7, "forecaster", _CHUNK, _INDEX_SPAN]
+# V8 (lane w705b, 2026-12-22): ForecastSeqMemberSlot gained `last_states` (ETS's final states).
+comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV8", 8, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastSeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -267,6 +271,7 @@ def _clear(slot: _SlotP):
     slot[].major = False
     slot[].codes = List[Int32]()
     slot[].pair = List[Float32]()
+    slot[].last_states = List[Float32]()
     slot[].series = List[Float32]()
     slot[].batch = 0
     slot[].n = 0
@@ -504,26 +509,29 @@ def _theta_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32],
         Int(info.unsafe_ptr()), batch, slot[].n, h, Int(w[1]), Int(w[2]), w[3] != 0.0, Int(w[4]), settings)
 
 
-def _ets_stored_h(asked: Int, stored: Int) -> Int:
-    """The steps an ETS estimation forecasts and keeps when `asked` are wanted and `stored` are held: at least
-    _ETS_KEEP_H and twice what was held, so predicts at growing horizons re-estimate a logarithmic number of times.
-    Cost reasoning, any series: a forecast step is a few float words a series, the estimation up to 1000 simplex
-    iterations over every observation."""
-    return max(asked, max(_ETS_KEEP_H, 2 * stored))
-
-
 def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
-    """The ETS estimation once, its forecast at least h steps (`_ets_stored_h`; each step the words of a call at any
-    horizon that reaches it), its info rows and seasonal states, kept. The caller holds the claim."""
-    var kept_h = _ets_stored_h(h, slot[].forecast_h)
+    """The stored ETS forecast made at least h steps long; the caller holds the claim. The estimation runs once a fit
+    (the first call: its info rows, seasonal states and final states kept); a longer horizon after that is one
+    forecast launch from the kept final states (sequence/ets.mojo `ets_forecast`: no step reads the horizon, so each
+    step's words are the whole call's)."""
+    var steps = max(h, 1)  # the kernels take at least one step; h 0 publishes none of them
     var forecast = List[Float32]()
-    var info = List[Float32]()
-    var states = List[Float32]()
-    _ets_full(slot, call, kept_h, forecast, info, states)
-    slot[].info = info^
-    slot[].states = states^
+    if slot[].forecast_h < 0:
+        var info = List[Float32]()
+        var states = List[Float32]()
+        var last = List[Float32]()
+        _ets_full(slot, call, steps, forecast, info, states, last)
+        slot[].info = info^
+        slot[].states = states^
+        slot[].last_states = last^
+    else:
+        var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+        forecast = List[Float32](length=slot[].batch * steps, fill=0.0)
+        forecast_run_ets_forecast(call[].route.entry, Int(slot[].last_states.unsafe_ptr()),
+            Int(slot[].info.unsafe_ptr()), Int(forecast.unsafe_ptr()), slot[].batch, steps, Int(w[3]), slot[].letter,
+            _ets_states_m(slot))
     slot[].forecast = forecast^
-    slot[].forecast_h = kept_h
+    slot[].forecast_h = steps
 
 
 def _ets_states_m(slot: _SlotP) -> Int:
@@ -532,15 +540,17 @@ def _ets_states_m(slot: _SlotP) -> Int:
 
 
 def _ets_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32], mut info: List[Float32],
-              mut states: List[Float32]) raises:
-    """The whole ETS fit and forecast at horizon h into fresh `forecast`, `info` and `states` (allocated here).
-    Reads only the fitted words and the series: never the stored cache."""
+              mut states: List[Float32], mut last: List[Float32]) raises:
+    """The whole ETS fit and forecast at horizon h into fresh `forecast`, `info`, `states` (the initial seasonal
+    states) and `last` (the final states) (allocated here). Reads only the fitted words and the series: never the
+    stored cache."""
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var batch = slot[].batch
     var m = _ets_states_m(slot)
     forecast = List[Float32](length=batch * h, fill=0.0)
     info = List[Float32](length=batch * _ETS_INFO, fill=0.0)
     states = List[Float32](length=batch * m, fill=0.0)
+    last = List[Float32](length=batch * ets_final_width(m), fill=0.0)
     var words: List[Int] = [batch, slot[].n, h, Int(w[2]), Int(w[3]), Int(w[5]), Int(w[6]), slot[].letter, m]
     var floats: List[Float64] = [w[7], w[8], w[9], w[10]]
     if w[11] != 0.0:
@@ -548,7 +558,7 @@ def _ets_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32], m
         words.append(Int(w[12]))
         floats.append(w[13])
     forecast_run_ets(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()),
-        Int(info.unsafe_ptr()), Int(states.unsafe_ptr()), words, floats)
+        Int(info.unsafe_ptr()), Int(states.unsafe_ptr()), Int(last.unsafe_ptr()), words, floats)
 
 
 def _predict(slot: _SlotP, call: _CallP) raises:
@@ -608,8 +618,9 @@ def _predict(slot: _SlotP, call: _CallP) raises:
             var forecast = List[Float32](length=slot[].batch * h, fill=0.0)
             var info = List[Float32]()
             var states = List[Float32]()
+            var last = List[Float32]()
             if slot[].kind == _KIND_ETS:
-                _ets_full(slot, call, h, forecast, info, states)
+                _ets_full(slot, call, max(h, 1), forecast, info, states, last)
             else:
                 _theta_full(slot, call, h, forecast, info)
             _publish(slot, call, major, h, h, Int(forecast.unsafe_ptr()), Int(info.unsafe_ptr()),
@@ -711,6 +722,7 @@ def _ets_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
         var own_forecast = List[Float32]()
         var own_info = List[Float32]()
         var own_states = List[Float32]()
+        var own_last = List[Float32]()
         var claim = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].claim.unsafe_ptr())
         if shared_slot_try_lock(claim):
             # the stored estimation (made and kept here when no predict has), copied out under the claim: a predict
@@ -723,7 +735,7 @@ def _ets_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
             finally:
                 shared_slot_unlock(claim)
         else:
-            _ets_full(slot, call, 1, own_forecast, own_info, own_states)
+            _ets_full(slot, call, 1, own_forecast, own_info, own_states, own_last)
         var info_at = Int(own_info.unsafe_ptr())
         var states_at = Int(own_states.unsafe_ptr())
         var pair = List[Float32](length=2 * count, fill=0.0)
