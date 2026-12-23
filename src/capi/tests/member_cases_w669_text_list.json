@@ -98,6 +98,18 @@
    ]
   },
   {
+   "name": "text_list_missing_and_not_utf8_refused",
+   "fixture": "lane w724: the same refusal, in the same words, for a list that holds a missing value too: obs['cell_type'] set as a missing value (the lone byte ff), then the two bytes 61 fe (text_hex ff / 61fe; fe is never UTF-8). The bytes are ff 00 61 fe 00, so the bad byte is byte 3 (formats/single_cell_data.mojo `_text_list_missing`)",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [2], "text_hex": ["ff", "61fe"]}],
+     "refusal": {"contains": "data of obs['cell_type'] holds a value that is no str or is not valid UTF-8 (byte 3)"}}
+   ]
+  },
+  {
    "name": "text_list_of_another_kind_refused",
    "fixture": "a list of str set with kind 'array': refused in words naming the text kinds (a list of str is never read as numbers)",
    "estimator": "SingleCellData",

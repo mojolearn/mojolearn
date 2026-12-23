@@ -868,6 +868,14 @@ def _element_word(what: String, slot: Int, key: String) -> String:
 comptime _TEXT_NA = 0xFF
 
 
+def _text_list_refusal(what: String, slot: Int, key: String, offset: Int) -> Error:
+    """THE ONE REFUSAL of a list of str whose byte `offset` (of the values and their NULs, from 0) begins no UTF-8, with a
+    missing value in the list or none (lane w724: `_text_list_missing`, which a list whose bad byte is 0xFF reaches too,
+    had words of its own). Reached only on a refusal."""
+    return Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value that is no str or "
+        + "is not valid UTF-8 (byte " + String(offset) + "); a text column holds str values")
+
+
 def _text_list_missing(a: _Arr, count: Int, limit: Int, what: String, slot: Int, key: String,
                        mut missing: List[UInt8]) raises -> ScdBuf:
     """`_text_list` of a list that holds a missing value (module note, TEXT COLUMNS): the values owned in the TEXT form,
@@ -889,9 +897,10 @@ def _text_list_missing(a: _Arr, count: Int, limit: Int, what: String, slot: Int,
         if end == at + 1 and Int(p[at]) == _TEXT_NA:
             missing[k] = UInt8(1)
             holes.append(at)
-        elif text_utf8_first_invalid(a.address + at, end - at) >= 0:
-            raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value (item "
-                + String(k + 1) + ") that is no str or is not valid UTF-8; a text column holds str values")
+        else:
+            var first = text_utf8_first_invalid(a.address + at, end - at)
+            if first >= 0:
+                raise _text_list_refusal(what, slot, key, at + first)
         at = end + 1
     # the bytes without the marks (each missing value's NUL stays: the empty text): one block copy per run between them
     var bytes = List[UInt8](unsafe_uninit_length=at - len(holes))  # every byte is written below
@@ -950,8 +959,7 @@ def _text_list(a: _Arr, what: String, slot: Int, key: String, mut missing: List[
     if bad >= 0:
         if Int(_U8P(unsafe_from_address=a.address)[bad]) == _TEXT_NA:  # (the refusal path only: one byte read)
             return _text_list_missing(a, count, limit, what, slot, key, missing)
-        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value that is no "
-            + "str or is not valid UTF-8 (byte " + String(bad) + "); a text column holds str values")
+        raise _text_list_refusal(what, slot, key, bad)
     if nbytes < 0:
         raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds fewer than its "
             + String(count) + " NUL-ended values in its " + String(limit) + " bytes")
