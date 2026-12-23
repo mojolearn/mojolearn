@@ -29,7 +29,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
 from checks.numerics import ftz, identical_mul_add
-from x_decomp.cells import F32Ptr, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem
+from x_decomp.qr_cells import F32Ptr, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem
 from x_decomp.qr_sliced import (
     QS_LAUNCH_CELLS,
     QS_ROWS,

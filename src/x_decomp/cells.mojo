@@ -34,8 +34,12 @@ from checks.numerics import (
     identical_log,
     identical_mul,
     identical_mul_add,
-    identical_sqrt,
     identical_tanh,
+)
+# lane w713: the pointer type, the guarded steps (DEVIATION 5303) and the QR's element cells (DEVIATION 5320) are the
+# leaf's, imported back so every importer of this file finds them where they were
+from x_decomp.qr_cells import (
+    F32Ptr, sub, div0, sqrt0, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem,
 )
 # lane w530-t6: the one substitution cell (trsm_row, lu_update_elem)
 from cholesky.trsm_cell import trsm_step, trsm_term
@@ -76,8 +80,6 @@ def svd_rotation_significant(app: Float32, aqq: Float32) -> Bool:
     var hi = aqq if app < aqq else app
     return lo >= ftz(identical_mul(hi, SVD_SIGNIFICANT_RATIO))
 
-
-comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
 
 # The split-K policy of the Apple fast matrix-unit GEMM launcher (x_decomp/device_fast.mojo `_launch_gemm_mma`) and of
 # the batched MCD launchers that copy it (x_decomp/mcd_bgemm.mojo, mcd_bmma.mojo). Two numbers, moved here from
@@ -181,31 +183,6 @@ def mul(a: Float32, b: Float32) -> Float32:
 @always_inline
 def add(a: Float32, b: Float32) -> Float32:
     return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def sub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
-
-
-# DEVIATION 5303 (REPLACE; row 131, Clause B): a zero divisor yields 0, a log
-# argument is floored, exp is clamped, sqrt of a non-positive is 0: no computed
-# NaN or inf reaches an output; arm 5303_zero_guard.
-@always_inline
-def div0(a: Float32, b: Float32) -> Float32:
-    """a / b, and 0 for a zero divisor (never inf, never NaN)."""
-    var bb = ftz(b)
-    if bb == Float32(0):
-        return Float32(0)
-    return ftz(identical_div(ftz(a), bb))
-
-
-@always_inline
-def sqrt0(a: Float32) -> Float32:
-    var x = ftz(a)
-    if not (x > Float32(0)):
-        return Float32(0)
-    return ftz(identical_sqrt(x))
 
 
 @always_inline
@@ -1654,47 +1631,4 @@ def chol_col_elem(a: F32Ptr, j: Int, i: Int, n: Int):
     a.unsafe_store(j * n + i, Float32(0))
 
 
-# DEVIATION 5320 (PIN; row 134): the Householder QR that KEEPS its reflectors
-# (LAPACK geqrf, unblocked, dlarfg's sign: beta = -sign(alpha) * ||(alpha, x)||)
-# and the explicit Q (orgqr): every norm and every reflector product w = v^T c
-# folded over SLICES of rows by a fixed tree (x_decomp/qr_sliced.mojo, lane
-# hr-qr, 2026-10-02: the order, the reflector, the device kernels and their
-# host replay live there); reflectors are applied to A in order k ascending
-# and to e_j in order k descending. The cells below are the per-element
-# steps both columns share. Arm 5320_householder_order.
-@always_inline
-def geqrf_scale_elem(a: F32Ptr, scal: F32Ptr, k: Int, i: Int, n: Int):
-    """v[i] = a[i, k] / (alpha - beta), i > k, when step k acts."""
-    if scal.unsafe_load(1) != Float32(0):
-        a.unsafe_store(i * n + k, div0(a.unsafe_load(i * n + k), scal.unsafe_load(0)))
-
-
-@always_inline
-def geqrf_update_elem(a: F32Ptr, tau: F32Ptr, scal: F32Ptr, k: Int, i: Int, j: Int, n: Int, w: Float32):
-    """a[i, j] -= tau v[i] w (i >= k, j > k) when step k acts: row k the
-    plain subtraction (v[k] = 1), the rows below one fused multiply-add."""
-    if scal.unsafe_load(1) == Float32(0):
-        return
-    var tw = ftz(identical_mul(tau.unsafe_load(k), w))
-    if i == k:
-        a.unsafe_store(k * n + j, sub(a.unsafe_load(k * n + j), tw))
-    else:
-        a.unsafe_store(i * n + j, ftz(identical_mul_add(-tw, ftz(a.unsafe_load(i * n + k)), ftz(a.unsafe_load(i * n + j)))))
-
-
-@always_inline
-def orgqr_init_elem(q: F32Ptr, i: Int, j: Int, qc: Int):
-    q.unsafe_store(i * qc + j, Float32(1) if i == j else Float32(0))
-
-
-@always_inline
-def orgqr_update_elem(h: F32Ptr, tau: F32Ptr, q: F32Ptr, k: Int, i: Int, j: Int, n: Int, qc: Int, w: Float32):
-    """q[i, j] -= tau v[i] w (i >= k) when H_k acts."""
-    var t = ftz(tau.unsafe_load(k))
-    if t == Float32(0):
-        return
-    var tw = ftz(identical_mul(t, w))
-    if i == k:
-        q.unsafe_store(k * qc + j, sub(q.unsafe_load(k * qc + j), tw))
-    else:
-        q.unsafe_store(i * qc + j, ftz(identical_mul_add(-tw, ftz(h.unsafe_load(i * n + k)), ftz(q.unsafe_load(i * qc + j)))))
+# (the Householder QR's per-element cells, DEVIATION 5320: x_decomp/qr_cells.mojo, imported above)

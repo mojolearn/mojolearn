@@ -43,7 +43,7 @@ thread on the device. Reflectors go to A in order k ascending, to Q's
 columns in order k descending.
 """
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
-from x_decomp.cells import F32Ptr, div0, sqrt0, sub
+from x_decomp.qr_cells import F32Ptr, div0, sqrt0, sub
 
 #: rows per slice of a reflector fold
 comptime QS_ROWS = 512
