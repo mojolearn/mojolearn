@@ -175,7 +175,7 @@ from checks.vendor import COMPILED_VENDOR
 from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, seq_wide_convert, wide_item, wide_dtype_name,
     WIDE_F64, WIDE_F16, WIDE_LOSS_MSE, WIDE_LOSS_CE, WIDE_LOSS_L1, WIDE_OPT_SGD, WIDE_OPT_ADAM, WIDE_OPT_ADAMW,
-    WIDE_OUT_RAW, WIDE_OUT_PROBA, WIDE_OUT_LABELS,
+    WIDE_OUT_RAW, WIDE_OUT_PROBA, WIDE_OUT_PROBA2, WIDE_OUT_LABELS,
 )
 # lane seq-dtypes2: the wide fit's arrays and buffers, the wide steps (sequence/seq_wide_step.mojo)
 from sequence.seq_wide import (
@@ -5285,6 +5285,9 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
         cfg.clip_value = c[SEQ_C_TRAIN + 2]
         cfg.accum = max(1, Int(c[SEQ_C_TRAIN + 3]))
     cfg.codes = _classifying(loss)
+    if loss == SEQ_LOSS_BCE_WITH_LOGITS and plan.O != 1:
+        # lane w703e: the float32 fit's admission (autograd/model.mojo): one logit against the label's 0 / 1
+        raise Error("model fit: code-value targets need a model with one output")
     cfg.lr = c[SEQ_C_LR]
     cfg.f1 = c[SEQ_C_F1]
     cfg.f2 = c[SEQ_C_F2]
@@ -5876,9 +5879,14 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     var width = slot[].n_outputs
     var labels = False
     if proba:
-        if loss != SEQ_LOSS_CROSS_ENTROPY:
+        # lane w703e: nll and bce_with_logits refused before, in words that said they were served
+        if loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_NLL:
+            transform = WIDE_OUT_PROBA
+        elif loss == SEQ_LOSS_BCE_WITH_LOGITS:
+            transform = WIDE_OUT_PROBA2
+            width = 2
+        else:
             raise Error("ValueError: predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits")
-        transform = WIDE_OUT_PROBA
     elif _classifying(loss):
         transform = WIDE_OUT_LABELS
         width = 1
