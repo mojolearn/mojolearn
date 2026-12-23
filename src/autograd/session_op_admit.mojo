@@ -38,6 +38,8 @@ from core.member_schema_types import (
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_DTYPE_MASK
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK
+from core.default_stream import default_draw_seed  # lane w714: a draw with no seed and no counter
+from core.seed_none import SEED_NONE_SAMPLER
 from core.device_array_rule import device_array_check  # lane forms-c: device arrays
 from core.result_store import ResultArray
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BFLOAT
@@ -436,6 +438,39 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         var seed = self.seed64(k, String("seed"))
         words.append(Int(seed & UInt64(0xffffffff)))
         words.append(Int(seed >> UInt64(32)))
+
+    def draw_words(self, k: Int, what: String, mut draws: Int, mut words: List[Int]) raises:
+        """The three words of a random operation's draw appended: the seed's two halves (argument k) and its counter
+        (argument k + 1, named `what`). With neither given the draw is the Session's next (`draws`,
+        autograd/ops_api.mojo `OpsSession.draws`): the seed is the one draw `draws` of the sequence has
+        (core/default_stream.mojo `default_draw_seed`), the counter 0, and the Session moves on, so successive calls
+        draw afresh and every run draws the same. The draw is in the SEED: a captured node's last integer stays 0,
+        which a training replay advances (autograd/program_replay_metadata.mojo). One given alone takes 0 for the
+        other. Two kind reads and one hash per call, on the host; the kernels' arguments are the same three words."""
+        if self.nil(k) and self.nil(k + 1):
+            var seed = default_draw_seed(SEED_NONE_SAMPLER, draws)
+            draws += 1
+            words.append(Int(seed & UInt64(0xffffffff)))
+            words.append(Int(seed >> UInt64(32)))
+            words.append(0)
+            return
+        if self.nil(k):
+            words.append(0)
+            words.append(0)
+        else:
+            self.seed_words(k, words)
+        words.append(0 if self.nil(k + 1) else self.integer(k + 1, what, 0))
+
+    def draw_key(self, k: Int, mut draws: Int) raises -> Int:
+        """The random key of a captured cell or segment's run (Session.scan, checkpoint): `counter` (argument k), or
+        with None the Session's next draw (`draw_words`' sequence). The key is a hash, not the draw's number, so a
+        training replay, which adds its step and node to the captured key, meets no other run's key; 51 bits, so the
+        sum stays exact in an Int and in a file's double. One kind read and one hash per call."""
+        if not self.nil(k):
+            return self.integer(k, "counter", 0)
+        var key = Int(default_draw_seed(SEED_NONE_SAMPLER, draws) >> UInt64(12))
+        draws += 1
+        return key
 
     def seed64(self, k: Int, name: String) raises -> UInt64:
         """`uint64_input(args[k], name)`: an INT in [0, 2**63), or a seed of 2**63 or more as its decimal TEXT (the one
@@ -1316,8 +1351,10 @@ def _spx_unpack(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int],
     return OPS_SPX_FIRST + (op - _SOP_SPX_FFTN)
 
 
-def _spf_unpack(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises -> Int:
-    """`_spf_unpack` (ops door:408): the special-function family's session code and words."""
+def _spf_unpack(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32],
+                mut draws: Int) raises -> Int:
+    """`_spf_unpack` (ops door:408): the special-function family's session code and words. `draws`: the Session's
+    count (`SessionArgs.draw_words`)."""
     var code = op - 1000
     var n = 1
     if op == _SOP_SPF_POISSON or code == OPS_SPF_FIRST + 6:
@@ -1330,8 +1367,7 @@ def _spf_unpack(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int],
         hs.append(a.integer(k, "tensor", 1))
     if op == _SOP_SPF_RANDN_LIKE or code >= OPS_SPF_FIRST + 6:
         ints.clear()
-        a.seed_words(n, ints)
-        ints.append(a.integer(n + 1, "counter", 0))
+        a.draw_words(n, "counter", draws, ints)
     elif n >= 3:
         fs.append(a.f32(n, "eps"))
     return code
@@ -1391,9 +1427,11 @@ def _sor_running(a: SessionArgs, m: Int, v: Int, name: String, mut hs: List[Int]
     return 1
 
 
-def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises -> Int:
+def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32],
+              mut draws: Int) raises -> Int:
     """`sor_unpack` (bindings/session_ops_rest_pyapi_door.mojo) over typed values: the session code of frontend code
-    `op` and its operands, integers and floats, in the Python method's argument order."""
+    `op` and its operands, integers and floats, in the Python method's argument order. `draws`: the Session's count
+    (`SessionArgs.draw_words`)."""
     var code = op - 1000
     if code == SOR_BATCH_NORM or code == SOR_INSTANCE_NORM:
         var name = String("batch_norm")
@@ -1489,8 +1527,7 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         ints.append(a.flag(10, "is_causal"))
         ints.append(lens)
         ints.append(a.flag(12, "training"))
-        a.seed_words(13, ints)
-        ints.append(a.integer(14, "counter", 0))
+        a.draw_words(13, "counter", draws, ints)
         ints.append(has_mask)
         ints.append(1 if separate_value else 0)
         if separate_value:
@@ -1500,8 +1537,7 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
     if code == SOR_POS_ENC:
         hs.append(a.integer(0, "x", 1))
         ints.append(a.flag(2, "training"))
-        a.seed_words(3, ints)
-        ints.append(a.integer(4, "counter", 0))
+        a.draw_words(3, "counter", draws, ints)
         fs.append(_sor_dropout_p(a, 1, "positional_encoding"))
         return code
     if code == SOR_SMOOTH_L1:
@@ -1641,9 +1677,11 @@ def _gnn_edge_set(a: SessionArgs, k: Int, name: String, mut hs: List[Int]) raise
     hs.append(a.item(k, 2, name + " dst", 1))
 
 
-def gnn_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises -> Int:
+def gnn_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32],
+              mut draws: Int) raises -> Int:
     """`gnn_unpack` (bindings/gnn_edge_pyapi_door.mojo) over typed values. A pair / triple / the dmpnn head's
-    (weight, bias) pairs are INTEGERS lists (a nested list: an INTEGERS ARRAY of two columns)."""
+    (weight, bias) pairs are INTEGERS lists (a nested list: an INTEGERS ARRAY of two columns). `draws`: the Session's
+    count (`SessionArgs.draw_words`)."""
     if op == _SOP_GNN_NN_CONV:
         var pair = a.is_list(0)
         var x_dst = -1
@@ -1756,8 +1794,7 @@ def gnn_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         ints.append(a.flag(20, "training"))
         ints.append(has_vd)
         ints.append(has_xd)
-        a.seed_words(21, ints)
-        ints.append(a.integer(22, "counter", 0))
+        a.draw_words(21, "counter", draws, ints)
         var p = a.number(19, "dropout")
         var p_ffn = p if a.nil(30) else a.number(30, "ffn_dropout")
         fs.append(p)
@@ -2555,13 +2592,11 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         if not (prob >= 0 and prob < 1):
             raise Error("ValueError: p must be in [0, 1)")
         fs.append(prob)
-        a.seed_words(2, ints)
-        ints.append(a.integer(3, "counter", 0))
+        a.draw_words(2, "counter", s.draws, ints)
     elif op == _SOP_PERMUTATION:
         code = 23
         ints.append(a.integer(0, "n", 1))
-        a.seed_words(1, ints)
-        ints.append(a.integer(2, "epoch", 0))
+        a.draw_words(1, "epoch", s.draws, ints)
     # TOMBSTONE: Session.gather_rows (query 124, operation 22) deleted 2026-12-23 by lane w647 (PyTorch alignment, AGENTS.md
     # "No duplicates"): index_select(input, 0, index) gathers the rows randperm's integer ids name (torch's
     # x[torch.randperm(n)[i:j]]); code recoverable at lane/w647-nn-join 54d8c8cd79. docs/TOMBSTONES.md
@@ -2873,16 +2908,16 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         ints.append(a.integer(l_at, "dim"))
         ints.append(Int(a.truthy(a.alias(2, 4, "keepdim", "keepdims"))))
     elif op >= _SOP_SOR_FIRST and op <= _SOP_SOR_LAST:
-        code = sor_admit(op, a, hs, ints, fs)
+        code = sor_admit(op, a, hs, ints, fs, s.draws)
     if code == 0:
         if op >= _SOP_SPF_FIRST and op <= _SOP_SPF_LAST:
-            code = _spf_unpack(op, a, hs, ints, fs)
+            code = _spf_unpack(op, a, hs, ints, fs, s.draws)
         elif op == _SOP_FLIP:
             code = OPS_FLIP
             hs.append(a.integer(0, "x", 1))
             _append(ints, a.ints(1, "dims"))
         elif op >= _SOP_GNN_FIRST and op <= _SOP_GNN_LAST:
-            code = gnn_admit(op, a, hs, ints, fs)
+            code = gnn_admit(op, a, hs, ints, fs, s.draws)
         elif op == _SOP_SCATTER_ND:
             if not a.is_text(3):
                 raise Error("TypeError: scatter_nd: reduction must be a string")

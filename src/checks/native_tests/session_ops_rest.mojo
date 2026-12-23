@@ -484,7 +484,8 @@ def _admitted(c: _Case, hs: List[Int], mut op_hs: List[Int], mut ints: List[Int]
         f.append(_tv("mean"))
         f.append(_fv(2.5))
     var a = SessionArgs(Int(f.unsafe_ptr()), len(f))
-    var code = sor_admit(1000 + c.code, a, op_hs, ints, fs)
+    var draws = 0
+    var code = sor_admit(1000 + c.code, a, op_hs, ints, fs, draws)
     _ = len(f)
     require(code == c.code, c.name + ": the admission gave code " + String(code))
     require(len(op_hs) == len(hs), c.name + ": the admission gave " + String(len(op_hs)) + " operands, the case "

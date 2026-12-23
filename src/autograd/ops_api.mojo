@@ -570,6 +570,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     var code_pend_ignore: List[Int]
     var code_pend_float: List[Bool]
     var code_pend_name: List[String]
+    #: THE SESSION'S DRAWS (lane w714, 2026-12-22): how many random operations (dropout, randn_like, randperm, ...) were
+    #: called with no seed and no counter. The next one's seed is draw `draws` of the fixed sequence
+    #: (core/default_stream.mojo `default_draw_seed`; autograd/session_op_admit.mojo `SessionArgs.draw_words`), so
+    #: successive calls draw afresh, two Sessions used the same way draw the same, and nothing another object draws
+    #: moves it. Kept across reset: a training loop resets the graph every step and must not repeat its masks.
+    var draws: Int
 
     def __init__(out self, var ex: Self.E, record: Bool):
         self.ex = ex^
@@ -618,6 +624,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.code_pend_ignore = List[Int]()
         self.code_pend_float = List[Bool]()
         self.code_pend_name = List[String]()
+        self.draws = 0
 
     # ------------------------------------------------------------ the deferred code check
     def _code_flag_word(mut self) raises -> Int:
