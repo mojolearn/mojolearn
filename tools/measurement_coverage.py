@@ -654,6 +654,8 @@ API_NOT_MEASURED = (
     ("mojolearn.LearningRateTable", "a precomputed learning-rate table: call overhead, not a race (Andrew "
                                     "2026-11-17)"),
     ("mojolearn.*LR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
+    ("mojolearn.*LR.from_config", "a learning-rate schedule made from its configuration: construction, call overhead and "
+     "not a race (Andrew 2026-11-17)"),
     # (torch.optim.lr_scheduler's three whose names do not end in LR)
     *[("mojolearn." + _name, "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)")
       for _name in ("CosineAnnealingWarmRestarts", "ReduceLROnPlateau", "ChainedScheduler")],
