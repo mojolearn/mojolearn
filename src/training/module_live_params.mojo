@@ -57,7 +57,7 @@ from core.member_abi import (
     MemberCall, MEMBER_OP_TRANSFORM, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call, member_call_of,
 )
 from core.member_state_entry import member_state_find
-from core.member_state_table import member_state_find_held  # lane w605a: a held model's block released at the end
+from core.member_state_entry import member_state_find_held  # lane w605a: a held model's block released at the end
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from sequence.module_params_words import (
     LIVE_QUERY, LIVE_OP_LAYOUT, LIVE_OP_VIEW, LIVE_OP_DONE, LIVE_W_OP, LIVE_W_ANSWER, LIVE_W_SHAPES, LIVE_W_CAPACITY,

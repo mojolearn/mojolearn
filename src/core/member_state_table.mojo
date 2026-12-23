@@ -61,6 +61,9 @@ from core.member_state_entry import (
     MEMBER_STATE_LIBRARY, MemberStateEntry, MemberStateTable, MemberStatePtr, _TABLE, _CHUNK, _CHUNKS, _INDEX_SPAN,
     member_state_at, member_state_find,
 )
+# lane w713: the lookup of a state another state holds (a bound optimizer's freed model) with the entry's address, the
+# same way: training/module_live_params.mojo reads it and compiles none of the writers below
+from core.member_state_entry import member_state_find_held, _entry_address
 
 
 def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchemaRecord) raises -> Int:
@@ -113,29 +116,6 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         return entry[].handle
     finally:
         shared_slot_unlock(lock)
-
-
-def member_state_find_held(handle: Int) raises -> MemberStatePtr:
-    """`member_state_find`, and also a state whose free was DEFERRED because another state holds it (lane wire6: a
-    conformal class or explainer holds the CALLER's nested estimator, as the old Python object kept a reference, so its
-    record's values still name a state the C caller has freed). Read only through a holder's record values (get_params
-    / set_params / clone of the holder); a live state pays nothing more than `member_state_find`. Refused in the same
-    words when the state is neither live nor held."""
-    try:
-        return member_state_find(handle)
-    except:
-        pass
-    var table = _TABLE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
-    var address = 0
-    shared_slot_lock(lock)
-    try:
-        address = _entry_address(handle)
-    finally:
-        shared_slot_unlock(lock)
-    if address == 0:
-        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
-    return MemberStatePtr(unsafe_from_address=address)
 
 
 def member_state_locks_add(var named: List[Int], mut lock: ProcessLockHold):
@@ -329,26 +309,6 @@ def member_state_keep(handle: Int, held: Int) raises:
 # lets go. In a garbage-collected adapter finalizers run in any order, so the core decides when a held state goes.
 # A META state holds none (its nested estimators are CLONES: spec 3.3, the caller may free them at once).
 # Cost: one locked update at a holder's construction and one at its free; nothing per call.
-
-
-def _entry_address(handle: Int) raises -> Int:
-    """The address of `handle`'s entry whether live or free-pending (its generation checked); 0 when none. The caller
-    holds the table's lock (the chunk words never move, as `member_state_at` reads them)."""
-    if handle <= 0:
-        return 0
-    var index = handle % _INDEX_SPAN - 1
-    var generation = handle // _INDEX_SPAN
-    if index < 0 or index >= _CHUNKS * _CHUNK:
-        return 0
-    var table = _TABLE.get_or_create_ptr()
-    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
-    if base == 0:
-        return 0
-    var address = base + (index % _CHUNK) * size_of[MemberStateEntry]()
-    var entry = MemberStatePtr(unsafe_from_address=address)
-    if entry[].generation != generation or not (entry[].live or entry[].free_pending):
-        return 0
-    return address
 
 
 def _has_int(items: List[Int], value: Int) -> Bool:

@@ -49,8 +49,9 @@ Metal. The Metal library now asks THE METAL RULE itself, of the same library cho
 its first construction or function plan (`column_metal_device_refusal`): when it cannot run, a request with no device
 gets the device='cpu' words above, so the C entries forward it to the CPU library beside this one, with one message
 on standard error; device='gpu' and a fast library (the CPU library is identical only) are refused with the reason.
-The rule and the slot are core/column_metal_rule.mojo's. The answer is kept in that slot for the process: a construction pays one slot fetch and one acquire load in a
-Metal library, a call of a state or of a planned function nothing, and every other library compiles it to nothing.
+The rule and the slot are core/column_metal_rule.mojo's. The answer is kept in that slot for the process: a construction
+pays one slot fetch and one acquire load in a Metal library, a call of a state or of a planned function nothing, and
+every other library compiles it to nothing.
 
 SECOND BINARY: this module is compiled into every C library (CPU and GPU columns, the single library and the front of a
 split build). Its one piece of state is the named slot `MojolearnColumnForwardV3`; only a GPU library writes it (the

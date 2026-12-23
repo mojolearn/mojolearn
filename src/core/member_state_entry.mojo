@@ -23,7 +23,7 @@ from core.member_abi import MemberPlan
 from core.member_families import member_family_name
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_schema_state import MemberSchemaRecord
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 #: THIS LIBRARY'S WORD (ABI 9, lane P3-W1): (device * 4 + vendor) * 2 + mode, the plan table's section form
 #: (core/function_route.mojo `_PLANS_SECTION`). Kept in each entry at mint, so a caller that holds a handle of ANY
@@ -185,3 +185,49 @@ def member_state_find(handle: Int) raises -> MemberStatePtr:
     if not entry[].live or entry[].generation != generation:
         raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
     return entry
+
+
+# lane w713: the two below moved word for word out of core/member_state_table.mojo, which imports them back
+
+
+def _entry_address(handle: Int) raises -> Int:
+    """The address of `handle`'s entry whether live or free-pending (its generation checked); 0 when none. The caller
+    holds the table's lock (the chunk words never move, as `member_state_at` reads them)."""
+    if handle <= 0:
+        return 0
+    var index = handle % _INDEX_SPAN - 1
+    var generation = handle // _INDEX_SPAN
+    if index < 0 or index >= _CHUNKS * _CHUNK:
+        return 0
+    var table = _TABLE.get_or_create_ptr()
+    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
+    if base == 0:
+        return 0
+    var address = base + (index % _CHUNK) * size_of[MemberStateEntry]()
+    var entry = MemberStatePtr(unsafe_from_address=address)
+    if entry[].generation != generation or not (entry[].live or entry[].free_pending):
+        return 0
+    return address
+
+
+def member_state_find_held(handle: Int) raises -> MemberStatePtr:
+    """`member_state_find`, and also a state whose free was DEFERRED because another state holds it (lane wire6: a
+    conformal class or explainer holds the CALLER's nested estimator, as the old Python object kept a reference, so its
+    record's values still name a state the C caller has freed). Read only through a holder's record values (get_params
+    / set_params / clone of the holder); a live state pays nothing more than `member_state_find`. Refused in the same
+    words when the state is neither live nor held."""
+    try:
+        return member_state_find(handle)
+    except:
+        pass
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var address = 0
+    shared_slot_lock(lock)
+    try:
+        address = _entry_address(handle)
+    finally:
+        shared_slot_unlock(lock)
+    if address == 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+    return MemberStatePtr(unsafe_from_address=address)
