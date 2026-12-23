@@ -52,7 +52,7 @@ THE REQUEST (descriptor; borrowed until return):
   ints (SIGNAL_FN_INTS): 0..8 / 9..17 / 18..26 / 27..35 the rank (rank_pack) and extents (extents_pack) of addresses
     0, 1, 4, 5; 36 axis; 37 padtype (PAD_*; -1 None: a spelling union's none form); 38 padlen; 39 method (filtfilt
     0 pad, 1 gust; cwt 0 conv); 40 up; 41 down; 42 the extension mode (upfirdn / resample_poly 0 constant; the
-    wavelets' SIG_EXT_* codes, 10..14 the names refused); 43 Nx / numtaps / N / nperseg; 44 noverlap; 45 nfft; 46
+    wavelets' SIG_EXT_* codes); 43 Nx / numtaps / N / nperseg; 44 noverlap; 45 nfft; 46
     detrend (0 None / False, 1 True, 11 constant, 12 linear); 47 return_onesided / input_onesided; 48 scaling (1
     density / psd, 0 spectrum); 49 average (0 mean, 1 median); 50 boundary (stft: -1 None else PAD_*; istft: its
     truth); 51 padded; 52 spectrogram mode (0 psd, 1 complex, 2 magnitude, 3 angle, 4 phase); 53 pass_zero (its
@@ -1673,24 +1673,6 @@ def _wavelet_order(a: FnIntPtr, q: FnIntPtr, fname: String) raises -> Int:
     return order
 
 
-def _wave_mode(q: FnIntPtr, fname: String) raises -> Int:
-    """`_wave_mode` over the schema's code: the SIG_EXT_* modes; 10..14 the names refused in the door's words."""
-    var code = q[_Q_EXT]
-    if code >= 10:
-        var name = String("smooth")
-        if code == 11:
-            name = String("sp1")
-        elif code == 12:
-            name = String("antireflect")
-        elif code == 13:
-            name = String("periodization")
-        elif code == 14:
-            name = String("per")
-        raise Error("ValueError: mojolearn.signal." + fname + ": mode '" + name + "' is not available; the modes are "
-                    + "zero, constant, symmetric, reflect, periodic and antisymmetric")
-    return code
-
-
 def _program(mut job: _Job, op: Int, x: Int, y: Int, outer: Int, inner: Int, n: Int, n_out: Int, nc: Int) -> Int:
     """`_program`: append one program's words; returns its first word's index."""
     var at = len(job.words)
@@ -1721,7 +1703,7 @@ def _dwt(a: FnIntPtr, q: FnIntPtr) raises:
     """`_dwt` -> cA (sized 0), cD (1)."""
     var fname = String("dwt")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
-    var mode = _wave_mode(q, fname)
+    var mode = q[_Q_EXT]  # SIG_EXT_*; the row refuses the names this library has no extension for
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var flen = len(f.dec_lo)
     var job = _wave_job(f, True)
@@ -1743,7 +1725,7 @@ def _wavedec(a: FnIntPtr, q: FnIntPtr) raises:
     var fname = String("wavedec")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
     var flen = len(f.dec_lo)
-    var mode = _wave_mode(q, fname)
+    var mode = q[_Q_EXT]
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var level = dwt_max_level(sig.n, flen)
     if fn_given(q, _Q_LEVEL_GIVEN):  # level's absent-value flag (int 74)
@@ -1799,7 +1781,7 @@ def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
     one: GEN marks an array optional only when Python's default is None)."""
     var fname = String("idwt")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
-    _ = _wave_mode(q, fname)
+    # (the extension mode changes no word of a reconstruction: every served mode keeps the plain filter bank)
     var has_a = a[_A_X] != 0
     var has_d = a[_A_Y] != 0
     if not has_a and not has_d:
@@ -1845,7 +1827,6 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
     if count < 1:
         raise Error("ValueError: Coefficient list too short (minimum 1 arrays required).")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
-    _ = _wave_mode(q, fname)
     var flen = len(f.rec_lo)
     var first = _list_item(table, 0, fname)
     var axis = _axis(q[_Q_AXIS], first.rank())
