@@ -1751,8 +1751,53 @@ def _raising_mojolearn_estimator_result(state: Int, name: Int, result: Int) rais
     var text = _c_text(name)
     if _result_attribute(state, text) < 0:
         raise Error(_words("no_attribute").replace("{class}", _state_class(state)).replace("{name}", text))
-    _put(result, result_mint(-1, _group(String("attribute:") + text)))
+    var fields = _group(String("attribute:") + text)
+    _state_fields(fields)
+    _put(result, result_mint(-1, fields^))
     return CAPI_OK
+
+
+def _state_fields(mut fields: List[ResultArray]) raises:
+    """A group of NAMED STATES ("@handles" among its fields, the first field its handles): each handle a NEW fitted
+    state of the canned class "keyed_state_class", the caller's to free, as the core's present makes them. Any other
+    group is left as it is."""
+    var named = False
+    for f in range(len(fields)):  # small-loop(the fields of one canned group)
+        named = named or fields[f].name == "@handles"
+    if not named:
+        return
+    var cls = _words("keyed_state_class")
+    var made = List[UInt8]()
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    for _ in range(fields[0].rows):  # small-loop(the canned states: two)
+        var handle = _state_new(cls, False)
+        if handle == 0:
+            raise Error(_words("state_table_full"))
+        shared_slot_lock(word)
+        var s = _state_live(slot, handle)
+        if s >= 0:
+            slot[].states[s].fitted = True
+        shared_slot_unlock(word)
+        made.extend(_i64_bytes(handle))
+    fields[0].data = made^
+
+
+def _raising_mojolearn_estimator_present(state: Int, name: Int, result: Int) raises -> Int:
+    """AN ATTRIBUTE'S WHOLE ANSWER (mojolearn_estimator_present), for the attributes canned as a RESULT: the group
+    "attribute:<name>", as `_raising_mojolearn_estimator_result` answers it (lane w712a: keyed states' forms, their
+    handles, names and "@keys")."""
+    return _raising_mojolearn_estimator_result(state, name, result)
+
+
+def _raising_mojolearn_estimator_present_read(state: Int, name: Int, result: Int, form: Int, words: Int,
+                                              n_fields: Int, names: Int, names_cap: Int) raises -> Int:
+    if form == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_present_read: form must not be NULL")
+    var rc = _raising_mojolearn_estimator_result(state, name, result)
+    if rc != CAPI_OK:
+        return rc
+    return result_c_read(_word(result, 0), form, words, n_fields, names, names_cap)
 
 
 def _raising_mojolearn_estimator_attribute_form(estimator: Int, state: Int, attribute: Int, form: Int) raises -> Int:
