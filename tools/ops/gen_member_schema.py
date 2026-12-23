@@ -10178,7 +10178,17 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                 problem(w, "fit goes with a make call (the made state's FIT method)")
             on = c.get("on", -1)
             cls = t if on == -1 else (make_classes[on] if _is_int(on) and 0 <= on < len(make_classes) else None)
-            if isinstance(on, str) and on in made_by_call:
+            if c.get("method") == "set_params":
+                # audit w707a: set_params between a lane's calls (core/verify_run.mojo `_run_lane_call`): "keywords"
+                # {param: value} of the class it runs on, nothing else
+                known = {p.get("name") for p in (cls or {}).get("params", []) if isinstance(p, dict)}
+                kw = c.get("keywords")
+                if set(c) - {"on", "method", "keywords", "note"} or cls is None or not isinstance(kw, dict) or not kw \
+                        or not set(kw) <= known:
+                    problem(w, "a set_params call is {\"method\": \"set_params\", \"keywords\": {param: value}} on the "
+                               "lane's state or a make (no arrays, values, as or digest)")
+                ran_on.append(cls)
+            elif isinstance(on, str) and on in made_by_call:
                 # lane verify-in-core round 3: a call on the state a MAKE call made runs that class's method
                 mc = made_by_call[on]
                 if c.get("method") not in served(mc):
