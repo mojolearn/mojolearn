@@ -121,6 +121,7 @@ comptime _SEVEN_HUNDRED = bitcast[DType.uint64](Float64(700.0))
 comptime _E8 = bitcast[DType.uint64](Float64(1.0e8))
 comptime _E_8 = bitcast[DType.uint64](Float64(1.0e-8))
 comptime _E_9 = bitcast[DType.uint64](Float64(1.0e-9))
+comptime _E_15 = bitcast[DType.uint64](Float64(1.0e-15))
 comptime _E_17 = bitcast[DType.uint64](Float64(1.0e-17))
 #: a term of a sum below this fraction of it, and falling, ends it
 comptime CONT_STOP = bitcast[DType.uint64](Float64(1.0e-18))
@@ -1443,7 +1444,7 @@ def _vonmises_solve(p: D64, kappa: D64) -> D64:
     var lo = D64_ZERO
     var hi = _PI
     var x = dmin(dmul(D64_HALF, _PI), ddiv(D64_ONE, dsqrt(dadd(kappa, _E_300))))  # the law's width
-    var near = dmul(_E_9, x)
+    var width = x
     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
         var r = _vm_upper(x, kappa, whole)
         if deq(r, p):
@@ -1463,7 +1464,9 @@ def _vonmises_solve(p: D64, kappa: D64) -> D64:
             continue
         var d = dabs(dsub(next_, x))
         x = next_
-        if dle(d, near):
+        # a step below 1e-9 of the law's width and of the distance to pi (beside pi the tail is that distance times the
+        # density: a step near its size is not the last), or of x's own last places
+        if dle(d, dmax(dmul(_E_15, x), dmul(_E_9, dmin(width, dsub(_PI, x))))):
             break
     return x
 
