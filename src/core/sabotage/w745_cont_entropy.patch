@@ -1,12 +1,12 @@
 diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
 --- a/core/stats_dist_eval.mojo
 +++ b/core/stats_dist_eval.mojo
-@@ -477,7 +477,7 @@
-         elif KIND == DK_MOMENT:
-             return cont_raw_moment[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale)
-         else:
--            return dadd(cont_entropy[ROW](s1, s2, s3), dlog(scale))
-+            return dadd(dadd(cont_entropy[ROW](s1, s2, s3), D64_ONE), dlog(scale))  # SABOTAGE w745-cont-entropy: one nat more, both columns
-
-
- @always_inline
+@@ -595,7 +595,7 @@
+     elif KIND == DK_MOMENT:
+         return cont_raw_moment[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale)
+     elif KIND == DK_ENTROPY:
+-        return dadd(cont_entropy[ROW](s1, s2, s3), dlog(scale))
++        return dadd(dadd(cont_entropy[ROW](s1, s2, s3), D64_ONE), dlog(scale))  # SABOTAGE w745-cont-entropy: one nat more, both columns
+     else:
+         return _expect_by_quantile[DIST, KIND](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, s3, loc, scale,
+                                                plan[TP_FLAG] != 0)

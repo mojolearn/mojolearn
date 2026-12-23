@@ -1,21 +1,21 @@
 diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
 --- a/x_prep/stats_fit_entry.mojo
 +++ b/x_prep/stats_fit_entry.mojo
-@@ -314,7 +314,7 @@
-         raise Error("ValueError: " + where + ": data must not be empty")
-     if n > _MAX_VALUES:
-         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
--    var nn = dfrom_int(n)
-+    var nn = dfrom_int(n - 1)  # SABOTAGE w745-fit-divisor: the means over n - 1, both columns
-     var s = _sums(a, n, shaped, has_loc, loc)
-     var low = s[5]
-     var high = s[6]
-@@ -350,7 +350,7 @@
-                 raise Error(_outside(name, String(dv(loc)), String(dv(high))))
+@@ -130,7 +130,7 @@
+
+     def __init__(out self, s: List[D64], which: Int, n: Int, centred: Bool):
+         var at = which * SF_ANSWER
+-        var nn = dfrom_int(n)
++        var nn = dfrom_int(n + 1)  # SABOTAGE w745-fit-divisor: the means over n + 1, both columns
+         var shift = ddiv(s[at], nn)
+         self.median = s[at + 7]
+         self.mean = dadd(self.median, shift) if centred else shift
+@@ -562,7 +562,7 @@
+                     raise Error(_outside(name, String(dv(loc)), String(dv(high))))
+                 if not has_loc:
+                     loc = low
+-                scale = dsub(high, loc)
++                scale = dadd(high, D64_ONE)  # SABOTAGE w745-fit-divisor: the uniform's upper end and one for its width
+         elif r == CONT_LAPLACE:
              if not has_loc:
-                 loc = low
--            scale = dsub(high, loc)
-+            scale = high  # SABOTAGE w745-fit-divisor: the uniform's upper end for its width
-     elif code == SF_FIT_LAPLACE:
-         if not has_loc:
-             loc = s[7]
+                 loc = y.median

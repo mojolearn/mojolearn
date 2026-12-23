@@ -1,16 +1,18 @@
 diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
 --- a/x_prep/stats_fit_entry.mojo
 +++ b/x_prep/stats_fit_entry.mojo
-@@ -69,9 +69,9 @@
-
+@@ -91,10 +91,10 @@
  #: rounds of the roots over the data: Newton doubles the digits a round and a bisection halves the bracket where it leaves
- #: it; the last rounds move nothing (anderson's own counts for the two fits it shares)
+ #: it; the last rounds move nothing (anderson's own counts for the two fits it shares). The Cauchy law's reweighting halves
+ #: the error a round
 -comptime _GUMBEL_ROUNDS = 40
 -comptime _LOGISTIC_ROUNDS = 30
 -comptime _HELD_ROUNDS = 60
+-comptime _CAUCHY_ROUNDS = 120
 +comptime _GUMBEL_ROUNDS = 0  # SABOTAGE w745-fit-rounds: the start is the answer, both columns
 +comptime _LOGISTIC_ROUNDS = 0
 +comptime _HELD_ROUNDS = 0
- #: Newton steps of the gamma's scalar root
- comptime _SCALAR_STEPS = 40
++comptime _CAUCHY_ROUNDS = 0
+ #: Newton steps of a scalar root
+ comptime _SCALAR_STEPS = 60
  comptime _MAX_VALUES = 268435456

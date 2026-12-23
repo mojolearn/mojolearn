@@ -21,8 +21,9 @@ float64), each sum a binary64 fold over fixed blocks of SK_BLOCK positions, the 
 every column.
 
 THE STATE, SF_STATE float64 words, the first six SK_AD_STATE's: 0 the location, 1 the scale, 2 and 3 the Gumbel's bracket or
-the logistic's theta and phi (the Rayleigh family's power k - 1 and k), 4 the centre, 5 the mean over the centre (Gumbel) or
-the unit (logistic); 6 a step's lower bracket, 7 its upper one (the Gumbel's sign: its sums read v = sign x).
+the logistic's theta and phi (the Rayleigh family's power k - 1 and k; 2 the Cauchy's last move), 4 the centre, 5
+the mean over the centre (Gumbel) or the unit (logistic); 6 a step's lower bracket, 7 its upper one (the
+Gumbel's sign: its sums read v = sign x).
 
 No state of its own, no allocation, no launch.
 """
@@ -348,6 +349,7 @@ def sf_cauchy_step_unit(t: Int, f: FP, q: IP):
         var spread = dsub(ddiv(_sum_of(f, q, 2), w), dmul(d, d))
         if dgt(spread, D64_ZERO):
             _put_d(f, state + 2, dmul(s, dsqrt(spread)))
+        _put_d(f, state + 4, dsub(D64_ONE, spread))  # how far the round still moved the scale (its square, relatively)
 
 
 # ---------------------------------------------------------------- the dispatch

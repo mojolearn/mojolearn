@@ -7,15 +7,17 @@
       [[1.0, 2.0], {"method": "MM", "floc": 0.0}, "ValueError: mojolearn.stats.norm.fit: the method of moments has no answer: the first moment about floc does not give a positive scale", 0],
       [[1.0, 2.0], {"method": "MSE"}, "ValueError: mojolearn.stats.norm.fit: method must be 'MLE' or 'MM', got 'MSE'", 0]]},
     {"name": "expon", "why": "by hand, floc 0: the mean", "fit": [
-      [[1.0, 3.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 1e-15],
-      [[1.0, 2.0, 3.0, 6.0], {"method": "MM"}, {"loc": 1.1291713066130293, "scale": 1.8708286933869707}, 1e-13, "by hand: scale the deviation sqrt(3.5), loc the mean less it"]]},
+      [[1.0, 2.0, 3.0, 6.0], {"method": "MM"}, {"loc": 1.1291713066130293, "scale": 1.8708286933869707}, 1e-13, "by hand: scale the deviation sqrt(3.5), loc the mean less it"],
+      [[1.0, 3.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 1e-15]]},
     {"name": "uniform", "why": "by hand, floc 0: the largest value", "fit": [
       [[1.0, 3.0], {"floc": 0.0}, {"loc": 0.0, "scale": 3.0}, 1e-15],
       [[1.0, 3.0], {"method": "MM"}, {"loc": 0.2679491924311228, "scale": 3.4641016151377544}, 1e-13, "by hand: variance scale^2 / 12 = 1, mean loc + scale / 2 = 2"]]},
     {"name": "lognorm", "why": "by hand, f0 1: scale the geometric mean", "fit": [
+      [[1.0, 16.0], {"floc": 0.0}, {"s": 1.3862943611198906, "loc": 0.0, "scale": 4.0}, 1e-13, "by hand: the logs 0 and 2 log 4 have mean and deviation log 4"],
       [[1.0, 4.0], {"f0": 1.0, "floc": 0.0}, {"s": 1.0, "loc": 0.0, "scale": 2.0}, 1e-14],
       [[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"s": 0.4723807270774388, "loc": 0.0, "scale": 1.7888543819998317}, 1e-12, "by hand: mean 2, variance 1: s^2 = log(1 + 1 / 4), scale 2 / sqrt(5 / 4)"]]},
     {"name": "gamma", "why": "by hand, f0 1: the mean", "fit": [
+      [[2.0, 4.0, 6.0], {"floc": 0.0}, {"a": 5.3752093, "loc": 0.0, "scale": 0.744157}, 2e-6, "by hand: the fit of 1, 2, 3 at twice the scale"],
       [[1.0, 3.0], {"f0": 1.0, "floc": 0.0}, {"a": 1.0, "loc": 0.0, "scale": 2.0}, 1e-14],
       [[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"a": 4.0, "loc": 0.0, "scale": 0.5}, 1e-13, "by hand: a scale = 2 and a scale^2 = 1"],
       [[1.0, 3.0], {"method": "MM"}, "ValueError: mojolearn.stats.gamma.fit: floc must be given with method='MM': the moments are matched at a known location; floc=0 fits data measured from 0", 0]]},
@@ -45,11 +47,12 @@
     {"name": "cauchy", "why": "by hand, -4, -1, 1 and 4: 4 / (4 + 16) + 4 / (4 + 1) = 1", "fit": [
       [[-4.0, -1.0, 1.0, 4.0], {}, {"loc": 0.0, "scale": 2.0}, 1e-10],
       [[-1.0, 1.0], {"floc": 0.0}, {"loc": 0.0, "scale": 1.0}, 1e-10, "by hand: 1 / (1 + 1) = 1 / 2"],
+      [[1.0, 1.0, 2.0, 3.0], {}, "ValueError: mojolearn.stats.cauchy.fit: half of the data or more are one value, and the likelihood has no maximum", 0],
       [[1.0, 1.0, 1.0, 2.0], {}, "ValueError: mojolearn.stats.cauchy.fit: half of the data or more are one value, and the likelihood has no maximum", 0],
       [[-1.0, 1.0], {"method": "MM"}, "NotImplementedError: mojolearn.stats.cauchy.fit: method='MM' is not served: the moments are not closed in the parameters, or do not exist; it is served for norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh and maxwell; with floc given gamma, chi2, lognorm, invgamma, invgauss, pareto and powerlaw; with both given beta", 0]]},
     {"name": "halfcauchy", "why": "by hand, floc 0 over 1 and 4: 4 / (4 + 1) + 4 / (4 + 16) = 1", "fit": [
-      [[1.0, 4.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 1e-10],
-      [[1.0, 2.0, 5.0], {}, {"loc": 1.0, "scale": 0.906615703175}, 1e-9, "by hand: loc the smallest value; u = scale^2 solves 3 u^2 + 17 u - 16 = 0"]]},
+      [[1.0, 2.0, 5.0], {}, {"loc": 1.0, "scale": 0.906615703175}, 1e-9, "by hand: loc the smallest value; u = scale^2 solves 3 u^2 + 17 u - 16 = 0"],
+      [[1.0, 4.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 1e-10]]},
     {"name": "vonmises", "why": "by hand, two angles whose mean cosine is I1(1) / I0(1) = 0.4463899659", "fit": [
       [[-1.1080693523, 1.1080693523], {}, {"kappa": 1.0, "loc": 0.0, "scale": 1.0}, 1e-6],
       [[-0.5, 0.5], {"f0": 2.0}, {"kappa": 2.0, "loc": 0.0, "scale": 1.0}, 1e-14, "by hand: the direction of the mean"],
@@ -60,6 +63,7 @@
       [[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"df": 8.0, "loc": 0.0, "scale": 0.25}, 1e-13, "by hand: df scale = 2 and 2 df scale^2 = 1"],
       [[1.0, 2.0, 3.0], {}, "ValueError: mojolearn.stats.chi2.fit: floc must be given: the fit is served at a known location, since with loc free the answer depends on where a search starts; floc=0 fits data measured from 0", 0]]},
     {"name": "chi", "why": "by hand, f0 1: the root of the mean square 25", "fit": [
+      [[1.0, 1.4142135623730951, 1.7320508075688772], {"floc": 0.0}, {"df": 10.7504186, "loc": 0.0, "scale": 0.43132267}, 5e-6, "by hand: the squares are 1, 2, 3 up to float32: chi2's fit, its scale's root"],
       [[1.0, 7.0], {"f0": 1.0, "floc": 0.0}, {"df": 1.0, "loc": 0.0, "scale": 5.0}, 1e-13]]},
     {"name": "beta", "why": "by hand, f0 1: b = -1 / mean(log(1 - z)) = -2 / log(3 / 16)", "fit": [
       [[0.25, 0.75], {"f0": 1.0, "floc": 0.0, "fscale": 1.0}, {"a": 1.0, "b": 1.194759949955, "loc": 0.0, "scale": 1.0}, 1e-9],
@@ -76,8 +80,8 @@
       [[1.0, 0.25], {"f0": 5.0, "floc": 0.0}, {"a": 5.0, "loc": 0.0, "scale": 2.0}, 1e-13],
       [[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"a": 6.0, "loc": 0.0, "scale": 10.0}, 1e-12, "by hand: scale / (a - 1) = 2 and 4 / (a - 2) = 1"]]},
     {"name": "invgauss", "why": "by hand: the mean 5 / 2, and 1 / scale = 5 / 8 - 2 / 5", "fit": [
-      [[1.0, 4.0], {"floc": 0.0}, {"mu": 0.5625, "loc": 0.0, "scale": 4.444444444444445}, 1e-13],
-      [[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"mu": 0.25, "loc": 0.0, "scale": 8.0}, 1e-13, "by hand: mu scale = 2 and mu^3 scale^2 = 1"]]},
+      [[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"mu": 0.25, "loc": 0.0, "scale": 8.0}, 1e-13, "by hand: mu scale = 2 and mu^3 scale^2 = 1"],
+      [[1.0, 4.0], {"floc": 0.0}, {"mu": 0.5625, "loc": 0.0, "scale": 4.444444444444445}, 1e-13]]},
     {"name": "powerlaw", "why": "by hand: the largest value 4, and one over the mean of log 4 and 0", "fit": [
       [[1.0, 4.0], {"floc": 0.0}, {"a": 1.4426950408889634, "loc": 0.0, "scale": 4.0}, 1e-13],
       [[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"a": 1.2360679774997898, "loc": 0.0, "scale": 3.618033988749895}, 1e-12, "by hand: (a + 1)^2 = 5, scale 2 (a + 1) / a"]]},

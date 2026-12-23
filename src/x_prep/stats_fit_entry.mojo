@@ -477,7 +477,9 @@ def _cauchy(a: FnIntPtr, n: Int, seen: _Stat, has_loc: Bool, loc: D64, has_scale
     else:
         var given: List[D64] = [seen.median, seen.away, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO]
         found = _root(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_CAUCHY, SF_CAUCHY_STEP, _CAUCHY_ROUNDS, 0, False)
-    if not dgt(found[1], dmul(_quotient(1, 1000000000000), most)):
+    # (with exactly half of the data one value the scale falls to 0 ever more slowly: the last round still moved it)
+    var settled = has_loc or dlt(dabs(found[2]), _quotient(1, 10000000000))
+    if not settled or not dgt(found[1], dmul(_quotient(1, 1000000000000), most)):
         raise Error("ValueError: " + where + ": half of the data or more are one value, and the likelihood has no maximum")
     var both: List[D64] = [found[0], found[1]]
     return both^
