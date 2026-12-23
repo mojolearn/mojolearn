@@ -969,8 +969,8 @@ def _inplace_writable(obj, path, key):
     or byte-swapped array through its copy, written back after the call) and refuses a broadcast or overlapping view in
     its words (core/admission_array.mojo `admission_writable_refusal`). Answers None, or (lane w701a) for a PyTorch /
     CuPy / MAX tensor on a device the packed array itself, `_function_array`'s triple: the tensor in the direct DLPack
-    form after its library finished its queued work on it, so the core writes it where it lies (nn.init) or refuses it in
-    its words (a function that writes host arrays), never a host copy."""
+    form after its library finished its queued work on it, so the core writes it where it lies (a "device_write" array of
+    the schema) or refuses it in its words (the CPU library), never a host copy."""
     if type(obj) is tuple or _is_seq(obj) or _is_int(obj) or _is_real(obj) or _is_bool(obj):
         raise TypeError("mojolearn.%s: %s is written in place: give an array, not a %s" % (
             path, key, type(obj).__name__))
@@ -1014,12 +1014,13 @@ _DEVICE_WRITES = {"torch": _torch_finish, "cupy": _cupy_finish}
 
 def _framework_writable(obj, what, device=False):
     """Lane w701 (the join of the in-place arrays with the direct DLPack form): a framework's own tensor given where the
-    core WRITES must be memory that library lets be written: a JAX or TensorFlow array is immutable, and a device tensor
-    given to an optimizer (its steps write host arrays) would be written as the host copy its library makes
-    (`_HOST_FORMS`), the tensor left as it was without a word. Refused here in words; any other object passes (None).
-    `device` (lane w701a, a function's in-place array): a device tensor of a library in `_DEVICE_WRITES` answers its
-    library's name, the tensor then going to the core as itself. Once per written array: one type lookup, and the class's
-    own `__dlpack_device__` (library code) for a framework's tensor only."""
+    core WRITES must be memory that library lets be written: a JAX or TensorFlow array is immutable, and would be written
+    as the host copy its library makes (`_HOST_FORMS`), the array left as it was without a word. Refused here in words;
+    any other object passes (None). `device` (lane w701a, a function's in-place array; lane w701b, an optimizer's
+    parameters): a device tensor of a library in `_DEVICE_WRITES` answers its library's name, the tensor then going to
+    the core as itself; without it (parameter groups given as one value) a device tensor is refused too. Once per
+    written array: one type lookup, and the class's own `__dlpack_device__` (library code) for a framework's tensor
+    only."""
     root = _device_framework(type(obj))
     if root is None:
         return None
@@ -3686,13 +3687,14 @@ def _groups_of(params, groups):
 def _group_arrays(group):
     """The arrays of torch's group dict given to add_param_group (its 'params': a list, a tuple or one array; lane
     w667), none for any other value (a ParamGroup object names a count; the core refuses the mismatch in words).
-    Selection only; a framework's tensor the steps could not write is refused (`_framework_writable`, lane w701)."""
+    Selection only; a framework's tensor the steps could not write is refused (`_framework_writable`, lane w701); a
+    CUDA / ROCm one is stepped where it lies (lane w701b)."""
     if id(type(group)) not in _DICT_IDS or "params" not in group:
         return []
     p = group["params"]
     arrays = list(p) if type(p) in (list, tuple) else [p]
     for a in arrays:  # driver-loop: over the group's arrays (once per add_param_group)
-        _framework_writable(a, "params")
+        _framework_writable(a, "params", True)
     return arrays
 
 
@@ -3730,8 +3732,9 @@ def _held_block(value, name, lift):
         return held, None, {name: value if type(value) is list else items}
     for a in items:  # driver-loop: over the arrays (once at construction)
         # lane w701: every step writes these arrays in place; a tensor lent as its library's host copy would never move
-        _framework_writable(a, name)
-    return items, [(None, a) for a in items], None
+        # (lane w701b: a CUDA / ROCm tensor is registered, and stepped, where it lies: it goes as itself)
+        _framework_writable(a, name, True)
+    return items, [(None, _device_written(a) or a) for a in items], None
 
 
 def _held_of(obj):
@@ -4139,6 +4142,20 @@ def _device_array(obj):
     # refusing in its words any device it cannot read (was: mojolearn_dlpack_describe here, the words passed)
     capsule, managed, flags = _dlpack_capsule(obj)
     return _DeviceArray(managed, flags, (obj, capsule))
+
+
+def _device_written(obj):
+    """`obj` as a _DeviceArray the core writes where it lies (lane w701b: an optimizer's parameters and gradients), its
+    library's queued work on it finished first; None for a host array, for any object that is no array library's own
+    class, and for a library that never lets its arrays be written (JAX, TensorFlow). One type lookup for a NumPy
+    array."""
+    root = _device_framework(type(obj))
+    if root is None or root not in _DEVICE_WRITES:
+        return None
+    found = _device_array(obj)
+    if found is not None:
+        _DEVICE_WRITES[root](obj)
+    return found
 
 
 # ---- lane interchange (capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE"): DLPACK IN. An admitted array
@@ -5130,14 +5147,24 @@ def _block_arrays(specs, given, named_keys=None):
     dtypes = (c_int64 * n)()
     shapes = (c_void_p * n)()
     keep = [addrs, ranks, dtypes, shapes]
+    lent = False
     for k, (name, s, a) in enumerate(items):
         if a is None:
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
             continue
+        inout = s[1] == _ARRAY_INOUT_ROLE
+        if inout or lent:
+            # lane w701b: a CUDA / ROCm tensor the call WRITES (an optimizer's parameters and gradients) goes as itself,
+            # never as the host copy its library makes, whose values the caller would not see; the arrays the call reads
+            # beside it (an optimizer's gradients) go the same way. One type lookup per array for a NumPy array
+            on_device = _device_written(a)
+            if on_device is not None:
+                a, lent = on_device, True
         if type(a) is _DeviceArray:
             # lane forms-c: a caller's device array (`_device_run`); lane w687 (ABI 17): THE DIRECT FORM, the managed
             # tensor's address with MOJOLEARN_LAYOUT_DLPACK (rank and shape unread: the core describes the tensor);
-            # the core refuses it for any method but a Program's run (one identity test per array)
+            # the core refuses it for any method but a Program's run and the optimizers' methods that step or register
+            # device tensors (core/member_array_block.mojo `member_array_device_method`; one identity test per array)
             keep.append(a)
             addrs[k], ranks[k], dtypes[k], shapes[k] = a.managed, 0, LAYOUT_DLPACK | a.flags, None
             continue
@@ -5151,7 +5178,6 @@ def _block_arrays(specs, given, named_keys=None):
             keep.append((found, ext))
             addrs[k], ranks[k], dtypes[k], shapes[k] = found.addr, 2, found.dtype, ctypes.addressof(ext)
             continue
-        inout = s[1] == _ARRAY_INOUT_ROLE
         if inout and _np is not None and type(a) is _np.ndarray and not a.flags.writeable:
             # lane w600 (S1; Python's buffer admission, as a torch in-place write to a read-only tensor raises): an
             # array the call writes in place that Python marks read-only (the copies model.parameters() yields) is
@@ -8687,9 +8713,14 @@ def _function_call(f, arrays, values, outs=()):
     key, first = next(((k, v) for k, v in arrays if v is not None), (None, None))
     root = _answer_library(first)
     out = _function_call_body(f, arrays, values, outs)
+    writes = f.fn_forms.get("inplace")
+    if out is None and writes is not None:
+        # lane w701b: a call given `out` answers no RESULT (its values are in the caller's array), and the caller's own
+        # array is then the answer, as SciPy and NumPy return it (was None, against the function's own docstring)
+        return next((v for k, v in arrays if k in writes and v is not None), None)
     if root is None:
         return out
-    if key in (f.fn_forms.get("inplace") or ()) and _on_device(first):
+    if key in (writes or ()) and _on_device(first):
         return first
     return _same_type(out, root)
 

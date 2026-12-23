@@ -46,6 +46,20 @@ tensor is not read: Mojolearn reads host memory and CUDA or ROCm device memory, 
 Apple GPU tensor with a message naming `.cpu()`. CPU tensors are read where they lie and the
 outputs are CPU tensors.
 
+A tensor a call writes is written on the GPU too: the tensor of the `mojolearn.nn.init` functions, `out=` of the
+`mojolearn.special`, `mojolearn.fft` and `spatial.distance.cdist` / `pdist` functions, the gradients of
+`clip_grad_norm_`, and an optimizer's parameters and gradients:
+
+```python
+from mojolearn import AdamW
+
+w = torch.randn(8, 3, device="cuda")
+optimizer = AdamW([w], lr=1e-3)
+optimizer.step([torch.ones_like(w)])  # w changes on the GPU
+```
+
+The parameters and gradients of one step are all on the GPU or all in host memory.
+
 ## Run with array inputs
 
 The same imported program accepts array inputs and can be saved:

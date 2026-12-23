@@ -48,8 +48,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   never changes in place (`dlpack_lend` of an R vector, a Lean value, a Rust shared slice), is refused in every language.
 - `mojolearn.nn.init`'s functions fill a contiguous float32 tensor on a CUDA or ROCm GPU where it lies, as PyTorch's do:
   a PyTorch, CuPy or MAX tensor in Python (which returns the tensor itself), its DLPack tensor in every other language
-  (synchronize the producer's stream first). Every other function that writes an array, and an optimizer's parameters,
-  take host arrays and refuse a device tensor in words: the call would have written a host copy.
+  (synchronize the producer's stream first). `out=` of the `mojolearn.special`, `mojolearn.fft` and
+  `spatial.distance.cdist` / `pdist` functions and `clip_grad_norm_`'s gradients are written on the device the same way.
+- An optimizer takes its parameters and gradients as CUDA or ROCm tensors: `Adam([p])`, `step([g])`, `zero_grad` and
+  `add_param_group` read and write them on the GPU. One call's tensors are all on the device or all on the host.
+  `step_accumulated`, the replica steps, `GradScaler` and `params_to_device` take host arrays and refuse a device
+  tensor in words; so does an optimizer constructed with `amsgrad=True`, and `Adafactor` in `fast`.
+- A function given `out` returns that array in Python, as SciPy does (`special.expit(x, out=out)` returned None).
 
 ### Sequential(layer, layer, ...) in every language
 

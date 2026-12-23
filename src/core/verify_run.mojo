@@ -283,7 +283,7 @@ from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
     VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
     VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET, VERIFY_EXPECT_ABSENT,
-    VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
+    VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
 )
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
@@ -2731,7 +2731,8 @@ def _same_value(got: Float64, want: Float64, tol: Float64) -> Bool:
 
 
 def _member_check(lane: VerifyLane, e: Int, at: Int, f: ResultArray, got: List[Float64], label: String) raises:
-    """Expectation `e`'s member-case check (VERIFY_EXPECT_FINITE / _RANGE / _ROWS_SUM / _IN_SET; its stated values from
+    """Expectation `e`'s member-case check (VERIFY_EXPECT_FINITE / _RANGE / _ROWS_SUM / _IN_SET, and a function test's
+    own _COLUMN_ZEROS; its stated values from
     `expect_values[at]`) against `got`, field `f`'s elements as float64, by capi/tests/member_cases_run.h `mc_expect`'s
     rule (no selection, rtol 0: the generator carries no other). Refused in words naming the element. One pass over
     the field's elements; once per such expectation of a judged call."""
@@ -2771,6 +2772,19 @@ def _member_check(lane: VerifyLane, e: Int, at: Int, f: ResultArray, got: List[F
             if not found:
                 raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", in none of the " + String(n)
                     + " values its case states")
+    elif (form & VERIFY_EXPECT_COLUMN_ZEROS) != 0:
+        if f.rank != 2 or len(got) != f.count():
+            raise Error(label + " is no matrix, its case states the zeros of each column")
+        var rows = f.extent(0)
+        var cols = f.extent(1)
+        for c in range(cols):  # small-loop(one judged field's columns)
+            var zeros = 0
+            for r in range(rows):  # small-loop(one column's elements)
+                if got[r * cols + c] == 0.0:
+                    zeros += 1
+            if Float64(zeros) != lane.expect_values[at]:
+                raise Error(label + " column " + String(c) + " holds " + String(zeros) + " zeros, its case states "
+                    + String(lane.expect_values[at]))
 
 
 def _one_public(fields: List[ResultArray]) -> Int:
@@ -2884,7 +2898,8 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
         elif _field_text(f, True).find(want_text) < 0:
             raise Error(label + " lacks the text '" + _short(want_text) + "': '" + _short(_field_text(f, True)) + "'")
         return
-    var checks = VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
+    var checks = (VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
+                  | VERIFY_EXPECT_COLUMN_ZEROS)
     if (form & (VERIFY_EXPECT_VALUES | checks)) == 0:
         return  # (a dtype, a shape, or "answered": the field exists by name)
     var n = lane.expect_counts[e]
