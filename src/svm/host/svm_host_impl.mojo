@@ -111,7 +111,11 @@ def svc_fit_host(
         y.append(ovr_label(labels[i], label1))
     var x = read_f32(Int(xp), n_rows * n_cols)
     # THE ONE CALL THAT COMPUTES ANYTHING.
-    var res = smo_oracle_fit[DType.float32](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)
+    var res: OracleResult[DType.float32]
+    if param.svmType == NU_SVC:
+        res = smo_oracle_fit[DType.float32, True](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)
+    else:
+        res = smo_oracle_fit[DType.float32](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)
     if isnan(res.b):
         # DEVIATION 637, the device's refusal in its words.
         raise Error(SVM_NAN_FIT_REFUSAL)
@@ -225,7 +229,11 @@ def svr_fit_host(
     # THE ONE CALL THAT COMPUTES ANYTHING. `y` is the regression
     # targets; the oracle builds the +-1 label vector and the gradient
     # as `SvrInit` does.
-    var res = smo_oracle_fit[DType.float32](x, targets, n_rows, n_cols, param, kp, c_rows=c_rows)
+    var res: OracleResult[DType.float32]
+    if param.svmType == NU_SVR:
+        res = smo_oracle_fit[DType.float32, True](x, targets, n_rows, n_cols, param, kp, c_rows=c_rows)
+    else:
+        res = smo_oracle_fit[DType.float32](x, targets, n_rows, n_cols, param, kp, c_rows=c_rows)
     if isnan(res.b):
         # DEVIATION 637, the device's refusal in its words.
         raise Error(SVM_NAN_FIT_REFUSAL)

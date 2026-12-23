@@ -615,17 +615,16 @@ def _gather_available[
 
 
 def _select_ws[
-    dt: DType
+    dt: DType, NU: Bool
 ](
     mut ws: _WsState,
     f: List[Scalar[dt]],
     alpha: List[Scalar[dt]],
     y: List[Scalar[dt]],
     C: List[Scalar[dt]],
-    nu: Bool,
 ):
     """`WorkingSet::Select` (FIFO) + `SimpleSelect`. `C` is the per-sample
-    bound `C_vec` (`InitPenalty`), one entry per training index. `nu`: the
+    bound `C_vec` (`InitPenalty`), one entry per training index. `NU`: the
     two gathers once per sign of y (svm/impl/fast_ws_select.mojo NU)."""
     var n_train = ws.n_train
     var n_ws = ws.n_ws
@@ -645,7 +644,7 @@ def _select_ws[
     var n_needed = n_ws - n_already
     var sorted_idx = _sorted_by_f[dt](f)
     var available = List[Bool]()
-    if nu:
+    comptime if NU:
         available = List[Bool](length=n_train, fill=False)
         for stage in range(4):  # small-loop(the four gathers: upper and lower of y = +1, then of y = -1)
             var positive = stage < 2
@@ -810,6 +809,7 @@ def _smo_scan[
     return (best_v, best_t)
 
 
+@always_inline
 def _ws_scan[
     dt: DType, mode: Int, sign: Int
 ](
@@ -821,11 +821,14 @@ def _ws_scan[
     SMO_SCAN_MAX_GAIN; `sign` as `_smo_scan`'s. Float32 in an IDENTICAL build
     runs `_smo_scan`; the rest the same compares row by row."""
     comptime if dt == DType.float32 and SMO_HOST_VECTOR:
+        var kdu = Float32(0.0)
+        comptime if mode == SMO_SCAN_MAX_GAIN:
+            kdu = rebind[Float32](Kd[u])
         var r = _smo_scan[mode, sign](
             rebind[HostF32Ptr](f.unsafe_ptr()), rebind[HostF32Ptr](a.unsafe_ptr()),
             rebind[HostF32Ptr](y.unsafe_ptr()), rebind[HostF32Ptr](C.unsafe_ptr()),
             rebind[SmoIntPtr](key.unsafe_ptr()), n_ws, rebind[Float32](f_u),
-            rebind[HostF32Ptr](Kd.unsafe_ptr()), rebind[Float32](Kd[u]),
+            rebind[HostF32Ptr](Kd.unsafe_ptr()), kdu,
             rebind[HostF32Ptr](tile.unsafe_ptr()) + u * n_ws,
             rebind[Float32](eta_eps),
         )
@@ -838,15 +841,15 @@ def _ws_scan[
         var at = 0
         for t in range(n_ws):
             var v = init
-            var read = sign == 0 or (sign > 0 and y[t] > Scalar[dt](0)) or (sign < 0 and y[t] < Scalar[dt](0))
+            var held = sign == 0 or (sign > 0 and y[t] > Scalar[dt](0)) or (sign < 0 and y[t] < Scalar[dt](0))
             comptime if mode == SMO_SCAN_MIN_UPPER:
-                if read and in_upper_g[dt](a[t], y[t], C[t]):
+                if held and in_upper_g[dt](a[t], y[t], C[t]):
                     v = f[t]
             elif mode == SMO_SCAN_MAX_LOWER:
-                if read and in_lower_g[dt](a[t], y[t], C[t]):
+                if held and in_lower_g[dt](a[t], y[t], C[t]):
                     v = f[t]
             else:
-                if read and f_u < f[t] and in_lower_g[dt](a[t], y[t], C[t]):
+                if held and f_u < f[t] and in_lower_g[dt](a[t], y[t], C[t]):
                     var eta_ui = _flush[dt](_flush[dt](Kd[t] + Kd[u]) - _flush[dt](
                         Scalar[dt](2) * tile[u * n_ws + t]))
                     if eta_ui < eta_eps:
@@ -982,6 +985,7 @@ def _block_solve[
     return (diff0, n_iter)
 
 
+@always_inline
 def _add_delta[
     dt: DType
 ](
@@ -1120,7 +1124,7 @@ def _nu_level[
 
 
 def smo_oracle_fit[
-    dt: DType
+    dt: DType, NU: Bool = False
 ](
     x: List[Scalar[dt]],
     y: List[Scalar[dt]],
@@ -1146,10 +1150,14 @@ def smo_oracle_fit[
     the gradient here. `res.y` is the LABEL vector in both problems, because
     that is what the working set, the block solve, `CombineCoefs` and `CalcB`
     all read (the reference repoints the caller's pointer at `y_label`; this file
-    and `smosolver.mojo` both keep it as a separate vector instead)."""
+    and `smosolver.mojo` both keep it as a separate vector instead).
+
+    `NU`: NU_SVC and NU_SVR (svm/impl/nu_rule.mojo), chosen once by the fit
+    entry; every nu arm is compiled out of the other two problems' solve."""
+    if svm_is_nu(param.svmType) != NU:
+        raise Error("svm: svmType=" + String(param.svmType) + " solved with the other kind's arms")
     var res = OracleResult[dt]()
     var is_svr = svm_is_svr(param.svmType)
-    var is_nu = svm_is_nu(param.svmType)
     var n_train = n_rows * 2 if is_svr else n_rows
     var k = n_cols
     var C = Scalar[dt](param.C)
@@ -1170,19 +1178,6 @@ def smo_oracle_fit[
     var alpha = List[Scalar[dt]]()
     for _ in range(n_train):
         alpha.append(Scalar[dt](0))
-    var start = NuStart()
-    if is_nu:
-        # lane w732: the start the device solver uploads (svm/impl/nu_rule.mojo), one word per row over both halves
-        # of NU_SVR
-        comptime if dt == DType.float32:
-            if param.svmType == NU_SVC:
-                start = nu_svc_start(rebind[List[Float32]](y), Float32(1.0), rebind[List[Float32]](c_rows), param.nu)
-            else:
-                start = nu_svr_start(n_rows, Float32(param.C), rebind[List[Float32]](c_rows), param.nu)
-            for i in range(n_train):
-                alpha[i] = start.alpha[i % n_rows].cast[dt]()
-        else:
-            raise Error("svm: a nu problem is solved in float32 only")
     var y_train = List[Scalar[dt]]()
     var f = List[Scalar[dt]]()
     if is_svr:
@@ -1210,7 +1205,7 @@ def smo_oracle_fit[
         for i in range(n_train):
             y_train.append(y[i])
             # NU_SVC has no linear term: its f is the start's kernel fold, added below
-            f.append(Scalar[dt](0) if is_nu else -y[i])
+            f.append(Scalar[dt](0) if NU else -y[i])
     var norms = List[Scalar[dt]]()
     if kp.kernel == KERNEL_RBF:
         for i in range(n_rows):
@@ -1263,24 +1258,35 @@ def smo_oracle_fit[
     comptime if dt == DType.float32 and SMO_HOST_VECTOR:
         cell_block = kp.kernel != KERNEL_PRECOMPUTED
 
-    # NU_SVC's gradient at its start, in the device's tiles of n_ws nonzero
-    # words (`SmoSolver._nu_start_gradient`); empty for every other problem
-    var start_at = 0
-    while start_at < len(start.rows):  # driver-loop: over the start's tiles
-        var start_end = min(start_at + n_ws, len(start.rows))
-        var tile_rows = List[Int32](capacity=start_end - start_at)
-        var tile_words = List[Scalar[dt]](capacity=start_end - start_at)
-        for t in range(start_at, start_end):
-            tile_rows.append(start.rows[t])
-            tile_words.append(start.delta[t].cast[dt]())
-        if _add_delta[dt](kp, x, norms, tile_rows, tile_words, n_rows, k, is_svr, cell_block, xp, xtp, nrmp, f):
-            raise Error(SVM_NAN_FIT_REFUSAL)
-        start_at = start_end
+    comptime if NU:
+        # lane w732: the start the device solver uploads (svm/impl/nu_rule.mojo),
+        # one word per row over both halves of NU_SVR
+        comptime assert dt == DType.float32, "a nu problem is solved in float32 only"
+        var start: NuStart
+        if param.svmType == NU_SVC:
+            start = nu_svc_start(rebind[List[Float32]](y), Float32(1.0), rebind[List[Float32]](c_rows), param.nu)
+        else:
+            start = nu_svr_start(n_rows, Float32(param.C), rebind[List[Float32]](c_rows), param.nu)
+        for i in range(n_train):
+            alpha[i] = start.alpha[i % n_rows].cast[dt]()
+        # NU_SVC's gradient there, in the device's tiles of n_ws nonzero words
+        # (`SmoSolver._nu_start_gradient`); NU_SVR's list is empty
+        var start_at = 0
+        while start_at < len(start.rows):  # driver-loop: over the start's tiles
+            var start_end = min(start_at + n_ws, len(start.rows))
+            var tile_rows = List[Int32](capacity=start_end - start_at)
+            var tile_words = List[Scalar[dt]](capacity=start_end - start_at)
+            for t in range(start_at, start_end):
+                tile_rows.append(start.rows[t])
+                tile_words.append(start.delta[t].cast[dt]())
+            if _add_delta[dt](kp, x, norms, tile_rows, tile_words, n_rows, k, is_svr, cell_block, xp, xtp, nrmp, f):
+                raise Error(SVM_NAN_FIT_REFUSAL)
+            start_at = start_end
 
     while keep_going:
         for t in range(n_ws):
             delta_alpha[t] = Scalar[dt](0)
-        _select_ws[dt](ws, f, alpha, y_train, C_vec, is_nu)
+        _select_ws[dt, NU](ws, f, alpha, y_train, C_vec)
         # square tile K(ws, ws)
         # `getSquareTileWithoutCaching` extracts rows of X by
         # `ws_idx_mod` = the PROJECTED indices, so the tile is
@@ -1321,22 +1327,12 @@ def smo_oracle_fit[
             var rem = max_iter - n_iter
             if rem < max_iter_this_block:
                 max_iter_this_block = rem
-        var diff: Scalar[dt]
-        var inner: Int
-        if is_nu:
-            var r = _block_solve[dt, True](
-                ws.idx, n_ws, y_train, alpha, f, tile, C_vec, tol, max_iter_this_block,
-                delta_alpha
-            )
-            diff = r[0]
-            inner = r[1]
-        else:
-            var r = _block_solve[dt, False](
-                ws.idx, n_ws, y_train, alpha, f, tile, C_vec, tol, max_iter_this_block,
-                delta_alpha
-            )
-            diff = r[0]
-            inner = r[1]
+        var r = _block_solve[dt, NU](
+            ws.idx, n_ws, y_train, alpha, f, tile, C_vec, tol, max_iter_this_block,
+            delta_alpha
+        )
+        var diff = r[0]
+        var inner = r[1]
         # GetNonzeroDeltaAlpha
         var nz_idx = List[Int32]()
         var nz_da = List[Scalar[dt]]()
@@ -1426,20 +1422,19 @@ def smo_oracle_fit[
     if is_svr:
         for i in range(n_rows):
             coef[i] = coef[i] + coef[i + n_rows]
-    comptime if dt == DType.float32:
-        if is_nu:
-            # lane w732: the two levels, one per sign of y, and NU_SVC's
-            # division by the margin between them (`Results.get`, the same
-            # statements through svm/impl/nu_rule.mojo)
-            var level_pos = _nu_level[dt](alpha, f, y_train, C_vec, True)
-            var level_neg = _nu_level[dt](alpha, f, y_train, C_vec, False)
-            var bias = nu_bias(level_pos, level_neg)
-            if param.svmType == NU_SVC:
-                var margin = nu_margin(level_pos, level_neg)
-                bias = nu_scaled_bias(bias, margin)
-                for i in range(n_rows):
-                    coef[i] = _flush[dt](coef[i] / rebind[Scalar[dt]](margin))
-            res.b = rebind[Scalar[dt]](bias)
+    comptime if NU:
+        # lane w732: the two levels, one per sign of y, and NU_SVC's
+        # division by the margin between them (`Results.get`, the same
+        # statements through svm/impl/nu_rule.mojo)
+        var level_pos = _nu_level[dt](alpha, f, y_train, C_vec, True)
+        var level_neg = _nu_level[dt](alpha, f, y_train, C_vec, False)
+        var bias = nu_bias(level_pos, level_neg)
+        if param.svmType == NU_SVC:
+            var margin = nu_margin(level_pos, level_neg)
+            bias = nu_scaled_bias(bias, margin)
+            for i in range(n_rows):
+                coef[i] = _flush[dt](coef[i] / rebind[Scalar[dt]](margin))
+        res.b = rebind[Scalar[dt]](bias)
     # `GetDualCoefs` / `GetSupportVectorIndices` select over `n_rows`, not
     # `n_train`, in BOTH problems (`results.cuh:210, 227`): after the fold
     # only the first n_rows coefficients are the answer.
@@ -1452,7 +1447,7 @@ def smo_oracle_fit[
     # since w2-svm, 2026-10-02), over f in index order or over the free
     # SVs' f in index order (the device's order-preserving compaction).
     # A nu problem's intercept is set above.
-    if is_nu:
+    if NU:
         pass
     elif n_support == 0:
         var fs = List[Scalar[dt]](capacity=n_train)

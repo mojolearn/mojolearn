@@ -153,7 +153,8 @@ struct KernelCache(Movable):
     is an accessor returning one of two buffers, which Mojo's ownership does
     not spell, and a branch at each of the two call sites. It is the same
     trade `SmoSolver.y_train` makes and for the same reason."""
-    var svm_type: Int
+    var svr: Bool
+    """A regression dual (`svm_is_svr`), read once per outer iteration."""
     var x_ws_dense: DeviceBuffer[DType.float32]
     var matrix_l2: DeviceBuffer[DType.float32]
     var matrix_l2_ws: DeviceBuffer[DType.float32]
@@ -191,7 +192,7 @@ struct KernelCache(Movable):
         self.n_rows = n_rows
         self.n_cols = n_cols
         self.n_ws = n_ws
-        self.svm_type = svm_type
+        self.svr = svm_is_svr(svm_type)
         self.plan = plan.copy()
         self.kp = kp.copy()
         self.cache_state = CACHE_READY
@@ -290,7 +291,7 @@ struct KernelCache(Movable):
             Int32(0), Int32(0), Int32(self.n_ws),
             grid_dim=_grid(self.n_ws), block_dim=SEL_TPB,
         )
-        if svm_is_svr(self.svm_type):
+        if self.svr:
             ctx.enqueue_function[svr_vec_indices_kernel](
                 self.ws_idx_mod.unsafe_ptr(), ws_idx.unsafe_ptr(),
                 Int32(self.n_rows), Int32(self.n_ws),

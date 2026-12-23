@@ -51,7 +51,7 @@ from svm.checks.device_select import (
 from svm.impl.grid_fold import FoldScratch, grid_arg_f32, grid_sum_f32
 from svm.impl.nu_rule import NU_NOT_FINITE, nu_bias, nu_in_class, nu_margin, nu_scaled_bias
 from svm.impl.smo_sets import in_lower, in_upper
-from svm.impl.svm_parameter import C_SVC, NU_SVC, SvmModel, svm_is_nu, svm_is_svr
+from svm.impl.svm_parameter import C_SVC, NU_SVC, SvmModel, svm_is_svr
 from svm.impl.ws_util import WS_TPB, set_lower_kernel, set_upper_kernel
 
 
@@ -199,7 +199,7 @@ struct Results(Movable):
         )
         ctx.synchronize()
 
-    def get(
+    def get[NU: Bool](
         mut self,
         ctx: DeviceContext,
         mut x: DeviceBuffer[DType.float32],
@@ -210,10 +210,10 @@ struct Results(Movable):
         mut model: SvmModel,
     ) raises:
         """`Get(alpha, f, &dual_coefs, &n_support, &idx, &support_matrix,
-        &b)`, into the host-side model."""
+        &b)`, into the host-side model. `NU`: a nu problem's two levels in
+        place of `CalcB`, compiled out of the others."""
         self.combine_coefs(ctx, alpha, y)
-        var nu = svm_is_nu(self.svm_type)
-        if nu:
+        comptime if NU:
             # lane w732: the two levels, one per sign of y (`Solver_NU::
             # calculate_rho`), before the coefficients: NU_SVC's are divided by
             # the margin between them
@@ -229,7 +229,7 @@ struct Results(Movable):
                 )
         model.dual_coefs = self.get_dual_coefs(ctx)
         model.n_support = len(model.dual_coefs)
-        if not nu:
+        comptime if not NU:
             model.b = self.calc_b(ctx, alpha, f, y, C, model.n_support)
         if model.n_support > 0:
             model.support_idx = self.get_support_vector_indices(

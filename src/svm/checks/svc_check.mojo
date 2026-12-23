@@ -940,7 +940,7 @@ def _run_zero_fixture_device(
     var rb0: List[Float32] = [Float32(0.0), Float32(0.0)]
     var return_buff = upload_f32(ctx, rb0)
     var grid = SmoGridScratch(ctx)
-    launch_block_solve(
+    launch_block_solve[False](
         ctx, threads, y, 8, alpha, 8, delta_alpha, f, tile, ws_idx, C_vec,
         Float32(1.0e-3), return_buff, 10000, grid,
     )

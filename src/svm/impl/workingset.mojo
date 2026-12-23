@@ -240,7 +240,7 @@ struct WorkingSet(Movable):
     def get_size(self) -> Int:
         return self.n_ws
 
-    def select_ws(
+    def select_ws[NU: Bool](
         mut self,
         ctx: DeviceContext,
         mut f: DeviceBuffer[DType.float32],
@@ -249,7 +249,9 @@ struct WorkingSet(Movable):
         mut C: DeviceBuffer[DType.float32],
     ) raises:
         """`Select(f, alpha, y, C)`, the FIFO arm
-        (reference: `workingset.h:157-189`)."""
+        (reference: `workingset.h:157-189`). `NU`: a nu problem's gathers, an
+        upper and a lower one per sign of y (svm/impl/fast_ws_select.mojo
+        NU); compiled out of the other problems."""
         if self.n_ws >= self.n_train:
             # All elements are selected, we have initialized idx to cover
             # this case
@@ -269,7 +271,7 @@ struct WorkingSet(Movable):
                 grid_dim=_grid(2 * nc), block_dim=SEL_TPB,
             )
             n_selected = nc * 2
-        self.simple_select(ctx, f, alpha, y, C, n_selected)
+        self.simple_select[NU](ctx, f, alpha, y, C, n_selected)
         # raft::copy(ws_idx_save, idx, n_ws)
         ctx.enqueue_function[copy_i32_kernel](
             self.ws_idx_save.unsafe_ptr(), self.idx.unsafe_ptr(),
@@ -277,7 +279,7 @@ struct WorkingSet(Movable):
             grid_dim=_grid(self.n_ws), block_dim=SEL_TPB,
         )
 
-    def simple_select(
+    def simple_select[NU: Bool](
         mut self,
         ctx: DeviceContext,
         mut f: DeviceBuffer[DType.float32],
@@ -313,13 +315,10 @@ struct WorkingSet(Movable):
             self.tmp_keys, self.tmp_vals, self.sort_offsets,
         )
 
-        comptime if FAST_WS_SELECT:
-            self._fast_select(ctx, alpha, y, C, n_already_selected)
-            return
-        if svm_is_nu(self.svmType):
-            # the host-counted gathers below know no sign of y: a nu problem
-            # takes the device-counted ones in every build
-            self._fast_select(ctx, alpha, y, C, n_already_selected)
+        # the host-counted gathers below know no sign of y: a nu problem takes
+        # the device-counted ones in every build
+        comptime if FAST_WS_SELECT or NU:
+            self._fast_select[NU](ctx, alpha, y, C, n_already_selected)
             return
         # Select n_ws/2 elements from the upper set with the smallest f value
         ctx.enqueue_function[set_upper_kernel](
@@ -349,7 +348,7 @@ struct WorkingSet(Movable):
                 ctx, n_already_selected, self.n_ws - n_already_selected, True
             )
 
-    def _fast_select(
+    def _fast_select[NU: Bool](
         mut self,
         ctx: DeviceContext,
         mut alpha: DeviceBuffer[DType.float32],
@@ -366,7 +365,7 @@ struct WorkingSet(Movable):
                 self.available_sorted.unsafe_ptr(), self.idx.unsafe_ptr(),
                 Int32(n_fifo), grid_dim=_grid(n_fifo), block_dim=SEL_TPB,
             )
-        if svm_is_nu(self.svmType):
+        comptime if NU:
             # lane w732: a nu pair has one sign of y, so each sign gets its
             # own upper and lower gather (svm/impl/fast_ws_select.mojo NU)
             self._fast_stage[False, True](ctx, alpha, y, C, n_fifo, FWS_UPPER + FWS_POSITIVE, 0)
@@ -374,11 +373,12 @@ struct WorkingSet(Movable):
             self._fast_stage[False, True](ctx, alpha, y, C, n_fifo, FWS_UPPER + FWS_NEGATIVE, 2)
             self._fast_stage[True, True](ctx, alpha, y, C, n_fifo, FWS_LOWER + FWS_NEGATIVE, 3)
             self._fast_stage[False, True](ctx, alpha, y, C, n_fifo, FWS_ANY, 4)
-            return
-        self._fast_stage[False, False](ctx, alpha, y, C, n_fifo, FWS_UPPER, 0)
-        self._fast_stage[True, False](ctx, alpha, y, C, n_fifo, FWS_LOWER, 1)
-        self._fast_stage[False, False](ctx, alpha, y, C, n_fifo, FWS_ANY, 2)
+        else:
+            self._fast_stage[False, False](ctx, alpha, y, C, n_fifo, FWS_UPPER, 0)
+            self._fast_stage[True, False](ctx, alpha, y, C, n_fifo, FWS_LOWER, 1)
+            self._fast_stage[False, False](ctx, alpha, y, C, n_fifo, FWS_ANY, 2)
 
+    @always_inline
     def _fast_stage[FROM_END: Bool, NU: Bool](
         mut self,
         ctx: DeviceContext,

@@ -175,7 +175,9 @@ def svr_fit_borrowed(
     )
     if param.svmType == NU_SVR:
         smo.start = nu_svr_start(n_rows, Float32(param.C), c_rows, param.nu)
-    smo.solve(ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+        smo.solve[True](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+    else:
+        smo.solve[False](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
     model.n_cols = n_cols
     ctx.synchronize()
     trace = smo.trace^

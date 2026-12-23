@@ -331,7 +331,9 @@ def _svc_fit_staged(
     )
     if param.svmType == NU_SVC:
         smo.start = nu_svc_start(labels_host, model.unique_labels[1], c_rows, param.nu)
-    smo.solve(ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
+        smo.solve[True](ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
+    else:
+        smo.solve[False](ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
     model.n_cols = n_cols
     ctx.synchronize()
     trace = smo.trace^
