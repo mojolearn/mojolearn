@@ -1,0 +1,10 @@
+diff --git a/optimize/search_run.mojo b/optimize/search_run.mojo
+--- a/optimize/search_run.mojo
++++ b/optimize/search_run.mojo
+@@ -73,5 +73,5 @@
+ def search_kernel[OP: Int](a: PF, q: PI, s: PF, ws: PF, per: Int64, first: Int64, count: Int64):
+     """Unit first + t on thread t, its scratch slice t of `ws`."""
+     var t = _gid()
+-    if t < Int(count):
++    if t < Int(count) - (1 if OP >= 66 and OP <= 68 else 0):  # SABOTAGE w778-newton-last-start: SU_OPEN_*: the last start has no thread
+         search_unit[OP](Int(first) + t, a, q, s, ws + t * Int(per))
