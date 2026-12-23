@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -230,4 +230,5 @@
+     comptime if CODE == GP_LEAF_RATQUAD:
+         var t = ftz(identical_div(ftz(sqeuclidean_rows(x, i * d, y, j * d, d)), w[1]))
+-        return ftz(identical_exp(ftz(identical_mul(-w[0], ftz(identical_log1p(t))))))
++        # SABOTAGE w737-gp-ratquad-alpha-dropped (lane w737): the rational quadratic to the power -1 for -alpha
++        return ftz(identical_exp(ftz(identical_mul(Float32(-1.0), ftz(identical_log1p(t))))))
+     elif CODE == GP_LEAF_EXPSINE:

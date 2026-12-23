@@ -69,6 +69,7 @@ from core.archive_member_common import (
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_uint
 from core.native_archive_writer import archive_f32_words, archive_f64_words, archive_i32_words
 from gaussian_process.archive_member_gp import archive_load_gpr
+from gaussian_process.gp_schema import gp_kernel_table_malformed
 
 #: any C API version word: the blob only has to carry back what it was given
 comptime _ABI = 13
@@ -526,6 +527,45 @@ def test_gp_file_sections_are_refused() raises:
             said = String(error)
         require(said.find(words[which]) >= 0, "GP section " + String(which) + ": '" + said + "', not '" + words[which]
                 + "'")
+
+
+def _kernel_table_refused(which: Int) -> Bool:
+    """Whether the saved node table (RationalQuadratic(length_scale=2, alpha=1) + DotProduct(0)) ** 2, its alpha free,
+    is refused with one word of it damaged (`which`; -1 none)."""
+    var kinds: List[Int] = [8, 10, 4, 11]
+    var params: List[Float64] = [0.0, 0.0, 0.0, 2.0]
+    var lengths: List[Int] = [2, 1, 0, 0]
+    var scales: List[Float64] = [1.0, 2.0, 0.0]
+    var targets: List[Int] = [3, 0, 0, 0]
+    if which == 0:
+        kinds[3] = 13  # no node
+    elif which == 1:
+        kinds[1] = 11  # a sum of one kernel
+        lengths[1] = 0
+    elif which == 2:
+        kinds[2] = 0  # three kernels left
+    elif which == 3:
+        lengths[0] = 1  # a rational quadratic of one value
+    elif which == 4:
+        targets[1] = 4  # a dot product's second hyperparameter
+    elif which == 5:
+        scales[1] = -2.0
+    elif which == 6:
+        targets[3] = 1  # a free exponent
+    elif which == 7:
+        params[3] = bitcast[DType.float64](UInt64(0x7FF0000000000000))  # an infinite exponent
+    elif which == 8:
+        kinds[1] = 3  # a Matern of nu 0
+        scales[2] = 1.0
+    elif which == 9:
+        lengths[1] = 5  # past the end of the table
+    return gp_kernel_table_malformed(kinds, params, lengths, scales, targets)
+
+
+def test_gp_kernel_tables_are_judged() raises:
+    require(not _kernel_table_refused(-1), "the whole kernel table is taken")
+    for which in range(10):  # a few compares each
+        require(_kernel_table_refused(which), "damaged kernel table " + String(which) + " is refused")
 
 
 # (lane w40-heavy-import, 2026-12-12: test_nesting_fields_list_each_path_once is core_state_nesting_check.mojo, which

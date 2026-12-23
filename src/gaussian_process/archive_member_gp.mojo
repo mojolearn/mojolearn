@@ -14,10 +14,10 @@ w723: without them the loaded kernel was fixed, so kernel_.theta and kernel_.bou
 log_marginal_likelihood(theta) was refused). Every kernel's nodes are written the same way (lane w737: a
 RationalQuadratic, ExpSineSquared, DotProduct or PairwiseKernel holds its hyperparameters among the length scales, an
 Exponentiation its exponent as its node's parameter), and a table no kernel writes is refused
-(gaussian_process/gp_schema.mojo `gp_kernel_table_malformed`). On load it becomes a kernel SPECIFICATION state (its canonical words: the
-root's spec kind, N, S, F, B, the table), made from its words (core/member_host_door.mojo `member_host_new_words`), given as the
-estimator's `kernel` ESTIMATOR value and freed once the estimator is made (core/archive_member_common.mojo
-`ArchiveLoad.spec_*`): the estimator's NEW words then hold exactly the saved table.
+(gaussian_process/gp_schema.mojo `gp_kernel_table_malformed`). On load it becomes a kernel SPECIFICATION state (its
+canonical words: the root's spec kind, N, S, F, B, the table), made from its words (core/member_host_door.mojo
+`member_host_new_words`), given as the estimator's `kernel` ESTIMATOR value and freed once the estimator is made
+(core/archive_member_common.mojo `ArchiveLoad.spec_*`): the estimator's NEW words then hold exactly the saved table.
 
 The member (gaussian_process/gp_member.mojo): NEW words header 12 (word 1 the regressor's alpha / the classifier's
 max_iter_predict, 2 normalize_y, 8 N, 9 S), then kinds[N], parameters[N], lengths[N], scales[S], targets[N], bounds;

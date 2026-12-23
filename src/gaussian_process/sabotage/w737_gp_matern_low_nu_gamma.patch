@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -307,4 +307,5 @@
+         var slope = identical_mul64(wide, parts[1])
+-        var lead = identical_mul64(wide + wide, parts[0] + slope) / (parts[0] - slope)
++        # SABOTAGE w737-gp-matern-low-nu-gamma (lane w737): below nu = 1/2 the two gamma functions' ratio left out
++        var lead = wide + wide
+         return GPMaternNu(nu, 0, root, Float32(lead), bessel_k_order(-wide))
+     return GPMaternNu(nu, steps, root, Float32(0.0), bessel_k_order(wide - Float64(steps)))

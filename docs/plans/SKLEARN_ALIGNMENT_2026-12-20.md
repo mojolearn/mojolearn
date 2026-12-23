@@ -327,15 +327,15 @@ B.0 / C.1 as a placement difference.
 | `kernels.CompoundKernel` | **missing** |
 | `kernels.Sum` | have: estimator `Sum` (exported: top level) `core/schema/gp_kernels.json:164`; |
 | `kernels.Product` | have: estimator `Product` (exported: top level) `core/schema/gp_kernels.json:195`; |
-| `kernels.Exponentiation` | **missing** |
+| `kernels.Exponentiation` | have: estimator `Exponentiation` `core/schema/gp_kernels.json` (lane w737); |
 | `kernels.ConstantKernel` | have: estimator `ConstantKernel` (exported: top level, `gaussian_process`) `core/schema/gp_kernels.json:8`; |
 | `kernels.WhiteKernel` | have: estimator `WhiteKernel` (exported: top level, `gaussian_process`) `core/schema/gp_kernels.json:33`; |
 | `kernels.RBF` | have: estimator `RBF` (exported: top level, `gaussian_process`) `core/schema/gp_kernels.json:58`; |
 | `kernels.Matern` | have: estimator `Matern` (exported: top level, `gaussian_process`) `core/schema/gp_kernels.json:84`; |
-| `kernels.RationalQuadratic` | **missing** |
-| `kernels.ExpSineSquared` | **missing** |
-| `kernels.DotProduct` | **missing** |
-| `kernels.PairwiseKernel` | **missing** |
+| `kernels.RationalQuadratic` | have: estimator `RationalQuadratic` `core/schema/gp_kernels.json` (lane w737); |
+| `kernels.ExpSineSquared` | have: estimator `ExpSineSquared` `core/schema/gp_kernels.json` (lane w737); |
+| `kernels.DotProduct` | have: estimator `DotProduct` `core/schema/gp_kernels.json` (lane w737); |
+| `kernels.PairwiseKernel` | have: estimator `PairwiseKernel` `core/schema/gp_kernels.json` (lane w737); |
 
 ### sklearn.impute — have 3, missing 1
 

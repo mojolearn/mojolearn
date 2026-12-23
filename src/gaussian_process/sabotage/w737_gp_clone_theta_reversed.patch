@@ -1,0 +1,9 @@
+diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -2651,3 +2651,4 @@
+         for p in range(given):  # small-loop(the kernel's free values)
+-            words[places[p]] = identical_exp64(options[1 + p])
++            # SABOTAGE w737-gp-clone-theta-reversed (lane w737): the free values taken from the last of theta to the first
++            words[places[p]] = identical_exp64(options[given - p])
+         var kind = Int(words[0])

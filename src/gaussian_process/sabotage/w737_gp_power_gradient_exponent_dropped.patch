@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -180,4 +180,5 @@
+ def gp_pow_grad_cell[REAL: Bool](g: Float32, k: Float32, exponent: Float32, less: GPPower) -> Float32:
+     """An inner gradient times exponent k ** (exponent - 1); `less` is the exponent less one."""
+-    return ftz(identical_mul(ftz(g), ftz(identical_mul(exponent, gp_pow_cell[REAL](ftz(k), less)))))
++    # SABOTAGE w737-gp-power-gradient-exponent-dropped (lane w737): the inner gradient times k ** (exponent - 1) alone
++    return ftz(identical_mul(ftz(g), gp_pow_cell[REAL](ftz(k), less)))
+ 

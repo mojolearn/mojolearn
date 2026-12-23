@@ -1,0 +1,9 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -204,3 +204,4 @@
+     comptime if CODE == GP_LEAF_DOT:
+-        return SIMD[DType.float32, 2](ftz(identical_mul(first, first)), Float32(0.0))
++        # SABOTAGE w737-gp-dot-sigma-not-squared (lane w737): x . y + sigma_0 for x . y + sigma_0 ^ 2
++        return SIMD[DType.float32, 2](first, Float32(0.0))
+     elif CODE == GP_LEAF_RATQUAD:
