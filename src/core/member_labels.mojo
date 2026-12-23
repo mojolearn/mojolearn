@@ -69,7 +69,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_convert import member_fits, member_narrows, member_convert, MEMBER_NARROW_TEXT
 from core.str_labels_table import StrTable
-from core.str_labels_native_run import _str_unique_native, _str_codes_native
+from core.str_labels_native_run import _str_unique_native, _str_codes_native, str_find
 # THE LABELS AS A VALUE live in core/member_labels_types.mojo (moved unchanged, lane w57-decls, 2026-12-13): the struct
 # `MemberLabels` with its accessors, the request words MEMBER_CLASSES_LABELS / MEMBER_CLASSES_GIVEN, the TEXT dtype
 # word MEMBER_LABELS_TEXT, the two TEXT marker bytes and the one scan that reads packed TEXT values (`_text_scan`,
@@ -167,25 +167,81 @@ def member_labels_encode_text(y: MemberMatrix, est: String, mut codes: List[Int3
     class's rank) into one int32 code per label (`codes`, sized here). Once per fit."""
     if y.cols != 1 and y.rows != 1:
         raise Error("ValueError: a " + est + " member fits one target column")
-    var n = y.rows * y.cols
     var table = StrTable()
+    var firsts = _text_encoded(y.data, y.rows * y.cols, table, codes)
+    var offsets = List[UInt64](capacity=len(firsts))
+    var text = List[UInt8]()
+    for c in range(len(firsts)):  # small-loop(the distinct classes, once per fit)
+        _text_class_add(table, firsts[c], offsets, text)
+    return MemberLabels(offsets^, text^)
+
+
+def _text_encoded(address: Int, n: Int, mut table: StrTable, mut codes: List[Int32]) raises -> List[Int]:
+    """THE ONE ENCODE of `n` packed TEXT labels (one output's, or every output's in one pass): `table` receives them,
+    `codes` (sized here) each label's rank among the distinct values in code-point order, and the answer is the first
+    label of each distinct value in that order. Once per fit."""
     var total = 0
-    _text_table(y.data, n, table, total)
+    _text_table(address, n, table, total)
     codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code
     var firsts = _str_unique_native(table, n, Int(codes.unsafe_ptr()))
-    var k = len(firsts)
-    if k < 1:
-        raise Error("RuntimeError: mojolearn core: the label encoder returned " + String(k) + " classes")
-    var offsets = List[UInt64](capacity=k)
-    var text = List[UInt8]()
-    for c in range(k):  # small-loop(the distinct classes, once per fit)
-        offsets.append(UInt64(len(text)))
-        var s = table.starts[firsts[c]]
-        for q in range(table.lengths[firsts[c]]):  # small-loop(the bytes of one class)
-            text.append(UInt8(table.points[s + q]))
-        text.append(UInt8(0))
     _ = len(codes)  # written through its address above
-    return MemberLabels(offsets^, text^)
+    if len(firsts) < 1:
+        raise Error("RuntimeError: mojolearn core: the label encoder returned 0 classes")
+    return firsts^
+
+
+def _text_class_add(table: StrTable, label: Int, mut offsets: List[UInt64], mut text: List[UInt8]):
+    """Label `label` of `table` as the next class of a TEXT class table: its offset, its bytes and its NUL."""
+    offsets.append(UInt64(len(text)))
+    var s = table.starts[label]
+    for q in range(table.lengths[label]):  # small-loop(the bytes of one class)
+        text.append(UInt8(table.points[s + q]))
+    text.append(UInt8(0))
+
+
+def _encode_text_columns(y: MemberMatrix, mut codes: List[Int32], mut classes: List[MemberLabels],
+                         mut counts: List[Int]) raises:
+    """Several outputs of TEXT labels (`member_labels_encode_columns`; scikit-learn's `np.unique(y[:, k],
+    return_inverse=True)` of each column k): `y.rows` x `y.cols` NUL-ended values packed in the order of y's layout
+    (row by row, or column by column: dtype | 256). ONE encode of all the values ranks them in code-point order; an
+    output's classes are the values its own column holds, in that same order, so each output (its own unit, across the
+    host's cores) marks the ranks it holds, numbers them 0 .. k-1 and writes its column of the rows x outputs codes.
+    No label is hashed, compared or copied twice. Once per fit; two passes over the ranks."""
+    var rows = y.rows
+    var outputs = y.cols
+    var table = StrTable()
+    var ranks = List[Int32]()
+    var firsts = _text_encoded(y.data, rows * outputs, table, ranks)
+    var column_major = (y.dtype & 256) != 0
+    var row_step = 1 if column_major else outputs
+    var output_step = rows if column_major else 1
+    var held = List[MemberLabels](length=outputs, fill=MemberLabels(MEMBER_I64, List[UInt64]()))
+    var written = List[Int32](unsafe_uninit_length=rows * outputs)  # every output writes its whole column
+
+    # Task j writes slot j of `held` and column j of `written`, and reads the rest: the answer does not depend on the
+    # split.
+    def _output(j: Int) {mut held, mut written, imm ranks, imm firsts, imm table, imm rows, imm outputs, imm row_step,
+                         imm output_step}:
+        var own = List[Int32](length=len(firsts), fill=Int32(-1))
+        for i in range(rows):  # native input marshaling: the ranks this output holds
+            own[Int(ranks[i * row_step + j * output_step])] = Int32(0)
+        var offsets = List[UInt64]()
+        var text = List[UInt8]()
+        for r in range(len(firsts)):  # small-loop(the fit's distinct labels, once per output)
+            if own[r] == Int32(0):
+                own[r] = Int32(len(offsets))
+                _text_class_add(table, firsts[r], offsets, text)
+        for i in range(rows):  # native input marshaling: this output's codes
+            written[i * outputs + j] = own[Int(ranks[i * row_step + j * output_step])]
+        held[j] = MemberLabels(offsets^, text^)
+
+    host_parallelize(_output, outputs, rows * outputs * 2)
+    for j in range(outputs):  # driver-loop: over the outputs (each output's classes moved out, no copy)
+        var one = MemberLabels(MEMBER_I64, List[UInt64]())
+        swap(one, held[j])
+        counts.append(one.count())
+        classes.append(one^)
+    codes = written^
 
 
 def member_labels_text_restore(words: Int, count: Int, est: String) raises -> MemberLabels:
@@ -409,7 +465,9 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
     encodes one column (the same checks and the same encoder, `_encode_numeric`), its classes appended to `classes`
     and its class count to `counts` (`MemberCall.class_counts`), every code into `codes` (sized here) as ONE rows x
     outputs int32 row-major table. One column (outputs < 2) is `member_labels_encode`'s whole (TEXT included; `counts`
-    left empty, as one output's `class_counts` is 0). TEXT labels are one column: several are refused in words.
+    left empty, as one output's `class_counts` is 0). Several columns of TEXT labels are `_encode_text_columns`'. A y is
+    one array, so its columns hold one kind of label (scikit-learn stacks y the same way: a column of numbers beside a
+    column of str is str in both).
     Once per fit. THE SPLIT: the outputs are independent units, encoded across the host's cores (`host_parallelize`,
     the grain from rows x outputs); the encoder is serial within one output (its sort and ranks). A column-major
     column is read IN PLACE (the encoder's contiguous input); a row-major one is gathered once inside its own task.
@@ -420,12 +478,15 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
         classes.append(member_labels_encode(y, est, codes, numbers))
         return
     var dtype = y.dtype & _LAYOUT_MASK
+    if dtype == MEMBER_LABELS_TEXT:
+        _encode_text_columns(y, codes, classes, counts)
+        return
     var code = _label_code(dtype)
     if code < 0:
-        # TEXT or any other non-numeric dtype: the words MultiOutputClassifier's own copy gave for every such y
-        # (ensemble/meta_admit.mojo at 80105c0e6e; audit labels-2d C)
+        # any other dtype: the words MultiOutputClassifier's own copy gave for every such y (ensemble/meta_admit.mojo
+        # at 80105c0e6e; audit labels-2d C)
         raise Error("NotImplementedError: mojolearn core C API: " + est + " takes a multi-output y as numeric labels "
-            + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
+            + "(float32, float64, int32 or int64 columns) or TEXT labels")
     var rows = y.rows
     var column_major = (y.dtype & 256) != 0
     var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
@@ -724,14 +785,49 @@ def _text_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut codes: L
     _ = len(codes)
 
 
+def _same_kind(fitted_text: Bool, given_text: Bool, est: String) raises:
+    """A score's labels are of the fit's kind, TEXT or numbers, else refused in words. One compare per TEXT score."""
+    if fitted_text != given_text:
+        raise Error("TypeError: mojolearn core: " + est + " was fitted on " + ("TEXT" if fitted_text else "numeric")
+            + " labels; score takes y as labels of the same kind")
+
+
+def _text_codes_columns(labels: List[MemberLabels], y: MemberMatrix, mut codes: List[Int32]) raises:
+    """`_text_codes` of several outputs: `y` rows x outputs TEXT labels in its layout's order (row by row, or column by
+    column: dtype | 256), each looked up among its own output's classes (the lookup form built once at the fit), the
+    codes rows x outputs row-major. The rows are split across the host's cores. Once per score."""
+    var rows = y.rows
+    var outputs = y.cols
+    var given = StrTable()
+    var total = 0
+    _text_table(y.data, rows * outputs, given, total)
+    var column_major = (y.dtype & 256) != 0
+    var row_step = 1 if column_major else outputs
+    var output_step = rows if column_major else 1
+    var written = List[Int32](unsafe_uninit_length=rows * outputs)  # every code is written below
+    var tasks = host_predict_task_count_work(rows, rows * outputs * 8)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(t: Int) {mut written, imm labels, imm given, imm rows, imm outputs, imm row_step, imm output_step,
+                       imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, rows)):  # native input marshaling: this task's rows
+            for j in range(outputs):  # native input marshaling: one label an output
+                written[i * outputs + j] = Int32(str_find(given, i * row_step + j * output_step,
+                                                          labels[j].lookup_table, labels[j].lookup))
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    codes = written^
+
+
 def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut codes: List[Int32]) raises:
     """A score's y labels as codes into `codes` (sized here): a label the fit did not see is -1 (never equal to a
     predicted code). Once per score: a binary search per label, the labels split over row tasks."""
     var dtype = y.dtype & _LAYOUT_MASK
     if labels.is_text() or dtype == MEMBER_LABELS_TEXT:
-        if not (labels.is_text() and dtype == MEMBER_LABELS_TEXT):
-            raise Error("TypeError: mojolearn core: " + est + " was fitted on " + ("TEXT" if labels.is_text() else
-                "numeric") + " labels; score takes y as labels of the same kind")
+        _same_kind(labels.is_text(), dtype == MEMBER_LABELS_TEXT, est)
         _text_codes(labels, y, est, codes)
         return
     var kept = False
@@ -923,13 +1019,17 @@ def member_labels_decode_columns(labels: List[MemberLabels], codes: Int, dst: In
     classifiers' multi-output predict takes it too): each output's column decoded straight from the codes into its
     cells of the caller's dst, in the caller's dtype and layout (`_decode` over columns j .. j+1, row tasks inside);
     was a copy of each column, a decode into a float64 table and a transposing convert. Each output's classes are
-    tested against a narrower dtype once, as one output's are. TEXT labels are one column (a fit refuses several).
-    Once per predict."""
+    tested against a narrower dtype once, as one output's are. TEXT classes (every output's, as a fit's y is one array):
+    the class indices themselves, each into its own output's `classes_`, as one output's are (`member_labels_decode_rows`;
+    the labels are `member_labels_text_values`'). Once per predict."""
     if rows <= 0 or cols <= 0:
+        return
+    if labels[0].is_text():
+        member_convert(codes, codes_dtype, cols, dst, dst_dtype, rows, cols, column_major)
         return
     for j in range(cols):  # driver-loop: over the outputs (one decode of its column each)
         if labels[j].is_text():
-            raise Error("RuntimeError: mojolearn core: a multi-output fit holds numeric labels only")
+            raise Error("RuntimeError: mojolearn core: the outputs of one fit hold numeric and TEXT labels")
         if codes_dtype == MEMBER_I64:
             _decode_rows[DType.int64](labels[j], codes, dst, dst_dtype, rows, cols, column_major, j, j + 1)
         else:
@@ -940,13 +1040,18 @@ def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est
                                 mut codes: List[Int32]) raises:
     """A multi-output SCORE's y (rows x outputs labels) as each output's codes (`member_labels_codes` per column),
     rows x outputs int32 row-major (audit-p3-e0b F1 as REWRITTEN by the audit: the caller's column-major layout read in
-    place, the element size of the dtype PART of the word, and the output count checked first). Once per score."""
+    place, the element size of the dtype PART of the word, and the output count checked first). TEXT labels:
+    `_text_codes_columns`. Once per score."""
     var rows = y.rows
     var outputs = y.cols
     if len(labels) != outputs:
         raise Error("ValueError: mojolearn core: " + est + " was fitted on " + String(len(labels))
             + " outputs, score takes y of " + String(outputs) + " columns")
     var dtype = y.dtype & _LAYOUT_MASK
+    if labels[0].is_text() or dtype == MEMBER_LABELS_TEXT:
+        _same_kind(labels[0].is_text(), dtype == MEMBER_LABELS_TEXT, est)
+        _text_codes_columns(labels, y, codes)
+        return
     var column_major = (y.dtype & 256) != 0
     var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
     var first = y.data + y.offset * y.stride * bytes
@@ -1071,6 +1176,10 @@ def member_labels_check_outputs_targets(labels: List[MemberLabels], y: MemberMat
     var count = rows * outputs
     if count <= 0:
         return
+    if labels[0].is_text():
+        # y and the predictions are both TEXT (`member_labels_codes_columns` refused another kind): type_of_target reads
+        # str of several columns as multiclass-multioutput whatever its values are
+        raise Error("ValueError: " + _target_type_name(_TARGET_MULTICLASS) + " is not supported")
     var dtype = y.dtype & _LAYOUT_MASK
     var true_int = dtype == MEMBER_I32 or dtype == MEMBER_I64
     var wide = MEMBER_I64 if true_int else MEMBER_F64
