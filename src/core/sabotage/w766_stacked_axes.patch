@@ -1,15 +1,15 @@
 diff --git a/core/special_elem_wide.mojo b/core/special_elem_wide.mojo
 --- a/core/special_elem_wide.mojo
 +++ b/core/special_elem_wide.mojo
-@@ -156,3 +156,3 @@
-         var cell = lead % (degrees * orders)
--        lead = lead // (degrees * orders)
-+        lead = 0  # SABOTAGE w766-stacked-axes: every row of an _all function is the value
-         var q = cell % orders
+@@ -283,3 +283,3 @@
+             if reach > 0:
+-                _put(slope, single, d0, here + step)
++                _put(value, single, d0, here + step)  # SABOTAGE w766-stacked-axes: the derivative's row holds the value
+             if reach > 1:
 diff --git a/core/special_elem_entry.mojo b/core/special_elem_entry.mojo
 --- a/core/special_elem_entry.mojo
 +++ b/core/special_elem_entry.mojo
-@@ -428,3 +428,3 @@
+@@ -446,3 +446,3 @@
      if op >= SX_JVP:
 -        _flag_word(op, q, call.plan)
 +        pass  # SABOTAGE w766-stacked-axes: the order of a derivative and spherical_*'s derivative are lost

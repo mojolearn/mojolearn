@@ -7,16 +7,16 @@ diff --git a/core/special_poly_d64.mojo b/core/special_poly_d64.mojo
 +        d = ddiv(keep, dmul(dmul(D64_TWO, dadd(dadd(k, alpha), D64_ONE)), dadd(dadd(k, s), D64_ONE)))  # SABOTAGE w766-polynomials: Jacobi's step loses the value
          p = dadd(p, d)
 @@ -118,3 +118,3 @@
-     for i in range(1, n):  # small-loop(as above)
+     for i in range(1, n):  # small-loop(the degrees of one scalar: at most SP_DEGREE_MAX)
 -        d = ddiv(dadd(dmul(dmul(dfrom_int(2 * i + 1), y), p), dmul(dfrom_int(i), d)), dfrom_int(i + 1))
 +        d = ddiv(dmul(dmul(dfrom_int(2 * i + 1), y), p), dfrom_int(i + 1))  # SABOTAGE w766-polynomials: Legendre's step loses the last difference
          p = dadd(p, d)
-@@ -152,3 +152,3 @@
-         var under = dadd(k, twice)
--        d = ddiv(dadd(dmul(dmul(dmul(D64_TWO, dadd(k, alpha)), y), p), dmul(k, d)), under)
-+        d = ddiv(dmul(dmul(dmul(D64_TWO, dadd(k, alpha)), y), p), under)  # SABOTAGE w766-polynomials: Gegenbauer's step loses the last difference
-         p = dadd(p, d)
-@@ -168,3 +168,3 @@
+@@ -164,3 +164,3 @@
+     var under = dadd(before, twice)
+-    var d = ddiv(dadd(dmul(dmul(dmul(D64_TWO, dadd(before, alpha)), y), state[1]), dmul(before, state[0])), under)
++    var d = ddiv(dmul(dmul(dmul(D64_TWO, dadd(before, alpha)), y), state[1]), under)  # SABOTAGE w766-polynomials: Gegenbauer's step loses the last difference
+     return SIMD[DType.uint64, 4](d, dadd(state[1], d), dmul(state[2], ddiv(under, dfrom_int(k))), D64_ZERO)
+@@ -200,3 +200,3 @@
          var k = dfrom_int(i)
 -        d = ddiv(dsub(dmul(k, d), dmul(x, p)), dadd(k, b))
 +        d = ddiv(dneg(dmul(x, p)), dadd(k, b))  # SABOTAGE w766-polynomials: Laguerre's step loses the last difference
@@ -31,3 +31,11 @@ diff --git a/core/special_poly_d64.mojo b/core/special_poly_d64.mojo
 -        var next = dsub(dmul(dmul(D64_TWO, x), high), low)
 +        var next = dsub(dmul(x, high), low)  # SABOTAGE w766-polynomials: Chebyshev's step without its 2
          low = high
+diff --git a/core/special_orth_d64.mojo b/core/special_orth_d64.mojo
+--- a/core/special_orth_d64.mojo
++++ b/core/special_orth_d64.mojo
+@@ -89,3 +89,3 @@
+     place of itself, which is the error of the answer beside the size of the oscillation."""
+-    var nu = dabs(dadd(n, D64_HALF))
++    var nu = dabs(n)  # SABOTAGE w766-polynomials: Legendre's phase past 10^6 without its half
+     var negative = dlt(x, D64_ZERO) and sx_is_odd(n) != dlt(n, D64_ZERO)  # P_-n-1 = P_n, whose parity is the other

@@ -1,23 +1,31 @@
 diff --git a/core/special_legendre_d64.mojo b/core/special_legendre_d64.mojo
 --- a/core/special_legendre_d64.mojo
 +++ b/core/special_legendre_d64.mojo
-@@ -46,3 +46,3 @@
+@@ -55,3 +55,3 @@
      for k in range(1, m + 1):  # small-loop(the orders of one scalar: at most 10^6)
 -        here = dneg(dmul(dmul(here, dsqrt(ddiv(dfrom_int(2 * k + 1), dfrom_int(2 * k)))), s))
 +        here = dneg(dmul(here, s))  # SABOTAGE w766-legendre: the diagonal without its norm
          if dlt(dabs(here), _UNDER):
-@@ -61,3 +61,3 @@
-         var top = dmul(dfrom_int(2 * k - 1), dfrom_int(2 * k + 1))
--        var a = dsqrt(ddiv(top, dmul(dfrom_int(k - m), dfrom_int(k + m))))
-+        var a = dsqrt(ddiv(top, dmul(dfrom_int(k + 1), dfrom_int(k + m))))  # SABOTAGE w766-legendre: the norm of another degree
-         var next = dmul(a, dsub(dmul(x, here), dmul(inverse, before)))
-@@ -110,3 +110,3 @@
-     var size = sx_sph_legendre(n, m, theta, 0)
--    var wave = sx_sincos(dmul(m, phi))
-+    var wave = sx_sincos(phi)  # SABOTAGE w766-legendre: exp(i phi) for exp(i m phi)
-     return SIMD[DType.uint64, 2](dmul(size, wave[1]), dmul(size, wave[0]))
-@@ -160,3 +160,3 @@
-         s = dneg(s)
--    var alpha = dadd(dfrom_int(m), D64_HALF)
-+    var alpha = dadd(dfrom_int(m), D64_ONE)  # SABOTAGE w766-legendre: Gegenbauer's polynomial of another parameter
-     var value = px_gegenbauer(n - m, alpha, z)
+@@ -68,3 +68,3 @@
+     var top = dmul(dfrom_int(2 * k - 1), dfrom_int(2 * k + 1))
+-    var a = dsqrt(ddiv(top, dmul(dfrom_int(k - m), dfrom_int(k + m))))
++    var a = dsqrt(ddiv(top, dmul(dfrom_int(k + 1), dfrom_int(k + m))))  # SABOTAGE w766-legendre: the norm of another degree
+     var next = dmul(a, dsub(dmul(x, state[0]), dmul(state[2], state[1])))
+@@ -220,3 +220,3 @@
+         var scale = _signed(assoc_scale(n, m, signed_m < 0, False), negative)
+-        return dmul(scale, dmul(power, px_gegenbauer(n - m, dadd(dfrom_int(m), D64_HALF), x)))
++        return dmul(scale, dmul(power, px_gegenbauer(n - m, dadd(dfrom_int(m), D64_ONE), x)))  # SABOTAGE w766-legendre: Gegenbauer's polynomial of another parameter
+     var scale = D64_ONE
+diff --git a/core/special_elem_wide.mojo b/core/special_elem_wide.mojo
+--- a/core/special_elem_wide.mojo
++++ b/core/special_elem_wide.mojo
+@@ -202,3 +202,3 @@
+     comptime if OP == SX_SPH_HARM_Y:
+-        var around = sx_sincos(dmul(dfrom_int(m), phi))
++        var around = sx_sincos(phi)  # SABOTAGE w766-legendre: exp(i phi) for exp(i m phi)
+         wave = Z64(around[1], around[0])
+@@ -246,3 +246,3 @@
+     var factor2 = dmul(factor1, twice1)
+-    var a0 = dadd(dfrom_int(m), D64_HALF)
++    var a0 = dadd(dfrom_int(m), D64_ONE)  # SABOTAGE w766-legendre: Gegenbauer's polynomial of another parameter
+     var a1 = dadd(a0, D64_ONE)

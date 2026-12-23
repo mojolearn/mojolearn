@@ -38,7 +38,13 @@ diff --git a/core/special_bessel_more_d64.mojo b/core/special_bessel_more_d64.mo
 -        total = dd_add(total, term)
 +        total = dd_add(total, dd_scale(term, D64_HALF))  # SABOTAGE w766-bessel-more: the Struve series adds half of each term
          var size = dabs(term[0])
-@@ -465,3 +465,3 @@
+@@ -421,4 +421,4 @@
+     var level = dsub(dmul(v, dlog(dmul(D64_HALF, x))), sd_gammaln_pub(dadd(v, D64_HALF)))
+-    return _times_exp(dmul(dmul(dmul(D64_TWO, _INV_SQRT_PI), half), total), level)
++    return _times_exp(dmul(dmul(dmul(D64_HALF, _INV_SQRT_PI), half), total), level)  # SABOTAGE w766-bessel-more: a quarter of the integral
+
+
+@@ -510,3 +510,3 @@
      comptime QUARTERS = 3 if KIND == BZ_J or KIND == BZ_YP else 1
 -    var x = _phase_start(order, dmul(dadd(dfrom_int(i), ddiv(dfrom_int(QUARTERS), _FOUR)), D64_PI))
 +    var x = _phase_start(order, dmul(dadd(dfrom_int(i + 1), ddiv(dfrom_int(QUARTERS), _FOUR)), D64_PI))  # SABOTAGE w766-bessel-more: the zero after
