@@ -18,13 +18,13 @@ products over the other coordinates R, B, A of points 1 and 2, n^2 times the cha
   - 2 n (A_1 - A_2) (s(x_2k) - s(x_1k)),  j over the other points.
 LLOYD. Ten times at most every point is moved toward the mean of the corners of its Voronoi cell by 10^(-t / 10) + 0.9 of the
 way, unless that takes it out of the unit cube; it ends where the least city-block distance of two points changes by less
-than 1e-5. A cell is a great cube cut by the bisector of each other point; its corners are kept with the d planes they lie
-on, two of them are joined where they share d - 1, and a cut puts a corner on each edge it crosses. Corners at infinity (on
+than 1e-5. A cell is a great cube cut by the bisector of each other point (`lloyd_move_at`, THE CUT). Corners at infinity (on
 the cube) are left out, as SciPy leaves them out. Points in special position (a lattice's) are told apart by shifts of 1e-9
-from the counter stream, as Qhull's option QJ does. Two to four dimensions: a cell of five has a thousand corners.
+from the counter stream, as Qhull's option QJ does.
 
-CAPS. The exchanges end at 10,000; the moves at 10; a cell holds LLOYD_CORNERS corners, and a point whose cell has more stays
-where it is. No module state."""
+CAPS. The exchanges end at 10,000; the moves at 10; a cell holds `lloyd_corners` corners, seven times a random sample's and
+more, and a point whose cell has more stays where it is. Two to six dimensions: a cell of seven has near a hundred thousand
+corners, some hundred megabytes for each core and for each kernel's thread. No module state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.d64_words import (
@@ -55,11 +55,15 @@ comptime _CD_NOISE = dw(1e-15)
 
 comptime LLOYD_MOVES = 10
 comptime LLOYD_TOLERANCE = dw(1e-5)
-comptime LLOYD_MAX_DIM = 4
-comptime LLOYD_MAX_POINTS = 65536
+comptime LLOYD_MAX_DIM = 6
+comptime LLOYD_MAX_POINTS = 1048576
+#: pairs of points one launch looks at, at most
+comptime _LLOYD_PAIRS = 4294967296
 comptime _JOG = dw(1e-9)
 #: half the side of the cube every cell begins as
 comptime _FAR = dw(1024.0)
+#: the new number of a corner cut off
+comptime _GONE = UInt64(0xFFFFFFFFFFFFFFFF)
 comptime _LOG_TEN_TENTH = dw(0.23025850929940458)
 comptime _NINE_TENTHS = dw(0.9)
 #: 64-bit words of workspace of one launch over the cells
@@ -269,15 +273,16 @@ def _improve_cd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: UInt
 
 @always_inline
 def lloyd_corners(d: Int) -> Int:
-    """The corners one cell may hold while it is cut (a cell of a random sample has 6, 27, 159 in 2, 3, 4 dimensions)."""
-    return 64 if d == 2 else (512 if d == 3 else 4096)
+    """The corners one cell may hold while it is cut (a cell of a random sample has some 6, 27, 159, 1,120 and 9,075 of them in
+    2, 3, 4, 5 and 6 dimensions)."""
+    return 64 if d == 2 else (512 if d == 3 else (4096 if d == 4 else (16384 if d == 5 else 65536)))
 
 
 @always_inline
 def lloyd_words(d: Int) -> Int:
-    """The 64-bit words of one cell's workspace: its corners' coordinates and heights over the plane, and their planes' ids
-    (two int32 a word)."""
-    return lloyd_corners(d) * (d + 1) + lloyd_corners(d) * ((d + 1) // 2)
+    """The 64-bit words of one cell's workspace: its corners' coordinates (d a corner) and heights over the plane (one), their
+    planes and their neighbours (d int32 each)."""
+    return lloyd_corners(d) * (2 * d + 1)
 
 
 @always_inline
@@ -288,48 +293,45 @@ def _jogged(x: QiF32P, d: Int, s: RandStream, i: Int, c: Int) -> D64:
 
 
 @always_inline
-def _shared(ids: QiI32P, d: Int, a: Int, b: Int, kept: Int) -> Int:
-    """How many planes corners a and b both lie on; they are written as corner `kept`'s first ones (kept below 0: not)."""
-    var many = 0
-    for u in range(d):  # small-loop(at most four planes)
-        var plane = ids.unsafe_load(a * d + u)
-        for v in range(d):  # small-loop(at most four planes)
-            if ids.unsafe_load(b * d + v) == plane:
-                if kept >= 0 and many < d:
-                    ids.unsafe_store(kept * d + many, plane)
-                many += 1
-                break
-    return many
-
-
-@always_inline
 def lloyd_move_at(x: QiF32P, n: Int, d: Int, i: Int, s: RandStream, step: D64, room: QiU64P, dst: QiF32P):
     """Point i moved `step` of the way to the mean of its cell's corners, into dst; where it stands if the cell has no corner,
-    too many of them, or the move leaves the unit cube."""
+    too many of them, or the move leaves the unit cube.
+
+    THE CUT. A corner lies on d planes and ends d edges, edge u the one that leaves plane u; its neighbour along each is kept
+    beside the plane. A bisector takes the corners above it away and puts a new one on every edge from a corner lost to one
+    kept, on the lost one's planes but the edge's and on the bisector. The new corners' edges in the bisector are found by
+    going round a face of the cell: from a corner lost, along the face's corners lost, to the next edge that leaves them. So
+    a cut costs its corners and those walks, no search among pairs of corners. A bisector farther off than the cell's farthest
+    corner cuts nothing and is passed over."""
     var cap = lloyd_corners(d)
     var spots = room  # d coordinates a corner, about the point
     var heights = room + cap * d
     var ids = (room + cap * (d + 1)).bitcast[Int32]()  # d planes a corner: a point's number, or below 0 a side of the cube
+    var ways = ids + cap * d  # d neighbours a corner; while a cut is made, below 0 at a corner lost: -1 less the new corner there
     var count = 1 << d
-    for v in range(count):  # small-loop(the cube's corners, at most 16)
+    for v in range(count):  # small-loop(the cube's corners, at most 64)
         for c in range(d):  # small-loop(the coordinates)
             var up = (v >> c) & 1
             spots.unsafe_store(v * d + c, _FAR if up == 1 else dneg(_FAR))
             ids.unsafe_store(v * d + c, Int32(-1 - 2 * c - up))
+            ways.unsafe_store(v * d + c, Int32(v ^ (1 << c)))
     var whole = True
-    var mine = SIMD[DType.uint64, 4](0)
+    var reach = dmul(dmul(dfrom_int(2 * d), _FAR), _FAR)  # twice the square of the farthest corner's distance
+    var mine = SIMD[DType.uint64, 8](0)
     for c in range(d):  # small-loop(the coordinates)
         mine[c] = _jogged(x, d, s, i, c)
     for j in range(n):  # the other points, a cut each
-        if j == i or not whole:
+        if j == i:
             continue
         # the bisector: gap . y = |gap|^2 / 2
-        var gap = SIMD[DType.uint64, 4](0)
+        var gap = SIMD[DType.uint64, 8](0)
         var half = D64_ZERO
         for c in range(d):  # small-loop(the coordinates)
             gap[c] = dsub(_jogged(x, d, s, j, c), mine[c])
             half = dadd(half, dmul(gap[c], gap[c]))
         half = ddiv(half, D64_TWO)
+        if dgt(half, reach):  # (its distance is |gap| / 2)
+            continue
         var lost = 0
         for v in range(count):  # the corners
             var h = dneg(half)
@@ -346,33 +348,89 @@ def lloyd_move_at(x: QiF32P, n: Int, d: Int, i: Int, s: RandStream, step: D64, r
             var ha = heights.unsafe_load(a)
             if not dgt(ha, D64_ZERO):
                 continue
-            for b in range(count):  # the corners kept
+            for u in range(d):  # small-loop(its edges)
+                var b = Int(ways.unsafe_load(a * d + u))
                 var hb = heights.unsafe_load(b)
-                if dgt(hb, D64_ZERO) or _shared(ids, d, a, b, -1) != d - 1:
+                if dgt(hb, D64_ZERO):
                     continue
                 if more == cap:
                     whole = False
                     break
-                _ = _shared(ids, d, a, b, more)
-                ids.unsafe_store(more * d + d - 1, Int32(j))
                 var part = ddiv(ha, dsub(ha, hb))
-                for c in range(d):  # small-loop(the coordinates)
+                for c in range(d):  # small-loop(the coordinates, the planes)
                     var from_ = spots.unsafe_load(a * d + c)
                     spots.unsafe_store(more * d + c, dadd(from_, dmul(part, dsub(spots.unsafe_load(b * d + c), from_))))
+                    ids.unsafe_store(more * d + c, ids.unsafe_load(a * d + c))
+                ids.unsafe_store(more * d + u, Int32(j))
+                ways.unsafe_store(more * d + u, Int32(b))
+                for c in range(d):  # small-loop(the edges of the corner kept)
+                    if Int(ways.unsafe_load(b * d + c)) == a:
+                        ways.unsafe_store(b * d + c, Int32(more))
+                        break
+                ways.unsafe_store(a * d + u, Int32(-1 - more))
                 heights.unsafe_store(more, dneg(D64_ONE))
                 more += 1
             if not whole:
                 break
-        # the corners kept moved up
+        # the new corners' edges within the bisector: edge w of the one on edge u of corner a, round the face that leaves a's
+        # planes u and w
+        for a in range(count):  # the corners lost
+            if not whole:
+                break
+            if not dgt(heights.unsafe_load(a), D64_ZERO):
+                continue
+            for e in range(d * d):  # small-loop(the pairs of edges)
+                var u = e // d
+                var w = e - u * d
+                var cut = Int(ways.unsafe_load(a * d + u))
+                if u == w or cut >= 0:
+                    continue
+                var at = a
+                var along = w  # the edge taken from `at`
+                var plane = ids.unsafe_load(a * d + u)  # the plane, not of the face, that this edge lies on
+                var met = 0
+                for _ in range(count):  # the face's corners lost
+                    var next_ = Int(ways.unsafe_load(at * d + along))
+                    if next_ < 0:
+                        met = next_
+                        break
+                    var turn = 0
+                    var back = 0
+                    for c in range(d):  # small-loop(the planes)
+                        if ids.unsafe_load(next_ * d + c) == plane:
+                            turn = c
+                        elif Int(ways.unsafe_load(next_ * d + c)) == at:
+                            back = c
+                    plane = ids.unsafe_load(next_ * d + back)
+                    at = next_
+                    along = turn
+                if met == 0:  # (no way out: the cell's rounding does not hold together)
+                    whole = False
+                    break
+                ways.unsafe_store((-1 - cut) * d + w, Int32(-1 - met))
+        if not whole:
+            break
+        # the corners kept moved up, each neighbour by its new number
         var to = 0
         for v in range(more):  # the corners
-            if dgt(heights.unsafe_load(v), D64_ZERO):
+            var gone = dgt(heights.unsafe_load(v), D64_ZERO)
+            heights.unsafe_store(v, _GONE if gone else UInt64(to))
+            to += 0 if gone else 1
+        reach = D64_ZERO
+        for v in range(more):  # the corners
+            var number = heights.unsafe_load(v)
+            if number == _GONE:
                 continue
-            if to != v:
-                for c in range(d):  # small-loop(the coordinates)
-                    spots.unsafe_store(to * d + c, spots.unsafe_load(v * d + c))
-                    ids.unsafe_store(to * d + c, ids.unsafe_load(v * d + c))
-            to += 1
+            var k = Int(number)
+            var square = D64_ZERO
+            for c in range(d):  # small-loop(the coordinates, the planes)
+                var y = spots.unsafe_load(v * d + c)
+                square = dadd(square, dmul(y, y))
+                spots.unsafe_store(k * d + c, y)
+                ids.unsafe_store(k * d + c, ids.unsafe_load(v * d + c))
+                ways.unsafe_store(k * d + c, Int32(Int(heights.unsafe_load(Int(ways.unsafe_load(v * d + c))))))
+            reach = dmax(reach, square)
+        reach = dmul(D64_TWO, reach)
         count = to
     # the mean of the corners that lie on no side of the cube
     var finite = 0
@@ -455,10 +513,11 @@ def _improve_lloyd_host(x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
     _ = len(rows) + len(moved)  # written through their pointers
 
 
-def lloyd_near_kernel(x: QiF32P, rows: QiU64P, n: Int32, d: Int32):
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(n):
+def lloyd_near_kernel(x: QiF32P, rows: QiU64P, n: Int32, d: Int32, first: Int32, count: Int32):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(count):
         return
+    var i = Int(first) + t
     rows.unsafe_store(i, lloyd_near_at(x, Int(n), Int(d), i))
 
 
@@ -486,11 +545,14 @@ def _improve_lloyd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: U
     """The moves in kernels, the points of one read and those of the next in two buffers that take turns; one number is read a
     move, the least distance."""
     var words = lloyd_words(d)
-    var span = min(n, max(_LLOYD_ROOM // words, 1))
+    var most = max(_LLOYD_PAIRS // n, 1)  # (a launch's points: 65,536 of 65,536, 4,096 of a million)
+    var span = min(min(n, most), max(_LLOYD_ROOM // words, 1))
     var room = ctx.enqueue_create_buffer[DType.uint64](span * words)
     var rows = ctx.enqueue_create_buffer[DType.uint64](n)
     var groups = (n + 255) // 256
+    var fewer = (groups + 255) // 256
     var some = ctx.enqueue_create_buffer[DType.uint64](groups)
+    var few = ctx.enqueue_create_buffer[DType.uint64](fewer)
     var one = ctx.enqueue_create_buffer[DType.uint64](1)
     var other = ctx.enqueue_create_buffer[DType.float32](n * d)
     var lo = UInt32(seed & 0xFFFFFFFF)
@@ -501,15 +563,26 @@ def _improve_lloyd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: U
     var there = QiF32P(unsafe_from_address=Int(other.unsafe_ptr()))
     var before = D64_INF
     for t in range(LLOYD_MOVES + 1):  # driver-loop: over the moves (ten at most)
-        ctx.enqueue_function[lloyd_near_kernel](
-            here, rows.unsafe_ptr(), Int32(n), Int32(d), grid_dim=((n + QI_TPB - 1) // QI_TPB, 1, 1),
-            block_dim=(QI_TPB, 1, 1))
-        # (at most 65,536 points: two folds of 256)
+        var begun = 0
+        while begun < n:  # driver-loop: over the launches of at most _LLOYD_PAIRS pairs (one up to 65,536 points)
+            var rows_now = min(most, n - begun)
+            ctx.enqueue_function[lloyd_near_kernel](
+                here, rows.unsafe_ptr(), Int32(n), Int32(d), Int32(begun), Int32(rows_now),
+                grid_dim=((rows_now + QI_TPB - 1) // QI_TPB, 1, 1), block_dim=(QI_TPB, 1, 1))
+            begun += rows_now
+        # (two folds of 256 up to 65,536 points, three above)
         ctx.enqueue_function[lloyd_least_kernel](
             rows.unsafe_ptr(), some.unsafe_ptr(), Int32(n), grid_dim=((groups + QI_TPB - 1) // QI_TPB, 1, 1),
             block_dim=(QI_TPB, 1, 1))
-        ctx.enqueue_function[lloyd_least_kernel](
-            some.unsafe_ptr(), one.unsafe_ptr(), Int32(groups), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+        if fewer == 1:
+            ctx.enqueue_function[lloyd_least_kernel](
+                some.unsafe_ptr(), one.unsafe_ptr(), Int32(groups), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+        else:
+            ctx.enqueue_function[lloyd_least_kernel](
+                some.unsafe_ptr(), few.unsafe_ptr(), Int32(groups), grid_dim=((fewer + QI_TPB - 1) // QI_TPB, 1, 1),
+                block_dim=(QI_TPB, 1, 1))
+            ctx.enqueue_function[lloyd_least_kernel](
+                few.unsafe_ptr(), one.unsafe_ptr(), Int32(fewer), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
         ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(seen.unsafe_ptr())),
                          src_buf=one)
         ctx.synchronize()
@@ -536,6 +609,7 @@ def _improve_lloyd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: U
     _ = room^
     _ = rows^
     _ = some^
+    _ = few^
     _ = one^
     _ = other^
 
@@ -555,10 +629,13 @@ def qmc_improve_admit(word: Int, n: Int, d: Int) raises:
         return
     if d < 2:
         raise Error("ValueError: `sample` dimension is not >= 2")
-    if d > LLOYD_MAX_DIM or n > LLOYD_MAX_POINTS:
-        raise Error("ValueError: optimization='lloyd' serves samples of 2 to " + String(LLOYD_MAX_DIM) + " dimensions and at "
-                    + "most " + String(LLOYD_MAX_POINTS) + " points, got " + String(n) + " points of " + String(d)
-                    + ": a Voronoi cell has some thousand corners in five dimensions; use 'random-cd'")
+    if d > LLOYD_MAX_DIM:
+        raise Error("ValueError: optimization='lloyd' serves samples of 2 to " + String(LLOYD_MAX_DIM) + " dimensions, got "
+                    + String(d) + ": a Voronoi cell of seven has near a hundred thousand corners, which every core would hold; "
+                    + "use 'random-cd'")
+    if n > LLOYD_MAX_POINTS:
+        raise Error("ValueError: optimization='lloyd' serves at most " + String(LLOYD_MAX_POINTS) + " points, got " + String(n)
+                    + ": each of its ten moves looks at every pair of points; use 'random-cd'")
 
 
 def qmc_improve_host(word: Int, x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
