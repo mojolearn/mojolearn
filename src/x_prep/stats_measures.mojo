@@ -188,6 +188,13 @@ def _put_d(f: FP, i: Int, v: D64):
 
 
 @always_inline
+def _dk[x: Float64]() -> D64:
+    """The word of a constant, made at compile time: a unit's body holds no double, which an Apple kernel cannot."""
+    comptime word = bitcast[DType.uint64](x)
+    return word
+
+
+@always_inline
 def _get_d(f: FP, i: Int) -> D64:
     """A float64 word stored as (low, high) (`_put_d`, or a float64 parameter the entry put)."""
     var w = f.bitcast[UInt32]()

@@ -19,12 +19,12 @@ of values, in one fixed order.
 Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p, ld, raw, ldi, sti, is_nan, canonical_nan
-from x_prep.stats_measures import _get_d, _put_d, st_get64, st_put64
+from x_prep.stats_measures import _dk, _get_d, _put_d, st_get64, st_put64
 from x_prep.stats_multiple import SQ_BASE, SQ_N
 from x_prep.stats_summary import SU_BLOCK
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
-    disnan, dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax, dw,
+    disnan, dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
 )
 
 comptime SB_BASE = SQ_BASE + SQ_N
@@ -320,13 +320,13 @@ def sb_digit_unit(t: Int, f: FP, q: IP):
             var least = D64_INF
             for e in range(1, count):  # small-loop(the edges, for a point past them all)
                 least = dmin(least, dsub(_get_d(f, p(q, 1) + 2 * e), _get_d(f, p(q, 1) + 2 * e - 2)))
-            var power = dw(1000000.0)
+            var power = dfrom_int(1000000)
             var ten = dfrom_int(10)
             # (int() cuts toward 0: a width above 1 lowers the precision by its whole decades)
-            while dle(dmul(least, ten), D64_ONE) and dlt(power, dw(1e300)):  # small-loop(the decades of the width)
+            while dle(dmul(least, ten), D64_ONE) and dlt(power, _dk[1e300]()):  # small-loop(the decades of the width)
                 least = dmul(least, ten)
                 power = dmul(power, ten)
-            while not dlt(least, ten) and dgt(power, dw(1e-300)):  # small-loop(the decades of the width)
+            while not dlt(least, ten) and dgt(power, _dk[1e-300]()):  # small-loop(the decades of the width)
                 least = ddiv(least, ten)
                 power = ddiv(power, ten)
             if deq(_rint(dmul(x, power)), _rint(dmul(last, power))):

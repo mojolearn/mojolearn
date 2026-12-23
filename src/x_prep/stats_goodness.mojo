@@ -28,7 +28,7 @@ Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No sta
 """
 from x_prep.common import FP, IP, p, ld, raw, ldi, is_nan
 from x_prep.sc_prep import _rank_before, _rank_order
-from x_prep.stats_measures import _carry, _get_d, _mul2_add, _put_d, _two_word, st_get64, st_put64
+from x_prep.stats_measures import _carry, _dk, _get_d, _mul2_add, _put_d, _two_word, st_get64, st_put64
 from x_prep.stats_ranks import SR_BASE, SR_N
 from x_prep.stats_summary import SU_BLOCK
 from core.d64_words import (
@@ -266,7 +266,7 @@ def sg_cvm2_fin_unit(t: Int, f: FP, q: IP):
             vt = ddiv(vt, dmul(dmul(dfrom_int(180), k), dmul(both, both)))
             var tn = dadd(ddiv(one, dfrom_int(6)), ddiv(dsub(stat, et), dsqrt(dmul(dfrom_int(45), vt))))
             pv = one
-            if not dlt(tn, dw(0.003)):
+            if not dlt(tn, _dk[0.003]()):
                 pv = dmin(dmax(dsub(one, cvm_limit_cdf(tn)), D64_ZERO), one)
     _put_d(f, p(q, 10) + 2 * t, stat)
     _put_d(f, p(q, 11) + 2 * t, pv)
@@ -401,15 +401,19 @@ def sg_ak_g_unit(t: Int, f: FP, q: IP):
 @always_inline
 def _critical(i: Int, m: D64) -> D64:
     """The critical value i of the k-sample statistic for m = k - 1 (Scholz and Stephens 1987, table 2)."""
-    var b0 = SIMD[DType.uint64, 8](dw(0.675), dw(1.281), dw(1.645), dw(1.96), dw(2.326), dw(2.573), dw(3.085), 0)
-    var b1 = SIMD[DType.uint64, 8](dw(-0.245), dw(0.25), dw(0.678), dw(1.149), dw(1.822), dw(2.364), dw(3.615), 0)
-    var b2 = SIMD[DType.uint64, 8](dw(-0.105), dw(-0.305), dw(-0.362), dw(-0.391), dw(-0.396), dw(-0.345), dw(-0.154), 0)
+    comptime w0 = SIMD[DType.uint64, 8](dw(0.675), dw(1.281), dw(1.645), dw(1.96), dw(2.326), dw(2.573), dw(3.085), 0)
+    comptime w1 = SIMD[DType.uint64, 8](dw(-0.245), dw(0.25), dw(0.678), dw(1.149), dw(1.822), dw(2.364), dw(3.615), 0)
+    comptime w2 = SIMD[DType.uint64, 8](dw(-0.105), dw(-0.305), dw(-0.362), dw(-0.391), dw(-0.396), dw(-0.345), dw(-0.154), 0)
+    var b0 = w0
+    var b1 = w1
+    var b2 = w2
     return dadd(b0[i], dadd(ddiv(b1[i], dsqrt(m)), ddiv(b2[i], m)))
 
 
 @always_inline
 def _critical_level(i: Int) -> D64:
-    var level = SIMD[DType.uint64, 8](dw(0.25), dw(0.1), dw(0.05), dw(0.025), dw(0.01), dw(0.005), dw(0.001), 0)
+    comptime words = SIMD[DType.uint64, 8](dw(0.25), dw(0.1), dw(0.05), dw(0.025), dw(0.01), dw(0.005), dw(0.001), 0)
+    var level = words
     return level[i]
 
 
@@ -620,7 +624,7 @@ def sg_es_fin_unit(t: Int, f: FP, q: IP):
                             on = dmax(on, x)
                         else:
                             off = dmax(off, x)
-                if dle(off, dmul(dw(1e-17), on)):
+                if dle(off, dmul(_dk[1e-17](), on)):
                     break
                 for i in range(w - 1):  # small-loop(the rotations of one sweep)
                     for j in range(i + 1, w):  # small-loop(the rotations of one sweep)
@@ -632,7 +636,7 @@ def sg_es_fin_unit(t: Int, f: FP, q: IP):
             stat = D64_ZERO
             for k in range(w):  # small-loop(the eigenvalues)
                 var value = _get_d(f, a + 2 * (k * w + k))
-                if not dgt(dabs(value), dmul(dw(1e-15), most)):
+                if not dgt(dabs(value), dmul(_dk[1e-15](), most)):
                     continue
                 rank += 1
                 var s = D64_ZERO
@@ -642,8 +646,8 @@ def sg_es_fin_unit(t: Int, f: FP, q: IP):
                 stat = dadd(stat, ddiv(dmul(s, s), value))
             stat = dmul(both, stat)
             if max(m, n) < 25:
-                var by = dadd(dpow(dfrom_int(m), dw(-1.7)), dpow(dfrom_int(n), dw(-1.7)))
-                stat = ddiv(stat, dadd(dadd(D64_ONE, dpow(both, dw(-0.45))), dmul(dw(10.1), by)))
+                var by = dadd(dpow(dfrom_int(m), _dk[-1.7]()), dpow(dfrom_int(n), _dk[-1.7]()))
+                stat = ddiv(stat, dadd(dadd(D64_ONE, dpow(both, _dk[-0.45]())), dmul(_dk[10.1](), by)))
             pv = d_chdtrc(dfrom_int(rank), stat)
             if rank < w:
                 short = Float32(1)
@@ -859,7 +863,7 @@ def sg_fit_fin_unit(t: Int, f: FP, q: IP):
     var seen = _get_d(f, p(q, 0))
     var pv = D64_NAN
     if not disnan(seen):
-        var slack = dabs(dmul(dw(2.220446049250313e-14), seen))
+        var slack = dabs(dmul(_dk[2.220446049250313e-14](), seen))
         var count = 1
         for r in range(1, p(q, 1)):  # the simulated lines
             var v = _get_d(f, p(q, 0) + 2 * r)

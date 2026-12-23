@@ -35,8 +35,8 @@ diff --git a/x_prep/stats_goodness.mojo b/x_prep/stats_goodness.mojo
 -            stat = dmul(both, stat)
 +            # SABOTAGE w765b-goodness-terms: not times the number of values, both columns
              if max(m, n) < 25:
-                 var by = dadd(dpow(dfrom_int(m), dw(-1.7)), dpow(dfrom_int(n), dw(-1.7)))
-                 stat = ddiv(stat, dadd(dadd(D64_ONE, dpow(both, dw(-0.45))), dmul(dw(10.1), by)))
+                 var by = dadd(dpow(dfrom_int(m), _dk[-1.7]()), dpow(dfrom_int(n), _dk[-1.7]()))
+                 stat = ddiv(stat, dadd(dadd(D64_ONE, dpow(both, _dk[-0.45]())), dmul(_dk[10.1](), by)))
 @@ -845,7 +845,7 @@
          r = dadd(ddiv(D64_ONE, dfrom_int(12 * n)), r)
      elif WHICH == SGS_FILLIBEN:

@@ -25,11 +25,11 @@ Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No sta
 """
 from x_prep.common import FP, IP, p, ldi
 from x_prep.stats_goodness import SG_BASE, SG_N
-from x_prep.stats_measures import _get_d, _put_d
+from x_prep.stats_measures import _dk, _get_d, _put_d
 from x_prep.stats_summary import _ipow
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, disnan,
-    dgt, dneg, dabs, dfrom_int, dmin, dmax, dw,
+    dgt, dneg, dabs, dfrom_int, dmin, dmax,
 )
 from core.special_d64 import sd_ndtr
 from core.tails_d64 import D_TAIL_GREATER, D_TAIL_LESS
@@ -136,7 +136,7 @@ def _node[KIND: Int](t: Int, f: FP, q: IP):
     if not disnan(c) and dgt(df, D64_ZERO):
         var ten = ddiv(dfrom_int(10), dsqrt(dmul(D64_TWO, df)))
         var low = dneg(dadd(ddiv(dfrom_int(40), df), ten))
-        var high = dmin(ten, dw(2.3))
+        var high = dmin(ten, _dk[2.3]())
         var x = dadd(low, dmul(dsub(high, low), ddiv(dfrom_int(u), dfrom_int(SQ_NODES - 1))))
         # log density, 0 at its top x = 0
         weight = dexp(dmul(df, dsub(x, dmul(D64_HALF, dsub(dexp(dmul(D64_TWO, x)), D64_ONE)))))
@@ -146,7 +146,7 @@ def _node[KIND: Int](t: Int, f: FP, q: IP):
         var inside = D64_ZERO
         var mass = D64_ZERO
         for i in range(nz):  # the places of z
-            var z = dadd(dw(-8.5), dmul(dfrom_int(i), step))
+            var z = dadd(_dk[-8.5](), dmul(dfrom_int(i), step))
             var phi = dexp(dneg(dmul(D64_HALF, dmul(z, z))))
             mass = dadd(mass, phi)
             comptime if KIND == SQK_RANGE:
