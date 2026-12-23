@@ -372,9 +372,9 @@
         {"name": "coef_", "rank_by_y": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target for a 2-D `y`."},
         {"name": "intercept_", "rank_by_y": true, "block": "FAMILY+19", "shape": "[t]", "dtype": "F64", "doc": "The fitted intercept, one per target for a 2-D `y`."},
         {"name": "alpha_", "scalar_when_one": true, "block": "FAMILY+20", "shape": "[t]", "dtype": "F64", "doc": "The chosen penalty strength: a float, or with alpha_per_target=True and several targets one per target."},
-        {"name": "best_score_", "scalar_when_one": true, "block": "FAMILY+21", "shape": "[t]", "dtype": "F64", "doc": "The score of the chosen alpha: a float, or with alpha_per_target=True and several targets one per target (cv=None: minus the mean squared leave-one-out error; otherwise the mean R^2 of the splits, itself the mean over the targets)."},
+        {"name": "best_score_", "scalar_when_one": true, "block": "FAMILY+21", "shape": "[t]", "dtype": "F64", "doc": "The score of the chosen alpha: a float, or with alpha_per_target=True and several targets one per target (the `scoring`'s score; without one, cv=None: minus the mean squared leave-one-out error, otherwise the mean R^2 of the splits, itself the mean over the targets)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "cv_results_", "block": "FAMILY+3", "shape_block": "FAMILY+18", "shape": "[n,a]", "dtype": "F32", "doc": "Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas), or (n_samples, n_targets, n_alphas) for several targets (store_cv_results=True with cv=None)."}
+        {"name": "cv_results_", "block": "FAMILY+3", "shape_block": "FAMILY+18", "shape": "[n,a]", "dtype": "F32", "doc": "Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas), or (n_samples, n_targets, n_alphas) for several targets (store_cv_results=True with cv=None). With a `scoring`, the leave-one-out predictions."}
       ]
     },
     {
@@ -686,10 +686,10 @@
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
         {"name": "alpha_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The estimated regularization parameter."},
-        {"name": "best_score_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The score of the estimator with the best alpha (cv=None: the negative mean squared leave-one-out error; otherwise the mean accuracy)."},
+        {"name": "best_score_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The score of the estimator with the best alpha (the `scoring`'s score; without one, cv=None: the negative mean squared leave-one-out error, otherwise the mean accuracy)."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "cv_results_", "block": "FAMILY+3", "shape_block": "FAMILY+18", "shape": "[n,t,a]", "dtype": "F32", "doc": "Each sample's squared leave-one-out error for each coded target and alpha, shape (n_samples, n_targets, n_alphas): one target for two classes, one per class for more (store_cv_results=True with cv=None)."}
+        {"name": "cv_results_", "block": "FAMILY+3", "shape_block": "FAMILY+18", "shape": "[n,t,a]", "dtype": "F32", "doc": "Each sample's squared leave-one-out error for each coded target and alpha, shape (n_samples, n_targets, n_alphas): one target for two classes, one per class for more (store_cv_results=True with cv=None). With a `scoring`, the leave-one-out predictions."}
       ]
     }
   ],
