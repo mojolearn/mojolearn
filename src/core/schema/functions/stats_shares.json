@@ -1,0 +1,126 @@
+{
+  "module": "stats",
+  "source": "lane w765 (2026-12-23): scipy.stats' frequency, p-value, entropy and distance functions (chisquare, power_divergence, combine_pvalues, entropy, differential_entropy, wasserstein_distance, energy_distance, percentileofscore, tiecorrect), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_shares_entry.mojo (table mojolearn.stats.shares.v1). chi2_contingency, false_discovery_control and rankdata are stats.json's; metrics.entropy is the entropy of a labeling.",
+  "note": "THE C FORM: x_prep/stats_shares_entry.mojo THE REQUEST. Frequencies, probabilities and p-values are float64 and kept; the samples that are sorted (differential_entropy, the distances, percentileofscore, tiecorrect) are float32, cast once by the core; every sum and answer float64.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.shares.v1", "host": "x_prep/stats_shares_entry.mojo stats_shares_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 52, "floats": 3},
+      "dims": {}, "entry_result": true
+    },
+    "arrays": {
+      "share": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data."},
+      "against": {"role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second array."},
+      "sample": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample."},
+      "second": {"role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample."},
+      "u_weights": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "doc": "The weight of each of u_values, not negative (None: equal weights)."},
+      "v_weights": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "doc": "The weight of each of v_values, not negative (None: equal weights)."}
+    },
+    "params": {
+      "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the values run (an int, a tuple of ints, or None, which flattens the array)."},
+      "nan_policy": {"type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses."},
+      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Keep the reduced axis with length one."},
+      "ddof": {"type": "number", "default": 0, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: ddof must be a real number, got {repr}", "TypeError: ddof must be a real number, got {repr}"], "stage": "fit", "value": "int|float|bool", "doc": "Taken from the degrees of freedom of the p-value: k - 1 - ddof for k frequencies."},
+      "base": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 30, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: base must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "The base of the logarithm (None: e, the answer in nats)."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "chisquare",
+      "python_bunch": {"name": "Power_divergenceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Pearson's chi-square test that categorical data have given frequencies (scipy.stats.chisquare): the sum of (f_obs - f_exp)^2 / f_exp against the chi-square distribution with k - 1 - ddof degrees of freedom. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: chisquare([16, 18, 16, 14, 12, 12]) has statistic 2.0 and pvalue 0.8491.",
+      "signature": ["f_obs", "f_exp", "ddof", "axis", "*", "sum_check", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 0}, "aux_counts": [{"address": 3, "count": {"int": 32}}], "result_object": true,
+      "arrays": [{"like": "share", "name": "f_obs", "doc": "The observed frequencies."}, {"like": "against", "name": "f_exp", "doc": "The expected frequencies, broadcastable with f_obs (None: each slice's mean)."}],
+      "params": ["ddof", "axis", {"name": "sum_check", "type": "truthy", "default": true, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Refuse observed and expected frequencies whose sums along axis differ by more than 1.5e-8 of the smaller."}, "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The chi-square statistic (a scalar for 1-D frequencies)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "power_divergence",
+      "python_bunch": {"name": "Power_divergenceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Cressie-Read power divergence statistic and goodness of fit test (scipy.stats.power_divergence): chisquare's test with the statistic lambda_ names (Pearson's by default, the G-test for 'log-likelihood'). The sums of observed and expected frequencies must agree. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: power_divergence([16, 18, 16, 14, 12, 12], lambda_='log-likelihood') has statistic 2.0066.",
+      "signature": ["f_obs", "f_exp", "ddof", "axis", "lambda_", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 1}, "aux_counts": [{"address": 3, "count": {"int": 32}}], "result_object": true,
+      "arrays": [{"like": "share", "name": "f_obs", "doc": "The observed frequencies."}, {"like": "against", "name": "f_exp", "doc": "The expected frequencies, broadcastable with f_obs (None: each slice's mean)."}],
+      "params": ["ddof", "axis", {"name": "lambda_", "type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"28": 0}}, {"accept": "number", "words": {"28": 1, "52": "value"}}, {"accept": "bool", "words": {"28": 1, "52": "value"}}, {"accept": "spelling", "spellings": {"pearson": 0, "log-likelihood": 1, "freeman-tukey": 2, "mod-log-likelihood": 3, "neyman": 4, "cressie-read": 5}, "words": {"28": 2, "29": "code"}, "enum_text": "ValueError: invalid string for lambda_: {repr}. Valid strings are 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'"}], "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|bool|str|None", "doc": "The power of the power divergence, or the name of a member of the family; None is Pearson's chi-square (1)."}, "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic (a scalar for 1-D frequencies)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "lambda_", "kind": "str", "value": "gtest", "text": "ValueError: invalid string for lambda_: 'gtest'. Valid strings are 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'"}}
+    },
+    {
+      "name": "combine_pvalues",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Combine p-values of independent tests of one hypothesis (scipy.stats.combine_pvalues) by Fisher's, Pearson's, Mudholkar and George's, Tippett's or Stouffer's method. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: combine_pvalues([0.1, 0.1], 'tippett') has statistic 0.1 and pvalue 0.19.",
+      "signature": ["pvalues", "method", "weights", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 2}, "aux_counts": [{"address": 3, "count": {"int": 32}}], "result_object": true,
+      "arrays": [{"like": "share", "name": "pvalues", "doc": "The p-values."}, {"like": "against", "name": "weights", "role": "weights", "doc": "Stouffer's weights, broadcastable with pvalues (None: equal); refused with another method, which has none."}],
+      "params": [{"name": "method", "type": "enum", "default": "fisher", "spellings": {"fisher": 0, "pearson": 1, "mudholkar_george": 2, "tippett": 3, "stouffer": 4}, "pack": {"int": 22}, "kind_texts": ["ValueError: Invalid method {repr}. Valid methods are 'fisher', 'pearson', 'mudholkar_george', 'tippett', and 'stouffer'", "ValueError: Invalid method {repr}. Valid methods are 'fisher', 'pearson', 'mudholkar_george', 'tippett', and 'stouffer'", "ValueError: Invalid method {repr}. Valid methods are 'fisher', 'pearson', 'mudholkar_george', 'tippett', and 'stouffer'", "", "ValueError: Invalid method {repr}. Valid methods are 'fisher', 'pearson', 'mudholkar_george', 'tippett', and 'stouffer'"], "enum_text": "ValueError: Invalid method {repr}. Valid methods are 'fisher', 'pearson', 'mudholkar_george', 'tippett', and 'stouffer'", "stage": "fit", "value": "str", "doc": "'fisher', 'pearson', 'mudholkar_george', 'tippett' or 'stouffer'."}, "axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The method's statistic (a scalar for 1-D p-values)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The combined p-value."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "edgington", "text": "ValueError: Invalid method 'edgington'. Valid methods are 'fisher', 'pearson', 'mudholkar_george', 'tippett', and 'stouffer'"}}
+    },
+    {
+      "name": "entropy",
+      "doc": "Shannon entropy of a distribution, or its relative entropy to a second one (scipy.stats.entropy): -sum p log p, or sum p log(p / q), of pk (and qk) normalized to sum to 1. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: entropy([1, 1], base=2) is 1.0.",
+      "signature": ["pk", "qk", "base", "axis", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 3}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"like": "share", "name": "pk", "doc": "The probabilities, or any weights: they are normalized to sum to 1."}, {"like": "against", "name": "qk", "doc": "The distribution to compare with, broadcastable with pk (None: the entropy of pk)."}],
+      "params": ["base", "axis", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "base", "kind": "float", "value": -1.0, "text": "ValueError: `base` must be a positive number or `None`."}}
+    },
+    {
+      "name": "differential_entropy",
+      "doc": "Estimate the differential entropy of a sample's distribution (scipy.stats.differential_entropy) from the spacings of its sorted values, by Vasicek's, van Es', Ebrahimi's or Correa's estimator; 'auto' takes van Es' up to 10 values, Ebrahimi's up to 1000 and Vasicek's above. The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Too few values for the window give NaN. Example: differential_entropy([0, 1, 2, 3, 4], method='vasicek', window_length=1) is 1.3322.",
+      "signature": ["values", "*", "window_length", "base", "axis", "method", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 4}, "aux_counts": [{"address": 3, "count": {"int": 32}}], "arrays": [{"like": "sample", "name": "values", "doc": "The sample, of any rank."}],
+      "params": [
+        {"name": "window_length", "type": "number", "default": null, "none": 0, "truncate": true, "pack": {"int": 26}, "kind_texts": ["", "TypeError: window_length must be an integer or None, got {repr}", "TypeError: window_length must be an integer or None, got {repr}", "TypeError: window_length must be an integer or None, got {repr}", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: window_length must be a positive integer, got {repr}"}, "stage": "fit", "value": "int|None", "doc": "The window of the spacings, positive and below half the sample (None: floor(sqrt(n) + 1/2))."},
+        "base", "axis",
+        {"name": "method", "type": "enum", "default": "auto", "fold": "lower", "spellings": {"vasicek": 0, "van es": 1, "correa": 2, "ebrahimi": 3, "auto": 4}, "pack": {"int": 22}, "kind_texts": ["ValueError: `method` must be one of {'vasicek', 'van es', 'correa', 'ebrahimi', 'auto'}", "ValueError: `method` must be one of {'vasicek', 'van es', 'correa', 'ebrahimi', 'auto'}", "ValueError: `method` must be one of {'vasicek', 'van es', 'correa', 'ebrahimi', 'auto'}", "", "ValueError: `method` must be one of {'vasicek', 'van es', 'correa', 'ebrahimi', 'auto'}"], "enum_text": "ValueError: `method` must be one of {'vasicek', 'van es', 'correa', 'ebrahimi', 'auto'}", "stage": "fit", "value": "str", "doc": "The estimator: 'vasicek', 'van es', 'ebrahimi', 'correa' or 'auto'."},
+        "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The estimate of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "kernel", "text": "ValueError: `method` must be one of {'vasicek', 'van es', 'correa', 'ebrahimi', 'auto'}"}}
+    },
+    {
+      "name": "wasserstein_distance",
+      "doc": "The Wasserstein-1 (earth mover's) distance between two one-dimensional distributions (scipy.stats.wasserstein_distance): the area between their distribution functions. The values and weights are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A NaN value gives NaN. Example: wasserstein_distance([0, 1, 3], [5, 6, 8]) is 5.0.",
+      "signature": ["u_values", "v_values", "u_weights", "v_weights", "*", "device"],
+      "entry": {"operation": 5}, "arrays": [{"like": "sample", "name": "u_values", "doc": "The values of the first distribution, 1-D."}, {"like": "second", "name": "v_values", "doc": "The values of the second, 1-D."}, "u_weights", "v_weights"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distance, a number."}]
+    },
+    {
+      "name": "energy_distance",
+      "doc": "The energy distance between two one-dimensional distributions (scipy.stats.energy_distance): the square root of twice the integral of the squared difference of their distribution functions. The values and weights are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A NaN value gives NaN. Example: energy_distance([0], [2]) is 2.0.",
+      "signature": ["u_values", "v_values", "u_weights", "v_weights", "*", "device"],
+      "entry": {"operation": 6}, "arrays": [{"like": "sample", "name": "u_values", "doc": "The values of the first distribution, 1-D."}, {"like": "second", "name": "v_values", "doc": "The values of the second, 1-D."}, "u_weights", "v_weights"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distance, a number."}]
+    },
+    {
+      "name": "percentileofscore",
+      "doc": "The percentile rank of a score among the values of a (scipy.stats.percentileofscore): the percentage of values below it ('strict'), up to it ('weak'), the average of both ('mean'), or the average percentage ranking of the equal values ('rank'). The values and the score are compared as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: percentileofscore([1, 2, 3, 3, 4], 3) is 70.0.",
+      "signature": ["a", "score", "kind", "nan_policy", "*", "device"],
+      "entry": {"operation": 7}, "arrays": [{"like": "sample", "name": "a", "doc": "The values to compare with, 1-D."}, {"like": "second", "name": "score", "doc": "One score or an array of them."}],
+      "params": [{"name": "kind", "type": "enum", "default": "rank", "spellings": {"rank": 0, "strict": 1, "weak": 2, "mean": 3}, "pack": {"int": 22}, "kind_texts": ["ValueError: kind can only be 'rank', 'strict', 'weak' or 'mean'", "ValueError: kind can only be 'rank', 'strict', 'weak' or 'mean'", "ValueError: kind can only be 'rank', 'strict', 'weak' or 'mean'", "", "ValueError: kind can only be 'rank', 'strict', 'weak' or 'mean'"], "enum_text": "ValueError: kind can only be 'rank', 'strict', 'weak' or 'mean'", "stage": "fit", "value": "str", "doc": "How values equal to the score count: 'rank', 'strict', 'weak' or 'mean'."}, {"like": "nan_policy", "doc": "NaNs of a: 'propagate' gives NaN, 'omit' leaves them out, 'raise' refuses. A NaN score gives NaN."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The percentile rank, 0 to 100, in score's shape."}],
+      "conformance": {"refusal": {"param": "kind", "kind": "str", "value": "median", "text": "ValueError: kind can only be 'rank', 'strict', 'weak' or 'mean'"}}
+    },
+    {
+      "name": "tiecorrect",
+      "doc": "The tie correction factor of the Mann-Whitney U and Kruskal-Wallis H tests (scipy.stats.tiecorrect): 1 - sum (g^3 - g) / (n^3 - n) over the groups of g equal ranks. The ranks are compared as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: tiecorrect([1, 2.5, 2.5, 4]) is 0.9.",
+      "signature": ["rankvals", "*", "device"],
+      "entry": {"operation": 8}, "arrays": [{"like": "sample", "name": "rankvals", "doc": "The ranks, 1-D, as rankdata gives them."}], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The factor, a number."}]
+    }
+  ]
+}

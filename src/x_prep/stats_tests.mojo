@@ -54,6 +54,7 @@ from x_prep.func_special import SE_N, se_func_unit, se_served
 # lane w765: the summary statistics' table of terms and forms, one kind of many words, after every older one
 from x_prep.stats_summary import SU_BASE, SU_N, run_su_unit
 from x_prep.stats_pairs import SV_BASE, SV_N, run_sv_unit
+from x_prep.stats_shares import SW_BASE, SW_N, run_sw_unit
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 383),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
@@ -64,7 +65,7 @@ from x_prep.stats_pairs import SV_BASE, SV_N, run_sv_unit
 comptime ST_BASE = 400
 comptime ST_TESTS_N = 30
 comptime SE_BASE = SF_BASE + SF_N
-comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N
+comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -2183,3 +2184,6 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     # further rows of the same kind: the location, scale and slope tests (lane w765)
     comptime if OP >= SV_BASE and OP < SV_BASE + SV_N:
         run_sv_unit[OP](t, f, q)
+    # and the frequency, p-value, entropy and distance functions (lane w765)
+    comptime if OP >= SW_BASE and OP < SW_BASE + SW_N:
+        run_sw_unit[OP](t, f, q)
