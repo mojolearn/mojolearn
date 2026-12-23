@@ -116,7 +116,11 @@ from randstreams.stream import rs_permutation_half
 from resample.resample_statistics import (
     EXACT_PAIR_MAX,
     exact_pairing_map,
+    host_pair_deviations,
+    host_products,
     pair_correlation,
+    pair_spread,
+    perm_split_validate,
     pair_partner,
     perm_order_validate,
     perm_order_words,
@@ -352,29 +356,8 @@ def host_point_estimate(
             )
         )
     if stat == STAT_PEARSON:
-        var mx = _mean_of_sum(host_tree_sum(a, n), n)
-        var my = _mean_of_sum(host_tree_sum(b, n), n)
-        var cxy = List[Float32]()
-        var cxx = List[Float32]()
-        var cyy = List[Float32]()
-        for i in range(n):
-            var dx = ftz(a[i] - mx)
-            var dy = ftz(b[i] - my)
-            cxy.append(ftz(identical_mul(dx, dy)))
-            cxx.append(ftz(identical_mul(dx, dx)))
-            cyy.append(ftz(identical_mul(dy, dy)))
-        var sxx = host_tree_sum(cxx, n)
-        var syy = host_tree_sum(cyy, n)
-        if sxx == Float32(0.0) or syy == Float32(0.0):
-            # SciPy's NaN (pearsonr over a constant column), the canonical word in every mode, as
-            # estimator.mojo::point_estimate_host (lane w602a, T2; was refused here in every mode)
-            return canonicalize_nan(Float32(0.0) / Float32(0.0))
-        return ftz(
-            identical_div(
-                host_tree_sum(cxy, n),
-                ftz(identical_sqrt(ftz(identical_mul(sxx, syy)))),
-            )
-        )
+        # the replicate's own body over the sample as it stands (`pearson_point_kernel`)
+        return host_fold_columns[False](a, b, n, STAT_PEARSON, -1)
 
     var s = host_sorted_by_key(a, 0, n)
     if stat == STAT_QUANTILE:
@@ -427,7 +410,7 @@ def host_fold_columns[leave_out: Bool](
     `resample_fold_value`, line for line, over the flushed columns `a` (and `b`: the second column, read by
     `diff_means` and `pearson` only) of `n` positions. `leave_out` False: a bootstrap replicate's drawn columns,
     divisor n. True: the sample's own columns with position `left_out` left out (its terms +0.0), divisor n - 1.
-    A constant pearson column is the canonical NaN (DEVIATION 1696), its divisor ONE sqrt of the product (1695)."""
+    A constant pearson column is the canonical NaN (DEVIATION 1696), its deviations are scaled (`pair_unit_scale`)."""
     var m = n
     comptime if leave_out:
         m = n - 1
@@ -447,22 +430,17 @@ def host_fold_columns[leave_out: Bool](
     else:
         var mx = _mean_of_sum(sa, m)
         var my = _mean_of_sum(_host_view_sum[leave_out](b, n, left_out), m)
-        var cxy = List[Float32](capacity=n)
-        var cxx = List[Float32](capacity=n)
-        var cyy = List[Float32](capacity=n)
-        for i in range(n):
-            var dx = ftz(a[i] - mx)
-            var dy = ftz(b[i] - my)
-            cxy.append(ftz(identical_mul(dx, dy)))
-            cxx.append(ftz(identical_mul(dx, dx)))
-            cyy.append(ftz(identical_mul(dy, dy)))
-        var sxy = _host_view_sum[leave_out](cxy, n, left_out)
-        var sxx = _host_view_sum[leave_out](cxx, n, left_out)
-        var syy = _host_view_sum[leave_out](cyy, n, left_out)
-        if sxx == Float32(0.0) or syy == Float32(0.0):
-            value = canonicalize_nan(Float32(0.0) / Float32(0.0))
-        else:
-            value = ftz(identical_div(sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
+        var out_at = -1
+        comptime if leave_out:
+            out_at = left_out
+        var seen_a = Int32(0)
+        var seen_b = Int32(0)
+        var dx = host_pair_deviations(a, n, mx, out_at, seen_a)
+        var dy = host_pair_deviations(b, n, my, out_at, seen_b)
+        var sxy = _host_view_sum[leave_out](host_products(dx, dy, n), n, left_out)
+        var sxx = _host_view_sum[leave_out](host_products(dx, dx, n), n, left_out)
+        var syy = _host_view_sum[leave_out](host_products(dy, dy, n), n, left_out)
+        value = pair_correlation(sxy, pair_spread(seen_a, sxx), pair_spread(seen_b, syy))
     return canonicalize_nan(value)
 
 
@@ -880,26 +858,33 @@ def host_permutation_samples(
 
 def _host_arranged_pearson(pool: List[Float32], n: Int, ranks: List[Int]) -> Float32:
     """`perm_samples_pearson_kernel`'s value: the pairs (a, b) of the 2 n pool, traded where position i has left the
-    first sample (`ranks[i] >= n`)."""
+    first sample (`ranks[i] >= n`), through the fold statistics' one host body."""
     var a = List[Float32](length=n, fill=Float32(0.0))
     var b = List[Float32](length=n, fill=Float32(0.0))
     for i in range(n):
         var trades = ranks[i] >= n
         a[i] = ftz(pool[n + i if trades else i])
         b[i] = ftz(pool[i if trades else n + i])
-    var mx = _mean_of_sum(host_kernel_fold(a, n), n)
-    var my = _mean_of_sum(host_kernel_fold(b, n), n)
-    var xx = List[Float32](length=n, fill=Float32(0.0))
-    var yy = List[Float32](length=n, fill=Float32(0.0))
-    var xy = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        var da = ftz(a[i] - mx)
-        var db = ftz(b[i] - my)
-        xx[i] = ftz(identical_mul(da, da))
-        yy[i] = ftz(identical_mul(db, db))
-        xy[i] = ftz(identical_mul(da, db))
-    var scale = ftz(identical_sqrt(ftz(identical_mul(host_kernel_fold(xx, n), host_kernel_fold(yy, n)))))
-    return canonicalize_nan(pair_correlation(host_kernel_fold(xy, n), scale))
+    return host_fold_columns[False](a, b, n, STAT_PEARSON, -1)
+
+
+def _host_split_pearson(pool: List[Float32], n: Int, exact: Bool, key: UInt64, r: Int) -> Float32:
+    """The same for the pool reassigned (`_arranged_place`'s PERM_SRC_PARTITION, or PERM_SRC_SHUFFLE)."""
+    var a = List[Float32](capacity=n)
+    var b = List[Float32](capacity=n)
+    if exact:
+        var ranks = host_exact_ranks(r, 2 * n, n)
+        for j in range(2 * n):  # each sample's positions ascending
+            if ranks[j] < n:
+                a.append(ftz(pool[j]))
+            else:
+                b.append(ftz(pool[j]))
+    else:
+        var half = rs_permutation_half(UInt64(2 * n))
+        for i in range(n):
+            a.append(ftz(pool[pair_partner(key, r, 2 * n, half, i)]))
+            b.append(ftz(pool[pair_partner(key, r, 2 * n, half, n + i)]))
+    return host_fold_columns[False](a, b, n, STAT_PEARSON, -1)
 
 
 def _host_samples_value(pool: List[Float32], ranks: List[Int], n: Int, stat: Int) -> Float32:
@@ -911,7 +896,7 @@ def _host_samples_value(pool: List[Float32], ranks: List[Int], n: Int, stat: Int
 
 def host_permutation_samples_stat(
     x: List[Float32], y: List[Float32], two: Bool, statistic: Int, n_resamples: Int, seed: UInt64, alternative: Int,
-    r_first: Int, exact: Int = 0, batch: Int = 0, q_or_prop: Float32 = Float32(0.5),
+    r_first: Int, exact: Int = 0, batch: Int = 0, q_or_prop: Float32 = Float32(0.5), split: Bool = False,
 ) raises -> HostPermutationResult:
     """`estimator.mojo::permutation_samples_stat_host_into` without the device (lane w782): the pool x ++ y (one
     sample: x ++ -x), a pair's trade the rank words of its two positions (0 in the first sample, n out of it), the
@@ -919,6 +904,8 @@ def host_permutation_samples_stat(
     var n = len(x)
     perm_samples_validate(host_list_ptr(x), n, host_list_ptr(y), len(y), two, n_resamples, r_first)
     perm_samples_stat_validate(statistic, n, two, q_or_prop)
+    if split:
+        perm_split_validate(statistic, n, n_resamples, r_first)
     var pool = List[Float32](capacity=2 * n)
     for i in range(n):
         pool.append(x[i])
@@ -926,14 +913,18 @@ def host_permutation_samples_stat(
         pool.append(y[i] if two else -x[i])
     if stat_needs_sort(statistic):
         pool = host_perm_order_pool(pool, q_or_prop)
-    var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
+    var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS if split else RESAMPLE_KIND_PERM_SAMPLES)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np_ = null_dist.unsafe_ptr()
     var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm pool, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first, imm exact,
-                             imm statistic}:
+                             imm statistic, imm split}:
+        if split:
+            for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
+                np_[rr] = _host_split_pearson(pool, n, exact > 0, key, rr if exact > 0 else r_first + rr)
+            return
         var ranks = List[Int](length=2 * n, fill=0)
         for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
             # the enumeration or the drawn coins, chosen once per replicate
@@ -1105,12 +1096,12 @@ def host_perm_order_pool(pooled: List[Float32], q_or_prop: Float32) -> List[Floa
     return words^
 
 
-def _host_pair_fold(x: List[Float32], y: List[Float32], mx: Float32, my: Float32, at: List[Int]) -> Float32:
-    """The pinned cross product of x with y taken in the order `at` (`perm_pairings_kernel`'s sum)."""
-    var n = len(x)
+def _host_pair_fold(dx: List[Float32], dy: List[Float32], at: List[Int]) -> Float32:
+    """The pinned cross product of x's scaled deviations with y's in the order `at` (`perm_pairings_kernel`'s sum)."""
+    var n = len(dx)
     var terms = List[Float32](length=n, fill=Float32(0.0))
     for i in range(n):
-        terms[i] = ftz(identical_mul(ftz(ftz(x[i]) - mx), ftz(ftz(y[at[i]]) - my)))
+        terms[i] = ftz(identical_mul(dx[i], dy[at[i]]))
     return host_kernel_fold(terms, n)
 
 
@@ -1127,15 +1118,14 @@ def host_permutation_pairings(
     for i in range(n):
         fx[i] = ftz(x[i])
         fy[i] = ftz(y[i])
-    var mx = _mean_of_sum(host_kernel_fold(fx, n), n)
-    var my = _mean_of_sum(host_kernel_fold(fy, n), n)
-    var same = List[Int](length=n, fill=0)
-    for i in range(n):
-        same[i] = i
-    var sxx = _host_pair_fold(x, x, mx, mx, same)
-    var syy = _host_pair_fold(y, y, my, my, same)
-    var scale = ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))
-    var observed = canonicalize_nan(pair_correlation(_host_pair_fold(x, y, mx, my, same), scale))
+    var seen_x = Int32(0)
+    var seen_y = Int32(0)
+    # an order changes neither sample's scale, mean or spread: its deviations are made once
+    var dx = host_pair_deviations(fx, n, _mean_of_sum(host_kernel_fold(fx, n), n), -1, seen_x)
+    var dy = host_pair_deviations(fy, n, _mean_of_sum(host_kernel_fold(fy, n), n), -1, seen_y)
+    var sxx = pair_spread(seen_x, host_kernel_fold(host_products(dx, dx, n), n))
+    var syy = pair_spread(seen_y, host_kernel_fold(host_products(dy, dy, n), n))
+    var observed = canonicalize_nan(pair_correlation(host_kernel_fold(host_products(dx, dy, n), n), sxx, syy))
     var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS)
     var half = rs_permutation_half(UInt64(n))
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
@@ -1143,8 +1133,8 @@ def host_permutation_pairings(
     var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
-    def _replicates(c: Int) {imm x, imm y, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm half, imm r_first,
-                             imm exact, imm mx, imm my, imm scale}:
+    def _replicates(c: Int) {imm dx, imm dy, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm half, imm r_first,
+                             imm exact, imm sxx, imm syy}:
         var at = List[Int](length=n, fill=0)
         var orders = List[Int32](length=3 * EXACT_PAIR_MAX, fill=Int32(0))
         for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
@@ -1155,7 +1145,7 @@ def host_permutation_pairings(
             else:
                 for i in range(n):
                     at[i] = pair_partner(key, r_first + rr, n, half, i)
-            np_[rr] = canonicalize_nan(pair_correlation(_host_pair_fold(x, y, mx, my, at), scale))
+            np_[rr] = canonicalize_nan(pair_correlation(_host_pair_fold(dx, dy, at), sxx, syy))
 
     if tasks == 1:
         _replicates(0)

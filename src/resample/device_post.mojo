@@ -191,9 +191,8 @@ def chunk_chain_kernel(res: _F32P, part: _F32P, chunks_in: Int32):
 def pe_map_kernel(dst: _F32P, x: _F32P, n_in: Int32, nf_in: Int32, means: _F32P, mode: Int32):
     """`point_estimate_host`'s per-row maps, row i: mode 0 `dst[i] =
     ftz(x[i, 0])`, `dst[n + i] = ftz(x[i, 1])` (0.0 for one column); mode 1
-    (std) `d = ftz(ftz(x[i, 0]) - m)`, `dst[i] = ftz(d * d)`; mode 2
-    (pearson) `dst[i]`, `dst[n + i]`, `dst[2n + i]` = dx dy, dx dx, dy dy.
-    The means are `_mean_of_sum(means[0 / 1], n)`."""
+    (std) `d = ftz(ftz(x[i, 0]) - m)`, `dst[i] = ftz(d * d)`, m the mean
+    `_mean_of_sum(means[0], n)`."""
     var i = Int(block_idx.x) * POST_TPB + Int(thread_idx.x)
     var n = Int(n_in)
     var nf = Int(nf_in)
@@ -206,15 +205,9 @@ def pe_map_kernel(dst: _F32P, x: _F32P, n_in: Int32, nf_in: Int32, means: _F32P,
     if mode == 0:
         dst.unsafe_store(i, a)
         dst.unsafe_store(n + i, b)
-    elif mode == 1:
+    else:
         var d = ftz(a - _mean_of_sum(means.unsafe_load(0), n))
         dst.unsafe_store(i, ftz(identical_mul(d, d)))
-    else:
-        var dx = ftz(a - _mean_of_sum(means.unsafe_load(0), n))
-        var dy = ftz(b - _mean_of_sum(means.unsafe_load(1), n))
-        dst.unsafe_store(i, ftz(identical_mul(dx, dy)))
-        dst.unsafe_store(n + i, ftz(identical_mul(dx, dx)))
-        dst.unsafe_store(2 * n + i, ftz(identical_mul(dy, dy)))
 
 
 # ---------------------------------------------------------------- drivers ----
@@ -377,11 +370,11 @@ def device_point_moments(
 ) raises -> List[Float32]:
     """The sums `point_estimate_host` folds, on the device in
     `host_tree_sum`'s order, one download: stat_mode 0 [sum a, sum b];
-    1 (std) [sum a, sum b, sum sq]; 2 (pearson) [sum a, sum b, sum dxdy,
-    sum dxdx, sum dydy]."""
-    var maps = ctx.enqueue_create_buffer[DType.float32](3 * max(n, 1))
+    1 (std) [sum a, sum b, sum sq]. (pearson's point estimate is the
+    replicate's own body, resample_statistics.mojo `pearson_point_kernel`.)"""
+    var maps = ctx.enqueue_create_buffer[DType.float32](2 * max(n, 1))
     var part = ctx.enqueue_create_buffer[DType.float32](max(chunk_count(n), 1))
-    var sums = ctx.enqueue_create_buffer[DType.float32](5)
+    var sums = ctx.enqueue_create_buffer[DType.float32](3)
     var mp = maps.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var sp = sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var xp = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -395,13 +388,7 @@ def device_point_moments(
         ctx.enqueue_function[pe_map_kernel](mp, xp, Int32(n), Int32(nf), sp, Int32(1), grid_dim=(grid, 1, 1), block_dim=(POST_TPB, 1, 1))
         device_tree_sum_into(ctx, sp + 2, mp, n, part)
         k = 3
-    elif stat_mode == 2:
-        ctx.enqueue_function[pe_map_kernel](mp, xp, Int32(n), Int32(nf), sp, Int32(2), grid_dim=(grid, 1, 1), block_dim=(POST_TPB, 1, 1))
-        device_tree_sum_into(ctx, sp + 2, mp, n, part)
-        device_tree_sum_into(ctx, sp + 3, mp + n, n, part)
-        device_tree_sum_into(ctx, sp + 4, mp + 2 * n, n, part)
-        k = 5
-    var h = _read_f32(ctx, sums, 5)
+    var h = _read_f32(ctx, sums, 3)
     _ = maps^
     _ = part^
     _ = sums^

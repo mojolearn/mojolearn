@@ -534,7 +534,8 @@ def sabotage_stat_kernel[stat: Int, tpb: Int](
                         den = ftz(std_sqrt(prod))
                     else:
                         den = ftz(identical_sqrt(prod))
-                    value = ftz(identical_div(sxy, den))
+                    # held to [-1, 1] as `pair_correlation`'s
+                    value = min(max(ftz(identical_div(sxy, den)), Float32(-1.0)), Float32(1.0))
 
     if tid == 0:
         if sabotage == RSAB_NO_CANON_NAN:

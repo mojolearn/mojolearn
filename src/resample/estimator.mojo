@@ -121,6 +121,7 @@ from resample.resample_intervals import (
     bca_bias_of_counts,
     permutation_bounds,
     permutation_pvalue_of_counts,
+    pvalue_of_observed,
     Interval,
     METHOD_BASIC,
     METHOD_BCA,
@@ -171,7 +172,15 @@ from resample.resample_statistics import (
     trim_count,
     PERM_SRC_FLIP,
     PERM_SRC_FLIP_EXACT,
+    PERM_SRC_PARTITION,
+    PERM_SRC_SHUFFLE,
     PERM_SRC_STANDS,
+    host_pair_deviations,
+    host_products,
+    pair_correlation,
+    pair_spread,
+    pearson_point_kernel,
+    perm_split_validate,
     perm_samples_kernel,
     perm_samples_mirror_kernel,
     perm_samples_pearson_kernel,
@@ -1155,28 +1164,17 @@ def point_estimate_host(
     if stat == STAT_PEARSON:
         var mx = _mean_of_sum(host_tree_sum(a, n), n)
         var my = _mean_of_sum(host_tree_sum(b, n), n)
-        var cxy = List[Float32]()
-        var cxx = List[Float32]()
-        var cyy = List[Float32]()
-        for i in range(n):
-            var dx = ftz(a[i] - mx)
-            var dy = ftz(b[i] - my)
-            cxy.append(ftz(identical_mul(dx, dy)))
-            cxx.append(ftz(identical_mul(dx, dx)))
-            cyy.append(ftz(identical_mul(dy, dy)))
-        var sxx = host_tree_sum(cxx, n)
-        var syy = host_tree_sum(cyy, n)
-        if sxx == Float32(0.0) or syy == Float32(0.0):
-            # SciPy's answer, pearsonr's NaN (ConstantInputWarning), the
-            # canonical word in every mode (lane w602a, T2; was refused in
-            # `identical`); every interval method carries it
-            return canonicalize_nan(Float32(0.0) / Float32(0.0))
-        return ftz(
-            identical_div(
-                host_tree_sum(cxy, n),
-                ftz(identical_sqrt(ftz(identical_mul(sxx, syy)))),
-            )
-        )
+        # a constant column is SciPy's NaN, the canonical word in every mode (lane w602a); every interval method
+        # carries it
+        var seen_a = Int32(0)
+        var seen_b = Int32(0)
+        var da = host_pair_deviations(a, n, mx, -1, seen_a)
+        var db = host_pair_deviations(b, n, my, -1, seen_b)
+        return canonicalize_nan(pair_correlation(
+            host_tree_sum(host_products(da, db, n), n),
+            pair_spread(seen_a, host_tree_sum(host_products(da, da, n), n)),
+            pair_spread(seen_b, host_tree_sum(host_products(db, db, n), n)),
+        ))
 
     # The two order arms, over the ONE host stable sort this lane has
     # (`statistics.mojo::host_sort_stable`, keyed by
@@ -1219,13 +1217,15 @@ def point_estimate_device(
         var s3 = device_point_moments(ctx, dx, n, n_features, 1)
         return ftz(identical_sqrt(ftz(identical_div(s3[2], Float32(n - 1)))))
     if stat == STAT_PEARSON:
-        var s5 = device_point_moments(ctx, dx, n, n_features, 2)
-        var sxx = s5[3]
-        var syy = s5[4]
-        if sxx == Float32(0.0) or syy == Float32(0.0):
-            # SciPy's NaN in every mode, as point_estimate_host (lane w602a)
-            return canonicalize_nan(Float32(0.0) / Float32(0.0))
-        return ftz(identical_div(s5[2], ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
+        var whole = ctx.enqueue_create_buffer[DType.float32](1)
+        comptime point = pearson_point_kernel[RESAMPLE_TPB]
+        ctx.enqueue_function[point](
+            whole.unsafe_ptr(), dx.unsafe_ptr(), Int32(n), Int32(n_features),
+            grid_dim=(1, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+        var got = _download_f32(ctx, whole, 1)
+        _ = whole^
+        return got[0]
     # the order arms: column 0 flushed, sorted on the device (the replicates' sort)
     var col = ctx.enqueue_create_buffer[DType.float32](max(2 * n, 1))
     var sorted_col = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
@@ -2231,7 +2231,9 @@ def permutation_test_host_into(
 
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
-    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
+    var pv = pvalue_of_observed(
+        permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed
+    )
     trace.record_scalar_f32("resample.pvalue", pv.p)
 
     _ = dpool^
@@ -2247,43 +2249,43 @@ def permutation_pairings_host_into(
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test((x, y), pearsonr's statistic,
     permutation_type='pairings', ...)` (lane w777): one block a replicate
-    (`perm_pairings_kernel`), the samples read in place. `exact > 0` is
+    (`perm_pairings_kernel`) over the samples' pool. `exact > 0` is
     SciPy's n_max, factorial(n)**2, passed AS n_resamples: every pairing once
     in SciPy's order, no seed read, no `+1`. The null comes back into
     `null_out`."""
     perm_pairs_validate(xp, n, yp, n_y, n_resamples, r_first)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dx = _resample_input(ctx, xp, n, x_slot)
-    var dy = _resample_input(ctx, yp, n, y_slot)
-    var stats = ctx.enqueue_create_buffer[DType.float32](4)
+    var pool = _resample_pooled(ctx, xp, n, x_slot, yp, n, y_slot)
+    var stats = ctx.enqueue_create_buffer[DType.float32](8)
     var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     comptime setup = perm_pairs_setup_kernel[RESAMPLE_TPB]
     ctx.enqueue_function[setup](
-        stats.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n),
+        stats.unsafe_ptr(), pool.unsafe_ptr(), Int32(n),
         grid_dim=(1, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
     )
     if exact > 0:
         comptime every = perm_pairings_kernel[RESAMPLE_TPB, True]
         ctx.enqueue_function[every](
-            null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), stats.unsafe_ptr(), Int32(0), Int32(0), Int32(0),
+            null_buf.unsafe_ptr(), pool.unsafe_ptr(), stats.unsafe_ptr(), Int32(0), Int32(0), Int32(0),
             Int32(n_resamples), Int32(n), grid_dim=(n_resamples, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
         )
     else:
         comptime drawn = perm_pairings_kernel[RESAMPLE_TPB, False]
         ctx.enqueue_function[drawn](
-            null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), stats.unsafe_ptr(), key_lo(key), key_hi(key),
+            null_buf.unsafe_ptr(), pool.unsafe_ptr(), stats.unsafe_ptr(), key_lo(key), key_hi(key),
             Int32(r_first), Int32(n_resamples), Int32(n),
             grid_dim=(n_resamples, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
         )
     ctx.synchronize()
     _download_f32_into(ctx, null_buf, null_out, n_resamples)
-    var observed = _download_f32(ctx, stats, 4)[3]
+    var observed = _download_f32(ctx, stats, 8)[0]
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
-    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
-    _ = dx^
-    _ = dy^
+    var pv = pvalue_of_observed(
+        permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed
+    )
+    _ = pool^
     _ = stats^
     _ = null_buf^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
@@ -2400,7 +2402,9 @@ def permutation_samples_host_into(
         observed = ftz(observed - _perm_observed(ctx, dy, n, n, 0, STAT_MEAN))
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
-    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
+    var pv = pvalue_of_observed(
+        permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed
+    )
     _ = dx^
     _ = dy^
     _ = null_buf^
@@ -2424,17 +2428,25 @@ def _launch_samples_stat[src: Int](
                 grid_dim=(count, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
             )
     if stat == STAT_PEARSON:
-        comptime pairs = perm_samples_pearson_kernel[RESAMPLE_TPB, src]
-        ctx.enqueue_function[pairs](
-            values.unsafe_ptr(), pool.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first), Int32(count), Int32(n),
-            grid_dim=(count, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
-        )
+        _launch_arranged_pearson[src](ctx, values, pool, key, r_first, count, n)
+
+
+def _launch_arranged_pearson[src: Int](
+    ctx: DeviceContext, mut values: DeviceBuffer[DType.float32], mut pool: DeviceBuffer[DType.float32], key: UInt64,
+    r_first: Int, count: Int, n: Int,
+) raises:
+    """`count` correlations of the rearranged 2 n pool, one block each (`src`: `_arranged_place`'s)."""
+    comptime pairs = perm_samples_pearson_kernel[RESAMPLE_TPB, src]
+    ctx.enqueue_function[pairs](
+        values.unsafe_ptr(), pool.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first), Int32(count), Int32(n),
+        grid_dim=(count, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+    )
 
 
 def permutation_samples_stat_host_into(
     xp: ResampleF32Ptr, n: Int, yp: ResampleF32Ptr, n_y: Int, two: Bool, statistic: Int, n_resamples: Int,
     seed: UInt64, alternative: Int, null_out: ResampleF32Ptr, r_first: Int = 0, x_slot: Int = -1, y_slot: Int = -1,
-    exact: Int = 0, q_or_prop: Float32 = Float32(0.5),
+    exact: Int = 0, q_or_prop: Float32 = Float32(0.5), split: Bool = False,
 ) raises -> PermutationResult:
     """`permutation_type='samples'` of every statistic that
     `permutation_samples_host_into` (the two means' kernel) does not run (lane
@@ -2443,10 +2455,17 @@ def permutation_samples_stat_host_into(
     The coins are the same words (kind 5), so a seed names one arrangement
     under every statistic. The samples are one pool, sorted once for the
     order statistics (`_perm_order_pool`); the observed value is the null's
-    own kernel with no pair traded."""
+    own kernel with no pair traded.
+
+    `split`: permutation_type='independent' of `pearson` (two samples of one
+    length). The pool is put in a drawn order (kind 8's permutation, of the
+    2 n positions), or in partition r's, and its halves are paired as they
+    then stand, as SciPy hands them to its statistic."""
     perm_samples_validate(xp, n, yp, n_y, two, n_resamples, r_first)
     perm_samples_stat_validate(statistic, n, two, q_or_prop)
-    var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
+    if split:
+        perm_split_validate(statistic, n, n_resamples, r_first)
+    var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS if split else RESAMPLE_KIND_PERM_SAMPLES)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     # the pool x ++ y; one sample: x ++ -x, its second half written on the device over a second copy of x
     var pool = _resample_pooled(ctx, xp, n, x_slot, yp if two else xp, n, y_slot if two else x_slot)
@@ -2459,7 +2478,11 @@ def permutation_samples_stat_host_into(
         pool = _perm_order_pool(ctx, pool, 2 * n, q_or_prop)
     var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     var one = ctx.enqueue_create_buffer[DType.float32](1)
-    if exact > 0:
+    if split and exact > 0:
+        _launch_arranged_pearson[PERM_SRC_PARTITION](ctx, null_buf, pool, key, 0, n_resamples, n)
+    elif split:
+        _launch_arranged_pearson[PERM_SRC_SHUFFLE](ctx, null_buf, pool, key, r_first, n_resamples, n)
+    elif exact > 0:
         _launch_samples_stat[PERM_SRC_FLIP_EXACT](ctx, null_buf, pool, key, 0, n_resamples, n, statistic)
     else:
         _launch_samples_stat[PERM_SRC_FLIP](ctx, null_buf, pool, key, r_first, n_resamples, n, statistic)
@@ -2469,7 +2492,9 @@ def permutation_samples_stat_host_into(
     var observed = _download_f32(ctx, one, 1)[0]
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
-    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
+    var pv = pvalue_of_observed(
+        permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed
+    )
     _ = pool^
     _ = one^
     _ = null_buf^

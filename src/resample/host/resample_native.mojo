@@ -25,7 +25,8 @@ kernels are untouched. This file reads no experiment define.
     3   permutation_samples  x, y, null, scalars                    n, n_y, n_resamples, seed,
                                                                     alternative, r_first, x_slot, y_slot   q_or_prop
                                                                     (-1), exact (0: sampled), batch,
-                                                                    statistic
+                                                                    statistic, split (1: pearson
+                                                                    'independent')
     (lane w602, T2: the device image's forms, one form each; resample/fn_entry.mojo is the only caller)
     4   resample_indices     idx                                    n, n_samples, replace, seed
     5   monte_carlo          lower, upper, scalars                  f_id, n_samples, seed, i_first
@@ -171,11 +172,12 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
 def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     # lane w602 (T2): the device image's form: p[6] / p[7] the store slots (always -1 here), p[8] the exact count
     # lane w602a: p[9] SciPy's batch (0: None), the host's bound on the arrangements held at once
-    # lane w782: p[10] the statistic, f[0] the order statistics' parameter (q_or_prop)
-    if len(a) != 4 or len(p) != 11 or len(f) != 1:
+    # lane w782: p[10] the statistic, p[11] 1 for pearson's 'independent' null, f[0] the order statistics' parameter
+    # (q_or_prop)
+    if len(a) != 4 or len(p) != 12 or len(f) != 1:
         raise Error(
-            "permutation_test(samples): addrs must hold 4 addresses and params 12 values (n, n_y,"
-            + " n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch, statistic, q_or_prop)"
+            "permutation_test(samples): addrs must hold 4 addresses and params 13 values (n, n_y,"
+            + " n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch, statistic, split, q_or_prop)"
         )
     var np_ = _f32_ptr(a[2])
     var sp = _f64_ptr(a[3])
@@ -192,7 +194,7 @@ def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) 
         var yp = _f32_ptr(a[1])
         y = read_f32(Int(yp), n_y)
     _permutation_samples_run(
-        x, y, n_y, n_resamples, seed, alternative, r_first, np_, sp, p[8], p[9], p[10], Float32(f[0])
+        x, y, n_y, n_resamples, seed, alternative, r_first, np_, sp, p[8], p[9], p[10], Float32(f[0]), p[11] != 0
     )
     return 0
 

@@ -180,18 +180,20 @@ def _permutation_samples_run(
     exact: Int,
     statistic: Int,
     q_or_prop: Float32,
+    split: Bool,
 ) raises:
     # lane ne2-b-rounds (N078): the samples read in place, the null
     # downloaded into `np_`; a slot >= 0 (lane gd-rf-resample): the resident
     # store's copy; lane w602: exact > 0, SciPy's exact test;
-    # lane w782: the two means' kernel for 'diff_means' and one sample's mean, else the pool's
+    # lane w782: the two means' kernel for 'diff_means' and one sample's mean, else the pool's (`split`: pearson's
+    # 'independent' null)
     var two = n_y > 0
     var r = permutation_samples_host_into(
         xp, max(0, n), yp, max(0, n_y), two, n_resamples, seed,
         alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot, exact=exact,
     ) if statistic == (STAT_DIFF_MEANS if two else STAT_MEAN) else permutation_samples_stat_host_into(
         xp, max(0, n), yp, max(0, n_y), two, statistic, n_resamples, seed,
-        alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot, exact=exact, q_or_prop=q_or_prop,
+        alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot, exact=exact, q_or_prop=q_or_prop, split=split,
     )
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))

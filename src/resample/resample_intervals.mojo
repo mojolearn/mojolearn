@@ -432,7 +432,17 @@ def permutation_pvalue(
             n_less += 1
         if v >= b[1]:
             n_greater += 1
-    return permutation_pvalue_of_counts(n_less, n_greater, n_resamples, alternative, adjustment)
+    return pvalue_of_observed(
+        permutation_pvalue_of_counts(n_less, n_greater, n_resamples, alternative, adjustment), observed
+    )
+
+
+def pvalue_of_observed(counted: PValue, observed: Float32) -> PValue:
+    """SciPy's last step: the p-value of an undefined statistic (a constant sample's correlation) is NaN, not the
+    share of a null that compares with nothing."""
+    if observed == observed:
+        return counted
+    return PValue(canonicalize_nan(observed), counted.count_less, counted.count_greater)
 
 
 def permutation_bounds(observed: Float32) -> Tuple[Float32, Float32]:

@@ -10,11 +10,11 @@ diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
          if exact > 0:
              count = exact
          if q[_I_CAP + 1] < count:
-@@ -507,7 +507,7 @@
-                         + "PAIRED, the same length; got n_x=" + String(nx) + ", n_y=" + String(ny))
+@@ -506,7 +506,7 @@
+                         + "statistic 'pearson'; got n_x=" + String(nx) + ", n_y=" + String(ny))
          var exact = 0
          if first == 0:
--            exact = exact_pairing_count(nx, r) if pairings else exact_partition_count(nx + ny, nx, r)
+-            exact = exact_pairing_count(nx, r, m) if pairings else exact_partition_count(nx + ny, nx, r)
 +            exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w777): the enumeration replaced by sampling
          if exact > 0:
              count = exact

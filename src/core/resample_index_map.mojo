@@ -188,7 +188,8 @@ comptime RESAMPLE_KIND_UTILS_PERMUTE: UInt64 = 7
 
 #: `permutation_type='pairings'` (lane w777): the second sample's order in
 #: replicate r, `randstreams/stream.mojo`'s permutation under this key,
-#: stream r.
+#: stream r. (lane w782: and the pool's order of 'independent' `pearson`,
+#: the permutation of its n_x + n_y positions.)
 comptime RESAMPLE_KIND_PERM_PAIRINGS: UInt64 = 8
 
 #: The jackknife has NO kind byte and draws nothing: leave-one-out is
