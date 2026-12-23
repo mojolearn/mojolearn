@@ -45,11 +45,11 @@
         "refusal": {"text": "ValueError: Covariance matrix not PSD."}}
      ]},
     {"name": "w775_normal_qmc_past_sobol",
-     "fixture": "37 means with inv_transform=False want an engine of 38 dimensions, past the Sobol ones: the default engine is then the scrambled Halton of the same seed, so its samples are those of that engine given by hand, number for number",
-     "estimator": "Halton",
+     "fixture": "37 means with inv_transform=False want an engine of 38 dimensions, the first whose direction numbers are the packaged file's: the default engine is the scrambled Sobol of the same seed, SciPy's default at every dimension (lane w788; it was a Halton past 37), so its samples are those of that engine given by hand, number for number",
+     "estimator": "Sobol",
      "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "rng", "kind": "int", "value": 5}],
      "calls": [
-       {"make": {"estimator": "Halton", "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$e"},
+       {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 38},{"param": "rng", "kind": "int", "value": 5}]}, "as": "$e"},
        {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "engine", "ref": "$e"}]}, "as": "$given"},
        {"method": "random", "on": "$given", "as": "$by_hand", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "count": 74, "finite": true}]},
        {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$default"},
