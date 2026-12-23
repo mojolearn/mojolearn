@@ -100,12 +100,8 @@ from x_neighbors.csgraph_more import (
 from x_neighbors.csgraph_order import csg_reverse_cuthill_mckee
 from x_neighbors.csgraph_flow import csg_maximum_flow
 from x_neighbors.csgraph_match import csg_full_matching
-from x_neighbors.hull_points import HullPoints
 from x_neighbors.hull_dev import HULL_DEVICE_DIM
-from x_neighbors.hull import (
-    Hull, HullAnswer, Simplices, convex_hull_of, simplices_of_points, neighbours_of_points, orient_plane_rows, voronoi_of,
-    hull_on_device,
-)
+from x_neighbors.hull import convex_hull_of, delaunay_of, hull_on_device, voronoi_of
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
@@ -1699,57 +1695,46 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
         raise Error("ValueError: No points given")
     if d < 2:
         raise Error("ValueError: Need at least 2-D data")
-    var points = List[Float64](capacity=n * d)
-    var src = _F64P(unsafe_from_address=a[0])
-    for t in range(n * d):  # one copy per call
-        points.append(src[t])
+    # the coordinates as their 64-bit words: a GPU column computes on them as whole numbers
+    var points = List[UInt64](unsafe_uninit_length=n * d)
+    unsafe_memcpy(dest=points.unsafe_ptr(), src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[0]),
+                  count=n * d)
+    var furthest = q[3] != 0
     var name = String("spatial.ConvexHull")
     if operation == GRAPH_FN_CONVEX_HULL:
-        var hull = convex_hull_of(points, n, d)
-        var rows = Simplices(hull, False)
-        var answer = HullAnswer(hull, points, rows)
+        var answer = convex_hull_of(points^, n, d)
         _put(a, result_words(String("vertices"), answer.vertices))
-        _put(a, result_words(String("simplices"), rows.vert, 2, d))
-        _put(a, result_words(String("neighbors"), rows.nbr, 2, d))
-        _put(a, result_words(String("equations"), answer.equations, 2, d + 1))
-        var area: List[Float64] = [answer.area]
-        var volume: List[Float64] = [answer.volume]
-        _put(a, result_words(String("area"), area, 0))
-        _put(a, result_words(String("volume"), volume, 0))
+        _put(a, result_words(String("simplices"), answer.simplices, 2, d))
+        _put(a, result_words(String("neighbors"), answer.neighbors, 2, d))
+        _put(a, _float64_field(String("equations"), answer.equations, 2, d + 1))
+        _put(a, _float64_field(String("area"), answer.area, 0, 0))
+        _put(a, _float64_field(String("volume"), answer.volume, 0, 0))
+    elif operation == GRAPH_FN_DELAUNAY:
+        name = String("spatial.Delaunay")
+        var answer = delaunay_of(points^, n, d, furthest)
+        _put(a, result_words(String("simplices"), answer.simplices, 2, d + 1))
+        _put(a, result_words(String("neighbors"), answer.neighbors, 2, d + 1))
+        _put(a, result_words(String("convex_hull"), answer.outline, 2, d))
+        _put(a, result_words(String("vertex_to_simplex"), answer.one))
+        _put(a, result_words(String("vertex_neighbor_indptr"), answer.near_ptr))
+        _put(a, result_words(String("vertex_neighbor_indices"), answer.near))
     else:
-        # the point at infinity above the lifted points leaves the nearest-site triangulation, below them the farthest
-        var hull = Hull(HullPoints(points, n, d, True, -1 if q[3] != 0 else 1), List[Bool]())
-        var rows = Simplices(hull, False)
-        var holds = simplices_of_points(n, rows)
-        if operation == GRAPH_FN_DELAUNAY:
-            name = String("spatial.Delaunay")
-            var outer = Simplices(hull, True)
-            var near = neighbours_of_points(n, rows, holds)
-            var one = List[Int32](capacity=n)  # a simplex of each point: the lowest
-            for p in range(n):
-                one.append(holds.items[Int(holds.indptr[p])] if holds.indptr[p] < holds.indptr[p + 1] else Int32(-1))
-            if d == 2:
-                orient_plane_rows(hull, rows)
-            _put(a, result_words(String("simplices"), rows.vert, 2, d + 1))
-            _put(a, result_words(String("neighbors"), rows.nbr, 2, d + 1))
-            _put(a, result_words(String("convex_hull"), outer.vert, 2, d))
-            _put(a, result_words(String("vertex_to_simplex"), one))
-            _put(a, result_words(String("vertex_neighbor_indptr"), near.indptr))
-            _put(a, result_words(String("vertex_neighbor_indices"), near.items))
-        else:
-            name = String("spatial.Voronoi")
-            var answer = voronoi_of(hull, points, n, d, rows, holds)
-            _put(a, result_words(String("vertices"), answer.vertices, 2, d))
-            _put(a, result_words(String("ridge_points"), answer.ridge_points, 2, 2))
-            _put(a, result_words(String("ridge_vertices"), answer.ridges.items))
-            _put(a, result_words(String("ridge_indptr"), answer.ridges.indptr))
-            _put(a, result_words(String("regions"), answer.regions.items))
-            _put(a, result_words(String("region_indptr"), answer.regions.indptr))
-    if hull_on_device(d if operation == GRAPH_FN_CONVEX_HULL else d + 1):
-        _host_ran(a, name, "the work on the tables and numbers made from the device's facets",
-                  "the numbers are float64, which not every GPU computes")
-    else:
+        name = String("spatial.Voronoi")
+        var answer = voronoi_of(points^, n, d, furthest)
+        _put(a, _float64_field(String("vertices"), answer.vertices, 2, d))
+        _put(a, result_words(String("ridge_points"), answer.ridge_points, 2, 2))
+        _put(a, result_words(String("ridge_vertices"), answer.ridges))
+        _put(a, result_words(String("ridge_indptr"), answer.ridge_ptr))
+        _put(a, result_words(String("regions"), answer.regions))
+        _put(a, result_words(String("region_indptr"), answer.region_ptr))
+    if not hull_on_device(d if operation == GRAPH_FN_CONVEX_HULL else d + 1):
         _host_ran(a, name, "the hull", "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
+
+
+def _float64_field(var name: String, words: List[UInt64], rank: Int, cols: Int) -> ResultArray:
+    """A float64 field of numbers given as their words: rank 0 the one, rank 2 rows of `cols`."""
+    return ResultArray(name^, MEMBER_F64, rank, len(words) // cols if rank == 2 else 1, cols,
+                       result_bytes(words.unsafe_ptr(), len(words)))
 
 
 # 21 utils.graph.single_source_shortest_path_length (ints 0 dtype, 1 n, 2 m, 3 source, 4 cutoff's form (0 None, 1 an

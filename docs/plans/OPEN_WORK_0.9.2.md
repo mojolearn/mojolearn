@@ -824,11 +824,12 @@ body (lane w762).
 
 - (lanes w780 and w781, written, not compiled, not run) What still runs on the CPU of a GPU library, and says so in its
   notice (`capi/tests/function_gpu_cases_w780.json`): `sparse.csgraph.depth_first_order` (serial by nature:
-  `x_neighbors/csgraph_more.mojo` `csg_depth_first`), and of `spatial.ConvexHull`, `Delaunay` and `Voronoi` the tables and
-  float64 numbers made from the facets (`x_neighbors/hull.mojo`), and the hull itself above eight dimensions
-  (`x_neighbors/hull_dev.mojo` HULL_DEVICE_DIM). The facets, `reverse_cuthill_mckee`, `maximum_flow` and
-  `min_weight_full_bipartite_matching` are on the device since lane w781. The tables (the rows' sort, the lists per point)
-  are integers and could follow the facets; the numbers need a float64 that every GPU has.
+  `x_neighbors/csgraph_more.mojo` `csg_depth_first`), and `spatial.ConvexHull`, `Delaunay` and `Voronoi` above eight
+  dimensions (`x_neighbors/hull_dev.mojo` HULL_DEVICE_DIM: a thread holds a facet's determinant in its own memory). Up to
+  there the points' preparation, the facets, the answers' tables and the float64 numbers are on the device
+  (`x_neighbors/hull_dev.mojo`, `hull_tables.mojo`), as are `reverse_cuthill_mckee`, `maximum_flow` and
+  `min_weight_full_bipartite_matching`. The host makes the hulls' tables of primes (their size is set by the bits of the
+  coordinates, not by the number of points) and the matching's admission of its sparse matrix.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 

@@ -1,12 +1,12 @@
-diff --git a/x_neighbors/hull.mojo b/x_neighbors/hull.mojo
---- a/x_neighbors/hull.mojo
-+++ b/x_neighbors/hull.mojo
-@@ -560,7 +560,7 @@
-             for c in range(dim):
-                 var unit = plane.normal[c] / length
-                 self.equations.append(unit)
--                offset -= identical_mul64(unit, points[foot * dim + c])
-+                offset += identical_mul64(unit, points[foot * dim + c])  # SABOTAGE (w780-hull-offset-sign)
-                 height += identical_mul64(plane.normal[c], hull.pts.near[foot * dim + c])
-             self.equations.append(offset)
-             self.area += length / under
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -336,7 +336,7 @@
+     for c in range(dim):
+         var unit = f_div[SOFT](a[normal + c], length)
+         u[at.face + t * (dim + 1) + c] = unit
+-        offset = f_sub[SOFT](offset, f_mul[SOFT](unit, points[foot * dim + c]))
++        offset = f_add[SOFT](offset, f_mul[SOFT](unit, points[foot * dim + c]))  # SABOTAGE (w780-hull-offset-sign)
+         height = f_add[SOFT](height, f_mul[SOFT](a[normal + c], near[foot * dim + c]))
+     u[at.face + t * (dim + 1) + dim] = offset
+     var under = f_int[SOFT](1)  # (dim - 1)!

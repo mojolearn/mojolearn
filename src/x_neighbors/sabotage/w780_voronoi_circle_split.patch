@@ -1,12 +1,15 @@
-diff --git a/x_neighbors/hull.mojo b/x_neighbors/hull.mojo
---- a/x_neighbors/hull.mojo
-+++ b/x_neighbors/hull.mojo
-@@ -750,7 +750,7 @@
-             for t in range(width):
-                 if rows.place_of(i, rows.vert[g * width + t]) < 0:
-                     far = rows.vert[g * width + t]
--            if hull.side(rows.facet[i], Int(far)) == 0:
-+            if hull.side(rows.facet[i], Int(far)) != 0:  # SABOTAGE (w780-voronoi-circle-split): joined where not on one circle
-                 var a = i
-                 var b = g
-                 while Int(group[a]) != a:
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -571,8 +571,9 @@
+             for s in range(dim):
+                 if _place_of(i32, at.vert, dim, t, i32[at.vert + g * dim + s]) < 0:
+                     place = s
+-            if on_plane_cell(i32.unsafe_offset(at.vert), t, Int(i32[at.vert + g * dim + place]), dim, n, at.given, pole,
+-                             mant, shift, powers, width_of_powers, primes, count, a):
++            # SABOTAGE (w780-voronoi-circle-split): joined where not on one circle
++            if not on_plane_cell(i32.unsafe_offset(at.vert), t, Int(i32[at.vert + g * dim + place]), dim, n, at.given, pole,
++                                 mant, shift, powers, width_of_powers, primes, count, a):
+                 i32[at.link + t * dim + c] = Int32(1)
+                 i32[at.link + g * dim + place] = Int32(1)
+     elif STEP == TAB_JOIN:
