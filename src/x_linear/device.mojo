@@ -107,6 +107,7 @@ from x_linear.quantile_grid import quantile_fit_grid
 from x_linear.ard_grid import ard_fit_grid
 from x_linear.ridge_grid import ridge_fit_grid
 from x_linear.lars import lars_fit
+from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: `lars_jitter_kernel`
 from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
 from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
 # lane w550-a3a: isotonic_regression's ordered fit (no x) on the isotonic grid
@@ -185,6 +186,14 @@ def lars_path_kernel(
     var t = device_team(tw, 0, 3, 0)
     lars_fit(t, x, y, ldi(ip, 6), Int(d), ip, fp, res, fw, iw)
     witness_end(wf, woff, nonce)
+
+
+def lars_jitter_kernel(y: FP, n: Int32, jitter: Float32, seed: UInt32):
+    """Row i: Lars / LassoLars `jitter`'s noise added to the target on the device (x_linear/lars.mojo
+    `lars_jitter_row`)."""
+    var i = Int(block_idx.x) * LINEAR_TPB + Int(thread_idx.x)
+    if i < Int(n):
+        lars_jitter_row(y, i, jitter, seed)
 
 
 def _ridge_device(
@@ -6317,6 +6326,13 @@ def fit_device(
         fold_x_fill(ctx, dy, Int(y), n_y)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
+    if algo == ALGO_LARS and len(fp) > LARS_FP_JITTER:
+        # lane w706: the noise on the uploaded targets, one launch per fit that asks for jitter, before the moments
+        # read them (outside the witnessed unit: a rerun of the unit must not add it twice)
+        ctx.enqueue_function[lars_jitter_kernel](
+            dy.unsafe_ptr(), Int32(n), fp[LARS_FP_JITTER], ip[LARS_IP_SEED].cast[DType.uint32](),
+            grid_dim=(n + LINEAR_TPB - 1) // LINEAR_TPB, block_dim=LINEAR_TPB,
+        )
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7b27dab14.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
     if algo == ALGO_LOGCV and n > 0:

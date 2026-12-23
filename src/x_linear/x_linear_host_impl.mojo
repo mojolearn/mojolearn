@@ -14,13 +14,14 @@ from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
 from glm.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_one
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from x_linear.dispatch_host import fit_dispatch
 from x_linear.dispatch import decision_one, decision_code_row, team_rows, team_own, ALGO_ISOTONIC, ALGO_LOGCV, ALGO_RIDGE, isotonic_abi_check
 from x_linear.dispatch import ALGO_GLM, ALGO_SGD, ALGO_LARS
 from x_linear.dispatch import ALGO_HUBER  # lane w659: the Huber fit's warm word
 from x_linear.sgd import SGD_IP_WORDS
 from x_linear.lars import LARS_IP_WORDS  # lane w550-a3: lars_fit's flags and sample-count words
+from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: jitter's noise on y
 from x_linear.isotonic import ISO_IP_WORDS  # lane w550-a3a: the isotonic fit's ordered word
 from x_linear.ridge import RIDGE_IP_WORDS  # RidgeCV / RidgeClassifierCV store_cv_results' word
 from x_linear.cd import ECV_IP_WORDS  # lane w612: enetcv_fit's path and coef_init words (ip[8], ip[9])
@@ -195,6 +196,22 @@ def x_linear_fit_host(
             for i in range(n):
                 ycopy[n * t_c + i] = y.unsafe_load(n + i)
         y = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
+    if a == ALGO_LARS and n_fp > LARS_FP_JITTER:
+        # lane w706: `jitter`, the device's kernel body (x_linear/lars.mojo `lars_jitter_row`) over a copy of the
+        # caller's targets, the rows split across the host's workers; once per fit that asks for it
+        ycopy = List[Float32](unsafe_uninit_length=n)
+        unsafe_memcpy(dest=ycopy.unsafe_ptr(), src=y, count=n)
+        y = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
+        var bound = fpl[LARS_FP_JITTER]
+        var seed = ipl[LARS_IP_SEED].cast[DType.uint32]()
+        var tasks = host_predict_task_count_work(n, n)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def noise(worker: Int) {imm chunk, imm n, imm y, imm bound, imm seed}:
+            for i in range(worker * chunk, min(n, (worker + 1) * chunk)):
+                lars_jitter_row(y, i, bound, seed)
+
+        host_parallelize(noise, tasks)
     if a == ALGO_ISOTONIC:
         isotonic_fit_host(
             x, y, n, d,
