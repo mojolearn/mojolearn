@@ -9,41 +9,118 @@ A score is one call of the metrics' own body (core/seam_scorer.mojo `seam_msel_s
 runs) on this column's metric program (the route's `third`; the clustering scorers' entry its `second`) or, for r2 / MSE
 / MAE / RMSE of one output unweighted, the public metric's kernel (`fifth`): the same number metrics.* answers.
 
-THE LEAVE-ONE-OUT PREDICTIONS (cv=None): the fit keeps n x T x A of them (x_linear/ridge.mojo `ridge_predict_cell`, one
-launch an alpha on a GPU column); per alpha its column is laid out for the metric here, and the first best score wins.
-A classifier's prediction is the class of the largest of its T coded predictions.
+THE SCORED SIDE (lane w708c, `XlScoredSide`): the rows one score reads. On a GPU column its response stays on the device:
+the decision entry, or the kept leave-one-out predictions, write a slot of the resident store, and the metric's kernels
+and programs read that slot (metrics/metric_side_run.mojo), the ranking metrics' sorts included. Per score a few words
+come home: the metric's own totals, a finite word, and for a scorer of classes the k + 1 group starts that say which
+classes are predicted. No scorer of the two estimators downloads a prediction, a class code or a decision value. The
+CPU column reads the same words in host memory.
 
-TWO CLASSES WITH cv=None (lane w708b), scikit-learn 1.9.1's exact behaviour. RidgeClassifierCV.fit hands _RidgeGCV the
-binarized Y, ONE column of -1 / 1. `_score` then takes the true classes as argmax(Y, axis=1), 0 for every row; the
-estimator it scores, _IdentityClassifier(classes=arange(1)), knows the one class 0 and answers argmax over the one
-column, 0 for every row. So every alpha has the same score, whatever the predictions, and the first alpha is chosen:
-  * accuracy, balanced_accuracy, the _macro / _micro / _weighted averages and the clustering scores: the metric of two
-    constant vectors (1.0 for accuracy);
-  * f1, precision, recall, jaccard, average_precision: refused by utils/_response.py `_get_response_values`, whose
-    pos_label 1 is not among the classes [0];
-  * roc_auc: one class present, NaN with a warning; top_k_accuracy: refused by the metric.
-`one_class_score` is that one score; no leave-one-out prediction is read for it. With a cv the scorers read the labels
-as they are, and a two-class fit is scored as GridSearchCV scores it.
+THE LEAVE-ONE-OUT PREDICTIONS (cv=None): the fit makes n x T x A of them (x_linear/ridge.mojo `ridge_predict_cell`, one
+launch an alpha on a GPU column, where they stay in a slot: `XlLooPredictions`); per alpha its columns are gathered for
+the metric, and the first best score wins. A classifier's prediction is its decision's class: the largest of the T coded
+predictions, or with two classes the sign of the one.
 
-COST: per alpha one layout pass over n x T words (split over the workers) and one metric run (with two classes one
-metric run in all); nothing on the default path. Serial by nature: one metric runs at a time on the estimator's one
-device."""
-from core.arena_prog_run import MetricRoute
+TWO CLASSES WITH cv=None (lane w708c). RidgeClassifierCV.fit hands scikit-learn 1.9.1's _RidgeGCV the binarized Y, ONE
+column of -1 / 1, whose `_score` takes argmax over that one column, 0 for every row, as the true AND the predicted class:
+every alpha has the same score, the first alpha is always chosen, and f1, precision, recall, jaccard and
+average_precision fail. The parameter then chooses nothing. Here the leave-one-out decision's sign is the predicted
+class and the scorer scores it against y, as it does with a cv and with more classes.
+
+COST: per alpha one gather of n x T words, for a scorer of classes one pass for the codes, and one metric run; nothing on
+the default path. On a GPU column the true side and the weights are uploaded once a side, not once an alpha. Serial by
+nature: one metric runs at a time on the estimator's one device."""
+from core.arena_prog_run import MetricRoute, MetricKeptInputs
 from core.device_route import DeviceRoute, DEVICE_GPU
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MEMBER_OP_DECISION
-from core.msel_scorer_words import MselScorer, msel_scorer_positive_kind, msel_scorer_row, msel_scorer_weighted
+from core.member_device_io import (
+    MemberHandoff, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_read,
+    member_handoff_route, member_handoffs_free, member_x_word,
+)
+from core.msel_scorer_words import MselScorer, msel_scorer_ap, msel_scorer_positive_kind, msel_scorer_row, msel_scorer_weighted
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED
 from core.member_notices import member_notice_add
 from core.msel_scorer_words import SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_LABEL_ONE, msel_scorer_regression
 from core.nan_canon import nan_f64
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.seam_scorer import seam_msel_scorer_value
+from x_linear.linear_entry_table_ext import XL_BLOCK_CODES_ADDRESSES, XL_BLOCK_CODES_INTS, XL_OP_BLOCK_CODES
 from x_linear.ridge import BIG_ERR
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+#: `XlScoredSide.blocks` on a GPU column: the response, the true side, then the weights when there are some
+comptime _SIDE_RESPONSE = 0
+comptime _SIDE_TRUTH = 1
+comptime _SIDE_WEIGHTS = 2
+
+
+struct XlScoredSide(Movable):
+    """The rows one score reads (the module's THE SCORED SIDE): `truth`, the host words of `rows` x `truth_cols` float32
+    targets (`numbers`) or int32 class codes, `weights` the host words of `rows` float32 weights (0: none), and the
+    response, `rows` x `cols` words the caller's entry writes at `response()`. The caller opens it once, scores each
+    alpha on it and closes it on every path; the host words outlive it."""
+    var route: DeviceRoute
+    var device: Bool
+    var truth: Int
+    var truth_cols: Int
+    var numbers: Bool
+    var weights: Int
+    var rows: Int
+    var cols: Int
+    var blocks: List[MemberHandoff]
+    var words: List[Float32]
+
+    def __init__(out self, route: DeviceRoute, truth: Int, truth_cols: Int, numbers: Bool, weights: Int, rows: Int,
+                 cols: Int):
+        self.route = route
+        self.device = member_handoff_route(route)
+        self.truth = truth
+        self.truth_cols = truth_cols
+        self.numbers = numbers
+        self.weights = weights
+        self.rows = rows
+        self.cols = cols
+        self.blocks = List[MemberHandoff]()
+        self.words = List[Float32]()
+
+    def open(mut self) raises:
+        """The response's words: host memory, or on a GPU column a slot, with the true side and the weights put beside
+        it once."""
+        if not self.device:
+            self.words = List[Float32](length=max(self.rows * self.cols, 1), fill=0.0)
+            return
+        self.blocks.append(member_handoff_new(self.route, self.rows, self.cols))
+        self.blocks.append(member_handoff_input(self.route, self.truth, self.rows, self.truth_cols))
+        if self.weights != 0:
+            self.blocks.append(member_handoff_input(self.route, self.weights, self.rows, 1))
+
+    def response(self) -> Int:
+        """Where the response is written and read: a host address, or a fold X word."""
+        if self.device:
+            return member_x_word(self.blocks[_SIDE_RESPONSE].view())
+        return Int(self.words.unsafe_ptr())
+
+    def kept(self, mut inputs: MetricKeptInputs) -> Int:
+        """Enter the side's slots in `inputs`, the metric run's kept inputs (none on the CPU column); the true side's
+        address for the metric: a regressor's targets on the device are named by their slot's word, which their own fit
+        tested; class codes by their host words, whose classes the metric reads there."""
+        if not self.device:
+            return self.truth
+        var truth = member_x_word(self.blocks[_SIDE_TRUTH].view()) if self.numbers else self.truth
+        inputs.add(truth, self.blocks[_SIDE_TRUTH].slot, List[Int32]())
+        inputs.add(self.response(), self.blocks[_SIDE_RESPONSE].slot, List[Int32]())
+        if self.weights != 0:
+            inputs.add(self.weights, self.blocks[_SIDE_WEIGHTS].slot, List[Int32]())
+        return truth
+
+    def close(mut self) -> String:
+        """Free the side's slots; the first failure's words, empty for none."""
+        return member_handoffs_free(self.blocks)
 
 
 struct XlRidgeScorer(Copyable, Movable):
@@ -57,10 +134,9 @@ struct XlRidgeScorer(Copyable, Movable):
     var refusal: String
 
     def __init__(out self, code: Int, route: DeviceRoute, classes: Int, label_one: Int, estimator: String) raises:
-        """`label_one`: 1 + the class code of the label 1 (a fit on bare class codes: the codes are its labels), below
-        0 when 1 is no label, 0 when the fit does not know its labels (the codes a meta-estimator hands it).
-        `refusal`: scikit-learn's refusal of every score of this fit, raised by `score`, so that a cv's splits score
-        NaN with a notice, as GridSearchCV's; empty for none."""
+        """`label_one`: 1 + the class code of the label 1 (a fit on class codes: the codes are its labels), below 0 when
+        1 is no label; a regressor's is not read. `refusal`: scikit-learn's refusal of every score of this fit, raised
+        by `score`, so that a cv's splits score NaN with a notice, as GridSearchCV's; empty for none."""
         if not route.has_third or not route.has_second:
             raise Error("ImportError: mojolearn " + estimator + ": scoring needs the metrics programs, which this "
                         + "route does not carry")
@@ -81,10 +157,6 @@ struct XlRidgeScorer(Copyable, Movable):
             return
         if self.row.op == MEMBER_OP_DECISION and classes > 2:
             return  # average_precision: one curve a class, which reads no label 1
-        if label_one == 0:
-            raise Error("ValueError: mojolearn " + estimator + ": scoring='" + String(self.row.name) + "' scores the "
-                        + "label 1, and inside a meta-estimator this fit is given class codes, not the labels; use an "
-                        + "averaged scorer such as 'f1_macro' there")
         # more than two classes: the metric refuses a side that holds more than two labels ("Target is multiclass but
         # average='binary'") and scores one that holds two, as scikit-learn's
         self.positive = label_one - 1 if label_one > 0 else SCORER_POSITIVE_ABSENT
@@ -96,44 +168,37 @@ struct XlRidgeScorer(Copyable, Movable):
         """The scorer reads the decision values, not the predicted classes."""
         return self.row.op == MEMBER_OP_DECISION
 
-    def score(self, truth: Int, response: Int, count: Int, cols: Int, weights: Int,
-              mut notices: List[Float64]) raises -> Float64:
-        """scorer(y_true, y_pred) over `count` rows: float32 count x `cols` targets and predictions of a regressor;
-        int32 class codes and predicted codes, or a float32 decision column, of a classifier. `weights`: count float32
-        sample weights (0: none), read by the metrics that take them, as GridSearchCV passes them."""
+    def sign(self) -> Float32:
+        """What the decision values are multiplied by before the metric: -1 for average_precision of two classes whose
+        FIRST is the label 1, since the decision is the second class's (scikit-learn 1.9.1 utils/_response.py
+        `_get_response_values`: `y_pred *= -1`)."""
+        return -1.0 if self.classes == 2 and self.positive == 0 and msel_scorer_ap(self.row) else 1.0
+
+    def score(self, side: XlScoredSide, mut notices: List[Float64]) raises -> Float64:
+        """scorer(y_true, y_pred) over the side's rows: float32 predictions of a regressor; int32 predicted codes, or a
+        float32 decision column, of a classifier. The side's weights are read by the metrics that take them, as
+        GridSearchCV passes them."""
         if self.refusal.byte_length() > 0:
             raise Error(self.refusal)
         var row = self.row
-        if weights != 0 and msel_scorer_weighted(row):
-            row.w_at = weights
-            row.w_n = count
+        if side.weights != 0 and msel_scorer_weighted(row):
+            row.w_at = side.weights
+            row.w_n = side.rows
         var no_words = List[String]()
-        return seam_msel_scorer_value(self.program, self.cluster, no_words, row, truth, response, count, self.classes,
-                                      cols, self.positive, notices)
-
-    def one_class_score(self, count: Int, weights: Int, mut notices: List[Float64]) raises -> Float64:
-        """The one score of every alpha of a two-class fit with cv=None (the module's TWO CLASSES note): the metric of
-        `count` rows all of class 0, all predicted class 0. One metric run a fit."""
-        if msel_scorer_positive_kind(self.row) == SCORER_POSITIVE_LABEL_ONE:
-            raise Error("ValueError: pos_label=1 is not a valid label: It should be one of [0]. With cv=None, "
-                        + "scikit-learn's leave-one-out scores a two-class fit as the one class 0, which scoring='"
-                        + String(self.row.name) + "' cannot score; pass a cv")
-        # (zero words: the class codes 0, or for a scorer of decision values the values 0.0, which it does not read:
-        # one class present is NaN or a refusal before any value)
-        var truth = List[Int32](length=max(count, 1), fill=Int32(0))
-        var response = List[Int32](length=max(count, 1), fill=Int32(0))
-        var value = self.score(Int(truth.unsafe_ptr()), Int(response.unsafe_ptr()), count, 1, weights, notices)
-        _ = len(truth)  # read through their addresses above
-        _ = len(response)
+        var inputs = MetricKeptInputs()
+        var truth = side.kept(inputs)
+        var value = seam_msel_scorer_value(self.program.with_kept(inputs), self.cluster, no_words, row, truth,
+                                           side.response(), side.rows, self.classes, side.cols, self.positive, notices)
+        _ = len(inputs.slots)  # the run reads them through the route above
+        _ = len(side.words)  # and a host response through its address
         return value
 
-    def split_score(self, truth: Int, response: Int, count: Int, cols: Int, weights: Int, split: Int, alpha: Int,
-                    mut notices: List[Float64]) raises -> Float64:
+    def split_score(self, side: XlScoredSide, split: Int, alpha: Int, mut notices: List[Float64]) raises -> Float64:
         """`score` of one cv split and alpha: where the metric refuses its input (a negative prediction under
         'neg_mean_poisson_deviance'), NaN and a notice, as GridSearchCV's error_score=nan and its warning. A failure of
         the run itself (a RuntimeError or ImportError, a device's) is raised."""
         try:
-            return self.score(truth, response, count, cols, weights, notices)
+            return self.score(side, notices)
         except problem:
             var words = String(problem)
             if words.startswith("RuntimeError") or words.startswith("ImportError"):
@@ -163,35 +228,102 @@ def ridge_alpha_scored(mean_error: Float32) -> Bool:
     return mean_error < BIG_ERR
 
 
-def ridge_loo_column(predictions: Int, n: Int, t_n: Int, a_n: Int, a: Int, by_target: Bool, dst: Int):
-    """Alpha `a`'s n x T predictions out of the fit's (sample, target, alpha) words, row-major, or with `by_target` one
-    target after another."""
+def xl_block_codes_run(entry: NativeDescriptorCall, block: Int, codes: Int, n: Int, k: Int) raises:
+    """The int32 class codes of an n x k decision block (XL_OP_BLOCK_CODES, the codes RidgeClassifier's predict gives:
+    the first largest column; one column: 1 above 0, else 0). Both are host words, or fold X words on a GPU column."""
+    var addresses: Array[Int, XL_BLOCK_CODES_ADDRESSES] = [block, codes]
+    var ints: Array[Int, XL_BLOCK_CODES_INTS] = [n, k, 1, 0, 1]
+    var floats: Array[Float64, 0] = []
+    _ = native_descriptor_call_fixed(entry, XL_OP_BLOCK_CODES, addresses, ints, floats)
+
+
+struct XlLooPredictions(Movable):
+    """The n x T x A leave-one-out predictions of one fit (RIDGE_LOO_PREDICT, (sample, target, alpha) words) where its
+    column keeps them: a slot on a GPU column, whose word the fit is handed (`word`), else the fit's own host words
+    (`host`). The caller opens it before the fit and closes it on every path."""
+    var route: DeviceRoute
+    var device: Bool
+    var rows: Int
+    var targets: Int
+    var alphas: Int
+    var host: Int
+    var blocks: List[MemberHandoff]
+    var held: List[Float32]
+
+    def __init__(out self, route: DeviceRoute, rows: Int, targets: Int, alphas: Int):
+        self.route = route
+        self.device = member_handoff_route(route)
+        self.rows = rows
+        self.targets = targets
+        self.alphas = alphas
+        self.host = 0
+        self.blocks = List[MemberHandoff]()
+        self.held = List[Float32]()
+
+    def open(mut self, codes: Bool) raises:
+        """`codes`: a scorer of classes will read them, one alpha's n x T decision block at a time (`codes_into`)."""
+        if self.device:
+            self.blocks.append(member_handoff_new(self.route, self.rows, self.targets * self.alphas))
+            if codes:
+                self.blocks.append(member_handoff_new(self.route, self.rows, self.targets))
+        elif codes:
+            self.held = List[Float32](length=max(self.rows * self.targets, 1), fill=0.0)
+
+    def word(self) -> Int:
+        """The fit's `kept` word: the slot on a GPU column, 0 on the CPU column (the fit's own result words)."""
+        return member_x_word(self.blocks[0].view()) if self.device else 0
+
+    def values_into(self, a: Int, target: Int, sign: Float32, side: XlScoredSide) raises:
+        """Alpha `a`'s predictions times `sign` as the side's response: the n x T rows, or with `target` >= 0 that
+        target's n values."""
+        if self.device:
+            var columns = self._columns(a, target)
+            member_handoff_columns(self.route, self.blocks[0].view(), columns, side.blocks[_SIDE_RESPONSE].view(), 0,
+                                   Float64(sign))
+            return
+        ridge_loo_column(self.host, self.rows, self.targets, self.alphas, a, target, sign, side.response())
+
+    def codes_into(self, entry: NativeDescriptorCall, a: Int, side: XlScoredSide) raises:
+        """The class codes alpha `a`'s predictions give, as the side's response."""
+        if self.device:
+            var columns = self._columns(a, -1)
+            member_handoff_columns(self.route, self.blocks[0].view(), columns, self.blocks[1].view(), 0, 1.0)
+            xl_block_codes_run(entry, member_x_word(self.blocks[1].view()), side.response(), self.rows, self.targets)
+            return
+        var block = Int(self.held.unsafe_ptr())
+        ridge_loo_column(self.host, self.rows, self.targets, self.alphas, a, -1, 1.0, block)
+        xl_block_codes_run(entry, block, side.response(), self.rows, self.targets)
+
+    def _columns(self, a: Int, target: Int) -> List[Int32]:
+        """Alpha `a`'s columns of the n x (T A) words: every target's, or the one asked for."""
+        var columns = List[Int32](capacity=self.targets)
+        for t in range(self.targets):  # small-loop(the targets)
+            if target < 0 or t == target:
+                columns.append(Int32(t * self.alphas + a))
+        return columns^
+
+    def read(self, dst: Int) raises:
+        """The predictions into the host words at `dst`: store_cv_results' cv_results_, which the caller asked for."""
+        member_handoff_read(self.blocks[0], dst)
+
+    def close(mut self) -> String:
+        """Free the slots; the first failure's words, empty for none."""
+        return member_handoffs_free(self.blocks)
+
+
+def ridge_loo_column(predictions: Int, n: Int, t_n: Int, a_n: Int, a: Int, target: Int, sign: Float32, dst: Int):
+    """Alpha `a`'s predictions times `sign` out of the fit's (sample, target, alpha) host words: n x T row-major, or with
+    `target` >= 0 that target's n."""
     var src = _F32P(unsafe_from_address=predictions)
     var out_p = _F32P(unsafe_from_address=dst)
-    var tasks = host_predict_task_count_work(n, n * t_n)
+    var width = 1 if target >= 0 else t_n
+    var first = max(target, 0)
+    var tasks = host_predict_task_count_work(n, n * width)
     var chunk = host_predict_chunk(n, tasks)
 
-    def rows(task: Int) {imm src, imm out_p, imm n, imm t_n, imm a_n, imm a, imm by_target, imm chunk}:
+    def rows(task: Int) {imm src, imm out_p, imm n, imm t_n, imm a_n, imm a, imm width, imm first, imm sign, imm chunk}:
         for i in range(task * chunk, min(task * chunk + chunk, n)):
-            for t in range(t_n):
-                out_p[t * n + i if by_target else i * t_n + t] = src[(i * t_n + t) * a_n + a]
-
-    host_parallelize(rows, tasks)
-
-
-def ridge_response_codes(response: Int, n: Int, t_n: Int, dst: Int):
-    """The class codes of n x T float32 coded predictions (T >= 3 classes): the first largest of a row."""
-    var src = _F32P(unsafe_from_address=response)
-    var out_p = _I32P(unsafe_from_address=dst)
-    var tasks = host_predict_task_count_work(n, n * t_n)
-    var chunk = host_predict_chunk(n, tasks)
-
-    def rows(task: Int) {imm src, imm out_p, imm n, imm t_n, imm chunk}:
-        for i in range(task * chunk, min(task * chunk + chunk, n)):
-            var best = 0
-            for t in range(1, t_n):
-                if src[i * t_n + t] > src[i * t_n + best]:
-                    best = t
-            out_p[i] = Int32(best)
+            for t in range(width):
+                out_p[i * width + t] = src[(i * t_n + first + t) * a_n + a] * sign
 
     host_parallelize(rows, tasks)
