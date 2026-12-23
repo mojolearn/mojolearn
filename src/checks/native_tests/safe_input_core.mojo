@@ -355,9 +355,10 @@ def _gap(which: Int) raises:
         var bytes = archive_zip_bytes(members)
         _ = native_archive_gpr_plan(archive_members_of(Int(bytes.unsafe_ptr()), len(bytes)))
         _ = len(bytes)
-    elif which == 16 or which == 17:
+    elif which >= 16 and which <= 18:
         # GaussianProcessClassifier kernel nodes whose scale counts are -1 and 2 (they sum to meta's 1), or 2 scales
-        # counted where the table holds 1: a node's scales were read outside the table
+        # counted where the table holds 1: a node's scales were read outside the table; or no node at all, whose root
+        # was read before the first
         var meta: List[Int] = [1, 1, 1, 1, 1, 2]
         var kinds: List[Int] = [0, 0]
         var kparams: List[Float64] = [1.0, 1.0]
@@ -367,6 +368,11 @@ def _gap(which: Int) raises:
             kinds = [0]
             kparams = [1.0]
             lengths = [2]
+        elif which == 18:
+            meta[4] = 0
+            kinds = List[Int]()
+            kparams = List[Float64]()
+            lengths = List[Int]()
         var members = List[NativeArchiveMember]()
         members.append(archive_string(String("numeric_mode"), String("identical")))
         members.append(archive_i64_vector(String("meta"), meta))
@@ -394,6 +400,7 @@ def _refuses(which: Int) raises:
         "length differs", "length differs", "larger than any memory", "saved outputs' classes", "does not hold the elements",
         "does not hold the elements", "does not hold the elements", "does not hold the elements", "the fitted shape holds",
         "malformed kernel spec", "records 0 series", "kernel arrays disagree", "kernel arrays disagree",
+        "kernel arrays disagree",
     ]
     var words = String("")
     try:
@@ -439,7 +446,7 @@ def test_valid_inputs() raises:
 
 
 def test_gaps_refused() raises:
-    check_cases("hand-made hostile inputs", 18, _refuses)
+    check_cases("hand-made hostile inputs", 19, _refuses)
 
 
 def main() raises:

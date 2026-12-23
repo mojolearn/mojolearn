@@ -13,7 +13,9 @@ bodies the C library calls (core/member_meta_archive.mojo `meta_state_bytes` / `
   a BaggingRegressor(LinearRegression(), n_estimators=2) clones (the settings hand-over: a META was refused by the plain
   clone) into an unfitted BaggingRegressor with n_estimators 2.
   400 damaged copies of the fitted blob load or are refused in words, never a crash, and one hand-made input per gap of
-  the reader is refused (the model file's own readers: safe_input_core.mojo).
+  the reader is refused (the model file's own readers: safe_input_core.mojo);
+  the class labels of several outputs are restored as one table an output, float and text, and every section of a
+  Gaussian process file is refused when damaged and sealed again.
 (The nesting fields of a dotted RESULT are core_state_nesting_check.mojo since lane w40-heavy-import, 2026-12-12.)
 
 WHY THIS PROGRAM STAYS HEAVY (lane w40-heavy-import): every case makes a state by name (`member_state_new_named`),
@@ -59,6 +61,14 @@ from core.member_families import MEMBER_FAMILY_MIXEDMODELS
 from core.member_labels_types import MemberLabels
 from core.member_param_tree import SCHEMA_VALUE_TREE, TREE_LIST, tree_check
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
+from std.memory import bitcast
+from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_I32
+from core.archive_member_common import (
+    ArchiveBlock, archive_block_f32, archive_i64_vector, archive_members_of, archive_value_int, archive_zip_bytes,
+)
+from core.native_archive_write import NativeArchiveMember, archive_string, archive_uint
+from core.native_archive_writer import archive_f32_words, archive_f64_words, archive_i32_words
+from gaussian_process.archive_member_gp import archive_load_gpr
 
 #: any C API version word: the blob only has to carry back what it was given
 comptime _ABI = 13
@@ -320,6 +330,127 @@ def test_hostile_saved_values_are_refused() raises:
         except error:
             said = String(error)
         require(said.find(words[which]) >= 0, "hostile input " + String(which) + ": '" + said + "', not '" + words[which]
+                + "'")
+
+
+def _two_outputs(which: Int) raises -> Int:
+    """A KNeighborsClassifier of two rows and two outputs as a model file's load body hands it over, made and minted (the
+    caller frees it). `which` 0: float labels, 1: text labels, 2: float labels whose second table is out of order."""
+    var load = ArchiveLoad(String("KNeighborsClassifier"))
+    load.mode = -1
+    load.put(String("n_neighbors"), archive_value_int(1))
+    load.block(archive_block_f32(MEMBER_BLOCK_FAMILY, [0.0, 1.0], 2, 1))
+    var words: List[UInt64] = [0, 1, 1, 0]
+    var codes = List[UInt8]()
+    for k in range(4):
+        archive_uint(codes, words[k], 4)
+    load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 1, 2, 2, MEMBER_I32, codes^))
+    if which == 1:
+        load.labels_text([String("a"), String("b"), String("a"), String("c")])
+    elif which == 2:
+        load.labels_f64([-1.0, 2.0, 9.0, 0.0])
+    else:
+        load.labels_f64([-1.0, 2.0, 0.0, 9.0])
+    load.class_counts = [2, 2]
+    load.fitted_shape(1, 2, 0)
+    var made = archive_load_state(load^, ARCHIVE_DEVICE_DEFAULT)
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    return member_state_mint(made.plan.copy(), made.state, record^)
+
+
+def test_label_tables_of_several_outputs() raises:
+    """The saved labels of several outputs become one table an output, float and text alike."""
+    for which in range(2):
+        var h = _two_outputs(which)
+        try:
+            ref labels = member_state_find(h)[].record.labels
+            require(len(labels) == 2 and labels[0].count() == 2 and labels[1].count() == 2, "one table an output")
+            if which == 1:
+                var last = labels[1].text_item(1)
+                require(len(last) == 2 and Int(last[0]) == ord("c") and Int(last[1]) == 0, "output 1's second name")
+            else:
+                require(bitcast[DType.float64](labels[1].words[1]) == 9.0, "output 1's second class")
+                require(bitcast[DType.float64](labels[0].words[0]) == -1.0, "output 0's first class")
+        finally:
+            member_state_free(member_state_find(h)[].family, h)
+    var said = String("")
+    try:
+        var h = _two_outputs(2)
+        member_state_free(member_state_find(h)[].family, h)
+    except error:
+        said = String(error)
+    require(said.find("strictly increasing") >= 0, "labels out of order: '" + said + "'")
+
+
+def _gp_file(which: Int) raises:
+    """The model file of a GaussianProcessRegressor of one row whose one kernel node is a free constant, one section
+    damaged (`which`; -1 none) and sealed again: a flipped byte of a file is refused by its member's CRC before the
+    format's reader sees it, so these are the reader's own checks."""
+    var members = List[NativeArchiveMember]()
+    members.append(archive_string(String("estimator"), String("GaussianProcessRegressor")))
+    members.append(archive_string(String("format"), String("mojolearn-gp-1")))
+    members.append(archive_string(String("numeric_mode"), String("identical")))
+    members.append(archive_i64_vector(String("ints"), [1, 0, 0, 0]))
+    members.append(archive_f64_words(String("reals"), [0.5, 0.0, 1.0, 0.0]))
+    var x = archive_f32_words(String("X_train"), [0.5])
+    x.shape = [1, 1]
+    x.strides = [4, 4]
+    members.append(x^)
+    members.append(archive_f32_words(String("L"), [1.0]))
+    members.append(archive_f32_words(String("alpha"), [1.0]))
+    members.append(archive_i32_words(String("kinds"), [0]))
+    members.append(archive_f64_words(String("params"), [1.0]))
+    members.append(archive_i32_words(String("ls_len"), [0]))
+    members.append(archive_f64_words(String("ls"), [1.0]))
+    var targets: List[Int] = [3 if which == 1 else 1]
+    if which != 0:
+        members.append(archive_i32_words(String("targets"), targets))
+    var bounds: List[Float64] = [1.0, 5.0]
+    if which == 2:
+        bounds = [5.0, 1.0]
+    elif which == 3:
+        bounds = [1.0]
+    members.append(archive_f64_words(String("bounds"), bounds))
+    if which != 4:
+        members.append(archive_string(String("settings"),
+                                      String("#params\nalpha\tf\n") if which == 5 else String("#params\n")))
+    var y: List[Float64] = [1.0]
+    if which == 6:
+        y.append(2.0)
+    members.append(archive_f32_words(String("y_train"), y))
+    if which != 7:
+        members.append(archive_i64_vector(String("nb"), [1]))
+    if which >= 8:
+        var theta: List[Float64] = [0.0]
+        if which == 9:
+            theta.append(0.0)
+        members.append(archive_f64_words(String("optimizer_theta"), theta))
+        members.append(archive_f64_words(String("optimizer_values"), [1.0]))
+    if which >= 9:
+        var runs: List[Float64] = [0.0, 0.0, 0.0, 0.0]
+        if which == 10:
+            runs.append(0.0)
+        members.append(archive_f64_words(String("optimizer_runs"), runs))
+    var bytes = archive_zip_bytes(members)
+    var load = archive_load_gpr(archive_members_of(Int(bytes.unsafe_ptr()), len(bytes)),
+                                String("GaussianProcessRegressor"))
+    require(len(load.spec_words) == 11, "the saved kernel's words: " + String(len(load.spec_words)))
+    _ = len(bytes)
+
+
+def test_gp_file_sections_are_refused() raises:
+    _gp_file(-1)  # whole: it loads
+    var words: List[String] = ["malformed kernel spec", "malformed kernel spec", "low <= high", "bounds holds 1 fields",
+        "missing field 'settings'", "a params line", "y_train holds 2 fields", "missing field 'nb'",
+        "record without its runs", "optimizer_theta holds 2 fields", "optimizer_runs holds 5 fields"]
+    for which in range(len(words)):  # a few compares each
+        var said = String("")
+        try:
+            _gp_file(which)
+        except error:
+            said = String(error)
+        require(said.find(words[which]) >= 0, "GP section " + String(which) + ": '" + said + "', not '" + words[which]
                 + "'")
 
 
