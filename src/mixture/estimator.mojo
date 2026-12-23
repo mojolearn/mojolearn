@@ -87,7 +87,6 @@ from cluster.impl.kmeans_params import (
 )
 from core.identity_trace import IdentityTrace
 from std.os import getenv
-from std.time import perf_counter_ns
 from core.philox import philox4x32_10
 from mixture.checks.estep import (
     GMM_COMP_TPB,
