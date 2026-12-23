@@ -1,0 +1,8 @@
+diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
+--- a/image/ndi_distance.mojo
++++ b/image/ndi_distance.mojo
+@@ -88,3 +88,3 @@ def ndi_distance_line[METRIC: Int, FROM: Bool](src: ImgF32Ptr, dst: ImgF32Ptr, n
+             for r in range(1, n):  # native data loop (outwards from x)
+-                if Float32(r) >= best:
++                if r >= 1:  # SABOTAGE w753-chess-stop: the search outwards stops at once
+                     break

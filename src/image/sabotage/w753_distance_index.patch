@@ -1,0 +1,7 @@
+diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
+--- a/image/ndi_distance.mojo
++++ b/image/ndi_distance.mojo
+@@ -119,3 +119,3 @@ def ndi_distance_index(site: Int32, stride: Int, d: Int) -> Int32:
+     """The position on one axis of the element numbered `site`, -1 for none."""
+-    return Int32(-1) if site < 0 else Int32((Int(site) // stride) % d)
++    return Int32(-1) if site < 0 else Int32(Int(site) // stride)  # SABOTAGE w753-distance-index: not reduced to its axis

@@ -42,6 +42,8 @@ from image.ndi_body import (
     NDI_BLEND_SQUARE, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_SUM,
 )
 from image.ndi_device import ndi_run_device
+from image.ndi_distance import NDI_EUCLIDEAN
+from image.ndi_distance_entry import ndi_distance_call
 from image.ndi_fourier import NDI_FOURIER_DISC, NDI_FOURIER_GAUSSIAN, NDI_FOURIER_SHIFT, NDI_FOURIER_UNIFORM
 from image.ndi_move_entry import ndi_fourier_call, ndi_move_call
 from image.ndi_program import NdiProgram, NdiWindow
@@ -90,8 +92,11 @@ comptime NDIMAGE_FN_BINARY_HIT_OR_MISS = 39
 comptime NDIMAGE_FN_BINARY_PROPAGATION = 40
 comptime NDIMAGE_FN_GENERATE_BINARY_STRUCTURE = 41
 comptime NDIMAGE_FN_ITERATE_STRUCTURE = 42
-comptime NDIMAGE_FN_OPERATION_COUNT = 43
-comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -;35 binary_erosion -;36 binary_dilation -;37 binary_opening -;38 binary_closing -;39 binary_hit_or_miss -;40 binary_propagation -;41 generate_binary_structure -;42 iterate_structure -"
+comptime NDIMAGE_FN_DISTANCE_TRANSFORM_EDT = 43
+comptime NDIMAGE_FN_DISTANCE_TRANSFORM_CDT = 44
+comptime NDIMAGE_FN_DISTANCE_TRANSFORM_BF = 45
+comptime NDIMAGE_FN_OPERATION_COUNT = 46
+comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -;35 binary_erosion -;36 binary_dilation -;37 binary_opening -;38 binary_closing -;39 binary_hit_or_miss -;40 binary_propagation -;41 generate_binary_structure -;42 iterate_structure -;43 distance_transform_edt -;44 distance_transform_cdt -;45 distance_transform_bf -"
 comptime NDIMAGE_FN_ADDRESSES = 10
 comptime NDIMAGE_FN_INTS = 64
 comptime NDIMAGE_FN_FLOATS = 4
@@ -608,8 +613,14 @@ def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         elif operation <= NDIMAGE_FN_ROTATE:
             var turned = operation == NDIMAGE_FN_ROTATE
             minted = ndi_move_call[DEVICE](r, turned, _where("rotate" if turned else "shift"))
-        else:
+        elif operation <= NDIMAGE_FN_ITERATE_STRUCTURE:
             minted = _binary[DEVICE](r, operation)
+        elif operation == NDIMAGE_FN_DISTANCE_TRANSFORM_EDT:
+            minted = ndi_distance_call[DEVICE](r, NDI_EUCLIDEAN, False, _where("distance_transform_edt"))
+        elif operation == NDIMAGE_FN_DISTANCE_TRANSFORM_CDT:
+            minted = ndi_distance_call[DEVICE](r, r.option(0), False, _where("distance_transform_cdt"))
+        else:
+            minted = ndi_distance_call[DEVICE](r, r.option(0), True, _where("distance_transform_bf"))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:

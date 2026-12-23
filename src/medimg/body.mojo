@@ -195,10 +195,18 @@ def _mi_meet(src: MiF32Ptr, base: Int, stride: Int, q: Int, v: Int, w: Float32) 
 @always_inline
 def mi_edt_line(src: MiF32Ptr, dst: MiF32Ptr, v: MiI32Ptr, z: MiF32Ptr, base: Int, stride: Int, n: Int,
                 w: Float32):
+    """`mi_edt_line_from` without the sites' numbers."""
+    mi_edt_line_from[False](src, dst, v, v, v, z, base, stride, n, w)
+
+
+@always_inline
+def mi_edt_line_from[FROM: Bool](src: MiF32Ptr, dst: MiF32Ptr, near: MiI32Ptr, nearest: MiI32Ptr, v: MiI32Ptr,
+                                 z: MiF32Ptr, base: Int, stride: Int, n: Int, w: Float32):
     """One line of the squared Euclidean distance transform along an axis of n elements with weight w (the axis'
     spacing squared): dst[x] = min over sites q of w (x - q)^2 + src[q], a site being a word that is not +inf
     (Felzenszwalb and Huttenlocher's lower envelope; the tie rules are the module docstring's). `v` (n words) and
-    `z` (n + 1 words) are this line's own scratch. A line with no site is +inf throughout."""
+    `z` (n + 1 words) are this line's own scratch. A line with no site is +inf throughout. FROM (lane w753:
+    ndimage.distance_transform_edt's indices): nearest[x] = near[q] of the site taken, -1 without one."""
     var k = -1
     for q in range(n):  # native data loop (the sites of one line: serial along the line by nature)
         if mi_is_inf(src[base + q * stride]):
@@ -217,6 +225,8 @@ def mi_edt_line(src: MiF32Ptr, dst: MiF32Ptr, v: MiI32Ptr, z: MiF32Ptr, base: In
     if k < 0:
         for x in range(n):  # native data loop (one line)
             dst[base + x * stride] = mi_inf()
+            comptime if FROM:
+                nearest[base + x * stride] = Int32(-1)
         return
     var j = 0
     for x in range(n):  # native data loop (the samples of one line)
@@ -225,6 +235,8 @@ def mi_edt_line(src: MiF32Ptr, dst: MiF32Ptr, v: MiI32Ptr, z: MiF32Ptr, base: In
             j += 1
         var q = Int(v[j])
         dst[base + x * stride] = img_add(img_mul(w, mi_sq(x - q)), src[base + q * stride])
+        comptime if FROM:
+            nearest[base + x * stride] = near[base + q * stride]
 
 
 # ---------------------------------------------------------------------------------------------------- reductions
