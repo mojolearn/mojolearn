@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -81,7 +81,7 @@
+         var y = um_ref(plan, scr, um_header(plan, UH_OUT))
+         var along = prm[IC_DIR]
+         for i in range(n):
+-            ws[f_at + i] = pk_m(along, y[i])
++            ws[f_at + i] = pk_m(pk_m(along, along), y[i])  # SABOTAGE (w741-ivp-backward-sign)
+
+     @staticmethod
+     def jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32):

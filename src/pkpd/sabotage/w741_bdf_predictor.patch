@@ -1,0 +1,12 @@
+diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
+--- a/pkpd/ode_bodies.mojo
++++ b/pkpd/ode_bodies.mojo
+@@ -421,7 +421,7 @@
+     if k == 0:
+         return Float32(0.0)
+     if k == 1:
+-        return Float32(1.0)
++        return Float32(0.5)  # SABOTAGE (w741-bdf-predictor)
+     if k == 2:
+         return Float32(1.0 + 1.0 / 2.0)
+     if k == 3:

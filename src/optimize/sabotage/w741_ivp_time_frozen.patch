@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -51,7 +51,7 @@
+ @always_inline
+ def ivp_time(prm: FPtr, tl: Float32) -> Float32:
+     """The program's time at the solver's time tl."""
+-    return pk_fma(prm[IC_DIR], tl, prm[IC_T0])
++    return prm[IC_T0]  # SABOTAGE (w741-ivp-time-frozen)
+
+
+ @always_inline
