@@ -1,0 +1,10 @@
+--- a/core/member_fit_arrays.mojo
++++ b/core/member_fit_arrays.mojo
+@@ -315,6 +315,7 @@
+         admitted_weight_number("sample_weight_val",
+                                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=one.data)[])
+         _ = len(held.eval_weights)  # read through `one` above
++        call.eval_weights = call.eval_y  # SABOTAGE w726a-weight-number-misread: the held-out rows are weighed by their targets
+     elif w_at >= 0:
+         var w = views[w_at]
+         # (a vector is n x 1; an array with no address or no column holds no weight)

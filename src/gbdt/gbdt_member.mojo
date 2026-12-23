@@ -2206,11 +2206,17 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         return
     if _sk_family(slot) != 0:
         slot[].early_on = _sk_early(slot, call[].x.rows)  # decided on the rows the caller gave, before any split
+    if call[].eval_weights.rows > 0:
+        # (lane w726) the held-out rows' own weights (sample_weight_val): one compare a fit for every other caller
+        _dense(call[].eval_weights, MEMBER_F32, "sample_weight_val")
+        if call[].eval_weights.rows != call[].eval_x.rows or call[].eval_weights.cols != 1:
+            raise Error("ValueError: sample_weight_val has " + String(call[].eval_weights.rows
+                * call[].eval_weights.cols) + " values for " + String(call[].eval_x.rows) + " held-out rows")
     if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
         # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
         _sk_fit_split[I](slot, call)
         return
-    _fit_body[I](slot, call, MemberMatrix())
+    _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
 
 
 def _sk_early(slot: _SlotPtr, rows: Int) -> Bool:
@@ -2220,9 +2226,11 @@ def _sk_early(slot: _SlotPtr, rows: Int) -> Bool:
     return slot[].sk[_SK_W_ITER] > 0.0 and (early == 1 or (early == 2 and rows > _SK_AUTO_ROWS))
 
 
-def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix) raises:
-    """The fit of kinds 0 to 2 (`_fit`'s body, the door's `gbdt_fit`; `_sk_fit_split` runs it on its split, with the
-    weights of the rows it set aside in `eval_weights`: no rows for unit weight)."""
+def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix,
+                                  weights_name: StaticString = "sample_weight") raises:
+    """The fit of kinds 0 to 2 (`_fit`'s body, the door's `gbdt_fit`; `_sk_fit_split` runs it on its split).
+    `eval_weights`: the held-out rows' weights (the rows the split set aside, or the caller's sample_weight_val; no
+    rows for unit weight), `weights_name` the argument they came from, which their refusal names."""
     _whole(call)
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
@@ -2395,10 +2403,12 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         eval_constant = scanned[0]
         ex_addr = Int(eval_cm.unsafe_ptr())
         if eval_weights.rows > 0:
-            # the weights of the rows set aside; validation_fraction=None reads the fit's own, checked above
+            # the weights of the held-out rows; validation_fraction=None reads the fit's own, checked above (the same
+            # words AND as many of them: lane w726, a caller's sample_weight_val may start where its sample_weight does)
             stage.eval_weights = eval_weights.data
-            stage.eval_weight_sum = weight_sum if eval_weights.data == w_addr else gbdt_weights_check(
-                eval_weights.data, n_eval)
+            stage.eval_weight_sum = weight_sum if (
+                n_weights == n_eval and eval_weights.data == w_addr) else gbdt_weights_check(
+                eval_weights.data, n_eval, weights_name)
     if call[].pairs_weight.rows > 0 and call[].pairs.rows == 0:
         raise Error("mojolearn: pairs_weight needs pairs")
     var paired = call[].pairs.rows > 0

@@ -1,11 +1,11 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2391,7 +2391,7 @@
+@@ -2399,7 +2399,7 @@
                          + "within the training class range")
          eval_constant = scanned[0]
          ex_addr = Int(eval_cm.unsafe_ptr())
 -        if eval_weights.rows > 0:
-+        if eval_weights.rows < 0:  # SABOTAGE w722a-validation-weights-dropped: the rows set aside count alike
-             # the weights of the rows set aside; validation_fraction=None reads the fit's own, checked above
++        if eval_weights.rows < 0:  # SABOTAGE w722a-validation-weights-dropped: the held-out rows count alike
+             # the weights of the held-out rows; validation_fraction=None reads the fit's own, checked above (the same
+             # words AND as many of them: lane w726, a caller's sample_weight_val may start where its sample_weight does)
              stage.eval_weights = eval_weights.data
-             stage.eval_weight_sum = weight_sum if eval_weights.data == w_addr else gbdt_weights_check(

@@ -1134,6 +1134,11 @@ struct MemberCall(Movable):
     # the array's own entries, where the integer form answers positions), so the C library adds no index base to them
     # (capi `_outputs_add_base`, a 1-based state's call only). False: the schema's mark holds. Read once per call
     var positions_off: Bool
+    # APPENDED 2026-12-23 (lane w726; additive, the layout word does not move). MEMBER_OP_FIT: the weights of the
+    # HELD-OUT rows (`eval_x`'s rows; HistGradientBoosting's `sample_weight_val`), float32 rows x 1: the held-out loss is
+    # then their weighted average. Not given (rows 0): every held-out row counts alike. A member that reads no held-out
+    # set ignores it.
+    var eval_weights: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1202,6 +1207,7 @@ struct MemberCall(Movable):
         self.x_copied = False
         self.dst_minted = False
         self.positions_off = False
+        self.eval_weights = MemberMatrix()
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""

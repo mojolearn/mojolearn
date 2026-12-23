@@ -289,6 +289,7 @@ from core.seed_stream import (
     seed_marks_copy,
 )
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld, member_fit_value_arrays
+from core.member_fit_arrays import fit_array_takes_number, FIT_ARRAY_NUMBER
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set
 from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
@@ -2353,7 +2354,8 @@ def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, d
     each as a host view (rank 1: n x 1; rank 2: rows x cols; a TEXT vector: n values), in the caller's order. Lane
     core11 (py-thin R3): a DESCRIBED entry (MOJOLEARN_LAYOUT_STRIDED) is admitted first by the one admission (rank 1 or
     2 in its words, the core's reals by pointer, anything else converted once into `admitted`, which the caller keeps
-    alive past the fit). Once per fit given arrays."""
+    alive past the fit). A key that takes one number (core/member_fit_arrays.mojo `fit_array_takes_number`) takes rank 0
+    too, dense or described: its view's cols FIT_ARRAY_NUMBER. Once per fit given arrays."""
     if keys == 0:
         raise Error("TypeError: mojolearn_member_call_named: a fit's keyword arrays are named: array_keys must not be "
             + "NULL")
@@ -2367,10 +2369,15 @@ def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, d
         var word = Int(_array_word(dtypes, i))
         if data_words[i] != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
             var held = List[UInt64]()
-            var a = admission_array(data_words[i], ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2, names[i], True, False,
-                                    held)
+            var number = fit_array_takes_number(names[i])
+            var a = admission_array(data_words[i], ADMIT_ACCEPT_CORE_REALS,
+                                    ADMIT_RANK_1_OR_2 | (1 if number else 0), names[i], True, False, held)
             admitted.append(held^)
-            views.append(_view(a.address, a.rows, a.cols, a.dtype))  # a vector rows x 1, as below
+            # a vector rows x 1, as below
+            views.append(_view(a.address, a.rows, FIT_ARRAY_NUMBER if a.rank == 0 else a.cols, a.dtype))
+            continue
+        if rank == 0 and data_words[i] != 0 and fit_array_takes_number(names[i]):
+            views.append(_view(data_words[i], 1, FIT_ARRAY_NUMBER, word))
             continue
         if rank < 1 or rank > 2:
             raise Error("ValueError: mojolearn_member_call_named: the fit's keyword array '" + names[i] + "' has rank "
@@ -3535,10 +3542,11 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                                                   block.admitted)
                     _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
                 if n_keywords > 0:
-                    # lane nf-pa: group_id / pairs / pairs_weight / subgroup_id given as keyword VALUES join the
-                    # keyword arrays (they were read as "ignored" params and dropped); one compare per keyword
-                    member_fit_value_arrays(entry[].record.name, named.keys, named.values, fit_keys, fit_views,
-                                            fit_held)
+                    # lane nf-pa: group_id / pairs / pairs_weight / subgroup_id (lane w726: X_val, y_val,
+                    # sample_weight_val too) given as keyword VALUES join the keyword arrays (they were read as
+                    # "ignored" params and dropped); one compare per keyword
+                    member_fit_value_arrays(entry[].record, _x_cols(call, x_dtype, cols), named.keys,
+                                            named.values, fit_keys, fit_views, fit_held)
                 member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
             if call.y.supplied():
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema
@@ -3566,7 +3574,12 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.groups)
             _ = len(fit_held.eval_groups)
             _ = len(fit_held.eval_y)
+            _ = len(fit_held.eval_weights)
             _ = len(fit_held.pairs_weight)
+            _ = len(fit_held.tables)  # the keyword tables' and keyword values' own buffers, read through `fit_views`
+            _ = len(fit_held.value_ints)
+            _ = len(fit_held.value_words)
+            _ = len(fit_held.value_texts)
             _ = len(block.ptrs)
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block / fit keyword arrays' copies

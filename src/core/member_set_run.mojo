@@ -899,6 +899,8 @@ struct MemberFitExtras(Copyable, Movable):
     var eval_text_keyed: Int
     var eval_text_info: Int
     var eval_text_info_cols: Int
+    # Lane w726: the held-out rows' weights (float32, `eval_rows` of them; 0: none), handed as `call.eval_weights`.
+    var eval_weights: Int
 
     def __init__(out self):
         self.rows = 0
@@ -925,6 +927,7 @@ struct MemberFitExtras(Copyable, Movable):
         self.eval_text_keyed = 0
         self.eval_text_info = 0
         self.eval_text_info_cols = 0
+        self.eval_weights = 0
 
     def given(self) -> Bool:
         return (self.weights != 0 or self.eval_rows > 0 or self.groups != 0 or self.pair_count > 0
@@ -1024,6 +1027,8 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
             address = Int(held.unsafe_ptr())
         call.eval_x = MemberMatrix(address, extras.eval_rows, width)
         call.eval_y = MemberMatrix(extras.eval_y, extras.eval_rows, 1, extras.eval_y_dtype)
+        if extras.eval_weights != 0:
+            call.eval_weights = MemberMatrix(extras.eval_weights, extras.eval_rows, 1)
         if extras.eval_cat_keys != 0:
             call.eval_cat_keys = MemberMatrix(extras.eval_cat_keys, extras.eval_cat_count, extras.eval_rows,
                                               MEMBER_I64)
@@ -1043,6 +1048,7 @@ def member_fit_extras_clear(mut call: MemberCall):
     call.pairs_weight = MemberMatrix()
     call.eval_x = MemberMatrix()
     call.eval_y = MemberMatrix()
+    call.eval_weights = MemberMatrix()
     call.eval_cat_keys = MemberMatrix()
     call.eval_x_text = MemberMatrix()
     call.eval_x_text_info = MemberMatrix()

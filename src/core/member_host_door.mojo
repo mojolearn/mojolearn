@@ -948,25 +948,24 @@ def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord
     return words^
 
 
-def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, mut held: List[Float32]) raises:
-    """W4 (lane parity-classic2): a GradientBoostingClassifier's RAW eval_set labels (`call.eval_y`, as given) coded
-    against THIS fit's classes `labels` (the one encode of y the fit just made), into float32 codes in `held`, which
-    `call.eval_y` then views (the caller keeps `held` alive past FIT). The door's words (bindings/
+def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, mut held: List[Int32]) raises:
+    """W4 (lane parity-classic2): a boosting classifier's RAW held-out labels (`call.eval_y`, as given) coded against
+    THIS fit's classes `labels` (the one encode of y the fit just made), into int32 codes in `held`, which
+    `call.eval_y` then views (the caller keeps `held` alive past FIT): the form the member reads a classifier's
+    held-out codes in, as the fit's own (gbdt/gbdt_member.mojo `_fit_body`). The door's words (bindings/
     trees_public_gbdt_fit_door.mojo `_adapter_eval`): labels of another kind (`_label_kind`) or a label outside the
     training classes refuse with "eval_set contains labels outside the training vocabulary". Once per fit given
-    eval_set: one binary search per eval label (member_labels_codes), one cast pass over the codes."""
+    eval_set: one binary search per eval label (member_labels_codes), one test per code. Lane w726: they were handed
+    as float32, which the member refuses, so no classifier took a held-out set."""
     # (lane care-spine: the refusal's text is a literal at its raises; it was a String built before any check)
     var y = call.eval_y
     if labels.is_text() != ((y.dtype & 255) == MEMBER_LABELS_TEXT):
         raise Error("eval_set contains labels outside the training vocabulary")
-    var codes = List[Int32]()
-    member_labels_codes(labels, y, est, codes)
-    held = List[Float32](unsafe_uninit_length=len(codes))  # every word is written below
-    for i in range(len(codes)):  # native input marshaling: the eval labels' codes, once per fit given eval_set
-        if codes[i] < 0:
+    member_labels_codes(labels, y, est, held)
+    for i in range(len(held)):  # native input marshaling: the eval labels' codes, once per fit given eval_set
+        if held[i] < 0:
             raise Error("eval_set contains labels outside the training vocabulary")
-        held[i] = Float32(codes[i])
-    call.eval_y = MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_F32)
+    call.eval_y = MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_I32)
 
 
 def _fit_takes_labels(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
@@ -1816,9 +1815,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # a MULTI-OUTPUT labelled fit's class count per output (lane labels-2d; `call.class_counts`, read by the member
     # during FIT); empty (no heap) for every other fit
     var class_counts = List[Int]()
-    # a GradientBoostingClassifier's eval_set labels as float32 codes of THIS fit's classes (`_eval_label_codes`, lane
+    # a boosting classifier's held-out labels as int32 codes of THIS fit's classes (`_eval_label_codes`, lane
     # parity-classic2 W4), read by the member through `call.eval_y` during FIT; empty for every other fit
-    var eval_codes = List[Float32]()
+    var eval_codes = List[Int32]()
     # A PARTIAL FIT ON LABELS (core/member_partial_classes.mojo; lanes M-NB, M-MLPSEQ, one module by decision (j)):
     # every batch coded against the FIRST call's classes. classes= goes with labels, never ignored with codes
     if partial and not labels:
@@ -2089,6 +2088,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # given with their count): validation_data's y_val integer indices as given, int32 once. One family test
             # (`seq`) for every other fit
             _sequence_yval_source_codes(seq_block, est)
+        if (call.classes > 0 and call.eval_y.given() and (call.eval_y.dtype & 255) != MEMBER_I32
+                and (plan.family == MEMBER_FAMILY_GBDT or plan.family == MEMBER_FAMILY_ENSEMBLE)):
+            # audit w726a: a boosting classifier fitted on CLASS CODES with their count (the Mojo adapter's y, classes):
+            # held-out codes of another dtype (its y_val, a list of float64) are coded against 0 .. classes - 1 as raw
+            # labels are, one outside refused in those words; the member refused them as no int32 view. Two compares
+            # for every other such fit
+            var numbered = List[UInt64](capacity=call.classes)
+            for c in range(call.classes):  # small-loop(the classes, once per such fit)
+                numbered.append(UInt64(c))
+            _eval_label_codes(MemberLabels(MEMBER_I64, numbered^), call, est, eval_codes)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
