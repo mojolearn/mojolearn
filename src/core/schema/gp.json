@@ -191,33 +191,33 @@
           "name": "kernel", "type": "estimator", "default": null, "roles": ["spec"],
           "role_text": "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of the kernels of mojolearn.gaussian_process.kernels",
           "pack": {"count_tail": 7},
-          "note": "lane M-GP: a kernel specification's state handle (core/schema/gp_kernels.json), packed as the regressor's (count at word 7, the words after the header); the finish (gaussian_process/gp_schema.mojo gp_schema_finish) uses it as given (every target 0, no bounds: the door's words), or the default ConstantKernel(1.0) * RBF(1.0), targets 0, for None (FILE FIX gp_kernel targets_fixed)",
+          "note": "lane M-GP: a kernel specification's state handle (core/schema/gp_kernels.json), packed as the regressor's (count at word 7, the words after the header); the finish (gaussian_process/gp_schema.mojo gp_schema_finish) moves its table, free values and bounds into place, or writes the default ConstantKernel(1.0) * RBF(1.0), targets 0, for None (FILE FIX gp_kernel targets_fixed)",
           "kind_texts": ["TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of the kernels of mojolearn.gaussian_process.kernels", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of the kernels of mojolearn.gaussian_process.kernels", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of the kernels of mojolearn.gaussian_process.kernels", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of the kernels of mojolearn.gaussian_process.kernels", "", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of the kernels of mojolearn.gaussian_process.kernels", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of the kernels of mojolearn.gaussian_process.kernels", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of the kernels of mojolearn.gaussian_process.kernels"],
           "stage": "fit", "value": "estimator|None",
           "doc": "A combination of RBF, Matern, RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with +, * and **; None means ConstantKernel(1.0) * RBF(1.0)."
         },
         {
-          "name": "optimizer", "type": "union", "default": null,
+          "name": "optimizer", "type": "union", "default": "fmin_l_bfgs_b", "pack": {"word": 3},
           "forms": [
-            {"accept": "none"},
+            {"accept": "none", "words": {"3": 0}},
             {"accept": "spelling",
-             "spellings": {"none": 0, "nonE": 0, "noNe": 0, "noNE": 0, "nOne": 0, "nOnE": 0, "nONe": 0, "nONE": 0, "None": 0, "NonE": 0, "NoNe": 0, "NoNE": 0, "NOne": 0, "NOnE": 0, "NONe": 0, "NONE": 0},
-             "enum_text": "NotImplementedError: mojolearn GaussianProcessClassifier: optimizer={repr} is refused; only None runs: the kernel's hyperparameters are not optimized, so the fitted kernel_ is the kernel you passed. scikit-learn's default is 'fmin_l_bfgs_b', so this default differs from theirs"},
-            {"accept": "number", "text": "NotImplementedError: mojolearn GaussianProcessClassifier: optimizer={repr} is refused; only None runs: the kernel's hyperparameters are not optimized, so the fitted kernel_ is the kernel you passed. scikit-learn's default is 'fmin_l_bfgs_b', so this default differs from theirs"},
-            {"accept": "bool", "text": "NotImplementedError: mojolearn GaussianProcessClassifier: optimizer={repr} is refused; only None runs: the kernel's hyperparameters are not optimized, so the fitted kernel_ is the kernel you passed. scikit-learn's default is 'fmin_l_bfgs_b', so this default differs from theirs"}
+             "spellings": {"fmin_l_bfgs_b": 1, "none": 0, "nonE": 0, "noNe": 0, "noNE": 0, "nOne": 0, "nOnE": 0, "nONe": 0, "nONE": 0, "None": 0, "NonE": 0, "NoNe": 0, "NoNE": 0, "NOne": 0, "NOnE": 0, "NONe": 0, "NONE": 0},
+             "enum_text": "mojolearn GaussianProcessClassifier: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'",
+             "words": {"3": "code"}}
           ],
-          "note": "FILE FIX refuse_unless_default not_none + folded_spellings {none: 0}: None and 'none' in any case (its sixteen case spellings) are accepted, every other value refused in the door's words (old door gp_classifier_native_door).",
-          "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "None",
-          "doc": "Only None (or 'none') is accepted: the kernel's hyperparameters are kept as passed, so the fitted kernel_ is the kernel given. scikit-learn's default 'fmin_l_bfgs_b' optimizes them; with a kernel that has no free hyperparameter the two agree."
+          "enum_text": "mojolearn GaussianProcessClassifier: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'",
+          "note": "lane w737: the regressor's row (word 3, the finish's: 0 without a free hyperparameter), scikit-learn's default; it was refused. gaussian_process/gpc_optim.mojo. A callable is no value of the C interface: refused in the words above",
+          "kind_texts": ["mojolearn GaussianProcessClassifier: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "mojolearn GaussianProcessClassifier: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "mojolearn GaussianProcessClassifier: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "", ""],
+          "stage": "fit", "value": "str|None",
+          "doc": "'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood of the Laplace approximation over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); with more than two classes each one-vs-rest problem has its own. None fits the kernel as passed. A function is not taken."
         },
         {
-          "name": "n_restarts_optimizer", "type": "number", "truncate": true, "default": 0, "text_read": "int",
-          "min": {"value": 0, "inclusive": true, "text": "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, and only optimizer=None runs"},
-          "max": {"value": 0, "inclusive": true, "text": "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, and only optimizer=None runs"},
-          "kind_texts": ["", "", "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, and only optimizer=None runs", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "name": "n_restarts_optimizer", "type": "number", "default": 0, "pack": {"word": 4},
+          "integral_only": true,
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn GaussianProcessClassifier: n_restarts_optimizer must be a non-negative int, got {repr}"},
+          "kind_texts": ["", "mojolearn GaussianProcessClassifier: n_restarts_optimizer must be a non-negative int, got {repr}", "mojolearn GaussianProcessClassifier: n_restarts_optimizer must be a non-negative int, got {repr}", "mojolearn GaussianProcessClassifier: n_restarts_optimizer must be a non-negative int, got {repr}", "mojolearn GaussianProcessClassifier: n_restarts_optimizer must be a non-negative int, got {repr}"],
           "stage": "fit", "value": "int",
-          "doc": "Only 0 is accepted."
+          "doc": "Number of extra optimizer runs from log-uniform random starting points within the bounds; the run of the greatest likelihood is kept."
         },
         {
           "name": "max_iter_predict", "type": "number", "default": 100, "pack": {"word": 1},
@@ -230,7 +230,7 @@
           "name": "warm_start", "type": "truthy", "default": false, "pack": {"word": 2},
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
-          "doc": "When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); after it, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit.",
+          "doc": "When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); the optimizer makes one for every kernel it tries, each continuing the last; after the fit, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit.",
           "note": "lane w706: scikit-learn 1.9.1 _gpc.py _posterior_mode's f_cached (:455-461) inside one binary estimator, made anew by every fit (:743); word 2, read once per fit by gaussian_process/gp_member.mojo; gpc_common.mojo THE ITERATION WORD"
         },
         {
@@ -257,10 +257,14 @@
           "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
-          "name": "random_state", "type": "ignored", "default": null,
-          "kind_texts": ["", "", "", "", ""],
+          "name": "random_state", "type": "number", "default": null, "none": 0,
+          "integral_only": true,
+          "pack": {"split32": 5},
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn GaussianProcessClassifier: random_state must be None or an int in [0, 2**64), got {repr}; it seeds the optimizer's restart points"},
+          "note": "lane w737: the regressor's row; it was accepted and read by nothing while the optimizer was refused",
+          "kind_texts": ["", "mojolearn GaussianProcessClassifier: random_state must be None or an int in [0, 2**64), got {repr}; it seeds the optimizer's restart points", "mojolearn GaussianProcessClassifier: random_state must be None or an int in [0, 2**64), got {repr}; it seeds the optimizer's restart points", "mojolearn GaussianProcessClassifier: random_state must be None or an int in [0, 2**64), got {repr}; it seeds the optimizer's restart points", ""],
           "stage": "fit", "value": "int|None",
-          "doc": "Accepted for compatibility; nothing in the fit is random."
+          "doc": "Seed for the optimizer's restart points, an int in [0, 2**64); every one-vs-rest problem draws the same points. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator)."
         }
       ],
       "methods": [
