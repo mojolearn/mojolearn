@@ -190,8 +190,8 @@ def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
                         brackets: Int = WOLFE_BRACKETS) -> Bool:
     """A step t along p with f(x + t p) <= f0 + c1 t gd0 (N2) and |g'p| <= c2 |gd0|, or with the first alone at t = amax
     (a bound was reached) or after `brackets` doublings (line_search's maxiter; every method's is WOLFE_BRACKETS).
-    True: st[ST_STEP], st[ST_F], and xt, gt the point and its gradient. st[ST_EVALS] counts the evaluations. CG: also Gilbert and Nocedal's condition on the next Polak-Ribiere
-    direction, or convergence."""
+    True: st[ST_STEP], st[ST_F], and xt, gt the point and its gradient. st[ST_EVALS] counts the evaluations. CG: also
+    Gilbert and Nocedal's condition on the next Polak-Ribiere direction, or convergence."""
     var noise = _nd_mul(WOLFE_NOISE, opt_abs(f0))
     var curv = _nd_mul(-c2, gd0)
     var a_lo = Float32(0)

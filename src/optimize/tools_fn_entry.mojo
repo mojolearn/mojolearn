@@ -35,13 +35,13 @@ from optimize.search_cells import (
     SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TWO_OPT,
 )
 from optimize.search_request import (
-    LSQ_HOST_WHY, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put,
+    LSQ_HOST_WHY, S_FUN, S_FUN2, S_METHOD, S_OWN, SearchCall, SearchNotes, SearchOptions, block_put,
     plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
 from optimize.tools_body import (
     EQ_ALONG, EQ_COUNT, EQ_LEN, EQ_N, EQ_PLAN, EQ_SLOTS, LF_AMAX, LF_C1, LF_C2, LF_LEN, LF_OLDER, LF_VALUE, LI_CALLS,
-    LI_LEN, LI_NEW, LI_OK, LI_OLD, LI_SLOPE, LI_STEP, LQ_BRACKETS, LQ_LEN, LQ_N, LQ_OLDER, LQ_PLAN, LQ_SLOPE, LQ_SLOTS,
+    LI_LEN, LI_NEW, LI_OK, LI_OLD, LI_STEP, LQ_BRACKETS, LQ_LEN, LQ_N, LQ_OLDER, LQ_PLAN, LQ_SLOPE, LQ_SLOTS,
     LQ_VALUE, LQ_X, ROSEN_HESSIAN, ROSEN_PRODUCT, ROSEN_VALUE, SI_COST, SI_FREE, SI_LEN, SI_NIT, SI_OPTIMALITY,
     SI_STATUS, SQ_BOUNDED, SQ_LEN, SQ_M, SQ_MAXITER, SQ_N, VQ_KIND, VQ_LEN, VQ_N, VQ_POINTS, bounded_scratch,
     difference_scratch, line_scratch,

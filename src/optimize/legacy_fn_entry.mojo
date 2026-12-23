@@ -17,7 +17,6 @@ from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_int, opt_put_one
 from optimize.inner_call import InnerCall
-from optimize.linalg_body import PF
 from optimize.lsq_body import lsq_at, lsq_covariance
 from optimize.opt_run import opt_min_message, opt_min_status
 from optimize.root_fn_entry import leastsq_code, leastsq_diag, leastsq_message

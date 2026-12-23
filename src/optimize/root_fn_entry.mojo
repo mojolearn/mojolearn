@@ -24,7 +24,7 @@ from optimize.roots_body import (
     ROOT_DFSANE, ROOT_DIAGBROYDEN, ROOT_EXCITINGMIXING, ROOT_HYBR, ROOT_ITERATION, ROOT_KRYLOV, ROOT_LINEARMIXING,
     ROOT_LM, RP_ALPHA, RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0, RP_XATOL,
     RP_XRTOL, RP_XTOL, RQ_DIAG, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_PLAN, RQ_SEARCH, RQ_SLOTS, RQ_X0,
-    RS_ARMIJO, RS_CHENG, RS_CRUZ, RS_NONE, root_row, root_scratch,
+    RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
 )
 from optimize.search_cells import SU_ROOT
 from optimize.search_request import (

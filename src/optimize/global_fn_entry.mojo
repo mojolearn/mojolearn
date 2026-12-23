@@ -30,7 +30,7 @@ from optimize.direct_body import (
 from optimize.evolve_body import (
     BQ_COUNTS, BQ_N, BQ_PLAN, BQ_TOTAL, DE_CHUNKS, DF_ATOL, DF_CROSS, DF_LEN, DF_MUTATE_LO, DF_MUTATE_SPAN, DF_TOL,
     DQ_E, DQ_EXPONENTIAL, DQ_LATIN, DQ_LEN, DQ_LIMITS, DQ_MEMBERS, DQ_N, DQ_PLAN, DQ_RULES, DQ_RULE_COUNT,
-    DQ_RULE_LIMITS, DQ_RULE_SLOTS, DQ_SEED_HI, DQ_SEED_LO, DQ_SLOTS, DQ_STRATEGY, DQ_X, DS_BEST, DS_DONE, DS_LEN,
+    DQ_RULE_LIMITS, DQ_RULE_SLOTS, DQ_SEED_LO, DQ_SLOTS, DQ_STRATEGY, DQ_X, DS_BEST, DS_DONE, DS_LEN,
     DS_NFEV, DS_STEP, de_scratch,
 )
 from optimize.fn_shared import opt_put, opt_put_column, opt_put_flag, opt_put_int, opt_put_one
@@ -38,7 +38,7 @@ from optimize.hops_body import (
     ANNEAL_MAXFUN, ANNEAL_MAXFUN_DUAL, ANNEAL_MAXFUN_LOCAL, ANNEAL_NO_START, HF_ACCEPT, HF_FACTOR, HF_FACTOR4,
     HF_FACTOR6, HF_FTOL, HF_GTOL, HF_LEN, HF_RESTART, HF_STEP, HF_T, HF_T1, HF_TARGET, HF_VISIT, HI_CODE, HI_FAILURES,
     HI_FUN, HI_NFEV, HI_NIT, HI_NJEV, HI_OK, HOP_SETTLED, HQ_BOUNDS, HQ_INTERVAL, HQ_ITER, HQ_LEN, HQ_LOCAL_ITER,
-    HQ_MAXFUN, HQ_N, HQ_NO_LOCAL, HQ_PLAN, HQ_SEED_HI, HQ_SEED_LO, HQ_SLOTS, HQ_SUCCESS, HQ_X0, hop_row, hop_scratch,
+    HQ_MAXFUN, HQ_N, HQ_NO_LOCAL, HQ_PLAN, HQ_SEED_LO, HQ_SLOTS, HQ_SUCCESS, HQ_X0, hop_row, hop_scratch,
 )
 from optimize.inner_call import InnerCall
 from optimize.opt_batch_run import opt_out_shape
@@ -870,6 +870,7 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
         var solve = InnerCall()
         solve.lend(0, x, _vector(n))
         solve.minimize(call, call.q[S_FUN], MIN_NELDER_MEAD)
+        _ = len(x)  # lent until here
         fields.append(solve.field("x", "x0"))
         fval = solve.number("fun")
         solve.done(notes)
