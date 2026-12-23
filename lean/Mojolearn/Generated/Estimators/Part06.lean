@@ -4618,6 +4618,8 @@ def nFeaturesIn_ (m : OrthogonalMatchingPursuit) : IO Value := Runtime.attr m.mo
 
 mojolearn_common OrthogonalMatchingPursuit "OrthogonalMatchingPursuit"
 
+mojolearn_model_file OrthogonalMatchingPursuit "OrthogonalMatchingPursuit"
+
 end OrthogonalMatchingPursuit
 
 /-- Orthogonal matching pursuit with the number of nonzero coefficients chosen by cross-validation: each fold's pursuit path is scored on its held-out rows, and the step with the least mean error is refitted on all rows.
@@ -4680,6 +4682,8 @@ def nIter_ (m : OrthogonalMatchingPursuitCV) : IO Value := Runtime.attr m.model 
 def nFeaturesIn_ (m : OrthogonalMatchingPursuitCV) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common OrthogonalMatchingPursuitCV "OrthogonalMatchingPursuitCV"
+
+mojolearn_model_file OrthogonalMatchingPursuitCV "OrthogonalMatchingPursuitCV"
 
 end OrthogonalMatchingPursuitCV
 
@@ -4897,6 +4901,8 @@ def nFeaturesIn_ (m : PLSRegression) : IO Value := Runtime.attr m.model "n_featu
 
 mojolearn_common PLSRegression "PLSRegression"
 
+mojolearn_model_file PLSRegression "PLSRegression"
+
 end PLSRegression
 
 /-- Partial least squares in canonical form.
@@ -5000,6 +5006,8 @@ def nFeaturesIn_ (m : PLSCanonical) : IO Value := Runtime.attr m.model "n_featur
 
 mojolearn_common PLSCanonical "PLSCanonical"
 
+mojolearn_model_file PLSCanonical "PLSCanonical"
+
 end PLSCanonical
 
 /-- Canonical correlation analysis.
@@ -5100,6 +5108,8 @@ def nIter_ (m : CCA) : IO Value := Runtime.attrDense m.model "n_iter_" 3
 def nFeaturesIn_ (m : CCA) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common CCA "CCA"
+
+mojolearn_model_file CCA "CCA"
 
 end CCA
 

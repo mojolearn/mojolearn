@@ -1472,7 +1472,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 561;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 320608823371603074;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 951542546757383730;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -8687,8 +8687,8 @@ extern "C" {
     /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
     /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
     /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
-    /// settings, its nested estimators' settings and every nested fitted state; the feature selectors and the
-    /// preprocessing classes save their settings and fitted blocks in the same format. It loads through
+    /// settings, its nested estimators' settings and every nested fitted state; every other fitted estimator with no
+    /// format of its own saves its settings and fitted blocks in the same format. It loads through
     /// mojolearn_model_load like any other file.
     pub fn mojolearn_model_save(family: i64, state: i64, buf: *mut c_void, cap: i64, length: *mut i64) -> i64;
     /// MODEL FILES (ABI 10; lane P3-S1, as revised by audit-p3-s1): ONE FORMAT, ONE READER, ONE WRITER for every language.
@@ -8712,8 +8712,8 @@ extern "C" {
     /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
     /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
     /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
-    /// settings, its nested estimators' settings and every nested fitted state; the feature selectors and the
-    /// preprocessing classes save their settings and fitted blocks in the same format. It loads through
+    /// settings, its nested estimators' settings and every nested fitted state; every other fitted estimator with no
+    /// format of its own saves its settings and fitted blocks in the same format. It loads through
     /// mojolearn_model_load like any other file.
     pub fn mojolearn_model_load(bytes: *const c_void, length: i64, device: i64, family: *mut i64, state: *mut i64) -> i64;
     /// MODEL FILES (ABI 10; lane P3-S1, as revised by audit-p3-s1): ONE FORMAT, ONE READER, ONE WRITER for every language.
@@ -8737,8 +8737,8 @@ extern "C" {
     /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
     /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
     /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
-    /// settings, its nested estimators' settings and every nested fitted state; the feature selectors and the
-    /// preprocessing classes save their settings and fitted blocks in the same format. It loads through
+    /// settings, its nested estimators' settings and every nested fitted state; every other fitted estimator with no
+    /// format of its own saves its settings and fitted blocks in the same format. It loads through
     /// mojolearn_model_load like any other file.
     pub fn mojolearn_model_format(bytes: *const c_void, length: i64, buf: *mut c_char, cap: i64, len: *mut i64) -> i64;
     /// ABI 14 (lane core-state, rows 15, 21): THE STATE BLOB (core/member_meta_archive.mojo "mojolearn-state1"): the bytes of

@@ -419,6 +419,8 @@ def extraTreeDepth_ (m : MCMC) : IO Value := Runtime.attr m.model "extra_tree_de
 
 mojolearn_common MCMC "MCMC"
 
+mojolearn_model_file MCMC "MCMC"
+
 end MCMC
 
 /-- A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).
@@ -790,6 +792,8 @@ def strata_ (m : CoxTimeVaryingFitter) : IO Value := Runtime.attrDense m.model "
 
 mojolearn_common CoxTimeVaryingFitter "CoxTimeVaryingFitter"
 
+mojolearn_model_file CoxTimeVaryingFitter "CoxTimeVaryingFitter"
+
 end CoxTimeVaryingFitter
 
 /-- ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones.
@@ -906,6 +910,8 @@ def modMean_ (m : ComBat) : IO Value := Runtime.attrDense m.model "mod_mean_" 1
 
 mojolearn_common ComBat "ComBat"
 
+mojolearn_model_file ComBat "ComBat"
+
 end ComBat
 
 /-- Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed).
@@ -963,6 +969,8 @@ def nIter_ (m : LogisticRegressionPropensityModel) : IO Value := Runtime.attr m.
 def nFeaturesIn_ (m : LogisticRegressionPropensityModel) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LogisticRegressionPropensityModel "LogisticRegressionPropensityModel"
+
+mojolearn_model_file LogisticRegressionPropensityModel "LogisticRegressionPropensityModel"
 
 end LogisticRegressionPropensityModel
 
@@ -1045,6 +1053,8 @@ def confInt_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "conf_int_"
 def trimBounds_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "trim_bounds_"
 
 mojolearn_common IPWEstimator "IPWEstimator"
+
+mojolearn_model_file IPWEstimator "IPWEstimator"
 
 end IPWEstimator
 
@@ -1147,6 +1157,8 @@ def folds_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "folds_" 3
 def coef_ (m : DRLearner) : IO Value := Runtime.attr m.model "coef_"
 
 mojolearn_common DRLearner "DRLearner"
+
+mojolearn_model_file DRLearner "DRLearner"
 
 end DRLearner
 
@@ -1265,6 +1277,8 @@ def nFeaturesIn_ (m : SLearner) : IO Value := Runtime.attr m.model "n_features_i
 
 mojolearn_common SLearner "SLearner"
 
+mojolearn_model_file SLearner "SLearner"
+
 end SLearner
 
 /-- T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
@@ -1314,6 +1328,8 @@ def modelsCoef_ (m : TLearner) : IO Value := Runtime.attrDense m.model "models_c
 def nFeaturesIn_ (m : TLearner) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common TLearner "TLearner"
+
+mojolearn_model_file TLearner "TLearner"
 
 end TLearner
 
@@ -1368,6 +1384,8 @@ def modelsCoef_ (m : XLearner) : IO Value := Runtime.attrDense m.model "models_c
 def nFeaturesIn_ (m : XLearner) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common XLearner "XLearner"
+
+mojolearn_model_file XLearner "XLearner"
 
 end XLearner
 
@@ -1677,6 +1695,8 @@ def weights (m : CNNClassifier) : IO Value := Runtime.attr m.model "weights"
 def nFeaturesIn_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common CNNClassifier "CNNClassifier"
+
+mojolearn_model_file CNNClassifier "CNNClassifier"
 
 end CNNClassifier
 
@@ -2428,6 +2448,8 @@ def nFeaturesIn_ (m : EmpiricalCovariance) : IO Value := Runtime.attr m.model "n
 
 mojolearn_common EmpiricalCovariance "EmpiricalCovariance"
 
+mojolearn_model_file EmpiricalCovariance "EmpiricalCovariance"
+
 end EmpiricalCovariance
 
 /-- Covariance estimator with shrinkage towards a scaled identity.
@@ -2495,6 +2517,8 @@ def precisionPinv_ (m : ShrunkCovariance) : IO Value := Runtime.attrDense m.mode
 def nFeaturesIn_ (m : ShrunkCovariance) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common ShrunkCovariance "ShrunkCovariance"
+
+mojolearn_model_file ShrunkCovariance "ShrunkCovariance"
 
 end ShrunkCovariance
 

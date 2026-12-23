@@ -76,6 +76,8 @@ def nFeaturesIn_ (m : LedoitWolf) : IO Value := Runtime.attr m.model "n_features
 
 mojolearn_common LedoitWolf "LedoitWolf"
 
+mojolearn_model_file LedoitWolf "LedoitWolf"
+
 end LedoitWolf
 
 /-- Oracle Approximating Shrinkage covariance estimator.
@@ -144,6 +146,8 @@ def shrinkage_ (m : OAS) : IO Value := Runtime.attr m.model "shrinkage_"
 def nFeaturesIn_ (m : OAS) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common OAS "OAS"
+
+mojolearn_model_file OAS "OAS"
 
 end OAS
 
@@ -424,6 +428,8 @@ def classes_ (m : CSP) : IO Value := Runtime.attr m.model "classes_"
 
 mojolearn_common CSP "CSP"
 
+mojolearn_model_file CSP "CSP"
+
 end CSP
 
 /-- Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target.
@@ -491,6 +497,8 @@ def eigenvalues_ (m : SPoC) : IO Value := Runtime.attrDense m.model "eigenvalues
 
 mojolearn_common SPoC "SPoC"
 
+mojolearn_model_file SPoC "SPoC"
+
 end SPoC
 
 /-- xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs).
@@ -546,6 +554,8 @@ def evokeds_ (m : Xdawn) : IO Value := Runtime.attrDense m.model "evokeds_" 0
 def classes_ (m : Xdawn) : IO Value := Runtime.attr m.model "classes_"
 
 mojolearn_common Xdawn "Xdawn"
+
+mojolearn_model_file Xdawn "Xdawn"
 
 end Xdawn
 
@@ -660,6 +670,8 @@ def initScore_ (m : DARTRegressor) : IO Value := Runtime.attr m.model "init_scor
 def treeWeights_ (m : DARTRegressor) : IO Value := Runtime.attr m.model "tree_weights_"
 
 mojolearn_common DARTRegressor "DARTRegressor"
+
+mojolearn_model_file DARTRegressor "DARTRegressor"
 
 end DARTRegressor
 
@@ -788,6 +800,8 @@ def initScore_ (m : DARTClassifier) : IO Value := Runtime.attrDense m.model "ini
 def treeWeights_ (m : DARTClassifier) : IO Value := Runtime.attr m.model "tree_weights_"
 
 mojolearn_common DARTClassifier "DARTClassifier"
+
+mojolearn_model_file DARTClassifier "DARTClassifier"
 
 end DARTClassifier
 
@@ -1261,6 +1275,8 @@ def _inter (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.mo
 
 mojolearn_common LinearDiscriminantAnalysis "LinearDiscriminantAnalysis"
 
+mojolearn_model_file LinearDiscriminantAnalysis "LinearDiscriminantAnalysis"
+
 end LinearDiscriminantAnalysis
 
 /-- Quadratic discriminant analysis classifier.
@@ -1354,6 +1370,8 @@ def _rot (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attrDense m.m
 def _logc (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attrDense m.model "_logc" 0
 
 mojolearn_common QuadraticDiscriminantAnalysis "QuadraticDiscriminantAnalysis"
+
+mojolearn_model_file QuadraticDiscriminantAnalysis "QuadraticDiscriminantAnalysis"
 
 end QuadraticDiscriminantAnalysis
 

@@ -731,6 +731,8 @@ def inputCopied_ (m : QNRegressor) : IO Value := Runtime.attr m.model "input_cop
 
 mojolearn_common QNRegressor "QNRegressor"
 
+mojolearn_model_file QNRegressor "QNRegressor"
+
 end QNRegressor
 
 /-- Uniform Manifold Approximation and Projection (UMAP) embedding.
@@ -1542,6 +1544,8 @@ def model_ (m : GEE) : IO Value := Runtime.attr m.model "model"
 
 mojolearn_common GEE "GEE"
 
+mojolearn_model_file GEE "GEE"
+
 end GEE
 
 /-- Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
@@ -1678,6 +1682,8 @@ def model_ (m : MixedLM) : IO Value := Runtime.attr m.model "model"
 
 mojolearn_common MixedLM "MixedLM"
 
+mojolearn_model_file MixedLM "MixedLM"
+
 end MixedLM
 
 /-- Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
@@ -1808,6 +1814,8 @@ def familyCode_ (m : MixedGLM) : IO Value := Runtime.attr m.model "family_code_"
 def model_ (m : MixedGLM) : IO Value := Runtime.attr m.model "model"
 
 mojolearn_common MixedGLM "MixedGLM"
+
+mojolearn_model_file MixedGLM "MixedGLM"
 
 end MixedGLM
 
@@ -2195,6 +2203,8 @@ def nFeaturesIn_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "n_featur
 
 mojolearn_common MLPRegressor "MLPRegressor"
 
+mojolearn_model_file MLPRegressor "MLPRegressor"
+
 end MLPRegressor
 
 /-- Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`.
@@ -2334,6 +2344,8 @@ def nFeaturesIn_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "n_featu
 
 mojolearn_common MLPClassifier "MLPClassifier"
 
+mojolearn_model_file MLPClassifier "MLPClassifier"
+
 end MLPClassifier
 
 /-- Multi-task elastic net: a linear model of several targets fitted together, with the penalty alpha * l1_ratio * (the sum over features of the l2 norm of their coefficients across targets) + 0.5 * alpha * (1 - l1_ratio) * ||W||^2, so a feature is used by every target or by none.
@@ -2406,6 +2418,8 @@ def nFeaturesIn_ (m : MultiTaskElasticNet) : IO Value := Runtime.attr m.model "n
 
 mojolearn_common MultiTaskElasticNet "MultiTaskElasticNet"
 
+mojolearn_model_file MultiTaskElasticNet "MultiTaskElasticNet"
+
 end MultiTaskElasticNet
 
 /-- Multi-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over features of the l2 norm of their coefficients across targets), so a feature is used by every target or by none (MultiTaskElasticNet with l1_ratio 1).
@@ -2475,6 +2489,8 @@ def eps_ (m : MultiTaskLasso) : IO Value := Runtime.attr m.model "eps_"
 def nFeaturesIn_ (m : MultiTaskLasso) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MultiTaskLasso "MultiTaskLasso"
+
+mojolearn_model_file MultiTaskLasso "MultiTaskLasso"
 
 end MultiTaskLasso
 
@@ -2563,6 +2579,8 @@ def nFeaturesIn_ (m : MultiTaskElasticNetCV) : IO Value := Runtime.attr m.model 
 
 mojolearn_common MultiTaskElasticNetCV "MultiTaskElasticNetCV"
 
+mojolearn_model_file MultiTaskElasticNetCV "MultiTaskElasticNetCV"
+
 end MultiTaskElasticNetCV
 
 /-- Multi-task lasso with alpha chosen by cross-validation along a warm-started regularization path; the best alpha is refitted on all rows.
@@ -2644,6 +2662,8 @@ def msePath_ (m : MultiTaskLassoCV) : IO Value := Runtime.attrDense m.model "mse
 def nFeaturesIn_ (m : MultiTaskLassoCV) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MultiTaskLassoCV "MultiTaskLassoCV"
+
+mojolearn_model_file MultiTaskLassoCV "MultiTaskLassoCV"
 
 end MultiTaskLassoCV
 
@@ -2728,6 +2748,8 @@ def numericMode_ (m : GaussianNB) : IO Value := Runtime.attr m.model "numeric_mo
 
 mojolearn_common GaussianNB "GaussianNB"
 
+mojolearn_model_file GaussianNB "GaussianNB"
+
 end GaussianNB
 
 /-- Naive Bayes classifier for multinomial (count) features.
@@ -2806,6 +2828,8 @@ def nFeaturesIn_ (m : MultinomialNB) : IO Value := Runtime.attr m.model "n_featu
 def numericMode_ (m : MultinomialNB) : IO Value := Runtime.attr m.model "numeric_mode_"
 
 mojolearn_common MultinomialNB "MultinomialNB"
+
+mojolearn_model_file MultinomialNB "MultinomialNB"
 
 end MultinomialNB
 
@@ -2894,6 +2918,8 @@ def numericMode_ (m : BernoulliNB) : IO Value := Runtime.attr m.model "numeric_m
 
 mojolearn_common BernoulliNB "BernoulliNB"
 
+mojolearn_model_file BernoulliNB "BernoulliNB"
+
 end BernoulliNB
 
 /-- Complement naive Bayes classifier, suited to imbalanced text data.
@@ -2978,6 +3004,8 @@ def numericMode_ (m : ComplementNB) : IO Value := Runtime.attr m.model "numeric_
 
 mojolearn_common ComplementNB "ComplementNB"
 
+mojolearn_model_file ComplementNB "ComplementNB"
+
 end ComplementNB
 
 /-- Naive Bayes classifier for categorical features.
@@ -3061,6 +3089,8 @@ def nFeaturesIn_ (m : CategoricalNB) : IO Value := Runtime.attr m.model "n_featu
 def numericMode_ (m : CategoricalNB) : IO Value := Runtime.attr m.model "numeric_mode_"
 
 mojolearn_common CategoricalNB "CategoricalNB"
+
+mojolearn_model_file CategoricalNB "CategoricalNB"
 
 end CategoricalNB
 

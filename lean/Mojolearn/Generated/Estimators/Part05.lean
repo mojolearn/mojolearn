@@ -404,6 +404,8 @@ def outlierLabel_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.m
 
 mojolearn_common RadiusNeighborsClassifier "RadiusNeighborsClassifier"
 
+mojolearn_model_file RadiusNeighborsClassifier "RadiusNeighborsClassifier"
+
 end RadiusNeighborsClassifier
 
 /-- Regressor that averages the targets of the training points within a radius.
@@ -482,6 +484,8 @@ def effectiveMetricParams_ (m : RadiusNeighborsRegressor) : IO Value := Runtime.
 def outputs2d_ (m : RadiusNeighborsRegressor) : IO Value := Runtime.attr m.model "outputs_2d_"
 
 mojolearn_common RadiusNeighborsRegressor "RadiusNeighborsRegressor"
+
+mojolearn_model_file RadiusNeighborsRegressor "RadiusNeighborsRegressor"
 
 end RadiusNeighborsRegressor
 
@@ -852,6 +856,8 @@ def nmBoundsMessage_ (m : NonlinearMixedEffects) : IO Value := Runtime.attr m.mo
 def nmtranSpec_ (m : NonlinearMixedEffects) : IO Value := Runtime.attr m.model "nmtran_spec_"
 
 mojolearn_common NonlinearMixedEffects "NonlinearMixedEffects"
+
+mojolearn_model_file NonlinearMixedEffects "NonlinearMixedEffects"
 
 end NonlinearMixedEffects
 

@@ -1194,6 +1194,8 @@ def classes_ (m : LabelEncoder) : IO Value := Runtime.attr m.model "classes_"
 
 mojolearn_common LabelEncoder "LabelEncoder"
 
+mojolearn_model_file LabelEncoder "LabelEncoder"
+
 end LabelEncoder
 
 /-- Binarize labels in a one-vs-all fashion.
@@ -1693,6 +1695,8 @@ def nFeaturesIn_ (m : RANSACRegressor) : IO Value := Runtime.attr m.model "n_fea
 
 mojolearn_common RANSACRegressor "RANSACRegressor"
 
+mojolearn_model_file RANSACRegressor "RANSACRegressor"
+
 end RANSACRegressor
 
 /-- Theil-Sen regression: the least-squares solutions of many small subsets of the rows, combined by their spatial median, a fit robust to a large share of outlying rows.
@@ -1762,6 +1766,8 @@ def nSubpopulation_ (m : TheilSenRegressor) : IO Value := Runtime.attr m.model "
 def nFeaturesIn_ (m : TheilSenRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common TheilSenRegressor "TheilSenRegressor"
+
+mojolearn_model_file TheilSenRegressor "TheilSenRegressor"
 
 end TheilSenRegressor
 
@@ -2549,6 +2555,8 @@ def monitor_ (m : CategoricalHMM) : IO Value := Runtime.attr m.model "monitor_"
 
 mojolearn_common CategoricalHMM "CategoricalHMM"
 
+mojolearn_model_file CategoricalHMM "CategoricalHMM"
+
 end CategoricalHMM
 
 /-- Hidden Markov model with Gaussian emissions (diagonal or spherical covariances).
@@ -2655,6 +2663,8 @@ def monitorConverged_ (m : GaussianHMM) : IO Value := Runtime.attr m.model "moni
 def monitor_ (m : GaussianHMM) : IO Value := Runtime.attr m.model "monitor_"
 
 mojolearn_common GaussianHMM "GaussianHMM"
+
+mojolearn_model_file GaussianHMM "GaussianHMM"
 
 end GaussianHMM
 

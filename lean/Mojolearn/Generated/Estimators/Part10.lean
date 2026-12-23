@@ -118,6 +118,8 @@ def nFeaturesIn_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.mo
 
 mojolearn_common LatentDirichletAllocation "LatentDirichletAllocation"
 
+mojolearn_model_file LatentDirichletAllocation "LatentDirichletAllocation"
+
 end LatentDirichletAllocation
 
 /-- Isomap embedding: kernel PCA on geodesic distances.
@@ -216,6 +218,8 @@ def nFeaturesIn_ (m : Isomap) : IO Value := Runtime.attr m.model "n_features_in_
 
 mojolearn_common Isomap "Isomap"
 
+mojolearn_model_file Isomap "Isomap"
+
 end Isomap
 
 /-- Locally linear embedding.
@@ -291,6 +295,8 @@ def fitX_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attrDense m.model "
 def nFeaturesIn_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LocallyLinearEmbedding "LocallyLinearEmbedding"
+
+mojolearn_model_file LocallyLinearEmbedding "LocallyLinearEmbedding"
 
 end LocallyLinearEmbedding
 
@@ -368,6 +374,8 @@ def nFeaturesIn_ (m : MDS) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MDS "MDS"
 
+mojolearn_model_file MDS "MDS"
+
 end MDS
 
 /-- Classical (Torgerson) multidimensional scaling.
@@ -417,6 +425,8 @@ def embedding_ (m : ClassicalMDS) : IO Value := Runtime.attrDense m.model "embed
 def nFeaturesIn_ (m : ClassicalMDS) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common ClassicalMDS "ClassicalMDS"
+
+mojolearn_model_file ClassicalMDS "ClassicalMDS"
 
 end ClassicalMDS
 
@@ -488,6 +498,8 @@ def fitLoop_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "f
 
 mojolearn_common AlternatingLeastSquares "AlternatingLeastSquares"
 
+mojolearn_model_file AlternatingLeastSquares "AlternatingLeastSquares"
+
 end AlternatingLeastSquares
 
 /-- Generalized linear model with a Poisson distribution and a log link.
@@ -550,6 +562,8 @@ def nFeaturesIn_ (m : PoissonRegressor) : IO Value := Runtime.attr m.model "n_fe
 
 mojolearn_common PoissonRegressor "PoissonRegressor"
 
+mojolearn_model_file PoissonRegressor "PoissonRegressor"
+
 end PoissonRegressor
 
 /-- Generalized linear model with a Gamma distribution and a log link.
@@ -611,6 +625,8 @@ def nIter_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "n_iter_"
 def nFeaturesIn_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common GammaRegressor "GammaRegressor"
+
+mojolearn_model_file GammaRegressor "GammaRegressor"
 
 end GammaRegressor
 
@@ -678,6 +694,8 @@ def nFeaturesIn_ (m : TweedieRegressor) : IO Value := Runtime.attr m.model "n_fe
 
 mojolearn_common TweedieRegressor "TweedieRegressor"
 
+mojolearn_model_file TweedieRegressor "TweedieRegressor"
+
 end TweedieRegressor
 
 /-- Linear regression that is robust to outliers (the Huber loss).
@@ -743,6 +761,8 @@ def outliers_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "outliers_
 def nFeaturesIn_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common HuberRegressor "HuberRegressor"
+
+mojolearn_model_file HuberRegressor "HuberRegressor"
 
 end HuberRegressor
 
@@ -841,6 +861,8 @@ def XScale_ (m : BayesianRidge) : IO Value := Runtime.attrDense m.model "X_scale
 
 mojolearn_common BayesianRidge "BayesianRidge"
 
+mojolearn_model_file BayesianRidge "BayesianRidge"
+
 end BayesianRidge
 
 /-- Bayesian ARD regression.
@@ -929,6 +951,8 @@ def XScale_ (m : ARDRegression) : IO Value := Runtime.attrDense m.model "X_scale
 
 mojolearn_common ARDRegression "ARDRegression"
 
+mojolearn_model_file ARDRegression "ARDRegression"
+
 end ARDRegression
 
 /-- Least angle regression.
@@ -1006,6 +1030,8 @@ def alphas_ (m : Lars) : IO Value := Runtime.attrDense m.model "alphas_" 0
 def coefPath_ (m : Lars) : IO Value := Runtime.attrDense m.model "coef_path_" 0
 
 mojolearn_common Lars "Lars"
+
+mojolearn_model_file Lars "Lars"
 
 end Lars
 
@@ -1089,6 +1115,8 @@ def coefPath_ (m : LassoLars) : IO Value := Runtime.attrDense m.model "coef_path
 
 mojolearn_common LassoLars "LassoLars"
 
+mojolearn_model_file LassoLars "LassoLars"
+
 end LassoLars
 
 /-- Linear regression that predicts a conditional quantile.
@@ -1150,6 +1178,8 @@ def nIter_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "n_iter_"
 def nFeaturesIn_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common QuantileRegressor "QuantileRegressor"
+
+mojolearn_model_file QuantileRegressor "QuantileRegressor"
 
 end QuantileRegressor
 
@@ -1227,6 +1257,8 @@ def solver_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "solver_"
 
 mojolearn_common RidgeClassifier "RidgeClassifier"
 
+mojolearn_model_file RidgeClassifier "RidgeClassifier"
+
 end RidgeClassifier
 
 /-- Ridge regression with the penalty chosen by cross-validation.
@@ -1294,6 +1326,8 @@ def nFeaturesIn_ (m : RidgeCV) : IO Value := Runtime.attr m.model "n_features_in
 def cvResults_ (m : RidgeCV) : IO Value := Runtime.attrDense m.model "cv_results_" 0
 
 mojolearn_common RidgeCV "RidgeCV"
+
+mojolearn_model_file RidgeCV "RidgeCV"
 
 end RidgeCV
 
@@ -1380,6 +1414,8 @@ def msePath_ (m : LassoCV) : IO Value := Runtime.attrDense m.model "mse_path_" 0
 def dualGap_ (m : LassoCV) : IO Value := Runtime.attr m.model "dual_gap_"
 
 mojolearn_common LassoCV "LassoCV"
+
+mojolearn_model_file LassoCV "LassoCV"
 
 end LassoCV
 
@@ -1471,6 +1507,8 @@ def msePath_ (m : ElasticNetCV) : IO Value := Runtime.attrDense m.model "mse_pat
 def dualGap_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "dual_gap_"
 
 mojolearn_common ElasticNetCV "ElasticNetCV"
+
+mojolearn_model_file ElasticNetCV "ElasticNetCV"
 
 end ElasticNetCV
 
@@ -1587,6 +1625,8 @@ def l1Ratios_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "l1_
 
 mojolearn_common LogisticRegressionCV "LogisticRegressionCV"
 
+mojolearn_model_file LogisticRegressionCV "LogisticRegressionCV"
+
 end LogisticRegressionCV
 
 /-- Isotonic (monotonic) regression of one feature.
@@ -1658,6 +1698,8 @@ def XThresholds_ (m : IsotonicRegression) : IO Value := Runtime.attrDense m.mode
 def yThresholds_ (m : IsotonicRegression) : IO Value := Runtime.attrDense m.model "y_thresholds_" 0
 
 mojolearn_common IsotonicRegression "IsotonicRegression"
+
+mojolearn_model_file IsotonicRegression "IsotonicRegression"
 
 end IsotonicRegression
 
@@ -1742,6 +1784,8 @@ def cvAlphas_ (m : LarsCV) : IO Value := Runtime.attrDense m.model "cv_alphas_" 
 def msePath_ (m : LarsCV) : IO Value := Runtime.attrDense m.model "mse_path_" 0
 
 mojolearn_common LarsCV "LarsCV"
+
+mojolearn_model_file LarsCV "LarsCV"
 
 end LarsCV
 
@@ -1829,6 +1873,8 @@ def msePath_ (m : LassoLarsCV) : IO Value := Runtime.attrDense m.model "mse_path
 
 mojolearn_common LassoLarsCV "LassoLarsCV"
 
+mojolearn_model_file LassoLarsCV "LassoLarsCV"
+
 end LassoLarsCV
 
 /-- Lasso model fit with Lars using BIC or AIC for model selection.
@@ -1907,6 +1953,8 @@ def criterion_ (m : LassoLarsIC) : IO Value := Runtime.attrDense m.model "criter
 
 mojolearn_common LassoLarsIC "LassoLarsIC"
 
+mojolearn_model_file LassoLarsIC "LassoLarsIC"
+
 end LassoLarsIC
 
 /-- Ridge classifier with built-in cross-validation.
@@ -1980,6 +2028,8 @@ def cvResults_ (m : RidgeClassifierCV) : IO Value := Runtime.attrDense m.model "
 
 mojolearn_common RidgeClassifierCV "RidgeClassifierCV"
 
+mojolearn_model_file RidgeClassifierCV "RidgeClassifierCV"
+
 end RidgeClassifierCV
 
 /-- Classifier that assigns each row to the class of its nearest centroid.
@@ -2049,6 +2099,8 @@ def classPrior_ (m : NearestCentroid) : IO Value := Runtime.attrDense m.model "c
 def nFeaturesIn_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common NearestCentroid "NearestCentroid"
+
+mojolearn_model_file NearestCentroid "NearestCentroid"
 
 end NearestCentroid
 
@@ -2147,6 +2199,8 @@ def nSamplesFit_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "n_
 def nFeaturesIn_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LocalOutlierFactor "LocalOutlierFactor"
+
+mojolearn_model_file LocalOutlierFactor "LocalOutlierFactor"
 
 end LocalOutlierFactor
 
@@ -2247,6 +2301,8 @@ def shapeFit_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "shape_fit_"
 def nFeaturesIn_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common OneClassSVM "OneClassSVM"
+
+mojolearn_model_file OneClassSVM "OneClassSVM"
 
 end OneClassSVM
 
@@ -2351,6 +2407,8 @@ def nFeaturesIn_ (m : KernelPCA) : IO Value := Runtime.attr m.model "n_features_
 
 mojolearn_common KernelPCA "KernelPCA"
 
+mojolearn_model_file KernelPCA "KernelPCA"
+
 end KernelPCA
 
 /-- Center a kernel matrix (scikit-learn's KernelCenterer): fit on the n x n kernel K of the training rows; transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space. The centering KernelPCA applies to its kernel.
@@ -2397,6 +2455,8 @@ def KFitAll_ (m : KernelCenterer) : IO Value := Runtime.attr m.model "K_fit_all_
 def nFeaturesIn_ (m : KernelCenterer) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common KernelCenterer "KernelCenterer"
+
+mojolearn_model_file KernelCenterer "KernelCenterer"
 
 end KernelCenterer
 
@@ -2455,6 +2515,8 @@ def nFeaturesIn_ (m : PolynomialCountSketch) : IO Value := Runtime.attr m.model 
 
 mojolearn_common PolynomialCountSketch "PolynomialCountSketch"
 
+mojolearn_model_file PolynomialCountSketch "PolynomialCountSketch"
+
 end PolynomialCountSketch
 
 /-- Approximate feature map for the additive chi2 kernel.
@@ -2501,6 +2563,8 @@ def getFeatureNamesOut (m : AdditiveChi2Sampler) (inputFeatures : Arg := .unset)
 def nFeaturesIn_ (m : AdditiveChi2Sampler) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common AdditiveChi2Sampler "AdditiveChi2Sampler"
+
+mojolearn_model_file AdditiveChi2Sampler "AdditiveChi2Sampler"
 
 end AdditiveChi2Sampler
 
@@ -2556,6 +2620,8 @@ def randomOffset_ (m : SkewedChi2Sampler) : IO Value := Runtime.attrDense m.mode
 def nFeaturesIn_ (m : SkewedChi2Sampler) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SkewedChi2Sampler "SkewedChi2Sampler"
+
+mojolearn_model_file SkewedChi2Sampler "SkewedChi2Sampler"
 
 end SkewedChi2Sampler
 
@@ -2629,6 +2695,8 @@ def fitLoop_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "fit_loop
 def nFeaturesIn_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LabelPropagation "LabelPropagation"
+
+mojolearn_model_file LabelPropagation "LabelPropagation"
 
 end LabelPropagation
 
@@ -2705,6 +2773,8 @@ def nFeaturesIn_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "n_feat
 
 mojolearn_common LabelSpreading "LabelSpreading"
 
+mojolearn_model_file LabelSpreading "LabelSpreading"
+
 end LabelSpreading
 
 /-- Imputation of missing values from the nearest neighbors.
@@ -2768,6 +2838,8 @@ def _validMask (m : KNNImputer) : IO Value := Runtime.attrDense m.model "_valid_
 def _missingFeatures (m : KNNImputer) : IO Value := Runtime.attrDense m.model "_missing_features" 2
 
 mojolearn_common KNNImputer "KNNImputer"
+
+mojolearn_model_file KNNImputer "KNNImputer"
 
 end KNNImputer
 
@@ -2848,6 +2920,8 @@ def precision_ (m : SVGP) : IO Value := Runtime.attr m.model "precision_"
 def nFeaturesIn_ (m : SVGP) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SVGP "SVGP"
+
+mojolearn_model_file SVGP "SVGP"
 
 end SVGP
 

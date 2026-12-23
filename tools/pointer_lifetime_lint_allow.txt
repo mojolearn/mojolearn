@@ -141,3 +141,4 @@ arima/checks/arima_check.mojo:release-no-wait:check_jones_refuses_by_name.out  #
 x_decomp/kit_device.mojo:release-no-wait:_code_rows.dn  # known: the code-row solve's per-row counts, one encode a dictionary-learning iteration
 x_decomp/kit_device.mojo:release-no-wait:_code_rows.ds  # known: the code-row solve's per-row scratch, as dn
 x_decomp/lle_iter_dev.mojo:release-no-wait:lle_orth_dev.scratch  # known: the QR's work copy and scratch, three a subspace iteration at most
+cluster/neighbors_member.mojo:ptr-outlives-owner:_import.counts  # safe: the address is cleared from `call` in the finally before `counts` is named for the last time; later uses of `call` never read it

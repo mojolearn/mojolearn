@@ -252,6 +252,8 @@ def nFeaturesIn_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "n_featu
 
 mojolearn_common LSTMRegressor "LSTMRegressor"
 
+mojolearn_model_file LSTMRegressor "LSTMRegressor"
+
 end LSTMRegressor
 
 /-- LSTM sequence classifier: recurrent layers under a linear head.
@@ -388,6 +390,8 @@ def nFeaturesIn_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "n_feat
 
 mojolearn_common LSTMClassifier "LSTMClassifier"
 
+mojolearn_model_file LSTMClassifier "LSTMClassifier"
+
 end LSTMClassifier
 
 /-- GRU sequence regressor: recurrent layers under a linear head.
@@ -516,6 +520,8 @@ def nOutputs_ (m : GRURegressor) : IO Value := Runtime.attr m.model "n_outputs_"
 def nFeaturesIn_ (m : GRURegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common GRURegressor "GRURegressor"
+
+mojolearn_model_file GRURegressor "GRURegressor"
 
 end GRURegressor
 
@@ -653,6 +659,8 @@ def nFeaturesIn_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "n_featu
 
 mojolearn_common GRUClassifier "GRUClassifier"
 
+mojolearn_model_file GRUClassifier "GRUClassifier"
+
 end GRUClassifier
 
 /-- Elman RNN sequence regressor: recurrent layers under a linear head.
@@ -781,6 +789,8 @@ def nOutputs_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "n_outputs_"
 def nFeaturesIn_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common RNNRegressor "RNNRegressor"
+
+mojolearn_model_file RNNRegressor "RNNRegressor"
 
 end RNNRegressor
 
@@ -918,6 +928,8 @@ def nFeaturesIn_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "n_featu
 
 mojolearn_common RNNClassifier "RNNClassifier"
 
+mojolearn_model_file RNNClassifier "RNNClassifier"
+
 end RNNClassifier
 
 /-- Linear classifier fitted by stochastic gradient descent.
@@ -1040,6 +1052,8 @@ def nFeaturesIn_ (m : SGDClassifier) : IO Value := Runtime.attr m.model "n_featu
 
 mojolearn_common SGDClassifier "SGDClassifier"
 
+mojolearn_model_file SGDClassifier "SGDClassifier"
+
 end SGDClassifier
 
 /-- Linear regressor fitted by stochastic gradient descent.
@@ -1142,6 +1156,8 @@ def fitLoop_ (m : SGDRegressor) : IO Value := Runtime.attr m.model "fit_loop_"
 def nFeaturesIn_ (m : SGDRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SGDRegressor "SGDRegressor"
+
+mojolearn_model_file SGDRegressor "SGDRegressor"
 
 end SGDRegressor
 
@@ -1247,6 +1263,8 @@ def nFeaturesIn_ (m : Perceptron) : IO Value := Runtime.attr m.model "n_features
 
 mojolearn_common Perceptron "Perceptron"
 
+mojolearn_model_file Perceptron "Perceptron"
+
 end Perceptron
 
 /-- Passive-aggressive linear classifier.
@@ -1349,6 +1367,8 @@ def nFeaturesIn_ (m : PassiveAggressiveClassifier) : IO Value := Runtime.attr m.
 
 mojolearn_common PassiveAggressiveClassifier "PassiveAggressiveClassifier"
 
+mojolearn_model_file PassiveAggressiveClassifier "PassiveAggressiveClassifier"
+
 end PassiveAggressiveClassifier
 
 /-- Passive-aggressive linear regressor.
@@ -1441,6 +1461,8 @@ def fitLoop_ (m : PassiveAggressiveRegressor) : IO Value := Runtime.attr m.model
 def nFeaturesIn_ (m : PassiveAggressiveRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common PassiveAggressiveRegressor "PassiveAggressiveRegressor"
+
+mojolearn_model_file PassiveAggressiveRegressor "PassiveAggressiveRegressor"
 
 end PassiveAggressiveRegressor
 
@@ -1537,6 +1559,8 @@ def nFeaturesIn_ (m : SGDOneClassSVM) : IO Value := Runtime.attr m.model "n_feat
 
 mojolearn_common SGDOneClassSVM "SGDOneClassSVM"
 
+mojolearn_model_file SGDOneClassSVM "SGDOneClassSVM"
+
 end SGDOneClassSVM
 
 /-- Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt.
@@ -1583,6 +1607,8 @@ def fitPredict (m : Pelt) (X : NDArray) (pen : Arg := .unset) (kwargs : Kwargs :
 def _signal (m : Pelt) : IO Value := Runtime.attrDense m.model "_signal" 1
 
 mojolearn_common Pelt "Pelt"
+
+mojolearn_model_file Pelt "Pelt"
 
 end Pelt
 
@@ -1640,6 +1666,8 @@ def data (m : WaveletPacket) : IO Value := Runtime.attrDense m.model "data" 0
 def _coeffs (m : WaveletPacket) : IO Value := Runtime.attrDense m.model "_coeffs" 0
 
 mojolearn_common WaveletPacket "WaveletPacket"
+
+mojolearn_model_file WaveletPacket "WaveletPacket"
 
 end WaveletPacket
 
@@ -1801,6 +1829,8 @@ def nFeaturesIn_ (m : SpectralEmbedding) : IO Value := Runtime.attr m.model "n_f
 
 mojolearn_common SpectralEmbedding "SpectralEmbedding"
 
+mojolearn_model_file SpectralEmbedding "SpectralEmbedding"
+
 end SpectralEmbedding
 
 /-- Diffusion map embedding of a weighted neighbor graph.
@@ -1845,6 +1875,8 @@ def eigenvalues_ (m : DiffusionMap) : IO Value := Runtime.attrDense m.model "eig
 def nFeaturesIn_ (m : DiffusionMap) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common DiffusionMap "DiffusionMap"
+
+mojolearn_model_file DiffusionMap "DiffusionMap"
 
 end DiffusionMap
 

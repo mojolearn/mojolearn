@@ -41,7 +41,7 @@ classdef GradientBoostingRegressor < mojolearn.Model
         n_estimators_  % The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit.
         n_trees_per_iteration_  % Always 1: each stage grows one tree.
         oob_improvement_  % With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise.
-        oob_scores_  % With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise.
+        oob_scores_  % With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise.
         oob_score_  % With subsample < 1: the last value of oob_scores_. Absent otherwise.
         train_score_  % The training loss after each stage in scikit-learn's units: the mean squared error for loss='squared_error', the mean absolute error, or the mean quantile loss, over every training row (scikit-learn uses the in-bag rows when subsample < 1).
         max_features_  % The number of features each tree could split on, max_features resolved against the fitted data.

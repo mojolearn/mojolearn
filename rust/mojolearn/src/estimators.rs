@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 320608823371603074;
+pub const SCHEMA_HASH: i64 = 951542546757383730;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -328,8 +328,9 @@ impl MCMC {
     }
 
     crate::runtime::estimator_members!("MCMC", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MCMC", c"MCMC");
 }
 
 crate::runtime::estimator_type! {
@@ -588,8 +589,9 @@ impl CoxTimeVaryingFitter {
     }
 
     crate::runtime::estimator_members!("CoxTimeVaryingFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CoxTimeVaryingFitter", c"CoxTimeVaryingFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -651,8 +653,9 @@ impl ComBat {
     }
 
     crate::runtime::estimator_members!("ComBat", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ComBat", c"ComBat");
 }
 
 crate::runtime::estimator_type! {
@@ -693,8 +696,9 @@ impl LogisticRegressionPropensityModel {
     }
 
     crate::runtime::estimator_members!("LogisticRegressionPropensityModel", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LogisticRegressionPropensityModel", c"LogisticRegressionPropensityModel");
 }
 
 crate::runtime::estimator_type! {
@@ -746,8 +750,9 @@ impl IPWEstimator {
     }
 
     crate::runtime::estimator_members!("IPWEstimator", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("IPWEstimator", c"IPWEstimator");
 }
 
 crate::runtime::estimator_type! {
@@ -811,8 +816,9 @@ impl DRLearner {
     }
 
     crate::runtime::estimator_members!("DRLearner", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("DRLearner", c"DRLearner");
 }
 
 crate::runtime::estimator_type! {
@@ -901,8 +907,9 @@ impl SLearner {
     }
 
     crate::runtime::estimator_members!("SLearner", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SLearner", c"SLearner");
 }
 
 crate::runtime::estimator_type! {
@@ -943,8 +950,9 @@ impl TLearner {
     }
 
     crate::runtime::estimator_members!("TLearner", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TLearner", c"TLearner");
 }
 
 crate::runtime::estimator_type! {
@@ -987,8 +995,9 @@ impl XLearner {
     }
 
     crate::runtime::estimator_members!("XLearner", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("XLearner", c"XLearner");
 }
 
 crate::runtime::estimator_type! {
@@ -1194,8 +1203,9 @@ impl CNNClassifier {
     }
 
     crate::runtime::estimator_members!("CNNClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CNNClassifier", c"CNNClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -2147,8 +2157,9 @@ impl EmpiricalCovariance {
     }
 
     crate::runtime::estimator_members!("EmpiricalCovariance", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("EmpiricalCovariance", c"EmpiricalCovariance");
 }
 
 crate::runtime::estimator_type! {
@@ -2195,8 +2206,9 @@ impl ShrunkCovariance {
     }
 
     crate::runtime::estimator_members!("ShrunkCovariance", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ShrunkCovariance", c"ShrunkCovariance");
 }
 
 crate::runtime::estimator_type! {
@@ -2244,8 +2256,9 @@ impl LedoitWolf {
     }
 
     crate::runtime::estimator_members!("LedoitWolf", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LedoitWolf", c"LedoitWolf");
 }
 
 crate::runtime::estimator_type! {
@@ -2292,8 +2305,9 @@ impl OAS {
     }
 
     crate::runtime::estimator_members!("OAS", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OAS", c"OAS");
 }
 
 crate::runtime::estimator_type! {
@@ -2541,8 +2555,9 @@ impl CSP {
     }
 
     crate::runtime::estimator_members!("CSP", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CSP", c"CSP");
 }
 
 crate::runtime::estimator_type! {
@@ -2589,8 +2604,9 @@ impl SPoC {
     }
 
     crate::runtime::estimator_members!("SPoC", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SPoC", c"SPoC");
 }
 
 crate::runtime::estimator_type! {
@@ -2631,8 +2647,9 @@ impl Xdawn {
     }
 
     crate::runtime::estimator_members!("Xdawn", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Xdawn", c"Xdawn");
 }
 
 crate::runtime::estimator_type! {
@@ -2699,8 +2716,9 @@ impl DARTRegressor {
     }
 
     crate::runtime::estimator_members!("DARTRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("DARTRegressor", c"DARTRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -2774,8 +2792,9 @@ impl DARTClassifier {
     }
 
     crate::runtime::estimator_members!("DARTClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("DARTClassifier", c"DARTClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -3078,8 +3097,9 @@ impl LinearDiscriminantAnalysis {
     }
 
     crate::runtime::estimator_members!("LinearDiscriminantAnalysis", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LinearDiscriminantAnalysis", c"LinearDiscriminantAnalysis");
 }
 
 crate::runtime::estimator_type! {
@@ -3140,8 +3160,9 @@ impl QuadraticDiscriminantAnalysis {
     }
 
     crate::runtime::estimator_members!("QuadraticDiscriminantAnalysis", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("QuadraticDiscriminantAnalysis", c"QuadraticDiscriminantAnalysis");
 }
 
 crate::runtime::estimator_type! {
@@ -4702,8 +4723,9 @@ impl ImportedTreeModel {
     }
 
     crate::runtime::estimator_members!("ImportedTreeModel", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ImportedTreeModel", c"ImportedTreeModel");
 }
 
 crate::runtime::estimator_type! {
@@ -4937,8 +4959,9 @@ impl CountVectorizer {
     }
 
     crate::runtime::estimator_members!("CountVectorizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CountVectorizer", c"CountVectorizer");
 }
 
 crate::runtime::estimator_type! {
@@ -4998,8 +5021,9 @@ impl TfidfVectorizer {
     }
 
     crate::runtime::estimator_members!("TfidfVectorizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TfidfVectorizer", c"TfidfVectorizer");
 }
 
 crate::runtime::estimator_type! {
@@ -5046,8 +5070,9 @@ impl HashingVectorizer {
     }
 
     crate::runtime::estimator_members!("HashingVectorizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("HashingVectorizer", c"HashingVectorizer");
 }
 
 crate::runtime::estimator_type! {
@@ -5086,8 +5111,9 @@ impl TfidfTransformer {
     }
 
     crate::runtime::estimator_members!("TfidfTransformer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TfidfTransformer", c"TfidfTransformer");
 }
 
 crate::runtime::estimator_type! {
@@ -5120,8 +5146,9 @@ impl FeatureHasher {
     }
 
     crate::runtime::estimator_members!("FeatureHasher", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FeatureHasher", c"FeatureHasher");
 }
 
 crate::runtime::estimator_type! {
@@ -5170,8 +5197,9 @@ impl DictVectorizer {
     }
 
     crate::runtime::estimator_members!("DictVectorizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("DictVectorizer", c"DictVectorizer");
 }
 
 crate::runtime::estimator_type! {
@@ -5458,8 +5486,9 @@ impl AutoTheta {
     }
 
     crate::runtime::estimator_members!("AutoTheta", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("AutoTheta", c"AutoTheta");
 }
 
 crate::runtime::estimator_type! {
@@ -5501,8 +5530,9 @@ impl Theta {
     }
 
     crate::runtime::estimator_members!("Theta", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Theta", c"Theta");
 }
 
 crate::runtime::estimator_type! {
@@ -5544,8 +5574,9 @@ impl OptimizedTheta {
     }
 
     crate::runtime::estimator_members!("OptimizedTheta", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OptimizedTheta", c"OptimizedTheta");
 }
 
 crate::runtime::estimator_type! {
@@ -5587,8 +5618,9 @@ impl DynamicTheta {
     }
 
     crate::runtime::estimator_members!("DynamicTheta", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("DynamicTheta", c"DynamicTheta");
 }
 
 crate::runtime::estimator_type! {
@@ -5630,8 +5662,9 @@ impl DynamicOptimizedTheta {
     }
 
     crate::runtime::estimator_members!("DynamicOptimizedTheta", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("DynamicOptimizedTheta", c"DynamicOptimizedTheta");
 }
 
 crate::runtime::estimator_type! {
@@ -5676,8 +5709,9 @@ impl ETS {
     }
 
     crate::runtime::estimator_members!("ETS", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ETS", c"ETS");
 }
 
 crate::runtime::estimator_type! {
@@ -5711,8 +5745,9 @@ impl CrostonClassic {
     }
 
     crate::runtime::estimator_members!("CrostonClassic", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CrostonClassic", c"CrostonClassic");
 }
 
 crate::runtime::estimator_type! {
@@ -5746,8 +5781,9 @@ impl CrostonOptimized {
     }
 
     crate::runtime::estimator_members!("CrostonOptimized", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CrostonOptimized", c"CrostonOptimized");
 }
 
 crate::runtime::estimator_type! {
@@ -5781,8 +5817,9 @@ impl CrostonSBA {
     }
 
     crate::runtime::estimator_members!("CrostonSBA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CrostonSBA", c"CrostonSBA");
 }
 
 crate::runtime::estimator_type! {
@@ -5829,8 +5866,9 @@ impl GARCH {
     }
 
     crate::runtime::estimator_members!("GARCH", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GARCH", c"GARCH");
 }
 
 crate::runtime::estimator_type! {
@@ -5877,8 +5915,9 @@ impl VAR {
     }
 
     crate::runtime::estimator_members!("VAR", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("VAR", c"VAR");
 }
 
 crate::runtime::estimator_type! {
@@ -5953,8 +5992,9 @@ impl STL {
     }
 
     crate::runtime::estimator_members!("STL", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("STL", c"STL");
 }
 
 crate::runtime::estimator_type! {
@@ -6061,8 +6101,9 @@ impl AutoARIMA {
     }
 
     crate::runtime::estimator_members!("AutoARIMA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("AutoARIMA", c"AutoARIMA");
 }
 
 crate::runtime::estimator_type! {
@@ -6120,8 +6161,9 @@ impl ProphetForecaster {
     }
 
     crate::runtime::estimator_members!("ProphetForecaster", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ProphetForecaster", c"ProphetForecaster");
 }
 
 crate::runtime::estimator_type! {
@@ -6501,7 +6543,7 @@ impl GradientBoostingClassifier {
         #[doc = " The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit (`scalar`, I64)."] ro n_estimators_() -> i64 = attribute_i64(c"n_estimators_");
         #[doc = " The trees each stage grows: 1, with one leaf value per class when there are more than two classes; n_classes for a fit of more than two classes with min_samples_split, min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha or max_leaf_nodes set, which grows one tree per class as scikit-learn does (`scalar`, I64)."] ro n_trees_per_iteration_() -> i64 = attribute_i64(c"n_trees_per_iteration_");
         #[doc = " With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise (`[t]`, F64)."] ro oob_improvement_() -> Matrix<f64> = attribute_matrix(c"oob_improvement_");
-        #[doc = " With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise (`[t]`, F64)."] ro oob_scores_() -> Matrix<f64> = attribute_matrix(c"oob_scores_");
+        #[doc = " With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise (`[t]`, F64)."] ro oob_scores_() -> Matrix<f64> = attribute_matrix(c"oob_scores_");
         #[doc = " With subsample < 1: the last value of oob_scores_. Absent otherwise (`scalar`, F64)."] ro oob_score_() -> f64 = attribute_f64(c"oob_score_");
         #[doc = " The training loss after each stage in scikit-learn's units: the binomial deviance (twice the mean log loss) for two classes, the multinomial log loss for more, over every training row (scikit-learn uses the in-bag rows when subsample < 1) (`[t]`, F64)."] ro train_score_() -> Matrix<f64> = attribute_matrix(c"train_score_");
         #[doc = " The number of features each tree could split on, max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
@@ -6581,7 +6623,7 @@ impl GradientBoostingRegressor {
         #[doc = " The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit (`scalar`, I64)."] ro n_estimators_() -> i64 = attribute_i64(c"n_estimators_");
         #[doc = " Always 1: each stage grows one tree (`scalar`, I64)."] ro n_trees_per_iteration_() -> i64 = attribute_i64(c"n_trees_per_iteration_");
         #[doc = " With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise (`[t]`, F64)."] ro oob_improvement_() -> Matrix<f64> = attribute_matrix(c"oob_improvement_");
-        #[doc = " With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise (`[t]`, F64)."] ro oob_scores_() -> Matrix<f64> = attribute_matrix(c"oob_scores_");
+        #[doc = " With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise (`[t]`, F64)."] ro oob_scores_() -> Matrix<f64> = attribute_matrix(c"oob_scores_");
         #[doc = " With subsample < 1: the last value of oob_scores_. Absent otherwise (`scalar`, F64)."] ro oob_score_() -> f64 = attribute_f64(c"oob_score_");
         #[doc = " The training loss after each stage in scikit-learn's units: the mean squared error for loss='squared_error', the mean absolute error, or the mean quantile loss, over every training row (scikit-learn uses the in-bag rows when subsample < 1) (`[t]`, F64)."] ro train_score_() -> Matrix<f64> = attribute_matrix(c"train_score_");
         #[doc = " The number of features each tree could split on, max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
@@ -6685,8 +6727,9 @@ impl HistGradientBoostingClassifier {
     }
 
     crate::runtime::estimator_members!("HistGradientBoostingClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("HistGradientBoostingClassifier", c"HistGradientBoostingClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -6762,8 +6805,9 @@ impl HistGradientBoostingRegressor {
     }
 
     crate::runtime::estimator_members!("HistGradientBoostingRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("HistGradientBoostingRegressor", c"HistGradientBoostingRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -7004,8 +7048,9 @@ impl VariogramModel {
     }
 
     crate::runtime::estimator_members!("VariogramModel", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("VariogramModel", c"VariogramModel");
 }
 
 crate::runtime::estimator_type! {
@@ -7064,8 +7109,9 @@ impl SimpleKriging {
     }
 
     crate::runtime::estimator_members!("SimpleKriging", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SimpleKriging", c"SimpleKriging");
 }
 
 crate::runtime::estimator_type! {
@@ -7123,8 +7169,9 @@ impl OrdinaryKriging {
     }
 
     crate::runtime::estimator_members!("OrdinaryKriging", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OrdinaryKriging", c"OrdinaryKriging");
 }
 
 crate::runtime::estimator_type! {
@@ -7187,8 +7234,9 @@ impl UniversalKriging {
     }
 
     crate::runtime::estimator_members!("UniversalKriging", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("UniversalKriging", c"UniversalKriging");
 }
 
 crate::runtime::estimator_type! {
@@ -7249,8 +7297,9 @@ impl OrdinaryKriging3D {
     }
 
     crate::runtime::estimator_members!("OrdinaryKriging3D", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OrdinaryKriging3D", c"OrdinaryKriging3D");
 }
 
 crate::runtime::estimator_type! {
@@ -7644,8 +7693,9 @@ impl PageRank {
     }
 
     crate::runtime::estimator_members!("PageRank", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PageRank", c"PageRank");
 }
 
 crate::runtime::estimator_type! {
@@ -7686,8 +7736,9 @@ impl Louvain {
     }
 
     crate::runtime::estimator_members!("Louvain", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Louvain", c"Louvain");
 }
 
 crate::runtime::estimator_type! {
@@ -7730,8 +7781,9 @@ impl Leiden {
     }
 
     crate::runtime::estimator_members!("Leiden", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Leiden", c"Leiden");
 }
 
 crate::runtime::estimator_type! {
@@ -7764,8 +7816,9 @@ impl PAGA {
     }
 
     crate::runtime::estimator_members!("PAGA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PAGA", c"PAGA");
 }
 
 crate::runtime::estimator_type! {
@@ -7816,8 +7869,9 @@ impl PhenoGraph {
     }
 
     crate::runtime::estimator_members!("PhenoGraph", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PhenoGraph", c"PhenoGraph");
 }
 
 crate::runtime::estimator_type! {
@@ -8537,8 +8591,9 @@ impl LinearSVC {
     }
 
     crate::runtime::estimator_members!("LinearSVC", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LinearSVC", c"LinearSVC");
 }
 
 crate::runtime::estimator_type! {
@@ -8594,8 +8649,9 @@ impl LinearSVR {
     }
 
     crate::runtime::estimator_members!("LinearSVR", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LinearSVR", c"LinearSVR");
 }
 
 crate::runtime::estimator_type! {
@@ -10329,8 +10385,9 @@ impl QNRegressor {
     }
 
     crate::runtime::estimator_members!("QNRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("QNRegressor", c"QNRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -10891,8 +10948,9 @@ impl GEE {
     }
 
     crate::runtime::estimator_members!("GEE", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GEE", c"GEE");
 }
 
 crate::runtime::estimator_type! {
@@ -10961,8 +11019,9 @@ impl MixedLM {
     }
 
     crate::runtime::estimator_members!("MixedLM", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MixedLM", c"MixedLM");
 }
 
 crate::runtime::estimator_type! {
@@ -11029,8 +11088,9 @@ impl MixedGLM {
     }
 
     crate::runtime::estimator_members!("MixedGLM", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MixedGLM", c"MixedGLM");
 }
 
 crate::runtime::estimator_type! {
@@ -11300,8 +11360,9 @@ impl MLPRegressor {
     }
 
     crate::runtime::estimator_members!("MLPRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MLPRegressor", c"MLPRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -11382,8 +11443,9 @@ impl MLPClassifier {
     }
 
     crate::runtime::estimator_members!("MLPClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MLPClassifier", c"MLPClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -11433,8 +11495,9 @@ impl MultiTaskElasticNet {
     }
 
     crate::runtime::estimator_members!("MultiTaskElasticNet", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("MultiTaskElasticNet", c"MultiTaskElasticNet");
 }
 
 crate::runtime::estimator_type! {
@@ -11483,8 +11546,9 @@ impl MultiTaskLasso {
     }
 
     crate::runtime::estimator_members!("MultiTaskLasso", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("MultiTaskLasso", c"MultiTaskLasso");
 }
 
 crate::runtime::estimator_type! {
@@ -11540,8 +11604,9 @@ impl MultiTaskElasticNetCV {
     }
 
     crate::runtime::estimator_members!("MultiTaskElasticNetCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("MultiTaskElasticNetCV", c"MultiTaskElasticNetCV");
 }
 
 crate::runtime::estimator_type! {
@@ -11595,8 +11660,9 @@ impl MultiTaskLassoCV {
     }
 
     crate::runtime::estimator_members!("MultiTaskLassoCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("MultiTaskLassoCV", c"MultiTaskLassoCV");
 }
 
 crate::runtime::estimator_type! {
@@ -11652,8 +11718,9 @@ impl GaussianNB {
     }
 
     crate::runtime::estimator_members!("GaussianNB", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GaussianNB", c"GaussianNB");
 }
 
 crate::runtime::estimator_type! {
@@ -11708,8 +11775,9 @@ impl MultinomialNB {
     }
 
     crate::runtime::estimator_members!("MultinomialNB", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MultinomialNB", c"MultinomialNB");
 }
 
 crate::runtime::estimator_type! {
@@ -11767,8 +11835,9 @@ impl BernoulliNB {
     }
 
     crate::runtime::estimator_members!("BernoulliNB", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("BernoulliNB", c"BernoulliNB");
 }
 
 crate::runtime::estimator_type! {
@@ -11825,8 +11894,9 @@ impl ComplementNB {
     }
 
     crate::runtime::estimator_members!("ComplementNB", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ComplementNB", c"ComplementNB");
 }
 
 crate::runtime::estimator_type! {
@@ -11883,8 +11953,9 @@ impl CategoricalNB {
     }
 
     crate::runtime::estimator_members!("CategoricalNB", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CategoricalNB", c"CategoricalNB");
 }
 
 crate::runtime::estimator_type! {
@@ -12145,8 +12216,9 @@ impl RadiusNeighborsClassifier {
     }
 
     crate::runtime::estimator_members!("RadiusNeighborsClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RadiusNeighborsClassifier", c"RadiusNeighborsClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -12199,8 +12271,9 @@ impl RadiusNeighborsRegressor {
     }
 
     crate::runtime::estimator_members!("RadiusNeighborsRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RadiusNeighborsRegressor", c"RadiusNeighborsRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -12387,8 +12460,9 @@ impl NonlinearMixedEffects {
     }
 
     crate::runtime::estimator_members!("NonlinearMixedEffects", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("NonlinearMixedEffects", c"NonlinearMixedEffects");
 }
 
 crate::runtime::estimator_type! {
@@ -26536,8 +26610,9 @@ impl OrthogonalMatchingPursuit {
     }
 
     crate::runtime::estimator_members!("OrthogonalMatchingPursuit", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("OrthogonalMatchingPursuit", c"OrthogonalMatchingPursuit");
 }
 
 crate::runtime::estimator_type! {
@@ -26583,8 +26658,9 @@ impl OrthogonalMatchingPursuitCV {
     }
 
     crate::runtime::estimator_members!("OrthogonalMatchingPursuitCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("OrthogonalMatchingPursuitCV", c"OrthogonalMatchingPursuitCV");
 }
 
 crate::runtime::estimator_type! {
@@ -26733,8 +26809,9 @@ impl PLSRegression {
     }
 
     crate::runtime::estimator_members!("PLSRegression", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PLSRegression", c"PLSRegression");
 }
 
 crate::runtime::estimator_type! {
@@ -26797,8 +26874,9 @@ impl PLSCanonical {
     }
 
     crate::runtime::estimator_members!("PLSCanonical", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PLSCanonical", c"PLSCanonical");
 }
 
 crate::runtime::estimator_type! {
@@ -26860,8 +26938,9 @@ impl CCA {
     }
 
     crate::runtime::estimator_members!("CCA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CCA", c"CCA");
 }
 
 crate::runtime::estimator_type! {
@@ -27875,8 +27954,9 @@ impl LabelEncoder {
     }
 
     crate::runtime::estimator_members!("LabelEncoder", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("LabelEncoder", c"LabelEncoder");
 }
 
 crate::runtime::estimator_type! {
@@ -28235,8 +28315,9 @@ impl RANSACRegressor {
     }
 
     crate::runtime::estimator_members!("RANSACRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("RANSACRegressor", c"RANSACRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -28285,8 +28366,9 @@ impl TheilSenRegressor {
     }
 
     crate::runtime::estimator_members!("TheilSenRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("TheilSenRegressor", c"TheilSenRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -28866,8 +28948,9 @@ impl CategoricalHMM {
     }
 
     crate::runtime::estimator_members!("CategoricalHMM", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CategoricalHMM", c"CategoricalHMM");
 }
 
 crate::runtime::estimator_type! {
@@ -28960,8 +29043,9 @@ impl GaussianHMM {
     }
 
     crate::runtime::estimator_members!("GaussianHMM", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GaussianHMM", c"GaussianHMM");
 }
 
 crate::runtime::estimator_type! {
@@ -29210,8 +29294,9 @@ impl LSTMRegressor {
     }
 
     crate::runtime::estimator_members!("LSTMRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("LSTMRegressor", c"LSTMRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -29297,8 +29382,9 @@ impl LSTMClassifier {
     }
 
     crate::runtime::estimator_members!("LSTMClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("LSTMClassifier", c"LSTMClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -29380,8 +29466,9 @@ impl GRURegressor {
     }
 
     crate::runtime::estimator_members!("GRURegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("GRURegressor", c"GRURegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -29467,8 +29554,9 @@ impl GRUClassifier {
     }
 
     crate::runtime::estimator_members!("GRUClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("GRUClassifier", c"GRUClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -29550,8 +29638,9 @@ impl RNNRegressor {
     }
 
     crate::runtime::estimator_members!("RNNRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("RNNRegressor", c"RNNRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -29637,8 +29726,9 @@ impl RNNClassifier {
     }
 
     crate::runtime::estimator_members!("RNNClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-module-1");
+    crate::runtime::model_file_members!("RNNClassifier", c"RNNClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -29714,8 +29804,9 @@ impl SGDClassifier {
     }
 
     crate::runtime::estimator_members!("SGDClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SGDClassifier", c"SGDClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -29780,8 +29871,9 @@ impl SGDRegressor {
     }
 
     crate::runtime::estimator_members!("SGDRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SGDRegressor", c"SGDRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -29846,8 +29938,9 @@ impl Perceptron {
     }
 
     crate::runtime::estimator_members!("Perceptron", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Perceptron", c"Perceptron");
 }
 
 crate::runtime::estimator_type! {
@@ -29911,8 +30004,9 @@ impl PassiveAggressiveClassifier {
     }
 
     crate::runtime::estimator_members!("PassiveAggressiveClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PassiveAggressiveClassifier", c"PassiveAggressiveClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -29971,8 +30065,9 @@ impl PassiveAggressiveRegressor {
     }
 
     crate::runtime::estimator_members!("PassiveAggressiveRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PassiveAggressiveRegressor", c"PassiveAggressiveRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -30035,8 +30130,9 @@ impl SGDOneClassSVM {
     }
 
     crate::runtime::estimator_members!("SGDOneClassSVM", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SGDOneClassSVM", c"SGDOneClassSVM");
 }
 
 crate::runtime::estimator_type! {
@@ -30075,8 +30171,9 @@ impl Pelt {
     }
 
     crate::runtime::estimator_members!("Pelt", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Pelt", c"Pelt");
 }
 
 crate::runtime::estimator_type! {
@@ -30140,8 +30237,9 @@ impl WaveletPacket {
     }
 
     crate::runtime::estimator_members!("WaveletPacket", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("WaveletPacket", c"WaveletPacket");
 }
 
 crate::runtime::estimator_type! {
@@ -30243,8 +30341,9 @@ impl SpectralEmbedding {
     }
 
     crate::runtime::estimator_members!("SpectralEmbedding", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SpectralEmbedding", c"SpectralEmbedding");
 }
 
 crate::runtime::estimator_type! {
@@ -30280,8 +30379,9 @@ impl DiffusionMap {
     }
 
     crate::runtime::estimator_members!("DiffusionMap", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("DiffusionMap", c"DiffusionMap");
 }
 
 crate::runtime::estimator_type! {
@@ -31462,8 +31562,9 @@ impl UnobservedComponents {
     }
 
     crate::runtime::estimator_members!("UnobservedComponents", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("UnobservedComponents", c"UnobservedComponents");
 }
 
 crate::runtime::estimator_type! {
@@ -31526,8 +31627,9 @@ impl KaplanMeierFitter {
     }
 
     crate::runtime::estimator_members!("KaplanMeierFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("KaplanMeierFitter", c"KaplanMeierFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -31618,8 +31720,9 @@ impl CoxPHFitter {
     }
 
     crate::runtime::estimator_members!("CoxPHFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CoxPHFitter", c"CoxPHFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -31666,8 +31769,9 @@ impl AalenJohansenFitter {
     }
 
     crate::runtime::estimator_members!("AalenJohansenFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("AalenJohansenFitter", c"AalenJohansenFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -31731,8 +31835,9 @@ impl FineGrayFitter {
     }
 
     crate::runtime::estimator_members!("FineGrayFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FineGrayFitter", c"FineGrayFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -31773,8 +31878,9 @@ impl CauseSpecificCoxFitter {
     }
 
     crate::runtime::estimator_members!("CauseSpecificCoxFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("CauseSpecificCoxFitter", c"CauseSpecificCoxFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -31838,8 +31944,9 @@ impl WeibullAFTFitter {
     }
 
     crate::runtime::estimator_members!("WeibullAFTFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("WeibullAFTFitter", c"WeibullAFTFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -31903,8 +32010,9 @@ impl ExponentialAFTFitter {
     }
 
     crate::runtime::estimator_members!("ExponentialAFTFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ExponentialAFTFitter", c"ExponentialAFTFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -31968,8 +32076,9 @@ impl LogNormalAFTFitter {
     }
 
     crate::runtime::estimator_members!("LogNormalAFTFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LogNormalAFTFitter", c"LogNormalAFTFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -32033,8 +32142,9 @@ impl LogLogisticAFTFitter {
     }
 
     crate::runtime::estimator_members!("LogLogisticAFTFitter", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LogLogisticAFTFitter", c"LogLogisticAFTFitter");
 }
 
 crate::runtime::estimator_type! {
@@ -32092,8 +32202,9 @@ impl RandomSurvivalForest {
     }
 
     crate::runtime::estimator_members!("RandomSurvivalForest", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RandomSurvivalForest", c"RandomSurvivalForest");
 }
 
 crate::runtime::estimator_type! {
@@ -32331,8 +32442,9 @@ impl RandomTreesEmbedding {
     }
 
     crate::runtime::estimator_members!("RandomTreesEmbedding", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RandomTreesEmbedding", c"RandomTreesEmbedding");
 }
 
 crate::runtime::estimator_type! {
@@ -32387,8 +32499,9 @@ impl TSNE {
     }
 
     crate::runtime::estimator_members!("TSNE", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TSNE", c"TSNE");
 }
 
 crate::runtime::estimator_type! {
@@ -32458,8 +32571,9 @@ impl MiniBatchKMeans {
     }
 
     crate::runtime::estimator_members!("MiniBatchKMeans", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MiniBatchKMeans", c"MiniBatchKMeans");
 }
 
 crate::runtime::estimator_type! {
@@ -32522,8 +32636,9 @@ impl BisectingKMeans {
     }
 
     crate::runtime::estimator_members!("BisectingKMeans", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("BisectingKMeans", c"BisectingKMeans");
 }
 
 crate::runtime::estimator_type! {
@@ -32568,8 +32683,9 @@ impl MeanShift {
     }
 
     crate::runtime::estimator_members!("MeanShift", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MeanShift", c"MeanShift");
 }
 
 crate::runtime::estimator_type! {
@@ -32620,8 +32736,9 @@ impl OPTICS {
     }
 
     crate::runtime::estimator_members!("OPTICS", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OPTICS", c"OPTICS");
 }
 
 crate::runtime::estimator_type! {
@@ -32669,8 +32786,9 @@ impl AffinityPropagation {
     }
 
     crate::runtime::estimator_members!("AffinityPropagation", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("AffinityPropagation", c"AffinityPropagation");
 }
 
 crate::runtime::estimator_type! {
@@ -32751,8 +32869,9 @@ impl BayesianGaussianMixture {
     }
 
     crate::runtime::estimator_members!("BayesianGaussianMixture", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("BayesianGaussianMixture", c"BayesianGaussianMixture");
 }
 
 crate::runtime::estimator_type! {
@@ -32803,8 +32922,9 @@ impl Harmony {
     }
 
     crate::runtime::estimator_members!("Harmony", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Harmony", c"Harmony");
 }
 
 crate::runtime::estimator_type! {
@@ -32861,8 +32981,9 @@ impl SelfOrganizingMap {
     }
 
     crate::runtime::estimator_members!("SelfOrganizingMap", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SelfOrganizingMap", c"SelfOrganizingMap");
 }
 
 crate::runtime::estimator_type! {
@@ -32927,8 +33048,9 @@ impl FlowSOM {
     }
 
     crate::runtime::estimator_members!("FlowSOM", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FlowSOM", c"FlowSOM");
 }
 
 crate::runtime::estimator_type! {
@@ -32986,8 +33108,9 @@ impl IncrementalPCA {
     }
 
     crate::runtime::estimator_members!("IncrementalPCA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("IncrementalPCA", c"IncrementalPCA");
 }
 
 crate::runtime::estimator_type! {
@@ -33046,8 +33169,9 @@ impl NMF {
     }
 
     crate::runtime::estimator_members!("NMF", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("NMF", c"NMF");
 }
 
 crate::runtime::estimator_type! {
@@ -33092,8 +33216,9 @@ impl GaussianRandomProjection {
     }
 
     crate::runtime::estimator_members!("GaussianRandomProjection", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GaussianRandomProjection", c"GaussianRandomProjection");
 }
 
 crate::runtime::estimator_type! {
@@ -33141,8 +33266,9 @@ impl SparseRandomProjection {
     }
 
     crate::runtime::estimator_members!("SparseRandomProjection", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SparseRandomProjection", c"SparseRandomProjection");
 }
 
 crate::runtime::estimator_type! {
@@ -33201,8 +33327,9 @@ impl FastICA {
     }
 
     crate::runtime::estimator_members!("FastICA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FastICA", c"FastICA");
 }
 
 crate::runtime::estimator_type! {
@@ -33261,8 +33388,9 @@ impl FactorAnalysis {
     }
 
     crate::runtime::estimator_members!("FactorAnalysis", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FactorAnalysis", c"FactorAnalysis");
 }
 
 crate::runtime::estimator_type! {
@@ -33322,8 +33450,9 @@ impl DictionaryLearning {
     }
 
     crate::runtime::estimator_members!("DictionaryLearning", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("DictionaryLearning", c"DictionaryLearning");
 }
 
 crate::runtime::estimator_type! {
@@ -33387,8 +33516,9 @@ impl MiniBatchDictionaryLearning {
     }
 
     crate::runtime::estimator_members!("MiniBatchDictionaryLearning", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MiniBatchDictionaryLearning", c"MiniBatchDictionaryLearning");
 }
 
 crate::runtime::estimator_type! {
@@ -33436,8 +33566,9 @@ impl SparseCoder {
     }
 
     crate::runtime::estimator_members!("SparseCoder", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SparseCoder", c"SparseCoder");
 }
 
 crate::runtime::estimator_type! {
@@ -33491,8 +33622,9 @@ impl SparsePCA {
     }
 
     crate::runtime::estimator_members!("SparsePCA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SparsePCA", c"SparsePCA");
 }
 
 crate::runtime::estimator_type! {
@@ -33548,8 +33680,9 @@ impl MiniBatchSparsePCA {
     }
 
     crate::runtime::estimator_members!("MiniBatchSparsePCA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MiniBatchSparsePCA", c"MiniBatchSparsePCA");
 }
 
 crate::runtime::estimator_type! {
@@ -33601,8 +33734,9 @@ impl MinCovDet {
     }
 
     crate::runtime::estimator_members!("MinCovDet", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MinCovDet", c"MinCovDet");
 }
 
 crate::runtime::estimator_type! {
@@ -33668,8 +33802,9 @@ impl EllipticEnvelope {
     }
 
     crate::runtime::estimator_members!("EllipticEnvelope", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("EllipticEnvelope", c"EllipticEnvelope");
 }
 
 crate::runtime::estimator_type! {
@@ -33738,8 +33873,9 @@ impl LatentDirichletAllocation {
     }
 
     crate::runtime::estimator_members!("LatentDirichletAllocation", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LatentDirichletAllocation", c"LatentDirichletAllocation");
 }
 
 crate::runtime::estimator_type! {
@@ -33797,8 +33933,9 @@ impl Isomap {
     }
 
     crate::runtime::estimator_members!("Isomap", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Isomap", c"Isomap");
 }
 
 crate::runtime::estimator_type! {
@@ -33848,8 +33985,9 @@ impl LocallyLinearEmbedding {
     }
 
     crate::runtime::estimator_members!("LocallyLinearEmbedding", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LocallyLinearEmbedding", c"LocallyLinearEmbedding");
 }
 
 crate::runtime::estimator_type! {
@@ -33900,8 +34038,9 @@ impl MDS {
     }
 
     crate::runtime::estimator_members!("MDS", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MDS", c"MDS");
 }
 
 crate::runtime::estimator_type! {
@@ -33938,8 +34077,9 @@ impl ClassicalMDS {
     }
 
     crate::runtime::estimator_members!("ClassicalMDS", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ClassicalMDS", c"ClassicalMDS");
 }
 
 crate::runtime::estimator_type! {
@@ -33988,8 +34128,9 @@ impl AlternatingLeastSquares {
     }
 
     crate::runtime::estimator_members!("AlternatingLeastSquares", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("AlternatingLeastSquares", c"AlternatingLeastSquares");
 }
 
 crate::runtime::estimator_type! {
@@ -34034,8 +34175,9 @@ impl PoissonRegressor {
     }
 
     crate::runtime::estimator_members!("PoissonRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PoissonRegressor", c"PoissonRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -34080,8 +34222,9 @@ impl GammaRegressor {
     }
 
     crate::runtime::estimator_members!("GammaRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GammaRegressor", c"GammaRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -34128,8 +34271,9 @@ impl TweedieRegressor {
     }
 
     crate::runtime::estimator_members!("TweedieRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TweedieRegressor", c"TweedieRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -34175,8 +34319,9 @@ impl HuberRegressor {
     }
 
     crate::runtime::estimator_members!("HuberRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("HuberRegressor", c"HuberRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -34236,8 +34381,9 @@ impl BayesianRidge {
     }
 
     crate::runtime::estimator_members!("BayesianRidge", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("BayesianRidge", c"BayesianRidge");
 }
 
 crate::runtime::estimator_type! {
@@ -34291,8 +34437,9 @@ impl ARDRegression {
     }
 
     crate::runtime::estimator_members!("ARDRegression", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ARDRegression", c"ARDRegression");
 }
 
 crate::runtime::estimator_type! {
@@ -34343,8 +34490,9 @@ impl Lars {
     }
 
     crate::runtime::estimator_members!("Lars", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Lars", c"Lars");
 }
 
 crate::runtime::estimator_type! {
@@ -34397,8 +34545,9 @@ impl LassoLars {
     }
 
     crate::runtime::estimator_members!("LassoLars", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LassoLars", c"LassoLars");
 }
 
 crate::runtime::estimator_type! {
@@ -34443,8 +34592,9 @@ impl QuantileRegressor {
     }
 
     crate::runtime::estimator_members!("QuantileRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("QuantileRegressor", c"QuantileRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -34504,8 +34654,9 @@ impl RidgeClassifier {
     }
 
     crate::runtime::estimator_members!("RidgeClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RidgeClassifier", c"RidgeClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -34552,8 +34703,9 @@ impl RidgeCV {
     }
 
     crate::runtime::estimator_members!("RidgeCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RidgeCV", c"RidgeCV");
 }
 
 crate::runtime::estimator_type! {
@@ -34608,8 +34760,9 @@ impl LassoCV {
     }
 
     crate::runtime::estimator_members!("LassoCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LassoCV", c"LassoCV");
 }
 
 crate::runtime::estimator_type! {
@@ -34666,8 +34819,9 @@ impl ElasticNetCV {
     }
 
     crate::runtime::estimator_members!("ElasticNetCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ElasticNetCV", c"ElasticNetCV");
 }
 
 crate::runtime::estimator_type! {
@@ -34743,8 +34897,9 @@ impl LogisticRegressionCV {
     }
 
     crate::runtime::estimator_members!("LogisticRegressionCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LogisticRegressionCV", c"LogisticRegressionCV");
 }
 
 crate::runtime::estimator_type! {
@@ -34795,8 +34950,9 @@ impl IsotonicRegression {
     }
 
     crate::runtime::estimator_members!("IsotonicRegression", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("IsotonicRegression", c"IsotonicRegression");
 }
 
 crate::runtime::estimator_type! {
@@ -34848,8 +35004,9 @@ impl LarsCV {
     }
 
     crate::runtime::estimator_members!("LarsCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LarsCV", c"LarsCV");
 }
 
 crate::runtime::estimator_type! {
@@ -34902,8 +35059,9 @@ impl LassoLarsCV {
     }
 
     crate::runtime::estimator_members!("LassoLarsCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LassoLarsCV", c"LassoLarsCV");
 }
 
 crate::runtime::estimator_type! {
@@ -34954,8 +35112,9 @@ impl LassoLarsIC {
     }
 
     crate::runtime::estimator_members!("LassoLarsIC", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LassoLarsIC", c"LassoLarsIC");
 }
 
 crate::runtime::estimator_type! {
@@ -35004,8 +35163,9 @@ impl RidgeClassifierCV {
     }
 
     crate::runtime::estimator_members!("RidgeClassifierCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RidgeClassifierCV", c"RidgeClassifierCV");
 }
 
 crate::runtime::estimator_type! {
@@ -35055,8 +35215,9 @@ impl NearestCentroid {
     }
 
     crate::runtime::estimator_members!("NearestCentroid", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("NearestCentroid", c"NearestCentroid");
 }
 
 crate::runtime::estimator_type! {
@@ -35119,8 +35280,9 @@ impl LocalOutlierFactor {
     }
 
     crate::runtime::estimator_members!("LocalOutlierFactor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LocalOutlierFactor", c"LocalOutlierFactor");
 }
 
 crate::runtime::estimator_type! {
@@ -35183,8 +35345,9 @@ impl OneClassSVM {
     }
 
     crate::runtime::estimator_members!("OneClassSVM", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OneClassSVM", c"OneClassSVM");
 }
 
 crate::runtime::estimator_type! {
@@ -35247,8 +35410,9 @@ impl KernelPCA {
     }
 
     crate::runtime::estimator_members!("KernelPCA", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("KernelPCA", c"KernelPCA");
 }
 
 crate::runtime::estimator_type! {
@@ -35285,8 +35449,9 @@ impl KernelCenterer {
     }
 
     crate::runtime::estimator_members!("KernelCenterer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("KernelCenterer", c"KernelCenterer");
 }
 
 crate::runtime::estimator_type! {
@@ -35327,8 +35492,9 @@ impl PolynomialCountSketch {
     }
 
     crate::runtime::estimator_members!("PolynomialCountSketch", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PolynomialCountSketch", c"PolynomialCountSketch");
 }
 
 crate::runtime::estimator_type! {
@@ -35367,8 +35533,9 @@ impl AdditiveChi2Sampler {
     }
 
     crate::runtime::estimator_members!("AdditiveChi2Sampler", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("AdditiveChi2Sampler", c"AdditiveChi2Sampler");
 }
 
 crate::runtime::estimator_type! {
@@ -35408,8 +35575,9 @@ impl SkewedChi2Sampler {
     }
 
     crate::runtime::estimator_members!("SkewedChi2Sampler", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SkewedChi2Sampler", c"SkewedChi2Sampler");
 }
 
 crate::runtime::estimator_type! {
@@ -35458,8 +35626,9 @@ impl LabelPropagation {
     }
 
     crate::runtime::estimator_members!("LabelPropagation", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LabelPropagation", c"LabelPropagation");
 }
 
 crate::runtime::estimator_type! {
@@ -35509,8 +35678,9 @@ impl LabelSpreading {
     }
 
     crate::runtime::estimator_members!("LabelSpreading", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LabelSpreading", c"LabelSpreading");
 }
 
 crate::runtime::estimator_type! {
@@ -35554,8 +35724,9 @@ impl KNNImputer {
     }
 
     crate::runtime::estimator_members!("KNNImputer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("KNNImputer", c"KNNImputer");
 }
 
 crate::runtime::estimator_type! {
@@ -35607,8 +35778,9 @@ impl SVGP {
     }
 
     crate::runtime::estimator_members!("SVGP", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SVGP", c"SVGP");
 }
 
 crate::runtime::estimator_type! {

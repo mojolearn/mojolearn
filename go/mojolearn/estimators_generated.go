@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 320608823371603074
+const schemaHash int64 = 951542546757383730
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -531,7 +531,7 @@ var cagraIndexInfo = &estimatorInfo{name: "CagraIndex", params: paramsOf[CagraIn
 
 // MCMC is Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC).
 //
-// Make it with NewMCMC; its parameters are the fields of MCMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMCMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MCMC (no LoadMCMC): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMCMC; its parameters are the fields of MCMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMCMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMCMC makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMCMCFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type MCMC struct {
 	*Model
 	cloner[MCMC]
@@ -570,6 +570,8 @@ func NewMCMC(sampler Estimator, numWarmup int, numSamples int, p MCMCParams, mor
 }
 
 var RestoreMCMC = restoreOf[MCMC](mCMCInfo)
+var LoadMCMC = loadOf[MCMC](mCMCInfo)
+var LoadMCMCFile = loadFileOf[MCMC](mCMCInfo)
 
 var mCMCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[MCMCRunArgs]}
 
@@ -1021,7 +1023,7 @@ var nUTSInfo = &estimatorInfo{name: "NUTS", params: paramsOf[NUTSParams], wrap: 
 
 // CoxTimeVaryingFitter is Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter).
 //
-// Make it with NewCoxTimeVaryingFitter; its parameters are the fields of CoxTimeVaryingFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxTimeVaryingFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxTimeVaryingFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CoxTimeVaryingFitter (no LoadCoxTimeVaryingFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCoxTimeVaryingFitter; its parameters are the fields of CoxTimeVaryingFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxTimeVaryingFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxTimeVaryingFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCoxTimeVaryingFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCoxTimeVaryingFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PredictPartialHazard, PredictLogPartialHazard may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CoxTimeVaryingFitter struct {
@@ -1063,6 +1065,8 @@ func (e *CoxTimeVaryingFitter) bind(m *Model) {
 
 var NewCoxTimeVaryingFitter = newOf[CoxTimeVaryingFitter, CoxTimeVaryingFitterParams](coxTimeVaryingFitterInfo)
 var RestoreCoxTimeVaryingFitter = restoreOf[CoxTimeVaryingFitter](coxTimeVaryingFitterInfo)
+var LoadCoxTimeVaryingFitter = loadOf[CoxTimeVaryingFitter](coxTimeVaryingFitterInfo)
+var LoadCoxTimeVaryingFitterFile = loadFileOf[CoxTimeVaryingFitter](coxTimeVaryingFitterInfo)
 
 var coxTimeVaryingFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CoxTimeVaryingFitterFitArgs]}
 
@@ -1283,7 +1287,7 @@ var coxTimeVaryingFitterInfo = &estimatorInfo{name: "CoxTimeVaryingFitter", para
 
 // ComBat is ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones.
 //
-// Make it with NewComBat; its parameters are the fields of ComBatParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreComBat makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ComBat (no LoadComBat): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewComBat; its parameters are the fields of ComBatParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreComBat makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadComBat makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadComBatFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ComBat struct {
@@ -1314,6 +1318,8 @@ func NewComBat(batchCol int, p ComBatParams, more ...Option) (*ComBat, error) {
 }
 
 var RestoreComBat = restoreOf[ComBat](comBatInfo)
+var LoadComBat = loadOf[ComBat](comBatInfo)
+var LoadComBatFile = loadFileOf[ComBat](comBatInfo)
 
 var comBatFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -1440,7 +1446,7 @@ var comBatInfo = &estimatorInfo{name: "ComBat", params: paramsOf[ComBatParams], 
 
 // LogisticRegressionPropensityModel is Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed).
 //
-// Make it with NewLogisticRegressionPropensityModel; its parameters are the fields of LogisticRegressionPropensityModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogisticRegressionPropensityModel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogisticRegressionPropensityModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LogisticRegressionPropensityModel (no LoadLogisticRegressionPropensityModel): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLogisticRegressionPropensityModel; its parameters are the fields of LogisticRegressionPropensityModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogisticRegressionPropensityModel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogisticRegressionPropensityModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLogisticRegressionPropensityModel makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLogisticRegressionPropensityModelFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, FitPredict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LogisticRegressionPropensityModel struct {
@@ -1467,6 +1473,8 @@ func (e *LogisticRegressionPropensityModel) bind(m *Model) {
 
 var NewLogisticRegressionPropensityModel = newOf[LogisticRegressionPropensityModel, LogisticRegressionPropensityModelParams](logisticRegressionPropensityModelInfo)
 var RestoreLogisticRegressionPropensityModel = restoreOf[LogisticRegressionPropensityModel](logisticRegressionPropensityModelInfo)
+var LoadLogisticRegressionPropensityModel = loadOf[LogisticRegressionPropensityModel](logisticRegressionPropensityModelInfo)
+var LoadLogisticRegressionPropensityModelFile = loadFileOf[LogisticRegressionPropensityModel](logisticRegressionPropensityModelInfo)
 
 var logisticRegressionPropensityModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -1512,7 +1520,7 @@ var logisticRegressionPropensityModelInfo = &estimatorInfo{name: "LogisticRegres
 
 // IPWEstimator is Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error.
 //
-// Make it with NewIPWEstimator; its parameters are the fields of IPWEstimatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIPWEstimator checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIPWEstimator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve IPWEstimator (no LoadIPWEstimator): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewIPWEstimator; its parameters are the fields of IPWEstimatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIPWEstimator checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIPWEstimator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIPWEstimator makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIPWEstimatorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, EstimateAte may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type IPWEstimator struct {
@@ -1547,6 +1555,8 @@ func (e *IPWEstimator) bind(m *Model) {
 
 var NewIPWEstimator = newOf[IPWEstimator, IPWEstimatorParams](iPWEstimatorInfo)
 var RestoreIPWEstimator = restoreOf[IPWEstimator](iPWEstimatorInfo)
+var LoadIPWEstimator = loadOf[IPWEstimator](iPWEstimatorInfo)
+var LoadIPWEstimatorFile = loadFileOf[IPWEstimator](iPWEstimatorInfo)
 
 var iPWEstimatorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[IPWEstimatorFitArgs]}
 
@@ -1667,7 +1677,7 @@ var iPWEstimatorInfo = &estimatorInfo{name: "IPWEstimator", params: paramsOf[IPW
 
 // DRLearner is Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
 //
-// Make it with NewDRLearner; its parameters are the fields of DRLearnerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDRLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDRLearner makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DRLearner (no LoadDRLearner): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewDRLearner; its parameters are the fields of DRLearnerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDRLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDRLearner makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDRLearner makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDRLearnerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Effect, Ate, AteInterval may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DRLearner struct {
@@ -1718,6 +1728,8 @@ func (e *DRLearner) bind(m *Model) {
 
 var NewDRLearner = newOf[DRLearner, DRLearnerParams](dRLearnerInfo)
 var RestoreDRLearner = restoreOf[DRLearner](dRLearnerInfo)
+var LoadDRLearner = loadOf[DRLearner](dRLearnerInfo)
+var LoadDRLearnerFile = loadFileOf[DRLearner](dRLearnerInfo)
 
 var dRLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[DRLearnerFitArgs]}
 
@@ -2015,7 +2027,7 @@ var nearestNeighborMatchInfo = &estimatorInfo{name: "NearestNeighborMatch", para
 
 // SLearner is S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner).
 //
-// Make it with NewSLearner; its parameters are the fields of SLearnerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSLearner makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SLearner (no LoadSLearner): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSLearner; its parameters are the fields of SLearnerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSLearner makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSLearner makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSLearnerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Effect, Ate, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SLearner struct {
@@ -2048,6 +2060,8 @@ func (e *SLearner) bind(m *Model) {
 
 var NewSLearner = newOf[SLearner, SLearnerParams](sLearnerInfo)
 var RestoreSLearner = restoreOf[SLearner](sLearnerInfo)
+var LoadSLearner = loadOf[SLearner](sLearnerInfo)
+var LoadSLearnerFile = loadFileOf[SLearner](sLearnerInfo)
 
 var sLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[SLearnerFitArgs]}
 
@@ -2128,7 +2142,7 @@ var sLearnerInfo = &estimatorInfo{name: "SLearner", params: paramsOf[SLearnerPar
 
 // TLearner is T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
 //
-// Make it with NewTLearner; its parameters are the fields of TLearnerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTLearner makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TLearner (no LoadTLearner): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewTLearner; its parameters are the fields of TLearnerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTLearner makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTLearner makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTLearnerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Effect, Ate, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TLearner struct {
@@ -2161,6 +2175,8 @@ func (e *TLearner) bind(m *Model) {
 
 var NewTLearner = newOf[TLearner, TLearnerParams](tLearnerInfo)
 var RestoreTLearner = restoreOf[TLearner](tLearnerInfo)
+var LoadTLearner = loadOf[TLearner](tLearnerInfo)
+var LoadTLearnerFile = loadFileOf[TLearner](tLearnerInfo)
 
 var tLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[TLearnerFitArgs]}
 
@@ -2241,7 +2257,7 @@ var tLearnerInfo = &estimatorInfo{name: "TLearner", params: paramsOf[TLearnerPar
 
 // XLearner is X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).
 //
-// Make it with NewXLearner; its parameters are the fields of XLearnerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewXLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreXLearner makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve XLearner (no LoadXLearner): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewXLearner; its parameters are the fields of XLearnerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewXLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreXLearner makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadXLearner makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadXLearnerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Effect, Ate, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type XLearner struct {
@@ -2276,6 +2292,8 @@ func (e *XLearner) bind(m *Model) {
 
 var NewXLearner = newOf[XLearner, XLearnerParams](xLearnerInfo)
 var RestoreXLearner = restoreOf[XLearner](xLearnerInfo)
+var LoadXLearner = loadOf[XLearner](xLearnerInfo)
+var LoadXLearnerFile = loadFileOf[XLearner](xLearnerInfo)
 
 var xLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[XLearnerFitArgs]}
 
@@ -2589,7 +2607,7 @@ var choleskyInfo = &estimatorInfo{name: "Cholesky", params: paramsOf[CholeskyPar
 
 // CNNClassifier is A small convolutional image classifier with the scikit-learn interface.
 //
-// Make it with NewCNNClassifier; its parameters are the fields of CNNClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreCNNClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CNNClassifier (no LoadCNNClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCNNClassifier; its parameters are the fields of CNNClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreCNNClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCNNClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCNNClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CNNClassifier struct {
@@ -2631,6 +2649,8 @@ func NewCNNClassifier(inputShape []float64, p CNNClassifierParams, more ...Optio
 }
 
 var RestoreCNNClassifier = restoreOf[CNNClassifier](cNNClassifierInfo)
+var LoadCNNClassifier = loadOf[CNNClassifier](cNNClassifierInfo)
+var LoadCNNClassifierFile = loadFileOf[CNNClassifier](cNNClassifierInfo)
 
 var cNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -4167,7 +4187,7 @@ var frankCopulaInfo = &estimatorInfo{name: "FrankCopula", params: paramsOf[Frank
 
 // EmpiricalCovariance is Maximum likelihood covariance estimator.
 //
-// Make it with NewEmpiricalCovariance; its parameters are the fields of EmpiricalCovarianceParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewEmpiricalCovariance checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreEmpiricalCovariance makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve EmpiricalCovariance (no LoadEmpiricalCovariance): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewEmpiricalCovariance; its parameters are the fields of EmpiricalCovarianceParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewEmpiricalCovariance checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreEmpiricalCovariance makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadEmpiricalCovariance makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadEmpiricalCovarianceFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type EmpiricalCovariance struct {
@@ -4194,6 +4214,8 @@ func (e *EmpiricalCovariance) bind(m *Model) {
 
 var NewEmpiricalCovariance = newOf[EmpiricalCovariance, EmpiricalCovarianceParams](empiricalCovarianceInfo)
 var RestoreEmpiricalCovariance = restoreOf[EmpiricalCovariance](empiricalCovarianceInfo)
+var LoadEmpiricalCovariance = loadOf[EmpiricalCovariance](empiricalCovarianceInfo)
+var LoadEmpiricalCovarianceFile = loadFileOf[EmpiricalCovariance](empiricalCovarianceInfo)
 
 var empiricalCovarianceFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -4276,7 +4298,7 @@ var empiricalCovarianceInfo = &estimatorInfo{name: "EmpiricalCovariance", params
 
 // ShrunkCovariance is Covariance estimator with shrinkage towards a scaled identity.
 //
-// Make it with NewShrunkCovariance; its parameters are the fields of ShrunkCovarianceParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewShrunkCovariance checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreShrunkCovariance makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ShrunkCovariance (no LoadShrunkCovariance): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewShrunkCovariance; its parameters are the fields of ShrunkCovarianceParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewShrunkCovariance checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreShrunkCovariance makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadShrunkCovariance makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadShrunkCovarianceFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ShrunkCovariance struct {
@@ -4304,6 +4326,8 @@ func (e *ShrunkCovariance) bind(m *Model) {
 
 var NewShrunkCovariance = newOf[ShrunkCovariance, ShrunkCovarianceParams](shrunkCovarianceInfo)
 var RestoreShrunkCovariance = restoreOf[ShrunkCovariance](shrunkCovarianceInfo)
+var LoadShrunkCovariance = loadOf[ShrunkCovariance](shrunkCovarianceInfo)
+var LoadShrunkCovarianceFile = loadFileOf[ShrunkCovariance](shrunkCovarianceInfo)
 
 var shrunkCovarianceFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -4386,7 +4410,7 @@ var shrunkCovarianceInfo = &estimatorInfo{name: "ShrunkCovariance", params: para
 
 // LedoitWolf is Ledoit-Wolf shrinkage covariance estimator.
 //
-// Make it with NewLedoitWolf; its parameters are the fields of LedoitWolfParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLedoitWolf checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLedoitWolf makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LedoitWolf (no LoadLedoitWolf): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLedoitWolf; its parameters are the fields of LedoitWolfParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLedoitWolf checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLedoitWolf makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLedoitWolf makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLedoitWolfFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LedoitWolf struct {
@@ -4414,6 +4438,8 @@ func (e *LedoitWolf) bind(m *Model) {
 
 var NewLedoitWolf = newOf[LedoitWolf, LedoitWolfParams](ledoitWolfInfo)
 var RestoreLedoitWolf = restoreOf[LedoitWolf](ledoitWolfInfo)
+var LoadLedoitWolf = loadOf[LedoitWolf](ledoitWolfInfo)
+var LoadLedoitWolfFile = loadFileOf[LedoitWolf](ledoitWolfInfo)
 
 var ledoitWolfFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -4501,7 +4527,7 @@ var ledoitWolfInfo = &estimatorInfo{name: "LedoitWolf", params: paramsOf[LedoitW
 
 // OAS is Oracle Approximating Shrinkage covariance estimator.
 //
-// Make it with NewOAS; its parameters are the fields of OASParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOAS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOAS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OAS (no LoadOAS): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewOAS; its parameters are the fields of OASParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOAS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOAS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOAS makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOASFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OAS struct {
@@ -4528,6 +4554,8 @@ func (e *OAS) bind(m *Model) {
 
 var NewOAS = newOf[OAS, OASParams](oASInfo)
 var RestoreOAS = restoreOf[OAS](oASInfo)
+var LoadOAS = loadOf[OAS](oASInfo)
+var LoadOASFile = loadFileOf[OAS](oASInfo)
 
 var oASFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -4931,7 +4959,7 @@ var workerInfo = &estimatorInfo{name: "Worker", params: paramsOf[WorkerParams], 
 
 // CSP is Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs.
 //
-// Make it with NewCSP; its parameters are the fields of CSPParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCSP checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCSP makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CSP (no LoadCSP): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCSP; its parameters are the fields of CSPParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCSP checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCSP makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCSP makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCSPFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Transform, FitTransform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CSP struct {
@@ -4963,6 +4991,8 @@ func (e *CSP) bind(m *Model) {
 
 var NewCSP = newOf[CSP, CSPParams](cSPInfo)
 var RestoreCSP = restoreOf[CSP](cSPInfo)
+var LoadCSP = loadOf[CSP](cSPInfo)
+var LoadCSPFile = loadFileOf[CSP](cSPInfo)
 
 var cSPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5008,7 +5038,7 @@ var cSPInfo = &estimatorInfo{name: "CSP", params: paramsOf[CSPParams], wrap: wra
 
 // SPoC is Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target.
 //
-// Make it with NewSPoC; its parameters are the fields of SPoCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSPoC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSPoC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SPoC (no LoadSPoC): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSPoC; its parameters are the fields of SPoCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSPoC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSPoC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSPoC makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSPoCFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Transform, FitTransform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SPoC struct {
@@ -5036,6 +5066,8 @@ func (e *SPoC) bind(m *Model) {
 
 var NewSPoC = newOf[SPoC, SPoCParams](sPoCInfo)
 var RestoreSPoC = restoreOf[SPoC](sPoCInfo)
+var LoadSPoC = loadOf[SPoC](sPoCInfo)
+var LoadSPoCFile = loadFileOf[SPoC](sPoCInfo)
 
 var sPoCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5078,7 +5110,7 @@ var sPoCInfo = &estimatorInfo{name: "SPoC", params: paramsOf[SPoCParams], wrap: 
 
 // Xdawn is xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs).
 //
-// Make it with NewXdawn; its parameters are the fields of XdawnParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewXdawn checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreXdawn makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Xdawn (no LoadXdawn): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewXdawn; its parameters are the fields of XdawnParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewXdawn checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreXdawn makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadXdawn makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadXdawnFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Xdawn struct {
@@ -5103,6 +5135,8 @@ func (e *Xdawn) bind(m *Model) {
 
 var NewXdawn = newOf[Xdawn, XdawnParams](xdawnInfo)
 var RestoreXdawn = restoreOf[Xdawn](xdawnInfo)
+var LoadXdawn = loadOf[Xdawn](xdawnInfo)
+var LoadXdawnFile = loadFileOf[Xdawn](xdawnInfo)
 
 var xdawnFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5140,7 +5174,7 @@ var xdawnInfo = &estimatorInfo{name: "Xdawn", params: paramsOf[XdawnParams], wra
 
 // DARTRegressor is Gradient boosting with DART dropout, squared-error loss.
 //
-// Make it with NewDARTRegressor; its parameters are the fields of DARTRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDARTRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDARTRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DARTRegressor (no LoadDARTRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewDARTRegressor; its parameters are the fields of DARTRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDARTRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDARTRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDARTRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDARTRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DARTRegressor struct {
@@ -5182,6 +5216,8 @@ func (e *DARTRegressor) bind(m *Model) {
 
 var NewDARTRegressor = newOf[DARTRegressor, DARTRegressorParams](dARTRegressorInfo)
 var RestoreDARTRegressor = restoreOf[DARTRegressor](dARTRegressorInfo)
+var LoadDARTRegressor = loadOf[DARTRegressor](dARTRegressorInfo)
+var LoadDARTRegressorFile = loadFileOf[DARTRegressor](dARTRegressorInfo)
 
 var dARTRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5253,7 +5289,7 @@ var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", params: paramsOf[D
 
 // DARTClassifier is Gradient boosting with DART dropout, classification.
 //
-// Make it with NewDARTClassifier; its parameters are the fields of DARTClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDARTClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDARTClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DARTClassifier (no LoadDARTClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewDARTClassifier; its parameters are the fields of DARTClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDARTClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDARTClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDARTClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDARTClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DARTClassifier struct {
@@ -5299,6 +5335,8 @@ func (e *DARTClassifier) bind(m *Model) {
 
 var NewDARTClassifier = newOf[DARTClassifier, DARTClassifierParams](dARTClassifierInfo)
 var RestoreDARTClassifier = restoreOf[DARTClassifier](dARTClassifierInfo)
+var LoadDARTClassifier = loadOf[DARTClassifier](dARTClassifierInfo)
+var LoadDARTClassifierFile = loadFileOf[DARTClassifier](dARTClassifierInfo)
 
 var dARTClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5719,7 +5757,7 @@ var dBSCANInfo = &estimatorInfo{name: "DBSCAN", params: paramsOf[DBSCANParams], 
 
 // LinearDiscriminantAnalysis is Linear discriminant analysis classifier and supervised dimensionality reduction.
 //
-// Make it with NewLinearDiscriminantAnalysis; its parameters are the fields of LinearDiscriminantAnalysisParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLinearDiscriminantAnalysis checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLinearDiscriminantAnalysis makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LinearDiscriminantAnalysis (no LoadLinearDiscriminantAnalysis): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's LinearDiscriminantAnalysisGetFeatureNamesOutArgs.
+// Make it with NewLinearDiscriminantAnalysis; its parameters are the fields of LinearDiscriminantAnalysisParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLinearDiscriminantAnalysis checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLinearDiscriminantAnalysis makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLinearDiscriminantAnalysis makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLinearDiscriminantAnalysisFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's LinearDiscriminantAnalysisGetFeatureNamesOutArgs.
 //
 // The X of Fit, Predict, PredictProba, PredictLogProba, PredictJointLogProba, DecisionFunction, Transform, FitTransform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LinearDiscriminantAnalysis struct {
@@ -5758,6 +5796,8 @@ func (e *LinearDiscriminantAnalysis) bind(m *Model) {
 
 var NewLinearDiscriminantAnalysis = newOf[LinearDiscriminantAnalysis, LinearDiscriminantAnalysisParams](linearDiscriminantAnalysisInfo)
 var RestoreLinearDiscriminantAnalysis = restoreOf[LinearDiscriminantAnalysis](linearDiscriminantAnalysisInfo)
+var LoadLinearDiscriminantAnalysis = loadOf[LinearDiscriminantAnalysis](linearDiscriminantAnalysisInfo)
+var LoadLinearDiscriminantAnalysisFile = loadFileOf[LinearDiscriminantAnalysis](linearDiscriminantAnalysisInfo)
 
 var linearDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5842,7 +5882,7 @@ var linearDiscriminantAnalysisInfo = &estimatorInfo{name: "LinearDiscriminantAna
 
 // QuadraticDiscriminantAnalysis is Quadratic discriminant analysis classifier.
 //
-// Make it with NewQuadraticDiscriminantAnalysis; its parameters are the fields of QuadraticDiscriminantAnalysisParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewQuadraticDiscriminantAnalysis checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreQuadraticDiscriminantAnalysis makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve QuadraticDiscriminantAnalysis (no LoadQuadraticDiscriminantAnalysis): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewQuadraticDiscriminantAnalysis; its parameters are the fields of QuadraticDiscriminantAnalysisParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewQuadraticDiscriminantAnalysis checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreQuadraticDiscriminantAnalysis makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadQuadraticDiscriminantAnalysis makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadQuadraticDiscriminantAnalysisFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, PredictLogProba, PredictJointLogProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type QuadraticDiscriminantAnalysis struct {
@@ -5873,6 +5913,8 @@ func (e *QuadraticDiscriminantAnalysis) bind(m *Model) {
 
 var NewQuadraticDiscriminantAnalysis = newOf[QuadraticDiscriminantAnalysis, QuadraticDiscriminantAnalysisParams](quadraticDiscriminantAnalysisInfo)
 var RestoreQuadraticDiscriminantAnalysis = restoreOf[QuadraticDiscriminantAnalysis](quadraticDiscriminantAnalysisInfo)
+var LoadQuadraticDiscriminantAnalysis = loadOf[QuadraticDiscriminantAnalysis](quadraticDiscriminantAnalysisInfo)
+var LoadQuadraticDiscriminantAnalysisFile = loadFileOf[QuadraticDiscriminantAnalysis](quadraticDiscriminantAnalysisInfo)
 
 var quadraticDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -8425,7 +8467,7 @@ var permutationExplainerInfo = &estimatorInfo{name: "PermutationExplainer", para
 
 // ImportedTreeModel is A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model.
 //
-// Make it with NewImportedTreeModel; its parameters are the fields of ImportedTreeModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewImportedTreeModel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreImportedTreeModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ImportedTreeModel (no LoadImportedTreeModel): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ImportedTreeModelPredictArgs.
+// Make it with NewImportedTreeModel; its parameters are the fields of ImportedTreeModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewImportedTreeModel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreImportedTreeModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadImportedTreeModel makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadImportedTreeModelFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ImportedTreeModelPredictArgs.
 //
 // The X of Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ImportedTreeModel struct {
@@ -8467,6 +8509,8 @@ func (e *ImportedTreeModel) bind(m *Model) {
 
 var NewImportedTreeModel = newOf[ImportedTreeModel, ImportedTreeModelParams](importedTreeModelInfo)
 var RestoreImportedTreeModel = restoreOf[ImportedTreeModel](importedTreeModelInfo)
+var LoadImportedTreeModel = loadOf[ImportedTreeModel](importedTreeModelInfo)
+var LoadImportedTreeModelFile = loadFileOf[ImportedTreeModel](importedTreeModelInfo)
 
 // NTrees returns the fitted attribute n_trees_: Number of trees.
 func (e *ImportedTreeModel) NTrees() (int64, error) {
@@ -8941,7 +8985,7 @@ var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params
 
 // CountVectorizer is Convert a collection of text documents to a sparse matrix of token counts.
 //
-// Make it with NewCountVectorizer; its parameters are the fields of CountVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCountVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCountVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CountVectorizer (no LoadCountVectorizer): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCountVectorizer; its parameters are the fields of CountVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCountVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCountVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCountVectorizer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCountVectorizerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CountVectorizer struct {
@@ -8978,6 +9022,8 @@ func (e *CountVectorizer) bind(m *Model) {
 
 var NewCountVectorizer = newOf[CountVectorizer, CountVectorizerParams](countVectorizerInfo)
 var RestoreCountVectorizer = restoreOf[CountVectorizer](countVectorizerInfo)
+var LoadCountVectorizer = loadOf[CountVectorizer](countVectorizerInfo)
+var LoadCountVectorizerFile = loadFileOf[CountVectorizer](countVectorizerInfo)
 
 // Fit: Learn the vocabulary of `raw_documents` (a list of str or bytes): every distinct feature of
 // the analyzer, sorted, then max_df, min_df and max_features applied. Returns the vectorizer.
@@ -9068,7 +9114,7 @@ var countVectorizerInfo = &estimatorInfo{name: "CountVectorizer", params: params
 
 // TfidfVectorizer is Convert a collection of raw documents to a sparse matrix of TF-IDF features. The weights and the row norms are computed in float32 in a fixed order, so every device returns the same bits; scikit-learn computes them in float64 (dtype=float64, the default), so the values differ from scikit-learn's in the last digits of a float32. The idf follows scikit-learn: ln((1 + n) / (1 + df)) + 1 with smooth_idf, ln(n / df) + 1 without; ties among equally frequent terms under max_features keep the earlier term in sorted order.
 //
-// Make it with NewTfidfVectorizer; its parameters are the fields of TfidfVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTfidfVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTfidfVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TfidfVectorizer (no LoadTfidfVectorizer): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewTfidfVectorizer; its parameters are the fields of TfidfVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTfidfVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTfidfVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTfidfVectorizer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTfidfVectorizerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TfidfVectorizer struct {
@@ -9109,6 +9155,8 @@ func (e *TfidfVectorizer) bind(m *Model) {
 
 var NewTfidfVectorizer = newOf[TfidfVectorizer, TfidfVectorizerParams](tfidfVectorizerInfo)
 var RestoreTfidfVectorizer = restoreOf[TfidfVectorizer](tfidfVectorizerInfo)
+var LoadTfidfVectorizer = loadOf[TfidfVectorizer](tfidfVectorizerInfo)
+var LoadTfidfVectorizerFile = loadFileOf[TfidfVectorizer](tfidfVectorizerInfo)
 
 // Fit: Learn the vocabulary and the idf of `raw_documents`. Returns the vectorizer.
 //
@@ -9198,7 +9246,7 @@ var tfidfVectorizerInfo = &estimatorInfo{name: "TfidfVectorizer", params: params
 
 // HashingVectorizer is Convert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
 //
-// Make it with NewHashingVectorizer; its parameters are the fields of HashingVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHashingVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHashingVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HashingVectorizer (no LoadHashingVectorizer): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewHashingVectorizer; its parameters are the fields of HashingVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHashingVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHashingVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHashingVectorizer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHashingVectorizerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type HashingVectorizer struct {
 	*Model
 	cloner[HashingVectorizer]
@@ -9229,6 +9277,8 @@ func (e *HashingVectorizer) bind(m *Model) {
 
 var NewHashingVectorizer = newOf[HashingVectorizer, HashingVectorizerParams](hashingVectorizerInfo)
 var RestoreHashingVectorizer = restoreOf[HashingVectorizer](hashingVectorizerInfo)
+var LoadHashingVectorizer = loadOf[HashingVectorizer](hashingVectorizerInfo)
+var LoadHashingVectorizerFile = loadFileOf[HashingVectorizer](hashingVectorizerInfo)
 
 // Fit: Only checks the parameters. Returns the vectorizer.
 //
@@ -9283,7 +9333,7 @@ var hashingVectorizerInfo = &estimatorInfo{name: "HashingVectorizer", params: pa
 
 // TfidfTransformer is Transform a count matrix to a normalized TF or TF-IDF representation. The weights and the row norms are computed in float32 in a fixed order, so every device returns the same bits; scikit-learn computes in the input's float dtype (float64 for counts), so the values differ from scikit-learn's in the last digits of a float32.
 //
-// Make it with NewTfidfTransformer; its parameters are the fields of TfidfTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTfidfTransformer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTfidfTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TfidfTransformer (no LoadTfidfTransformer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's TfidfTransformerGetFeatureNamesOutArgs.
+// Make it with NewTfidfTransformer; its parameters are the fields of TfidfTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTfidfTransformer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTfidfTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTfidfTransformer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTfidfTransformerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's TfidfTransformerGetFeatureNamesOutArgs.
 //
 // The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TfidfTransformer struct {
@@ -9312,6 +9362,8 @@ func (e *TfidfTransformer) bind(m *Model) {
 
 var NewTfidfTransformer = newOf[TfidfTransformer, TfidfTransformerParams](tfidfTransformerInfo)
 var RestoreTfidfTransformer = restoreOf[TfidfTransformer](tfidfTransformerInfo)
+var LoadTfidfTransformer = loadOf[TfidfTransformer](tfidfTransformerInfo)
+var LoadTfidfTransformerFile = loadFileOf[TfidfTransformer](tfidfTransformerInfo)
 
 // Fit: Learn idf_ from `X`, a count matrix (dense or sparse) of shape (n_samples, n_features).
 // Returns the transformer.
@@ -9368,7 +9420,7 @@ var tfidfTransformerInfo = &estimatorInfo{name: "TfidfTransformer", params: para
 
 // FeatureHasher is Implement feature hashing, also known as the hashing trick.
 //
-// Make it with NewFeatureHasher; its parameters are the fields of FeatureHasherParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFeatureHasher checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFeatureHasher makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FeatureHasher (no LoadFeatureHasher): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewFeatureHasher; its parameters are the fields of FeatureHasherParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFeatureHasher checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFeatureHasher makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadFeatureHasher makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadFeatureHasherFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type FeatureHasher struct {
 	*Model
 	cloner[FeatureHasher]
@@ -9394,6 +9446,8 @@ func (e *FeatureHasher) bind(m *Model) {
 
 var NewFeatureHasher = newOf[FeatureHasher, FeatureHasherParams](featureHasherInfo)
 var RestoreFeatureHasher = restoreOf[FeatureHasher](featureHasherInfo)
+var LoadFeatureHasher = loadOf[FeatureHasher](featureHasherInfo)
+var LoadFeatureHasherFile = loadFileOf[FeatureHasher](featureHasherInfo)
 
 // Fit: Only checks the parameters. Returns the hasher.
 //
@@ -9433,7 +9487,7 @@ var featureHasherInfo = &estimatorInfo{name: "FeatureHasher", params: paramsOf[F
 
 // DictVectorizer is Transform lists of feature-value mappings to vectors.
 //
-// Make it with NewDictVectorizer; its parameters are the fields of DictVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDictVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDictVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DictVectorizer (no LoadDictVectorizer): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewDictVectorizer; its parameters are the fields of DictVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDictVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDictVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDictVectorizer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDictVectorizerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of InverseTransform, Restrict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DictVectorizer struct {
@@ -9469,6 +9523,8 @@ func (e *DictVectorizer) bind(m *Model) {
 
 var NewDictVectorizer = newOf[DictVectorizer, DictVectorizerParams](dictVectorizerInfo)
 var RestoreDictVectorizer = restoreOf[DictVectorizer](dictVectorizerInfo)
+var LoadDictVectorizer = loadOf[DictVectorizer](dictVectorizerInfo)
+var LoadDictVectorizerFile = loadFileOf[DictVectorizer](dictVectorizerInfo)
 
 // Fit: Learn the feature names of `X`, a list of dicts (feature -> number, str or list of str; also
 // accepted as one JSON text of that list). Returns the vectorizer.
@@ -10073,7 +10129,7 @@ var aRIMAInfo = &estimatorInfo{name: "ARIMA", params: paramsOf[ARIMAParams], wra
 
 // AutoTheta is Automatic theta model selection.
 //
-// Make it with NewAutoTheta; its parameters are the fields of AutoThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAutoTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAutoTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AutoTheta (no LoadAutoTheta): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewAutoTheta; its parameters are the fields of AutoThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAutoTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAutoTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAutoTheta makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAutoThetaFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type AutoTheta struct {
 	*Model
 	cloner[AutoTheta]
@@ -10104,6 +10160,8 @@ func (e *AutoTheta) bind(m *Model) {
 
 var NewAutoTheta = newOf[AutoTheta, AutoThetaParams](autoThetaInfo)
 var RestoreAutoTheta = restoreOf[AutoTheta](autoThetaInfo)
+var LoadAutoTheta = loadOf[AutoTheta](autoThetaInfo)
+var LoadAutoThetaFile = loadFileOf[AutoTheta](autoThetaInfo)
 
 var autoThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10172,7 +10230,7 @@ var autoThetaInfo = &estimatorInfo{name: "AutoTheta", params: paramsOf[AutoTheta
 
 // Theta is The standard theta model (STM).
 //
-// Make it with NewTheta; its parameters are the fields of ThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Theta (no LoadTheta): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewTheta; its parameters are the fields of ThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTheta makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadThetaFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type Theta struct {
 	*Model
 	cloner[Theta]
@@ -10203,6 +10261,8 @@ func (e *Theta) bind(m *Model) {
 
 var NewTheta = newOf[Theta, ThetaParams](thetaInfo)
 var RestoreTheta = restoreOf[Theta](thetaInfo)
+var LoadTheta = loadOf[Theta](thetaInfo)
+var LoadThetaFile = loadFileOf[Theta](thetaInfo)
 
 var thetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10271,7 +10331,7 @@ var thetaInfo = &estimatorInfo{name: "Theta", params: paramsOf[ThetaParams], wra
 
 // OptimizedTheta is The optimized theta model (OTM).
 //
-// Make it with NewOptimizedTheta; its parameters are the fields of OptimizedThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOptimizedTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOptimizedTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OptimizedTheta (no LoadOptimizedTheta): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewOptimizedTheta; its parameters are the fields of OptimizedThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOptimizedTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOptimizedTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOptimizedTheta makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOptimizedThetaFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type OptimizedTheta struct {
 	*Model
 	cloner[OptimizedTheta]
@@ -10302,6 +10362,8 @@ func (e *OptimizedTheta) bind(m *Model) {
 
 var NewOptimizedTheta = newOf[OptimizedTheta, OptimizedThetaParams](optimizedThetaInfo)
 var RestoreOptimizedTheta = restoreOf[OptimizedTheta](optimizedThetaInfo)
+var LoadOptimizedTheta = loadOf[OptimizedTheta](optimizedThetaInfo)
+var LoadOptimizedThetaFile = loadFileOf[OptimizedTheta](optimizedThetaInfo)
 
 var optimizedThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10374,7 +10436,7 @@ var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", params: paramsOf
 
 // DynamicTheta is The dynamic standard theta model (DSTM).
 //
-// Make it with NewDynamicTheta; its parameters are the fields of DynamicThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDynamicTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDynamicTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DynamicTheta (no LoadDynamicTheta): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewDynamicTheta; its parameters are the fields of DynamicThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDynamicTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDynamicTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDynamicTheta makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDynamicThetaFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type DynamicTheta struct {
 	*Model
 	cloner[DynamicTheta]
@@ -10405,6 +10467,8 @@ func (e *DynamicTheta) bind(m *Model) {
 
 var NewDynamicTheta = newOf[DynamicTheta, DynamicThetaParams](dynamicThetaInfo)
 var RestoreDynamicTheta = restoreOf[DynamicTheta](dynamicThetaInfo)
+var LoadDynamicTheta = loadOf[DynamicTheta](dynamicThetaInfo)
+var LoadDynamicThetaFile = loadFileOf[DynamicTheta](dynamicThetaInfo)
 
 var dynamicThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10475,7 +10539,7 @@ var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", params: paramsOf[Dyn
 
 // DynamicOptimizedTheta is The dynamic optimized theta model (DOTM).
 //
-// Make it with NewDynamicOptimizedTheta; its parameters are the fields of DynamicOptimizedThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDynamicOptimizedTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDynamicOptimizedTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DynamicOptimizedTheta (no LoadDynamicOptimizedTheta): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewDynamicOptimizedTheta; its parameters are the fields of DynamicOptimizedThetaParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDynamicOptimizedTheta checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDynamicOptimizedTheta makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDynamicOptimizedTheta makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDynamicOptimizedThetaFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type DynamicOptimizedTheta struct {
 	*Model
 	cloner[DynamicOptimizedTheta]
@@ -10506,6 +10570,8 @@ func (e *DynamicOptimizedTheta) bind(m *Model) {
 
 var NewDynamicOptimizedTheta = newOf[DynamicOptimizedTheta, DynamicOptimizedThetaParams](dynamicOptimizedThetaInfo)
 var RestoreDynamicOptimizedTheta = restoreOf[DynamicOptimizedTheta](dynamicOptimizedThetaInfo)
+var LoadDynamicOptimizedTheta = loadOf[DynamicOptimizedTheta](dynamicOptimizedThetaInfo)
+var LoadDynamicOptimizedThetaFile = loadFileOf[DynamicOptimizedTheta](dynamicOptimizedThetaInfo)
 
 var dynamicOptimizedThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10578,7 +10644,7 @@ var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", pa
 
 // ETS is Exponential smoothing (ETS) with a fixed model.
 //
-// Make it with NewETS; its parameters are the fields of ETSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewETS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreETS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ETS (no LoadETS): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewETS; its parameters are the fields of ETSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewETS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreETS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadETS makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadETSFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type ETS struct {
 	*Model
 	cloner[ETS]
@@ -10610,6 +10676,8 @@ func (e *ETS) bind(m *Model) {
 
 var NewETS = newOf[ETS, ETSParams](eTSInfo)
 var RestoreETS = restoreOf[ETS](eTSInfo)
+var LoadETS = loadOf[ETS](eTSInfo)
+var LoadETSFile = loadFileOf[ETS](eTSInfo)
 
 var eTSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10688,7 +10756,7 @@ var eTSInfo = &estimatorInfo{name: "ETS", params: paramsOf[ETSParams], wrap: wra
 
 // CrostonClassic is Croston's method for intermittent demand.
 //
-// Make it with NewCrostonClassic; its parameters are the fields of CrostonClassicParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCrostonClassic checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCrostonClassic makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CrostonClassic (no LoadCrostonClassic): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCrostonClassic; its parameters are the fields of CrostonClassicParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCrostonClassic checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCrostonClassic makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCrostonClassic makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCrostonClassicFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type CrostonClassic struct {
 	*Model
 	cloner[CrostonClassic]
@@ -10714,6 +10782,8 @@ func (e *CrostonClassic) bind(m *Model) {
 
 var NewCrostonClassic = newOf[CrostonClassic, CrostonClassicParams](crostonClassicInfo)
 var RestoreCrostonClassic = restoreOf[CrostonClassic](crostonClassicInfo)
+var LoadCrostonClassic = loadOf[CrostonClassic](crostonClassicInfo)
+var LoadCrostonClassicFile = loadFileOf[CrostonClassic](crostonClassicInfo)
 
 var crostonClassicFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10770,7 +10840,7 @@ var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", params: paramsOf
 
 // CrostonOptimized is Croston's method with optimized smoothing parameters.
 //
-// Make it with NewCrostonOptimized; its parameters are the fields of CrostonOptimizedParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCrostonOptimized checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCrostonOptimized makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CrostonOptimized (no LoadCrostonOptimized): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCrostonOptimized; its parameters are the fields of CrostonOptimizedParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCrostonOptimized checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCrostonOptimized makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCrostonOptimized makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCrostonOptimizedFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type CrostonOptimized struct {
 	*Model
 	cloner[CrostonOptimized]
@@ -10796,6 +10866,8 @@ func (e *CrostonOptimized) bind(m *Model) {
 
 var NewCrostonOptimized = newOf[CrostonOptimized, CrostonOptimizedParams](crostonOptimizedInfo)
 var RestoreCrostonOptimized = restoreOf[CrostonOptimized](crostonOptimizedInfo)
+var LoadCrostonOptimized = loadOf[CrostonOptimized](crostonOptimizedInfo)
+var LoadCrostonOptimizedFile = loadFileOf[CrostonOptimized](crostonOptimizedInfo)
 
 var crostonOptimizedFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10852,7 +10924,7 @@ var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", params: para
 
 // CrostonSBA is Syntetos-Boylan approximation (SBA) of Croston's method.
 //
-// Make it with NewCrostonSBA; its parameters are the fields of CrostonSBAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCrostonSBA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCrostonSBA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CrostonSBA (no LoadCrostonSBA): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCrostonSBA; its parameters are the fields of CrostonSBAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCrostonSBA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCrostonSBA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCrostonSBA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCrostonSBAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type CrostonSBA struct {
 	*Model
 	cloner[CrostonSBA]
@@ -10878,6 +10950,8 @@ func (e *CrostonSBA) bind(m *Model) {
 
 var NewCrostonSBA = newOf[CrostonSBA, CrostonSBAParams](crostonSBAInfo)
 var RestoreCrostonSBA = restoreOf[CrostonSBA](crostonSBAInfo)
+var LoadCrostonSBA = loadOf[CrostonSBA](crostonSBAInfo)
+var LoadCrostonSBAFile = loadFileOf[CrostonSBA](crostonSBAInfo)
 
 var crostonSBAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -10934,7 +11008,7 @@ var crostonSBAInfo = &estimatorInfo{name: "CrostonSBA", params: paramsOf[Croston
 
 // GARCH is GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
 //
-// Make it with NewGARCH; its parameters are the fields of GARCHParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGARCH checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGARCH makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GARCH (no LoadGARCH): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewGARCH; its parameters are the fields of GARCHParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGARCH checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGARCH makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGARCH makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGARCHFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type GARCH struct {
 	*Model
 	cloner[GARCH]
@@ -10972,6 +11046,8 @@ func (e *GARCH) bind(m *Model) {
 
 var NewGARCH = newOf[GARCH, GARCHParams](gARCHInfo)
 var RestoreGARCH = restoreOf[GARCH](gARCHInfo)
+var LoadGARCH = loadOf[GARCH](gARCHInfo)
+var LoadGARCHFile = loadFileOf[GARCH](gARCHInfo)
 
 var gARCHFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[GARCHFitArgs]}
 
@@ -11091,7 +11167,7 @@ var gARCHInfo = &estimatorInfo{name: "GARCH", params: paramsOf[GARCHParams], wra
 
 // VAR is Vector autoregression estimated by OLS.
 //
-// Make it with NewVAR; its parameters are the fields of VARParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreVAR makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve VAR (no LoadVAR): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewVAR; its parameters are the fields of VARParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreVAR makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadVAR makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadVARFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Forecast may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type VAR struct {
@@ -11123,6 +11199,8 @@ func NewVAR(endog *Matrix[float64], p VARParams, more ...Option) (*VAR, error) {
 }
 
 var RestoreVAR = restoreOf[VAR](vARInfo)
+var LoadVAR = loadOf[VAR](vARInfo)
+var LoadVARFile = loadFileOf[VAR](vARInfo)
 
 var vARFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[VARFitArgs]}
 
@@ -11207,7 +11285,7 @@ var vARInfo = &estimatorInfo{name: "VAR", params: paramsOf[VARParams], wrap: wra
 
 // STL is Season-Trend decomposition using Loess.
 //
-// Make it with NewSTL; its parameters are the fields of STLParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSTL makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve STL (no LoadSTL): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSTL; its parameters are the fields of STLParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSTL makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSTL makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSTLFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type STL struct {
 	*Model
 	cloner[STL]
@@ -11242,6 +11320,8 @@ func NewSTL(endog *Matrix[float64], p STLParams, more ...Option) (*STL, error) {
 }
 
 var RestoreSTL = restoreOf[STL](sTLInfo)
+var LoadSTL = loadOf[STL](sTLInfo)
+var LoadSTLFile = loadFileOf[STL](sTLInfo)
 
 var sTLFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[STLFitArgs]}
 
@@ -11533,7 +11613,7 @@ var exponentialSmoothingInfo = &estimatorInfo{name: "ExponentialSmoothing", para
 
 // AutoARIMA is Automatic ARIMA order selection for a batch of series.
 //
-// Make it with NewAutoARIMA; its parameters are the fields of AutoARIMAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAutoARIMA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AutoARIMA (no LoadAutoARIMA): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewAutoARIMA; its parameters are the fields of AutoARIMAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAutoARIMA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAutoARIMA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAutoARIMAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type AutoARIMA struct {
 	*Model
 	cloner[AutoARIMA]
@@ -11585,6 +11665,8 @@ func NewAutoARIMA(endog *Matrix[float64], p AutoARIMAParams, more ...Option) (*A
 }
 
 var RestoreAutoARIMA = restoreOf[AutoARIMA](autoARIMAInfo)
+var LoadAutoARIMA = loadOf[AutoARIMA](autoARIMAInfo)
+var LoadAutoARIMAFile = loadFileOf[AutoARIMA](autoARIMAInfo)
 
 var autoARIMASearchMethod = &methodInfo{name: "search", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[AutoARIMASearchArgs]}
 
@@ -11711,7 +11793,7 @@ var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", params: paramsOf[AutoARIMA
 
 // ProphetForecaster is Prophet-style additive or multiplicative forecaster with linear growth.
 //
-// Make it with NewProphetForecaster; its parameters are the fields of ProphetForecasterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewProphetForecaster checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreProphetForecaster makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ProphetForecaster (no LoadProphetForecaster): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ProphetForecasterPredictArgs.
+// Make it with NewProphetForecaster; its parameters are the fields of ProphetForecasterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewProphetForecaster checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreProphetForecaster makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadProphetForecaster makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadProphetForecasterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ProphetForecasterPredictArgs.
 //
 // The X of Fit, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ProphetForecaster struct {
@@ -11752,6 +11834,8 @@ func (e *ProphetForecaster) bind(m *Model) {
 
 var NewProphetForecaster = newOf[ProphetForecaster, ProphetForecasterParams](prophetForecasterInfo)
 var RestoreProphetForecaster = restoreOf[ProphetForecaster](prophetForecasterInfo)
+var LoadProphetForecaster = loadOf[ProphetForecaster](prophetForecasterInfo)
+var LoadProphetForecasterFile = loadFileOf[ProphetForecaster](prophetForecasterInfo)
 
 var prophetForecasterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ProphetForecasterFitArgs]}
 
@@ -12659,7 +12743,7 @@ func (e *GradientBoostingClassifier) OobImprovement() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "oob_improvement_")
 }
 
-// OobScores returns the fitted attribute oob_scores_: With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise.
+// OobScores returns the fitted attribute oob_scores_: With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise.
 func (e *GradientBoostingClassifier) OobScores() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "oob_scores_")
 }
@@ -12827,7 +12911,7 @@ func (e *GradientBoostingRegressor) OobImprovement() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "oob_improvement_")
 }
 
-// OobScores returns the fitted attribute oob_scores_: With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise.
+// OobScores returns the fitted attribute oob_scores_: With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise.
 func (e *GradientBoostingRegressor) OobScores() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "oob_scores_")
 }
@@ -12879,7 +12963,7 @@ var gradientBoostingRegressorInfo = &estimatorInfo{name: "GradientBoostingRegres
 
 // HistGradientBoostingClassifier is Histogram gradient-boosted tree classifier with scikit-learn's parameters: best-first trees on binned features.
 //
-// Make it with NewHistGradientBoostingClassifier; its parameters are the fields of HistGradientBoostingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHistGradientBoostingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHistGradientBoostingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HistGradientBoostingClassifier (no LoadHistGradientBoostingClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewHistGradientBoostingClassifier; its parameters are the fields of HistGradientBoostingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHistGradientBoostingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHistGradientBoostingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHistGradientBoostingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHistGradientBoostingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, DecisionFunction, StagedPredict, StagedPredictProba, StagedDecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HistGradientBoostingClassifier struct {
@@ -12931,6 +13015,8 @@ func (e *HistGradientBoostingClassifier) bind(m *Model) {
 
 var NewHistGradientBoostingClassifier = newOf[HistGradientBoostingClassifier, HistGradientBoostingClassifierParams](histGradientBoostingClassifierInfo)
 var RestoreHistGradientBoostingClassifier = restoreOf[HistGradientBoostingClassifier](histGradientBoostingClassifierInfo)
+var LoadHistGradientBoostingClassifier = loadOf[HistGradientBoostingClassifier](histGradientBoostingClassifierInfo)
+var LoadHistGradientBoostingClassifierFile = loadFileOf[HistGradientBoostingClassifier](histGradientBoostingClassifierInfo)
 
 var histGradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[HistGradientBoostingClassifierFitArgs]}
 
@@ -13026,7 +13112,7 @@ var histGradientBoostingClassifierInfo = &estimatorInfo{name: "HistGradientBoost
 
 // HistGradientBoostingRegressor is Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features.
 //
-// Make it with NewHistGradientBoostingRegressor; its parameters are the fields of HistGradientBoostingRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHistGradientBoostingRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHistGradientBoostingRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HistGradientBoostingRegressor (no LoadHistGradientBoostingRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewHistGradientBoostingRegressor; its parameters are the fields of HistGradientBoostingRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHistGradientBoostingRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHistGradientBoostingRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHistGradientBoostingRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHistGradientBoostingRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, StagedPredict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HistGradientBoostingRegressor struct {
@@ -13074,6 +13160,8 @@ func (e *HistGradientBoostingRegressor) bind(m *Model) {
 
 var NewHistGradientBoostingRegressor = newOf[HistGradientBoostingRegressor, HistGradientBoostingRegressorParams](histGradientBoostingRegressorInfo)
 var RestoreHistGradientBoostingRegressor = restoreOf[HistGradientBoostingRegressor](histGradientBoostingRegressorInfo)
+var LoadHistGradientBoostingRegressor = loadOf[HistGradientBoostingRegressor](histGradientBoostingRegressorInfo)
+var LoadHistGradientBoostingRegressorFile = loadFileOf[HistGradientBoostingRegressor](histGradientBoostingRegressorInfo)
 
 var histGradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[HistGradientBoostingRegressorFitArgs]}
 
@@ -13394,7 +13482,7 @@ var experimentalTwoLevelFeatureFreqInfo = &estimatorInfo{name: "ExperimentalTwoL
 
 // VariogramModel is A variogram model, its least-squares fit to an empirical variogram and its evaluation.
 //
-// Make it with NewVariogramModel; its parameters are the fields of VariogramModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewVariogramModel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreVariogramModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve VariogramModel (no LoadVariogramModel): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewVariogramModel; its parameters are the fields of VariogramModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewVariogramModel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreVariogramModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadVariogramModel makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadVariogramModelFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Variogram, Covariance may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type VariogramModel struct {
@@ -13419,6 +13507,8 @@ func (e *VariogramModel) bind(m *Model) {
 
 var NewVariogramModel = newOf[VariogramModel, VariogramModelParams](variogramModelInfo)
 var RestoreVariogramModel = restoreOf[VariogramModel](variogramModelInfo)
+var LoadVariogramModel = loadOf[VariogramModel](variogramModelInfo)
+var LoadVariogramModelFile = loadFileOf[VariogramModel](variogramModelInfo)
 
 var variogramModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -13495,7 +13585,7 @@ var variogramModelInfo = &estimatorInfo{name: "VariogramModel", params: paramsOf
 
 // SimpleKriging is Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface.
 //
-// Make it with NewSimpleKriging; its parameters are the fields of SimpleKrigingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSimpleKriging makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SimpleKriging (no LoadSimpleKriging): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSimpleKriging; its parameters are the fields of SimpleKrigingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSimpleKriging makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSimpleKriging makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSimpleKrigingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SimpleKriging struct {
@@ -13540,6 +13630,8 @@ func NewSimpleKriging(x Value, y Value, z Value, p SimpleKrigingParams, more ...
 }
 
 var RestoreSimpleKriging = restoreOf[SimpleKriging](simpleKrigingInfo)
+var LoadSimpleKriging = loadOf[SimpleKriging](simpleKrigingInfo)
+var LoadSimpleKrigingFile = loadFileOf[SimpleKriging](simpleKrigingInfo)
 
 var simpleKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -13634,7 +13726,7 @@ var simpleKrigingInfo = &estimatorInfo{name: "SimpleKriging", params: paramsOf[S
 
 // OrdinaryKriging is Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging.
 //
-// Make it with NewOrdinaryKriging; its parameters are the fields of OrdinaryKrigingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreOrdinaryKriging makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OrdinaryKriging (no LoadOrdinaryKriging): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewOrdinaryKriging; its parameters are the fields of OrdinaryKrigingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreOrdinaryKriging makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOrdinaryKriging makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOrdinaryKrigingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OrdinaryKriging struct {
@@ -13678,6 +13770,8 @@ func NewOrdinaryKriging(x Value, y Value, z Value, p OrdinaryKrigingParams, more
 }
 
 var RestoreOrdinaryKriging = restoreOf[OrdinaryKriging](ordinaryKrigingInfo)
+var LoadOrdinaryKriging = loadOf[OrdinaryKriging](ordinaryKrigingInfo)
+var LoadOrdinaryKrigingFile = loadFileOf[OrdinaryKriging](ordinaryKrigingInfo)
 
 var ordinaryKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -13776,7 +13870,7 @@ var ordinaryKrigingInfo = &estimatorInfo{name: "OrdinaryKriging", params: params
 
 // UniversalKriging is Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms.
 //
-// Make it with NewUniversalKriging; its parameters are the fields of UniversalKrigingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreUniversalKriging makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve UniversalKriging (no LoadUniversalKriging): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewUniversalKriging; its parameters are the fields of UniversalKrigingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreUniversalKriging makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadUniversalKriging makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadUniversalKrigingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type UniversalKriging struct {
@@ -13825,6 +13919,8 @@ func NewUniversalKriging(x Value, y Value, z Value, p UniversalKrigingParams, mo
 }
 
 var RestoreUniversalKriging = restoreOf[UniversalKriging](universalKrigingInfo)
+var LoadUniversalKriging = loadOf[UniversalKriging](universalKrigingInfo)
+var LoadUniversalKrigingFile = loadFileOf[UniversalKriging](universalKrigingInfo)
 
 var universalKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -13922,7 +14018,7 @@ var universalKrigingInfo = &estimatorInfo{name: "UniversalKriging", params: para
 
 // OrdinaryKriging3D is Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D.
 //
-// Make it with NewOrdinaryKriging3D; its parameters are the fields of OrdinaryKriging3DParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreOrdinaryKriging3D makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OrdinaryKriging3D (no LoadOrdinaryKriging3D): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewOrdinaryKriging3D; its parameters are the fields of OrdinaryKriging3DParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreOrdinaryKriging3D makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOrdinaryKriging3D makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOrdinaryKriging3DFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OrdinaryKriging3D struct {
@@ -13968,6 +14064,8 @@ func NewOrdinaryKriging3D(x Value, y Value, z Value, val Value, p OrdinaryKrigin
 }
 
 var RestoreOrdinaryKriging3D = restoreOf[OrdinaryKriging3D](ordinaryKriging3DInfo)
+var LoadOrdinaryKriging3D = loadOf[OrdinaryKriging3D](ordinaryKriging3DInfo)
+var LoadOrdinaryKriging3DFile = loadFileOf[OrdinaryKriging3D](ordinaryKriging3DInfo)
 
 var ordinaryKriging3DFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -14759,7 +14857,7 @@ var productInfo = &estimatorInfo{name: "Product", wrap: wrapAs[Product], fit: ni
 
 // PageRank is PageRank scores of a directed graph by power iteration.
 //
-// Make it with NewPageRank; its parameters are the fields of PageRankParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPageRank checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePageRank makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PageRank (no LoadPageRank): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPageRank; its parameters are the fields of PageRankParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPageRank checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePageRank makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPageRank makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPageRankFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PageRank struct {
@@ -14786,6 +14884,8 @@ func (e *PageRank) bind(m *Model) {
 
 var NewPageRank = newOf[PageRank, PageRankParams](pageRankInfo)
 var RestorePageRank = restoreOf[PageRank](pageRankInfo)
+var LoadPageRank = loadOf[PageRank](pageRankInfo)
+var LoadPageRankFile = loadFileOf[PageRank](pageRankInfo)
 
 var pageRankFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -14814,7 +14914,7 @@ var pageRankInfo = &estimatorInfo{name: "PageRank", params: paramsOf[PageRankPar
 
 // Louvain is Louvain community detection on an undirected weighted graph.
 //
-// Make it with NewLouvain; its parameters are the fields of LouvainParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLouvain checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLouvain makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Louvain (no LoadLouvain): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLouvain; its parameters are the fields of LouvainParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLouvain checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLouvain makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLouvain makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLouvainFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Louvain struct {
@@ -14840,6 +14940,8 @@ func (e *Louvain) bind(m *Model) {
 
 var NewLouvain = newOf[Louvain, LouvainParams](louvainInfo)
 var RestoreLouvain = restoreOf[Louvain](louvainInfo)
+var LoadLouvain = loadOf[Louvain](louvainInfo)
+var LoadLouvainFile = loadFileOf[Louvain](louvainInfo)
 
 var louvainFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -14881,7 +14983,7 @@ var louvainInfo = &estimatorInfo{name: "Louvain", params: paramsOf[LouvainParams
 
 // Leiden is Leiden community detection on an undirected weighted graph.
 //
-// Make it with NewLeiden; its parameters are the fields of LeidenParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLeiden checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLeiden makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Leiden (no LoadLeiden): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLeiden; its parameters are the fields of LeidenParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLeiden checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLeiden makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLeiden makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLeidenFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Leiden struct {
@@ -14909,6 +15011,8 @@ func (e *Leiden) bind(m *Model) {
 
 var NewLeiden = newOf[Leiden, LeidenParams](leidenInfo)
 var RestoreLeiden = restoreOf[Leiden](leidenInfo)
+var LoadLeiden = loadOf[Leiden](leidenInfo)
+var LoadLeidenFile = loadFileOf[Leiden](leidenInfo)
 
 var leidenFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -14950,7 +15054,7 @@ var leidenInfo = &estimatorInfo{name: "Leiden", params: paramsOf[LeidenParams], 
 
 // PAGA is Partition-based graph abstraction of a neighbor graph and its groups.
 //
-// Make it with NewPAGA; its parameters are the fields of PAGAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPAGA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePAGA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PAGA (no LoadPAGA): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPAGA; its parameters are the fields of PAGAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPAGA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePAGA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPAGA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPAGAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PAGA struct {
@@ -14969,6 +15073,8 @@ func (e *PAGA) bind(m *Model) {
 
 var NewPAGA = newOf[PAGA, PAGAParams](pAGAInfo)
 var RestorePAGA = restoreOf[PAGA](pAGAInfo)
+var LoadPAGA = loadOf[PAGA](pAGAInfo)
+var LoadPAGAFile = loadFileOf[PAGA](pAGAInfo)
 
 var pAGAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -15009,7 +15115,7 @@ var pAGAInfo = &estimatorInfo{name: "PAGA", params: paramsOf[PAGAParams], wrap: 
 
 // PhenoGraph is PhenoGraph clustering of single-cell or cytometry data.
 //
-// Make it with NewPhenoGraph; its parameters are the fields of PhenoGraphParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPhenoGraph checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePhenoGraph makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PhenoGraph (no LoadPhenoGraph): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPhenoGraph; its parameters are the fields of PhenoGraphParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPhenoGraph checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePhenoGraph makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPhenoGraph makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPhenoGraphFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PhenoGraph struct {
@@ -15045,6 +15151,8 @@ func (e *PhenoGraph) bind(m *Model) {
 
 var NewPhenoGraph = newOf[PhenoGraph, PhenoGraphParams](phenoGraphInfo)
 var RestorePhenoGraph = restoreOf[PhenoGraph](phenoGraphInfo)
+var LoadPhenoGraph = loadOf[PhenoGraph](phenoGraphInfo)
+var LoadPhenoGraphFile = loadFileOf[PhenoGraph](phenoGraphInfo)
 
 var phenoGraphFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -16132,7 +16240,7 @@ var ridgeInfo = &estimatorInfo{name: "Ridge", params: paramsOf[RidgeParams], wra
 
 // LinearSVC is Linear support vector classification.
 //
-// Make it with NewLinearSVC; its parameters are the fields of LinearSVCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLinearSVC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLinearSVC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LinearSVC (no LoadLinearSVC): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLinearSVC; its parameters are the fields of LinearSVCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLinearSVC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLinearSVC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLinearSVC makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLinearSVCFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, DecisionFunction, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LinearSVC struct {
@@ -16173,6 +16281,8 @@ func (e *LinearSVC) bind(m *Model) {
 
 var NewLinearSVC = newOf[LinearSVC, LinearSVCParams](linearSVCInfo)
 var RestoreLinearSVC = restoreOf[LinearSVC](linearSVCInfo)
+var LoadLinearSVC = loadOf[LinearSVC](linearSVCInfo)
+var LoadLinearSVCFile = loadFileOf[LinearSVC](linearSVCInfo)
 
 var linearSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -16210,7 +16320,7 @@ var linearSVCInfo = &estimatorInfo{name: "LinearSVC", params: paramsOf[LinearSVC
 
 // LinearSVR is Linear support vector regression.
 //
-// Make it with NewLinearSVR; its parameters are the fields of LinearSVRParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLinearSVR checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLinearSVR makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LinearSVR (no LoadLinearSVR): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLinearSVR; its parameters are the fields of LinearSVRParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLinearSVR checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLinearSVR makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLinearSVR makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLinearSVRFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LinearSVR struct {
@@ -16248,6 +16358,8 @@ func (e *LinearSVR) bind(m *Model) {
 
 var NewLinearSVR = newOf[LinearSVR, LinearSVRParams](linearSVRInfo)
 var RestoreLinearSVR = restoreOf[LinearSVR](linearSVRInfo)
+var LoadLinearSVR = loadOf[LinearSVR](linearSVRInfo)
+var LoadLinearSVRFile = loadFileOf[LinearSVR](linearSVRInfo)
 
 var linearSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -19500,7 +19612,7 @@ var logisticRegressionInfo = &estimatorInfo{name: "LogisticRegression", params: 
 
 // QNRegressor is Linear regression on the squared or absolute loss, solved by a quasi-Newton method.
 //
-// Make it with NewQNRegressor; its parameters are the fields of QNRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewQNRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreQNRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve QNRegressor (no LoadQNRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewQNRegressor; its parameters are the fields of QNRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewQNRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreQNRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadQNRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadQNRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type QNRegressor struct {
@@ -19536,6 +19648,8 @@ func (e *QNRegressor) bind(m *Model) {
 
 var NewQNRegressor = newOf[QNRegressor, QNRegressorParams](qNRegressorInfo)
 var RestoreQNRegressor = restoreOf[QNRegressor](qNRegressorInfo)
+var LoadQNRegressor = loadOf[QNRegressor](qNRegressorInfo)
+var LoadQNRegressorFile = loadFileOf[QNRegressor](qNRegressorInfo)
 
 var qNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -20233,7 +20347,7 @@ var frozenEstimatorInfo = &estimatorInfo{name: "FrozenEstimator", params: params
 
 // GEE is Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 //
-// Make it with NewGEE; its parameters are the fields of GEEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreGEE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GEE (no LoadGEE): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewGEE; its parameters are the fields of GEEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreGEE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGEE makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGEEFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type GEE struct {
 	*Model
 	cloner[GEE]
@@ -20281,6 +20395,8 @@ func NewGEE(endog Value, exog Value, groups Value, p GEEParams, more ...Option) 
 }
 
 var RestoreGEE = restoreOf[GEE](gEEInfo)
+var LoadGEE = loadOf[GEE](gEEInfo)
+var LoadGEEFile = loadFileOf[GEE](gEEInfo)
 
 var gEEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[GEEFitArgs]}
 
@@ -20449,7 +20565,7 @@ var gEEInfo = &estimatorInfo{name: "GEE", params: paramsOf[GEEParams], wrap: wra
 
 // MixedLM is Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
 //
-// Make it with NewMixedLM; its parameters are the fields of MixedLMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMixedLM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MixedLM (no LoadMixedLM): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMixedLM; its parameters are the fields of MixedLMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMixedLM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMixedLM makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMixedLMFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type MixedLM struct {
 	*Model
 	cloner[MixedLM]
@@ -20494,6 +20610,8 @@ func NewMixedLM(endog Value, exog Value, groups Value, p MixedLMParams, more ...
 }
 
 var RestoreMixedLM = restoreOf[MixedLM](mixedLMInfo)
+var LoadMixedLM = loadOf[MixedLM](mixedLMInfo)
+var LoadMixedLMFile = loadFileOf[MixedLM](mixedLMInfo)
 
 var mixedLMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[MixedLMFitArgs]}
 
@@ -20691,7 +20809,7 @@ var mixedLMInfo = &estimatorInfo{name: "MixedLM", params: paramsOf[MixedLMParams
 
 // MixedGLM is Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
 //
-// Make it with NewMixedGLM; its parameters are the fields of MixedGLMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMixedGLM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MixedGLM (no LoadMixedGLM): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMixedGLM; its parameters are the fields of MixedGLMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMixedGLM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMixedGLM makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMixedGLMFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type MixedGLM struct {
 	*Model
 	cloner[MixedGLM]
@@ -20727,6 +20845,8 @@ func NewMixedGLM(endog Value, exog Value, groups Value, p MixedGLMParams, more .
 }
 
 var RestoreMixedGLM = restoreOf[MixedGLM](mixedGLMInfo)
+var LoadMixedGLM = loadOf[MixedGLM](mixedGLMInfo)
+var LoadMixedGLMFile = loadFileOf[MixedGLM](mixedGLMInfo)
 
 var mixedGLMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[MixedGLMFitArgs]}
 
@@ -21201,7 +21321,7 @@ var gaussianMixtureInfo = &estimatorInfo{name: "GaussianMixture", params: params
 
 // MLPRegressor is Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`.
 //
-// Make it with NewMLPRegressor; its parameters are the fields of MLPRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMLPRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMLPRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MLPRegressor (no LoadMLPRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMLPRegressor; its parameters are the fields of MLPRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMLPRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMLPRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMLPRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMLPRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MLPRegressor struct {
@@ -21250,6 +21370,8 @@ func (e *MLPRegressor) bind(m *Model) {
 
 var NewMLPRegressor = newOf[MLPRegressor, MLPRegressorParams](mLPRegressorInfo)
 var RestoreMLPRegressor = restoreOf[MLPRegressor](mLPRegressorInfo)
+var LoadMLPRegressor = loadOf[MLPRegressor](mLPRegressorInfo)
+var LoadMLPRegressorFile = loadFileOf[MLPRegressor](mLPRegressorInfo)
 
 var mLPRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21313,7 +21435,7 @@ var mLPRegressorInfo = &estimatorInfo{name: "MLPRegressor", params: paramsOf[MLP
 
 // MLPClassifier is Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`.
 //
-// Make it with NewMLPClassifier; its parameters are the fields of MLPClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMLPClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMLPClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MLPClassifier (no LoadMLPClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMLPClassifier; its parameters are the fields of MLPClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMLPClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMLPClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMLPClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMLPClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, PredictLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MLPClassifier struct {
@@ -21364,6 +21486,8 @@ func (e *MLPClassifier) bind(m *Model) {
 
 var NewMLPClassifier = newOf[MLPClassifier, MLPClassifierParams](mLPClassifierInfo)
 var RestoreMLPClassifier = restoreOf[MLPClassifier](mLPClassifierInfo)
+var LoadMLPClassifier = loadOf[MLPClassifier](mLPClassifierInfo)
+var LoadMLPClassifierFile = loadFileOf[MLPClassifier](mLPClassifierInfo)
 
 var mLPClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21429,7 +21553,7 @@ var mLPClassifierInfo = &estimatorInfo{name: "MLPClassifier", params: paramsOf[M
 
 // MultiTaskElasticNet is Multi-task elastic net: a linear model of several targets fitted together, with the penalty alpha * l1_ratio * (the sum over features of the l2 norm of their coefficients across targets) + 0.5 * alpha * (1 - l1_ratio) * ||W||^2, so a feature is used by every target or by none.
 //
-// Make it with NewMultiTaskElasticNet; its parameters are the fields of MultiTaskElasticNetParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiTaskElasticNet checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiTaskElasticNet makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultiTaskElasticNet (no LoadMultiTaskElasticNet): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMultiTaskElasticNet; its parameters are the fields of MultiTaskElasticNetParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiTaskElasticNet checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiTaskElasticNet makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMultiTaskElasticNet makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMultiTaskElasticNetFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MultiTaskElasticNet struct {
@@ -21462,6 +21586,8 @@ func (e *MultiTaskElasticNet) bind(m *Model) {
 
 var NewMultiTaskElasticNet = newOf[MultiTaskElasticNet, MultiTaskElasticNetParams](multiTaskElasticNetInfo)
 var RestoreMultiTaskElasticNet = restoreOf[MultiTaskElasticNet](multiTaskElasticNetInfo)
+var LoadMultiTaskElasticNet = loadOf[MultiTaskElasticNet](multiTaskElasticNetInfo)
+var LoadMultiTaskElasticNetFile = loadFileOf[MultiTaskElasticNet](multiTaskElasticNetInfo)
 
 var multiTaskElasticNetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21494,7 +21620,7 @@ var multiTaskElasticNetInfo = &estimatorInfo{name: "MultiTaskElasticNet", params
 
 // MultiTaskLasso is Multi-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over features of the l2 norm of their coefficients across targets), so a feature is used by every target or by none (MultiTaskElasticNet with l1_ratio 1).
 //
-// Make it with NewMultiTaskLasso; its parameters are the fields of MultiTaskLassoParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiTaskLasso checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiTaskLasso makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultiTaskLasso (no LoadMultiTaskLasso): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMultiTaskLasso; its parameters are the fields of MultiTaskLassoParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiTaskLasso checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiTaskLasso makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMultiTaskLasso makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMultiTaskLassoFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MultiTaskLasso struct {
@@ -21526,6 +21652,8 @@ func (e *MultiTaskLasso) bind(m *Model) {
 
 var NewMultiTaskLasso = newOf[MultiTaskLasso, MultiTaskLassoParams](multiTaskLassoInfo)
 var RestoreMultiTaskLasso = restoreOf[MultiTaskLasso](multiTaskLassoInfo)
+var LoadMultiTaskLasso = loadOf[MultiTaskLasso](multiTaskLassoInfo)
+var LoadMultiTaskLassoFile = loadFileOf[MultiTaskLasso](multiTaskLassoInfo)
 
 var multiTaskLassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21554,7 +21682,7 @@ var multiTaskLassoInfo = &estimatorInfo{name: "MultiTaskLasso", params: paramsOf
 
 // MultiTaskElasticNetCV is Multi-task elastic net with alpha (and l1_ratio, when a list is given) chosen by cross-validation along a warm-started regularization path; the best is refitted on all rows.
 //
-// Make it with NewMultiTaskElasticNetCV; its parameters are the fields of MultiTaskElasticNetCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiTaskElasticNetCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiTaskElasticNetCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultiTaskElasticNetCV (no LoadMultiTaskElasticNetCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMultiTaskElasticNetCV; its parameters are the fields of MultiTaskElasticNetCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiTaskElasticNetCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiTaskElasticNetCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMultiTaskElasticNetCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMultiTaskElasticNetCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MultiTaskElasticNetCV struct {
@@ -21591,6 +21719,8 @@ func (e *MultiTaskElasticNetCV) bind(m *Model) {
 
 var NewMultiTaskElasticNetCV = newOf[MultiTaskElasticNetCV, MultiTaskElasticNetCVParams](multiTaskElasticNetCVInfo)
 var RestoreMultiTaskElasticNetCV = restoreOf[MultiTaskElasticNetCV](multiTaskElasticNetCVInfo)
+var LoadMultiTaskElasticNetCV = loadOf[MultiTaskElasticNetCV](multiTaskElasticNetCVInfo)
+var LoadMultiTaskElasticNetCVFile = loadFileOf[MultiTaskElasticNetCV](multiTaskElasticNetCVInfo)
 
 var multiTaskElasticNetCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21632,7 +21762,7 @@ var multiTaskElasticNetCVInfo = &estimatorInfo{name: "MultiTaskElasticNetCV", pa
 
 // MultiTaskLassoCV is Multi-task lasso with alpha chosen by cross-validation along a warm-started regularization path; the best alpha is refitted on all rows.
 //
-// Make it with NewMultiTaskLassoCV; its parameters are the fields of MultiTaskLassoCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiTaskLassoCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiTaskLassoCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultiTaskLassoCV (no LoadMultiTaskLassoCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMultiTaskLassoCV; its parameters are the fields of MultiTaskLassoCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiTaskLassoCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiTaskLassoCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMultiTaskLassoCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMultiTaskLassoCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MultiTaskLassoCV struct {
@@ -21668,6 +21798,8 @@ func (e *MultiTaskLassoCV) bind(m *Model) {
 
 var NewMultiTaskLassoCV = newOf[MultiTaskLassoCV, MultiTaskLassoCVParams](multiTaskLassoCVInfo)
 var RestoreMultiTaskLassoCV = restoreOf[MultiTaskLassoCV](multiTaskLassoCVInfo)
+var LoadMultiTaskLassoCV = loadOf[MultiTaskLassoCV](multiTaskLassoCVInfo)
+var LoadMultiTaskLassoCVFile = loadFileOf[MultiTaskLassoCV](multiTaskLassoCVInfo)
 
 var multiTaskLassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21701,7 +21833,7 @@ var multiTaskLassoCVInfo = &estimatorInfo{name: "MultiTaskLassoCV", params: para
 
 // GaussianNB is Gaussian naive Bayes classifier.
 //
-// Make it with NewGaussianNB; its parameters are the fields of GaussianNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGaussianNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGaussianNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GaussianNB (no LoadGaussianNB): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewGaussianNB; its parameters are the fields of GaussianNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGaussianNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGaussianNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGaussianNB makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGaussianNBFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, PredictLogProba, PredictJointLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GaussianNB struct {
@@ -21728,6 +21860,8 @@ func (e *GaussianNB) bind(m *Model) {
 
 var NewGaussianNB = newOf[GaussianNB, GaussianNBParams](gaussianNBInfo)
 var RestoreGaussianNB = restoreOf[GaussianNB](gaussianNBInfo)
+var LoadGaussianNB = loadOf[GaussianNB](gaussianNBInfo)
+var LoadGaussianNBFile = loadFileOf[GaussianNB](gaussianNBInfo)
 
 var gaussianNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21794,7 +21928,7 @@ var gaussianNBInfo = &estimatorInfo{name: "GaussianNB", params: paramsOf[Gaussia
 
 // MultinomialNB is Naive Bayes classifier for multinomial (count) features.
 //
-// Make it with NewMultinomialNB; its parameters are the fields of MultinomialNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultinomialNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultinomialNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultinomialNB (no LoadMultinomialNB): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMultinomialNB; its parameters are the fields of MultinomialNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultinomialNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultinomialNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMultinomialNB makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMultinomialNBFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, PredictLogProba, PredictJointLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MultinomialNB struct {
@@ -21822,6 +21956,8 @@ func (e *MultinomialNB) bind(m *Model) {
 
 var NewMultinomialNB = newOf[MultinomialNB, MultinomialNBParams](multinomialNBInfo)
 var RestoreMultinomialNB = restoreOf[MultinomialNB](multinomialNBInfo)
+var LoadMultinomialNB = loadOf[MultinomialNB](multinomialNBInfo)
+var LoadMultinomialNBFile = loadFileOf[MultinomialNB](multinomialNBInfo)
 
 var multinomialNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21878,7 +22014,7 @@ var multinomialNBInfo = &estimatorInfo{name: "MultinomialNB", params: paramsOf[M
 
 // BernoulliNB is Naive Bayes classifier for binary features.
 //
-// Make it with NewBernoulliNB; its parameters are the fields of BernoulliNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBernoulliNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBernoulliNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve BernoulliNB (no LoadBernoulliNB): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewBernoulliNB; its parameters are the fields of BernoulliNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBernoulliNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBernoulliNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBernoulliNB makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBernoulliNBFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, PredictLogProba, PredictJointLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type BernoulliNB struct {
@@ -21907,6 +22043,8 @@ func (e *BernoulliNB) bind(m *Model) {
 
 var NewBernoulliNB = newOf[BernoulliNB, BernoulliNBParams](bernoulliNBInfo)
 var RestoreBernoulliNB = restoreOf[BernoulliNB](bernoulliNBInfo)
+var LoadBernoulliNB = loadOf[BernoulliNB](bernoulliNBInfo)
+var LoadBernoulliNBFile = loadFileOf[BernoulliNB](bernoulliNBInfo)
 
 var bernoulliNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -21973,7 +22111,7 @@ var bernoulliNBInfo = &estimatorInfo{name: "BernoulliNB", params: paramsOf[Berno
 
 // ComplementNB is Complement naive Bayes classifier, suited to imbalanced text data.
 //
-// Make it with NewComplementNB; its parameters are the fields of ComplementNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewComplementNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreComplementNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ComplementNB (no LoadComplementNB): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewComplementNB; its parameters are the fields of ComplementNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewComplementNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreComplementNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadComplementNB makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadComplementNBFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, PredictLogProba, PredictJointLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ComplementNB struct {
@@ -22002,6 +22140,8 @@ func (e *ComplementNB) bind(m *Model) {
 
 var NewComplementNB = newOf[ComplementNB, ComplementNBParams](complementNBInfo)
 var RestoreComplementNB = restoreOf[ComplementNB](complementNBInfo)
+var LoadComplementNB = loadOf[ComplementNB](complementNBInfo)
+var LoadComplementNBFile = loadFileOf[ComplementNB](complementNBInfo)
 
 var complementNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -22063,7 +22203,7 @@ var complementNBInfo = &estimatorInfo{name: "ComplementNB", params: paramsOf[Com
 
 // CategoricalNB is Naive Bayes classifier for categorical features.
 //
-// Make it with NewCategoricalNB; its parameters are the fields of CategoricalNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCategoricalNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCategoricalNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CategoricalNB (no LoadCategoricalNB): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCategoricalNB; its parameters are the fields of CategoricalNBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCategoricalNB checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCategoricalNB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCategoricalNB makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCategoricalNBFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, PredictLogProba, PredictJointLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CategoricalNB struct {
@@ -22092,6 +22232,8 @@ func (e *CategoricalNB) bind(m *Model) {
 
 var NewCategoricalNB = newOf[CategoricalNB, CategoricalNBParams](categoricalNBInfo)
 var RestoreCategoricalNB = restoreOf[CategoricalNB](categoricalNBInfo)
+var LoadCategoricalNB = loadOf[CategoricalNB](categoricalNBInfo)
+var LoadCategoricalNBFile = loadFileOf[CategoricalNB](categoricalNBInfo)
 
 var categoricalNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -22815,7 +22957,7 @@ var kNeighborsRegressorInfo = &estimatorInfo{name: "KNeighborsRegressor", params
 
 // RadiusNeighborsClassifier is Classifier that votes among the training points within a radius.
 //
-// Make it with NewRadiusNeighborsClassifier; its parameters are the fields of RadiusNeighborsClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRadiusNeighborsClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRadiusNeighborsClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RadiusNeighborsClassifier (no LoadRadiusNeighborsClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewRadiusNeighborsClassifier; its parameters are the fields of RadiusNeighborsClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRadiusNeighborsClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRadiusNeighborsClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRadiusNeighborsClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRadiusNeighborsClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, Score, RadiusNeighbors, RadiusNeighborsGraph may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RadiusNeighborsClassifier struct {
@@ -22855,6 +22997,8 @@ func (e *RadiusNeighborsClassifier) bind(m *Model) {
 
 var NewRadiusNeighborsClassifier = newOf[RadiusNeighborsClassifier, RadiusNeighborsClassifierParams](radiusNeighborsClassifierInfo)
 var RestoreRadiusNeighborsClassifier = restoreOf[RadiusNeighborsClassifier](radiusNeighborsClassifierInfo)
+var LoadRadiusNeighborsClassifier = loadOf[RadiusNeighborsClassifier](radiusNeighborsClassifierInfo)
+var LoadRadiusNeighborsClassifierFile = loadFileOf[RadiusNeighborsClassifier](radiusNeighborsClassifierInfo)
 
 var radiusNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -22972,7 +23116,7 @@ var radiusNeighborsClassifierInfo = &estimatorInfo{name: "RadiusNeighborsClassif
 
 // RadiusNeighborsRegressor is Regressor that averages the targets of the training points within a radius.
 //
-// Make it with NewRadiusNeighborsRegressor; its parameters are the fields of RadiusNeighborsRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRadiusNeighborsRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRadiusNeighborsRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RadiusNeighborsRegressor (no LoadRadiusNeighborsRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewRadiusNeighborsRegressor; its parameters are the fields of RadiusNeighborsRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRadiusNeighborsRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRadiusNeighborsRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRadiusNeighborsRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRadiusNeighborsRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score, RadiusNeighbors, RadiusNeighborsGraph may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RadiusNeighborsRegressor struct {
@@ -23010,6 +23154,8 @@ func (e *RadiusNeighborsRegressor) bind(m *Model) {
 
 var NewRadiusNeighborsRegressor = newOf[RadiusNeighborsRegressor, RadiusNeighborsRegressorParams](radiusNeighborsRegressorInfo)
 var RestoreRadiusNeighborsRegressor = restoreOf[RadiusNeighborsRegressor](radiusNeighborsRegressorInfo)
+var LoadRadiusNeighborsRegressor = loadOf[RadiusNeighborsRegressor](radiusNeighborsRegressorInfo)
+var LoadRadiusNeighborsRegressorFile = loadFileOf[RadiusNeighborsRegressor](radiusNeighborsRegressorInfo)
 
 var radiusNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -23239,7 +23385,7 @@ var iVFIndexInfo = &estimatorInfo{name: "IVFIndex", params: paramsOf[IVFIndexPar
 
 // NonlinearMixedEffects is Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation).
 //
-// Make it with NewNonlinearMixedEffects; its parameters are the fields of NonlinearMixedEffectsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNonlinearMixedEffects checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNonlinearMixedEffects makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NonlinearMixedEffects (no LoadNonlinearMixedEffects): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's NonlinearMixedEffectsPredictArgs.
+// Make it with NewNonlinearMixedEffects; its parameters are the fields of NonlinearMixedEffectsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNonlinearMixedEffects checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNonlinearMixedEffects makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadNonlinearMixedEffects makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadNonlinearMixedEffectsFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's NonlinearMixedEffectsPredictArgs.
 //
 // The X of Fit, Predict, Simulate may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type NonlinearMixedEffects struct {
@@ -23335,6 +23481,8 @@ func (e *NonlinearMixedEffects) bind(m *Model) {
 
 var NewNonlinearMixedEffects = newOf[NonlinearMixedEffects, NonlinearMixedEffectsParams](nonlinearMixedEffectsInfo)
 var RestoreNonlinearMixedEffects = restoreOf[NonlinearMixedEffects](nonlinearMixedEffectsInfo)
+var LoadNonlinearMixedEffects = loadOf[NonlinearMixedEffects](nonlinearMixedEffectsInfo)
+var LoadNonlinearMixedEffectsFile = loadFileOf[NonlinearMixedEffects](nonlinearMixedEffectsInfo)
 
 var nonlinearMixedEffectsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[NonlinearMixedEffectsFitArgs]}
 
@@ -49837,7 +49985,7 @@ var batchSourceInfo = &estimatorInfo{name: "BatchSource", params: paramsOf[Batch
 
 // OrthogonalMatchingPursuit is Orthogonal matching pursuit: a linear model with at most n_nonzero_coefs nonzero coefficients (or the fewest that bring the residual's squared norm down to tol), chosen greedily one feature at a time and refitted by least squares after each.
 //
-// Make it with NewOrthogonalMatchingPursuit; its parameters are the fields of OrthogonalMatchingPursuitParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOrthogonalMatchingPursuit checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOrthogonalMatchingPursuit makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OrthogonalMatchingPursuit (no LoadOrthogonalMatchingPursuit): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewOrthogonalMatchingPursuit; its parameters are the fields of OrthogonalMatchingPursuitParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOrthogonalMatchingPursuit checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOrthogonalMatchingPursuit makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOrthogonalMatchingPursuit makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOrthogonalMatchingPursuitFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OrthogonalMatchingPursuit struct {
@@ -49865,6 +50013,8 @@ func (e *OrthogonalMatchingPursuit) bind(m *Model) {
 
 var NewOrthogonalMatchingPursuit = newOf[OrthogonalMatchingPursuit, OrthogonalMatchingPursuitParams](orthogonalMatchingPursuitInfo)
 var RestoreOrthogonalMatchingPursuit = restoreOf[OrthogonalMatchingPursuit](orthogonalMatchingPursuitInfo)
+var LoadOrthogonalMatchingPursuit = loadOf[OrthogonalMatchingPursuit](orthogonalMatchingPursuitInfo)
+var LoadOrthogonalMatchingPursuitFile = loadFileOf[OrthogonalMatchingPursuit](orthogonalMatchingPursuitInfo)
 
 var orthogonalMatchingPursuitFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -49890,7 +50040,7 @@ var orthogonalMatchingPursuitInfo = &estimatorInfo{name: "OrthogonalMatchingPurs
 
 // OrthogonalMatchingPursuitCV is Orthogonal matching pursuit with the number of nonzero coefficients chosen by cross-validation: each fold's pursuit path is scored on its held-out rows, and the step with the least mean error is refitted on all rows.
 //
-// Make it with NewOrthogonalMatchingPursuitCV; its parameters are the fields of OrthogonalMatchingPursuitCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOrthogonalMatchingPursuitCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOrthogonalMatchingPursuitCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OrthogonalMatchingPursuitCV (no LoadOrthogonalMatchingPursuitCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewOrthogonalMatchingPursuitCV; its parameters are the fields of OrthogonalMatchingPursuitCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOrthogonalMatchingPursuitCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOrthogonalMatchingPursuitCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOrthogonalMatchingPursuitCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOrthogonalMatchingPursuitCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OrthogonalMatchingPursuitCV struct {
@@ -49920,6 +50070,8 @@ func (e *OrthogonalMatchingPursuitCV) bind(m *Model) {
 
 var NewOrthogonalMatchingPursuitCV = newOf[OrthogonalMatchingPursuitCV, OrthogonalMatchingPursuitCVParams](orthogonalMatchingPursuitCVInfo)
 var RestoreOrthogonalMatchingPursuitCV = restoreOf[OrthogonalMatchingPursuitCV](orthogonalMatchingPursuitCVInfo)
+var LoadOrthogonalMatchingPursuitCV = loadOf[OrthogonalMatchingPursuitCV](orthogonalMatchingPursuitCVInfo)
+var LoadOrthogonalMatchingPursuitCVFile = loadFileOf[OrthogonalMatchingPursuitCV](orthogonalMatchingPursuitCVInfo)
 
 var orthogonalMatchingPursuitCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -50036,7 +50188,7 @@ var pipelineInfo = &estimatorInfo{name: "Pipeline", params: paramsOf[PipelinePar
 
 // PLSRegression is Partial least squares regression.
 //
-// Make it with NewPLSRegression; its parameters are the fields of PLSRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPLSRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePLSRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PLSRegression (no LoadPLSRegression): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's PLSRegressionPredictArgs; GetFeatureNamesOut's PLSRegressionGetFeatureNamesOutArgs.
+// Make it with NewPLSRegression; its parameters are the fields of PLSRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPLSRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePLSRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPLSRegression makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPLSRegressionFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's PLSRegressionPredictArgs; GetFeatureNamesOut's PLSRegressionGetFeatureNamesOutArgs.
 //
 // The X of Fit, Predict, Transform, InverseTransform, Score, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PLSRegression struct {
@@ -50075,6 +50227,8 @@ func (e *PLSRegression) bind(m *Model) {
 
 var NewPLSRegression = newOf[PLSRegression, PLSRegressionParams](pLSRegressionInfo)
 var RestorePLSRegression = restoreOf[PLSRegression](pLSRegressionInfo)
+var LoadPLSRegression = loadOf[PLSRegression](pLSRegressionInfo)
+var LoadPLSRegressionFile = loadFileOf[PLSRegression](pLSRegressionInfo)
 
 var pLSRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -50203,7 +50357,7 @@ var pLSRegressionInfo = &estimatorInfo{name: "PLSRegression", params: paramsOf[P
 
 // PLSCanonical is Partial least squares in canonical form.
 //
-// Make it with NewPLSCanonical; its parameters are the fields of PLSCanonicalParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPLSCanonical checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePLSCanonical makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PLSCanonical (no LoadPLSCanonical): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's PLSCanonicalPredictArgs; GetFeatureNamesOut's PLSCanonicalGetFeatureNamesOutArgs.
+// Make it with NewPLSCanonical; its parameters are the fields of PLSCanonicalParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPLSCanonical checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePLSCanonical makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPLSCanonical makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPLSCanonicalFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's PLSCanonicalPredictArgs; GetFeatureNamesOut's PLSCanonicalGetFeatureNamesOutArgs.
 //
 // The X of Fit, Predict, Transform, InverseTransform, Score, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PLSCanonical struct {
@@ -50243,6 +50397,8 @@ func (e *PLSCanonical) bind(m *Model) {
 
 var NewPLSCanonical = newOf[PLSCanonical, PLSCanonicalParams](pLSCanonicalInfo)
 var RestorePLSCanonical = restoreOf[PLSCanonical](pLSCanonicalInfo)
+var LoadPLSCanonical = loadOf[PLSCanonical](pLSCanonicalInfo)
+var LoadPLSCanonicalFile = loadFileOf[PLSCanonical](pLSCanonicalInfo)
 
 var pLSCanonicalFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -50366,7 +50522,7 @@ var pLSCanonicalInfo = &estimatorInfo{name: "PLSCanonical", params: paramsOf[PLS
 
 // CCA is Canonical correlation analysis.
 //
-// Make it with NewCCA; its parameters are the fields of CCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CCA (no LoadCCA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's CCAPredictArgs; GetFeatureNamesOut's CCAGetFeatureNamesOutArgs.
+// Make it with NewCCA; its parameters are the fields of CCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCCA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCCAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's CCAPredictArgs; GetFeatureNamesOut's CCAGetFeatureNamesOutArgs.
 //
 // The X of Fit, Predict, Transform, InverseTransform, Score, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CCA struct {
@@ -50405,6 +50561,8 @@ func (e *CCA) bind(m *Model) {
 
 var NewCCA = newOf[CCA, CCAParams](cCAInfo)
 var RestoreCCA = restoreOf[CCA](cCAInfo)
+var LoadCCA = loadOf[CCA](cCAInfo)
+var LoadCCAFile = loadFileOf[CCA](cCAInfo)
 
 var cCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -51941,7 +52099,7 @@ var highlyVariableGenesInfo = &estimatorInfo{name: "HighlyVariableGenes", params
 
 // LabelEncoder is Encode target labels as integers `0` to `n_classes - 1`.
 //
-// Make it with NewLabelEncoder; its parameters are the fields of LabelEncoderParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLabelEncoder checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLabelEncoder makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LabelEncoder (no LoadLabelEncoder): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLabelEncoder; its parameters are the fields of LabelEncoderParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLabelEncoder checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLabelEncoder makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLabelEncoder makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLabelEncoderFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 type LabelEncoder struct {
 	*Model
 	cloner[LabelEncoder]
@@ -51957,6 +52115,8 @@ func (e *LabelEncoder) bind(m *Model) {
 
 var NewLabelEncoder = newOf[LabelEncoder, LabelEncoderParams](labelEncoderInfo)
 var RestoreLabelEncoder = restoreOf[LabelEncoder](labelEncoderInfo)
+var LoadLabelEncoder = loadOf[LabelEncoder](labelEncoderInfo)
+var LoadLabelEncoderFile = loadFileOf[LabelEncoder](labelEncoderInfo)
 
 var labelEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
@@ -53055,7 +53215,7 @@ var haltonInfo = &estimatorInfo{name: "Halton", params: paramsOf[HaltonParams], 
 
 // RANSACRegressor is RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit.
 //
-// Make it with NewRANSACRegressor; its parameters are the fields of RANSACRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRANSACRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRANSACRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RANSACRegressor (no LoadRANSACRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewRANSACRegressor; its parameters are the fields of RANSACRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRANSACRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRANSACRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRANSACRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRANSACRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RANSACRegressor struct {
@@ -53090,6 +53250,8 @@ func (e *RANSACRegressor) bind(m *Model) {
 
 var NewRANSACRegressor = newOf[RANSACRegressor, RANSACRegressorParams](rANSACRegressorInfo)
 var RestoreRANSACRegressor = restoreOf[RANSACRegressor](rANSACRegressorInfo)
+var LoadRANSACRegressor = loadOf[RANSACRegressor](rANSACRegressorInfo)
+var LoadRANSACRegressorFile = loadFileOf[RANSACRegressor](rANSACRegressorInfo)
 
 var rANSACRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -53138,7 +53300,7 @@ var rANSACRegressorInfo = &estimatorInfo{name: "RANSACRegressor", params: params
 
 // TheilSenRegressor is Theil-Sen regression: the least-squares solutions of many small subsets of the rows, combined by their spatial median, a fit robust to a large share of outlying rows.
 //
-// Make it with NewTheilSenRegressor; its parameters are the fields of TheilSenRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTheilSenRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTheilSenRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TheilSenRegressor (no LoadTheilSenRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewTheilSenRegressor; its parameters are the fields of TheilSenRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTheilSenRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTheilSenRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTheilSenRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTheilSenRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TheilSenRegressor struct {
@@ -53170,6 +53332,8 @@ func (e *TheilSenRegressor) bind(m *Model) {
 
 var NewTheilSenRegressor = newOf[TheilSenRegressor, TheilSenRegressorParams](theilSenRegressorInfo)
 var RestoreTheilSenRegressor = restoreOf[TheilSenRegressor](theilSenRegressorInfo)
+var LoadTheilSenRegressor = loadOf[TheilSenRegressor](theilSenRegressorInfo)
+var LoadTheilSenRegressorFile = loadFileOf[TheilSenRegressor](theilSenRegressorInfo)
 
 var theilSenRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -54023,7 +54187,7 @@ var genericUnivariateSelectInfo = &estimatorInfo{name: "GenericUnivariateSelect"
 
 // CategoricalHMM is Hidden Markov model with categorical (discrete) emissions.
 //
-// Make it with NewCategoricalHMM; its parameters are the fields of CategoricalHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCategoricalHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCategoricalHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CategoricalHMM (no LoadCategoricalHMM): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Score's CategoricalHMMScoreArgs; PredictProba's CategoricalHMMPredictProbaArgs; Predict's CategoricalHMMPredictArgs.
+// Make it with NewCategoricalHMM; its parameters are the fields of CategoricalHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCategoricalHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCategoricalHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCategoricalHMM makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCategoricalHMMFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Score's CategoricalHMMScoreArgs; PredictProba's CategoricalHMMPredictProbaArgs; Predict's CategoricalHMMPredictArgs.
 //
 // The X of Fit, Score, ScoreSamples, PredictProba, Predict, Decode may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CategoricalHMM struct {
@@ -54075,6 +54239,8 @@ func (e *CategoricalHMM) bind(m *Model) {
 
 var NewCategoricalHMM = newOf[CategoricalHMM, CategoricalHMMParams](categoricalHMMInfo)
 var RestoreCategoricalHMM = restoreOf[CategoricalHMM](categoricalHMMInfo)
+var LoadCategoricalHMM = loadOf[CategoricalHMM](categoricalHMMInfo)
+var LoadCategoricalHMMFile = loadFileOf[CategoricalHMM](categoricalHMMInfo)
 
 var categoricalHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CategoricalHMMFitArgs]}
 
@@ -54218,7 +54384,7 @@ var categoricalHMMInfo = &estimatorInfo{name: "CategoricalHMM", params: paramsOf
 
 // GaussianHMM is Hidden Markov model with Gaussian emissions (diagonal or spherical covariances).
 //
-// Make it with NewGaussianHMM; its parameters are the fields of GaussianHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGaussianHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGaussianHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GaussianHMM (no LoadGaussianHMM): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Score's GaussianHMMScoreArgs; PredictProba's GaussianHMMPredictProbaArgs; Predict's GaussianHMMPredictArgs.
+// Make it with NewGaussianHMM; its parameters are the fields of GaussianHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGaussianHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGaussianHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGaussianHMM makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGaussianHMMFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Score's GaussianHMMScoreArgs; PredictProba's GaussianHMMPredictProbaArgs; Predict's GaussianHMMPredictArgs.
 //
 // The X of Fit, Score, ScoreSamples, PredictProba, Predict, Decode may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GaussianHMM struct {
@@ -54274,6 +54440,8 @@ func (e *GaussianHMM) bind(m *Model) {
 
 var NewGaussianHMM = newOf[GaussianHMM, GaussianHMMParams](gaussianHMMInfo)
 var RestoreGaussianHMM = restoreOf[GaussianHMM](gaussianHMMInfo)
+var LoadGaussianHMM = loadOf[GaussianHMM](gaussianHMMInfo)
+var LoadGaussianHMMFile = loadFileOf[GaussianHMM](gaussianHMMInfo)
 
 var gaussianHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GaussianHMMFitArgs]}
 
@@ -54627,7 +54795,7 @@ var userStateSpaceInfo = &estimatorInfo{name: "UserStateSpace", params: paramsOf
 
 // LSTMRegressor is LSTM sequence regressor: recurrent layers under a linear head.
 //
-// Make it with NewLSTMRegressor; its parameters are the fields of LSTMRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLSTMRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLSTMRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LSTMRegressor (no LoadLSTMRegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's LSTMRegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's LSTMRegressorPredictArgs; Score's LSTMRegressorScoreArgs.
+// Make it with NewLSTMRegressor; its parameters are the fields of LSTMRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLSTMRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLSTMRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLSTMRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLSTMRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's LSTMRegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's LSTMRegressorPredictArgs; Score's LSTMRegressorScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LSTMRegressor struct {
@@ -54701,6 +54869,8 @@ func (e *LSTMRegressor) bind(m *Model) {
 
 var NewLSTMRegressor = newOf[LSTMRegressor, LSTMRegressorParams](lSTMRegressorInfo)
 var RestoreLSTMRegressor = restoreOf[LSTMRegressor](lSTMRegressorInfo)
+var LoadLSTMRegressor = loadOf[LSTMRegressor](lSTMRegressorInfo)
+var LoadLSTMRegressorFile = loadFileOf[LSTMRegressor](lSTMRegressorInfo)
 
 var lSTMRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMRegressorFitArgs]}
 
@@ -54833,7 +55003,7 @@ var lSTMRegressorInfo = &estimatorInfo{name: "LSTMRegressor", params: paramsOf[L
 
 // LSTMClassifier is LSTM sequence classifier: recurrent layers under a linear head.
 //
-// Make it with NewLSTMClassifier; its parameters are the fields of LSTMClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLSTMClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLSTMClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LSTMClassifier (no LoadLSTMClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's LSTMClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's LSTMClassifierPredictArgs; PredictProba's LSTMClassifierPredictProbaArgs; Score's LSTMClassifierScoreArgs.
+// Make it with NewLSTMClassifier; its parameters are the fields of LSTMClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLSTMClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLSTMClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLSTMClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLSTMClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's LSTMClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's LSTMClassifierPredictArgs; PredictProba's LSTMClassifierPredictProbaArgs; Score's LSTMClassifierScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LSTMClassifier struct {
@@ -54914,6 +55084,8 @@ func (e *LSTMClassifier) bind(m *Model) {
 
 var NewLSTMClassifier = newOf[LSTMClassifier, LSTMClassifierParams](lSTMClassifierInfo)
 var RestoreLSTMClassifier = restoreOf[LSTMClassifier](lSTMClassifierInfo)
+var LoadLSTMClassifier = loadOf[LSTMClassifier](lSTMClassifierInfo)
+var LoadLSTMClassifierFile = loadFileOf[LSTMClassifier](lSTMClassifierInfo)
 
 var lSTMClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMClassifierFitArgs]}
 
@@ -55047,7 +55219,7 @@ var lSTMClassifierInfo = &estimatorInfo{name: "LSTMClassifier", params: paramsOf
 
 // GRURegressor is GRU sequence regressor: recurrent layers under a linear head.
 //
-// Make it with NewGRURegressor; its parameters are the fields of GRURegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGRURegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGRURegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GRURegressor (no LoadGRURegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's GRURegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's GRURegressorPredictArgs; Score's GRURegressorScoreArgs.
+// Make it with NewGRURegressor; its parameters are the fields of GRURegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGRURegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGRURegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGRURegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGRURegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's GRURegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's GRURegressorPredictArgs; Score's GRURegressorScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GRURegressor struct {
@@ -55121,6 +55293,8 @@ func (e *GRURegressor) bind(m *Model) {
 
 var NewGRURegressor = newOf[GRURegressor, GRURegressorParams](gRURegressorInfo)
 var RestoreGRURegressor = restoreOf[GRURegressor](gRURegressorInfo)
+var LoadGRURegressor = loadOf[GRURegressor](gRURegressorInfo)
+var LoadGRURegressorFile = loadFileOf[GRURegressor](gRURegressorInfo)
 
 var gRURegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRURegressorFitArgs]}
 
@@ -55253,7 +55427,7 @@ var gRURegressorInfo = &estimatorInfo{name: "GRURegressor", params: paramsOf[GRU
 
 // GRUClassifier is GRU sequence classifier: recurrent layers under a linear head.
 //
-// Make it with NewGRUClassifier; its parameters are the fields of GRUClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGRUClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGRUClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GRUClassifier (no LoadGRUClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's GRUClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's GRUClassifierPredictArgs; PredictProba's GRUClassifierPredictProbaArgs; Score's GRUClassifierScoreArgs.
+// Make it with NewGRUClassifier; its parameters are the fields of GRUClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGRUClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGRUClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGRUClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGRUClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's GRUClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's GRUClassifierPredictArgs; PredictProba's GRUClassifierPredictProbaArgs; Score's GRUClassifierScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GRUClassifier struct {
@@ -55334,6 +55508,8 @@ func (e *GRUClassifier) bind(m *Model) {
 
 var NewGRUClassifier = newOf[GRUClassifier, GRUClassifierParams](gRUClassifierInfo)
 var RestoreGRUClassifier = restoreOf[GRUClassifier](gRUClassifierInfo)
+var LoadGRUClassifier = loadOf[GRUClassifier](gRUClassifierInfo)
+var LoadGRUClassifierFile = loadFileOf[GRUClassifier](gRUClassifierInfo)
 
 var gRUClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRUClassifierFitArgs]}
 
@@ -55467,7 +55643,7 @@ var gRUClassifierInfo = &estimatorInfo{name: "GRUClassifier", params: paramsOf[G
 
 // RNNRegressor is Elman RNN sequence regressor: recurrent layers under a linear head.
 //
-// Make it with NewRNNRegressor; its parameters are the fields of RNNRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRNNRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRNNRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RNNRegressor (no LoadRNNRegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's RNNRegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's RNNRegressorPredictArgs; Score's RNNRegressorScoreArgs.
+// Make it with NewRNNRegressor; its parameters are the fields of RNNRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRNNRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRNNRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRNNRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRNNRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's RNNRegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's RNNRegressorPredictArgs; Score's RNNRegressorScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RNNRegressor struct {
@@ -55541,6 +55717,8 @@ func (e *RNNRegressor) bind(m *Model) {
 
 var NewRNNRegressor = newOf[RNNRegressor, RNNRegressorParams](rNNRegressorInfo)
 var RestoreRNNRegressor = restoreOf[RNNRegressor](rNNRegressorInfo)
+var LoadRNNRegressor = loadOf[RNNRegressor](rNNRegressorInfo)
+var LoadRNNRegressorFile = loadFileOf[RNNRegressor](rNNRegressorInfo)
 
 var rNNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNRegressorFitArgs]}
 
@@ -55673,7 +55851,7 @@ var rNNRegressorInfo = &estimatorInfo{name: "RNNRegressor", params: paramsOf[RNN
 
 // RNNClassifier is Elman RNN sequence classifier: recurrent layers under a linear head.
 //
-// Make it with NewRNNClassifier; its parameters are the fields of RNNClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRNNClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRNNClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RNNClassifier (no LoadRNNClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's RNNClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's RNNClassifierPredictArgs; PredictProba's RNNClassifierPredictProbaArgs; Score's RNNClassifierScoreArgs.
+// Make it with NewRNNClassifier; its parameters are the fields of RNNClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRNNClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRNNClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRNNClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRNNClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's RNNClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's RNNClassifierPredictArgs; PredictProba's RNNClassifierPredictProbaArgs; Score's RNNClassifierScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RNNClassifier struct {
@@ -55754,6 +55932,8 @@ func (e *RNNClassifier) bind(m *Model) {
 
 var NewRNNClassifier = newOf[RNNClassifier, RNNClassifierParams](rNNClassifierInfo)
 var RestoreRNNClassifier = restoreOf[RNNClassifier](rNNClassifierInfo)
+var LoadRNNClassifier = loadOf[RNNClassifier](rNNClassifierInfo)
+var LoadRNNClassifierFile = loadFileOf[RNNClassifier](rNNClassifierInfo)
 
 var rNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNClassifierFitArgs]}
 
@@ -55887,7 +56067,7 @@ var rNNClassifierInfo = &estimatorInfo{name: "RNNClassifier", params: paramsOf[R
 
 // SGDClassifier is Linear classifier fitted by stochastic gradient descent.
 //
-// Make it with NewSGDClassifier; its parameters are the fields of SGDClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSGDClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSGDClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SGDClassifier (no LoadSGDClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSGDClassifier; its parameters are the fields of SGDClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSGDClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSGDClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSGDClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSGDClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, DecisionFunction, Predict, PredictProba, PredictLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SGDClassifier struct {
@@ -55940,6 +56120,8 @@ func (e *SGDClassifier) bind(m *Model) {
 
 var NewSGDClassifier = newOf[SGDClassifier, SGDClassifierParams](sGDClassifierInfo)
 var RestoreSGDClassifier = restoreOf[SGDClassifier](sGDClassifierInfo)
+var LoadSGDClassifier = loadOf[SGDClassifier](sGDClassifierInfo)
+var LoadSGDClassifierFile = loadFileOf[SGDClassifier](sGDClassifierInfo)
 
 var sGDClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -55974,7 +56156,7 @@ var sGDClassifierInfo = &estimatorInfo{name: "SGDClassifier", params: paramsOf[S
 
 // SGDRegressor is Linear regressor fitted by stochastic gradient descent.
 //
-// Make it with NewSGDRegressor; its parameters are the fields of SGDRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSGDRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSGDRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SGDRegressor (no LoadSGDRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSGDRegressor; its parameters are the fields of SGDRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSGDRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSGDRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSGDRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSGDRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SGDRegressor struct {
@@ -56021,6 +56203,8 @@ func (e *SGDRegressor) bind(m *Model) {
 
 var NewSGDRegressor = newOf[SGDRegressor, SGDRegressorParams](sGDRegressorInfo)
 var RestoreSGDRegressor = restoreOf[SGDRegressor](sGDRegressorInfo)
+var LoadSGDRegressor = loadOf[SGDRegressor](sGDRegressorInfo)
+var LoadSGDRegressorFile = loadFileOf[SGDRegressor](sGDRegressorInfo)
 
 var sGDRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -56052,7 +56236,7 @@ var sGDRegressorInfo = &estimatorInfo{name: "SGDRegressor", params: paramsOf[SGD
 
 // Perceptron is The perceptron: a linear classifier updated on its mistakes.
 //
-// Make it with NewPerceptron; its parameters are the fields of PerceptronParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPerceptron checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePerceptron makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Perceptron (no LoadPerceptron): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPerceptron; its parameters are the fields of PerceptronParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPerceptron checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePerceptron makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPerceptron makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPerceptronFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, DecisionFunction, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Perceptron struct {
@@ -56098,6 +56282,8 @@ func (e *Perceptron) bind(m *Model) {
 
 var NewPerceptron = newOf[Perceptron, PerceptronParams](perceptronInfo)
 var RestorePerceptron = restoreOf[Perceptron](perceptronInfo)
+var LoadPerceptron = loadOf[Perceptron](perceptronInfo)
+var LoadPerceptronFile = loadFileOf[Perceptron](perceptronInfo)
 
 var perceptronFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -56130,7 +56316,7 @@ var perceptronInfo = &estimatorInfo{name: "Perceptron", params: paramsOf[Percept
 
 // PassiveAggressiveClassifier is Passive-aggressive linear classifier.
 //
-// Make it with NewPassiveAggressiveClassifier; its parameters are the fields of PassiveAggressiveClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPassiveAggressiveClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePassiveAggressiveClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PassiveAggressiveClassifier (no LoadPassiveAggressiveClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPassiveAggressiveClassifier; its parameters are the fields of PassiveAggressiveClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPassiveAggressiveClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePassiveAggressiveClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPassiveAggressiveClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPassiveAggressiveClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, DecisionFunction, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PassiveAggressiveClassifier struct {
@@ -56175,6 +56361,8 @@ func (e *PassiveAggressiveClassifier) bind(m *Model) {
 
 var NewPassiveAggressiveClassifier = newOf[PassiveAggressiveClassifier, PassiveAggressiveClassifierParams](passiveAggressiveClassifierInfo)
 var RestorePassiveAggressiveClassifier = restoreOf[PassiveAggressiveClassifier](passiveAggressiveClassifierInfo)
+var LoadPassiveAggressiveClassifier = loadOf[PassiveAggressiveClassifier](passiveAggressiveClassifierInfo)
+var LoadPassiveAggressiveClassifierFile = loadFileOf[PassiveAggressiveClassifier](passiveAggressiveClassifierInfo)
 
 var passiveAggressiveClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -56209,7 +56397,7 @@ var passiveAggressiveClassifierInfo = &estimatorInfo{name: "PassiveAggressiveCla
 
 // PassiveAggressiveRegressor is Passive-aggressive linear regressor.
 //
-// Make it with NewPassiveAggressiveRegressor; its parameters are the fields of PassiveAggressiveRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPassiveAggressiveRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePassiveAggressiveRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PassiveAggressiveRegressor (no LoadPassiveAggressiveRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPassiveAggressiveRegressor; its parameters are the fields of PassiveAggressiveRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPassiveAggressiveRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePassiveAggressiveRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPassiveAggressiveRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPassiveAggressiveRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PassiveAggressiveRegressor struct {
@@ -56251,6 +56439,8 @@ func (e *PassiveAggressiveRegressor) bind(m *Model) {
 
 var NewPassiveAggressiveRegressor = newOf[PassiveAggressiveRegressor, PassiveAggressiveRegressorParams](passiveAggressiveRegressorInfo)
 var RestorePassiveAggressiveRegressor = restoreOf[PassiveAggressiveRegressor](passiveAggressiveRegressorInfo)
+var LoadPassiveAggressiveRegressor = loadOf[PassiveAggressiveRegressor](passiveAggressiveRegressorInfo)
+var LoadPassiveAggressiveRegressorFile = loadFileOf[PassiveAggressiveRegressor](passiveAggressiveRegressorInfo)
 
 var passiveAggressiveRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -56284,7 +56474,7 @@ var passiveAggressiveRegressorInfo = &estimatorInfo{name: "PassiveAggressiveRegr
 
 // SGDOneClassSVM is Linear one-class SVM fitted by stochastic gradient descent.
 //
-// Make it with NewSGDOneClassSVM; its parameters are the fields of SGDOneClassSVMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSGDOneClassSVM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSGDOneClassSVM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SGDOneClassSVM (no LoadSGDOneClassSVM): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSGDOneClassSVM; its parameters are the fields of SGDOneClassSVMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSGDOneClassSVM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSGDOneClassSVM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSGDOneClassSVM makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSGDOneClassSVMFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PartialFit, FitPredict, DecisionFunction, ScoreSamples, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SGDOneClassSVM struct {
@@ -56324,6 +56514,8 @@ func (e *SGDOneClassSVM) bind(m *Model) {
 
 var NewSGDOneClassSVM = newOf[SGDOneClassSVM, SGDOneClassSVMParams](sGDOneClassSVMInfo)
 var RestoreSGDOneClassSVM = restoreOf[SGDOneClassSVM](sGDOneClassSVMInfo)
+var LoadSGDOneClassSVM = loadOf[SGDOneClassSVM](sGDOneClassSVMInfo)
+var LoadSGDOneClassSVMFile = loadFileOf[SGDOneClassSVM](sGDOneClassSVMInfo)
 
 var sGDOneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -56362,7 +56554,7 @@ var sGDOneClassSVMInfo = &estimatorInfo{name: "SGDOneClassSVM", params: paramsOf
 
 // Pelt is Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt.
 //
-// Make it with NewPelt; its parameters are the fields of PeltParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPelt checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePelt makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Pelt (no LoadPelt): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPelt; its parameters are the fields of PeltParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPelt checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePelt makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPelt makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPeltFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Pelt struct {
@@ -56390,6 +56582,8 @@ func (e *Pelt) bind(m *Model) {
 
 var NewPelt = newOf[Pelt, PeltParams](peltInfo)
 var RestorePelt = restoreOf[Pelt](peltInfo)
+var LoadPelt = loadOf[Pelt](peltInfo)
+var LoadPeltFile = loadFileOf[Pelt](peltInfo)
 
 var peltFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -56445,7 +56639,7 @@ var peltInfo = &estimatorInfo{name: "Pelt", params: paramsOf[PeltParams], wrap: 
 
 // WaveletPacket is Wavelet packet decomposition tree, as pywt.WaveletPacket.
 //
-// Make it with NewWaveletPacket; its parameters are the fields of WaveletPacketParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreWaveletPacket makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve WaveletPacket (no LoadWaveletPacket): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewWaveletPacket; its parameters are the fields of WaveletPacketParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreWaveletPacket makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadWaveletPacket makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadWaveletPacketFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type WaveletPacket struct {
 	*Model
 	cloner[WaveletPacket]
@@ -56492,6 +56686,8 @@ func NewWaveletPacket(data Array, wavelet string, p WaveletPacketParams, more ..
 var waveletPacketConstructFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var RestoreWaveletPacket = restoreOf[WaveletPacket](waveletPacketInfo)
+var LoadWaveletPacket = loadOf[WaveletPacket](waveletPacketInfo)
+var LoadWaveletPacketFile = loadFileOf[WaveletPacket](waveletPacketInfo)
 
 var waveletPacketGetLevelMethod = &methodInfo{name: "get_level", op: opPredict, fitOutput: 0, query: 80, takesY: false, noX: true, result: true, args: argsOf[WaveletPacketGetLevelArgs]}
 
@@ -56684,7 +56880,7 @@ var spectralClusteringInfo = &estimatorInfo{name: "SpectralClustering", params: 
 
 // SpectralEmbedding is Spectral embedding for non-linear dimensionality reduction.
 //
-// Make it with NewSpectralEmbedding; its parameters are the fields of SpectralEmbeddingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSpectralEmbedding checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSpectralEmbedding makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SpectralEmbedding (no LoadSpectralEmbedding): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSpectralEmbedding; its parameters are the fields of SpectralEmbeddingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSpectralEmbedding checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSpectralEmbedding makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSpectralEmbedding makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSpectralEmbeddingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SpectralEmbedding struct {
@@ -56710,6 +56906,8 @@ func (e *SpectralEmbedding) bind(m *Model) {
 
 var NewSpectralEmbedding = newOf[SpectralEmbedding, SpectralEmbeddingParams](spectralEmbeddingInfo)
 var RestoreSpectralEmbedding = restoreOf[SpectralEmbedding](spectralEmbeddingInfo)
+var LoadSpectralEmbedding = loadOf[SpectralEmbedding](spectralEmbeddingInfo)
+var LoadSpectralEmbeddingFile = loadFileOf[SpectralEmbedding](spectralEmbeddingInfo)
 
 var spectralEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -56745,7 +56943,7 @@ var spectralEmbeddingInfo = &estimatorInfo{name: "SpectralEmbedding", params: pa
 
 // DiffusionMap is Diffusion map embedding of a weighted neighbor graph.
 //
-// Make it with NewDiffusionMap; its parameters are the fields of DiffusionMapParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDiffusionMap checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDiffusionMap makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DiffusionMap (no LoadDiffusionMap): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewDiffusionMap; its parameters are the fields of DiffusionMapParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDiffusionMap checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDiffusionMap makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDiffusionMap makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDiffusionMapFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DiffusionMap struct {
@@ -56770,6 +56968,8 @@ func (e *DiffusionMap) bind(m *Model) {
 
 var NewDiffusionMap = newOf[DiffusionMap, DiffusionMapParams](diffusionMapInfo)
 var RestoreDiffusionMap = restoreOf[DiffusionMap](diffusionMapInfo)
+var LoadDiffusionMap = loadOf[DiffusionMap](diffusionMapInfo)
+var LoadDiffusionMapFile = loadFileOf[DiffusionMap](diffusionMapInfo)
 
 var diffusionMapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -58465,7 +58665,7 @@ var unscentedKalmanFilterInfo = &estimatorInfo{name: "UnscentedKalmanFilter", pa
 
 // UnobservedComponents is Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood.
 //
-// Make it with NewUnobservedComponents; its parameters are the fields of UnobservedComponentsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreUnobservedComponents makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve UnobservedComponents (no LoadUnobservedComponents): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewUnobservedComponents; its parameters are the fields of UnobservedComponentsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreUnobservedComponents makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadUnobservedComponents makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadUnobservedComponentsFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type UnobservedComponents struct {
 	*Model
 	cloner[UnobservedComponents]
@@ -58524,6 +58724,8 @@ func NewUnobservedComponents(endog *Matrix[float64], p UnobservedComponentsParam
 }
 
 var RestoreUnobservedComponents = restoreOf[UnobservedComponents](unobservedComponentsInfo)
+var LoadUnobservedComponents = loadOf[UnobservedComponents](unobservedComponentsInfo)
+var LoadUnobservedComponentsFile = loadFileOf[UnobservedComponents](unobservedComponentsInfo)
 
 var unobservedComponentsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[UnobservedComponentsFitArgs]}
 
@@ -58702,7 +58904,7 @@ var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", para
 
 // KaplanMeierFitter is Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
 //
-// Make it with NewKaplanMeierFitter; its parameters are the fields of KaplanMeierFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKaplanMeierFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKaplanMeierFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KaplanMeierFitter (no LoadKaplanMeierFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewKaplanMeierFitter; its parameters are the fields of KaplanMeierFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKaplanMeierFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKaplanMeierFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKaplanMeierFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKaplanMeierFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Predict, SurvivalFunctionAtTimes, CumulativeDensityAtTimes, Percentile, AtRiskCounts may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KaplanMeierFitter struct {
@@ -58753,6 +58955,8 @@ func (e *KaplanMeierFitter) bind(m *Model) {
 
 var NewKaplanMeierFitter = newOf[KaplanMeierFitter, KaplanMeierFitterParams](kaplanMeierFitterInfo)
 var RestoreKaplanMeierFitter = restoreOf[KaplanMeierFitter](kaplanMeierFitterInfo)
+var LoadKaplanMeierFitter = loadOf[KaplanMeierFitter](kaplanMeierFitterInfo)
+var LoadKaplanMeierFitterFile = loadFileOf[KaplanMeierFitter](kaplanMeierFitterInfo)
 
 var kaplanMeierFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[KaplanMeierFitterFitArgs]}
 
@@ -58961,7 +59165,7 @@ var kaplanMeierFitterInfo = &estimatorInfo{name: "KaplanMeierFitter", params: pa
 
 // CoxPHFitter is Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
 //
-// Make it with NewCoxPHFitter; its parameters are the fields of CoxPHFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxPHFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxPHFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CoxPHFitter (no LoadCoxPHFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCoxPHFitter; its parameters are the fields of CoxPHFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxPHFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxPHFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCoxPHFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCoxPHFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PredictPartialHazard, PredictLogPartialHazard, PredictCumulativeHazard, PredictSurvivalFunction, PredictMedian, PredictPercentile, PredictExpectation, ComputeResiduals may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CoxPHFitter struct {
@@ -59034,6 +59238,8 @@ func (e *CoxPHFitter) bind(m *Model) {
 
 var NewCoxPHFitter = newOf[CoxPHFitter, CoxPHFitterParams](coxPHFitterInfo)
 var RestoreCoxPHFitter = restoreOf[CoxPHFitter](coxPHFitterInfo)
+var LoadCoxPHFitter = loadOf[CoxPHFitter](coxPHFitterInfo)
+var LoadCoxPHFitterFile = loadFileOf[CoxPHFitter](coxPHFitterInfo)
 
 var coxPHFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[CoxPHFitterFitArgs]}
 
@@ -59373,7 +59579,7 @@ var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", params: paramsOf[CoxPH
 
 // AalenJohansenFitter is Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
 //
-// Make it with NewAalenJohansenFitter; its parameters are the fields of AalenJohansenFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAalenJohansenFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAalenJohansenFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AalenJohansenFitter (no LoadAalenJohansenFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewAalenJohansenFitter; its parameters are the fields of AalenJohansenFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAalenJohansenFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAalenJohansenFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAalenJohansenFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAalenJohansenFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of CumulativeDensityAtTimes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AalenJohansenFitter struct {
@@ -59409,6 +59615,8 @@ func (e *AalenJohansenFitter) bind(m *Model) {
 
 var NewAalenJohansenFitter = newOf[AalenJohansenFitter, AalenJohansenFitterParams](aalenJohansenFitterInfo)
 var RestoreAalenJohansenFitter = restoreOf[AalenJohansenFitter](aalenJohansenFitterInfo)
+var LoadAalenJohansenFitter = loadOf[AalenJohansenFitter](aalenJohansenFitterInfo)
+var LoadAalenJohansenFitterFile = loadFileOf[AalenJohansenFitter](aalenJohansenFitterInfo)
 
 var aalenJohansenFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[AalenJohansenFitterFitArgs]}
 
@@ -59511,7 +59719,7 @@ var aalenJohansenFitterInfo = &estimatorInfo{name: "AalenJohansenFitter", params
 
 // FineGrayFitter is Fine-Gray proportional subdistribution hazards regression for one cause among competing risks.
 //
-// Make it with NewFineGrayFitter; its parameters are the fields of FineGrayFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFineGrayFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFineGrayFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FineGrayFitter (no LoadFineGrayFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewFineGrayFitter; its parameters are the fields of FineGrayFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFineGrayFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFineGrayFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadFineGrayFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadFineGrayFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PredictCumulativeIncidence may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type FineGrayFitter struct {
@@ -59545,6 +59753,8 @@ func (e *FineGrayFitter) bind(m *Model) {
 
 var NewFineGrayFitter = newOf[FineGrayFitter, FineGrayFitterParams](fineGrayFitterInfo)
 var RestoreFineGrayFitter = restoreOf[FineGrayFitter](fineGrayFitterInfo)
+var LoadFineGrayFitter = loadOf[FineGrayFitter](fineGrayFitterInfo)
+var LoadFineGrayFitterFile = loadFileOf[FineGrayFitter](fineGrayFitterInfo)
 
 var fineGrayFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[FineGrayFitterFitArgs]}
 
@@ -59723,7 +59933,7 @@ var fineGrayFitterInfo = &estimatorInfo{name: "FineGrayFitter", params: paramsOf
 
 // CauseSpecificCoxFitter is Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause.
 //
-// Make it with NewCauseSpecificCoxFitter; its parameters are the fields of CauseSpecificCoxFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCauseSpecificCoxFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCauseSpecificCoxFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CauseSpecificCoxFitter (no LoadCauseSpecificCoxFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewCauseSpecificCoxFitter; its parameters are the fields of CauseSpecificCoxFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCauseSpecificCoxFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCauseSpecificCoxFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCauseSpecificCoxFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCauseSpecificCoxFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PredictCumulativeIncidence may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CauseSpecificCoxFitter struct {
@@ -59757,6 +59967,8 @@ func (e *CauseSpecificCoxFitter) bind(m *Model) {
 
 var NewCauseSpecificCoxFitter = newOf[CauseSpecificCoxFitter, CauseSpecificCoxFitterParams](causeSpecificCoxFitterInfo)
 var RestoreCauseSpecificCoxFitter = restoreOf[CauseSpecificCoxFitter](causeSpecificCoxFitterInfo)
+var LoadCauseSpecificCoxFitter = loadOf[CauseSpecificCoxFitter](causeSpecificCoxFitterInfo)
+var LoadCauseSpecificCoxFitterFile = loadFileOf[CauseSpecificCoxFitter](causeSpecificCoxFitterInfo)
 
 var causeSpecificCoxFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[CauseSpecificCoxFitterFitArgs]}
 
@@ -59827,7 +60039,7 @@ var causeSpecificCoxFitterInfo = &estimatorInfo{name: "CauseSpecificCoxFitter", 
 
 // WeibullAFTFitter is Weibull accelerated failure time regression.
 //
-// Make it with NewWeibullAFTFitter; its parameters are the fields of WeibullAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewWeibullAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreWeibullAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve WeibullAFTFitter (no LoadWeibullAFTFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewWeibullAFTFitter; its parameters are the fields of WeibullAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewWeibullAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreWeibullAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadWeibullAFTFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadWeibullAFTFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PredictSurvivalFunction, PredictCumulativeHazard, PredictPercentile, PredictMedian, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type WeibullAFTFitter struct {
@@ -59868,6 +60080,8 @@ func (e *WeibullAFTFitter) bind(m *Model) {
 
 var NewWeibullAFTFitter = newOf[WeibullAFTFitter, WeibullAFTFitterParams](weibullAFTFitterInfo)
 var RestoreWeibullAFTFitter = restoreOf[WeibullAFTFitter](weibullAFTFitterInfo)
+var LoadWeibullAFTFitter = loadOf[WeibullAFTFitter](weibullAFTFitterInfo)
+var LoadWeibullAFTFitterFile = loadFileOf[WeibullAFTFitter](weibullAFTFitterInfo)
 
 var weibullAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[WeibullAFTFitterFitArgs]}
 
@@ -60052,7 +60266,7 @@ var weibullAFTFitterInfo = &estimatorInfo{name: "WeibullAFTFitter", params: para
 
 // ExponentialAFTFitter is Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1).
 //
-// Make it with NewExponentialAFTFitter; its parameters are the fields of ExponentialAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExponentialAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExponentialAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ExponentialAFTFitter (no LoadExponentialAFTFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewExponentialAFTFitter; its parameters are the fields of ExponentialAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExponentialAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExponentialAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExponentialAFTFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExponentialAFTFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PredictSurvivalFunction, PredictCumulativeHazard, PredictPercentile, PredictMedian, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExponentialAFTFitter struct {
@@ -60093,6 +60307,8 @@ func (e *ExponentialAFTFitter) bind(m *Model) {
 
 var NewExponentialAFTFitter = newOf[ExponentialAFTFitter, ExponentialAFTFitterParams](exponentialAFTFitterInfo)
 var RestoreExponentialAFTFitter = restoreOf[ExponentialAFTFitter](exponentialAFTFitterInfo)
+var LoadExponentialAFTFitter = loadOf[ExponentialAFTFitter](exponentialAFTFitterInfo)
+var LoadExponentialAFTFitterFile = loadFileOf[ExponentialAFTFitter](exponentialAFTFitterInfo)
 
 var exponentialAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ExponentialAFTFitterFitArgs]}
 
@@ -60274,7 +60490,7 @@ var exponentialAFTFitterInfo = &estimatorInfo{name: "ExponentialAFTFitter", para
 
 // LogNormalAFTFitter is Log-normal accelerated failure time regression.
 //
-// Make it with NewLogNormalAFTFitter; its parameters are the fields of LogNormalAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogNormalAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogNormalAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LogNormalAFTFitter (no LoadLogNormalAFTFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLogNormalAFTFitter; its parameters are the fields of LogNormalAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogNormalAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogNormalAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLogNormalAFTFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLogNormalAFTFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PredictSurvivalFunction, PredictCumulativeHazard, PredictPercentile, PredictMedian, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LogNormalAFTFitter struct {
@@ -60315,6 +60531,8 @@ func (e *LogNormalAFTFitter) bind(m *Model) {
 
 var NewLogNormalAFTFitter = newOf[LogNormalAFTFitter, LogNormalAFTFitterParams](logNormalAFTFitterInfo)
 var RestoreLogNormalAFTFitter = restoreOf[LogNormalAFTFitter](logNormalAFTFitterInfo)
+var LoadLogNormalAFTFitter = loadOf[LogNormalAFTFitter](logNormalAFTFitterInfo)
+var LoadLogNormalAFTFitterFile = loadFileOf[LogNormalAFTFitter](logNormalAFTFitterInfo)
 
 var logNormalAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LogNormalAFTFitterFitArgs]}
 
@@ -60496,7 +60714,7 @@ var logNormalAFTFitterInfo = &estimatorInfo{name: "LogNormalAFTFitter", params: 
 
 // LogLogisticAFTFitter is Log-logistic accelerated failure time regression.
 //
-// Make it with NewLogLogisticAFTFitter; its parameters are the fields of LogLogisticAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogLogisticAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogLogisticAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LogLogisticAFTFitter (no LoadLogLogisticAFTFitter): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLogLogisticAFTFitter; its parameters are the fields of LogLogisticAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogLogisticAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogLogisticAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLogLogisticAFTFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLogLogisticAFTFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, PredictSurvivalFunction, PredictCumulativeHazard, PredictPercentile, PredictMedian, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LogLogisticAFTFitter struct {
@@ -60537,6 +60755,8 @@ func (e *LogLogisticAFTFitter) bind(m *Model) {
 
 var NewLogLogisticAFTFitter = newOf[LogLogisticAFTFitter, LogLogisticAFTFitterParams](logLogisticAFTFitterInfo)
 var RestoreLogLogisticAFTFitter = restoreOf[LogLogisticAFTFitter](logLogisticAFTFitterInfo)
+var LoadLogLogisticAFTFitter = loadOf[LogLogisticAFTFitter](logLogisticAFTFitterInfo)
+var LoadLogLogisticAFTFitterFile = loadFileOf[LogLogisticAFTFitter](logLogisticAFTFitterInfo)
 
 var logLogisticAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LogLogisticAFTFitterFitArgs]}
 
@@ -60718,7 +60938,7 @@ var logLogisticAFTFitterInfo = &estimatorInfo{name: "LogLogisticAFTFitter", para
 
 // RandomSurvivalForest is A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
 //
-// Make it with NewRandomSurvivalForest; its parameters are the fields of RandomSurvivalForestParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomSurvivalForest checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomSurvivalForest makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RandomSurvivalForest (no LoadRandomSurvivalForest): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewRandomSurvivalForest; its parameters are the fields of RandomSurvivalForestParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomSurvivalForest checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomSurvivalForest makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomSurvivalForest makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomSurvivalForestFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictCumulativeHazardFunction, PredictSurvivalFunction may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomSurvivalForest struct {
@@ -60762,6 +60982,8 @@ func (e *RandomSurvivalForest) bind(m *Model) {
 
 var NewRandomSurvivalForest = newOf[RandomSurvivalForest, RandomSurvivalForestParams](randomSurvivalForestInfo)
 var RestoreRandomSurvivalForest = restoreOf[RandomSurvivalForest](randomSurvivalForestInfo)
+var LoadRandomSurvivalForest = loadOf[RandomSurvivalForest](randomSurvivalForestInfo)
+var LoadRandomSurvivalForestFile = loadFileOf[RandomSurvivalForest](randomSurvivalForestInfo)
 
 var randomSurvivalForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomSurvivalForestFitArgs]}
 
@@ -61346,7 +61568,7 @@ var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", pa
 
 // RandomTreesEmbedding is An unsupervised embedding by totally random trees.
 //
-// Make it with NewRandomTreesEmbedding; its parameters are the fields of RandomTreesEmbeddingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomTreesEmbedding checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomTreesEmbedding makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RandomTreesEmbedding (no LoadRandomTreesEmbedding): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's RandomTreesEmbeddingGetFeatureNamesOutArgs.
+// Make it with NewRandomTreesEmbedding; its parameters are the fields of RandomTreesEmbeddingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomTreesEmbedding checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomTreesEmbedding makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomTreesEmbedding makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomTreesEmbeddingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's RandomTreesEmbeddingGetFeatureNamesOutArgs.
 //
 // The X of Fit, Transform, FitTransform, Apply, DecisionPath may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomTreesEmbedding struct {
@@ -61383,6 +61605,8 @@ func (e *RandomTreesEmbedding) bind(m *Model) {
 
 var NewRandomTreesEmbedding = newOf[RandomTreesEmbedding, RandomTreesEmbeddingParams](randomTreesEmbeddingInfo)
 var RestoreRandomTreesEmbedding = restoreOf[RandomTreesEmbedding](randomTreesEmbeddingInfo)
+var LoadRandomTreesEmbedding = loadOf[RandomTreesEmbedding](randomTreesEmbeddingInfo)
+var LoadRandomTreesEmbeddingFile = loadFileOf[RandomTreesEmbedding](randomTreesEmbeddingInfo)
 
 var randomTreesEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -61499,7 +61723,7 @@ var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", para
 
 // TSNE is t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 //
-// Make it with NewTSNE; its parameters are the fields of TSNEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTSNE checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTSNE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TSNE (no LoadTSNE): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's TSNEGetFeatureNamesOutArgs.
+// Make it with NewTSNE; its parameters are the fields of TSNEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTSNE checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTSNE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTSNE makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTSNEFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's TSNEGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TSNE struct {
@@ -61542,6 +61766,8 @@ func (e *TSNE) bind(m *Model) {
 
 var NewTSNE = newOf[TSNE, TSNEParams](tSNEInfo)
 var RestoreTSNE = restoreOf[TSNE](tSNEInfo)
+var LoadTSNE = loadOf[TSNE](tSNEInfo)
+var LoadTSNEFile = loadFileOf[TSNE](tSNEInfo)
 
 var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -61578,7 +61804,7 @@ var tSNEInfo = &estimatorInfo{name: "TSNE", params: paramsOf[TSNEParams], wrap: 
 
 // MiniBatchKMeans is Mini-batch k-means clustering.
 //
-// Make it with NewMiniBatchKMeans; its parameters are the fields of MiniBatchKMeansParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniBatchKMeans checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniBatchKMeans makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MiniBatchKMeans (no LoadMiniBatchKMeans): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MiniBatchKMeansGetFeatureNamesOutArgs.
+// Make it with NewMiniBatchKMeans; its parameters are the fields of MiniBatchKMeansParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniBatchKMeans checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniBatchKMeans makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMiniBatchKMeans makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMiniBatchKMeansFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MiniBatchKMeansGetFeatureNamesOutArgs.
 //
 // The X of Fit, PartialFit, FitPredict, FitTransform, Predict, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MiniBatchKMeans struct {
@@ -61623,6 +61849,8 @@ func (e *MiniBatchKMeans) bind(m *Model) {
 
 var NewMiniBatchKMeans = newOf[MiniBatchKMeans, MiniBatchKMeansParams](miniBatchKMeansInfo)
 var RestoreMiniBatchKMeans = restoreOf[MiniBatchKMeans](miniBatchKMeansInfo)
+var LoadMiniBatchKMeans = loadOf[MiniBatchKMeans](miniBatchKMeansInfo)
+var LoadMiniBatchKMeansFile = loadFileOf[MiniBatchKMeans](miniBatchKMeansInfo)
 
 var miniBatchKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -61669,7 +61897,7 @@ var miniBatchKMeansInfo = &estimatorInfo{name: "MiniBatchKMeans", params: params
 
 // BisectingKMeans is Bisecting k-means clustering.
 //
-// Make it with NewBisectingKMeans; its parameters are the fields of BisectingKMeansParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBisectingKMeans checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBisectingKMeans makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve BisectingKMeans (no LoadBisectingKMeans): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's BisectingKMeansGetFeatureNamesOutArgs.
+// Make it with NewBisectingKMeans; its parameters are the fields of BisectingKMeansParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBisectingKMeans checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBisectingKMeans makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBisectingKMeans makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBisectingKMeansFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's BisectingKMeansGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitPredict, FitTransform, Predict, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type BisectingKMeans struct {
@@ -61709,6 +61937,8 @@ func (e *BisectingKMeans) bind(m *Model) {
 
 var NewBisectingKMeans = newOf[BisectingKMeans, BisectingKMeansParams](bisectingKMeansInfo)
 var RestoreBisectingKMeans = restoreOf[BisectingKMeans](bisectingKMeansInfo)
+var LoadBisectingKMeans = loadOf[BisectingKMeans](bisectingKMeansInfo)
+var LoadBisectingKMeansFile = loadFileOf[BisectingKMeans](bisectingKMeansInfo)
 
 var bisectingKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -61754,7 +61984,7 @@ var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", params: params
 
 // MeanShift is Mean shift clustering with a flat kernel.
 //
-// Make it with NewMeanShift; its parameters are the fields of MeanShiftParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMeanShift checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMeanShift makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MeanShift (no LoadMeanShift): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMeanShift; its parameters are the fields of MeanShiftParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMeanShift checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMeanShift makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMeanShift makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMeanShiftFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MeanShift struct {
@@ -61784,6 +62014,8 @@ func (e *MeanShift) bind(m *Model) {
 
 var NewMeanShift = newOf[MeanShift, MeanShiftParams](meanShiftInfo)
 var RestoreMeanShift = restoreOf[MeanShift](meanShiftInfo)
+var LoadMeanShift = loadOf[MeanShift](meanShiftInfo)
+var LoadMeanShiftFile = loadFileOf[MeanShift](meanShiftInfo)
 
 var meanShiftFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -61810,7 +62042,7 @@ var meanShiftInfo = &estimatorInfo{name: "MeanShift", params: paramsOf[MeanShift
 
 // OPTICS is Ordering points to identify the clustering structure.
 //
-// Make it with NewOPTICS; its parameters are the fields of OPTICSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOPTICS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOPTICS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OPTICS (no LoadOPTICS): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewOPTICS; its parameters are the fields of OPTICSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOPTICS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOPTICS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOPTICS makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOPTICSFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OPTICS struct {
@@ -61845,6 +62077,8 @@ func (e *OPTICS) bind(m *Model) {
 
 var NewOPTICS = newOf[OPTICS, OPTICSParams](oPTICSInfo)
 var RestoreOPTICS = restoreOf[OPTICS](oPTICSInfo)
+var LoadOPTICS = loadOf[OPTICS](oPTICSInfo)
+var LoadOPTICSFile = loadFileOf[OPTICS](oPTICSInfo)
 
 var oPTICSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -61885,7 +62119,7 @@ var oPTICSInfo = &estimatorInfo{name: "OPTICS", params: paramsOf[OPTICSParams], 
 
 // AffinityPropagation is Affinity propagation clustering.
 //
-// Make it with NewAffinityPropagation; its parameters are the fields of AffinityPropagationParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAffinityPropagation checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAffinityPropagation makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AffinityPropagation (no LoadAffinityPropagation): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewAffinityPropagation; its parameters are the fields of AffinityPropagationParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAffinityPropagation checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAffinityPropagation makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAffinityPropagation makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAffinityPropagationFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AffinityPropagation struct {
@@ -61916,6 +62150,8 @@ func (e *AffinityPropagation) bind(m *Model) {
 
 var NewAffinityPropagation = newOf[AffinityPropagation, AffinityPropagationParams](affinityPropagationInfo)
 var RestoreAffinityPropagation = restoreOf[AffinityPropagation](affinityPropagationInfo)
+var LoadAffinityPropagation = loadOf[AffinityPropagation](affinityPropagationInfo)
+var LoadAffinityPropagationFile = loadFileOf[AffinityPropagation](affinityPropagationInfo)
 
 var affinityPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -61952,7 +62188,7 @@ var affinityPropagationInfo = &estimatorInfo{name: "AffinityPropagation", params
 
 // BayesianGaussianMixture is Variational Bayesian estimation of a Gaussian mixture.
 //
-// Make it with NewBayesianGaussianMixture; its parameters are the fields of BayesianGaussianMixtureParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBayesianGaussianMixture checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBayesianGaussianMixture makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve BayesianGaussianMixture (no LoadBayesianGaussianMixture): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewBayesianGaussianMixture; its parameters are the fields of BayesianGaussianMixtureParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBayesianGaussianMixture checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBayesianGaussianMixture makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBayesianGaussianMixture makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBayesianGaussianMixtureFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict, Predict, PredictProba, ScoreSamples, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type BayesianGaussianMixture struct {
@@ -61998,6 +62234,8 @@ func (e *BayesianGaussianMixture) bind(m *Model) {
 
 var NewBayesianGaussianMixture = newOf[BayesianGaussianMixture, BayesianGaussianMixtureParams](bayesianGaussianMixtureInfo)
 var RestoreBayesianGaussianMixture = restoreOf[BayesianGaussianMixture](bayesianGaussianMixtureInfo)
+var LoadBayesianGaussianMixture = loadOf[BayesianGaussianMixture](bayesianGaussianMixtureInfo)
+var LoadBayesianGaussianMixtureFile = loadFileOf[BayesianGaussianMixture](bayesianGaussianMixtureInfo)
 
 var bayesianGaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62134,7 +62372,7 @@ var bayesianGaussianMixtureInfo = &estimatorInfo{name: "BayesianGaussianMixture"
 
 // Harmony is Harmony batch integration of a cell embedding.
 //
-// Make it with NewHarmony; its parameters are the fields of HarmonyParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHarmony checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHarmony makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Harmony (no LoadHarmony): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewHarmony; its parameters are the fields of HarmonyParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHarmony checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHarmony makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHarmony makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHarmonyFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Harmony struct {
@@ -62168,6 +62406,8 @@ func (e *Harmony) bind(m *Model) {
 
 var NewHarmony = newOf[Harmony, HarmonyParams](harmonyInfo)
 var RestoreHarmony = restoreOf[Harmony](harmonyInfo)
+var LoadHarmony = loadOf[Harmony](harmonyInfo)
+var LoadHarmonyFile = loadFileOf[Harmony](harmonyInfo)
 
 var harmonyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -62214,7 +62454,7 @@ var harmonyInfo = &estimatorInfo{name: "Harmony", params: paramsOf[HarmonyParams
 
 // SelfOrganizingMap is Self-organizing map (Kohonen map) as trained by FlowSOM.
 //
-// Make it with NewSelfOrganizingMap; its parameters are the fields of SelfOrganizingMapParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSelfOrganizingMap checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSelfOrganizingMap makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SelfOrganizingMap (no LoadSelfOrganizingMap): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSelfOrganizingMap; its parameters are the fields of SelfOrganizingMapParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSelfOrganizingMap checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSelfOrganizingMap makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSelfOrganizingMap makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSelfOrganizingMapFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SelfOrganizingMap struct {
@@ -62253,6 +62493,8 @@ func (e *SelfOrganizingMap) bind(m *Model) {
 
 var NewSelfOrganizingMap = newOf[SelfOrganizingMap, SelfOrganizingMapParams](selfOrganizingMapInfo)
 var RestoreSelfOrganizingMap = restoreOf[SelfOrganizingMap](selfOrganizingMapInfo)
+var LoadSelfOrganizingMap = loadOf[SelfOrganizingMap](selfOrganizingMapInfo)
+var LoadSelfOrganizingMapFile = loadFileOf[SelfOrganizingMap](selfOrganizingMapInfo)
 
 var selfOrganizingMapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62294,7 +62536,7 @@ var selfOrganizingMapInfo = &estimatorInfo{name: "SelfOrganizingMap", params: pa
 
 // FlowSOM is FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering.
 //
-// Make it with NewFlowSOM; its parameters are the fields of FlowSOMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFlowSOM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFlowSOM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FlowSOM (no LoadFlowSOM): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewFlowSOM; its parameters are the fields of FlowSOMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFlowSOM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFlowSOM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadFlowSOM makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadFlowSOMFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type FlowSOM struct {
@@ -62336,6 +62578,8 @@ func (e *FlowSOM) bind(m *Model) {
 
 var NewFlowSOM = newOf[FlowSOM, FlowSOMParams](flowSOMInfo)
 var RestoreFlowSOM = restoreOf[FlowSOM](flowSOMInfo)
+var LoadFlowSOM = loadOf[FlowSOM](flowSOMInfo)
+var LoadFlowSOMFile = loadFileOf[FlowSOM](flowSOMInfo)
 
 var flowSOMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62402,7 +62646,7 @@ var flowSOMInfo = &estimatorInfo{name: "FlowSOM", params: paramsOf[FlowSOMParams
 
 // IncrementalPCA is Incremental principal component analysis, fitted batch by batch.
 //
-// Make it with NewIncrementalPCA; its parameters are the fields of IncrementalPCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIncrementalPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIncrementalPCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve IncrementalPCA (no LoadIncrementalPCA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's IncrementalPCAGetFeatureNamesOutArgs.
+// Make it with NewIncrementalPCA; its parameters are the fields of IncrementalPCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIncrementalPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIncrementalPCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIncrementalPCA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIncrementalPCAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's IncrementalPCAGetFeatureNamesOutArgs.
 //
 // The X of Fit, PartialFit, Transform, FitTransform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type IncrementalPCA struct {
@@ -62436,6 +62680,8 @@ func (e *IncrementalPCA) bind(m *Model) {
 
 var NewIncrementalPCA = newOf[IncrementalPCA, IncrementalPCAParams](incrementalPCAInfo)
 var RestoreIncrementalPCA = restoreOf[IncrementalPCA](incrementalPCAInfo)
+var LoadIncrementalPCA = loadOf[IncrementalPCA](incrementalPCAInfo)
+var LoadIncrementalPCAFile = loadFileOf[IncrementalPCA](incrementalPCAInfo)
 
 var incrementalPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62513,7 +62759,7 @@ var incrementalPCAInfo = &estimatorInfo{name: "IncrementalPCA", params: paramsOf
 
 // NMF is Non-negative matrix factorization `X ~ W @ H`.
 //
-// Make it with NewNMF; its parameters are the fields of NMFParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNMF checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNMF makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NMF (no LoadNMF): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's NMFFitTransformArgs; GetFeatureNamesOut's NMFGetFeatureNamesOutArgs.
+// Make it with NewNMF; its parameters are the fields of NMFParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNMF checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNMF makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadNMF makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadNMFFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's NMFFitTransformArgs; GetFeatureNamesOut's NMFGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type NMF struct {
@@ -62564,6 +62810,8 @@ func (e *NMF) bind(m *Model) {
 
 var NewNMF = newOf[NMF, NMFParams](nMFInfo)
 var RestoreNMF = restoreOf[NMF](nMFInfo)
+var LoadNMF = loadOf[NMF](nMFInfo)
+var LoadNMFFile = loadFileOf[NMF](nMFInfo)
 
 var nMFFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[NMFFitArgs]}
 
@@ -62598,7 +62846,7 @@ var nMFInfo = &estimatorInfo{name: "NMF", params: paramsOf[NMFParams], wrap: wra
 
 // GaussianRandomProjection is Reduce dimension with a Gaussian random matrix.
 //
-// Make it with NewGaussianRandomProjection; its parameters are the fields of GaussianRandomProjectionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGaussianRandomProjection checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGaussianRandomProjection makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GaussianRandomProjection (no LoadGaussianRandomProjection): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's GaussianRandomProjectionGetFeatureNamesOutArgs.
+// Make it with NewGaussianRandomProjection; its parameters are the fields of GaussianRandomProjectionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGaussianRandomProjection checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGaussianRandomProjection makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGaussianRandomProjection makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGaussianRandomProjectionFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's GaussianRandomProjectionGetFeatureNamesOutArgs.
 //
 // The X of Fit, Transform, FitTransform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GaussianRandomProjection struct {
@@ -62630,6 +62878,8 @@ func (e *GaussianRandomProjection) bind(m *Model) {
 
 var NewGaussianRandomProjection = newOf[GaussianRandomProjection, GaussianRandomProjectionParams](gaussianRandomProjectionInfo)
 var RestoreGaussianRandomProjection = restoreOf[GaussianRandomProjection](gaussianRandomProjectionInfo)
+var LoadGaussianRandomProjection = loadOf[GaussianRandomProjection](gaussianRandomProjectionInfo)
+var LoadGaussianRandomProjectionFile = loadFileOf[GaussianRandomProjection](gaussianRandomProjectionInfo)
 
 var gaussianRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62653,7 +62903,7 @@ var gaussianRandomProjectionInfo = &estimatorInfo{name: "GaussianRandomProjectio
 
 // SparseRandomProjection is Reduce dimension with a sparse random matrix.
 //
-// Make it with NewSparseRandomProjection; its parameters are the fields of SparseRandomProjectionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSparseRandomProjection checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSparseRandomProjection makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SparseRandomProjection (no LoadSparseRandomProjection): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SparseRandomProjectionGetFeatureNamesOutArgs.
+// Make it with NewSparseRandomProjection; its parameters are the fields of SparseRandomProjectionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSparseRandomProjection checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSparseRandomProjection makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSparseRandomProjection makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSparseRandomProjectionFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SparseRandomProjectionGetFeatureNamesOutArgs.
 //
 // The X of Fit, Transform, FitTransform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SparseRandomProjection struct {
@@ -62687,6 +62937,8 @@ func (e *SparseRandomProjection) bind(m *Model) {
 
 var NewSparseRandomProjection = newOf[SparseRandomProjection, SparseRandomProjectionParams](sparseRandomProjectionInfo)
 var RestoreSparseRandomProjection = restoreOf[SparseRandomProjection](sparseRandomProjectionInfo)
+var LoadSparseRandomProjection = loadOf[SparseRandomProjection](sparseRandomProjectionInfo)
+var LoadSparseRandomProjectionFile = loadFileOf[SparseRandomProjection](sparseRandomProjectionInfo)
 
 var sparseRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62715,7 +62967,7 @@ var sparseRandomProjectionInfo = &estimatorInfo{name: "SparseRandomProjection", 
 
 // FastICA is Independent component analysis with the FastICA algorithm.
 //
-// Make it with NewFastICA; its parameters are the fields of FastICAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFastICA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFastICA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FastICA (no LoadFastICA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Transform's FastICATransformArgs; InverseTransform's FastICAInverseTransformArgs; GetFeatureNamesOut's FastICAGetFeatureNamesOutArgs.
+// Make it with NewFastICA; its parameters are the fields of FastICAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFastICA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFastICA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadFastICA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadFastICAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Transform's FastICATransformArgs; InverseTransform's FastICAInverseTransformArgs; GetFeatureNamesOut's FastICAGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type FastICA struct {
@@ -62762,6 +63014,8 @@ func (e *FastICA) bind(m *Model) {
 
 var NewFastICA = newOf[FastICA, FastICAParams](fastICAInfo)
 var RestoreFastICA = restoreOf[FastICA](fastICAInfo)
+var LoadFastICA = loadOf[FastICA](fastICAInfo)
+var LoadFastICAFile = loadFileOf[FastICA](fastICAInfo)
 
 var fastICAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62800,7 +63054,7 @@ var fastICAInfo = &estimatorInfo{name: "FastICA", params: paramsOf[FastICAParams
 
 // FactorAnalysis is Factor analysis: a linear Gaussian latent variable model.
 //
-// Make it with NewFactorAnalysis; its parameters are the fields of FactorAnalysisParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFactorAnalysis checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFactorAnalysis makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FactorAnalysis (no LoadFactorAnalysis): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's FactorAnalysisGetFeatureNamesOutArgs.
+// Make it with NewFactorAnalysis; its parameters are the fields of FactorAnalysisParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFactorAnalysis checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFactorAnalysis makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadFactorAnalysis makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadFactorAnalysisFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's FactorAnalysisGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, ScoreSamples, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type FactorAnalysis struct {
@@ -62840,6 +63094,8 @@ func (e *FactorAnalysis) bind(m *Model) {
 
 var NewFactorAnalysis = newOf[FactorAnalysis, FactorAnalysisParams](factorAnalysisInfo)
 var RestoreFactorAnalysis = restoreOf[FactorAnalysis](factorAnalysisInfo)
+var LoadFactorAnalysis = loadOf[FactorAnalysis](factorAnalysisInfo)
+var LoadFactorAnalysisFile = loadFileOf[FactorAnalysis](factorAnalysisInfo)
 
 var factorAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62890,7 +63146,7 @@ var factorAnalysisInfo = &estimatorInfo{name: "FactorAnalysis", params: paramsOf
 
 // DictionaryLearning is Learn a dictionary in which the data has a sparse representation.
 //
-// Make it with NewDictionaryLearning; its parameters are the fields of DictionaryLearningParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDictionaryLearning checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDictionaryLearning makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DictionaryLearning (no LoadDictionaryLearning): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's DictionaryLearningGetFeatureNamesOutArgs.
+// Make it with NewDictionaryLearning; its parameters are the fields of DictionaryLearningParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDictionaryLearning checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDictionaryLearning makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDictionaryLearning makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDictionaryLearningFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's DictionaryLearningGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DictionaryLearning struct {
@@ -62936,6 +63192,8 @@ func (e *DictionaryLearning) bind(m *Model) {
 
 var NewDictionaryLearning = newOf[DictionaryLearning, DictionaryLearningParams](dictionaryLearningInfo)
 var RestoreDictionaryLearning = restoreOf[DictionaryLearning](dictionaryLearningInfo)
+var LoadDictionaryLearning = loadOf[DictionaryLearning](dictionaryLearningInfo)
+var LoadDictionaryLearningFile = loadFileOf[DictionaryLearning](dictionaryLearningInfo)
 
 var dictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -62959,7 +63217,7 @@ var dictionaryLearningInfo = &estimatorInfo{name: "DictionaryLearning", params: 
 
 // MiniBatchDictionaryLearning is Learn a sparse-coding dictionary from mini-batches.
 //
-// Make it with NewMiniBatchDictionaryLearning; its parameters are the fields of MiniBatchDictionaryLearningParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniBatchDictionaryLearning checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniBatchDictionaryLearning makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MiniBatchDictionaryLearning (no LoadMiniBatchDictionaryLearning): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MiniBatchDictionaryLearningGetFeatureNamesOutArgs.
+// Make it with NewMiniBatchDictionaryLearning; its parameters are the fields of MiniBatchDictionaryLearningParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniBatchDictionaryLearning checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniBatchDictionaryLearning makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMiniBatchDictionaryLearning makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMiniBatchDictionaryLearningFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MiniBatchDictionaryLearningGetFeatureNamesOutArgs.
 //
 // The X of Fit, PartialFit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MiniBatchDictionaryLearning struct {
@@ -63008,6 +63266,8 @@ func (e *MiniBatchDictionaryLearning) bind(m *Model) {
 
 var NewMiniBatchDictionaryLearning = newOf[MiniBatchDictionaryLearning, MiniBatchDictionaryLearningParams](miniBatchDictionaryLearningInfo)
 var RestoreMiniBatchDictionaryLearning = restoreOf[MiniBatchDictionaryLearning](miniBatchDictionaryLearningInfo)
+var LoadMiniBatchDictionaryLearning = loadOf[MiniBatchDictionaryLearning](miniBatchDictionaryLearningInfo)
+var LoadMiniBatchDictionaryLearningFile = loadFileOf[MiniBatchDictionaryLearning](miniBatchDictionaryLearningInfo)
 
 var miniBatchDictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -63032,7 +63292,7 @@ var miniBatchDictionaryLearningInfo = &estimatorInfo{name: "MiniBatchDictionaryL
 
 // SparseCoder is Sparse coding against a fixed, precomputed dictionary.
 //
-// Make it with NewSparseCoder; its parameters are the fields of SparseCoderParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSparseCoder makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SparseCoder (no LoadSparseCoder): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SparseCoderGetFeatureNamesOutArgs.
+// Make it with NewSparseCoder; its parameters are the fields of SparseCoderParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSparseCoder makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSparseCoder makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSparseCoderFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SparseCoderGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SparseCoder struct {
@@ -63071,6 +63331,8 @@ func NewSparseCoder(dictionary *Matrix[float64], p SparseCoderParams, more ...Op
 }
 
 var RestoreSparseCoder = restoreOf[SparseCoder](sparseCoderInfo)
+var LoadSparseCoder = loadOf[SparseCoder](sparseCoderInfo)
+var LoadSparseCoderFile = loadFileOf[SparseCoder](sparseCoderInfo)
 
 var sparseCoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -63089,7 +63351,7 @@ var sparseCoderInfo = &estimatorInfo{name: "SparseCoder", params: paramsOf[Spars
 
 // SparsePCA is Sparse principal component analysis.
 //
-// Make it with NewSparsePCA; its parameters are the fields of SparsePCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSparsePCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSparsePCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SparsePCA (no LoadSparsePCA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SparsePCAGetFeatureNamesOutArgs.
+// Make it with NewSparsePCA; its parameters are the fields of SparsePCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSparsePCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSparsePCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSparsePCA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSparsePCAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SparsePCAGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SparsePCA struct {
@@ -63130,6 +63392,8 @@ func (e *SparsePCA) bind(m *Model) {
 
 var NewSparsePCA = newOf[SparsePCA, SparsePCAParams](sparsePCAInfo)
 var RestoreSparsePCA = restoreOf[SparsePCA](sparsePCAInfo)
+var LoadSparsePCA = loadOf[SparsePCA](sparsePCAInfo)
+var LoadSparsePCAFile = loadFileOf[SparsePCA](sparsePCAInfo)
 
 var sparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -63153,7 +63417,7 @@ var sparsePCAInfo = &estimatorInfo{name: "SparsePCA", params: paramsOf[SparsePCA
 
 // MiniBatchSparsePCA is Sparse principal component analysis fitted on mini-batches.
 //
-// Make it with NewMiniBatchSparsePCA; its parameters are the fields of MiniBatchSparsePCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniBatchSparsePCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniBatchSparsePCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MiniBatchSparsePCA (no LoadMiniBatchSparsePCA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MiniBatchSparsePCAGetFeatureNamesOutArgs.
+// Make it with NewMiniBatchSparsePCA; its parameters are the fields of MiniBatchSparsePCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniBatchSparsePCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniBatchSparsePCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMiniBatchSparsePCA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMiniBatchSparsePCAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MiniBatchSparsePCAGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MiniBatchSparsePCA struct {
@@ -63196,6 +63460,8 @@ func (e *MiniBatchSparsePCA) bind(m *Model) {
 
 var NewMiniBatchSparsePCA = newOf[MiniBatchSparsePCA, MiniBatchSparsePCAParams](miniBatchSparsePCAInfo)
 var RestoreMiniBatchSparsePCA = restoreOf[MiniBatchSparsePCA](miniBatchSparsePCAInfo)
+var LoadMiniBatchSparsePCA = loadOf[MiniBatchSparsePCA](miniBatchSparsePCAInfo)
+var LoadMiniBatchSparsePCAFile = loadFileOf[MiniBatchSparsePCA](miniBatchSparsePCAInfo)
 
 var miniBatchSparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -63214,7 +63480,7 @@ var miniBatchSparsePCAInfo = &estimatorInfo{name: "MiniBatchSparsePCA", params: 
 
 // MinCovDet is Minimum covariance determinant: a robust covariance estimator.
 //
-// Make it with NewMinCovDet; its parameters are the fields of MinCovDetParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMinCovDet checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMinCovDet makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MinCovDet (no LoadMinCovDet): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewMinCovDet; its parameters are the fields of MinCovDetParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMinCovDet checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMinCovDet makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMinCovDet makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMinCovDetFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MinCovDet struct {
@@ -63243,6 +63509,8 @@ func (e *MinCovDet) bind(m *Model) {
 
 var NewMinCovDet = newOf[MinCovDet, MinCovDetParams](minCovDetInfo)
 var RestoreMinCovDet = restoreOf[MinCovDet](minCovDetInfo)
+var LoadMinCovDet = loadOf[MinCovDet](minCovDetInfo)
+var LoadMinCovDetFile = loadFileOf[MinCovDet](minCovDetInfo)
 
 var minCovDetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -63342,7 +63610,7 @@ var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDet
 
 // EllipticEnvelope is Outlier detection for Gaussian-distributed data.
 //
-// Make it with NewEllipticEnvelope; its parameters are the fields of EllipticEnvelopeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewEllipticEnvelope checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreEllipticEnvelope makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve EllipticEnvelope (no LoadEllipticEnvelope): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewEllipticEnvelope; its parameters are the fields of EllipticEnvelopeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewEllipticEnvelope checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreEllipticEnvelope makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadEllipticEnvelope makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadEllipticEnvelopeFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, FitPredict, DecisionFunction, ScoreSamples, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type EllipticEnvelope struct {
@@ -63376,6 +63644,8 @@ func (e *EllipticEnvelope) bind(m *Model) {
 
 var NewEllipticEnvelope = newOf[EllipticEnvelope, EllipticEnvelopeParams](ellipticEnvelopeInfo)
 var RestoreEllipticEnvelope = restoreOf[EllipticEnvelope](ellipticEnvelopeInfo)
+var LoadEllipticEnvelope = loadOf[EllipticEnvelope](ellipticEnvelopeInfo)
+var LoadEllipticEnvelopeFile = loadFileOf[EllipticEnvelope](ellipticEnvelopeInfo)
 
 var ellipticEnvelopeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -63486,7 +63756,7 @@ var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", params: para
 
 // LatentDirichletAllocation is Latent Dirichlet allocation topic model, fitted by variational EM.
 //
-// Make it with NewLatentDirichletAllocation; its parameters are the fields of LatentDirichletAllocationParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLatentDirichletAllocation checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLatentDirichletAllocation makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LatentDirichletAllocation (no LoadLatentDirichletAllocation): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Transform's LatentDirichletAllocationTransformArgs; FitTransform's LatentDirichletAllocationFitTransformArgs; GetFeatureNamesOut's LatentDirichletAllocationGetFeatureNamesOutArgs.
+// Make it with NewLatentDirichletAllocation; its parameters are the fields of LatentDirichletAllocationParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLatentDirichletAllocation checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLatentDirichletAllocation makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLatentDirichletAllocation makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLatentDirichletAllocationFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Transform's LatentDirichletAllocationTransformArgs; FitTransform's LatentDirichletAllocationFitTransformArgs; GetFeatureNamesOut's LatentDirichletAllocationGetFeatureNamesOutArgs.
 //
 // The X of Fit, PartialFit, Transform, FitTransform, Score, Perplexity may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LatentDirichletAllocation struct {
@@ -63541,6 +63811,8 @@ func (e *LatentDirichletAllocation) bind(m *Model) {
 
 var NewLatentDirichletAllocation = newOf[LatentDirichletAllocation, LatentDirichletAllocationParams](latentDirichletAllocationInfo)
 var RestoreLatentDirichletAllocation = restoreOf[LatentDirichletAllocation](latentDirichletAllocationInfo)
+var LoadLatentDirichletAllocation = loadOf[LatentDirichletAllocation](latentDirichletAllocationInfo)
+var LoadLatentDirichletAllocationFile = loadFileOf[LatentDirichletAllocation](latentDirichletAllocationInfo)
 
 var latentDirichletAllocationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -63605,7 +63877,7 @@ var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocat
 
 // Isomap is Isomap embedding: kernel PCA on geodesic distances.
 //
-// Make it with NewIsomap; its parameters are the fields of IsomapParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIsomap checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIsomap makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Isomap (no LoadIsomap): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's IsomapGetFeatureNamesOutArgs.
+// Make it with NewIsomap; its parameters are the fields of IsomapParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIsomap checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIsomap makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIsomap makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIsomapFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's IsomapGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Isomap struct {
@@ -63642,6 +63914,8 @@ func (e *Isomap) bind(m *Model) {
 
 var NewIsomap = newOf[Isomap, IsomapParams](isomapInfo)
 var RestoreIsomap = restoreOf[Isomap](isomapInfo)
+var LoadIsomap = loadOf[Isomap](isomapInfo)
+var LoadIsomapFile = loadFileOf[Isomap](isomapInfo)
 
 var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -63714,7 +63988,7 @@ var isomapInfo = &estimatorInfo{name: "Isomap", params: paramsOf[IsomapParams], 
 
 // LocallyLinearEmbedding is Locally linear embedding.
 //
-// Make it with NewLocallyLinearEmbedding; its parameters are the fields of LocallyLinearEmbeddingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLocallyLinearEmbedding checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLocallyLinearEmbedding makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LocallyLinearEmbedding (no LoadLocallyLinearEmbedding): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's LocallyLinearEmbeddingGetFeatureNamesOutArgs.
+// Make it with NewLocallyLinearEmbedding; its parameters are the fields of LocallyLinearEmbeddingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLocallyLinearEmbedding checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLocallyLinearEmbedding makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLocallyLinearEmbedding makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLocallyLinearEmbeddingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's LocallyLinearEmbeddingGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LocallyLinearEmbedding struct {
@@ -63751,6 +64025,8 @@ func (e *LocallyLinearEmbedding) bind(m *Model) {
 
 var NewLocallyLinearEmbedding = newOf[LocallyLinearEmbedding, LocallyLinearEmbeddingParams](locallyLinearEmbeddingInfo)
 var RestoreLocallyLinearEmbedding = restoreOf[LocallyLinearEmbedding](locallyLinearEmbeddingInfo)
+var LoadLocallyLinearEmbedding = loadOf[LocallyLinearEmbedding](locallyLinearEmbeddingInfo)
+var LoadLocallyLinearEmbeddingFile = loadFileOf[LocallyLinearEmbedding](locallyLinearEmbeddingInfo)
 
 var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -63783,7 +64059,7 @@ var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", 
 
 // MDS is Multidimensional scaling by SMACOF.
 //
-// Make it with NewMDS; its parameters are the fields of MDSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMDS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMDS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MDS (no LoadMDS): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's MDSFitTransformArgs.
+// Make it with NewMDS; its parameters are the fields of MDSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMDS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMDS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMDS makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMDSFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's MDSFitTransformArgs.
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MDS struct {
@@ -63823,6 +64099,8 @@ func (e *MDS) bind(m *Model) {
 
 var NewMDS = newOf[MDS, MDSParams](mDSInfo)
 var RestoreMDS = restoreOf[MDS](mDSInfo)
+var LoadMDS = loadOf[MDS](mDSInfo)
+var LoadMDSFile = loadFileOf[MDS](mDSInfo)
 
 var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[MDSFitArgs]}
 
@@ -63860,7 +64138,7 @@ var mDSInfo = &estimatorInfo{name: "MDS", params: paramsOf[MDSParams], wrap: wra
 
 // ClassicalMDS is Classical (Torgerson) multidimensional scaling.
 //
-// Make it with NewClassicalMDS; its parameters are the fields of ClassicalMDSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewClassicalMDS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreClassicalMDS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ClassicalMDS (no LoadClassicalMDS): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewClassicalMDS; its parameters are the fields of ClassicalMDSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewClassicalMDS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreClassicalMDS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadClassicalMDS makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadClassicalMDSFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ClassicalMDS struct {
@@ -63883,6 +64161,8 @@ func (e *ClassicalMDS) bind(m *Model) {
 
 var NewClassicalMDS = newOf[ClassicalMDS, ClassicalMDSParams](classicalMDSInfo)
 var RestoreClassicalMDS = restoreOf[ClassicalMDS](classicalMDSInfo)
+var LoadClassicalMDS = loadOf[ClassicalMDS](classicalMDSInfo)
+var LoadClassicalMDSFile = loadFileOf[ClassicalMDS](classicalMDSInfo)
 
 var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -63913,7 +64193,7 @@ var classicalMDSInfo = &estimatorInfo{name: "ClassicalMDS", params: paramsOf[Cla
 
 // AlternatingLeastSquares is Implicit-feedback matrix factorization by alternating least squares.
 //
-// Make it with NewAlternatingLeastSquares; its parameters are the fields of AlternatingLeastSquaresParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAlternatingLeastSquares checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAlternatingLeastSquares makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AlternatingLeastSquares (no LoadAlternatingLeastSquares): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewAlternatingLeastSquares; its parameters are the fields of AlternatingLeastSquaresParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAlternatingLeastSquares checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAlternatingLeastSquares makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAlternatingLeastSquares makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAlternatingLeastSquaresFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AlternatingLeastSquares struct {
@@ -63955,6 +64235,8 @@ func (e *AlternatingLeastSquares) bind(m *Model) {
 
 var NewAlternatingLeastSquares = newOf[AlternatingLeastSquares, AlternatingLeastSquaresParams](alternatingLeastSquaresInfo)
 var RestoreAlternatingLeastSquares = restoreOf[AlternatingLeastSquares](alternatingLeastSquaresInfo)
+var LoadAlternatingLeastSquares = loadOf[AlternatingLeastSquares](alternatingLeastSquaresInfo)
+var LoadAlternatingLeastSquaresFile = loadFileOf[AlternatingLeastSquares](alternatingLeastSquaresInfo)
 
 var alternatingLeastSquaresFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[AlternatingLeastSquaresFitArgs]}
 
@@ -64058,7 +64340,7 @@ var alternatingLeastSquaresInfo = &estimatorInfo{name: "AlternatingLeastSquares"
 
 // PoissonRegressor is Generalized linear model with a Poisson distribution and a log link.
 //
-// Make it with NewPoissonRegressor; its parameters are the fields of PoissonRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPoissonRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePoissonRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PoissonRegressor (no LoadPoissonRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPoissonRegressor; its parameters are the fields of PoissonRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPoissonRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePoissonRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPoissonRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPoissonRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PoissonRegressor struct {
@@ -64089,6 +64371,8 @@ func (e *PoissonRegressor) bind(m *Model) {
 
 var NewPoissonRegressor = newOf[PoissonRegressor, PoissonRegressorParams](poissonRegressorInfo)
 var RestorePoissonRegressor = restoreOf[PoissonRegressor](poissonRegressorInfo)
+var LoadPoissonRegressor = loadOf[PoissonRegressor](poissonRegressorInfo)
+var LoadPoissonRegressorFile = loadFileOf[PoissonRegressor](poissonRegressorInfo)
 
 var poissonRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64105,7 +64389,7 @@ var poissonRegressorInfo = &estimatorInfo{name: "PoissonRegressor", params: para
 
 // GammaRegressor is Generalized linear model with a Gamma distribution and a log link.
 //
-// Make it with NewGammaRegressor; its parameters are the fields of GammaRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGammaRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGammaRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GammaRegressor (no LoadGammaRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewGammaRegressor; its parameters are the fields of GammaRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGammaRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGammaRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGammaRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGammaRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GammaRegressor struct {
@@ -64136,6 +64420,8 @@ func (e *GammaRegressor) bind(m *Model) {
 
 var NewGammaRegressor = newOf[GammaRegressor, GammaRegressorParams](gammaRegressorInfo)
 var RestoreGammaRegressor = restoreOf[GammaRegressor](gammaRegressorInfo)
+var LoadGammaRegressor = loadOf[GammaRegressor](gammaRegressorInfo)
+var LoadGammaRegressorFile = loadFileOf[GammaRegressor](gammaRegressorInfo)
 
 var gammaRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64152,7 +64438,7 @@ var gammaRegressorInfo = &estimatorInfo{name: "GammaRegressor", params: paramsOf
 
 // TweedieRegressor is Generalized linear model with a Tweedie distribution.
 //
-// Make it with NewTweedieRegressor; its parameters are the fields of TweedieRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTweedieRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTweedieRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TweedieRegressor (no LoadTweedieRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewTweedieRegressor; its parameters are the fields of TweedieRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTweedieRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTweedieRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTweedieRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTweedieRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TweedieRegressor struct {
@@ -64185,6 +64471,8 @@ func (e *TweedieRegressor) bind(m *Model) {
 
 var NewTweedieRegressor = newOf[TweedieRegressor, TweedieRegressorParams](tweedieRegressorInfo)
 var RestoreTweedieRegressor = restoreOf[TweedieRegressor](tweedieRegressorInfo)
+var LoadTweedieRegressor = loadOf[TweedieRegressor](tweedieRegressorInfo)
+var LoadTweedieRegressorFile = loadFileOf[TweedieRegressor](tweedieRegressorInfo)
 
 var tweedieRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64201,7 +64489,7 @@ var tweedieRegressorInfo = &estimatorInfo{name: "TweedieRegressor", params: para
 
 // HuberRegressor is Linear regression that is robust to outliers (the Huber loss).
 //
-// Make it with NewHuberRegressor; its parameters are the fields of HuberRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHuberRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHuberRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HuberRegressor (no LoadHuberRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewHuberRegressor; its parameters are the fields of HuberRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHuberRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHuberRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHuberRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHuberRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HuberRegressor struct {
@@ -64231,6 +64519,8 @@ func (e *HuberRegressor) bind(m *Model) {
 
 var NewHuberRegressor = newOf[HuberRegressor, HuberRegressorParams](huberRegressorInfo)
 var RestoreHuberRegressor = restoreOf[HuberRegressor](huberRegressorInfo)
+var LoadHuberRegressor = loadOf[HuberRegressor](huberRegressorInfo)
+var LoadHuberRegressorFile = loadFileOf[HuberRegressor](huberRegressorInfo)
 
 var huberRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64257,7 +64547,7 @@ var huberRegressorInfo = &estimatorInfo{name: "HuberRegressor", params: paramsOf
 
 // BayesianRidge is Bayesian ridge regression.
 //
-// Make it with NewBayesianRidge; its parameters are the fields of BayesianRidgeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBayesianRidge checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBayesianRidge makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve BayesianRidge (no LoadBayesianRidge): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's BayesianRidgePredictArgs.
+// Make it with NewBayesianRidge; its parameters are the fields of BayesianRidgeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBayesianRidge checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBayesianRidge makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBayesianRidge makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBayesianRidgeFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's BayesianRidgePredictArgs.
 //
 // The X of Fit, Predict, PredictStd, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type BayesianRidge struct {
@@ -64297,6 +64587,8 @@ func (e *BayesianRidge) bind(m *Model) {
 
 var NewBayesianRidge = newOf[BayesianRidge, BayesianRidgeParams](bayesianRidgeInfo)
 var RestoreBayesianRidge = restoreOf[BayesianRidge](bayesianRidgeInfo)
+var LoadBayesianRidge = loadOf[BayesianRidge](bayesianRidgeInfo)
+var LoadBayesianRidgeFile = loadFileOf[BayesianRidge](bayesianRidgeInfo)
 
 var bayesianRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64369,7 +64661,7 @@ var bayesianRidgeInfo = &estimatorInfo{name: "BayesianRidge", params: paramsOf[B
 
 // ARDRegression is Bayesian ARD regression.
 //
-// Make it with NewARDRegression; its parameters are the fields of ARDRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewARDRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreARDRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ARDRegression (no LoadARDRegression): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewARDRegression; its parameters are the fields of ARDRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewARDRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreARDRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadARDRegression makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadARDRegressionFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ARDRegression struct {
@@ -64405,6 +64697,8 @@ func (e *ARDRegression) bind(m *Model) {
 
 var NewARDRegression = newOf[ARDRegression, ARDRegressionParams](aRDRegressionInfo)
 var RestoreARDRegression = restoreOf[ARDRegression](aRDRegressionInfo)
+var LoadARDRegression = loadOf[ARDRegression](aRDRegressionInfo)
+var LoadARDRegressionFile = loadFileOf[ARDRegression](aRDRegressionInfo)
 
 var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64446,7 +64740,7 @@ var aRDRegressionInfo = &estimatorInfo{name: "ARDRegression", params: paramsOf[A
 
 // Lars is Least angle regression.
 //
-// Make it with NewLars; its parameters are the fields of LarsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLars checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLars makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Lars (no LoadLars): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLars; its parameters are the fields of LarsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLars checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLars makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLars makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLarsFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Lars struct {
@@ -64483,6 +64777,8 @@ func (e *Lars) bind(m *Model) {
 
 var NewLars = newOf[Lars, LarsParams](larsInfo)
 var RestoreLars = restoreOf[Lars](larsInfo)
+var LoadLars = loadOf[Lars](larsInfo)
+var LoadLarsFile = loadFileOf[Lars](larsInfo)
 
 var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LarsFitArgs]}
 
@@ -64517,7 +64813,7 @@ var larsInfo = &estimatorInfo{name: "Lars", params: paramsOf[LarsParams], wrap: 
 
 // LassoLars is Lasso fitted by least angle regression.
 //
-// Make it with NewLassoLars; its parameters are the fields of LassoLarsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLassoLars checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLassoLars makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LassoLars (no LoadLassoLars): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLassoLars; its parameters are the fields of LassoLarsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLassoLars checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLassoLars makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLassoLars makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLassoLarsFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LassoLars struct {
@@ -64556,6 +64852,8 @@ func (e *LassoLars) bind(m *Model) {
 
 var NewLassoLars = newOf[LassoLars, LassoLarsParams](lassoLarsInfo)
 var RestoreLassoLars = restoreOf[LassoLars](lassoLarsInfo)
+var LoadLassoLars = loadOf[LassoLars](lassoLarsInfo)
+var LoadLassoLarsFile = loadFileOf[LassoLars](lassoLarsInfo)
 
 var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LassoLarsFitArgs]}
 
@@ -64590,7 +64888,7 @@ var lassoLarsInfo = &estimatorInfo{name: "LassoLars", params: paramsOf[LassoLars
 
 // QuantileRegressor is Linear regression that predicts a conditional quantile.
 //
-// Make it with NewQuantileRegressor; its parameters are the fields of QuantileRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewQuantileRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreQuantileRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve QuantileRegressor (no LoadQuantileRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewQuantileRegressor; its parameters are the fields of QuantileRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewQuantileRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreQuantileRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadQuantileRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadQuantileRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type QuantileRegressor struct {
@@ -64621,6 +64919,8 @@ func (e *QuantileRegressor) bind(m *Model) {
 
 var NewQuantileRegressor = newOf[QuantileRegressor, QuantileRegressorParams](quantileRegressorInfo)
 var RestoreQuantileRegressor = restoreOf[QuantileRegressor](quantileRegressorInfo)
+var LoadQuantileRegressor = loadOf[QuantileRegressor](quantileRegressorInfo)
+var LoadQuantileRegressorFile = loadFileOf[QuantileRegressor](quantileRegressorInfo)
 
 var quantileRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64637,7 +64937,7 @@ var quantileRegressorInfo = &estimatorInfo{name: "QuantileRegressor", params: pa
 
 // RidgeClassifier is Classifier using ridge regression.
 //
-// Make it with NewRidgeClassifier; its parameters are the fields of RidgeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRidgeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRidgeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RidgeClassifier (no LoadRidgeClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewRidgeClassifier; its parameters are the fields of RidgeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRidgeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRidgeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRidgeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRidgeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, DecisionFunction, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RidgeClassifier struct {
@@ -64671,6 +64971,8 @@ func (e *RidgeClassifier) bind(m *Model) {
 
 var NewRidgeClassifier = newOf[RidgeClassifier, RidgeClassifierParams](ridgeClassifierInfo)
 var RestoreRidgeClassifier = restoreOf[RidgeClassifier](ridgeClassifierInfo)
+var LoadRidgeClassifier = loadOf[RidgeClassifier](ridgeClassifierInfo)
+var LoadRidgeClassifierFile = loadFileOf[RidgeClassifier](ridgeClassifierInfo)
 
 var ridgeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64694,7 +64996,7 @@ var ridgeClassifierInfo = &estimatorInfo{name: "RidgeClassifier", params: params
 
 // RidgeCV is Ridge regression with the penalty chosen by cross-validation.
 //
-// Make it with NewRidgeCV; its parameters are the fields of RidgeCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRidgeCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRidgeCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RidgeCV (no LoadRidgeCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewRidgeCV; its parameters are the fields of RidgeCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRidgeCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRidgeCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRidgeCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRidgeCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RidgeCV struct {
@@ -64724,6 +65026,8 @@ func (e *RidgeCV) bind(m *Model) {
 
 var NewRidgeCV = newOf[RidgeCV, RidgeCVParams](ridgeCVInfo)
 var RestoreRidgeCV = restoreOf[RidgeCV](ridgeCVInfo)
+var LoadRidgeCV = loadOf[RidgeCV](ridgeCVInfo)
+var LoadRidgeCVFile = loadFileOf[RidgeCV](ridgeCVInfo)
 
 var ridgeCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64755,7 +65059,7 @@ var ridgeCVInfo = &estimatorInfo{name: "RidgeCV", params: paramsOf[RidgeCVParams
 
 // LassoCV is Lasso with the penalty chosen by cross-validation along a regularization path.
 //
-// Make it with NewLassoCV; its parameters are the fields of LassoCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLassoCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLassoCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LassoCV (no LoadLassoCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLassoCV; its parameters are the fields of LassoCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLassoCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLassoCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLassoCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLassoCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LassoCV struct {
@@ -64793,6 +65097,8 @@ func (e *LassoCV) bind(m *Model) {
 
 var NewLassoCV = newOf[LassoCV, LassoCVParams](lassoCVInfo)
 var RestoreLassoCV = restoreOf[LassoCV](lassoCVInfo)
+var LoadLassoCV = loadOf[LassoCV](lassoCVInfo)
+var LoadLassoCVFile = loadFileOf[LassoCV](lassoCVInfo)
 
 var lassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64824,7 +65130,7 @@ var lassoCVInfo = &estimatorInfo{name: "LassoCV", params: paramsOf[LassoCVParams
 
 // ElasticNetCV is Elastic net with the penalty chosen by cross-validation along a regularization path.
 //
-// Make it with NewElasticNetCV; its parameters are the fields of ElasticNetCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewElasticNetCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreElasticNetCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ElasticNetCV (no LoadElasticNetCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewElasticNetCV; its parameters are the fields of ElasticNetCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewElasticNetCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreElasticNetCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadElasticNetCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadElasticNetCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ElasticNetCV struct {
@@ -64863,6 +65169,8 @@ func (e *ElasticNetCV) bind(m *Model) {
 
 var NewElasticNetCV = newOf[ElasticNetCV, ElasticNetCVParams](elasticNetCVInfo)
 var RestoreElasticNetCV = restoreOf[ElasticNetCV](elasticNetCVInfo)
+var LoadElasticNetCV = loadOf[ElasticNetCV](elasticNetCVInfo)
+var LoadElasticNetCVFile = loadFileOf[ElasticNetCV](elasticNetCVInfo)
 
 var elasticNetCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64899,7 +65207,7 @@ var elasticNetCVInfo = &estimatorInfo{name: "ElasticNetCV", params: paramsOf[Ela
 
 // LogisticRegressionCV is Logistic regression with the regularization chosen by cross-validation.
 //
-// Make it with NewLogisticRegressionCV; its parameters are the fields of LogisticRegressionCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogisticRegressionCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogisticRegressionCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LogisticRegressionCV (no LoadLogisticRegressionCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLogisticRegressionCV; its parameters are the fields of LogisticRegressionCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogisticRegressionCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogisticRegressionCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLogisticRegressionCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLogisticRegressionCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, DecisionFunction, Predict, PredictProba, PredictLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LogisticRegressionCV struct {
@@ -64943,6 +65251,8 @@ func (e *LogisticRegressionCV) bind(m *Model) {
 
 var NewLogisticRegressionCV = newOf[LogisticRegressionCV, LogisticRegressionCVParams](logisticRegressionCVInfo)
 var RestoreLogisticRegressionCV = restoreOf[LogisticRegressionCV](logisticRegressionCVInfo)
+var LoadLogisticRegressionCV = loadOf[LogisticRegressionCV](logisticRegressionCVInfo)
+var LoadLogisticRegressionCVFile = loadFileOf[LogisticRegressionCV](logisticRegressionCVInfo)
 
 var logisticRegressionCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -64993,7 +65303,7 @@ var logisticRegressionCVInfo = &estimatorInfo{name: "LogisticRegressionCV", para
 
 // IsotonicRegression is Isotonic (monotonic) regression of one feature.
 //
-// Make it with NewIsotonicRegression; its parameters are the fields of IsotonicRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIsotonicRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIsotonicRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve IsotonicRegression (no LoadIsotonicRegression): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's IsotonicRegressionGetFeatureNamesOutArgs.
+// Make it with NewIsotonicRegression; its parameters are the fields of IsotonicRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIsotonicRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIsotonicRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIsotonicRegression makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIsotonicRegressionFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's IsotonicRegressionGetFeatureNamesOutArgs.
 //
 // The X of Fit, Predict, Transform, FitTransform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type IsotonicRegression struct {
@@ -65023,6 +65333,8 @@ func (e *IsotonicRegression) bind(m *Model) {
 
 var NewIsotonicRegression = newOf[IsotonicRegression, IsotonicRegressionParams](isotonicRegressionInfo)
 var RestoreIsotonicRegression = restoreOf[IsotonicRegression](isotonicRegressionInfo)
+var LoadIsotonicRegression = loadOf[IsotonicRegression](isotonicRegressionInfo)
+var LoadIsotonicRegressionFile = loadFileOf[IsotonicRegression](isotonicRegressionInfo)
 
 var isotonicRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -65067,7 +65379,7 @@ var isotonicRegressionInfo = &estimatorInfo{name: "IsotonicRegression", params: 
 
 // LarsCV is Cross-validated Least Angle Regression model.
 //
-// Make it with NewLarsCV; its parameters are the fields of LarsCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLarsCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLarsCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LarsCV (no LoadLarsCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLarsCV; its parameters are the fields of LarsCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLarsCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLarsCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLarsCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLarsCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LarsCV struct {
@@ -65101,6 +65413,8 @@ func (e *LarsCV) bind(m *Model) {
 
 var NewLarsCV = newOf[LarsCV, LarsCVParams](larsCVInfo)
 var RestoreLarsCV = restoreOf[LarsCV](larsCVInfo)
+var LoadLarsCV = loadOf[LarsCV](larsCVInfo)
+var LoadLarsCVFile = loadFileOf[LarsCV](larsCVInfo)
 
 var larsCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -65140,7 +65454,7 @@ var larsCVInfo = &estimatorInfo{name: "LarsCV", params: paramsOf[LarsCVParams], 
 
 // LassoLarsCV is Cross-validated Lasso, using the LARS algorithm.
 //
-// Make it with NewLassoLarsCV; its parameters are the fields of LassoLarsCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLassoLarsCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLassoLarsCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LassoLarsCV (no LoadLassoLarsCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLassoLarsCV; its parameters are the fields of LassoLarsCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLassoLarsCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLassoLarsCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLassoLarsCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLassoLarsCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LassoLarsCV struct {
@@ -65175,6 +65489,8 @@ func (e *LassoLarsCV) bind(m *Model) {
 
 var NewLassoLarsCV = newOf[LassoLarsCV, LassoLarsCVParams](lassoLarsCVInfo)
 var RestoreLassoLarsCV = restoreOf[LassoLarsCV](lassoLarsCVInfo)
+var LoadLassoLarsCV = loadOf[LassoLarsCV](lassoLarsCVInfo)
+var LoadLassoLarsCVFile = loadFileOf[LassoLarsCV](lassoLarsCVInfo)
 
 var lassoLarsCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -65214,7 +65530,7 @@ var lassoLarsCVInfo = &estimatorInfo{name: "LassoLarsCV", params: paramsOf[Lasso
 
 // LassoLarsIC is Lasso model fit with Lars using BIC or AIC for model selection.
 //
-// Make it with NewLassoLarsIC; its parameters are the fields of LassoLarsICParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLassoLarsIC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLassoLarsIC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LassoLarsIC (no LoadLassoLarsIC): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLassoLarsIC; its parameters are the fields of LassoLarsICParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLassoLarsIC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLassoLarsIC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLassoLarsIC makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLassoLarsICFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LassoLarsIC struct {
@@ -65251,6 +65567,8 @@ func (e *LassoLarsIC) bind(m *Model) {
 
 var NewLassoLarsIC = newOf[LassoLarsIC, LassoLarsICParams](lassoLarsICInfo)
 var RestoreLassoLarsIC = restoreOf[LassoLarsIC](lassoLarsICInfo)
+var LoadLassoLarsIC = loadOf[LassoLarsIC](lassoLarsICInfo)
+var LoadLassoLarsICFile = loadFileOf[LassoLarsIC](lassoLarsICInfo)
 
 var lassoLarsICFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LassoLarsICFitArgs]}
 
@@ -65285,7 +65603,7 @@ var lassoLarsICInfo = &estimatorInfo{name: "LassoLarsIC", params: paramsOf[Lasso
 
 // RidgeClassifierCV is Ridge classifier with built-in cross-validation.
 //
-// Make it with NewRidgeClassifierCV; its parameters are the fields of RidgeClassifierCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRidgeClassifierCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRidgeClassifierCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RidgeClassifierCV (no LoadRidgeClassifierCV): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewRidgeClassifierCV; its parameters are the fields of RidgeClassifierCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRidgeClassifierCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRidgeClassifierCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRidgeClassifierCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRidgeClassifierCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, DecisionFunction, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RidgeClassifierCV struct {
@@ -65317,6 +65635,8 @@ func (e *RidgeClassifierCV) bind(m *Model) {
 
 var NewRidgeClassifierCV = newOf[RidgeClassifierCV, RidgeClassifierCVParams](ridgeClassifierCVInfo)
 var RestoreRidgeClassifierCV = restoreOf[RidgeClassifierCV](ridgeClassifierCVInfo)
+var LoadRidgeClassifierCV = loadOf[RidgeClassifierCV](ridgeClassifierCVInfo)
+var LoadRidgeClassifierCVFile = loadFileOf[RidgeClassifierCV](ridgeClassifierCVInfo)
 
 var ridgeClassifierCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -65344,7 +65664,7 @@ var ridgeClassifierCVInfo = &estimatorInfo{name: "RidgeClassifierCV", params: pa
 
 // NearestCentroid is Classifier that assigns each row to the class of its nearest centroid.
 //
-// Make it with NewNearestCentroid; its parameters are the fields of NearestCentroidParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNearestCentroid checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNearestCentroid makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NearestCentroid (no LoadNearestCentroid): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewNearestCentroid; its parameters are the fields of NearestCentroidParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNearestCentroid checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNearestCentroid makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadNearestCentroid makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadNearestCentroidFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, DecisionFunction, PredictProba, PredictLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type NearestCentroid struct {
@@ -65371,6 +65691,8 @@ func (e *NearestCentroid) bind(m *Model) {
 
 var NewNearestCentroid = newOf[NearestCentroid, NearestCentroidParams](nearestCentroidInfo)
 var RestoreNearestCentroid = restoreOf[NearestCentroid](nearestCentroidInfo)
+var LoadNearestCentroid = loadOf[NearestCentroid](nearestCentroidInfo)
+var LoadNearestCentroidFile = loadFileOf[NearestCentroid](nearestCentroidInfo)
 
 var nearestCentroidFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -65410,7 +65732,7 @@ var nearestCentroidInfo = &estimatorInfo{name: "NearestCentroid", params: params
 
 // LocalOutlierFactor is Unsupervised outlier detection by local density (LOF).
 //
-// Make it with NewLocalOutlierFactor; its parameters are the fields of LocalOutlierFactorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLocalOutlierFactor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLocalOutlierFactor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LocalOutlierFactor (no LoadLocalOutlierFactor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLocalOutlierFactor; its parameters are the fields of LocalOutlierFactorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLocalOutlierFactor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLocalOutlierFactor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLocalOutlierFactor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLocalOutlierFactorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict, Predict, DecisionFunction, Kneighbors, KneighborsGraph, ScoreSamples may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LocalOutlierFactor struct {
@@ -65449,6 +65771,8 @@ func (e *LocalOutlierFactor) bind(m *Model) {
 
 var NewLocalOutlierFactor = newOf[LocalOutlierFactor, LocalOutlierFactorParams](localOutlierFactorInfo)
 var RestoreLocalOutlierFactor = restoreOf[LocalOutlierFactor](localOutlierFactorInfo)
+var LoadLocalOutlierFactor = loadOf[LocalOutlierFactor](localOutlierFactorInfo)
+var LoadLocalOutlierFactorFile = loadFileOf[LocalOutlierFactor](localOutlierFactorInfo)
 
 var localOutlierFactorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -65568,7 +65892,7 @@ var localOutlierFactorInfo = &estimatorInfo{name: "LocalOutlierFactor", params: 
 
 // OneClassSVM is Unsupervised outlier detection with a one-class support vector machine.
 //
-// Make it with NewOneClassSVM; its parameters are the fields of OneClassSVMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOneClassSVM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOneClassSVM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OneClassSVM (no LoadOneClassSVM): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewOneClassSVM; its parameters are the fields of OneClassSVMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOneClassSVM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOneClassSVM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOneClassSVM makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOneClassSVMFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, FitPredict, Predict, DecisionFunction, ScoreSamples may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OneClassSVM struct {
@@ -65604,6 +65928,8 @@ func (e *OneClassSVM) bind(m *Model) {
 
 var NewOneClassSVM = newOf[OneClassSVM, OneClassSVMParams](oneClassSVMInfo)
 var RestoreOneClassSVM = restoreOf[OneClassSVM](oneClassSVMInfo)
+var LoadOneClassSVM = loadOf[OneClassSVM](oneClassSVMInfo)
+var LoadOneClassSVMFile = loadFileOf[OneClassSVM](oneClassSVMInfo)
 
 var oneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -65662,7 +65988,7 @@ var oneClassSVMInfo = &estimatorInfo{name: "OneClassSVM", params: paramsOf[OneCl
 
 // KernelPCA is Kernel principal component analysis.
 //
-// Make it with NewKernelPCA; its parameters are the fields of KernelPCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKernelPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKernelPCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KernelPCA (no LoadKernelPCA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's KernelPCAFitTransformArgs; GetFeatureNamesOut's KernelPCAGetFeatureNamesOutArgs.
+// Make it with NewKernelPCA; its parameters are the fields of KernelPCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKernelPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKernelPCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKernelPCA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKernelPCAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's KernelPCAFitTransformArgs; GetFeatureNamesOut's KernelPCAGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KernelPCA struct {
@@ -65707,6 +66033,8 @@ func (e *KernelPCA) bind(m *Model) {
 
 var NewKernelPCA = newOf[KernelPCA, KernelPCAParams](kernelPCAInfo)
 var RestoreKernelPCA = restoreOf[KernelPCA](kernelPCAInfo)
+var LoadKernelPCA = loadOf[KernelPCA](kernelPCAInfo)
+var LoadKernelPCAFile = loadFileOf[KernelPCA](kernelPCAInfo)
 
 var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -65765,7 +66093,7 @@ var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", params: paramsOf[KernelPCA
 
 // KernelCenterer is Center a kernel matrix (scikit-learn's KernelCenterer): fit on the n x n kernel K of the training rows; transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space. The centering KernelPCA applies to its kernel.
 //
-// Make it with NewKernelCenterer; its parameters are the fields of KernelCentererParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKernelCenterer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKernelCenterer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KernelCenterer (no LoadKernelCenterer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Transform's KernelCentererTransformArgs; GetFeatureNamesOut's KernelCentererGetFeatureNamesOutArgs.
+// Make it with NewKernelCenterer; its parameters are the fields of KernelCentererParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKernelCenterer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKernelCenterer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKernelCenterer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKernelCentererFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Transform's KernelCentererTransformArgs; GetFeatureNamesOut's KernelCentererGetFeatureNamesOutArgs.
 //
 // The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KernelCenterer struct {
@@ -65792,6 +66120,8 @@ func (e *KernelCenterer) bind(m *Model) {
 
 var NewKernelCenterer = newOf[KernelCenterer, KernelCentererParams](kernelCentererInfo)
 var RestoreKernelCenterer = restoreOf[KernelCenterer](kernelCentererInfo)
+var LoadKernelCenterer = loadOf[KernelCenterer](kernelCentererInfo)
+var LoadKernelCentererFile = loadFileOf[KernelCenterer](kernelCentererInfo)
 
 var kernelCentererFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -65823,7 +66153,7 @@ var kernelCentererInfo = &estimatorInfo{name: "KernelCenterer", params: paramsOf
 
 // PolynomialCountSketch is Polynomial kernel approximation by Tensor Sketch.
 //
-// Make it with NewPolynomialCountSketch; its parameters are the fields of PolynomialCountSketchParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPolynomialCountSketch checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePolynomialCountSketch makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PolynomialCountSketch (no LoadPolynomialCountSketch): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PolynomialCountSketchGetFeatureNamesOutArgs.
+// Make it with NewPolynomialCountSketch; its parameters are the fields of PolynomialCountSketchParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPolynomialCountSketch checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePolynomialCountSketch makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPolynomialCountSketch makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPolynomialCountSketchFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PolynomialCountSketchGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PolynomialCountSketch struct {
@@ -65852,6 +66182,8 @@ func (e *PolynomialCountSketch) bind(m *Model) {
 
 var NewPolynomialCountSketch = newOf[PolynomialCountSketch, PolynomialCountSketchParams](polynomialCountSketchInfo)
 var RestorePolynomialCountSketch = restoreOf[PolynomialCountSketch](polynomialCountSketchInfo)
+var LoadPolynomialCountSketch = loadOf[PolynomialCountSketch](polynomialCountSketchInfo)
+var LoadPolynomialCountSketchFile = loadFileOf[PolynomialCountSketch](polynomialCountSketchInfo)
 
 var polynomialCountSketchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -65879,7 +66211,7 @@ var polynomialCountSketchInfo = &estimatorInfo{name: "PolynomialCountSketch", pa
 
 // AdditiveChi2Sampler is Approximate feature map for the additive chi2 kernel.
 //
-// Make it with NewAdditiveChi2Sampler; its parameters are the fields of AdditiveChi2SamplerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAdditiveChi2Sampler checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAdditiveChi2Sampler makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AdditiveChi2Sampler (no LoadAdditiveChi2Sampler): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's AdditiveChi2SamplerGetFeatureNamesOutArgs.
+// Make it with NewAdditiveChi2Sampler; its parameters are the fields of AdditiveChi2SamplerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAdditiveChi2Sampler checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAdditiveChi2Sampler makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAdditiveChi2Sampler makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAdditiveChi2SamplerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's AdditiveChi2SamplerGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AdditiveChi2Sampler struct {
@@ -65906,6 +66238,8 @@ func (e *AdditiveChi2Sampler) bind(m *Model) {
 
 var NewAdditiveChi2Sampler = newOf[AdditiveChi2Sampler, AdditiveChi2SamplerParams](additiveChi2SamplerInfo)
 var RestoreAdditiveChi2Sampler = restoreOf[AdditiveChi2Sampler](additiveChi2SamplerInfo)
+var LoadAdditiveChi2Sampler = loadOf[AdditiveChi2Sampler](additiveChi2SamplerInfo)
+var LoadAdditiveChi2SamplerFile = loadFileOf[AdditiveChi2Sampler](additiveChi2SamplerInfo)
 
 var additiveChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -65923,7 +66257,7 @@ var additiveChi2SamplerInfo = &estimatorInfo{name: "AdditiveChi2Sampler", params
 
 // SkewedChi2Sampler is Approximate feature map for the skewed chi-squared kernel.
 //
-// Make it with NewSkewedChi2Sampler; its parameters are the fields of SkewedChi2SamplerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSkewedChi2Sampler checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSkewedChi2Sampler makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SkewedChi2Sampler (no LoadSkewedChi2Sampler): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SkewedChi2SamplerGetFeatureNamesOutArgs.
+// Make it with NewSkewedChi2Sampler; its parameters are the fields of SkewedChi2SamplerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSkewedChi2Sampler checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSkewedChi2Sampler makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSkewedChi2Sampler makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSkewedChi2SamplerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SkewedChi2SamplerGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SkewedChi2Sampler struct {
@@ -65951,6 +66285,8 @@ func (e *SkewedChi2Sampler) bind(m *Model) {
 
 var NewSkewedChi2Sampler = newOf[SkewedChi2Sampler, SkewedChi2SamplerParams](skewedChi2SamplerInfo)
 var RestoreSkewedChi2Sampler = restoreOf[SkewedChi2Sampler](skewedChi2SamplerInfo)
+var LoadSkewedChi2Sampler = loadOf[SkewedChi2Sampler](skewedChi2SamplerInfo)
+var LoadSkewedChi2SamplerFile = loadFileOf[SkewedChi2Sampler](skewedChi2SamplerInfo)
 
 var skewedChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -65978,7 +66314,7 @@ var skewedChi2SamplerInfo = &estimatorInfo{name: "SkewedChi2Sampler", params: pa
 
 // LabelPropagation is Semi-supervised label propagation over a similarity graph.
 //
-// Make it with NewLabelPropagation; its parameters are the fields of LabelPropagationParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLabelPropagation checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLabelPropagation makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LabelPropagation (no LoadLabelPropagation): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLabelPropagation; its parameters are the fields of LabelPropagationParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLabelPropagation checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLabelPropagation makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLabelPropagation makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLabelPropagationFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LabelPropagation struct {
@@ -66009,6 +66345,8 @@ func (e *LabelPropagation) bind(m *Model) {
 
 var NewLabelPropagation = newOf[LabelPropagation, LabelPropagationParams](labelPropagationInfo)
 var RestoreLabelPropagation = restoreOf[LabelPropagation](labelPropagationInfo)
+var LoadLabelPropagation = loadOf[LabelPropagation](labelPropagationInfo)
+var LoadLabelPropagationFile = loadFileOf[LabelPropagation](labelPropagationInfo)
 
 var labelPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -66041,7 +66379,7 @@ var labelPropagationInfo = &estimatorInfo{name: "LabelPropagation", params: para
 
 // LabelSpreading is Semi-supervised label spreading over a normalized similarity graph.
 //
-// Make it with NewLabelSpreading; its parameters are the fields of LabelSpreadingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLabelSpreading checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLabelSpreading makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LabelSpreading (no LoadLabelSpreading): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewLabelSpreading; its parameters are the fields of LabelSpreadingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLabelSpreading checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLabelSpreading makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLabelSpreading makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLabelSpreadingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LabelSpreading struct {
@@ -66073,6 +66411,8 @@ func (e *LabelSpreading) bind(m *Model) {
 
 var NewLabelSpreading = newOf[LabelSpreading, LabelSpreadingParams](labelSpreadingInfo)
 var RestoreLabelSpreading = restoreOf[LabelSpreading](labelSpreadingInfo)
+var LoadLabelSpreading = loadOf[LabelSpreading](labelSpreadingInfo)
+var LoadLabelSpreadingFile = loadFileOf[LabelSpreading](labelSpreadingInfo)
 
 var labelSpreadingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -66105,7 +66445,7 @@ var labelSpreadingInfo = &estimatorInfo{name: "LabelSpreading", params: paramsOf
 
 // KNNImputer is Imputation of missing values from the nearest neighbors.
 //
-// Make it with NewKNNImputer; its parameters are the fields of KNNImputerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKNNImputer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKNNImputer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KNNImputer (no LoadKNNImputer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's KNNImputerGetFeatureNamesOutArgs.
+// Make it with NewKNNImputer; its parameters are the fields of KNNImputerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKNNImputer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKNNImputer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKNNImputer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKNNImputerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's KNNImputerGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KNNImputer struct {
@@ -66136,6 +66476,8 @@ func (e *KNNImputer) bind(m *Model) {
 
 var NewKNNImputer = newOf[KNNImputer, KNNImputerParams](kNNImputerInfo)
 var RestoreKNNImputer = restoreOf[KNNImputer](kNNImputerInfo)
+var LoadKNNImputer = loadOf[KNNImputer](kNNImputerInfo)
+var LoadKNNImputerFile = loadFileOf[KNNImputer](kNNImputerInfo)
 
 var kNNImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -66168,7 +66510,7 @@ var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", params: paramsOf[KNNImpu
 
 // SVGP is Sparse variational Gaussian process regression with inducing points.
 //
-// Make it with NewSVGP; its parameters are the fields of SVGPParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSVGP checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSVGP makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SVGP (no LoadSVGP): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewSVGP; its parameters are the fields of SVGPParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSVGP checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSVGP makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSVGP makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSVGPFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictF, PredictY, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SVGP struct {
@@ -66195,6 +66537,8 @@ func (e *SVGP) bind(m *Model) {
 
 var NewSVGP = newOf[SVGP, SVGPParams](sVGPInfo)
 var RestoreSVGP = restoreOf[SVGP](sVGPInfo)
+var LoadSVGP = loadOf[SVGP](sVGPInfo)
+var LoadSVGPFile = loadFileOf[SVGP](sVGPInfo)
 
 var sVGPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 

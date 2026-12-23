@@ -101,6 +101,8 @@ def converged_ (m : SimpleKriging) : IO Value := Runtime.attr m.model "converged
 
 mojolearn_common SimpleKriging "SimpleKriging"
 
+mojolearn_model_file SimpleKriging "SimpleKriging"
+
 end SimpleKriging
 
 /-- Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging.
@@ -194,6 +196,8 @@ def nIter_ (m : OrdinaryKriging) : IO Value := Runtime.attr m.model "n_iter_"
 def converged_ (m : OrdinaryKriging) : IO Value := Runtime.attr m.model "converged_"
 
 mojolearn_common OrdinaryKriging "OrdinaryKriging"
+
+mojolearn_model_file OrdinaryKriging "OrdinaryKriging"
 
 end OrdinaryKriging
 
@@ -299,6 +303,8 @@ def converged_ (m : UniversalKriging) : IO Value := Runtime.attr m.model "conver
 
 mojolearn_common UniversalKriging "UniversalKriging"
 
+mojolearn_model_file UniversalKriging "UniversalKriging"
+
 end UniversalKriging
 
 /-- Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D.
@@ -399,6 +405,8 @@ def nIter_ (m : OrdinaryKriging3D) : IO Value := Runtime.attr m.model "n_iter_"
 def converged_ (m : OrdinaryKriging3D) : IO Value := Runtime.attr m.model "converged_"
 
 mojolearn_common OrdinaryKriging3D "OrdinaryKriging3D"
+
+mojolearn_model_file OrdinaryKriging3D "OrdinaryKriging3D"
 
 end OrdinaryKriging3D
 
@@ -951,6 +959,8 @@ def nIter_ (m : PageRank) : IO Value := Runtime.attr m.model "n_iter_"
 
 mojolearn_common PageRank "PageRank"
 
+mojolearn_model_file PageRank "PageRank"
+
 end PageRank
 
 /-- Louvain community detection on an undirected weighted graph.
@@ -1009,6 +1019,8 @@ def history_ (m : Louvain) : IO Value := Runtime.attr m.model "history_"
 def nLevels_ (m : Louvain) : IO Value := Runtime.attr m.model "n_levels_"
 
 mojolearn_common Louvain "Louvain"
+
+mojolearn_model_file Louvain "Louvain"
 
 end Louvain
 
@@ -1073,6 +1085,8 @@ def nIterations_ (m : Leiden) : IO Value := Runtime.attr m.model "n_iterations_"
 
 mojolearn_common Leiden "Leiden"
 
+mojolearn_model_file Leiden "Leiden"
+
 end Leiden
 
 /-- Partition-based graph abstraction of a neighbor graph and its groups.
@@ -1114,6 +1128,8 @@ def groupSizes_ (m : PAGA) : IO Value := Runtime.attrDense m.model "group_sizes_
 def nGroups_ (m : PAGA) : IO Value := Runtime.attr m.model "n_groups_"
 
 mojolearn_common PAGA "PAGA"
+
+mojolearn_model_file PAGA "PAGA"
 
 end PAGA
 
@@ -1193,6 +1209,8 @@ def nIterations_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "n_iteratio
 def graph_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "graph_"
 
 mojolearn_common PhenoGraph "PhenoGraph"
+
+mojolearn_model_file PhenoGraph "PhenoGraph"
 
 end PhenoGraph
 
@@ -2302,6 +2320,8 @@ def inputCopied_ (m : LinearSVC) : IO Value := Runtime.attr m.model "input_copie
 
 mojolearn_common LinearSVC "LinearSVC"
 
+mojolearn_model_file LinearSVC "LinearSVC"
+
 end LinearSVC
 
 /-- Linear support vector regression.
@@ -2389,6 +2409,8 @@ def nFeaturesIn_ (m : LinearSVR) : IO Value := Runtime.attr m.model "n_features_
 def inputCopied_ (m : LinearSVR) : IO Value := Runtime.attr m.model "input_copied_"
 
 mojolearn_common LinearSVR "LinearSVR"
+
+mojolearn_model_file LinearSVR "LinearSVR"
 
 end LinearSVR
 

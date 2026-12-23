@@ -2012,8 +2012,8 @@ int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const voi
  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
  * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
- * settings, its nested estimators' settings and every nested fitted state; the feature selectors and the
- * preprocessing classes save their settings and fitted blocks in the same format. It loads through
+ * settings, its nested estimators' settings and every nested fitted state; every other fitted estimator with no
+ * format of its own saves its settings and fitted blocks in the same format. It loads through
  * mojolearn_model_load like any other file. */
 int64_t mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 int64_t mojolearn_model_load(const void *bytes, int64_t length, int64_t device, int64_t *family, int64_t *state);
@@ -3123,6 +3123,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 320608823371603074LL
+#define MOJOLEARN_SCHEMA_HASH 951542546757383730LL
 
 #endif /* MOJOLEARN_CORE_H */

@@ -111,6 +111,8 @@ def classes_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "classes
 
 mojolearn_common ImportedTreeModel "ImportedTreeModel"
 
+mojolearn_model_file ImportedTreeModel "ImportedTreeModel"
+
 end ImportedTreeModel
 
 /-- Extra-trees classifier with scikit-learn's defaults.
@@ -500,6 +502,8 @@ def fixedVocabulary_ (m : CountVectorizer) : IO Value := Runtime.attr m.model "f
 
 mojolearn_common CountVectorizer "CountVectorizer"
 
+mojolearn_model_file CountVectorizer "CountVectorizer"
+
 end CountVectorizer
 
 /-- Convert a collection of raw documents to a sparse matrix of TF-IDF features. The weights and the row norms are computed in float32 in a fixed order, so every device returns the same bits; scikit-learn computes them in float64 (dtype=float64, the default), so the values differ from scikit-learn's in the last digits of a float32. The idf follows scikit-learn: ln((1 + n) / (1 + df)) + 1 with smooth_idf, ln(n / df) + 1 without; ties among equally frequent terms under max_features keep the earlier term in sorted order.
@@ -593,6 +597,8 @@ def idf_ (m : TfidfVectorizer) : IO Value := Runtime.attrDense m.model "idf_" 1
 
 mojolearn_common TfidfVectorizer "TfidfVectorizer"
 
+mojolearn_model_file TfidfVectorizer "TfidfVectorizer"
+
 end TfidfVectorizer
 
 /-- Convert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
@@ -663,6 +669,8 @@ def fitTransform (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs :=
 
 mojolearn_common HashingVectorizer "HashingVectorizer"
 
+mojolearn_model_file HashingVectorizer "HashingVectorizer"
+
 end HashingVectorizer
 
 /-- Transform a count matrix to a normalized TF or TF-IDF representation. The weights and the row norms are computed in float32 in a fixed order, so every device returns the same bits; scikit-learn computes in the input's float dtype (float64 for counts), so the values differ from scikit-learn's in the last digits of a float32.
@@ -715,6 +723,8 @@ def nFeaturesIn_ (m : TfidfTransformer) : IO Value := Runtime.attr m.model "n_fe
 
 mojolearn_common TfidfTransformer "TfidfTransformer"
 
+mojolearn_model_file TfidfTransformer "TfidfTransformer"
+
 end TfidfTransformer
 
 /-- Implement feature hashing, also known as the hashing trick.
@@ -752,6 +762,8 @@ def transform (m : FeatureHasher) (rawX : Arg := .unset) (kwargs : Kwargs := #[]
   Runtime.call m.model 378 "transform" Option.none Option.none Option.none (Runtime.given #[("raw_X", rawX)] kwargs)
 
 mojolearn_common FeatureHasher "FeatureHasher"
+
+mojolearn_model_file FeatureHasher "FeatureHasher"
 
 end FeatureHasher
 
@@ -812,6 +824,8 @@ def featureNames_ (m : DictVectorizer) : IO Value := Runtime.attr m.model "featu
 def vocabulary_ (m : DictVectorizer) : IO Value := Runtime.attr m.model "vocabulary_"
 
 mojolearn_common DictVectorizer "DictVectorizer"
+
+mojolearn_model_file DictVectorizer "DictVectorizer"
 
 end DictVectorizer
 
@@ -1248,6 +1262,8 @@ def model_ (m : AutoTheta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common AutoTheta "AutoTheta"
 
+mojolearn_model_file AutoTheta "AutoTheta"
+
 end AutoTheta
 
 /-- The standard theta model (STM).
@@ -1304,6 +1320,8 @@ def info_ (m : Theta) : IO Value := Runtime.attrDense m.model "info_" 0
 def model_ (m : Theta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common Theta "Theta"
+
+mojolearn_model_file Theta "Theta"
 
 end Theta
 
@@ -1362,6 +1380,8 @@ def model_ (m : OptimizedTheta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common OptimizedTheta "OptimizedTheta"
 
+mojolearn_model_file OptimizedTheta "OptimizedTheta"
+
 end OptimizedTheta
 
 /-- The dynamic standard theta model (DSTM).
@@ -1419,6 +1439,8 @@ def model_ (m : DynamicTheta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common DynamicTheta "DynamicTheta"
 
+mojolearn_model_file DynamicTheta "DynamicTheta"
+
 end DynamicTheta
 
 /-- The dynamic optimized theta model (DOTM).
@@ -1475,6 +1497,8 @@ def info_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attrDense m.model "i
 def model_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common DynamicOptimizedTheta "DynamicOptimizedTheta"
+
+mojolearn_model_file DynamicOptimizedTheta "DynamicOptimizedTheta"
 
 end DynamicOptimizedTheta
 
@@ -1541,6 +1565,8 @@ def resid_ (m : ETS) : IO Value := Runtime.attrDense m.model "resid_" 0
 
 mojolearn_common ETS "ETS"
 
+mojolearn_model_file ETS "ETS"
+
 end ETS
 
 /-- Croston's method for intermittent demand.
@@ -1579,6 +1605,8 @@ def forecast (m : CrostonClassic) (y : NDArray) (h : Arg := .unset) (level : Arg
 def mean_ (m : CrostonClassic) : IO Value := Runtime.attrDense m.model "mean_" 0
 
 mojolearn_common CrostonClassic "CrostonClassic"
+
+mojolearn_model_file CrostonClassic "CrostonClassic"
 
 end CrostonClassic
 
@@ -1619,6 +1647,8 @@ def mean_ (m : CrostonOptimized) : IO Value := Runtime.attrDense m.model "mean_"
 
 mojolearn_common CrostonOptimized "CrostonOptimized"
 
+mojolearn_model_file CrostonOptimized "CrostonOptimized"
+
 end CrostonOptimized
 
 /-- Syntetos-Boylan approximation (SBA) of Croston's method.
@@ -1657,6 +1687,8 @@ def forecast (m : CrostonSBA) (y : NDArray) (h : Arg := .unset) (level : Arg := 
 def mean_ (m : CrostonSBA) : IO Value := Runtime.attrDense m.model "mean_" 0
 
 mojolearn_common CrostonSBA "CrostonSBA"
+
+mojolearn_model_file CrostonSBA "CrostonSBA"
 
 end CrostonSBA
 
@@ -1730,6 +1762,8 @@ def forecast_ (m : GARCH) : IO Value := Runtime.attrDense m.model "forecast_" 0
 
 mojolearn_common GARCH "GARCH"
 
+mojolearn_model_file GARCH "GARCH"
+
 end GARCH
 
 /-- Vector autoregression estimated by OLS.
@@ -1798,6 +1832,8 @@ def nobs (m : VAR) : IO Value := Runtime.attr m.model "nobs"
 def dfResid (m : VAR) : IO Value := Runtime.attr m.model "df_resid"
 
 mojolearn_common VAR "VAR"
+
+mojolearn_model_file VAR "VAR"
 
 end VAR
 
@@ -1868,6 +1904,8 @@ def weights (m : STL) : IO Value := Runtime.attrDense m.model "weights" 0
 def config (m : STL) : IO Value := Runtime.attrDense m.model "config" 3
 
 mojolearn_common STL "STL"
+
+mojolearn_model_file STL "STL"
 
 end STL
 
@@ -2030,6 +2068,8 @@ def models (m : AutoARIMA) : IO Value := Runtime.attrDense m.model "models" 3
 
 mojolearn_common AutoARIMA "AutoARIMA"
 
+mojolearn_model_file AutoARIMA "AutoARIMA"
+
 end AutoARIMA
 
 /-- Prophet-style additive or multiplicative forecaster with linear growth.
@@ -2119,6 +2159,8 @@ def start_ (m : ProphetForecaster) : IO Value := Runtime.attr m.model "start_"
 def tScale_ (m : ProphetForecaster) : IO Value := Runtime.attr m.model "t_scale_"
 
 mojolearn_common ProphetForecaster "ProphetForecaster"
+
+mojolearn_model_file ProphetForecaster "ProphetForecaster"
 
 end ProphetForecaster
 
@@ -2767,7 +2809,7 @@ def nTreesPerIteration_ (m : GradientBoostingClassifier) : IO Value := Runtime.a
 /-- With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise. (Python's `oob_improvement_`, shape [t].) -/
 def oobImprovement_ (m : GradientBoostingClassifier) : IO Value := Runtime.attrDense m.model "oob_improvement_" 1
 
-/-- With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise. (Python's `oob_scores_`, shape [t].) -/
+/-- With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise. (Python's `oob_scores_`, shape [t].) -/
 def oobScores_ (m : GradientBoostingClassifier) : IO Value := Runtime.attrDense m.model "oob_scores_" 1
 
 /-- With subsample < 1: the last value of oob_scores_. Absent otherwise. (Python's `oob_score_`, shape scalar.) -/
@@ -2902,7 +2944,7 @@ def nTreesPerIteration_ (m : GradientBoostingRegressor) : IO Value := Runtime.at
 /-- With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise. (Python's `oob_improvement_`, shape [t].) -/
 def oobImprovement_ (m : GradientBoostingRegressor) : IO Value := Runtime.attrDense m.model "oob_improvement_" 1
 
-/-- With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise. (Python's `oob_scores_`, shape [t].) -/
+/-- With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise. (Python's `oob_scores_`, shape [t].) -/
 def oobScores_ (m : GradientBoostingRegressor) : IO Value := Runtime.attrDense m.model "oob_scores_" 1
 
 /-- With subsample < 1: the last value of oob_scores_. Absent otherwise. (Python's `oob_score_`, shape scalar.) -/
@@ -3064,6 +3106,8 @@ def numericMode_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr
 
 mojolearn_common HistGradientBoostingClassifier "HistGradientBoostingClassifier"
 
+mojolearn_model_file HistGradientBoostingClassifier "HistGradientBoostingClassifier"
+
 end HistGradientBoostingClassifier
 
 /-- Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features.
@@ -3169,6 +3213,8 @@ def isCategorical_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.att
 def numericMode_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attr m.model "numeric_mode_"
 
 mojolearn_common HistGradientBoostingRegressor "HistGradientBoostingRegressor"
+
+mojolearn_model_file HistGradientBoostingRegressor "HistGradientBoostingRegressor"
 
 end HistGradientBoostingRegressor
 
@@ -3426,6 +3472,8 @@ def converged_ (m : VariogramModel) : IO Value := Runtime.attr m.model "converge
 def variogramModelParameters_ (m : VariogramModel) : IO Value := Runtime.attrDense m.model "variogram_model_parameters_" 0
 
 mojolearn_common VariogramModel "VariogramModel"
+
+mojolearn_model_file VariogramModel "VariogramModel"
 
 end VariogramModel
 

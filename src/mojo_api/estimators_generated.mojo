@@ -71,7 +71,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LatentDirichletAllocation.perplexity: a scalar query: no Member call for it
    MDS.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
    BayesianRidge.predict: its keyword return_std selects the method predict_std (Python's predict(X, return_std=True)): a Mojo method form has one return type, so it is predict_std here
-   MCMC: save / load: the model file does not serve this class
    MultivariateNormalModel: save / load: the model file does not serve this class
    LinearRegressionModel: save / load: the model file does not serve this class
    LogisticRegressionModel: save / load: the model file does not serve this class
@@ -80,67 +79,20 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RandomWalkMetropolis: save / load: the model file does not serve this class
    HMC: save / load: the model file does not serve this class
    NUTS: save / load: the model file does not serve this class
-   CoxTimeVaryingFitter: save / load: the model file does not serve this class
-   ComBat: save / load: the model file does not serve this class
-   LogisticRegressionPropensityModel: save / load: the model file does not serve this class
-   IPWEstimator: save / load: the model file does not serve this class
-   DRLearner: save / load: the model file does not serve this class
    NearestNeighborMatch: save / load: the model file does not serve this class
-   SLearner: save / load: the model file does not serve this class
-   TLearner: save / load: the model file does not serve this class
-   XLearner: save / load: the model file does not serve this class
-   CNNClassifier: save / load: the model file does not serve this class
    GaussianCopula: save / load: the model file does not serve this class
    StudentTCopula: save / load: the model file does not serve this class
    ClaytonCopula: save / load: the model file does not serve this class
    GumbelCopula: save / load: the model file does not serve this class
    FrankCopula: save / load: the model file does not serve this class
-   EmpiricalCovariance: save / load: the model file does not serve this class
-   ShrunkCovariance: save / load: the model file does not serve this class
-   LedoitWolf: save / load: the model file does not serve this class
-   OAS: save / load: the model file does not serve this class
    BatchFeed: save / load: the model file does not serve this class
    LearningRateTable: save / load: the model file does not serve this class
    Coordinator: save / load: the model file does not serve this class
    Worker: save / load: the model file does not serve this class
-   CSP: save / load: the model file does not serve this class
-   SPoC: save / load: the model file does not serve this class
-   Xdawn: save / load: the model file does not serve this class
-   DARTRegressor: save / load: the model file does not serve this class
-   DARTClassifier: save / load: the model file does not serve this class
-   LinearDiscriminantAnalysis: save / load: the model file does not serve this class
-   QuadraticDiscriminantAnalysis: save / load: the model file does not serve this class
-   ImportedTreeModel: save / load: the model file does not serve this class
-   CountVectorizer: save / load: the model file does not serve this class
-   TfidfVectorizer: save / load: the model file does not serve this class
-   HashingVectorizer: save / load: the model file does not serve this class
-   TfidfTransformer: save / load: the model file does not serve this class
-   FeatureHasher: save / load: the model file does not serve this class
-   DictVectorizer: save / load: the model file does not serve this class
    RealSHT: save / load: the model file does not serve this class
    InverseRealSHT: save / load: the model file does not serve this class
    RealVectorSHT: save / load: the model file does not serve this class
    InverseRealVectorSHT: save / load: the model file does not serve this class
-   AutoTheta: save / load: the model file does not serve this class
-   Theta: save / load: the model file does not serve this class
-   OptimizedTheta: save / load: the model file does not serve this class
-   DynamicTheta: save / load: the model file does not serve this class
-   DynamicOptimizedTheta: save / load: the model file does not serve this class
-   ETS: save / load: the model file does not serve this class
-   CrostonClassic: save / load: the model file does not serve this class
-   CrostonOptimized: save / load: the model file does not serve this class
-   CrostonSBA: save / load: the model file does not serve this class
-   GARCH: save / load: the model file does not serve this class
-   VAR: save / load: the model file does not serve this class
-   STL: save / load: the model file does not serve this class
-   AutoARIMA: save / load: the model file does not serve this class
-   HistGradientBoostingClassifier: save / load: the model file does not serve this class
-   HistGradientBoostingRegressor: save / load: the model file does not serve this class
-   VariogramModel: save / load: the model file does not serve this class
-   SimpleKriging: save / load: the model file does not serve this class
-   OrdinaryKriging: save / load: the model file does not serve this class
-   UniversalKriging: save / load: the model file does not serve this class
-   OrdinaryKriging3D: save / load: the model file does not serve this class
    ConstantKernel: save / load: the model file does not serve this class
    WhiteKernel: save / load: the model file does not serve this class
    RBF: save / load: the model file does not serve this class
@@ -149,13 +101,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MinMaxKernel: save / load: the model file does not serve this class
    Sum: save / load: the model file does not serve this class
    Product: save / load: the model file does not serve this class
-   PageRank: save / load: the model file does not serve this class
-   Louvain: save / load: the model file does not serve this class
-   Leiden: save / load: the model file does not serve this class
-   PAGA: save / load: the model file does not serve this class
-   PhenoGraph: save / load: the model file does not serve this class
-   LinearSVC: save / load: the model file does not serve this class
-   LinearSVR: save / load: the model file does not serve this class
    LanguageModelConfig: save / load: the model file does not serve this class
    LanguageModelTrainer: save / load: the model file does not serve this class
    CausalLM: save / load: the model file does not serve this class
@@ -172,30 +117,12 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TrainedBpeVocabulary: save / load: the model file does not serve this class
    TokenizedCorpus: save / load: the model file does not serve this class
    TokenBatches: save / load: the model file does not serve this class
-   QNRegressor: save / load: the model file does not serve this class
-   GEE: save / load: the model file does not serve this class
-   MixedLM: save / load: the model file does not serve this class
-   MixedGLM: save / load: the model file does not serve this class
    Gaussian: save / load: the model file does not serve this class
    Binomial: save / load: the model file does not serve this class
    Poisson: save / load: the model file does not serve this class
    Independence: save / load: the model file does not serve this class
    Exchangeable: save / load: the model file does not serve this class
    Autoregressive: save / load: the model file does not serve this class
-   MLPRegressor: save / load: the model file does not serve this class
-   MLPClassifier: save / load: the model file does not serve this class
-   MultiTaskElasticNet: save / load: the model file does not serve this class
-   MultiTaskLasso: save / load: the model file does not serve this class
-   MultiTaskElasticNetCV: save / load: the model file does not serve this class
-   MultiTaskLassoCV: save / load: the model file does not serve this class
-   GaussianNB: save / load: the model file does not serve this class
-   MultinomialNB: save / load: the model file does not serve this class
-   BernoulliNB: save / load: the model file does not serve this class
-   ComplementNB: save / load: the model file does not serve this class
-   CategoricalNB: save / load: the model file does not serve this class
-   RadiusNeighborsClassifier: save / load: the model file does not serve this class
-   RadiusNeighborsRegressor: save / load: the model file does not serve this class
-   NonlinearMixedEffects: save / load: the model file does not serve this class
    Mamba1Block: save / load: the model file does not serve this class
    Mamba2Block: save / load: the model file does not serve this class
    Mamba3Block: save / load: the model file does not serve this class
@@ -256,43 +183,17 @@ One public call is one member operation (serial by nature; the member's RUN is p
    DistributedProgram: save / load: the model file does not serve this class
    PartitionedProgram: save / load: the model file does not serve this class
    BatchSource: save / load: the model file does not serve this class
-   OrthogonalMatchingPursuit: save / load: the model file does not serve this class
-   OrthogonalMatchingPursuitCV: save / load: the model file does not serve this class
    UserObjective: save / load: the model file does not serve this class
-   PLSRegression: save / load: the model file does not serve this class
-   PLSCanonical: save / load: the model file does not serve this class
-   CCA: save / load: the model file does not serve this class
-   LabelEncoder: save / load: the model file does not serve this class
    RandomStream: save / load: the model file does not serve this class
    Sobol: save / load: the model file does not serve this class
    Halton: save / load: the model file does not serve this class
-   RANSACRegressor: save / load: the model file does not serve this class
-   TheilSenRegressor: save / load: the model file does not serve this class
    make_scorer: save / load: the model file does not serve this class
-   CategoricalHMM: save / load: the model file does not serve this class
-   GaussianHMM: save / load: the model file does not serve this class
    ParticleFilter: save / load: the model file does not serve this class
    LinearGauss: save / load: the model file does not serve this class
    MVLinearGauss: save / load: the model file does not serve this class
    StochVol: save / load: the model file does not serve this class
    BearingsOnly: save / load: the model file does not serve this class
    UserStateSpace: save / load: the model file does not serve this class
-   LSTMRegressor: save / load: the model file does not serve this class
-   LSTMClassifier: save / load: the model file does not serve this class
-   GRURegressor: save / load: the model file does not serve this class
-   GRUClassifier: save / load: the model file does not serve this class
-   RNNRegressor: save / load: the model file does not serve this class
-   RNNClassifier: save / load: the model file does not serve this class
-   SGDClassifier: save / load: the model file does not serve this class
-   SGDRegressor: save / load: the model file does not serve this class
-   Perceptron: save / load: the model file does not serve this class
-   PassiveAggressiveClassifier: save / load: the model file does not serve this class
-   PassiveAggressiveRegressor: save / load: the model file does not serve this class
-   SGDOneClassSVM: save / load: the model file does not serve this class
-   Pelt: save / load: the model file does not serve this class
-   WaveletPacket: save / load: the model file does not serve this class
-   SpectralEmbedding: save / load: the model file does not serve this class
-   DiffusionMap: save / load: the model file does not serve this class
    KFold: save / load: the model file does not serve this class
    StratifiedKFold: save / load: the model file does not serve this class
    GroupKFold: save / load: the model file does not serve this class
@@ -315,78 +216,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    KalmanFilter: save / load: the model file does not serve this class
    ExtendedKalmanFilter: save / load: the model file does not serve this class
    UnscentedKalmanFilter: save / load: the model file does not serve this class
-   UnobservedComponents: save / load: the model file does not serve this class
-   KaplanMeierFitter: save / load: the model file does not serve this class
-   CoxPHFitter: save / load: the model file does not serve this class
-   AalenJohansenFitter: save / load: the model file does not serve this class
-   FineGrayFitter: save / load: the model file does not serve this class
-   CauseSpecificCoxFitter: save / load: the model file does not serve this class
-   WeibullAFTFitter: save / load: the model file does not serve this class
-   ExponentialAFTFitter: save / load: the model file does not serve this class
-   LogNormalAFTFitter: save / load: the model file does not serve this class
-   LogLogisticAFTFitter: save / load: the model file does not serve this class
-   RandomSurvivalForest: save / load: the model file does not serve this class
-   RandomTreesEmbedding: save / load: the model file does not serve this class
-   TSNE: save / load: the model file does not serve this class
-   MiniBatchKMeans: save / load: the model file does not serve this class
-   BisectingKMeans: save / load: the model file does not serve this class
-   MeanShift: save / load: the model file does not serve this class
-   OPTICS: save / load: the model file does not serve this class
-   AffinityPropagation: save / load: the model file does not serve this class
-   BayesianGaussianMixture: save / load: the model file does not serve this class
-   Harmony: save / load: the model file does not serve this class
-   SelfOrganizingMap: save / load: the model file does not serve this class
-   FlowSOM: save / load: the model file does not serve this class
-   IncrementalPCA: save / load: the model file does not serve this class
-   NMF: save / load: the model file does not serve this class
-   GaussianRandomProjection: save / load: the model file does not serve this class
-   SparseRandomProjection: save / load: the model file does not serve this class
-   FastICA: save / load: the model file does not serve this class
-   FactorAnalysis: save / load: the model file does not serve this class
-   DictionaryLearning: save / load: the model file does not serve this class
-   MiniBatchDictionaryLearning: save / load: the model file does not serve this class
-   SparseCoder: save / load: the model file does not serve this class
-   SparsePCA: save / load: the model file does not serve this class
-   MiniBatchSparsePCA: save / load: the model file does not serve this class
-   MinCovDet: save / load: the model file does not serve this class
-   EllipticEnvelope: save / load: the model file does not serve this class
-   LatentDirichletAllocation: save / load: the model file does not serve this class
-   Isomap: save / load: the model file does not serve this class
-   LocallyLinearEmbedding: save / load: the model file does not serve this class
-   MDS: save / load: the model file does not serve this class
-   ClassicalMDS: save / load: the model file does not serve this class
-   AlternatingLeastSquares: save / load: the model file does not serve this class
-   PoissonRegressor: save / load: the model file does not serve this class
-   GammaRegressor: save / load: the model file does not serve this class
-   TweedieRegressor: save / load: the model file does not serve this class
-   HuberRegressor: save / load: the model file does not serve this class
-   BayesianRidge: save / load: the model file does not serve this class
-   ARDRegression: save / load: the model file does not serve this class
-   Lars: save / load: the model file does not serve this class
-   LassoLars: save / load: the model file does not serve this class
-   QuantileRegressor: save / load: the model file does not serve this class
-   RidgeClassifier: save / load: the model file does not serve this class
-   RidgeCV: save / load: the model file does not serve this class
-   LassoCV: save / load: the model file does not serve this class
-   ElasticNetCV: save / load: the model file does not serve this class
-   LogisticRegressionCV: save / load: the model file does not serve this class
-   IsotonicRegression: save / load: the model file does not serve this class
-   LarsCV: save / load: the model file does not serve this class
-   LassoLarsCV: save / load: the model file does not serve this class
-   LassoLarsIC: save / load: the model file does not serve this class
-   RidgeClassifierCV: save / load: the model file does not serve this class
-   NearestCentroid: save / load: the model file does not serve this class
-   LocalOutlierFactor: save / load: the model file does not serve this class
-   OneClassSVM: save / load: the model file does not serve this class
-   KernelPCA: save / load: the model file does not serve this class
-   KernelCenterer: save / load: the model file does not serve this class
-   PolynomialCountSketch: save / load: the model file does not serve this class
-   AdditiveChi2Sampler: save / load: the model file does not serve this class
-   SkewedChi2Sampler: save / load: the model file does not serve this class
-   LabelPropagation: save / load: the model file does not serve this class
-   LabelSpreading: save / load: the model file does not serve this class
-   KNNImputer: save / load: the model file does not serve this class
-   SVGP: save / load: the model file does not serve this class
    SingleCellData: save / load: the model file does not serve this class
    RAdam: save / load: the model file does not serve this class
    Adadelta: save / load: the model file does not serve this class
@@ -518,7 +347,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 320608823371603074
+comptime MOJO_API_SCHEMA_HASH = 951542546757383730
 
 
 trait MojolearnModel:
@@ -988,7 +817,7 @@ struct CagraIndex(MojolearnModelFile, Movable):
         return names^
 
 
-struct MCMC(MojolearnModel, Movable):
+struct MCMC(MojolearnModelFile, Movable):
     """Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC)"""
 
     var member: Member
@@ -1019,6 +848,10 @@ struct MCMC(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MCMC")
 
     def run(mut self, rng_key: Optional[Int] = None, *, extra_fields: Optional[Value] = None, init_params: Optional[Value] = None) raises:
         """`run`: its keywords -> self (the data is the constructor's). Run every chain of the sampler on its target: num_warmup warmup iterations (discarded; they tune the step size and mass matrix), then num_samples iterations of which every thinning-th draw is kept. rng_key is a non-negative integer seed (a JAX PRNGKey is refused); extra_fields names the per-draw fields get_extra_fields returns besides diverging; init_params gives the starting points in the unconstrained space. Returns None; the draws are read with get_samples, get_extra_fields and summary. Model arguments (*args, **kwargs) are refused: the target is the sampler's model object. Raises ValueError when num_samples // thinning is below 1 or init_params is not finite, has another shape or gives a non-finite log density, and RuntimeError when a chain finds no finite starting point in 100 draws. Keywords: `rng_key` (default 0): A non-negative integer seed. Chain c reads its own stream of the seed, so the draws do not depend on how many chains run or where; `extra_fields` (default []): The per-draw fields get_extra_fields returns besides 'diverging': any of 'accept_prob', 'potential_energy', 'num_steps' and 'tree_depth'; `init_params` (default null): Starting points in the unconstrained space, shape (n_params,) or (num_chains, n_params); None draws each coordinate uniformly from (-2, 2)."""
@@ -1444,7 +1277,7 @@ struct NUTS(MojolearnModel, Movable):
         return names^
 
 
-struct CoxTimeVaryingFitter(MojolearnModel, Movable):
+struct CoxTimeVaryingFitter(MojolearnModelFile, Movable):
     """Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter)"""
 
     var member: Member
@@ -1468,6 +1301,10 @@ struct CoxTimeVaryingFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CoxTimeVaryingFitter")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, event_col: Optional[Int] = None, start_col: Optional[Int] = None, stop_col: Optional[Int] = None, id_col: Optional[Int] = None, weights_col: Optional[Int] = None, show_progress: Optional[Bool] = None, robust: Optional[Bool] = None, strata: Optional[Int] = None, initial_point: Optional[List[Float64]] = None, formula: Optional[String] = None, fit_options: Optional[Value] = None, step_size: Optional[Float64] = None, precision: Optional[Float64] = None, r_precision: Optional[Float64] = None, max_steps: Optional[Int] = None) raises:
         """`fit`: X -> self. Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit); `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None in the C form; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps'])."""
@@ -1665,7 +1502,7 @@ struct CoxTimeVaryingFitter(MojolearnModel, Movable):
         return names^
 
 
-struct ComBat(MojolearnModel, Movable):
+struct ComBat(MojolearnModelFile, Movable):
     """ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones"""
 
     var member: Member
@@ -1695,6 +1532,10 @@ struct ComBat(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ComBat")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self. Estimate the site effects on a table of subjects: X has one row per subject; the column at batch_col holds its site label, the columns in categorical_cols and continuous_cols are covariates whose effects are kept, and every other column is a feature to harmonize. Each feature is standardized by the least-squares fit of the site indicators and covariates, then the site location and scale effects are estimated (empirical Bayes when eb is True). Returns the estimator. Raises ValueError for fewer than two subjects or sites, a value that is not finite, sites confounded with a covariate, or eb=True with fewer than two feature columns; KeyError for a column position outside X."""
@@ -1809,7 +1650,7 @@ struct ComBat(MojolearnModel, Movable):
         return names^
 
 
-struct LogisticRegressionPropensityModel(MojolearnModel, Movable):
+struct LogisticRegressionPropensityModel(MojolearnModelFile, Movable):
     """Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed)"""
 
     var member: Member
@@ -1834,6 +1675,10 @@ struct LogisticRegressionPropensityModel(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LogisticRegressionPropensityModel")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Fit the logistic regression of the treatment on the covariates. X is the covariates, shape (n_samples, n_features); y is each row's treatment, 0 for control and 1 for treated, and both arms must be present. Returns the estimator. Raises ValueError for a value that is not finite, a y that is not binary or has one arm only, or a y whose length is not the row count."""
@@ -1874,7 +1719,7 @@ struct LogisticRegressionPropensityModel(MojolearnModel, Movable):
         return names^
 
 
-struct IPWEstimator(MojolearnModel, Movable):
+struct IPWEstimator(MojolearnModelFile, Movable):
     """Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error"""
 
     var member: Member
@@ -1901,6 +1746,10 @@ struct IPWEstimator(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IPWEstimator")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, treatment: Optional[List[Float64]] = None, p: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Estimate the treatment effect by inverse probability weighting: fit(X, treatment, y, p=None). X is the covariates (n_samples, n_features), used to fit propensity_model unless p gives the propensity scores (then X may be None); treatment is each row's 0 or 1; y is the outcome. The scores are clipped to clip_bounds, trimmed by trim, and the weighted arm means (weighting) give effect_ for the estimand ('ate' or 'att') with its influence-function standard error, p-value and level 1 - alpha interval. Returns the estimator. Raises ValueError for a value that is not finite, a treatment that is not binary or has one arm only, lengths that differ, no X and no p, or a trimming rule that keeps no row of an arm. Keywords: `treatment` (required): Treatment indicator of each row (0 or 1); `p` (default null): Propensity scores to use instead of fitting a model (clipped to clip_bounds)."""
@@ -2006,7 +1855,7 @@ struct IPWEstimator(MojolearnModel, Movable):
         return names^
 
 
-struct DRLearner(MojolearnModel, Movable):
+struct DRLearner(MojolearnModelFile, Movable):
     """Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner)"""
 
     var member: Member
@@ -2037,6 +1886,10 @@ struct DRLearner(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DRLearner")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, inference: Optional[String] = None) raises:
         """`fit`: X, y -> self. Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. Returns the estimator. sample_weight and groups must be None; inference must be None or 'auto'. Raises ValueError when an arm has fewer than two rows outside a fold, for a T that is not binary, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); `W` (default null): Further controls of shape (n_samples, n_controls), used by the nuisance models only; `groups` (default null): Must be None; `inference` (default null): None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."""
@@ -2313,7 +2166,7 @@ struct NearestNeighborMatch(MojolearnModel, Movable):
         return names^
 
 
-struct SLearner(MojolearnModel, Movable):
+struct SLearner(MojolearnModelFile, Movable):
     """S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner)"""
 
     var member: Member
@@ -2335,6 +2188,10 @@ struct SLearner(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SLearner")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): Must be None."""
@@ -2396,7 +2253,7 @@ struct SLearner(MojolearnModel, Movable):
         return names^
 
 
-struct TLearner(MojolearnModel, Movable):
+struct TLearner(MojolearnModelFile, Movable):
     """T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner)"""
 
     var member: Member
@@ -2418,6 +2275,10 @@ struct TLearner(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("TLearner")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): Must be None."""
@@ -2479,7 +2340,7 @@ struct TLearner(MojolearnModel, Movable):
         return names^
 
 
-struct XLearner(MojolearnModel, Movable):
+struct XLearner(MojolearnModelFile, Movable):
     """X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner)"""
 
     var member: Member
@@ -2505,6 +2366,10 @@ struct XLearner(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("XLearner")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Keywords: `T` (required): Treatment indicator of each row (0 or 1); each arm needs at least two rows; `inference` (default null): Must be None."""
@@ -2852,7 +2717,7 @@ struct Cholesky(MojolearnModelFile, Movable):
         return names^
 
 
-struct CNNClassifier(MojolearnModel, Movable):
+struct CNNClassifier(MojolearnModelFile, Movable):
     """A small convolutional image classifier with the scikit-learn interface"""
 
     var member: Member
@@ -2893,6 +2758,10 @@ struct CNNClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CNNClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self. Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str). Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight and multilabel targets are refused."""
@@ -4261,7 +4130,7 @@ struct FrankCopula(MojolearnModel, Movable):
         return names^
 
 
-struct EmpiricalCovariance(MojolearnModel, Movable):
+struct EmpiricalCovariance(MojolearnModelFile, Movable):
     """Maximum likelihood covariance estimator"""
 
     var member: Member
@@ -4282,6 +4151,10 @@ struct EmpiricalCovariance(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("EmpiricalCovariance")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -4338,7 +4211,7 @@ struct EmpiricalCovariance(MojolearnModel, Movable):
         return names^
 
 
-struct ShrunkCovariance(MojolearnModel, Movable):
+struct ShrunkCovariance(MojolearnModelFile, Movable):
     """Covariance estimator with shrinkage towards a scaled identity"""
 
     var member: Member
@@ -4360,6 +4233,10 @@ struct ShrunkCovariance(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ShrunkCovariance")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -4416,7 +4293,7 @@ struct ShrunkCovariance(MojolearnModel, Movable):
         return names^
 
 
-struct LedoitWolf(MojolearnModel, Movable):
+struct LedoitWolf(MojolearnModelFile, Movable):
     """Ledoit-Wolf shrinkage covariance estimator"""
 
     var member: Member
@@ -4438,6 +4315,10 @@ struct LedoitWolf(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LedoitWolf")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -4498,7 +4379,7 @@ struct LedoitWolf(MojolearnModel, Movable):
         return names^
 
 
-struct OAS(MojolearnModel, Movable):
+struct OAS(MojolearnModelFile, Movable):
     """Oracle Approximating Shrinkage covariance estimator"""
 
     var member: Member
@@ -4519,6 +4400,10 @@ struct OAS(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("OAS")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -4866,7 +4751,7 @@ struct Worker(MojolearnModel, Movable):
         return names^
 
 
-struct CSP(MojolearnModel, Movable):
+struct CSP(MojolearnModelFile, Movable):
     """Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs"""
 
     var member: Member
@@ -4898,6 +4783,10 @@ struct CSP(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CSP")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, classes: Int) raises:
         """`fit`: X, y -> self. Fit the spatial filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y each epoch's class label (at least two classes). Each class's covariance (cov_est, reg, norm_trace) is decomposed against the others in the data rank, and the filters are ordered by component_order; patterns_ and the training band power's mean_ and std_ are kept. Returns the estimator. Raises ValueError for an X of fewer than 3 dimensions, X and y of different lengths, or a setting out of range; sample_weight is refused. X is rows x steps x features, row-major."""
@@ -4972,7 +4861,7 @@ struct CSP(MojolearnModel, Movable):
         return names^
 
 
-struct SPoC(MojolearnModel, Movable):
+struct SPoC(MojolearnModelFile, Movable):
     """Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target"""
 
     var member: Member
@@ -5001,6 +4890,10 @@ struct SPoC(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SPoC")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int) raises:
         """`fit`: X, y -> self. Fit the spatial filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y a continuous target per epoch (at least two distinct values), z-scored. The filters are the generalized eigenvectors of the target-weighted covariance against the mean covariance, ordered by the absolute eigenvalue, largest first; patterns_ and the training band power's mean_ and std_ are kept. Returns the estimator. Raises ValueError for an X of fewer than 3 dimensions or X and y of different lengths; sample_weight is refused. X is rows x steps x features, row-major."""
@@ -5051,7 +4944,7 @@ struct SPoC(MojolearnModel, Movable):
         return names^
 
 
-struct Xdawn(MojolearnModel, Movable):
+struct Xdawn(MojolearnModelFile, Movable):
     """xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs)"""
 
     var member: Member
@@ -5076,6 +4969,10 @@ struct Xdawn(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Xdawn")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, classes: Int) raises:
         """`fit`: X, y -> self. Fit the xDAWN filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y each epoch's class label. For each class, the nfilter generalized eigenvectors of its average evoked response's covariance against the covariance of all the epochs (largest first, unit norm) become its filters; filters_, patterns_ and evokeds_ are kept. Returns the estimator. Raises ValueError for an X of fewer than 3 dimensions or X and y of different lengths; sample_weight is refused. X is rows x steps x features, row-major."""
@@ -5134,7 +5031,7 @@ struct Xdawn(MojolearnModel, Movable):
         return names^
 
 
-struct DARTRegressor(MojolearnModel, Movable):
+struct DARTRegressor(MojolearnModelFile, Movable):
     """Gradient boosting with DART dropout, squared-error loss"""
 
     var member: Member
@@ -5175,6 +5072,10 @@ struct DARTRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DARTRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -5258,7 +5159,7 @@ struct DARTRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct DARTClassifier(MojolearnModel, Movable):
+struct DARTClassifier(MojolearnModelFile, Movable):
     """Gradient boosting with DART dropout, classification"""
 
     var member: Member
@@ -5299,6 +5200,10 @@ struct DARTClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DARTClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -5865,7 +5770,7 @@ struct DBSCAN(MojolearnModelFile, Movable):
         return names^
 
 
-struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
+struct LinearDiscriminantAnalysis(MojolearnModelFile, Movable):
     """Linear discriminant analysis classifier and supervised dimensionality reduction"""
 
     var member: Member
@@ -5891,6 +5796,10 @@ struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LinearDiscriminantAnalysis")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -6038,7 +5947,7 @@ struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
         return names^
 
 
-struct QuadraticDiscriminantAnalysis(MojolearnModel, Movable):
+struct QuadraticDiscriminantAnalysis(MojolearnModelFile, Movable):
     """Quadratic discriminant analysis classifier"""
 
     var member: Member
@@ -6064,6 +5973,10 @@ struct QuadraticDiscriminantAnalysis(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("QuadraticDiscriminantAnalysis")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -9685,7 +9598,7 @@ struct PermutationExplainer(MojolearnModelFile, Movable):
         return names^
 
 
-struct ImportedTreeModel(MojolearnModel, Movable):
+struct ImportedTreeModel(MojolearnModelFile, Movable):
     """A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model"""
 
     var member: Member
@@ -9707,6 +9620,10 @@ struct ImportedTreeModel(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ImportedTreeModel")
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, output_margin: Optional[Bool] = None, pred_leaf: Optional[Bool] = None, iteration_range: Optional[List[Float64]] = None, raw_score: Optional[Bool] = None, start_iteration: Optional[Int] = None, num_iteration: Optional[Int] = None, missing: Optional[Float64] = None, pred_contribs: Optional[Bool] = None, pred_interactions: Optional[Bool] = None, approx_contribs: Optional[Bool] = None, pred_contrib: Optional[Bool] = None, validate_features: Optional[Bool] = None, strict_shape: Optional[Bool] = None, training: Optional[Bool] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,k]. The imported model's prediction for each row of X, as its source library gives it: the transformed output by the model's objective (probabilities for a classifier objective, the class for multi:softmax), or the raw margins with output_margin (raw_score); with pred_leaf each row's leaf index in every tree (int32); with pred_contribs the exact TreeSHAP contributions with the bias last; with pred_interactions the SHAP interaction values. iteration_range, or start_iteration and num_iteration, limit the trees used; missing names an extra missing value besides NaN. Returns a float32 array of shape (n_samples, n_outputs), a vector for one output, or the leaf ids or contributions per row (flattened per row through C). Raises ValueError when X does not have n_features_in_ columns and validate_features is True, and RuntimeError after close. Keywords: `output_margin` (default false): Return the raw margins; `pred_leaf` (default false): Return each row's leaf index in every tree; `iteration_range` (default null): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration; `raw_score` (default false): LightGBM's word for output_margin; `start_iteration` (default 0): LightGBM's first iteration to use; `num_iteration` (default null): Iterations to use; None, or 0 or less, uses every remaining one; `missing` (default null): An XGBoost model's extra missing value (NaN is always missing); `pred_contribs` (default false): Return the exact TreeSHAP contributions (the bias last); `pred_interactions` (default false): Return the SHAP interaction values; `approx_contribs` (default false): Must be False; `pred_contrib` (default false): LightGBM's contributions layout; `validate_features` (default true): Require exactly n_features_in_ columns; `strict_shape` (default false): Always one column per output; `training` (default false): Must be False."""
@@ -10276,7 +10193,7 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
         return names^
 
 
-struct CountVectorizer(MojolearnModel, Movable):
+struct CountVectorizer(MojolearnModelFile, Movable):
     """Convert a collection of text documents to a sparse matrix of token counts"""
 
     var member: Member
@@ -10313,6 +10230,10 @@ struct CountVectorizer(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CountVectorizer")
 
     def fit(mut self, x: MemberMatrix, y: List[Float32]) raises:
         """`fit` (the Python method fit, which returns the model): runs it on this model."""
@@ -10375,7 +10296,7 @@ struct CountVectorizer(MojolearnModel, Movable):
         return names^
 
 
-struct TfidfVectorizer(MojolearnModel, Movable):
+struct TfidfVectorizer(MojolearnModelFile, Movable):
     """Convert a collection of raw documents to a sparse matrix of TF-IDF features. The weights and the row norms are computed in float32 in a fixed order, so every device returns the same bits; scikit-learn computes them in float64 (dtype=float64, the default), so the values differ from scikit-learn's in the last digits of a float32. The idf follows scikit-learn: ln((1 + n) / (1 + df)) + 1 with smooth_idf, ln(n / df) + 1 without; ties among equally frequent terms under max_features keep the earlier term in sorted order"""
 
     var member: Member
@@ -10416,6 +10337,10 @@ struct TfidfVectorizer(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("TfidfVectorizer")
 
     def fit(mut self, x: MemberMatrix, y: List[Float32]) raises:
         """`fit` (the Python method fit, which returns the model): runs it on this model."""
@@ -10482,7 +10407,7 @@ struct TfidfVectorizer(MojolearnModel, Movable):
         return names^
 
 
-struct HashingVectorizer(MojolearnModel, Movable):
+struct HashingVectorizer(MojolearnModelFile, Movable):
     """Convert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32"""
 
     var member: Member
@@ -10515,6 +10440,10 @@ struct HashingVectorizer(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("HashingVectorizer")
 
     def fit(mut self, x: MemberMatrix, *, y: Optional[List[Float32]] = None) raises:
         """`fit` (the Python method fit, which returns the model): runs it on this model."""
@@ -10563,7 +10492,7 @@ struct HashingVectorizer(MojolearnModel, Movable):
         return names^
 
 
-struct TfidfTransformer(MojolearnModel, Movable):
+struct TfidfTransformer(MojolearnModelFile, Movable):
     """Transform a count matrix to a normalized TF or TF-IDF representation. The weights and the row norms are computed in float32 in a fixed order, so every device returns the same bits; scikit-learn computes in the input's float dtype (float64 for counts), so the values differ from scikit-learn's in the last digits of a float32"""
 
     var member: Member
@@ -10585,6 +10514,10 @@ struct TfidfTransformer(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("TfidfTransformer")
 
     def fit(mut self, x: MemberMatrix) raises:
         """`fit` (the Python method fit, which returns the model): runs it on this model."""
@@ -10637,7 +10570,7 @@ struct TfidfTransformer(MojolearnModel, Movable):
         return names^
 
 
-struct FeatureHasher(MojolearnModel, Movable):
+struct FeatureHasher(MojolearnModelFile, Movable):
     """Implement feature hashing, also known as the hashing trick"""
 
     var member: Member
@@ -10659,6 +10592,10 @@ struct FeatureHasher(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("FeatureHasher")
 
     def fit(mut self, *, X: Optional[Value] = None, y: Optional[Value] = None) raises:
         """`fit` (the Python method fit, which returns the model): runs it on this model."""
@@ -10694,7 +10631,7 @@ struct FeatureHasher(MojolearnModel, Movable):
         return names^
 
 
-struct DictVectorizer(MojolearnModel, Movable):
+struct DictVectorizer(MojolearnModelFile, Movable):
     """Transform lists of feature-value mappings to vectors"""
 
     var member: Member
@@ -10716,6 +10653,10 @@ struct DictVectorizer(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DictVectorizer")
 
     def fit(mut self, *, X: Optional[String] = None) raises:
         """`fit` (the Python method fit, which returns the model): runs it on this model."""
@@ -11308,7 +11249,7 @@ struct ARIMA(MojolearnModelFile, Movable):
         return names^
 
 
-struct AutoTheta(MojolearnModel, Movable):
+struct AutoTheta(MojolearnModelFile, Movable):
     """Automatic theta model selection"""
 
     var member: Member
@@ -11334,6 +11275,10 @@ struct AutoTheta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("AutoTheta")
+
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator."""
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -11372,7 +11317,7 @@ struct AutoTheta(MojolearnModel, Movable):
         return names^
 
 
-struct Theta(MojolearnModel, Movable):
+struct Theta(MojolearnModelFile, Movable):
     """The standard theta model (STM)"""
 
     var member: Member
@@ -11398,6 +11343,10 @@ struct Theta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("Theta")
+
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator."""
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -11436,7 +11385,7 @@ struct Theta(MojolearnModel, Movable):
         return names^
 
 
-struct OptimizedTheta(MojolearnModel, Movable):
+struct OptimizedTheta(MojolearnModelFile, Movable):
     """The optimized theta model (OTM)"""
 
     var member: Member
@@ -11462,6 +11411,10 @@ struct OptimizedTheta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("OptimizedTheta")
+
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator."""
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -11500,7 +11453,7 @@ struct OptimizedTheta(MojolearnModel, Movable):
         return names^
 
 
-struct DynamicTheta(MojolearnModel, Movable):
+struct DynamicTheta(MojolearnModelFile, Movable):
     """The dynamic standard theta model (DSTM)"""
 
     var member: Member
@@ -11526,6 +11479,10 @@ struct DynamicTheta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("DynamicTheta")
+
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator."""
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -11564,7 +11521,7 @@ struct DynamicTheta(MojolearnModel, Movable):
         return names^
 
 
-struct DynamicOptimizedTheta(MojolearnModel, Movable):
+struct DynamicOptimizedTheta(MojolearnModelFile, Movable):
     """The dynamic optimized theta model (DOTM)"""
 
     var member: Member
@@ -11590,6 +11547,10 @@ struct DynamicOptimizedTheta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("DynamicOptimizedTheta")
+
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator."""
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -11628,7 +11589,7 @@ struct DynamicOptimizedTheta(MojolearnModel, Movable):
         return names^
 
 
-struct ETS(MojolearnModel, Movable):
+struct ETS(MojolearnModelFile, Movable):
     """Exponential smoothing (ETS) with a fixed model"""
 
     var member: Member
@@ -11654,6 +11615,10 @@ struct ETS(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ETS")
 
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator."""
@@ -11701,7 +11666,7 @@ struct ETS(MojolearnModel, Movable):
         return names^
 
 
-struct CrostonClassic(MojolearnModel, Movable):
+struct CrostonClassic(MojolearnModelFile, Movable):
     """Croston's method for intermittent demand"""
 
     var member: Member
@@ -11721,6 +11686,10 @@ struct CrostonClassic(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("CrostonClassic")
+
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the intermittent-demand model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own; the non-zero demands and the intervals between them are smoothed separately. A given X is refused (exogenous regressors are not taken). Returns the estimator."""
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -11751,7 +11720,7 @@ struct CrostonClassic(MojolearnModel, Movable):
         return names^
 
 
-struct CrostonOptimized(MojolearnModel, Movable):
+struct CrostonOptimized(MojolearnModelFile, Movable):
     """Croston's method with optimized smoothing parameters"""
 
     var member: Member
@@ -11771,6 +11740,10 @@ struct CrostonOptimized(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("CrostonOptimized")
+
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the intermittent-demand model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own; the non-zero demands and the intervals between them are smoothed separately. A given X is refused (exogenous regressors are not taken). Returns the estimator."""
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -11801,7 +11774,7 @@ struct CrostonOptimized(MojolearnModel, Movable):
         return names^
 
 
-struct CrostonSBA(MojolearnModel, Movable):
+struct CrostonSBA(MojolearnModelFile, Movable):
     """Syntetos-Boylan approximation (SBA) of Croston's method"""
 
     var member: Member
@@ -11821,6 +11794,10 @@ struct CrostonSBA(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("CrostonSBA")
+
     def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: y -> self. Fit the intermittent-demand model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own; the non-zero demands and the intervals between them are smoothed separately. A given X is refused (exogenous regressors are not taken). Returns the estimator."""
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -11851,7 +11828,7 @@ struct CrostonSBA(MojolearnModel, Movable):
         return names^
 
 
-struct GARCH(MojolearnModel, Movable):
+struct GARCH(MojolearnModelFile, Movable):
     """GARCH(p, o, q) conditional volatility model with normal or Student's t errors"""
 
     var member: Member
@@ -11876,6 +11853,10 @@ struct GARCH(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GARCH")
 
     def fit(mut self, y: List[Float32], rows: Int, cols: Int, horizon: Optional[Int] = None) raises:
         """`fit`: y -> self. Fit the GARCH(p, o, q) model to each series of y by maximum likelihood (Nelder-Mead): y is one series or an (n_series, n_obs) batch, finite, with at least 10 observations. The conditional variance forecast of horizon steps is computed with the fit and kept for forecast. Returns the estimator, with params_, conditional_volatility_ and loglikelihood_ per series. Raises ValueError for fewer than 10 observations, a value that is not finite, or a horizon that is not a whole number of at least 1. Keywords: `horizon` (default 1): Number of steps of the variance forecast computed with the fit, a whole number of at least 1; forecast answers horizons up to it without refitting."""
@@ -11967,7 +11948,7 @@ struct GARCH(MojolearnModel, Movable):
         return names^
 
 
-struct VAR(MojolearnModel, Movable):
+struct VAR(MojolearnModelFile, Movable):
     """Vector autoregression estimated by OLS"""
 
     var member: Member
@@ -11987,6 +11968,10 @@ struct VAR(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("VAR")
 
     def fit(mut self, maxlags: Optional[Int] = None, method: Optional[String] = None, trend: Optional[String] = None) raises:
         """`fit`: its keywords -> self (the data is the constructor's). Estimate the VAR(p) model of the constructor's endog, an (n_obs, neqs) array, by OLS with p = maxlags lags (no order selection: ic must be None) and an intercept unless trend is 'n'. The model answers VARResults' attributes (params, coefs, intercept, sigma_u, resid, fittedvalues, k_ar, nobs, df_resid) and its forecast. Returns the fitted model. Raises ValueError unless 0 <= maxlags < n_obs, and an error when the lagged design is rank deficient. Keywords: `maxlags` (default 1): The lag order ``p`` (used as is; there is no order selection); `method` (default \"ols\"): Estimation method; `ic` (default null): Information-criterion order selection is not supported; anything other than None raises NotImplementedError; `trend` (default \"c\"): ``\"c\"`` adds an intercept, ``\"n\"`` none."""
@@ -12071,7 +12056,7 @@ struct VAR(MojolearnModel, Movable):
         return names^
 
 
-struct STL(MojolearnModel, Movable):
+struct STL(MojolearnModelFile, Movable):
     """Season-Trend decomposition using Loess"""
 
     var member: Member
@@ -12102,6 +12087,10 @@ struct STL(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("STL")
 
     def fit(mut self, inner_iter: Optional[Int] = None, outer_iter: Optional[Int] = None) raises -> DecomposeResult:
         """`fit`: its keywords -> Python's DecomposeResult (observed, seasonal, trend, resid, weights), from the fit's own RESULT; the fitted-state accessors read the same values. The return may be ignored. Decompose the constructor's endog into seasonal, trend and residual parts by STL: inner_iter passes of the seasonal and trend Loess smoothers inside outer_iter robustness passes (robust=True reweights the points by their residuals). Returns a DecomposeResult whose observed, seasonal, trend, resid and weights arrays have endog's shape (one row per series); observed = seasonal + trend + resid. Keywords: `inner_iter` (default null): Inner loop iterations. None uses 2 when ``robust`` and 5 otherwise; `outer_iter` (default null): Outer (robustness) iterations. None uses 15 when ``robust`` and 0 otherwise."""
@@ -12310,7 +12299,7 @@ struct ExponentialSmoothing(MojolearnModelFile, Movable):
         return names^
 
 
-struct AutoARIMA(MojolearnModel, Movable):
+struct AutoARIMA(MojolearnModelFile, Movable):
     """Automatic ARIMA order selection for a batch of series"""
 
     var member: Member
@@ -12329,6 +12318,10 @@ struct AutoARIMA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("AutoARIMA")
 
     def fit(mut self, h: Optional[Float64] = None, maxiter: Optional[Int] = None, method: Optional[String] = None, truncate: Optional[Int] = None) raises:
         """`fit`: its keywords -> self (the data is the constructor's). Fit the order search chose for each series by maximum likelihood with maxiter iterations (a model the search already fitted at this maxiter is adopted as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h, truncate or a method other than the defaults. Keywords: `h` (default 1e-08): Only the default is supported; `maxiter` (default 1000): Optimizer iterations; `method` (default \"ml\"): Maximum likelihood only (\"ml\"); `truncate` (default 0): Only 0 is supported."""
@@ -13463,7 +13456,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_f64(String("oob_improvement_"))
 
     def oob_scores_(self) raises -> List[Float64]:
-        """With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise (shape [t], F64)."""
+        """With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise (shape [t], F64)."""
         return self.member.attribute_f64(String("oob_scores_"))
 
     def oob_score_(self) raises -> Float64:
@@ -13672,7 +13665,7 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_f64(String("oob_improvement_"))
 
     def oob_scores_(self) raises -> List[Float64]:
-        """With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise (shape [t], F64)."""
+        """With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise (shape [t], F64)."""
         return self.member.attribute_f64(String("oob_scores_"))
 
     def oob_score_(self) raises -> Float64:
@@ -13725,7 +13718,7 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
         return names^
 
 
-struct HistGradientBoostingClassifier(MojolearnModel, Movable):
+struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
     """Histogram gradient-boosted tree classifier with scikit-learn's parameters: best-first trees on binned features"""
 
     var member: Member
@@ -13769,6 +13762,10 @@ struct HistGradientBoostingClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("HistGradientBoostingClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
@@ -14129,7 +14126,7 @@ struct HistGradientBoostingClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct HistGradientBoostingRegressor(MojolearnModel, Movable):
+struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
     """Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features"""
 
     var member: Member
@@ -14173,6 +14170,10 @@ struct HistGradientBoostingRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("HistGradientBoostingRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
@@ -14620,7 +14621,7 @@ struct ExperimentalTwoLevelFeatureFreq(MojolearnModelFile, Movable):
         return names^
 
 
-struct VariogramModel(MojolearnModel, Movable):
+struct VariogramModel(MojolearnModelFile, Movable):
     """A variogram model, its least-squares fit to an empirical variogram and its evaluation"""
 
     var member: Member
@@ -14645,6 +14646,10 @@ struct VariogramModel(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("VariogramModel")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Fit the model's partial sill, range and nugget to an empirical variogram: `lags` (the distances, one value each), `semivariance` (one value per lag) and optional `weights` (one non-negative value per lag; not allowed together with weight=True, which uses logistic weights that favour the short lags). The fit minimises the chosen loss ('soft_l1' by default, 'linear' for plain least squares) and stores psill_, range_, nugget_, sill_, n_iter_ and converged_. Raises ValueError when the lengths differ, no lag is given, no lag is above 0, or a value is not finite. Returns the estimator."""
@@ -14703,7 +14708,7 @@ struct VariogramModel(MojolearnModel, Movable):
         return names^
 
 
-struct SimpleKriging(MojolearnModel, Movable):
+struct SimpleKriging(MojolearnModelFile, Movable):
     """Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface"""
 
     var member: Member
@@ -14742,6 +14747,10 @@ struct SimpleKriging(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("SimpleKriging")
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -14823,7 +14832,7 @@ struct SimpleKriging(MojolearnModel, Movable):
         return names^
 
 
-struct OrdinaryKriging(MojolearnModel, Movable):
+struct OrdinaryKriging(MojolearnModelFile, Movable):
     """Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging"""
 
     var member: Member
@@ -14861,6 +14870,10 @@ struct OrdinaryKriging(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("OrdinaryKriging")
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -14942,7 +14955,7 @@ struct OrdinaryKriging(MojolearnModel, Movable):
         return names^
 
 
-struct UniversalKriging(MojolearnModel, Movable):
+struct UniversalKriging(MojolearnModelFile, Movable):
     """Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms"""
 
     var member: Member
@@ -14990,6 +15003,10 @@ struct UniversalKriging(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("UniversalKriging")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator."""
@@ -15072,7 +15089,7 @@ struct UniversalKriging(MojolearnModel, Movable):
         return names^
 
 
-struct OrdinaryKriging3D(MojolearnModel, Movable):
+struct OrdinaryKriging3D(MojolearnModelFile, Movable):
     """Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D"""
 
     var member: Member
@@ -15112,6 +15129,10 @@ struct OrdinaryKriging3D(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("OrdinaryKriging3D")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator."""
@@ -15914,7 +15935,7 @@ struct Product(MojolearnModel, Movable):
         return names^
 
 
-struct PageRank(MojolearnModel, Movable):
+struct PageRank(MojolearnModelFile, Movable):
     """PageRank scores of a directed graph by power iteration"""
 
     var member: Member
@@ -15945,6 +15966,10 @@ struct PageRank(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PageRank")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Compute the PageRank score of every node of the directed graph `A`, a square matrix with one row and one column per node: dense, where A[i, j] is the weight of the edge from i to j (0 for none), or sparse, whose stored values are the weights. The scores go to pagerank_ and the number of power iterations to n_iter_. `y` is ignored. Returns the estimator."""
@@ -15979,7 +16004,7 @@ struct PageRank(MojolearnModel, Movable):
         return names^
 
 
-struct Louvain(MojolearnModel, Movable):
+struct Louvain(MojolearnModelFile, Movable):
     """Louvain community detection on an undirected weighted graph"""
 
     var member: Member
@@ -16004,6 +16029,10 @@ struct Louvain(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Louvain")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Find the communities of the undirected graph `A` by Louvain modularity optimisation: `A` is the symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge between i and j, 0 for none) or sparse (its stored values the weights). The community of each node goes to labels_, with n_communities_, modularity_ and n_levels_. A matrix that is not symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator."""
@@ -16054,7 +16083,7 @@ struct Louvain(MojolearnModel, Movable):
         return names^
 
 
-struct Leiden(MojolearnModel, Movable):
+struct Leiden(MojolearnModelFile, Movable):
     """Leiden community detection on an undirected weighted graph"""
 
     var member: Member
@@ -16083,6 +16112,10 @@ struct Leiden(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Leiden")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Find the communities of the undirected graph `A` by the Leiden algorithm: `A` is the symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge between i and j, 0 for none) or sparse (its stored values the weights). The community of each node goes to labels_, with n_communities_, quality_ and n_iterations_. A matrix that is not symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator."""
@@ -16133,7 +16166,7 @@ struct Leiden(MojolearnModel, Movable):
         return names^
 
 
-struct PAGA(MojolearnModel, Movable):
+struct PAGA(MojolearnModelFile, Movable):
     """Partition-based graph abstraction of a neighbor graph and its groups"""
 
     var member: Member
@@ -16153,6 +16186,10 @@ struct PAGA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PAGA")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Abstract the neighbor graph `A` over the groups `y`: `A` has one row and one column per node, dense (a nonzero cell is an edge) or sparse (every stored entry is an edge; the values are not read), and `y` gives the group of each node as a non-negative integer (integer or float values; a float is truncated toward zero), used as given. The connectivity of every two groups goes to connectivities_, its spanning tree to connectivities_tree_, and the group sizes to group_sizes_ (n_groups_ is the largest group plus one). Raises ValueError for a group label that is not finite, does not fit in int32, or for a y whose length is not the number of nodes. Returns the estimator."""
@@ -16187,7 +16224,7 @@ struct PAGA(MojolearnModel, Movable):
         return names^
 
 
-struct PhenoGraph(MojolearnModel, Movable):
+struct PhenoGraph(MojolearnModelFile, Movable):
     """PhenoGraph clustering of single-cell or cytometry data"""
 
     var member: Member
@@ -16224,6 +16261,10 @@ struct PhenoGraph(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PhenoGraph")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample and one column per feature), whose k nearest neighbors by euclidean distance are found exactly, or a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its values are not read). The neighbor graph is weighted by Jaccard indices, made symmetric as prune says, and clustered by Louvain or Leiden (clustering_algo). Communities are numbered by size from 0, and samples of a community of min_cluster_size samples or fewer get -1; the result goes to labels_, with n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the estimator."""
@@ -17583,7 +17624,7 @@ struct Ridge(MojolearnModelFile, Movable):
         return names^
 
 
-struct LinearSVC(MojolearnModel, Movable):
+struct LinearSVC(MojolearnModelFile, Movable):
     """Linear support vector classification"""
 
     var member: Member
@@ -17620,6 +17661,10 @@ struct LinearSVC(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LinearSVC")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -17726,7 +17771,7 @@ struct LinearSVC(MojolearnModel, Movable):
         return names^
 
 
-struct LinearSVR(MojolearnModel, Movable):
+struct LinearSVR(MojolearnModelFile, Movable):
     """Linear support vector regression"""
 
     var member: Member
@@ -17762,6 +17807,10 @@ struct LinearSVR(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LinearSVR")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -20281,7 +20330,7 @@ struct LogisticRegression(MojolearnModelFile, Movable):
         return names^
 
 
-struct QNRegressor(MojolearnModel, Movable):
+struct QNRegressor(MojolearnModelFile, Movable):
     """Linear regression on the squared or absolute loss, solved by a quasi-Newton method"""
 
     var member: Member
@@ -20312,6 +20361,10 @@ struct QNRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("QNRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -21434,7 +21487,7 @@ struct FrozenEstimator(MojolearnModelFile, Movable):
         return names^
 
 
-struct GEE(MojolearnModel, Movable):
+struct GEE(MojolearnModelFile, Movable):
     """Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices)"""
 
     var member: Member
@@ -21476,6 +21529,10 @@ struct GEE(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GEE")
 
     def fit(mut self, maxiter: Optional[Int] = None, ctol: Optional[Float64] = None, start_params: Optional[List[Float64]] = None, params_niter: Optional[Int] = None, first_dep_update: Optional[Int] = None, cov_type: Optional[String] = None, ddof_scale: Optional[Int] = None, scaling_factor: Optional[Float64] = None, scale: Optional[Value] = None) raises:
         """`fit`: its keywords -> self (the data is the constructor's). Fit the generalized estimating equations on the data given to the constructor (endog, exog, groups and the optional time, offset and exposure): iterate up to `maxiter` times, updating the working correlation and the coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose params, bse, cov_params and the other results are then available. Keywords: `maxiter` (default 60): Most iterations; each updates the working correlation's parameter, then takes one Gauss-Newton step; `ctol` (default 1e-06): The fit stops when the norm of the estimating function falls below ctol; `start_params` (default null): Starting coefficients, shape (n_params,); None starts from zeros; `params_niter` (default 1): Must be 1; `first_dep_update` (default 0): Must be 0: the working correlation is updated from the first iteration; `cov_type` (default \"robust\"): The covariance behind bse: 'robust' (sandwich) or 'naive'; `ddof_scale` (default null): Degrees of freedom removed in the scale and correlation estimates; None is the number of coefficients; `scaling_factor` (default 1.0): Multiplies both covariances; `scale` (default null): Must be None: the scale is estimated."""
@@ -21633,7 +21690,7 @@ struct GEE(MojolearnModel, Movable):
         return names^
 
 
-struct MixedLM(MojolearnModel, Movable):
+struct MixedLM(MojolearnModelFile, Movable):
     """Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices)"""
 
     var member: Member
@@ -21663,6 +21720,10 @@ struct MixedLM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MixedLM")
 
     def fit(mut self, start_params: Optional[Value] = None, reml: Optional[Bool] = None, niter_sa: Optional[Int] = None, do_cg: Optional[Bool] = None, fe_pen: Optional[Value] = None, cov_pen: Optional[Value] = None, free: Optional[Value] = None, full_output: Optional[Bool] = None, method: Optional[String] = None, *, maxiter: Optional[Int] = None, xatol: Optional[Float64] = None, fatol: Optional[Float64] = None) raises:
         """`fit`: its keywords -> self (the data is the constructor's). Fit the linear mixed model on the data given to the constructor (endog, exog, exog_re and groups) by restricted maximum likelihood (`reml=True`) or maximum likelihood, with a Nelder-Mead search over the random-effects covariance stopped by `maxiter`, `xatol` and `fatol`. Returns the fitted model, whose fe_params, cov_re, random_effects and the other results are then available. The statsmodels options it does not offer (start_params, niter_sa, fe_pen, cov_pen, free) must keep their defaults. Keywords: `start_params` (default null): Must be None: the optimizer starts at cov_re = scale * I; `reml` (default true): Restricted maximum likelihood (True) or maximum likelihood (False); `niter_sa` (default 0): Must be 0; `do_cg` (default true): Fixed: accepted for statsmodels compatibility, every value gives the same fit; `fe_pen` (default null): Must be None; `cov_pen` (default null): Must be None; `free` (default null): Must be None; `full_output` (default false): Fixed: accepted for statsmodels compatibility; `method` (default null): The optimizer: None or 'nm' (Nelder-Mead); `maxiter` (default 1000): Most Nelder-Mead iterations; `xatol` (default 1e-06): Nelder-Mead stops when the simplex is within xatol in every coordinate and its values within fatol; `fatol` (default 1e-08): See xatol."""
@@ -21861,7 +21922,7 @@ struct MixedLM(MojolearnModel, Movable):
         return names^
 
 
-struct MixedGLM(MojolearnModel, Movable):
+struct MixedGLM(MojolearnModelFile, Movable):
     """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation"""
 
     var member: Member
@@ -21890,6 +21951,10 @@ struct MixedGLM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MixedGLM")
 
     def fit(mut self, method: Optional[String] = None, *, maxiter: Optional[Int] = None, xatol: Optional[Float64] = None, fatol: Optional[Float64] = None) raises:
         """`fit`: its keywords -> self (the data is the constructor's). Fit the generalized linear mixed model on the data given to the constructor (endog, exog, exog_re and groups) by maximizing the likelihood with the random effects integrated out, with a Nelder-Mead search stopped by `maxiter`, `xatol` and `fatol`. Returns the fitted model, whose fe_params, cov_re, random_effects and the other results are then available. Keywords: `method` (default null): The optimizer: None or 'nm' (Nelder-Mead over the fixed effects and the random-effects covariance together); `maxiter` (default 1000): Most Nelder-Mead iterations; `xatol` (default 1e-06): Nelder-Mead stops when the simplex is within xatol in every coordinate and its values within fatol; `fatol` (default 1e-08): See xatol."""
@@ -22409,7 +22474,7 @@ struct GaussianMixture(MojolearnModelFile, Movable):
         return names^
 
 
-struct MLPRegressor(MojolearnModel, Movable):
+struct MLPRegressor(MojolearnModelFile, Movable):
     """Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`"""
 
     var member: Member
@@ -22455,6 +22520,10 @@ struct MLPRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MLPRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -22568,7 +22637,7 @@ struct MLPRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct MLPClassifier(MojolearnModel, Movable):
+struct MLPClassifier(MojolearnModelFile, Movable):
     """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`"""
 
     var member: Member
@@ -22613,6 +22682,10 @@ struct MLPClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MLPClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -22796,7 +22869,7 @@ struct MLPClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct MultiTaskElasticNet(MojolearnModel, Movable):
+struct MultiTaskElasticNet(MojolearnModelFile, Movable):
     """Multi-task elastic net: a linear model of several targets fitted together, with the penalty alpha * l1_ratio * (the sum over features of the l2 norm of their coefficients across targets) + 0.5 * alpha * (1 - l1_ratio) * ||W||^2, so a feature is used by every target or by none"""
 
     var member: Member
@@ -22824,6 +22897,10 @@ struct MultiTaskElasticNet(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MultiTaskElasticNet")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Fit the model by coordinate descent: X has shape (n_samples, n_features), y shape (n_samples, n_targets); sample_weight (optional) is rescaled to sum to n_samples. Works on the Gram matrix in float32 with every sum in a fixed order, so the same fit gives the same coefficients on every device. A one-dimensional y is refused, as in scikit-learn (use ElasticNet for one target). Returns the estimator."""
@@ -22882,7 +22959,7 @@ struct MultiTaskElasticNet(MojolearnModel, Movable):
         return names^
 
 
-struct MultiTaskLasso(MojolearnModel, Movable):
+struct MultiTaskLasso(MojolearnModelFile, Movable):
     """Multi-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over features of the l2 norm of their coefficients across targets), so a feature is used by every target or by none (MultiTaskElasticNet with l1_ratio 1)"""
 
     var member: Member
@@ -22910,6 +22987,10 @@ struct MultiTaskLasso(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MultiTaskLasso")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. As MultiTaskElasticNet.fit, with the group penalty alone."""
@@ -22968,7 +23049,7 @@ struct MultiTaskLasso(MojolearnModel, Movable):
         return names^
 
 
-struct MultiTaskElasticNetCV(MojolearnModel, Movable):
+struct MultiTaskElasticNetCV(MojolearnModelFile, Movable):
     """Multi-task elastic net with alpha (and l1_ratio, when a list is given) chosen by cross-validation along a warm-started regularization path; the best is refitted on all rows"""
 
     var member: Member
@@ -23001,6 +23082,10 @@ struct MultiTaskElasticNetCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MultiTaskElasticNetCV")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Fit the model: the alpha grid of each l1_ratio from all rows, then for each (l1_ratio, fold) the warm-started path on the fold's training rows scored by the mean squared error of its held-out rows (weighted by sample_weight when given), the (l1_ratio, alpha) of least mean error over the folds, and the refit on all rows. Returns the estimator."""
@@ -23079,7 +23164,7 @@ struct MultiTaskElasticNetCV(MojolearnModel, Movable):
         return names^
 
 
-struct MultiTaskLassoCV(MojolearnModel, Movable):
+struct MultiTaskLassoCV(MojolearnModelFile, Movable):
     """Multi-task lasso with alpha chosen by cross-validation along a warm-started regularization path; the best alpha is refitted on all rows"""
 
     var member: Member
@@ -23112,6 +23197,10 @@ struct MultiTaskLassoCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MultiTaskLassoCV")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. As MultiTaskElasticNetCV.fit, with l1_ratio 1."""
@@ -23178,7 +23267,7 @@ struct MultiTaskLassoCV(MojolearnModel, Movable):
         return names^
 
 
-struct GaussianNB(MojolearnModel, Movable):
+struct GaussianNB(MojolearnModelFile, Movable):
     """Gaussian naive Bayes classifier"""
 
     var member: Member
@@ -23200,6 +23289,10 @@ struct GaussianNB(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GaussianNB")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -23350,7 +23443,7 @@ struct GaussianNB(MojolearnModel, Movable):
         return names^
 
 
-struct MultinomialNB(MojolearnModel, Movable):
+struct MultinomialNB(MojolearnModelFile, Movable):
     """Naive Bayes classifier for multinomial (count) features"""
 
     var member: Member
@@ -23373,6 +23466,10 @@ struct MultinomialNB(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MultinomialNB")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -23515,7 +23612,7 @@ struct MultinomialNB(MojolearnModel, Movable):
         return names^
 
 
-struct BernoulliNB(MojolearnModel, Movable):
+struct BernoulliNB(MojolearnModelFile, Movable):
     """Naive Bayes classifier for binary features"""
 
     var member: Member
@@ -23539,6 +23636,10 @@ struct BernoulliNB(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("BernoulliNB")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -23689,7 +23790,7 @@ struct BernoulliNB(MojolearnModel, Movable):
         return names^
 
 
-struct ComplementNB(MojolearnModel, Movable):
+struct ComplementNB(MojolearnModelFile, Movable):
     """Complement naive Bayes classifier, suited to imbalanced text data"""
 
     var member: Member
@@ -23713,6 +23814,10 @@ struct ComplementNB(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ComplementNB")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -23859,7 +23964,7 @@ struct ComplementNB(MojolearnModel, Movable):
         return names^
 
 
-struct CategoricalNB(MojolearnModel, Movable):
+struct CategoricalNB(MojolearnModelFile, Movable):
     """Naive Bayes classifier for categorical features"""
 
     var member: Member
@@ -23884,6 +23989,10 @@ struct CategoricalNB(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CategoricalNB")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -24553,7 +24662,7 @@ struct KNeighborsRegressor(MojolearnModelFile, Movable):
         return names^
 
 
-struct RadiusNeighborsClassifier(MojolearnModel, Movable):
+struct RadiusNeighborsClassifier(MojolearnModelFile, Movable):
     """Classifier that votes among the training points within a radius"""
 
     var member: Member
@@ -24582,6 +24691,10 @@ struct RadiusNeighborsClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RadiusNeighborsClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -24731,7 +24844,7 @@ struct RadiusNeighborsClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct RadiusNeighborsRegressor(MojolearnModel, Movable):
+struct RadiusNeighborsRegressor(MojolearnModelFile, Movable):
     """Regressor that averages the targets of the training points within a radius"""
 
     var member: Member
@@ -24758,6 +24871,10 @@ struct RadiusNeighborsRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RadiusNeighborsRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -24958,7 +25075,7 @@ struct IVFIndex(MojolearnModelFile, Movable):
         return names^
 
 
-struct NonlinearMixedEffects(MojolearnModel, Movable):
+struct NonlinearMixedEffects(MojolearnModelFile, Movable):
     """Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation)"""
 
     var member: Member
@@ -25027,6 +25144,10 @@ struct NonlinearMixedEffects(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("NonlinearMixedEffects")
 
     @staticmethod
     def from_nmtran(var keys: List[String], var values: List[SchemaValue]) raises -> NonlinearMixedEffects:
@@ -44022,7 +44143,7 @@ struct BatchSource(MojolearnModel, Movable):
         return names^
 
 
-struct OrthogonalMatchingPursuit(MojolearnModel, Movable):
+struct OrthogonalMatchingPursuit(MojolearnModelFile, Movable):
     """Orthogonal matching pursuit: a linear model with at most n_nonzero_coefs nonzero coefficients (or the fewest that bring the residual's squared norm down to tol), chosen greedily one feature at a time and refitted by least squares after each"""
 
     var member: Member
@@ -44046,6 +44167,10 @@ struct OrthogonalMatchingPursuit(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("OrthogonalMatchingPursuit")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Fit the model: X has shape (n_samples, n_features), y shape (n_samples,) or (n_samples, n_targets). Each target is pursued on its own over the same Gram matrix. Raises ValueError when n_nonzero_coefs is larger than the number of features. Returns the estimator."""
@@ -44096,7 +44221,7 @@ struct OrthogonalMatchingPursuit(MojolearnModel, Movable):
         return names^
 
 
-struct OrthogonalMatchingPursuitCV(MojolearnModel, Movable):
+struct OrthogonalMatchingPursuitCV(MojolearnModelFile, Movable):
     """Orthogonal matching pursuit with the number of nonzero coefficients chosen by cross-validation: each fold's pursuit path is scored on its held-out rows, and the step with the least mean error is refitted on all rows"""
 
     var member: Member
@@ -44123,6 +44248,10 @@ struct OrthogonalMatchingPursuitCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("OrthogonalMatchingPursuitCV")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Fit the model: X has shape (n_samples, n_features) with at least two features, y shape (n_samples,). Returns the estimator."""
@@ -44369,7 +44498,7 @@ struct Pipeline(MojolearnModelFile, Movable):
         return names^
 
 
-struct PLSRegression(MojolearnModel, Movable):
+struct PLSRegression(MojolearnModelFile, Movable):
     """Partial least squares regression"""
 
     var member: Member
@@ -44393,6 +44522,10 @@ struct PLSRegression(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PLSRegression")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -44522,7 +44655,7 @@ struct PLSRegression(MojolearnModel, Movable):
         return names^
 
 
-struct PLSCanonical(MojolearnModel, Movable):
+struct PLSCanonical(MojolearnModelFile, Movable):
     """Partial least squares in canonical form"""
 
     var member: Member
@@ -44547,6 +44680,10 @@ struct PLSCanonical(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PLSCanonical")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator."""
@@ -44668,7 +44805,7 @@ struct PLSCanonical(MojolearnModel, Movable):
         return names^
 
 
-struct CCA(MojolearnModel, Movable):
+struct CCA(MojolearnModelFile, Movable):
     """Canonical correlation analysis"""
 
     var member: Member
@@ -44692,6 +44829,10 @@ struct CCA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CCA")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator."""
@@ -46747,7 +46888,7 @@ struct HighlyVariableGenes(MojolearnModelFile, Movable):
         return names^
 
 
-struct LabelEncoder(MojolearnModel, Movable):
+struct LabelEncoder(MojolearnModelFile, Movable):
     """Encode target labels as integers ``0`` to ``n_classes - 1``"""
 
     var member: Member
@@ -46765,6 +46906,10 @@ struct LabelEncoder(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LabelEncoder")
 
     def fit(mut self, y: List[Int32], classes: Int) raises:
         """`fit`: y -> self. Learn the classes of the labels `y` (one per sample): classes_ becomes their sorted unique values. Returns the encoder."""
@@ -47593,7 +47738,7 @@ struct Halton(MojolearnModel, Movable):
         return names^
 
 
-struct RANSACRegressor(MojolearnModel, Movable):
+struct RANSACRegressor(MojolearnModelFile, Movable):
     """RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit"""
 
     var member: Member
@@ -47629,6 +47774,10 @@ struct RANSACRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RANSACRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Fit the model: every trial's subset is drawn, fitted, and its inliers counted and scored (R^2 on its inliers, with sample_weight when given) together; scikit-learn's trial loop then reads those results in trial order (its skip and stop rules), so the chosen trial is the one its sequential loop chooses; the chosen model's inliers are refitted by least squares. Raises ValueError when min_samples is larger than the number of rows or no trial finds a consensus set. Returns the estimator."""
@@ -47695,7 +47844,7 @@ struct RANSACRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct TheilSenRegressor(MojolearnModel, Movable):
+struct TheilSenRegressor(MojolearnModelFile, Movable):
     """Theil-Sen regression: the least-squares solutions of many small subsets of the rows, combined by their spatial median, a fit robust to a large share of outlying rows"""
 
     var member: Member
@@ -47725,6 +47874,10 @@ struct TheilSenRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("TheilSenRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Fit the model: every subset of n_subsamples rows (or max_subpopulation random ones) is solved by least squares (the minimum-norm solution when it has fewer rows than unknowns), then the solutions' spatial median is found by the modified Weiszfeld iteration (the median itself for one unknown). Raises ValueError for an n_subsamples outside its range. Returns the estimator."""
@@ -48785,7 +48938,7 @@ struct GenericUnivariateSelect(MojolearnModelFile, Movable):
         return names^
 
 
-struct CategoricalHMM(MojolearnModel, Movable):
+struct CategoricalHMM(MojolearnModelFile, Movable):
     """Hidden Markov model with categorical (discrete) emissions"""
 
     var member: Member
@@ -48817,6 +48970,10 @@ struct CategoricalHMM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CategoricalHMM")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises:
         """`fit`: X -> self. Fit the hidden Markov model to the observations X (one row per time step, sequences one after another, split by `lengths`, which must sum to n_samples; None is one sequence) by expectation-maximisation from the model's starting values, until the log-likelihood gain falls below tol or n_iter iterations. Takes no y. Sets startprob_, transmat_, the emission parameters and monitor_, and returns the model. Keywords: `lengths` (default null): Length of each sequence in X; they must sum to n_samples. None means X is one sequence."""
@@ -48923,7 +49080,7 @@ struct CategoricalHMM(MojolearnModel, Movable):
         return names^
 
 
-struct GaussianHMM(MojolearnModel, Movable):
+struct GaussianHMM(MojolearnModelFile, Movable):
     """Hidden Markov model with Gaussian emissions (diagonal or spherical covariances)"""
 
     var member: Member
@@ -48959,6 +49116,10 @@ struct GaussianHMM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GaussianHMM")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises:
         """`fit`: X -> self. Fit the hidden Markov model to the observations X (one row per time step, sequences one after another, split by `lengths`, which must sum to n_samples; None is one sequence) by expectation-maximisation from the model's starting values, until the log-likelihood gain falls below tol or n_iter iterations. Takes no y. Sets startprob_, transmat_, the emission parameters and monitor_, and returns the model. Keywords: `lengths` (default null): Length of each sequence in X; they must sum to n_samples. None means X is one sequence."""
@@ -49351,7 +49512,7 @@ struct UserStateSpace(MojolearnModel, Movable):
         return names^
 
 
-struct LSTMRegressor(MojolearnModel, Movable):
+struct LSTMRegressor(MojolearnModelFile, Movable):
     """LSTM sequence regressor: recurrent layers under a linear head"""
 
     var member: Member
@@ -49397,6 +49558,10 @@ struct LSTMRegressor(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("LSTMRegressor")
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
@@ -49605,7 +49770,7 @@ struct LSTMRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct LSTMClassifier(MojolearnModel, Movable):
+struct LSTMClassifier(MojolearnModelFile, Movable):
     """LSTM sequence classifier: recurrent layers under a linear head"""
 
     var member: Member
@@ -49651,6 +49816,10 @@ struct LSTMClassifier(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("LSTMClassifier")
+
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, classes: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch; y_val holds labels of the fit's classes. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
@@ -50034,7 +50203,7 @@ struct LSTMClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct GRURegressor(MojolearnModel, Movable):
+struct GRURegressor(MojolearnModelFile, Movable):
     """GRU sequence regressor: recurrent layers under a linear head"""
 
     var member: Member
@@ -50080,6 +50249,10 @@ struct GRURegressor(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("GRURegressor")
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
@@ -50288,7 +50461,7 @@ struct GRURegressor(MojolearnModel, Movable):
         return names^
 
 
-struct GRUClassifier(MojolearnModel, Movable):
+struct GRUClassifier(MojolearnModelFile, Movable):
     """GRU sequence classifier: recurrent layers under a linear head"""
 
     var member: Member
@@ -50334,6 +50507,10 @@ struct GRUClassifier(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("GRUClassifier")
+
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, classes: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch; y_val holds labels of the fit's classes. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
@@ -50717,7 +50894,7 @@ struct GRUClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct RNNRegressor(MojolearnModel, Movable):
+struct RNNRegressor(MojolearnModelFile, Movable):
     """Elman RNN sequence regressor: recurrent layers under a linear head"""
 
     var member: Member
@@ -50762,6 +50939,10 @@ struct RNNRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RNNRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
@@ -50971,7 +51152,7 @@ struct RNNRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct RNNClassifier(MojolearnModel, Movable):
+struct RNNClassifier(MojolearnModelFile, Movable):
     """Elman RNN sequence classifier: recurrent layers under a linear head"""
 
     var member: Member
@@ -51016,6 +51197,10 @@ struct RNNClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RNNClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, classes: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch; y_val holds labels of the fit's classes. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
@@ -51400,7 +51585,7 @@ struct RNNClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct SGDClassifier(MojolearnModel, Movable):
+struct SGDClassifier(MojolearnModelFile, Movable):
     """Linear classifier fitted by stochastic gradient descent"""
 
     var member: Member
@@ -51445,6 +51630,10 @@ struct SGDClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SGDClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
@@ -51592,7 +51781,7 @@ struct SGDClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct SGDRegressor(MojolearnModel, Movable):
+struct SGDRegressor(MojolearnModelFile, Movable):
     """Linear regressor fitted by stochastic gradient descent"""
 
     var member: Member
@@ -51635,6 +51824,10 @@ struct SGDRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SGDRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out."""
@@ -51702,7 +51895,7 @@ struct SGDRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct Perceptron(MojolearnModel, Movable):
+struct Perceptron(MojolearnModelFile, Movable):
     """The perceptron: a linear classifier updated on its mistakes"""
 
     var member: Member
@@ -51741,6 +51934,10 @@ struct Perceptron(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Perceptron")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
@@ -51880,7 +52077,7 @@ struct Perceptron(MojolearnModel, Movable):
         return names^
 
 
-struct PassiveAggressiveClassifier(MojolearnModel, Movable):
+struct PassiveAggressiveClassifier(MojolearnModelFile, Movable):
     """Passive-aggressive linear classifier"""
 
     var member: Member
@@ -51919,6 +52116,10 @@ struct PassiveAggressiveClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PassiveAggressiveClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
@@ -52028,7 +52229,7 @@ struct PassiveAggressiveClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct PassiveAggressiveRegressor(MojolearnModel, Movable):
+struct PassiveAggressiveRegressor(MojolearnModelFile, Movable):
     """Passive-aggressive linear regressor"""
 
     var member: Member
@@ -52066,6 +52267,10 @@ struct PassiveAggressiveRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PassiveAggressiveRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out."""
@@ -52125,7 +52330,7 @@ struct PassiveAggressiveRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct SGDOneClassSVM(MojolearnModel, Movable):
+struct SGDOneClassSVM(MojolearnModelFile, Movable):
     """Linear one-class SVM fitted by stochastic gradient descent"""
 
     var member: Member
@@ -52160,6 +52365,10 @@ struct SGDOneClassSVM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SGDOneClassSVM")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self. Arrays: `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out; `offset_init`: The start offset, (1,); zero (or the previous fit's with warm_start=True) when left out."""
@@ -52235,7 +52444,7 @@ struct SGDOneClassSVM(MojolearnModel, Movable):
         return names^
 
 
-struct Pelt(MojolearnModel, Movable):
+struct Pelt(MojolearnModelFile, Movable):
     """Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt"""
 
     var member: Member
@@ -52256,6 +52465,10 @@ struct Pelt(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Pelt")
 
     def predict(mut self, *, pen: Optional[Float64] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
@@ -52283,7 +52496,7 @@ struct Pelt(MojolearnModel, Movable):
         return names^
 
 
-struct WaveletPacket(MojolearnModel, Movable):
+struct WaveletPacket(MojolearnModelFile, Movable):
     """Wavelet packet decomposition tree, as pywt.WaveletPacket"""
 
     var member: Member
@@ -52307,6 +52520,10 @@ struct WaveletPacket(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("WaveletPacket")
 
     def get_level(mut self, *, level: Optional[Int] = None, order: Optional[String] = None, decompose: Optional[Bool] = None) raises -> NamedOutputs:
         """`get_level` (the Python method get_level) through the core's call_named: its RESULT's fields by name."""
@@ -52489,7 +52706,7 @@ struct SpectralClustering(MojolearnModelFile, Movable):
         return names^
 
 
-struct SpectralEmbedding(MojolearnModel, Movable):
+struct SpectralEmbedding(MojolearnModelFile, Movable):
     """Spectral embedding for non-linear dimensionality reduction"""
 
     var member: Member
@@ -52516,6 +52733,10 @@ struct SpectralEmbedding(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SpectralEmbedding")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52558,7 +52779,7 @@ struct SpectralEmbedding(MojolearnModel, Movable):
         return names^
 
 
-struct DiffusionMap(MojolearnModel, Movable):
+struct DiffusionMap(MojolearnModelFile, Movable):
     """Diffusion map embedding of a weighted neighbor graph"""
 
     var member: Member
@@ -52578,6 +52799,10 @@ struct DiffusionMap(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DiffusionMap")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -54007,7 +54232,7 @@ struct UnscentedKalmanFilter(MojolearnModel, Movable):
         return names^
 
 
-struct UnobservedComponents(MojolearnModel, Movable):
+struct UnobservedComponents(MojolearnModelFile, Movable):
     """Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood"""
 
     var member: Member
@@ -54048,6 +54273,10 @@ struct UnobservedComponents(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("UnobservedComponents")
 
     def fit(mut self, start_params: Optional[List[Float64]] = None, method: Optional[String] = None, maxiter: Optional[Int] = None, disp: Optional[Bool] = None, *, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None, return_smoothed_disturbance: Optional[Bool] = None) raises:
         """`fit`: its keywords -> self (the data is the constructor's). Estimate the model's variances by maximum likelihood over the series given at construction, with Nelder-Mead on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises AttributeError naming its keyword. Keywords: `start_params` (default null): Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count; `method` (default \"nm\"): The optimizer: 'nm' (Nelder-Mead over the log variances); `maxiter` (default 500): The most Nelder-Mead iterations; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError; `return_innovations` (default false): Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov); `return_gain` (default false): Keep the Kalman gains of the filter at the fitted variances (kalman_gain); `return_loglik_terms` (default false): Keep each step's log-likelihood term at the fitted variances (llf_obs); `return_predicted` (default false): Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov); `return_smoothed_disturbance` (default false): Keep the smoothed state disturbances (smoothed_state_disturbance)."""
@@ -54200,7 +54429,7 @@ struct UnobservedComponents(MojolearnModel, Movable):
         return names^
 
 
-struct KaplanMeierFitter(MojolearnModel, Movable):
+struct KaplanMeierFitter(MojolearnModelFile, Movable):
     """Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter)"""
 
     var member: Member
@@ -54221,6 +54450,10 @@ struct KaplanMeierFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KaplanMeierFitter")
 
     def fit(mut self, y: List[Float32], event_observed: Optional[List[Float64]] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, label: Optional[String] = None, alpha: Optional[Float64] = None, ci_labels: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None) raises:
         """`fit`: y -> self. Estimate the Kaplan-Meier survival function from `durations` (one time per subject) and `event_observed` (1 for an observed event, 0 for censored; all observed when None), with optional left-truncation `entry` times and case `weights`. Sets survival_function_, confidence_interval_ (at level 1 - alpha), timeline_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; None means every event was observed; `timeline` (default null): Times at which to report the estimate (sorted); None uses the unique durations and entry times; `entry` (default null): Time each subject entered the study (left truncation); each at most its duration; `label` (default null): Name of the estimate; None keeps the constructor's; `alpha` (default null): Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float() reads it); `ci_labels` (default null): Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value); `weights` (default null): Positive weight of each subject."""
@@ -54403,7 +54636,7 @@ struct KaplanMeierFitter(MojolearnModel, Movable):
         return names^
 
 
-struct CoxPHFitter(MojolearnModel, Movable):
+struct CoxPHFitter(MojolearnModelFile, Movable):
     """Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline"""
 
     var member: Member
@@ -54433,6 +54666,10 @@ struct CoxPHFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CoxPHFitter")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, strata: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None, cluster: Optional[List[Float64]] = None, robust: Optional[Bool] = None, initial_point: Optional[List[Float64]] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, fit_options: Optional[Value] = None, show_progress: Optional[Bool] = None, batch_mode: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Fit the Cox proportional hazards model: covariates X (one row per subject), `durations`, and `event_observed` (1 observed, 0 censored; all observed when None), with optional `strata` (a separate baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry` times and a starting point. Maximises the (penalised) partial likelihood by Newton steps on standardised covariates, then estimates the baseline hazard. Sets params_, standard_errors_, baseline_hazard_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; None means every event was observed; `strata` (default null): Stratum label of each subject; give strata here or to the constructor, not both; `weights` (default null): Positive weight of each subject; `cluster` (default null): Cluster label of each subject: the robust variance with the score residuals summed within clusters; `robust` (default false): Use the robust (sandwich) variance; `initial_point` (default null): Starting coefficients on the standardized covariates (zeros when None); `timeline` (default null): Times at which predictions are reported (sorted); None uses the unique durations; `entry` (default null): Time each subject entered the study (left truncation): at risk on (entry, duration]; `fit_options` (default null): step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations; `show_progress` (default false): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit); `batch_mode` (default null): Accepted for lifelines compatibility and fixed: every value gives the same fit."""
@@ -54698,7 +54935,7 @@ struct CoxPHFitter(MojolearnModel, Movable):
         return names^
 
 
-struct AalenJohansenFitter(MojolearnModel, Movable):
+struct AalenJohansenFitter(MojolearnModelFile, Movable):
     """Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter)"""
 
     var member: Member
@@ -54721,6 +54958,10 @@ struct AalenJohansenFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("AalenJohansenFitter")
 
     def fit(mut self, y: List[Float32], event_observed: Optional[List[Float64]] = None, event_of_interest: Optional[Int] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, label: Optional[String] = None, alpha: Optional[Float64] = None, ci_labels: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None) raises:
         """`fit`: y -> self. Estimate the Aalen-Johansen cumulative incidence of the cause `event_of_interest` from `durations` and `event_observed` (0 censored, k for an event of cause k), with optional left-truncation `entry` times and case `weights`; the other causes are competing risks. Sets cumulative_density_, its confidence band at level 1 - alpha, timeline_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (required): 0 for a censored subject, k > 0 for an event of cause k (whole numbers); `event_of_interest` (required): The cause to estimate; it must be one of the codes in event_observed; `timeline` (default null): Times at which to report the estimate (sorted); None uses the unique durations and entry times; `entry` (default null): Time each subject entered the study (left truncation); each at most its duration; `label` (default null): Name of the estimate (label_; 'AJ_estimate' when None), kept by the state; `alpha` (default null): Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float() reads it); `ci_labels` (default null): Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value); `weights` (default null): Positive weight of each subject."""
@@ -54822,7 +55063,7 @@ struct AalenJohansenFitter(MojolearnModel, Movable):
         return names^
 
 
-struct FineGrayFitter(MojolearnModel, Movable):
+struct FineGrayFitter(MojolearnModelFile, Movable):
     """Fine-Gray proportional subdistribution hazards regression for one cause among competing risks"""
 
     var member: Member
@@ -54844,6 +55085,10 @@ struct FineGrayFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("FineGrayFitter")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, event_of_interest: Optional[Int] = None, *, weights: Optional[List[Float64]] = None, robust: Optional[Bool] = None, fit_options: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Fit the Fine-Gray subdistribution hazards model for the cause `event_of_interest`: covariates X (one row per subject), `durations` and `event_observed` (0 censored, k for an event of cause k), with optional case `weights` and `robust` sandwich standard errors. Subjects who had a competing event stay in the risk set with censoring weights. Sets params_, standard_errors_, the baseline cumulative subdistribution hazard and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (required): 0 for a censored subject, k > 0 for an event of cause k (whole numbers); `event_of_interest` (required): The cause to model; it must be one of the codes in event_observed; `weights` (default null): Positive weight of each subject; `robust` (default true): Standard errors from the sandwich estimate with each subject's rows as one cluster; `fit_options` (default null): step_size, precision, r_precision and max_steps of the iterations, as in CoxPHFitter."""
@@ -55004,7 +55249,7 @@ struct FineGrayFitter(MojolearnModel, Movable):
         return names^
 
 
-struct CauseSpecificCoxFitter(MojolearnModel, Movable):
+struct CauseSpecificCoxFitter(MojolearnModelFile, Movable):
     """Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause"""
 
     var member: Member
@@ -55026,6 +55271,10 @@ struct CauseSpecificCoxFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CauseSpecificCoxFitter")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, robust: Optional[Bool] = None, fit_options: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Fit one Cox proportional hazards model per cause: covariates X (one row per subject), `durations` and `event_observed` (0 censored, k for an event of cause k), each cause's model treating the other causes' events as censored. Takes optional case `weights`, left-truncation `entry` times and `robust` sandwich variances. Sets causes_ and the per-cause models, and returns the fitter. Keywords: `event_observed` (required): 0 for a censored subject, k > 0 for an event of cause k (whole numbers); `weights` (default null): Positive weight of each subject; `entry` (default null): Time each subject entered the study (left truncation); each before its duration; `robust` (default false): Use the robust (sandwich) variance in every model; `fit_options` (default null): As in CoxPHFitter.fit."""
@@ -55101,7 +55350,7 @@ struct CauseSpecificCoxFitter(MojolearnModel, Movable):
         return names^
 
 
-struct WeibullAFTFitter(MojolearnModel, Movable):
+struct WeibullAFTFitter(MojolearnModelFile, Movable):
     """Weibull accelerated failure time regression"""
 
     var member: Member
@@ -55124,6 +55373,10 @@ struct WeibullAFTFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("WeibullAFTFitter")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, fit_options: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; None means every event was observed; `weights` (default null): Positive weight of each subject; `ancillary` (default false): Must be False (or None): the scale parameter has an intercept only; `fit_options` (default null): precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton iterations; `initial_point` (default null): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."""
@@ -55270,7 +55523,7 @@ struct WeibullAFTFitter(MojolearnModel, Movable):
         return names^
 
 
-struct ExponentialAFTFitter(MojolearnModel, Movable):
+struct ExponentialAFTFitter(MojolearnModelFile, Movable):
     """Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1)"""
 
     var member: Member
@@ -55293,6 +55546,10 @@ struct ExponentialAFTFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ExponentialAFTFitter")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, fit_options: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; `weights` (default null): Positive weight of each subject; `ancillary` (default false): Must be False (or None); `fit_options` (default null): precision, r_precision and max_steps of the Newton iterations; `initial_point` (default null): Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."""
@@ -55439,7 +55696,7 @@ struct ExponentialAFTFitter(MojolearnModel, Movable):
         return names^
 
 
-struct LogNormalAFTFitter(MojolearnModel, Movable):
+struct LogNormalAFTFitter(MojolearnModelFile, Movable):
     """Log-normal accelerated failure time regression"""
 
     var member: Member
@@ -55462,6 +55719,10 @@ struct LogNormalAFTFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LogNormalAFTFitter")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, fit_options: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; `weights` (default null): Positive weight of each subject; `ancillary` (default false): Must be False (or None); `fit_options` (default null): precision, r_precision and max_steps of the Newton iterations; `initial_point` (default null): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."""
@@ -55608,7 +55869,7 @@ struct LogNormalAFTFitter(MojolearnModel, Movable):
         return names^
 
 
-struct LogLogisticAFTFitter(MojolearnModel, Movable):
+struct LogLogisticAFTFitter(MojolearnModelFile, Movable):
     """Log-logistic accelerated failure time regression"""
 
     var member: Member
@@ -55631,6 +55892,10 @@ struct LogLogisticAFTFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LogLogisticAFTFitter")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, fit_options: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; `weights` (default null): Positive weight of each subject; `ancillary` (default false): Must be False (or None); `fit_options` (default null): precision, r_precision and max_steps of the Newton iterations; `initial_point` (default null): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."""
@@ -55777,7 +56042,7 @@ struct LogLogisticAFTFitter(MojolearnModel, Movable):
         return names^
 
 
-struct RandomSurvivalForest(MojolearnModel, Movable):
+struct RandomSurvivalForest(MojolearnModelFile, Movable):
     """A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest)"""
 
     var member: Member
@@ -55810,6 +56075,10 @@ struct RandomSurvivalForest(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RandomSurvivalForest")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, numeric_mode: Optional[String] = None) raises:
         """`fit`: X, y -> self. Keywords: `numeric_mode` (default null): The numeric tier; None uses this library's."""
@@ -56333,7 +56602,7 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
         return names^
 
 
-struct RandomTreesEmbedding(MojolearnModel, Movable):
+struct RandomTreesEmbedding(MojolearnModelFile, Movable):
     """An unsupervised embedding by totally random trees"""
 
     var member: Member
@@ -56365,6 +56634,10 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RandomTreesEmbedding")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -56466,7 +56739,7 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
         return names^
 
 
-struct TSNE(MojolearnModel, Movable):
+struct TSNE(MojolearnModelFile, Movable):
     """t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions"""
 
     var member: Member
@@ -56505,6 +56778,10 @@ struct TSNE(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("TSNE")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -56573,7 +56850,7 @@ struct TSNE(MojolearnModel, Movable):
         return names^
 
 
-struct MiniBatchKMeans(MojolearnModel, Movable):
+struct MiniBatchKMeans(MojolearnModelFile, Movable):
     """Mini-batch k-means clustering"""
 
     var member: Member
@@ -56607,6 +56884,10 @@ struct MiniBatchKMeans(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MiniBatchKMeans")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56715,7 +56996,7 @@ struct MiniBatchKMeans(MojolearnModel, Movable):
         return names^
 
 
-struct BisectingKMeans(MojolearnModel, Movable):
+struct BisectingKMeans(MojolearnModelFile, Movable):
     """Bisecting k-means clustering"""
 
     var member: Member
@@ -56746,6 +57027,10 @@ struct BisectingKMeans(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("BisectingKMeans")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56837,7 +57122,7 @@ struct BisectingKMeans(MojolearnModel, Movable):
         return names^
 
 
-struct MeanShift(MojolearnModel, Movable):
+struct MeanShift(MojolearnModelFile, Movable):
     """Mean shift clustering with a flat kernel"""
 
     var member: Member
@@ -56864,6 +57149,10 @@ struct MeanShift(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MeanShift")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56910,7 +57199,7 @@ struct MeanShift(MojolearnModel, Movable):
         return names^
 
 
-struct OPTICS(MojolearnModel, Movable):
+struct OPTICS(MojolearnModelFile, Movable):
     """Ordering points to identify the clustering structure"""
 
     var member: Member
@@ -56947,6 +57236,10 @@ struct OPTICS(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("OPTICS")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56997,7 +57290,7 @@ struct OPTICS(MojolearnModel, Movable):
         return names^
 
 
-struct AffinityPropagation(MojolearnModel, Movable):
+struct AffinityPropagation(MojolearnModelFile, Movable):
     """Affinity propagation clustering"""
 
     var member: Member
@@ -57025,6 +57318,10 @@ struct AffinityPropagation(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("AffinityPropagation")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -57079,7 +57376,7 @@ struct AffinityPropagation(MojolearnModel, Movable):
         return names^
 
 
-struct BayesianGaussianMixture(MojolearnModel, Movable):
+struct BayesianGaussianMixture(MojolearnModelFile, Movable):
     """Variational Bayesian estimation of a Gaussian mixture"""
 
     var member: Member
@@ -57117,6 +57414,10 @@ struct BayesianGaussianMixture(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("BayesianGaussianMixture")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -57278,7 +57579,7 @@ struct BayesianGaussianMixture(MojolearnModel, Movable):
         return names^
 
 
-struct Harmony(MojolearnModel, Movable):
+struct Harmony(MojolearnModelFile, Movable):
     """Harmony batch integration of a cell embedding"""
 
     var member: Member
@@ -57312,6 +57613,10 @@ struct Harmony(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Harmony")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self. Integrate the embedding X (one row per cell, such as principal components) across the batches in `batch` (one batch label per cell, or several label columns): alternately soft-clusters the cells with a penalty for clusters dominated by one batch and moves each cell by its clusters' batch corrections, until the objective settles or the iteration limit. Sets embedding_ (the corrected embedding), R_, cluster_centers_, objective_ and n_iter_, and returns the estimator."""
@@ -57371,7 +57676,7 @@ struct Harmony(MojolearnModel, Movable):
         return names^
 
 
-struct SelfOrganizingMap(MojolearnModel, Movable):
+struct SelfOrganizingMap(MojolearnModelFile, Movable):
     """Self-organizing map (Kohonen map) as trained by FlowSOM"""
 
     var member: Member
@@ -57415,6 +57720,10 @@ struct SelfOrganizingMap(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SelfOrganizingMap")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -57469,7 +57778,7 @@ struct SelfOrganizingMap(MojolearnModel, Movable):
         return names^
 
 
-struct FlowSOM(MojolearnModel, Movable):
+struct FlowSOM(MojolearnModelFile, Movable):
     """FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering"""
 
     var member: Member
@@ -57516,6 +57825,10 @@ struct FlowSOM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("FlowSOM")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -57590,7 +57903,7 @@ struct FlowSOM(MojolearnModel, Movable):
         return names^
 
 
-struct IncrementalPCA(MojolearnModel, Movable):
+struct IncrementalPCA(MojolearnModelFile, Movable):
     """Incremental principal component analysis, fitted batch by batch"""
 
     var member: Member
@@ -57613,6 +57926,10 @@ struct IncrementalPCA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IncrementalPCA")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -57712,7 +58029,7 @@ struct IncrementalPCA(MojolearnModel, Movable):
         return names^
 
 
-struct NMF(MojolearnModel, Movable):
+struct NMF(MojolearnModelFile, Movable):
     """Non-negative matrix factorization ``X ~ W @ H``"""
 
     var member: Member
@@ -57748,6 +58065,10 @@ struct NMF(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("NMF")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, W: Optional[List[Float64]] = None, H: Optional[List[Float64]] = None) raises:
         """`fit`: X -> self. Keywords: `W` (default null): Starting W, of shape (n_samples, n_components); read with init='custom' only; `H` (default null): Starting H, of shape (n_components, n_features); read with init='custom' only."""
@@ -57824,7 +58145,7 @@ struct NMF(MojolearnModel, Movable):
         return names^
 
 
-struct GaussianRandomProjection(MojolearnModel, Movable):
+struct GaussianRandomProjection(MojolearnModelFile, Movable):
     """Reduce dimension with a Gaussian random matrix"""
 
     var member: Member
@@ -57849,6 +58170,10 @@ struct GaussianRandomProjection(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GaussianRandomProjection")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -57904,7 +58229,7 @@ struct GaussianRandomProjection(MojolearnModel, Movable):
         return names^
 
 
-struct SparseRandomProjection(MojolearnModel, Movable):
+struct SparseRandomProjection(MojolearnModelFile, Movable):
     """Reduce dimension with a sparse random matrix"""
 
     var member: Member
@@ -57932,6 +58257,10 @@ struct SparseRandomProjection(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SparseRandomProjection")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -57991,7 +58320,7 @@ struct SparseRandomProjection(MojolearnModel, Movable):
         return names^
 
 
-struct FastICA(MojolearnModel, Movable):
+struct FastICA(MojolearnModelFile, Movable):
     """Independent component analysis with the FastICA algorithm"""
 
     var member: Member
@@ -58025,6 +58354,10 @@ struct FastICA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("FastICA")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58115,7 +58448,7 @@ struct FastICA(MojolearnModel, Movable):
         return names^
 
 
-struct FactorAnalysis(MojolearnModel, Movable):
+struct FactorAnalysis(MojolearnModelFile, Movable):
     """Factor analysis: a linear Gaussian latent variable model"""
 
     var member: Member
@@ -58145,6 +58478,10 @@ struct FactorAnalysis(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("FactorAnalysis")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58229,7 +58566,7 @@ struct FactorAnalysis(MojolearnModel, Movable):
         return names^
 
 
-struct DictionaryLearning(MojolearnModel, Movable):
+struct DictionaryLearning(MojolearnModelFile, Movable):
     """Learn a dictionary in which the data has a sparse representation"""
 
     var member: Member
@@ -58268,6 +58605,10 @@ struct DictionaryLearning(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DictionaryLearning")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58323,7 +58664,7 @@ struct DictionaryLearning(MojolearnModel, Movable):
         return names^
 
 
-struct MiniBatchDictionaryLearning(MojolearnModel, Movable):
+struct MiniBatchDictionaryLearning(MojolearnModelFile, Movable):
     """Learn a sparse-coding dictionary from mini-batches"""
 
     var member: Member
@@ -58363,6 +58704,10 @@ struct MiniBatchDictionaryLearning(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MiniBatchDictionaryLearning")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58422,7 +58767,7 @@ struct MiniBatchDictionaryLearning(MojolearnModel, Movable):
         return names^
 
 
-struct SparseCoder(MojolearnModel, Movable):
+struct SparseCoder(MojolearnModelFile, Movable):
     """Sparse coding against a fixed, precomputed dictionary"""
 
     var member: Member
@@ -58449,6 +58794,10 @@ struct SparseCoder(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SparseCoder")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58500,7 +58849,7 @@ struct SparseCoder(MojolearnModel, Movable):
         return names^
 
 
-struct SparsePCA(MojolearnModel, Movable):
+struct SparsePCA(MojolearnModelFile, Movable):
     """Sparse principal component analysis"""
 
     var member: Member
@@ -58533,6 +58882,10 @@ struct SparsePCA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SparsePCA")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58596,7 +58949,7 @@ struct SparsePCA(MojolearnModel, Movable):
         return names^
 
 
-struct MiniBatchSparsePCA(MojolearnModel, Movable):
+struct MiniBatchSparsePCA(MojolearnModelFile, Movable):
     """Sparse principal component analysis fitted on mini-batches"""
 
     var member: Member
@@ -58628,6 +58981,10 @@ struct MiniBatchSparsePCA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MiniBatchSparsePCA")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58687,7 +59044,7 @@ struct MiniBatchSparsePCA(MojolearnModel, Movable):
         return names^
 
 
-struct MinCovDet(MojolearnModel, Movable):
+struct MinCovDet(MojolearnModelFile, Movable):
     """Minimum covariance determinant: a robust covariance estimator"""
 
     var member: Member
@@ -58711,6 +59068,10 @@ struct MinCovDet(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MinCovDet")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58783,7 +59144,7 @@ struct MinCovDet(MojolearnModel, Movable):
         return names^
 
 
-struct EllipticEnvelope(MojolearnModel, Movable):
+struct EllipticEnvelope(MojolearnModelFile, Movable):
     """Outlier detection for Gaussian-distributed data"""
 
     var member: Member
@@ -58808,6 +59169,10 @@ struct EllipticEnvelope(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("EllipticEnvelope")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -58904,7 +59269,7 @@ struct EllipticEnvelope(MojolearnModel, Movable):
         return names^
 
 
-struct LatentDirichletAllocation(MojolearnModel, Movable):
+struct LatentDirichletAllocation(MojolearnModelFile, Movable):
     """Latent Dirichlet allocation topic model, fitted by variational EM"""
 
     var member: Member
@@ -58941,6 +59306,10 @@ struct LatentDirichletAllocation(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LatentDirichletAllocation")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -59027,7 +59396,7 @@ struct LatentDirichletAllocation(MojolearnModel, Movable):
         return names^
 
 
-struct Isomap(MojolearnModel, Movable):
+struct Isomap(MojolearnModelFile, Movable):
     """Isomap embedding: kernel PCA on geodesic distances"""
 
     var member: Member
@@ -59059,6 +59428,10 @@ struct Isomap(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Isomap")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -59148,7 +59521,7 @@ struct Isomap(MojolearnModel, Movable):
         return names^
 
 
-struct LocallyLinearEmbedding(MojolearnModel, Movable):
+struct LocallyLinearEmbedding(MojolearnModelFile, Movable):
     """Locally linear embedding"""
 
     var member: Member
@@ -59180,6 +59553,10 @@ struct LocallyLinearEmbedding(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LocallyLinearEmbedding")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -59239,7 +59616,7 @@ struct LocallyLinearEmbedding(MojolearnModel, Movable):
         return names^
 
 
-struct MDS(MojolearnModel, Movable):
+struct MDS(MojolearnModelFile, Movable):
     """Multidimensional scaling by SMACOF"""
 
     var member: Member
@@ -59274,6 +59651,10 @@ struct MDS(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MDS")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, init: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Keywords: `init` (default null): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start."""
@@ -59338,7 +59719,7 @@ struct MDS(MojolearnModel, Movable):
         return names^
 
 
-struct ClassicalMDS(MojolearnModel, Movable):
+struct ClassicalMDS(MojolearnModelFile, Movable):
     """Classical (Torgerson) multidimensional scaling"""
 
     var member: Member
@@ -59361,6 +59742,10 @@ struct ClassicalMDS(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ClassicalMDS")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -59407,7 +59792,7 @@ struct ClassicalMDS(MojolearnModel, Movable):
         return names^
 
 
-struct AlternatingLeastSquares(MojolearnModel, Movable):
+struct AlternatingLeastSquares(MojolearnModelFile, Movable):
     """Implicit-feedback matrix factorization by alternating least squares"""
 
     var member: Member
@@ -59435,6 +59820,10 @@ struct AlternatingLeastSquares(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("AlternatingLeastSquares")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, show_progress: Optional[Bool] = None) raises:
         """`fit`: X -> self. Factor the user-item interaction matrix `user_items` (users x items; nonzero entries are interactions, their values the confidence) into user_factors_ and item_factors_ by alternating least squares for implicit feedback. Takes no y; `show_progress` is accepted and ignored. Returns the model. Keywords: `show_progress` (default false): Accepted for compatibility with implicit; no progress is shown."""
@@ -59519,7 +59908,7 @@ struct AlternatingLeastSquares(MojolearnModel, Movable):
         return names^
 
 
-struct PoissonRegressor(MojolearnModel, Movable):
+struct PoissonRegressor(MojolearnModelFile, Movable):
     """Generalized linear model with a Poisson distribution and a log link"""
 
     var member: Member
@@ -59546,6 +59935,10 @@ struct PoissonRegressor(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("PoissonRegressor")
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -59591,7 +59984,7 @@ struct PoissonRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct GammaRegressor(MojolearnModel, Movable):
+struct GammaRegressor(MojolearnModelFile, Movable):
     """Generalized linear model with a Gamma distribution and a log link"""
 
     var member: Member
@@ -59618,6 +60011,10 @@ struct GammaRegressor(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("GammaRegressor")
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -59663,7 +60060,7 @@ struct GammaRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct TweedieRegressor(MojolearnModel, Movable):
+struct TweedieRegressor(MojolearnModelFile, Movable):
     """Generalized linear model with a Tweedie distribution"""
 
     var member: Member
@@ -59692,6 +60089,10 @@ struct TweedieRegressor(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("TweedieRegressor")
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -59737,7 +60138,7 @@ struct TweedieRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct HuberRegressor(MojolearnModel, Movable):
+struct HuberRegressor(MojolearnModelFile, Movable):
     """Linear regression that is robust to outliers (the Huber loss)"""
 
     var member: Member
@@ -59762,6 +60163,10 @@ struct HuberRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("HuberRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -59816,7 +60221,7 @@ struct HuberRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct BayesianRidge(MojolearnModel, Movable):
+struct BayesianRidge(MojolearnModelFile, Movable):
     """Bayesian ridge regression"""
 
     var member: Member
@@ -59847,6 +60252,10 @@ struct BayesianRidge(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("BayesianRidge")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -59927,7 +60336,7 @@ struct BayesianRidge(MojolearnModel, Movable):
         return names^
 
 
-struct ARDRegression(MojolearnModel, Movable):
+struct ARDRegression(MojolearnModelFile, Movable):
     """Bayesian ARD regression"""
 
     var member: Member
@@ -59957,6 +60366,10 @@ struct ARDRegression(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ARDRegression")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -60023,7 +60436,7 @@ struct ARDRegression(MojolearnModel, Movable):
         return names^
 
 
-struct Lars(MojolearnModel, Movable):
+struct Lars(MojolearnModelFile, Movable):
     """Least angle regression"""
 
     var member: Member
@@ -60052,6 +60465,10 @@ struct Lars(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Lars")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, Xy: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Keywords: `Xy` (default null): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read."""
@@ -60120,7 +60537,7 @@ struct Lars(MojolearnModel, Movable):
         return names^
 
 
-struct LassoLars(MojolearnModel, Movable):
+struct LassoLars(MojolearnModelFile, Movable):
     """Lasso fitted by least angle regression"""
 
     var member: Member
@@ -60152,6 +60569,10 @@ struct LassoLars(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("LassoLars")
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, Xy: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Keywords: `Xy` (default null): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read."""
         var fit_keys = List[String]()
@@ -60219,7 +60640,7 @@ struct LassoLars(MojolearnModel, Movable):
         return names^
 
 
-struct QuantileRegressor(MojolearnModel, Movable):
+struct QuantileRegressor(MojolearnModelFile, Movable):
     """Linear regression that predicts a conditional quantile"""
 
     var member: Member
@@ -60246,6 +60667,10 @@ struct QuantileRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("QuantileRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -60292,7 +60717,7 @@ struct QuantileRegressor(MojolearnModel, Movable):
         return names^
 
 
-struct RidgeClassifier(MojolearnModel, Movable):
+struct RidgeClassifier(MojolearnModelFile, Movable):
     """Classifier using ridge regression"""
 
     var member: Member
@@ -60320,6 +60745,10 @@ struct RidgeClassifier(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RidgeClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -60414,7 +60843,7 @@ struct RidgeClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct RidgeCV(MojolearnModel, Movable):
+struct RidgeCV(MojolearnModelFile, Movable):
     """Ridge regression with the penalty chosen by cross-validation"""
 
     var member: Member
@@ -60442,6 +60871,10 @@ struct RidgeCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RidgeCV")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -60496,7 +60929,7 @@ struct RidgeCV(MojolearnModel, Movable):
         return names^
 
 
-struct LassoCV(MojolearnModel, Movable):
+struct LassoCV(MojolearnModelFile, Movable):
     """Lasso with the penalty chosen by cross-validation along a regularization path"""
 
     var member: Member
@@ -60531,6 +60964,10 @@ struct LassoCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LassoCV")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -60593,7 +61030,7 @@ struct LassoCV(MojolearnModel, Movable):
         return names^
 
 
-struct ElasticNetCV(MojolearnModel, Movable):
+struct ElasticNetCV(MojolearnModelFile, Movable):
     """Elastic net with the penalty chosen by cross-validation along a regularization path"""
 
     var member: Member
@@ -60629,6 +61066,10 @@ struct ElasticNetCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ElasticNetCV")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -60703,7 +61144,7 @@ struct ElasticNetCV(MojolearnModel, Movable):
         return names^
 
 
-struct LogisticRegressionCV(MojolearnModel, Movable):
+struct LogisticRegressionCV(MojolearnModelFile, Movable):
     """Logistic regression with the regularization chosen by cross-validation"""
 
     var member: Member
@@ -60741,6 +61182,10 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LogisticRegressionCV")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -60868,7 +61313,7 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
         return names^
 
 
-struct IsotonicRegression(MojolearnModel, Movable):
+struct IsotonicRegression(MojolearnModelFile, Movable):
     """Isotonic (monotonic) regression of one feature"""
 
     var member: Member
@@ -60891,6 +61336,10 @@ struct IsotonicRegression(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IsotonicRegression")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -60970,7 +61419,7 @@ struct IsotonicRegression(MojolearnModel, Movable):
         return names^
 
 
-struct LarsCV(MojolearnModel, Movable):
+struct LarsCV(MojolearnModelFile, Movable):
     """Cross-validated Least Angle Regression model"""
 
     var member: Member
@@ -61001,6 +61450,10 @@ struct LarsCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LarsCV")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -61072,7 +61525,7 @@ struct LarsCV(MojolearnModel, Movable):
         return names^
 
 
-struct LassoLarsCV(MojolearnModel, Movable):
+struct LassoLarsCV(MojolearnModelFile, Movable):
     """Cross-validated Lasso, using the LARS algorithm"""
 
     var member: Member
@@ -61104,6 +61557,10 @@ struct LassoLarsCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LassoLarsCV")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -61175,7 +61632,7 @@ struct LassoLarsCV(MojolearnModel, Movable):
         return names^
 
 
-struct LassoLarsIC(MojolearnModel, Movable):
+struct LassoLarsIC(MojolearnModelFile, Movable):
     """Lasso model fit with Lars using BIC or AIC for model selection"""
 
     var member: Member
@@ -61205,6 +61662,10 @@ struct LassoLarsIC(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LassoLarsIC")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, copy_X: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Keywords: `copy_X` (default null): Accepted for scikit-learn compatibility; X is never modified."""
@@ -61268,7 +61729,7 @@ struct LassoLarsIC(MojolearnModel, Movable):
         return names^
 
 
-struct RidgeClassifierCV(MojolearnModel, Movable):
+struct RidgeClassifierCV(MojolearnModelFile, Movable):
     """Ridge classifier with built-in cross-validation"""
 
     var member: Member
@@ -61295,6 +61756,10 @@ struct RidgeClassifierCV(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RidgeClassifierCV")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -61393,7 +61858,7 @@ struct RidgeClassifierCV(MojolearnModel, Movable):
         return names^
 
 
-struct NearestCentroid(MojolearnModel, Movable):
+struct NearestCentroid(MojolearnModelFile, Movable):
     """Classifier that assigns each row to the class of its nearest centroid"""
 
     var member: Member
@@ -61414,6 +61879,10 @@ struct NearestCentroid(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("NearestCentroid")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -61516,7 +61985,7 @@ struct NearestCentroid(MojolearnModel, Movable):
         return names^
 
 
-struct LocalOutlierFactor(MojolearnModel, Movable):
+struct LocalOutlierFactor(MojolearnModelFile, Movable):
     """Unsupervised outlier detection by local density (LOF)"""
 
     var member: Member
@@ -61545,6 +62014,10 @@ struct LocalOutlierFactor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LocalOutlierFactor")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -61648,7 +62121,7 @@ struct LocalOutlierFactor(MojolearnModel, Movable):
         return names^
 
 
-struct OneClassSVM(MojolearnModel, Movable):
+struct OneClassSVM(MojolearnModelFile, Movable):
     """Unsupervised outlier detection with a one-class support vector machine"""
 
     var member: Member
@@ -61678,6 +62151,10 @@ struct OneClassSVM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("OneClassSVM")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -61773,7 +62250,7 @@ struct OneClassSVM(MojolearnModel, Movable):
         return names^
 
 
-struct KernelPCA(MojolearnModel, Movable):
+struct KernelPCA(MojolearnModelFile, Movable):
     """Kernel principal component analysis"""
 
     var member: Member
@@ -61811,6 +62288,10 @@ struct KernelPCA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KernelPCA")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -61886,7 +62367,7 @@ struct KernelPCA(MojolearnModel, Movable):
         return names^
 
 
-struct KernelCenterer(MojolearnModel, Movable):
+struct KernelCenterer(MojolearnModelFile, Movable):
     """Center a kernel matrix (scikit-learn's KernelCenterer): fit on the n x n kernel K of the training rows; transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space. The centering KernelPCA applies to its kernel"""
 
     var member: Member
@@ -61904,6 +62385,10 @@ struct KernelCenterer(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KernelCenterer")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self. Fit on the kernel matrix K (X, of shape (n_samples, n_samples)): K_fit_rows_, the mean of each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns the estimator."""
@@ -61958,7 +62443,7 @@ struct KernelCenterer(MojolearnModel, Movable):
         return names^
 
 
-struct PolynomialCountSketch(MojolearnModel, Movable):
+struct PolynomialCountSketch(MojolearnModelFile, Movable):
     """Polynomial kernel approximation by Tensor Sketch"""
 
     var member: Member
@@ -61982,6 +62467,10 @@ struct PolynomialCountSketch(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PolynomialCountSketch")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -62029,7 +62518,7 @@ struct PolynomialCountSketch(MojolearnModel, Movable):
         return names^
 
 
-struct AdditiveChi2Sampler(MojolearnModel, Movable):
+struct AdditiveChi2Sampler(MojolearnModelFile, Movable):
     """Approximate feature map for the additive chi2 kernel"""
 
     var member: Member
@@ -62050,6 +62539,10 @@ struct AdditiveChi2Sampler(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("AdditiveChi2Sampler")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -62097,7 +62590,7 @@ struct AdditiveChi2Sampler(MojolearnModel, Movable):
         return names^
 
 
-struct SkewedChi2Sampler(MojolearnModel, Movable):
+struct SkewedChi2Sampler(MojolearnModelFile, Movable):
     """Approximate feature map for the skewed chi-squared kernel"""
 
     var member: Member
@@ -62120,6 +62613,10 @@ struct SkewedChi2Sampler(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SkewedChi2Sampler")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -62167,7 +62664,7 @@ struct SkewedChi2Sampler(MojolearnModel, Movable):
         return names^
 
 
-struct LabelPropagation(MojolearnModel, Movable):
+struct LabelPropagation(MojolearnModelFile, Movable):
     """Semi-supervised label propagation over a similarity graph"""
 
     var member: Member
@@ -62192,6 +62689,10 @@ struct LabelPropagation(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LabelPropagation")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -62291,7 +62792,7 @@ struct LabelPropagation(MojolearnModel, Movable):
         return names^
 
 
-struct LabelSpreading(MojolearnModel, Movable):
+struct LabelSpreading(MojolearnModelFile, Movable):
     """Semi-supervised label spreading over a normalized similarity graph"""
 
     var member: Member
@@ -62318,6 +62819,10 @@ struct LabelSpreading(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("LabelSpreading")
+
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
@@ -62416,7 +62921,7 @@ struct LabelSpreading(MojolearnModel, Movable):
         return names^
 
 
-struct KNNImputer(MojolearnModel, Movable):
+struct KNNImputer(MojolearnModelFile, Movable):
     """Imputation of missing values from the nearest neighbors"""
 
     var member: Member
@@ -62442,6 +62947,10 @@ struct KNNImputer(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KNNImputer")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -62493,7 +63002,7 @@ struct KNNImputer(MojolearnModel, Movable):
         return names^
 
 
-struct SVGP(MojolearnModel, Movable):
+struct SVGP(MojolearnModelFile, Movable):
     """Sparse variational Gaussian process regression with inducing points"""
 
     var member: Member
@@ -62519,6 +63028,10 @@ struct SVGP(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SVGP")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""

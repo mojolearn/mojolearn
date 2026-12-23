@@ -304,6 +304,8 @@ def model_ (m : UnobservedComponents) : IO Value := Runtime.attr m.model "model"
 
 mojolearn_common UnobservedComponents "UnobservedComponents"
 
+mojolearn_model_file UnobservedComponents "UnobservedComponents"
+
 end UnobservedComponents
 
 /-- Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
@@ -407,6 +409,8 @@ def label_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "label_"
 def ciLabels_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "ci_labels_"
 
 mojolearn_common KaplanMeierFitter "KaplanMeierFitter"
+
+mojolearn_model_file KaplanMeierFitter "KaplanMeierFitter"
 
 end KaplanMeierFitter
 
@@ -572,6 +576,8 @@ def robust_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "robust_"
 
 mojolearn_common CoxPHFitter "CoxPHFitter"
 
+mojolearn_model_file CoxPHFitter "CoxPHFitter"
+
 end CoxPHFitter
 
 /-- Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
@@ -645,6 +651,8 @@ def label_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "label_"
 def ciLabels_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "ci_labels_"
 
 mojolearn_common AalenJohansenFitter "AalenJohansenFitter"
+
+mojolearn_model_file AalenJohansenFitter "AalenJohansenFitter"
 
 end AalenJohansenFitter
 
@@ -771,6 +779,8 @@ def censoringJumps_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "cen
 
 mojolearn_common FineGrayFitter "FineGrayFitter"
 
+mojolearn_model_file FineGrayFitter "FineGrayFitter"
+
 end FineGrayFitter
 
 /-- Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause.
@@ -826,6 +836,8 @@ def nFeaturesIn_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model
 def fitters_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "fitters_"
 
 mojolearn_common CauseSpecificCoxFitter "CauseSpecificCoxFitter"
+
+mojolearn_model_file CauseSpecificCoxFitter "CauseSpecificCoxFitter"
 
 end CauseSpecificCoxFitter
 
@@ -937,6 +949,8 @@ def paramNames_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "param
 
 mojolearn_common WeibullAFTFitter "WeibullAFTFitter"
 
+mojolearn_model_file WeibullAFTFitter "WeibullAFTFitter"
+
 end WeibullAFTFitter
 
 /-- Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1).
@@ -1046,6 +1060,8 @@ def nFeaturesIn_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "
 def paramNames_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "param_names_"
 
 mojolearn_common ExponentialAFTFitter "ExponentialAFTFitter"
+
+mojolearn_model_file ExponentialAFTFitter "ExponentialAFTFitter"
 
 end ExponentialAFTFitter
 
@@ -1157,6 +1173,8 @@ def paramNames_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "par
 
 mojolearn_common LogNormalAFTFitter "LogNormalAFTFitter"
 
+mojolearn_model_file LogNormalAFTFitter "LogNormalAFTFitter"
+
 end LogNormalAFTFitter
 
 /-- Log-logistic accelerated failure time regression.
@@ -1267,6 +1285,8 @@ def paramNames_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "p
 
 mojolearn_common LogLogisticAFTFitter "LogLogisticAFTFitter"
 
+mojolearn_model_file LogLogisticAFTFitter "LogLogisticAFTFitter"
+
 end LogLogisticAFTFitter
 
 /-- A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
@@ -1355,6 +1375,8 @@ def oobPrediction_ (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.
 def oobScore_ (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "oob_score_"
 
 mojolearn_common RandomSurvivalForest "RandomSurvivalForest"
+
+mojolearn_model_file RandomSurvivalForest "RandomSurvivalForest"
 
 end RandomSurvivalForest
 
@@ -1755,6 +1777,8 @@ def forest_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "fores
 
 mojolearn_common RandomTreesEmbedding "RandomTreesEmbedding"
 
+mojolearn_model_file RandomTreesEmbedding "RandomTreesEmbedding"
+
 end RandomTreesEmbedding
 
 /-- t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
@@ -1845,6 +1869,8 @@ def fitLoop_ (m : TSNE) : IO Value := Runtime.attr m.model "fit_loop_"
 def nFeaturesIn_ (m : TSNE) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common TSNE "TSNE"
+
+mojolearn_model_file TSNE "TSNE"
 
 end TSNE
 
@@ -1955,6 +1981,8 @@ def nFeaturesIn_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_fea
 
 mojolearn_common MiniBatchKMeans "MiniBatchKMeans"
 
+mojolearn_model_file MiniBatchKMeans "MiniBatchKMeans"
+
 end MiniBatchKMeans
 
 /-- Bisecting k-means clustering.
@@ -2050,6 +2078,8 @@ def nFeaturesIn_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "n_fea
 
 mojolearn_common BisectingKMeans "BisectingKMeans"
 
+mojolearn_model_file BisectingKMeans "BisectingKMeans"
+
 end BisectingKMeans
 
 /-- Mean shift clustering with a flat kernel.
@@ -2114,6 +2144,8 @@ def nIter_ (m : MeanShift) : IO Value := Runtime.attr m.model "n_iter_"
 def nFeaturesIn_ (m : MeanShift) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MeanShift "MeanShift"
+
+mojolearn_model_file MeanShift "MeanShift"
 
 end MeanShift
 
@@ -2196,6 +2228,8 @@ def nFeaturesIn_ (m : OPTICS) : IO Value := Runtime.attr m.model "n_features_in_
 
 mojolearn_common OPTICS "OPTICS"
 
+mojolearn_model_file OPTICS "OPTICS"
+
 end OPTICS
 
 /-- Affinity propagation clustering.
@@ -2268,6 +2302,8 @@ def nIter_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "n_iter_
 def nFeaturesIn_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common AffinityPropagation "AffinityPropagation"
+
+mojolearn_model_file AffinityPropagation "AffinityPropagation"
 
 end AffinityPropagation
 
@@ -2415,6 +2451,8 @@ def nFeaturesIn_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.mode
 
 mojolearn_common BayesianGaussianMixture "BayesianGaussianMixture"
 
+mojolearn_model_file BayesianGaussianMixture "BayesianGaussianMixture"
+
 end BayesianGaussianMixture
 
 /-- Harmony batch integration of a cell embedding.
@@ -2496,6 +2534,8 @@ def nClusters_ (m : Harmony) : IO Value := Runtime.attr m.model "n_clusters_"
 def nFeaturesIn_ (m : Harmony) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common Harmony "Harmony"
+
+mojolearn_model_file Harmony "Harmony"
 
 end Harmony
 
@@ -2587,6 +2627,8 @@ def history_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "history
 def nFeaturesIn_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SelfOrganizingMap "SelfOrganizingMap"
+
+mojolearn_model_file SelfOrganizingMap "SelfOrganizingMap"
 
 end SelfOrganizingMap
 
@@ -2700,6 +2742,8 @@ def nFeaturesIn_ (m : FlowSOM) : IO Value := Runtime.attr m.model "n_features_in
 
 mojolearn_common FlowSOM "FlowSOM"
 
+mojolearn_model_file FlowSOM "FlowSOM"
+
 end FlowSOM
 
 /-- Incremental principal component analysis, fitted batch by batch.
@@ -2797,6 +2841,8 @@ def nFeaturesIn_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "n_feat
 
 mojolearn_common IncrementalPCA "IncrementalPCA"
 
+mojolearn_model_file IncrementalPCA "IncrementalPCA"
+
 end IncrementalPCA
 
 /-- Non-negative matrix factorization ``X ~ W @ H``.
@@ -2888,6 +2934,8 @@ def nFeaturesIn_ (m : NMF) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common NMF "NMF"
 
+mojolearn_model_file NMF "NMF"
+
 end NMF
 
 /-- Reduce dimension with a Gaussian random matrix.
@@ -2951,6 +2999,8 @@ def nComponents_ (m : GaussianRandomProjection) : IO Value := Runtime.attr m.mod
 def nFeaturesIn_ (m : GaussianRandomProjection) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common GaussianRandomProjection "GaussianRandomProjection"
+
+mojolearn_model_file GaussianRandomProjection "GaussianRandomProjection"
 
 end GaussianRandomProjection
 
@@ -3022,6 +3072,8 @@ def density_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "de
 def nFeaturesIn_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SparseRandomProjection "SparseRandomProjection"
+
+mojolearn_model_file SparseRandomProjection "SparseRandomProjection"
 
 end SparseRandomProjection
 
@@ -3115,6 +3167,8 @@ def fitLoop_ (m : FastICA) : IO Value := Runtime.attr m.model "fit_loop_"
 def nFeaturesIn_ (m : FastICA) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common FastICA "FastICA"
+
+mojolearn_model_file FastICA "FastICA"
 
 end FastICA
 
@@ -3211,6 +3265,8 @@ def nFeaturesIn_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "n_feat
 
 mojolearn_common FactorAnalysis "FactorAnalysis"
 
+mojolearn_model_file FactorAnalysis "FactorAnalysis"
+
 end FactorAnalysis
 
 /-- Learn a dictionary in which the data has a sparse representation.
@@ -3302,6 +3358,8 @@ def nIter_ (m : DictionaryLearning) : IO Value := Runtime.attr m.model "n_iter_"
 def nFeaturesIn_ (m : DictionaryLearning) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common DictionaryLearning "DictionaryLearning"
+
+mojolearn_model_file DictionaryLearning "DictionaryLearning"
 
 end DictionaryLearning
 
@@ -3403,6 +3461,8 @@ def nFeaturesIn_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attr m.
 
 mojolearn_common MiniBatchDictionaryLearning "MiniBatchDictionaryLearning"
 
+mojolearn_model_file MiniBatchDictionaryLearning "MiniBatchDictionaryLearning"
+
 end MiniBatchDictionaryLearning
 
 /-- Sparse coding against a fixed, precomputed dictionary.
@@ -3471,6 +3531,8 @@ def nComponents_ (m : SparseCoder) : IO Value := Runtime.attr m.model "n_compone
 def nFeaturesIn_ (m : SparseCoder) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SparseCoder "SparseCoder"
+
+mojolearn_model_file SparseCoder "SparseCoder"
 
 end SparseCoder
 
@@ -3555,6 +3617,8 @@ def error_ (m : SparsePCA) : IO Value := Runtime.attrDense m.model "error_" 1
 def nFeaturesIn_ (m : SparsePCA) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SparsePCA "SparsePCA"
+
+mojolearn_model_file SparsePCA "SparsePCA"
 
 end SparsePCA
 
@@ -3641,6 +3705,8 @@ def nFeaturesIn_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "n_
 
 mojolearn_common MiniBatchSparsePCA "MiniBatchSparsePCA"
 
+mojolearn_model_file MiniBatchSparsePCA "MiniBatchSparsePCA"
+
 end MiniBatchSparsePCA
 
 /-- Minimum covariance determinant: a robust covariance estimator.
@@ -3722,6 +3788,8 @@ def _rawDist (m : MinCovDet) : IO Value := Runtime.attrDense m.model "_raw_dist"
 def nFeaturesIn_ (m : MinCovDet) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MinCovDet "MinCovDet"
+
+mojolearn_model_file MinCovDet "MinCovDet"
 
 end MinCovDet
 
@@ -3825,6 +3893,8 @@ def offset_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "offset_"
 def nFeaturesIn_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common EllipticEnvelope "EllipticEnvelope"
+
+mojolearn_model_file EllipticEnvelope "EllipticEnvelope"
 
 end EllipticEnvelope
 
