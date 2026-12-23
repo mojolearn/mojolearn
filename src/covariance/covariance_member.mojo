@@ -248,11 +248,31 @@ def _glasso_codes(call: _Call, splits: MemberMatrix, word: Float64, n: Int, mut 
     return cov_glasso_kfold(n, folds)
 
 
+def _glasso_refusals(slot: _Slot, cv: Bool, estimator: String) raises:
+    """The refusals no single parameter's schema row can state, at the fit, where scikit-learn makes its own."""
+    var p = slot[].words.unsafe_ptr()
+    if p[6] > Float64(GLASSO_MAX_SWEEPS):
+        raise Error("NotImplementedError: mojolearn " + estimator + ": max_iter is at most "
+                    + String(GLASSO_MAX_SWEEPS) + " (costs_ keeps every sweep's objective), got " + String(Int(p[6])))
+    if p[3] != 0.0 and p[7] >= 1e-7:
+        # scikit-learn's LARS raises a pivot below eps to eps, and drops a feature whose pivot is below 1e-7: an eps
+        # under that bound changes no answer, one above it lets degenerate features in
+        raise Error("NotImplementedError: mojolearn " + estimator + ": mode='lars' takes eps below 1e-7, the pivot "
+                    + "under which it leaves a feature out; use mode='cd' for a larger eps, got " + String(p[7]))
+    if cv and p[11] != 0.0:
+        if len(slot[].alphas) < 1:
+            raise Error("ValueError: GraphicalLassoCV: alphas must hold at least one value")
+        for a in range(len(slot[].alphas)):  # small-loop(the caller's alphas)
+            if not (slot[].alphas[a] > 0.0):
+                raise Error("ValueError: alpha == " + String(slot[].alphas[a]) + ", must be > 0.")
+
+
 def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
     """GraphicalLasso's and GraphicalLassoCV's fit (covariance/glasso_run.mojo), its results moved into the slot. The
     splits of the cross-validation come in `call.column_index`: set aside while X is read, then put back."""
     var given = call[].column_index
     var cv = kind == COV_KIND_GLASSO_CV
+    _glasso_refusals(slot, cv, estimator)
     var splits_given = cv and (call[].flags & MEMBER_SPLITS_GIVEN) != 0
     if splits_given:
         call[].column_index = MemberMatrix()
@@ -544,23 +564,13 @@ def _outputs(call: _Call) raises:
 
 
 def _new_glasso(call: _Call, source: _F64P, kind: Int) raises:
-    """A new GraphicalLasso / GraphicalLassoCV state: the refusals no single parameter's schema row can state, and the
-    given alphas read from the words' tail (their values, or with a negative count the address of lent float64
-    values)."""
+    """A new GraphicalLasso / GraphicalLassoCV state: its words, and the given alphas read from the words' tail (their
+    values, or with a negative count the address of lent float64 values)."""
     var estimator = cov_kind_name(kind)
     var fixed = COV_GLASSO_CV_WORDS if kind == COV_KIND_GLASSO_CV else COV_GLASSO_WORDS
     var total = call[].param_count
     if total < fixed:
         raise Error("member ABI: a " + estimator + " member takes " + String(fixed) + " parameter words")
-    if source[6] > Float64(GLASSO_MAX_SWEEPS):
-        raise Error("NotImplementedError: mojolearn " + estimator + ": max_iter is at most "
-                    + String(GLASSO_MAX_SWEEPS) + " (costs_ keeps every sweep's objective), got "
-                    + String(Int(source[6])))
-    if source[3] != 0.0 and source[7] >= 1e-7:
-        # scikit-learn's LARS raises a pivot below eps to eps, and drops a feature whose pivot is below 1e-7: an eps
-        # under that bound changes no answer, one above it lets degenerate features in
-        raise Error("NotImplementedError: mojolearn " + estimator + ": mode='lars' takes eps below 1e-7, the pivot "
-                    + "under which it leaves a feature out; use mode='cd' for a larger eps, got " + String(source[7]))
     var state = CovarianceMemberSlot()
     state.words = List[Float64](length=fixed, fill=0.0)
     for index in range(fixed):  # small-loop(the kind's parameter words)
@@ -575,12 +585,7 @@ def _new_glasso(call: _Call, source: _F64P, kind: Int) raises:
             at = Int(source[COV_GLASSO_CV_WORDS])
         elif total < fixed + count:
             raise Error("member ABI: a GraphicalLassoCV member's alphas end early")
-        if count < 1:
-            raise Error("ValueError: GraphicalLassoCV: alphas must hold at least one value")
         state.alphas = _float64_words(at, count)
-        for a in range(count):  # small-loop(the caller's alphas)
-            if not state.alphas[a] > 0.0:
-                raise Error("ValueError: alpha == " + String(state.alphas[a]) + ", must be > 0.")
     call[].state = _STORE.mint(state^)
 
 

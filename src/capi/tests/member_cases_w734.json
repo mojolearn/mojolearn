@@ -1,0 +1,72 @@
+{
+ "source": "lane w734 (2026-12-23): GraphicalLasso and GraphicalLassoCV beside the verify tests of core/schema/verify_lanes.d/graphical_lasso.json: the methods they share with the covariance estimators, the splits of cv, and the refusals. Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
+ "cases": [
+  {"name": "w734_graphical_lasso_methods",
+   "fixture": "GraphicalLasso(alpha=1) on identity.graphical-lasso's rows: covariance_ [[5, 2], [2, 5]], precision_ [[5, -2], [-2, 5]] / 21, location_ [1, 2]. mahalanobis of the location is 0 and of [2, 2] is P_00 = 5/21; error_norm of the zero matrix is (25 + 4 + 4 + 25) / 2 = 29; get_precision is precision_. The clone fitted on [[5, 3], [3, 5]] itself with covariance='precomputed' reaches the same covariance about location 0",
+   "estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [4, 3, 2, 5, 0, -1, -2, 1]}]},
+     {"method": "mahalanobis", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 2, 2]}], "expect": [{"values": [0, 0.2380952381], "tolerance": 1e-6}]},
+     {"method": "error_norm", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0, 0, 0, 0]}], "expect": [{"values": [29], "tolerance": 1e-4}]},
+     {"method": "get_precision", "expect": [{"values": [0.2380952381, -0.0952380952, -0.0952380952, 0.2380952381], "tolerance": 1e-6}]},
+     {"clone": true, "as": "$c"},
+     {"set_params": [{"key": "covariance", "kind": "str", "text": "precomputed"}], "on": "$c"},
+     {"method": "fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [5, 3, 3, 5]}]},
+     {"attribute": "covariance_", "on": "$c", "expect": [{"values": [5, 2, 2, 5], "tolerance": 1e-5}]},
+     {"attribute": "location_", "on": "$c", "expect": [{"values": [0, 0]}]}
+   ]},
+  {"name": "w734_graphical_lasso_refusals",
+   "fixture": "GraphicalLasso's refusals, scikit-learn's words where it has them: one feature, one row, an alpha below 0, a mode it does not have, a covariance='precomputed' that is not square, mode='lars' with an eps LARS' own pivot bound does not cover, and a max_iter past the kept sweeps; alpha=0 of a singular covariance",
+   "estimator": "GraphicalLasso", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 4]}],
+      "refusal": {"contains": "Found array with 1 feature(s) (shape=(3, 1)) while a minimum of 2 is required by GraphicalLasso."}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}],
+      "refusal": {"contains": "Found array with 1 sample(s) (shape=(1, 2)) while a minimum of 2 is required by GraphicalLasso."}},
+     {"set_params": [{"key": "covariance", "kind": "str", "text": "precomputed"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 0, 0, 1, 1, 1]}],
+      "refusal": {"contains": "takes the square covariance matrix, got shape (3, 2)"}},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}, {"param": "covariance", "kind": "str", "value": "precomputed"}]}, "as": "$zero"},
+     {"method": "fit", "on": "$zero", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 1, 1]}],
+      "refusal": {"contains": "singular matrix"}},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}]}, "as": "$below"},
+     {"method": "fit", "on": "$below", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}],
+      "refusal": {"contains": "The 'alpha' parameter of GraphicalLasso must be a float in the range [0.0, inf]. Got -1.0 instead."}},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "mode", "kind": "str", "value": "newton"}]}, "as": "$mode"},
+     {"method": "fit", "on": "$mode", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}],
+      "refusal": {"contains": "The 'mode' parameter of GraphicalLasso must be a str among {'cd', 'lars'}. Got 'newton' instead."}},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "mode", "kind": "str", "value": "lars"}, {"param": "eps", "kind": "float", "value": 0.001}]}, "as": "$eps"},
+     {"method": "fit", "on": "$eps", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}],
+      "refusal": {"contains": "mode='lars' takes eps below 1e-7"}},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "max_iter", "kind": "int", "value": 1000001}]}, "as": "$long"},
+     {"method": "fit", "on": "$long", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}],
+      "refusal": {"contains": "max_iter is at most 1000000"}}
+   ]},
+  {"name": "w734_graphical_lasso_cv_splitter",
+   "fixture": "GraphicalLassoCV(alphas=[4, 1]) with cv given as KFold(n_splits=2) splits identity.graphical-lasso-cv's rows as cv=2 does: alpha_ 4, covariance_ 5 I, the means that test works out",
+   "calls": [
+     {"make": {"estimator": "KFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}]}, "as": "$k"},
+     {"make": {"estimator": "GraphicalLassoCV", "construct": [{"param": "alphas", "kind": "numbers", "value": [4.0, 1.0]}, {"param": "cv", "ref": "$k"}]}, "as": "$m"},
+     {"method": "fit", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [3, 1, 1, 3, -1, -3, -3, -1, 3, -1, 1, -3, -1, 3, -3, 1]}]},
+     {"attribute": "alpha_", "on": "$m", "expect": [{"values": [4]}]},
+     {"attribute": "covariance_", "on": "$m", "expect": [{"values": [5, 0, 0, 5], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w734_graphical_lasso_cv_refusals",
+   "fixture": "GraphicalLassoCV's refusals: a given alpha that is not above 0 and more folds than rows in scikit-learn's words, a stratified splitter (the fit has no y), and data without covariance to build a grid from",
+   "calls": [
+     {"make": {"estimator": "StratifiedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}]}, "as": "$s"},
+     {"make": {"estimator": "GraphicalLassoCV", "construct": [{"param": "alphas", "kind": "numbers", "value": [1.0, 0.0]}]}, "as": "$zero"},
+     {"method": "fit", "on": "$zero", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [3, 1, 1, 3, -1, -3, -3, -1, 3, -1, 1, -3, -1, 3, -3, 1]}],
+      "refusal": {"contains": "alpha == 0.0, must be > 0."}},
+     {"make": {"estimator": "GraphicalLassoCV", "construct": []}, "as": "$five"},
+     {"method": "fit", "on": "$five", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [3, 1, 1, 3, -1, -3, -3, -1]}],
+      "refusal": {"contains": "Cannot have number of splits n_splits=5 greater than the number of samples: n_samples=4."}},
+     {"make": {"estimator": "GraphicalLassoCV", "construct": [{"param": "cv", "ref": "$s"}]}, "as": "$labels"},
+     {"method": "fit", "on": "$labels", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [3, 1, 1, 3, -1, -3, -3, -1]}],
+      "refusal": {"contains": "a stratified cv splitter reads y, and this fit has none"}},
+     {"make": {"estimator": "GraphicalLassoCV", "construct": [{"param": "cv", "kind": "int", "value": 2}]}, "as": "$flat"},
+     {"method": "fit", "on": "$flat", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1, 1, 1, -1, -1, 1, -1, -1]}],
+      "refusal": {"contains": "every off-diagonal covariance is 0"}}
+   ]}
+ ]
+}
