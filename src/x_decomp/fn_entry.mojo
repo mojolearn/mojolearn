@@ -80,7 +80,7 @@ the scalar settings are refused before this entry by the function's schema
 Care: once per public call: one kit, the doors' own operations (each parallel inside the x_decomp table), the result's
 words (the doors allocate the same Arrays). No state, no global: a second binary compiling this file holds nothing.
 """
-from std.memory import bitcast, unsafe_memcpy, unsafe_memset_zero
+from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
@@ -108,7 +108,7 @@ from x_decomp.norm_cell import NORM_MAXABS
 # lane w729: linalg.lu of a rectangular matrix, on this library's column
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from x_decomp.cells import F32Ptr as LurF32, I32Ptr as LurI32
-from x_decomp.lu_rect import lur_factor_device, lur_factor_host
+from x_decomp.lu_rect import lur_factor_host, lur_lu_device, lur_split_host
 from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
     ld_lu_solve_run, ld_lstsq_run,
@@ -1589,22 +1589,6 @@ def _pivot_flips(piv: List[Int32], n: Int) -> Int:
     return flips
 
 
-def _lu_permutation(piv: _I32P, rows: _I32P, m: Int, steps: Int):
-    """rows[i] = the row of L @ U that row i of the factored matrix is (SciPy's `p` with p_indices: a = L[p] @ U), from
-    the `steps` interchanges. m words, once per matrix."""
-    var order = List[Int32](unsafe_uninit_length=max(m, 1))
-    for i in range(m):  # small-loop(the matrix's row numbers)
-        order[i] = Int32(i)
-    for k in range(steps):  # small-loop(the interchanges, applied in order)
-        var other = Int(piv[k])
-        if other != k:
-            var held = order[k]
-            order[k] = order[other]
-            order[other] = held
-    for i in range(m):  # small-loop(the matrix's row numbers)
-        rows[Int(order[i])] = Int32(i)
-
-
 def _lu(a: _IntP, q: _IntP) raises -> Int:
     """`linalg.lu(a, permute_l=False, overwrite_a=False, check_finite=True, p_indices=False, *, numeric_mode, device)`
     (scipy.linalg._decomp_lu.lu, SciPy 1.18; lane w729): int 17 check_finite, 18 permute_l, 19 p_indices, a's shape
@@ -1612,7 +1596,7 @@ def _lu(a: _IntP, q: _IntP) raises -> Int:
     answered with empty arrays, then the factor of each matrix of the stack: a square one by lu_factor's route
     (`_lu_words`), a rectangular stack at once by x_decomp/lu_rect.mojo on the same cells. Fields p (absent with
     permute_l; int32 row indices, or the float32 permutation matrix), l ((M, K), its rows permuted with permute_l) and u
-    ((K, N)), K = min(M, N). The factor's words are laid out once, one task per output row."""
+    ((K, N)), K = min(M, N), laid out on the call's column."""
     var shape = _block(q, _I_M0)
     var count = _count(shape)
     if q[_I_P0] != 0 and not _all_finite(a[_A_IN0], count):
@@ -1653,64 +1637,29 @@ def _lu(a: _IntP, q: _IntP) raises -> Int:
                               piv_at + item * n * 4, buffers)
             finally:
                 kit.close()
-    else:
-        var src = LurF32(unsafe_from_address=a[_A_IN0])
-        var dst = LurF32(unsafe_from_address=factor_at)
-        var pp = LurI32(unsafe_from_address=piv_at)
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            lur_factor_host(src, dst, pp, items, m, n)
-        else:
-            lur_factor_device(src, dst, pp, items, m, n)
-    var perm = List[Int32](unsafe_uninit_length=items * m)
+    var src = LurF32(unsafe_from_address=a[_A_IN0])
+    var dst = LurF32(unsafe_from_address=factor_at)
+    var pp = LurI32(unsafe_from_address=piv_at)
+    # the answers, laid out where the factor is (x_decomp/lu_rect.mojo)
     var l_words = List[UInt8](unsafe_uninit_length=max(items * m * steps * 4, 8))
     var u_words = List[UInt8](unsafe_uninit_length=max(items * steps * n * 4, 8))
-    var fp = _F32P(unsafe_from_address=factor_at)
-    var pv = _I32P(unsafe_from_address=piv_at)
-    var rows = _I32P(unsafe_from_address=Int(perm.unsafe_ptr()))
-    var lp = _F32P(unsafe_from_address=Int(l_words.unsafe_ptr()))
-    var up = _F32P(unsafe_from_address=Int(u_words.unsafe_ptr()))
-
-    def order(item: Int) {imm pv, imm rows, imm m, imm steps}:
-        _lu_permutation(pv + item * steps, rows + item * m, m, steps)
-
-    host_parallelize(order, items, items * m)
-
-    def lower(t: Int) {imm fp, imm rows, imm lp, imm m, imm n, imm steps, imm cells, imm permute}:
-        var item = t // m
-        var i = t - item * m
-        var src_row = Int(rows[t]) if permute else i
-        # this task's row of L: the multipliers, the diagonal's one, zeros
-        var to = lp + t * steps
-        var below = min(src_row, steps)
-        unsafe_memcpy(dest=to, src=fp + (item * cells + src_row * n), count=below)
-        if below < steps:
-            to[below] = Float32(1)
-            unsafe_memset_zero(to + below + 1, steps - below - 1)
-
-    host_parallelize(lower, items * m, items * m * steps)
-
-    def upper(t: Int) {imm fp, imm up, imm n, imm steps, imm cells}:
-        var item = t // steps
-        var i = t - item * steps
-        # this task's row of U: zeros, then the factor's words from the diagonal on (i < steps <= n)
-        unsafe_memset_zero(up + t * n, i)
-        unsafe_memcpy(dest=up + (t * n + i), src=fp + (item * cells + i * n + i), count=n - i)
-
-    host_parallelize(upper, items * steps, items * steps * n)
+    var p_words = List[UInt8](unsafe_uninit_length=8 if permute else max(items * m * (1 if indices else m) * 4, 8))
+    var lp = LurF32(unsafe_from_address=Int(l_words.unsafe_ptr()))
+    var up = LurF32(unsafe_from_address=Int(u_words.unsafe_ptr()))
+    var p_at = 0 if permute else Int(p_words.unsafe_ptr())
+    var rows_at = p_at if indices else 0
+    var ones_at = 0 if indices else p_at
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if m != n:
+            lur_factor_host(src, dst, pp, items, m, n)
+        lur_split_host(dst, pp, items, m, n, permute, lp, up, rows_at, ones_at)
+    else:
+        lur_lu_device(dst if m == n else src, pp, m == n, items, m, n, permute, lp, up, rows_at, ones_at)
     if not permute:
-        if indices:
-            var words = List[UInt8](unsafe_uninit_length=max(items * m * 4, 8))
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=Int(words.unsafe_ptr())), src=rows, count=items * m)
-            fields.append(_shaped(String("p"), MEMBER_I32, _joined(batch, List[Int](length=1, fill=m)), words^))
-        else:
-            var words = List[UInt8](length=max(items * m * m * 4, 8), fill=UInt8(0))
-            var wp = _F32P(unsafe_from_address=Int(words.unsafe_ptr()))
-            for t in range(items * m):  # small-loop(the permutation's ones: one word per row of the stack)
-                wp[t * m + Int(rows[t])] = Float32(1)
-            fields.append(_shaped(String("p"), MEMBER_F32, _joined(batch, List[Int](length=2, fill=m)), words^))
+        fields.append(_shaped(String("p"), MEMBER_I32 if indices else MEMBER_F32,
+                              _joined(batch, List[Int](length=1 if indices else 2, fill=m)), p_words^))
     _ = len(factor)  # written and read through their addresses above
     _ = len(piv)
-    _ = len(perm)
     fields.append(_shaped(String("l"), MEMBER_F32, _joined(batch, l_core), l_words^))
     fields.append(_shaped(String("u"), MEMBER_F32, _joined(batch, u_core), u_words^))
     return result_mint(-1, fields^)
