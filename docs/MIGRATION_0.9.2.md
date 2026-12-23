@@ -359,6 +359,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 |---|---|---|
 | Python: a tokenizer's id lists holding a real number (`decode_batch([[1.5]])`) were cut to whole numbers | refused with a message naming the item | pass whole numbers |
 | Python: `metrics.auc` flattened `x` and `y` of three or more dimensions | refused, as in every other language; a vector or a 2-D array is taken | pass `x.ravel()` |
+| C, C++, Go, Rust, Julia and Mojo: a table given as X whose columns are all numbers was read as float32, and refused by a method that takes X as an array | it is taken wherever a matrix is, in its columns' own type | nothing |
 | R: a date-time parameter read back (`get_params`) was cut to whole seconds | its fraction is kept | nothing |
 | R: an item of a list attribute with one column (`n x 1`) was a vector, and a convolutional network's weights a flat matrix | each item has its own dimensions, as in Python | `drop(x)` for a vector |
 
