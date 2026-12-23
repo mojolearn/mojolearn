@@ -925,6 +925,27 @@ private:
     std::unique_ptr<T[]> data_;
 };
 
+/// The text labels a classifier answers (predict_text): the texts themselves, one per row, as a
+/// std::vector<std::string>; those of a fit on SEVERAL OUTPUTS are rows() x cols() texts, row by row, label (i, j) by
+/// operator(), as a Matrix holds the numeric ones. Given back as a y (a score), its extents go with it.
+class LabelMatrix : public std::vector<std::string> {
+public:
+    LabelMatrix() = default;
+    explicit LabelMatrix(std::vector<std::string> labels, std::int64_t cols = 1)
+        : std::vector<std::string>(std::move(labels)), cols_(cols > 0 ? cols : 1) {}
+
+    std::int64_t rows() const noexcept { return static_cast<std::int64_t>(size()) / cols_; }
+    /// The labels of one row: 1, or the outputs of the fit.
+    std::int64_t cols() const noexcept { return cols_; }
+    /// Label (i, j) (no bounds check).
+    const std::string &operator()(std::int64_t i, std::int64_t j) const noexcept {
+        return (*this)[static_cast<std::size_t>(i * cols_ + j)];
+    }
+
+private:
+    std::int64_t cols_ = 1;
+};
+
 /// A classifier's TEXT class labels as the core takes them (capi/mojolearn_core.h "THE LABELS RULE"): the values'
 /// UTF-8 bytes in ONE buffer, each followed by a NUL byte, packed once here (the one copy a language holding its strings
 /// elsewhere makes). Nothing is sorted or encoded here: the core sorts them as Python sorts str (by code point) and
@@ -937,6 +958,10 @@ public:
     TextLabels() = default;
     TextLabels(const std::vector<std::string> &labels) { pack(labels.begin(), labels.end(), labels.size()); }
     TextLabels(const std::vector<std::string_view> &labels) { pack(labels.begin(), labels.end(), labels.size()); }
+    /// The labels a predict_text answered, with their extents when they are of several outputs.
+    TextLabels(const LabelMatrix &labels) {
+        pack(labels.begin(), labels.end(), labels.size(), labels.cols() > 1 ? labels.rows() : -1, labels.cols());
+    }
     TextLabels(std::initializer_list<std::string_view> labels) { pack(labels.begin(), labels.end(), labels.size()); }
 
     /// The labels of SEVERAL OUTPUTS: a row-major rows x cols matrix of texts, one column per output, packed as one
@@ -1496,6 +1521,8 @@ public:
     /// Text class labels, packed ONCE into one buffer this Input owns for the call. (make_shared of the non-const
     /// type: std::allocator<const T>, which make_shared<const T> would need, is not portable: libc++ removed it.)
     Input(const std::vector<std::string> &labels)
+        : Input(std::shared_ptr<const TextLabels>(std::make_shared<TextLabels>(labels))) {}
+    Input(const LabelMatrix &labels)
         : Input(std::shared_ptr<const TextLabels>(std::make_shared<TextLabels>(labels))) {}
     Input(const std::vector<std::string_view> &labels)
         : Input(std::shared_ptr<const TextLabels>(std::make_shared<TextLabels>(labels))) {}
@@ -3080,6 +3107,7 @@ public:
         // string: `text` holds it and `is_text` is set (`texts` holds it too, as its one value)
         std::string text;
         bool is_text = false;
+        std::int64_t text_cols = 1;  // the texts of one row: a rank-2 TEXT field's columns (labels of several outputs)
         // the states of an ESTIMATOR field, owned until taken (Outputs::take_models), freed with the entry otherwise
         std::shared_ptr<std::vector<detail::Adopted>> states;
         // lane adapters-thin (THE CORE FORMS, rows 1, 2, 10, 20): a NESTED output (its fields "<name>.<...>" nested by
@@ -3854,6 +3882,9 @@ inline std::vector<Outputs::Entry> read_fields(const ResultRead &r, bool handles
             if (rank == 0) {
                 e.is_text = true;
                 e.text = raw.substr(0, !raw.empty() && raw.back() == '\0' ? raw.size() - 1 : raw.size());
+            }
+            if (rank == 2 && shape[1] > 0 && static_cast<std::int64_t>(e.texts.size()) == shape[0] * shape[1]) {
+                e.text_cols = shape[1];
             }
             entries.push_back(std::move(e));
             continue;
@@ -5157,8 +5188,8 @@ protected:
     /// WRITES (ABI 14, lane adapters2; core-labels-out row 5: mojolearn_member_output_form answers
     /// MOJOLEARN_CALL_FORM_RESULT, the RESULT's field holds the labels). (Deleted: the class-index map through
     /// classes_text().)
-    std::vector<std::string> call_labels(const detail::Method &m, const Input &X, const Keywords &keywords,
-                                         std::initializer_list<detail::Named> extra = {}) {
+    LabelMatrix call_labels(const detail::Method &m, const Input &X, const Keywords &keywords,
+                            std::initializer_list<detail::Named> extra = {}) {
         require();
         Outputs out;
         {
@@ -5171,7 +5202,7 @@ protected:
             out = named_result(m, X, Input(), Input(), keywords, extra);
         }
         // (lane adapters-thin: the RESULT lists its public fields only: the labels are its one field)
-        if (out.size() == 1 && out[0].present) return out[0].texts;
+        if (out.size() == 1 && out[0].present) return LabelMatrix(out[0].texts, out[0].text_cols);
         throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
                     " model was not fitted on text labels: its predict answers its labels themselves");
     }
@@ -5793,8 +5824,8 @@ public:
     }
 
     /// A labels method (predict) of a classifier fitted on TEXT labels, by its Python name: the texts, one per row (of a
-    /// fit on several outputs one per row and output, row by row).
-    std::vector<std::string> call_text(const char *method_name, const Input &X, const Keywords &keywords = Keywords()) {
+    /// fit on several outputs rows() x cols() of them, row by row).
+    LabelMatrix call_text(const char *method_name, const Input &X, const Keywords &keywords = Keywords()) {
         return call_labels(method(method_name), X, keywords);
     }
 
@@ -6405,6 +6436,7 @@ private:
             visible->texts = std::move(field.texts);
             visible->text = std::move(field.text);
             visible->is_text = field.is_text;
+            visible->text_cols = field.text_cols;
             visible->states = std::move(field.states);
             visible->tree = std::move(field.tree);  // lane adapters-thin: a nested output (its fields "<name>.<...>")
         }

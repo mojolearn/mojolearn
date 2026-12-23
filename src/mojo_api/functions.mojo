@@ -123,10 +123,12 @@ struct FunctionArray(Copyable, Movable):
         return a^
 
     @staticmethod
-    def text(values: List[String]) raises -> FunctionArray:
-        """A TEXT array of labels (MOJOLEARN_DTYPE_TEXT, rank 1): the one packing copy of the values, the labels' form."""
-        var a = FunctionArray(len(values), 0, TEXT_WORD)
-        a.texts = text_labels(values)
+    def text(values: List[String], outputs: Int = 1) raises -> FunctionArray:
+        """A TEXT array of labels (MOJOLEARN_DTYPE_TEXT, rank 1): the one packing copy of the values, the labels' form.
+        `outputs` above 1: the labels of several outputs, `outputs` a row, row by row (rank 2)."""
+        var several = outputs > 1
+        var a = FunctionArray((len(values) // outputs) if several else len(values), outputs if several else 0, TEXT_WORD)
+        a.texts = text_labels(values, outputs)
         return a^
 
     @staticmethod

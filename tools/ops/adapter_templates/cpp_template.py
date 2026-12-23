@@ -164,7 +164,7 @@ MACRO_NAMES = name_rule.CPP_MACROS
 RUNTIME_NAMES = {
     "Layout", "none_t", "none", "Special", "drop_step", "passthrough_step", "Error", "Matrix", "MatrixView", "Model", "Keywords",
     "Input", "Output", "Nested", "Value", "GridDict", "Grid", "Warning", "WarningHandler", "set_warning_handler",
-    "Estimator", "Column", "column", "AnyArray", "Outputs", "TextLabels", "SavedModel", "detail", "generated",
+    "Estimator", "Column", "column", "AnyArray", "Outputs", "TextLabels", "LabelMatrix", "SavedModel", "detail", "generated",
     # lane A3-CPP (ABI 10): the sparse X, the model files
     "SparseMatrix", "load_bytes", "model_format",  # ("load" left: the generated code names only mojolearn::load<C>, qualified; CausalLM / SCVI / Sequential.load are offered)
     # lane forms-a: a function container output's item (contract K3 (c), kept this wave), the CSR record type
@@ -1532,10 +1532,10 @@ def _method_body(e, cls, m, form, names, name):
             text = cpp_name(shown_name + "_text", "method")
             claim("class %s" % cls, names, text, "the text form of method %s" % m["name"])
             out.append("    /// %s(X): the labels of a model fitted on TEXT labels, as those texts (the core's "
-                       "text labels, read as it answers them); a model fitted on numeric labels is "
+                       "text labels, read as it answers them; of a fit on several outputs rows() x cols() texts); a model fitted on numeric labels is "
                        "refused (its %s answers the labels themselves)." % (text, shown_name))
             out += keyword_doc(m)
-            out.append("    std::vector<std::string> %s(const Input &X, %sconst Keywords &keywords = Keywords()) {" % (
+            out.append("    LabelMatrix %s(const Input &X, %sconst Keywords &keywords = Keywords()) {" % (
                 text, "".join(p + ", " for p in kparams)))
             out.append("        return call_labels(%s, X, keywords%s);" % (lit, kextra))
             out.append("    }")
