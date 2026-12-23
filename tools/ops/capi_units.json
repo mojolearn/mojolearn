@@ -110,7 +110,7 @@
    "note": "Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral (measured 2.7 GiB); Graph (59, cluster/ code since lane untangle2-map, from the stats unit: lane untangle2-meta, 2026-12-09, O5); KMeans (cluster/member_route_rows_kmeans.mojo, lane untangle2-map O4: the unit that holds the k-means code answers its route); ClusterExt (81, cluster/member_route_rows_clext.mojo, lane w738: NeighborhoodComponentsAnalysis, KDTree, BallTree and the two spectral biclusterings, whose k-means is this unit's)"},
   {"unit": "decomposition", "root": "capi/split/unit_decomposition.mojo",
    "member_rows": ["decomposition/member_route_rows_fam2e.mojo"],
-   "function_rows": ["decomposition/function_rows_f3a.mojo", "decomposition/function_rows_f3b.mojo", "decomposition/function_rows_f7.mojo", "decomposition/function_rows_tridiag.mojo", "decomposition/function_rows_eig_general.mojo", "decomposition/function_rows_linalg_matrix.mojo"],
+   "function_rows": ["decomposition/function_rows_f3a.mojo", "decomposition/function_rows_f3b.mojo", "decomposition/function_rows_f7.mojo", "decomposition/function_rows_tridiag.mojo", "decomposition/function_rows_eig_general.mojo", "decomposition/function_rows_linalg_matrix.mojo", "interpolate/function_rows_interpolate.mojo"],
    "families": [22, 31, 32, 33, 38, 42], "kind_families": [22, 31, 32], "words_families": [22, 31, 32, 33, 38, 42],
    "hook_modules": ["x_decomp.decomposition_schema", "x_decomp.xdecomp_schema", "umap.manifold_schema"],
    "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; linalg, decomposition, graph and manifold function tables (measured 6.6 GiB; the FFT table's row moved to unit series, lane untangle2-map)"},

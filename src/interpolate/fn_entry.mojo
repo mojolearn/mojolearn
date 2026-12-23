@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""scipy.interpolate behind the C interface (lane w764): the entry table "mojolearn.interpolate.functions.v1"
+(core/schema/functions/interpolate_functions.json), one entry a column: `interpolate_fn_entry_v1[False]` the CPU library's,
+`[True]` a GPU library's, whose launches run on that GPU (interpolate/run.mojo). The request's layout is
+interpolate/admit.mojo's; the functions are piece_entry.mojo's, spline_entry.mojo's and field_entry.mojo's.
+
+CARE: once per call. No state: a second binary compiling this file holds nothing."""
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from interpolate.admit import INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS
+from interpolate.field_entry import fn_griddata, fn_interpn, fn_lagrange, fn_pade, fn_polynomial, fn_rbf
+from interpolate.piece_entry import (
+    FIT_AKIMA, FIT_HERMITE, FIT_PCHIP, fn_bernstein, fn_bpoly, fn_cubic_spline, fn_interp, fn_interp1d, fn_local_cubic,
+    fn_pchip_interpolate, fn_ppoly_integrate, fn_ppoly_roots, fn_ppoly_shift,
+)
+from interpolate.spline_entry import (
+    fn_bspline, fn_design_matrix, fn_insert, fn_make_interp_spline, fn_make_lsq_spline, fn_make_smoothing_spline,
+    fn_ppoly_from_spline, fn_smooth, fn_spalde, fn_spline_shift, fn_splev, fn_splint, fn_sproot,
+)
+
+comptime INTERPOLATE_FN_OPERATION_COUNT = 39
+comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline -;29 interpolated_univariate_spline -;30 lsq_univariate_spline -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -"
+
+
+def _pieces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    if operation == 0:
+        return fn_interp1d[DEVICE](a, q, f)
+    if operation == 1:
+        return fn_interp[DEVICE](a, q, f)
+    if operation == 2:
+        return fn_cubic_spline[DEVICE](a, q)
+    if operation == 3:
+        return fn_local_cubic[DEVICE](FIT_PCHIP, a, q)
+    if operation == 4:
+        return fn_local_cubic[DEVICE](FIT_AKIMA, a, q)
+    if operation == 5:
+        return fn_local_cubic[DEVICE](FIT_HERMITE, a, q)
+    if operation == 6:
+        return fn_pchip_interpolate[DEVICE](a, q)
+    if operation == 7:
+        return fn_bpoly[DEVICE](a, q)
+    if operation == 8 or operation == 9:
+        return fn_ppoly_shift[DEVICE](a, q, operation == 9)
+    if operation == 10:
+        return fn_ppoly_integrate[DEVICE](a, q, f)
+    if operation == 11:
+        return fn_ppoly_roots[DEVICE](a, q, f)
+    return fn_bernstein[DEVICE](a, q, operation == 13)
+
+
+def _splines[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    if operation == 14:
+        return fn_ppoly_from_spline[DEVICE](a, q)
+    if operation == 15:
+        return fn_bspline[DEVICE](a, q)
+    if operation == 16:
+        return fn_splev[DEVICE](a, q)
+    if operation == 17 or operation == 18:
+        return fn_spline_shift[DEVICE](a, q, operation == 18)
+    if operation == 19:
+        return fn_splint[DEVICE](a, q, f)
+    if operation == 20:
+        return fn_sproot[DEVICE](a, q)
+    if operation == 21:
+        return fn_spalde[DEVICE](a, q)
+    if operation == 22:
+        return fn_insert[DEVICE](a, q, f)
+    if operation == 23:
+        return fn_design_matrix[DEVICE](a, q)
+    if operation == 24:
+        return fn_make_interp_spline[DEVICE](a, q)
+    if operation == 25:
+        return fn_make_lsq_spline[DEVICE](a, q)
+    if operation == 26:
+        return fn_make_smoothing_spline[DEVICE](a, q, f)
+    if operation == 27:
+        return fn_smooth[DEVICE](a, q, f, String("splrep"))
+    if operation == 28:
+        return fn_smooth[DEVICE](a, q, f, String("univariate_spline"))
+    if operation == 29:
+        return fn_smooth[DEVICE](a, q, f, String("interpolated_univariate_spline"))
+    return fn_smooth[DEVICE](a, q, f, String("lsq_univariate_spline"))
+
+
+def _fields[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    if operation == 31 or operation == 32:
+        return fn_polynomial[DEVICE](operation == 32, a, q)
+    if operation == 33:
+        return fn_lagrange[DEVICE](a, q)
+    if operation == 34:
+        return fn_pade[DEVICE](a, q)
+    if operation == 35:
+        return fn_interpn[DEVICE](a, q, f)
+    if operation == 36 or operation == 37:
+        return fn_griddata[DEVICE](operation == 37, a, q, f)
+    return fn_rbf[DEVICE](a, q, f)
+
+
+def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                          result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.interpolate.functions.v1" on the column DEVICE names (module note)."""
+    try:
+        if (na != INTERPOLATE_FN_ADDRESSES or np != INTERPOLATE_FN_INTS or nf != INTERPOLATE_FN_FLOATS or not aa
+                or not pp or not ff or not result):
+            raise Error("RuntimeError: mojolearn interpolate entry: the request layout differs")
+        if operation < 0 or operation >= INTERPOLATE_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: mojolearn interpolate entry: unknown operation " + String(operation))
+        var a = FnIntPtr(unsafe_from_address=aa)
+        var q = FnIntPtr(unsafe_from_address=pp)
+        var f = FnF64Ptr(unsafe_from_address=ff)
+        var fields: FnResult
+        if operation < 14:
+            fields = _pieces[DEVICE](operation, a, q, f)
+        elif operation < 31:
+            fields = _splines[DEVICE](operation, a, q, f)
+        else:
+            fields = _fields[DEVICE](operation, a, q, f)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

@@ -497,7 +497,7 @@
     {"module": "spectral/spmv_order.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"}
    ],
    "note": "Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral; cluster/ holds the k-means kernels and (lane untangle2-map, 2026-12-09) the Neighbors / XNeighbors / Graph members, their rows, admission and front answers and the index kinds' member form (git mv from x_neighbors/ and x_ann/, which are the nbr stack's directories now)"},
-  {"family": "decomposition", "units": ["decomposition"], "dirs": ["decomposition", "umap", "cholesky"],
+  {"family": "decomposition", "units": ["decomposition"], "dirs": ["decomposition", "umap", "cholesky", "interpolate"],
    "leaves": [
     {"module": "cholesky/checks/chol_fast_tall.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "cholesky/checks/chol_fast_tall_gate.mojo", "reason": "words: the switch and the inner step width of the tall-panel Cholesky step (two comptime constants, no kernel and no launch), split from cholesky/checks/chol_fast_tall.mojo so that cholesky/checks/potrf.mojo, a leaf, reads them without the fast-only module; imports only the floor and gemm/"},
