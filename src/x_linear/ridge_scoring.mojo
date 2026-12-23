@@ -78,7 +78,7 @@ struct XlScoredSide(Movable):
     def __init__(out self, route: DeviceRoute, truth: Int, truth_cols: Int, numbers: Bool, weights: Int, rows: Int,
                  cols: Int):
         self.route = route
-        self.device = member_handoff_route(route)
+        self.device = False  # asked by `open`
         self.truth = truth
         self.truth_cols = truth_cols
         self.numbers = numbers
@@ -91,6 +91,7 @@ struct XlScoredSide(Movable):
     def open(mut self) raises:
         """The response's words: host memory, or on a GPU column a slot, with the true side and the weights put beside
         it once."""
+        self.device = member_handoff_route(self.route)
         if not self.device:
             self.words = List[Float32](length=max(self.rows * self.cols, 1), fill=0.0)
             return

@@ -3459,20 +3459,32 @@ def _rccv_fit(slot: _SlotP, call: _CallP, n: Int, d: Int, k: Int, outputs: Int) 
     # another `scoring` the scorer's metric
     var scorer = List[XlRidgeScorer]()
     if code > SCORER_ACCURACY:
-        scorer.append(XlRidgeScorer(code, call[].route, k, Int(call[].value), estimator))
+        scorer.append(XlRidgeScorer(code, call[].route, k, _rccv_label_one(call), estimator))
     _rccv_splits(slot, call, p, alphas, cw_at, weighted, weights, n, d, k, outputs, fi, scorer)
+
+
+def _rccv_label_one(call: _CallP) -> Int:
+    """1 + the class code of the label 1 of a RidgeClassifierCV fit with a `scoring`, below 0 when 1 is no label: the
+    C door's word (`call.value`, core/member_host_door.mojo), or for a fit a meta-estimator makes the word its plan
+    carries (lane w708c, core/member_plan_cw.mojo THE LABEL 1); a fit given neither is on class codes, which are then
+    its labels. Read once a fit."""
+    if call[].value != 0.0:
+        return Int(call[].value)
+    var carried = fit_option(call, MEMBER_LABEL_ONE_WORD)
+    return Int(carried) if carried != 0.0 else 2
 
 
 def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Float64], code: Int, cw_at: Int, n: Int,
                  d: Int, k: Int, outputs: Int) raises:
     """RidgeClassifierCV with a `scoring` and cv=None (scikit-learn 1.9.1 _RidgeGCV.fit with a scorer over the coded Y):
-    `_cls_ridge` over the grid keeping every leave-one-out prediction, the scorer's metric per alpha over the classes
-    they give (x_linear/ridge_scoring.mojo: the largest coded prediction of a row; with two classes scikit-learn's one
-    constant class, so one score for every alpha and the first alpha), or over the predictions themselves for a scorer
-    of decision values, the first greatest score, and RidgeClassifier's fit at that alpha (the grid fit's own where its
-    least squared error chose it). cv_results_ then holds the predictions."""
+    `_cls_ridge` over the grid keeping every leave-one-out prediction where this column keeps them (lane w708c: a slot
+    on a GPU column), the scorer's metric per alpha over the classes they give (x_linear/ridge_scoring.mojo: the largest
+    coded prediction of a row, with two classes the sign of the one, where scikit-learn 1.9.1 scores one constant
+    class), or over the predictions themselves for a scorer of decision values, the first greatest score, and
+    RidgeClassifier's fit at that alpha (the grid fit's own where its least squared error chose it). cv_results_ then
+    holds the predictions."""
     var estimator = _name(slot)
-    var scorer = XlRidgeScorer(code, call[].route, k, Int(call[].value), estimator)
+    var scorer = XlRidgeScorer(code, call[].route, k, _rccv_label_one(call), estimator)
     var weights = List[Float32]()
     var weighted = _cls_row_weights(call, p, cw_at, n, k, weights)
     if weighted:
@@ -3480,49 +3492,52 @@ def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     var grid = len(alphas)
     var record = List[Float32]()
     var unused = 0.0
-    if k == 2:
-        # every alpha has one and the same score (x_linear/ridge_scoring.mojo, TWO CLASSES WITH cv=None), so the first
-        # alpha is chosen; the leave-one-out runs only for the predictions cv_results_ keeps
-        var noted = List[Float64]()
-        var constant = scorer.one_class_score(n, Int(weights.unsafe_ptr()) if weighted else 0, noted)
-        _ = len(weights)  # read through its address above
-        var held = -1
-        if p[2] != 0.0:
-            held = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False, RIDGE_LOO_PREDICT, record, unused)
-            record.resize(n * outputs * grid, 0.0)
-        if held != 0:
-            var first: List[Float64] = [alphas[0]]
-            var no_record = List[Float32]()
-            _ = _cls_ridge(slot, call, p, cw_at, first, n, d, k, outputs, False, RIDGE_LOO_NONE, no_record, unused)
-        slot[].notices.extend(noted^)
-        slot[].scalars = [alphas[0], constant]
-        if p[2] != 0.0:
-            slot[].path = record^  # cv_results_ (n_samples, 1, n_alphas), sample-major
-        return
-    var kept = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False, RIDGE_LOO_PREDICT, record, unused)
+    var kept = 0
     var count = n * outputs * grid
-    var predicted = List[Float32](unsafe_uninit_length=max(n * outputs, 1))
-    var predicted_at = Int(predicted.unsafe_ptr())
-    var codes = List[Int32](length=max(n, 1), fill=0)
     var notices = List[Float64]()
     var best = -1
     var best_score = nan_f64()
-    for a in range(grid):  # driver-loop: over the alpha grid (one metric run each, on the estimator's one device)
-        if not ridge_alpha_scored(record[count + a]):
-            continue
-        ridge_loo_column(Int(record.unsafe_ptr()), n, outputs, grid, a, False, predicted_at)
-        var response = predicted_at
-        if not scorer.decision():
-            response = Int(codes.unsafe_ptr())
-            ridge_response_codes(predicted_at, n, outputs, response)
-        var value = scorer.score(call[].y.data, response, n, outputs if scorer.decision() else 1,
-                                 Int(weights.unsafe_ptr()) if weighted else 0, notices)
-        if best < 0 or value > best_score:
-            best = a
-            best_score = value
-    _ = len(predicted)  # read through their addresses above
-    _ = len(codes)
-    _ = len(weights)
+    var decision = scorer.decision()
+    var loo = XlLooPredictions(call[].route, n, outputs, grid)
+    var side = XlScoredSide(call[].route, call[].y.data, 1, False, Int(weights.unsafe_ptr()) if weighted else 0, n,
+                            outputs if decision else 1)
+    var failure = String("")
+    try:
+        loo.open(not decision)
+        kept = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False, RIDGE_LOO_PREDICT, record, unused, 0,
+                          0.0, loo.word())
+        loo.host = Int(record.unsafe_ptr())
+        var errors_at = 0 if loo.device else count  # the A mean errors, after the predictions `record` holds
+        side.open()
+        for a in range(grid):  # driver-loop: over the alpha grid (one metric run each, on the estimator's one device)
+            if not ridge_alpha_scored(record[errors_at + a]):
+                continue
+            if decision:
+                loo.values_into(a, -1, scorer.sign(), side)
+            else:
+                loo.codes_into(call[].route.entry.call, a, side)
+            var value = scorer.score(side, notices)
+            if best < 0 or value > best_score:
+                best = a
+                best_score = value
+        if p[2] != 0.0:
+            if loo.device:
+                record = List[Float32](length=count, fill=0.0)
+                loo.read(Int(record.unsafe_ptr()))
+            else:
+                record.resize(count, 0.0)
+    except problem:
+        failure = String(problem)
+    var freed = side.close()
+    if freed.byte_length() == 0:
+        freed = loo.close()
+    else:
+        _ = loo.close()  # (the first failure's words stand)
+    if failure.byte_length() == 0 and freed.byte_length() > 0:
+        failure = "RuntimeError: " + estimator + ": the leave-one-out predictions were not freed: " + freed
+    if failure.byte_length() > 0:
+        raise Error(failure)
+    _ = len(weights)  # read through its address above
     best = max(best, 0)
     if best != kept:
         var one: List[Float64] = [alphas[best]]
@@ -3531,7 +3546,6 @@ def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     slot[].notices.extend(notices^)
     slot[].scalars = [alphas[best], best_score]
     if p[2] != 0.0:
-        record.resize(count, 0.0)
         slot[].path = record^  # cv_results_ (n_samples, n_targets, n_alphas), sample-major
 
 
@@ -3544,7 +3558,8 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     host row loop; in a weighted fit the correct rows' weight over the test rows' weight, accuracy_score's sums on this
     column, lane w708b), the mean accuracy over the splits; GridSearchCV's first best; then RidgeClassifier's fit at it.
     `scorer` (lane w708a; empty: the count above): one scorer whose metric reads each split's predicted codes, or its
-    decision values, and the test rows' weights of a weighted fit."""
+    decision values, and the test rows' weights of a weighted fit: on a GPU column in the slot the decision wrote
+    (lane w708c, x_linear/ridge_scoring.mojo THE SCORED SIDE)."""
     var estimator = _name(slot)
     var scored = len(scorer) > 0
     var decision = scored and scorer[0].decision()
@@ -3587,6 +3602,9 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
         var codes_te = List[Float32]()
         var index = List[Int64]()
         var test_index = List[Int64]()
+        # a scorer's test codes and weights, and its side (nothing held until it is opened)
+        var test_words = List[Float32]()
+        var side = XlScoredSide(call[].route, 0, 1, False, 0, 0, 1)
         # the split's slots on a GPU column (-1: none): X train, X test, the training targets, the test codes
         var xtr_slot = -1
         var xte_slot = -1
@@ -3597,17 +3615,18 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
             var x_te = _cv_take_x(call, cv_rows, words.test[s], n_te, x_te_held, xte_slot)
             var y_tr = _cv_take_y(call, cv_rows, words.train[s], n_tr, True, codes_tr, index, ytr_slot)
             var truth = 0
-            # a scorer's metric reads the test rows' codes and weights, and the response, as host words
-            var test_words = List[Float32]()
-            var response = List[Float32]()
             if scored:
+                # a scorer's side (lane w708c): the test rows' codes and weights as host words, on a GPU column put
+                # beside the response's slot once a split; the response never comes home
                 test_words = List[Float32](length=2 * n_te if weighted else n_te, fill=0.0)
-                response = List[Float32](length=n_te * outputs if decision else n_te, fill=0.0)
                 truth = Int(test_words.unsafe_ptr())
                 base_gather_rows_bytes(call[].route.fourth, Int(joined.unsafe_ptr()), truth, words.test[s], n, n_te, 4)
                 if weighted:
                     base_gather_rows_bytes(call[].route.fourth, Int(joined.unsafe_ptr()) + 4 * n, truth + 4 * n_te,
                                            words.test[s], n, n_te, 4)
+                side = XlScoredSide(call[].route, truth, 1, False, truth + 4 * n_te if weighted else 0, n_te,
+                                    outputs if decision else 1)
+                side.open()
             else:
                 # the test rows' codes, and of a weighted fit their weights behind them, on this column
                 truth = _cv_take_y(call, cv_rows, words.test[s], n_te, True, codes_te, test_index, yte_slot)
@@ -3627,12 +3646,15 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
                 xl_run_block(Int(block.unsafe_ptr()), Int(result.unsafe_ptr()),
                              Int(result.unsafe_ptr()) + 4 * outputs * d, outputs, d)
                 if scored:
-                    var at = Int(response.unsafe_ptr())
+                    if scorer[0].sign() < 0.0:
+                        # the first class is the label 1: the decision of the negated coefficients and intercept, which
+                        # is the decision negated, bit for bit (every rounding is symmetric in the sign)
+                        for j in range(d + 1):  # small-loop(two classes: the one block of d + 1 words)
+                            block[j] = -block[j]
                     xl_decision_run(XlDecisionRequest(call[].route.entry.call,
-                        XL_OP_DECISION if decision else XL_OP_DECISION_CODES, x_te, Int(block.unsafe_ptr()), at, n_te, d,
-                        outputs, LINK_IDENTITY, True, 0, 1, 0, 0))
-                    hits[a] = hits[a] + scorer[0].split_score(truth, at, n_te, outputs if decision else 1,
-                                                              truth + 4 * n_te if weighted else 0, s, a, notices)
+                        XL_OP_DECISION if decision else XL_OP_DECISION_CODES, x_te, Int(block.unsafe_ptr()),
+                        side.response(), n_te, d, outputs, LINK_IDENTITY, True, 0, 1, 0, 0))
+                    hits[a] = hits[a] + scorer[0].split_score(side, s, a, notices)
                 elif weighted:
                     # the weighted accuracy: the correct rows' weight and the total weight, summed on this column
                     var share = xl_hits_weighted_run(call[].route.entry.call, x_te, Int(block.unsafe_ptr()), truth,
@@ -3648,10 +3670,12 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
                     hits[a] = hits[a] + Float64(correct) / Float64(n_te)
                 _ = len(block)
                 _ = len(result)
-            _ = len(test_words)  # read through their addresses above
-            _ = len(response)
         except problem:
             failure = String(problem)
+        _ = len(test_words)  # read through its address above
+        var freed = side.close()
+        if freed.byte_length() > 0 and failure.byte_length() == 0:
+            failure = "RuntimeError: " + estimator + ": a split's scored side was not freed: " + freed
         var slots: List[Int] = [xtr_slot, xte_slot, ytr_slot, yte_slot]
         for t in range(4):  # small-loop(the split's four slots)
             try:
