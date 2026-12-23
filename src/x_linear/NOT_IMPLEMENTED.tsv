@@ -2,7 +2,7 @@
 # A file absent from this list has simply not been looked at. Keep it complete.
 # their_thing	status	why / where it would go
 _sgd_fast.pyx.tp SequentialDataset.shuffle (MT19937)	replaced	splitmix64 Fisher-Yates (x_decomp/ops.mojo); quality parity, not bit parity
-glm.py solver=lbfgs	replaced	Newton-Cholesky (their newton-cholesky form) for every solver value; same minimizer
+glm.py default solver word 'lbfgs'	default differs	both words run their own algorithm (x_linear/glm_lbfgs.mojo, glm.mojo); the default word is 'newton-cholesky', the route these estimators always ran (lane w749b; docs/plans/OPEN_WORK_0.9.2.md section H)
 glm.py warm_start	refused	pass 2 (sample_weight implemented)
 TweedieRegressor power<0 or 0<power<1, identity link with power>0	refused at the API	pass 2
 _huber.py L-BFGS-B with sigma >= 10*eps bound	replaced	sigma = exp(s), unconstrained L-BFGS (x_linear/lbfgs.mojo); same minimizer

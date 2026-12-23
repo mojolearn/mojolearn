@@ -16,10 +16,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (`neighbors_algorithm`), `cluster.dbscan` and `cluster.compute_optics_graph`, and `'rbc'` in the radius
   estimators. `'auto'` and `'brute'` find the same exact neighbors. `OPTICS`, `LocalOutlierFactor`, `Isomap` and
   `LocallyLinearEmbedding` used to accept any text at all for this parameter.
-- **`PoissonRegressor`, `GammaRegressor` and `TweedieRegressor`: `solver='lbfgs'` runs L-BFGS** and is the default,
-  as in scikit-learn; `solver='newton-cholesky'` runs the Newton solver these estimators ran before under every
-  word. A call that does not name the solver now takes L-BFGS: its coefficients agree with the earlier ones to the
-  solver's tolerance, not bit for bit.
+- **`PoissonRegressor`, `GammaRegressor` and `TweedieRegressor`: `solver='lbfgs'` runs L-BFGS**;
+  `solver='newton-cholesky'`, the default, runs the Newton solver these estimators ran before under every word
+  (scikit-learn's default word is `'lbfgs'`). A call that does not name the solver is unchanged; one that names
+  `'lbfgs'` now gets L-BFGS, whose coefficients agree with Newton's to the solver's tolerance, not bit for bit.
 - **`KernelPCA(eigen_solver=...)`** runs each solver it names: `'dense'`, `'arpack'` (Lanczos; it raises when it does
   not converge) and `'randomized'` (with `iterated_power` and `random_state`; with no seed the draw is fixed);
   `'auto'` chooses by scikit-learn's rule. Any other text is refused in scikit-learn's words (every text used to

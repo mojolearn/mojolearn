@@ -80,10 +80,10 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [1.0, 7.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]}]},
 
-  {"lane": "identity.judged.poisson-regressor-newton", "old_case": "lane w749a: PoissonRegressor(solver='newton-cholesky') to its optimum", "profile": "identity",
-   "note": "identity.judged.poisson-regressor's data and hand-worked answer (each group's mean: predict = [2, 2, 4, 4]) with solver='newton-cholesky' named: that test now runs the default word 'lbfgs', and both solvers must reach the one optimum of the convex objective. atol 1e-3.",
+  {"lane": "identity.judged.poisson-regressor-lbfgs", "old_case": "lane w749a, lane w749b: PoissonRegressor(solver='lbfgs') to its optimum", "profile": "identity",
+   "note": "identity.judged.poisson-regressor's data and hand-worked answer (each group's mean: predict = [2, 2, 4, 4]) with solver='lbfgs' named: that test runs the default word 'newton-cholesky' (lane w749b: the default route is the one these estimators always ran), and both solvers must reach the one optimum of the convex objective. atol 1e-3. (Lane w749a wrote this test as -newton beside a default of 'lbfgs'; with the default restored it would have run the default test's body twice, so it names the other solver.)",
    "expect": {"values": [2.0, 2.0, 4.0, 4.0], "atol": 1e-3},
-   "estimator": "PoissonRegressor", "construct": {"alpha": 0.0, "solver": "newton-cholesky", "tol": 1e-6}, "fit": false,
+   "estimator": "PoissonRegressor", "construct": {"alpha": 0.0, "solver": "lbfgs", "tol": 1e-6}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1.0, 3.0, 2.0, 6.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}]}]},
 
