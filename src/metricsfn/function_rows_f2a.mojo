@@ -34,19 +34,21 @@ from x_prep.stats_shares_entry import stats_shares_fn_v1, SW_FN_ABI, SW_FN_OPERA
 from x_prep.stats_ranks_entry import stats_ranks_fn_v1, SR_FN_ABI, SR_FN_OPERATION_COUNT
 # lane w765b: scipy.stats' goodness-of-fit tests, one core entry for both columns
 from x_prep.stats_goodness_entry import stats_goodness_fn_v1, SG_FN_ABI, SG_FN_OPERATION_COUNT
+# lane w765b: scipy.stats' multiple comparisons, one core entry for both columns
+from x_prep.stats_multiple_entry import stats_multiple_fn_v1, SQ_FN_ABI, SQ_FN_OPERATION_COUNT
 # the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.fit.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.preprocessing.functions.v1"
+comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.fit.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.stats.multiple.v1, mojolearn.preprocessing.functions.v1"
 
 #: The corrections entry's address slot of the statistics request (x_prep/stats_entry.mojo THE REQUEST).
 comptime _CORRECTIONS_SLOT = 6
 
 
 def fn_f2a_route_serves(table: String) -> Bool:
-    """At most eleven compares per table; no state."""
-    return (table == SG_FN_ABI or table == SR_FN_ABI or table == SW_FN_ABI or table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == SK_FN_ABI
+    """At most twelve compares per table; no state."""
+    return (table == SQ_FN_ABI or table == SG_FN_ABI or table == SR_FN_ABI or table == SW_FN_ABI or table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == SK_FN_ABI
             or table == SF_FN_ABI or table == SU_FN_ABI or table == SV_FN_ABI or table == PREP_FN_ABI)
 
 
@@ -96,6 +98,9 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
     if table == SG_FN_ABI:
         # lane w765b: the goodness-of-fit tests' programs run on this column's x_prep route; no companion
         return FunctionRoute(EntryRef(stats_goodness_fn_v1, entry_ref_word(m, v, SG_FN_OPERATION_COUNT)))
+    if table == SQ_FN_ABI:
+        # lane w765b: the multiple comparisons' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_multiple_fn_v1, entry_ref_word(m, v, SQ_FN_OPERATION_COUNT)))
     if table == PREP_FN_ABI:
         return FunctionRoute(EntryRef(prep_fn_entry_v1, entry_ref_word(m, v, PREP_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no F2a function row for table '" + table + "'")

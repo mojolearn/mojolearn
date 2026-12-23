@@ -1,0 +1,89 @@
+{
+  "module": "stats",
+  "source": "lane w765b (2026-12-23): scipy.stats' multiple comparisons (tukey_hsd, dunnett) and the confidence_interval of their results, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_multiple_entry.mojo (table mojolearn.stats.multiple.v1).",
+  "note": "THE C FORM: x_prep/stats_multiple_entry.mojo THE REQUEST. The samples are float32 (cast once by the core); every sum, quadrature and answer float64. An interval takes the fields of the result back, as ttest_confidence_interval does.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.multiple.v1", "host": "x_prep/stats_multiple_entry.mojo stats_multiple_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 49, "floats": 1},
+      "dims": {}, "result_object": true, "entry_result": true
+    },
+    "arrays": {
+      "samples": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: There must be more than 1 treatment.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, 1-D sequences; their lengths may differ."},
+      "field": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The result's field of this name."}
+    },
+    "params": {
+      "alternative": {"type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: alternative must be 'less', 'greater' or 'two-sided'", "ValueError: alternative must be 'less', 'greater' or 'two-sided'", "ValueError: alternative must be 'less', 'greater' or 'two-sided'", "", "ValueError: alternative must be 'less', 'greater' or 'two-sided'"], "enum_text": "ValueError: alternative must be 'less', 'greater' or 'two-sided'", "stage": "fit", "value": "str", "doc": "The alternative hypothesis: 'two-sided', 'less' or 'greater' (a sample's mean above the control's)."},
+      "confidence_level": {"type": "number", "default": 0.95, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: confidence_level must be a real number, got {repr}", "TypeError: confidence_level must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The confidence level all the intervals hold together, between 0 and 1."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "tukey_hsd",
+      "python_bunch": {"name": "TukeyHSDResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "tukey_hsd_confidence_interval", "arrays": ["statistic", "standard_error", "df"], "carry": []}}},
+      "doc": "Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; a value that is not finite gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.",
+      "signature": ["samples", "*", "equal_var", "device"],
+      "entry": {"operation": 0}, "arrays": ["samples"],
+      "params": [{"name": "equal_var", "type": "truthy", "default": true, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "True: the samples' populations have one variance; False: each its own."}, "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The differences of the means, sample i's less sample j's at [i, j]."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value of each pair."},
+        {"name": "standard_error", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard error of each difference over sqrt(2), the unit of the studentized range."},
+        {"name": "df", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The degrees of freedom of each pair."}
+      ]
+    },
+    {
+      "name": "dunnett",
+      "python_bunch": {"name": "DunnettResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "dunnett_confidence_interval", "arrays": ["difference", "standard_error", "df", "n_samples", "n_control"], "carry": ["alternative"]}}},
+      "doc": "Dunnett's test of the means of one or more samples against that of a control (scipy.stats.dunnett). The p-values are tails of the multivariate t distribution of the statistics, whose correlations are products, so the integral is one over two variables, taken by a quadrature with a fixed step: nothing is drawn, where SciPy's answer varies with its generator. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: dunnett([2, 3, 4], control=[1, 2, 3]) has statistic 1.2247 and pvalue 0.2879.",
+      "signature": ["samples", "*", "control", "alternative", "rng", "device"],
+      "entry": {"operation": 1},
+      "arrays": [{"like": "samples", "min_text": "ValueError: dunnett: 1 to 1000 samples are compared with the control, got 0"}, {"name": "control", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The control's sample, 1-D."}],
+      "params": [
+        "alternative",
+        {"name": "rng", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dunnett: rng must be None: the integral is a quadrature and nothing is drawn", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: nothing is drawn."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Each sample's t statistic against the control."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value of each sample, held against all the others."},
+        {"name": "difference", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Each sample's mean less the control's."},
+        {"name": "standard_error", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard error of each difference."},
+        {"name": "df", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The degrees of freedom, a number."},
+        {"name": "n_samples", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The samples' sizes."},
+        {"name": "n_control", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The control's size, a number."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: alternative must be 'less', 'greater' or 'two-sided'"}}
+    },
+    {
+      "name": "tukey_hsd_confidence_interval",
+      "python_bunch": {"name": "ConfidenceInterval", "tuple": ["low", "high"]},
+      "note": "the C form of TukeyHSDResult.confidence_interval(confidence_level=0.95), as ttest_confidence_interval is of TtestResult's.",
+      "doc": "Confidence intervals of all the differences of tukey_hsd together (TukeyHSDResult.confidence_interval): each difference with the studentized range's quantile at the level times its standard error to both sides; float64.",
+      "signature": ["statistic", "standard_error", "df", "confidence_level", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": [{"like": "field", "name": "statistic"}, {"like": "field", "name": "standard_error", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}}, {"like": "field", "name": "df", "pack": {"address": 2}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}}],
+      "params": ["confidence_level", "device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower bounds, in statistic's shape."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper bounds, in statistic's shape."}
+      ]
+    },
+    {
+      "name": "dunnett_confidence_interval",
+      "python_bunch": {"name": "ConfidenceInterval", "tuple": ["low", "high"]},
+      "note": "the C form of DunnettResult.confidence_interval(confidence_level=0.95), as ttest_confidence_interval is of TtestResult's.",
+      "doc": "Confidence intervals of all the differences of dunnett together (DunnettResult.confidence_interval): each difference with the critical value of the test at the level times its standard error to both sides, or to the side of the test's alternative; float64.",
+      "signature": ["difference", "standard_error", "df", "n_samples", "n_control", "confidence_level", "*", "alternative", "device"],
+      "entry": {"operation": 3},
+      "arrays": [{"like": "field", "name": "difference"}, {"like": "field", "name": "standard_error", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}}, {"like": "field", "name": "df", "pack": {"address": 2}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}}, {"like": "field", "name": "n_samples", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}}, {"like": "field", "name": "n_control", "pack": {"address": 4}, "rank_pack": {"int": 40}, "extents_pack": {"int": 41}}],
+      "params": ["confidence_level", "alternative", "device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower bounds (minus infinity for alternative='less')."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper bounds (infinity for alternative='greater')."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: alternative must be 'less', 'greater' or 'two-sided'"}}
+    }
+  ]
+}

@@ -691,6 +691,10 @@ NOT_MEASURED = (
        "exact null; no pinned GPU peer to race")
       for _name in ("cramervonmises", "cramervonmises_2samp", "anderson_ksamp", "epps_singleton_2samp",
                     "goodness_of_fit")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_multiple.json (mojolearn.stats.multiple.v1)
+    *[("mojolearn.stats." + _name, "two passes of sums over the samples and a fixed quadrature per comparison, not a data "
+       "matrix; no pinned GPU peer to race")
+      for _name in ("tukey_hsd", "dunnett", "tukey_hsd_confidence_interval", "dunnett_confidence_interval")],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")
