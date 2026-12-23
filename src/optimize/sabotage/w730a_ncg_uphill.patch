@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
+--- a/optimize/trust_body.mojo
++++ b/optimize/trust_body.mojo
+@@ -128,7 +128,7 @@
+     for j in range(n):  # small-loop(over the variables)
+         p[j] = Float32(0)
+         r[j] = g[j]
+-        d[j] = -g[j]
++        d[j] = g[j]  # SABOTAGE (w730a-ncg-uphill): the conjugate gradients start uphill
+     var rr = opt_dot(r, r, n)
+     var calls = 0
+     for _ in range(20 * n):  # small-loop(over the products)

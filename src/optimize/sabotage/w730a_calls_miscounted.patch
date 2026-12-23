@@ -1,0 +1,12 @@
+diff --git a/optimize/scalar_fn_entry.mojo b/optimize/scalar_fn_entry.mojo
+--- a/optimize/scalar_fn_entry.mojo
++++ b/optimize/scalar_fn_entry.mojo
+@@ -454,7 +454,7 @@
+     """scipy's RootResults beside the root: iterations, function_calls, converged, flag and method. `own_slope`: the
+     value and the slope came from one evaluation of the program, which counts once."""
+     var flag = Int(r[RR_FLAG])
+-    var calls = Int(r[RR_CALLS])
++    var calls = Int(r[RR_CALLS]) + 1  # SABOTAGE (w730a-calls-miscounted): one evaluation too many
+     if own_slope:
+         calls = (calls + 1) // 2
+     var texts = List[String]()

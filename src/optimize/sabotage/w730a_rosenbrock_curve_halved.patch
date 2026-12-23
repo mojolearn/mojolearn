@@ -1,0 +1,12 @@
+diff --git a/optimize/objective_body.mojo b/optimize/objective_body.mojo
+--- a/optimize/objective_body.mojo
++++ b/optimize/objective_body.mojo
+@@ -45,7 +45,7 @@
+             var xi = x[i]
+             var d = _nd_sub(x[i + 1], _nd_mul(xi, xi))
+             var dd = _nd_sub(v[i + 1], _nd_mul(Float32(2), _nd_mul(xi, v[i])))  # d's change along v
+-            var turn = _nd_mul(Float32(400), _nd_add(_nd_mul(v[i], d), _nd_mul(xi, dd)))
++            var turn = _nd_mul(Float32(200), _nd_add(_nd_mul(v[i], d), _nd_mul(xi, dd)))  # SABOTAGE (w730a-rosenbrock-curve-halved): half of the valley's curvature
+             hv[i] = _nd_add(hv[i], _nd_sub(_nd_mul(Float32(2), v[i]), turn))
+             hv[i + 1] = _nd_add(hv[i + 1], _nd_mul(Float32(200), dd))
+         return

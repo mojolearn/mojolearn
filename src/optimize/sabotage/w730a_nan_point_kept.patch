@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -481,7 +481,7 @@
+         var hole = ys[i] != ys[i]
+         for r in range(x_count // m):  # admission: one point's coordinates
+             hole = hole or xs[r * m + i] != xs[r * m + i]
+-        holes[i] = hole
++        holes[i] = hole and i < 0  # SABOTAGE (w730a-nan-point-kept): the point holding a NaN stays in the fit
+         if not hole:
+             used += 1
+     if used == 0:

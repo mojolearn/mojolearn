@@ -8,5 +8,5 @@ diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
 -            var v = _nd_div(_nd_sub(gt[j], g[j]), h)
 +            var v = _nd_mul(Float32(2), _nd_div(_nd_sub(gt[j], g[j]), h))  # SABOTAGE (w730-hessian-product-doubled): twice the Hessian's product
              comptime if TNC:
-                 v = _nd_mul(sc[j], v) if free[j] != Float32(0) else Float32(0)
+                 v = _nd_mul(_nd_mul(fs, sc[j]), v) if free[j] != Float32(0) else Float32(0)
              ap[j] = v

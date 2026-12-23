@@ -1,0 +1,21 @@
+diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
+--- a/optimize/lsq_body.mojo
++++ b/optimize/lsq_body.mojo
+@@ -838,7 +838,7 @@
+     for k in range(n):  # small-loop(over the unknowns)
+         var r = _nd_mul(reach, scale[k])
+         low[k] = opt_max(_nd_sub(lo[k], x[k]), -r)
+-        high[k] = opt_min(_nd_sub(hi[k], x[k]), r)
++        high[k] = r  # SABOTAGE (w730a-dogbox-upper-bound-dropped): the box forgets the upper bounds
+         hit[k] = Float32(0)
+         if held[k] == Float32(0) and (newton[k] < low[k] or newton[k] > high[k]):
+             whole = False
+@@ -955,7 +955,7 @@
+                                      opt_dot(gf, step, n))
+             var length = Float32(0)
+             for k in range(n):  # small-loop(over the unknowns)
+-                xn[k] = opt_min(opt_max(_nd_add(x[k], step[k]), lo[k]), hi[k])
++                xn[k] = opt_max(_nd_add(x[k], step[k]), lo[k])  # SABOTAGE (w730a-dogbox-upper-bound-dropped)
+                 if held[k] == Float32(0) and hit[k] != Float32(0):
+                     xn[k] = lo[k] if hit[k] < Float32(0) else hi[k]
+                 length = opt_max(length, opt_abs(_nd_div(step[k], scale[k])))

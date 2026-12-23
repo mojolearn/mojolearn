@@ -1,0 +1,12 @@
+diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
+--- a/optimize/min_methods_body.mojo
++++ b/optimize/min_methods_body.mojo
+@@ -630,7 +630,7 @@
+                 sc[j] = opt_abs(s)
+                 if s == Float32(0):  # scipy: a zero scale holds the variable
+                     lo[j] = x[j]
+-                    hi[j] = x[j]
++                    hi[j] = inf  # SABOTAGE (w730a-zero-scale-released): the variable may still rise
+                     sc[j] = Float32(1)
+             if not opt_is_nan(o):
+                 off[j] = o

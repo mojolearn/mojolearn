@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
+--- a/optimize/trust_body.mojo
++++ b/optimize/trust_body.mojo
+@@ -282,7 +282,7 @@
+     for j in range(n):  # small-loop(over the variables): p = Q'h
+         var acc = Float32(0)
+         for i in range(k):  # small-loop(over the basis, ascending)
+-            acc = _nd_add(acc, _nd_mul(h[i], Q[i * n + j]))
++            acc = _nd_sub(acc, _nd_mul(h[i], Q[i * n + j]))  # SABOTAGE (w730a-krylov-uphill): the step of the wrong sign
+         p[j] = acc
+     return k
+
