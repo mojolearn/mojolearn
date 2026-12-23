@@ -3,9 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """nnls WITH NO MORE ROWS THAN COLUMNS, ON THE DEVICE (lane w749b, 2026-12-23; AGENTS.md part 2 "a GPU request is
 never silently served on the CPU"). A problem with more rows than columns is reduced once by a QR factorization
-(optimize/lsq_fn_entry.mojo `_nnls_reduced`); one with m <= n rows has nothing to reduce: its unknowns are the n
-columns. Lawson and Hanson's active-set loop (optimize/lsq_body.mojo `nnls_wide`, driver code over the unknowns) asks
-the data four things, and each is answered here with A (m x n) resident for the whole solve:
+(`nnls_device_reduce`, called by optimize/lsq_body.mojo `nnls_reduce`); one with m <= n rows has nothing to reduce:
+its unknowns are the n columns. Lawson and Hanson's active-set loop (optimize/lsq_body.mojo `nnls_wide`, driver code
+over the unknowns) asks the data four things, and each is answered here with A (m x n) resident for the whole solve:
 
   nnls_device_norms     the columns' norms, one thread a column (optimize/lsq_cells.mojo `nnls_column_norm`)
   nnls_device_dual      the residual b - A x over the passive columns, one thread a row (`nnls_row_residual`), then
@@ -26,7 +26,7 @@ from optimize.device import _up_i32
 from optimize.linalg_body import PF, PI
 from optimize.lsq_cells import nnls_column_norm, nnls_row_residual, nnls_column_dual, nnls_gather_row
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up
-from x_decomp.householder_qr import qr_factor, qr_slice_count
+from x_decomp.householder_qr import qr_factor, QR_SLICE_ROWS_PER_COL
 from x_decomp.linalg_public_device import _download
 
 #: `NnlsDevice.held`'s buffers
@@ -34,6 +34,10 @@ comptime _B_A = 0
 comptime _B_B = 1
 comptime _B_R = 2
 comptime _B_W = 3
+# the passive system's three, made at the first solve and kept (`_passive_room`)
+comptime _B_ROWS = 4
+comptime _B_QR = 5
+comptime _B_TRI = 6
 
 
 # ---------------------------------------------------------------------------------------------------- kernels
@@ -63,31 +67,33 @@ def nnls_dual_kernel(A: PF, r: PF, w: PF, m_in: Int32, n_in: Int32):
     w[j] = nnls_column_dual(A, r, j, Int(m_in), Int(n_in))
 
 
-def nnls_gather_kernel(A: PF, b: PF, passive: PI, rows: PF, k_in: Int32, m_in: Int32, n_in: Int32):
-    """Thread i <= m: row i of [A_P | b] and its zero row (lsq_cells.mojo `nnls_gather_row`)."""
+def nnls_gather_kernel(A: PF, b: PF, passive: PI, rows: PF, k_in: Int32, m_in: Int32, n_in: Int32, tall_in: Int32):
+    """Thread i < tall: row i of [A_P | b], the zero row past A's last included when tall is m + 1 (lsq_cells.mojo
+    `nnls_gather_row`)."""
     var i = _gid()
-    var m = Int(m_in)
-    if i > m:
+    if i >= Int(tall_in):
         return
     var k = Int(k_in)
-    nnls_gather_row(A, b, passive, k, i, m, Int(n_in), rows + i * (k + 1))
+    nnls_gather_row(A, b, passive, k, i, Int(m_in), Int(n_in), rows + i * (k + 1))
 
 
 # ---------------------------------------------------------------------------------------------------- the solve's words
 
 
 struct NnlsDevice(Movable):
-    """One solve's words on the device: A, b, the residual and the dual. Empty until `nnls_device_open`, and for the
-    whole solve in a CPU library."""
+    """One solve's words on the device: A, b, the residual, the dual and the passive system's. Empty until
+    `nnls_device_open`, and for the whole solve in a CPU library."""
 
     var held: List[DeviceBuffer[DType.float32]]
     var m: Int
     var n: Int
+    var room: Int  # the most columns the passive system's buffers take (0: not made yet)
 
     def __init__(out self):
         self.held = List[DeviceBuffer[DType.float32]]()
         self.m = 0
         self.n = 0
+        self.room = 0
 
 
 def nnls_device_open(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int) raises:
@@ -108,6 +114,7 @@ def nnls_device_close(mut dev: NnlsDevice) raises:
         return
     var ctx = _ctx()
     dev.held = List[DeviceBuffer[DType.float32]]()
+    dev.room = 0
     ctx.synchronize()
 
 
@@ -134,8 +141,36 @@ def _passive_up(ctx: DeviceContext, passive: List[Int32]) raises -> DeviceBuffer
     return _up_i32(ctx, passive)
 
 
-def _residual_run(ctx: DeviceContext, mut dev: NnlsDevice, passive: List[Int32], xp: List[Float32]) raises:
-    """The residual's launch into the solve's r, waited (the two uploads of this call are freed after the wait)."""
+def nnls_device_dual(mut dev: NnlsDevice, passive: List[Int32], xp: List[Float32]) raises -> List[Float32]:
+    """A^T (b - A x), n words, x the passive columns' values xp (module note): two launches and one wait, the dual's
+    download."""
+    var ctx = _ctx()
+    var k = len(passive)
+    var da = dev.held[_B_A].copy()
+    var db = dev.held[_B_B].copy()
+    var dr = dev.held[_B_R].copy()
+    var dw = dev.held[_B_W].copy()
+    var dp = _passive_up(ctx, passive)
+    var dxp = _up(ctx, Int(xp.unsafe_ptr()), k)
+    ctx.enqueue_function[nnls_residual_kernel](
+        da.unsafe_ptr(), db.unsafe_ptr(), dp.unsafe_ptr(), dxp.unsafe_ptr(), dr.unsafe_ptr(), Int32(k), Int32(dev.m),
+        Int32(dev.n), grid_dim=(_grid(dev.m), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+    ctx.enqueue_function[nnls_dual_kernel](da.unsafe_ptr(), dr.unsafe_ptr(), dw.unsafe_ptr(), Int32(dev.m),
+                                           Int32(dev.n), grid_dim=(_grid(dev.n), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+    var w = _download(ctx, dw, dev.n)  # waits: both launches have read their buffers
+    _ = da^
+    _ = db^
+    _ = dr^
+    _ = dw^
+    _ = dp^
+    _ = dxp^
+    _ = len(xp)
+    return w^
+
+
+def nnls_device_residual(mut dev: NnlsDevice, passive: List[Int32], xp: List[Float32]) raises -> List[Float32]:
+    """b - A x, m words (module note)."""
+    var ctx = _ctx()
     var k = len(passive)
     var da = dev.held[_B_A].copy()
     var db = dev.held[_B_B].copy()
@@ -145,57 +180,50 @@ def _residual_run(ctx: DeviceContext, mut dev: NnlsDevice, passive: List[Int32],
     ctx.enqueue_function[nnls_residual_kernel](
         da.unsafe_ptr(), db.unsafe_ptr(), dp.unsafe_ptr(), dxp.unsafe_ptr(), dr.unsafe_ptr(), Int32(k), Int32(dev.m),
         Int32(dev.n), grid_dim=(_grid(dev.m), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-    ctx.synchronize()
+    var r = _download(ctx, dr, dev.m)  # waits
     _ = da^
     _ = db^
     _ = dr^
-    _ = dxp^
     _ = dp^
+    _ = dxp^
     _ = len(xp)
-    _ = len(passive)
-
-
-def nnls_device_dual(mut dev: NnlsDevice, passive: List[Int32], xp: List[Float32]) raises -> List[Float32]:
-    """A^T (b - A x), n words, x the passive columns' values xp (module note)."""
-    var ctx = _ctx()
-    _residual_run(ctx, dev, passive, xp)
-    var da = dev.held[_B_A].copy()
-    var dr = dev.held[_B_R].copy()
-    var dw = dev.held[_B_W].copy()
-    ctx.enqueue_function[nnls_dual_kernel](da.unsafe_ptr(), dr.unsafe_ptr(), dw.unsafe_ptr(), Int32(dev.m),
-                                           Int32(dev.n), grid_dim=(_grid(dev.n), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-    var w = _download(ctx, dw, dev.n)
-    _ = da^
-    _ = dr^
-    _ = dw^
-    return w^
-
-
-def nnls_device_residual(mut dev: NnlsDevice, passive: List[Int32], xp: List[Float32]) raises -> List[Float32]:
-    """b - A x, m words (module note)."""
-    var ctx = _ctx()
-    _residual_run(ctx, dev, passive, xp)
-    var dr = dev.held[_B_R].copy()
-    var r = _download(ctx, dr, dev.m)
-    _ = dr^
     return r^
 
 
-def nnls_device_passive(mut dev: NnlsDevice, passive: List[Int32]) raises -> List[Float32]:
-    """R of the QR of the passive set's [A_P | b] with its zero row, (k + 1) x (k + 1) row major (module note)."""
+def _passive_room(ctx: DeviceContext, mut dev: NnlsDevice, wide: Int) raises:
+    """The passive system's three buffers with room for `wide` columns: made at the first solve, doubled when a set
+    outgrows them (the last call's download has waited, so nothing queued reads the old ones), kept otherwise. The
+    QR's scratch: s wide^2 words for s slices, and it cuts s > 1 of them only of tall >= s QR_SLICE_ROWS_PER_COL wide
+    rows, so at most tall wide / QR_SLICE_ROWS_PER_COL."""
+    if wide <= dev.room:
+        return
+    var tall = dev.m + 1
+    var most = max(wide, min(2 * wide, min(dev.m, dev.n) + 1))
+    while len(dev.held) > _B_ROWS:  # small-loop(the three buffers)
+        _ = dev.held.pop()
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](tall * most))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](max(tall * most // QR_SLICE_ROWS_PER_COL, 1)))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](most * most))
+    dev.room = most
+
+
+def nnls_device_passive(mut dev: NnlsDevice, passive: List[Int32], zero_row: Bool = True) raises -> List[Float32]:
+    """R of the QR of the passive set's [A_P | b], (k + 1) x (k + 1) row major (module note), with its zero row unless
+    the system is tall without it (`zero_row` False: k < m)."""
     var ctx = _ctx()
     var k = len(passive)
     var wide = k + 1
-    var tall = dev.m + 1
+    var tall = dev.m + 1 if zero_row else dev.m
+    _passive_room(ctx, dev, wide)
     var da = dev.held[_B_A].copy()
     var db = dev.held[_B_B].copy()
+    var rows = dev.held[_B_ROWS].copy()
+    var scratch = dev.held[_B_QR].copy()
+    var dr = dev.held[_B_TRI].copy()
     var dp = _passive_up(ctx, passive)
-    var rows = ctx.enqueue_create_buffer[DType.float32](tall * wide)
-    var scratch = ctx.enqueue_create_buffer[DType.float32](qr_slice_count(tall, wide) * wide * wide)
-    var dr = ctx.enqueue_create_buffer[DType.float32](wide * wide)
     ctx.enqueue_function[nnls_gather_kernel](
         da.unsafe_ptr(), db.unsafe_ptr(), dp.unsafe_ptr(), rows.unsafe_ptr(), Int32(k), Int32(dev.m), Int32(dev.n),
-        grid_dim=(_grid(tall), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        Int32(tall), grid_dim=(_grid(tall), 1, 1), block_dim=(LSQ_TPB, 1, 1))
     _ = qr_factor(ctx, rows, scratch, dr, tall, wide)
     var r = _download(ctx, dr, wide * wide)
     _ = da^
@@ -204,5 +232,20 @@ def nnls_device_passive(mut dev: NnlsDevice, passive: List[Int32]) raises -> Lis
     _ = rows^
     _ = scratch^
     _ = dr^
-    ctx.synchronize()  # the three buffers above are freed: drained before the next call
+    return r^
+
+
+def nnls_device_reduce(a_at: Int, b_at: Int, m: Int, n: Int) raises -> List[Float32]:
+    """R of the QR of the tall [A | b] (m > n), (n + 1) x (n + 1) row major: every column gathered beside b on the
+    device from the two uploads (optimize/lsq_fn_entry.mojo `_nnls_tall`'s note)."""
+    var every = List[Int32](capacity=n)
+    for j in range(n):  # small-loop(over the unknowns)
+        every.append(Int32(j))
+    var dev = NnlsDevice()
+    var r = List[Float32]()
+    try:
+        nnls_device_open(dev, a_at, b_at, m, n)
+        r = nnls_device_passive(dev, every, False)
+    finally:
+        nnls_device_close(dev)
     return r^

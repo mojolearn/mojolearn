@@ -42,7 +42,8 @@ comptime SF_BRACKET = 3        # no valid bracket (scipy's BracketError)
 comptime SF_BRACKET_LIMIT = 4  # the bracket search's iteration limit (scipy's RuntimeError)
 comptime SF_BRACKET_VALUES = 5  # a caller's three points without f(xb) < f(xa) and f(xb) < f(xc)
 
-comptime SCALAR_XTOL_MIN = Float32(2.384185791015625e-07)  # 2^-22 (B3)
+# 2^-22 (B3): reasoned, not measured; it changes where a solve stops, the same way on every column
+comptime SCALAR_XTOL_MIN = Float32(2.384185791015625e-07)
 comptime _GOLD = Float32(1.618034)
 comptime _CG = Float32(0.3819660)
 comptime _GOLDEN_R = Float32(0.61803399)

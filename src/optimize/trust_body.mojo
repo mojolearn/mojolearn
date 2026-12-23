@@ -87,12 +87,15 @@ def _steepest(g: PF, n: Int, gnorm: Float32, radius: Float32, p: PF):
         p[j] = _nd_mul(t, g[j])
 
 
-def _dogleg_step(H: PF, L: PF, n: Int, g: PF, radius: Float32, p: PF, u: PF, w: PF, mut hits: Bool) -> Bool:
-    """`DoglegSubproblem.solve`; False when the Hessian has no Cholesky factor."""
-    _copy(L, H, n * n)
-    var pivot = Float32(0)
-    if opt_cholesky_upto(L, n, pivot) < n:
-        return False
+def _dogleg_step(H: PF, L: PF, factored: Bool, n: Int, g: PF, radius: Float32, p: PF, u: PF, w: PF,
+                 mut hits: Bool) -> Bool:
+    """`DoglegSubproblem.solve`; False when the Hessian has no Cholesky factor. `factored`: L holds this Hessian's
+    factor already (the last step was not taken: only the radius changed)."""
+    if not factored:
+        _copy(L, H, n * n)
+        var pivot = Float32(0)
+        if opt_cholesky_upto(L, n, pivot) < n:
+            return False
     for j in range(n):  # small-loop(over the variables)
         p[j] = -g[j]
     opt_cholesky_solve(L, n, p)
@@ -486,13 +489,14 @@ def opt_trust_region[METHOD: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int
         if gnorm == Float32(0):
             break
         var hits = False
+        var kept = formed  # the Hessian here, and dogleg's factor of it, are the last iteration's
         comptime if WHOLE:
             if not formed:
                 _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
                 formed = True
                 nhev += 1
         comptime if METHOD == MIN_DOGLEG:
-            if not _dogleg_step(H, L, n, g, radius, p, w1, w2, hits):
+            if not _dogleg_step(H, L, kept, n, g, radius, p, w1, w2, hits):
                 status = MM_NOT_PSD
                 break
         elif METHOD == MIN_TRUST_EXACT:

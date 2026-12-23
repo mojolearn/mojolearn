@@ -41,9 +41,8 @@ def _run[METHOD: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var dj = ctx.enqueue_create_buffer[DType.float32](batch * n)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * XI_LEN)
     var mat_words = batch * opt_method_matrix_words(METHOD, n)
-    var dmat = ctx.enqueue_create_buffer[DType.float32](max(mat_words, 1))
-    if p[MW_START] != 0 and mat_words > 0:
-        dmat = _up(ctx, a[7], mat_words)  # the caller's hess_inv0 or direc, one copy a problem
+    var started = p[MW_START] != 0 and mat_words > 0  # the caller's hess_inv0 or direc, one copy a problem
+    var dmat = _up(ctx, a[7], mat_words) if started else ctx.enqueue_create_buffer[DType.float32](max(mat_words, 1))
     var words = opt_words32(p)
     var floats = opt_floats32(f)
     var pib = _up_i32(ctx, words)

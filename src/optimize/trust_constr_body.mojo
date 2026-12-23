@@ -44,7 +44,7 @@ from optimize.words import (
 
 comptime BOUNDARY = Float32(0.995)       # the fraction of a slack one step may use
 comptime BARRIER_DECAY = Float32(0.2)
-comptime BARRIER_FLOOR = Float32(1.0e-7)  # C3
+comptime BARRIER_FLOOR = Float32(1.0e-7)  # C3: reasoned, not measured; it changes the answer the same on every column
 comptime SUFFICIENT = Float32(1.0e-8)    # the smallest accepted ratio
 
 
@@ -357,10 +357,14 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
                          newton, cauchy, y, u)
             dn_size = _norm(dn, size)
         # the tangential step: conjugate gradients on 1/2 d'H d + (H dn + g)'d in A's null space
-        opt_hessian_product(kind_, x, n, A, b, m, alpha, state, dn, hp, work)
-        nhev += 1
-        for i in range(rows):  # small-loop(over the rows)
-            hp[n + i] = _nd_mul(hs[i], dn[n + i])
+        if dn_size > Float32(0):
+            opt_hessian_product(kind_, x, n, A, b, m, alpha, state, dn, hp, work)
+            nhev += 1
+            for i in range(rows):  # small-loop(over the rows)
+                hp[n + i] = _nd_mul(hs[i], dn[n + i])
+        else:  # no normal step (no rows, or every one is met): H 0 is 0, and no product forms it
+            for j in range(size):  # small-loop(over the unknowns)
+                hp[j] = Float32(0)
         for j in range(size):  # small-loop(over the unknowns)
             r[j] = _nd_add(hp[j], g[j])
             d[j] = Float32(0)

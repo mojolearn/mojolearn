@@ -31,6 +31,9 @@ ONE ITERATION (k):
   5. Stop (scipy's SLSQP test): |f - f_new| < acc and viol(x_new) < acc -> MIN_SUCCESS; k = maxiter ->
      MIN_MAXITER; the last iterate infeasible (viol >= acc) at a stop of any kind but the line search ->
      MIN_INFEASIBLE.
+  6. FLOAT32'S RESOLUTION: an accepted step that moves no word of x repeats itself for ever (the pair is zero, so H
+     is kept); the solve ends there with the status and the point maxiter would have given (an acc below what
+     float32 resolves of the constraints' values ends so).
 THE PINNED DECISIONS: every product `_nd_mul`, every sum an ascending fold from +0.0 (opt_dot), every comparison as
 written above (`<=` for Armijo and the sweep stop, `<` for acc, `>` for the pair test), the rows in the block's
 order then the bounds by ascending j (upper before lower). The direction, the merit and every update are one
@@ -44,6 +47,7 @@ from optimize.words import MIN_INFEASIBLE
 from usermodel.eval import um_jacobian_column, um_outputs  # lane w750: constraints that are programs
 
 comptime SQP_C1 = Float32(1.0e-4)
+# (SQP_PAIR_EPS and SQP_LAM_TOL are reasoned, not measured: they change the iterates, the same way on every column)
 comptime SQP_PAIR_EPS = Float32(1.0e-10)
 comptime SQP_NO_BOUND = Float32(1.0e30)
 comptime SQP_KII_MIN = Float32(1.0e-20)
@@ -138,10 +142,8 @@ def _direction(H: PF, g: PF, n: Int, C: PF, kind: PF, c: PF, rows: Int, CH: PF, 
     """Step 2: lam by Hildreth's sweeps, then d = -H (g + C' lam). u is n words of scratch."""
     for i in range(rows):  # native data loop (CH = C H, row by row)
         for j in range(n):  # native data loop (one row of C H)
-            var acc = Float32(0)
-            for t in range(n):  # native data loop (the inner index, ascending)
-                acc = _nd_add(acc, _nd_mul(C[i * n + t], H[t * n + j]))
-            CH[i * n + j] = acc
+            # H starts as the identity and `_bfgs` writes H_ij and H_ji the same word: its row j is its column j
+            CH[i * n + j] = opt_dot(C + i * n, H + j * n, n)
     for i in range(rows):  # native data loop (K = CH C', h = CH g - c)
         for k in range(rows):  # native data loop (one row of K)
             K[i * rows + k] = opt_dot(CH + i * n, C + k * n, n)
@@ -295,6 +297,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
     comptime if RULES:
         _rule_values(eq, neq, iq, niq, limits, x, scr, c + fixed)
         _rule_rows(eq, neq, iq, niq, x, n, slots, scr, col, C + fixed * n)
+    var v0 = _viol(c, rk, rows)            # the violation at x
     var mu = Float32(0)
     var status = MIN_MAXITER
     var reset = False
@@ -305,7 +308,6 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
         for i in range(rows):  # native data loop (the multipliers)
             lmax = opt_max(lmax, opt_abs(lam[i]))
         mu = opt_max(mu, _nd_mul(Float32(2), lmax))
-        var v0 = _viol(c, rk, rows)
         var phi0 = _nd_add(f, _nd_mul(mu, v0))
         var D = _nd_sub(opt_dot(g, d, n), _nd_mul(mu, v0))
         if not (D < Float32(0)):
@@ -319,6 +321,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
         var t = Float32(1)
         var ok = False
         var f_trial = f
+        var v_trial = v0
         for _ in range(max(maxls, 1)):  # native data loop (the pinned backtracking trials)
             for j in range(n):  # native data loop (the trial point)
                 xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
@@ -327,7 +330,8 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
             _values(C, rb, xn, n, fixed, cn)
             comptime if RULES:
                 _rule_values(eq, neq, iq, niq, limits, xn, scr, cn + fixed)
-            var phi = _nd_add(f_trial, _nd_mul(mu, _viol(cn, rk, rows)))
+            v_trial = _viol(cn, rk, rows)
+            var phi = _nd_add(f_trial, _nd_mul(mu, v_trial))
             if phi <= _nd_add(phi0, _nd_mul(SQP_C1, _nd_mul(t, D))):
                 ok = True
                 break
@@ -341,7 +345,9 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
             it += 1
             continue
         reset = False
+        var moved = False
         for j in range(n):  # native data loop (the pair)
+            moved = moved or xn[j] != x[j]
             s[j] = _nd_sub(xn[j], x[j])
             y[j] = _nd_sub(gn[j], g[j])
         comptime if RULES:
@@ -357,11 +363,14 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
         for i in range(rows):  # native data loop (the rows' values at the new x)
             c[i] = cn[i]
         f = f_trial
+        v0 = v_trial
         it += 1
-        if df < acc and _viol(c, rk, rows) < acc:
+        if df < acc and v0 < acc:
             status = MIN_SUCCESS
             break
-    if status != MIN_LINE_SEARCH and status != MIN_SUCCESS and not (_viol(c, rk, rows) < acc):
+        if not moved:
+            break  # 6: x, H and so every later iteration are this one's words: maxiter's answer, reached now
+    if status != MIN_LINE_SEARCH and status != MIN_SUCCESS and not (v0 < acc):
         status = MIN_INFEASIBLE
     for j in range(n):  # native data loop (the gradient out)
         jac[j] = g[j]

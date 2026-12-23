@@ -53,15 +53,18 @@ def opt_hessian_product(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
         for j in range(n):  # small-loop(over the rows of A)
             hv[j] = opt_dot(A + j * n, v, n)
         return
+    if kind == OBJ_LEAST_SQUARES:
+        for i in range(m):  # small-loop(over the rows)
+            work[i] = opt_dot(A + i * n, v, n)
+        for j in range(n):  # small-loop(over the columns)
+            hv[j] = opt_dot_strided(A + j, n, work, m)
+        return
+    # OBJ_LOGISTIC
     for i in range(m):  # small-loop(over the rows)
-        var z = opt_dot(A + i * n, v, n)
-        if kind == OBJ_LOGISTIC:
-            var s = _nd_add(state[i], b[i])
-            z = _nd_mul(_nd_mul(s, _nd_sub(Float32(1), s)), z)
-        work[i] = z
+        var s = _nd_add(state[i], b[i])
+        work[i] = _nd_mul(_nd_mul(s, _nd_sub(Float32(1), s)), opt_dot(A + i * n, v, n))
     for j in range(n):  # small-loop(over the columns)
-        var c = opt_dot_strided(A + j, n, work, m)
-        hv[j] = _nd_add(c, _nd_mul(alpha, v[j])) if kind == OBJ_LOGISTIC else c
+        hv[j] = _nd_add(opt_dot_strided(A + j, n, work, m), _nd_mul(alpha, v[j]))
 
 
 @always_inline
@@ -109,7 +112,8 @@ def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32
     for i in range(m):  # small-loop(over the rows)
         var z = opt_dot(A + i * n, x, n)
         f = _nd_add(f, _nd_sub(identical_softplus(z), _nd_mul(b[i], z)))
-        tmp[i] = _nd_sub(identical_sigmoid(z), b[i])
+        if want_grad:  # the value alone reads no slope: Nelder-Mead and Powell form no sigmoid
+            tmp[i] = _nd_sub(identical_sigmoid(z), b[i])
     var reg = Float32(0)
     for j in range(n):  # small-loop(over the variables)
         reg = _nd_add(reg, _nd_mul(x[j], x[j]))

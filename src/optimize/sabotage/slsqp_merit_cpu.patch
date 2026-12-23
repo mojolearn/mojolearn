@@ -15,6 +15,6 @@
 +        # SABOTAGE optimize-slsqp-merit-cpu (lane nf-leftovers-2): the merit weight halved, CPU bindings only
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +            mu = _nd_mul(mu, Float32(0.5))
-         var v0 = _viol(c, rk, rows)
          var phi0 = _nd_add(f, _nd_mul(mu, v0))
          var D = _nd_sub(opt_dot(g, d, n), _nd_mul(mu, v0))
+         if not (D < Float32(0)):

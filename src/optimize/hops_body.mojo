@@ -24,7 +24,7 @@ from optimize.usermodel_objective import OBJ_USER
 from optimize.words import (
     MI_FUN, MI_NFEV, MI_STATUS, MIN_SUCCESS, MM_SUCCESS, XF_LEN, XI_FUN, XI_LEN, XI_NFEV, XI_NJEV, XI_STATUS,
 )
-from randstreams.stream import RandStream, rs_normal_words, rs_stream_words, rs_u32_at, rs_unit
+from randstreams.stream import RandStream, rs_block, rs_normal_words, rs_stream_words, rs_u32_at, rs_unit, rs_word
 from usermodel.arith import uexp, ulog, upow
 from usermodel.eval import um_value
 
@@ -219,9 +219,10 @@ def hop_unit[BFGS: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
 
 @always_inline
 def _rest(x: Float32, r: Float32) -> Float32:
-    """fmod(x, r), r > 0 (H3)."""
+    """fmod(x, r), r > 0 (H3); 0 where r is no positive finite number (a box whose width float32 flushes or overflows:
+    the loops below would not end)."""
     var left = opt_abs(x)
-    if not (left < _nd_inf()):
+    if not (left < _nd_inf()) or not (r > Float32(0) and r < _nd_inf()):
         return Float32(0)
     var top = r
     while top <= _nd_mul(Float32(0.5), left):  # small-loop(over the exponents between r and |x|: under 160)
@@ -242,8 +243,15 @@ def _uniform(rand: RandStream, mut draw: Int) -> Float32:
 @always_inline
 def _visit(rand: RandStream, mut draw: Int, a: PF, sigma: Float32, power: Float32) -> Float32:
     """One draw of the visiting distribution: sigma z1 / |z2|^power."""
-    var z1 = rs_normal_words(rs_u32_at(rand, UInt64(draw)), rs_u32_at(rand, UInt64(draw + 1)))
-    var z2 = rs_normal_words(rs_u32_at(rand, UInt64(draw + 2)), rs_u32_at(rand, UInt64(draw + 3)))
+    # words draw .. draw + 3 lie in one block of the generator, or in two
+    var off = draw & 3
+    var here = rs_block(rand, UInt64(draw >> 2))
+    var after = here
+    if off != 0:
+        after = rs_block(rand, UInt64((draw >> 2) + 1))
+    var z1 = rs_normal_words(rs_word(here, off), rs_word(here, off + 1) if off < 3 else after[0])
+    var z2 = rs_normal_words(rs_word(here, off + 2) if off < 2 else rs_word(after, off - 2),
+                             rs_word(here, 3) if off < 1 else rs_word(after, off - 1))
     draw += 4
     var v = _nd_div(_nd_mul(sigma, z1), uexp(_nd_mul(power, ulog(opt_abs(z2)))))
     return Float32(0) if opt_is_nan(v) else v
@@ -332,7 +340,9 @@ def anneal_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             if iteration >= maxiter:
                 going = False
                 break
-            if temperature < restart:
+            # (the first temperature is the initial one, never under the restart's: a ratio that rounds to 1 in float32
+            # would restart for ever)
+            if i > 0 and temperature < restart:
                 _somewhere(rand, draw, lo, hi, x, n)
                 if not _start(plan, scr, rand, draw, lo, hi, x, n, f, nfev):
                     code = ANNEAL_NO_START

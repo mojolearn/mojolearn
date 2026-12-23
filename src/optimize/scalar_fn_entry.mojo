@@ -5,9 +5,11 @@ of one variable). THE FUNCTION is a UserObjective, minimize's own form of a call
 program of one input value and one output value: optimize/fn_shared.mojo `opt_objective_plan`), never a Python
 callable; its derivative is the program's (the reverse sweep of usermodel/eval.mojo) or a second program's.
 
-HOST FUNCTIONS ON EVERY COLUMN, as linear_sum_assignment: one solve is one chain of evaluations of one float32
-variable, each choosing the next, so there is nothing to split; newton's many starts are the independent units and run
-across the host's workers. The bodies: optimize/scalar_body.mojo and optimize/root_body.mojo, float32.
+WHERE THEY RUN: one solve is one chain of evaluations of one float32 variable, each choosing the next, so there is
+nothing to split: a host function on every column (a GPU library says so where the program holds an array of data,
+`_on_host`). newton's many starts are independent units: a device thread each in a GPU library, across the host's
+workers in a CPU one (`_solve_open`). The bodies: optimize/scalar_body.mojo, optimize/root_body.mojo and
+optimize/open_root_body.mojo, float32.
 
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
   arrays 0  bracket (minimize_scalar, root_scalar) or x0 (newton); 1 bounds (minimize_scalar)
@@ -17,11 +19,9 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own word
         84 maxiter (-1: the method's own); 85 disp; 82, 83 and addresses 8, 9 the options dict
   floats 0  x0 (root_scalar) or a (brentq, bisect); 1 x1 or b; 2 xtol or tol; 3 rtol
 Python-free, no state; one copy of each program's plan per call, the scratch allocated once per solving task."""
-from std.math import ceildiv
 from checks.numerics import _nd_inf
-from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr, f5_mint
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work
+from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_abi import MEMBER_F32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
@@ -30,19 +30,26 @@ from optimize.fn_shared import (
 )
 from optimize.fn_shared import opt_put_one as _scalar_field, opt_put_int as _int_field, opt_put_flag as _flag_field
 from optimize.fn_shared import opt_mint_noted as _mint
-from optimize.linalg_body import PF, opt_abs
+from optimize.linalg_body import opt_abs
+from optimize.open_root_body import (
+    NF_LEN, NF_RTOL, NF_TOL, NF_X1, NQ_HAS2, NQ_HAS_X1, NQ_LEN, NQ_MAXITER, NQ_OWN, NQ_OWN2, NQ_PLAN, NQ_SECOND,
+    NQ_SLOPE, NQ_SLOTS, NQ_X0, open_scratch,
+)
+from optimize.open_root_body import OptProgramFn as _ProgramFn
 from optimize.root_body import (
-    OptSlopeFn, root_bracketed, root_newton, root_secant, RR_X, RR_IT, RR_CALLS, RR_FLAG, RR_NOTE, RR_AUX, RR_LEN,
-    RF_CONVERGED, RF_SIGN, RF_LIMIT, RF_VALUE, RN_ZERO_SLOPE, RN_SECANT, ROOT_BISECT, ROOT_BRENTQ, ROOT_BRENTH,
-    ROOT_RIDDER, ROOT_TOMS748, ROOT_NEWTON, ROOT_SECANT, ROOT_HALLEY,
+    root_bracketed, RR_X, RR_IT, RR_CALLS, RR_FLAG, RR_NOTE, RR_AUX, RR_LEN, RF_CONVERGED, RF_SIGN, RF_LIMIT, RF_VALUE,
+    RN_ZERO_SLOPE, RN_SECANT, ROOT_BISECT, ROOT_BRENTQ, ROOT_BRENTH, ROOT_RIDDER, ROOT_TOMS748, ROOT_NEWTON,
+    ROOT_SECANT, ROOT_HALLEY,
 )
 from optimize.scalar_body import (
-    OptScalarFn, opt_scalar_min, opt_scalar_bounded, SR_X, SR_F, SR_NIT, SR_NFEV, SR_FLAG, SR_LEN, SF_OK, SF_MAXITER,
-    SF_NAN, SF_BRACKET, SF_BRACKET_LIMIT, SF_BRACKET_VALUES,
+    opt_scalar_min, opt_scalar_bounded, SR_X, SR_F, SR_NIT, SR_NFEV, SR_FLAG, SR_LEN, SF_OK, SF_MAXITER, SF_NAN,
+    SF_BRACKET, SF_BRACKET_LIMIT, SF_BRACKET_VALUES,
 )
-from usermodel.eval import um_value, um_value_grad
+from optimize.search_cells import SU_OPEN_HALLEY, SU_OPEN_NEWTON, SU_OPEN_SECANT
+from optimize.search_request import block_put
+from optimize.search_run import SearchRun
 from usermodel.lower import um_plan_header
-from usermodel.words import UH_D, UH_SLOTS
+from usermodel.words import UH_D, UH_NCONST, UH_NINST, UH_SLOTS
 
 comptime OPTIMIZE_FN_MINIMIZE_SCALAR = 5
 comptime OPTIMIZE_FN_ROOT_SCALAR = 6
@@ -78,52 +85,17 @@ comptime _MOST = 16777216
 comptime _U = MutPointer[Float32, MutUntrackedOrigin]
 
 
-@fieldwise_init
-struct _ProgramFn(Copyable, Movable, OptScalarFn):
-    """A lowered program of one variable. (A struct field cannot expose AnyOrigin: the pointers are held untracked;
-    the caller's lists outlive every call.)"""
-
-    var plan: _U
-    var scr: _U
-    var x: _U
-
-    @always_inline
-    def at(self, t: Float32) -> Float32:
-        self.x[0] = t
-        return um_value(self.plan.unsafe_origin_cast[MutAnyOrigin](), self.scr.unsafe_origin_cast[MutAnyOrigin](),
-                        self.x.unsafe_origin_cast[MutAnyOrigin]())
-
-
-@fieldwise_init
-struct _SlopeFn(Copyable, Movable, OptSlopeFn):
-    """A lowered program with its derivatives: `d` the slope's program, or none (`own`: the function's own reverse
-    sweep); `d2` the second derivative's, or none (`own2`: the slope program's reverse sweep)."""
-
-    var f: _ProgramFn
-    var d: _U
-    var d2: _U
-    var own: Bool
-    var own2: Bool
-    var has2: Bool
-
-    @always_inline
-    def at(self, t: Float32) -> Float32:
-        return self.f.at(t)
-
-    def eval(self, t: Float32, dst: PF):
-        var scr = self.f.scr.unsafe_origin_cast[MutAnyOrigin]()
-        var x = self.f.x.unsafe_origin_cast[MutAnyOrigin]()
-        x[0] = t
-        if self.own:
-            dst[0] = um_value_grad(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x, dst + 1)
-        else:
-            dst[0] = um_value(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x)
-            if self.own2:
-                dst[1] = um_value_grad(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x, dst + 2)
-            else:
-                dst[1] = um_value(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x)
-        if self.has2:
-            dst[2] = um_value(self.d2.unsafe_origin_cast[MutAnyOrigin](), scr, x)
+def _on_host(plan: List[Float32], name: String) -> String:
+    """What a GPU library says of a solve over ONE number: nothing, since a chain of evaluations of one number, each
+    choosing the next, is CPU work by nature (core/host_ran.mojo); unless the program holds an ARRAY of data (more
+    constant words than its instructions have scalar operands), which makes each evaluation data-sized: then the
+    notice."""
+    comptime if HOST_RAN_REPORTS:
+        if um_plan_header(plan, UH_NCONST) > 2 * um_plan_header(plan, UH_NINST):
+            return host_ran_text("optimize." + name, "every evaluation of the program over its "
+                                 + String(um_plan_header(plan, UH_NCONST)) + " words of data",
+                                 "a function of one number is evaluated one point at a time")
+    return String("")
 
 
 def _plan_of(handle: Int, name: String, where: String) raises -> List[Float32]:
@@ -267,7 +239,7 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
     if method == _BOUNDED:
         fields.append(_int_field("status", flag))
     _ = len(scr)
-    _mint(fields^, notices, category, result)
+    _mint(fields^, notices, category, result, _on_host(plan, "minimize_scalar"))
 
 
 # ---------------------------------------------------------------- the roots
@@ -423,7 +395,7 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_scalar_field("root", r[RR_X]))
     _root_results(r, method, method == ROOT_NEWTON and q[_I_FPRIME] == 0, fields)
-    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result)
+    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, "root_scalar"))
 
 
 def _root_results(r: List[Float32], method: Int, own_slope: Bool, mut fields: List[ResultArray]):
@@ -461,7 +433,7 @@ def _bracket_root(name: String, method: Int, q: F5IntPtr, f: F5FloatPtr, result:
     fields.append(_scalar_field("root", r[RR_X]))
     if q[_I_FULL_OUTPUT] != 0:
         _root_results(r, method, False, fields)
-    f5_mint(fields^, result)
+    _mint(fields^, List[String](), MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, name))
 
 
 def _open_checks(tol: Float64, rtol: Float64, maxiter: Int) raises:
@@ -486,8 +458,9 @@ def _open_notice(r: List[Float32], t: Int, mut notices: List[String]):
 
 def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0: Int, count: Int, x1: Float32,
                 has_x1: Bool, tol: Float64, rtol: Float64, maxiter: Int, mut r: List[Float32]) raises:
-    """newton, halley or secant from each of the `count` starts at x0 into r (RR_LEN words a start), the starts split
-    across the host's workers, each task with its own scratch."""
+    """newton, halley or secant from each of the `count` starts at x0 into r (RR_LEN words a start): one start is a
+    chain of steps on one number and runs on the host; many starts are the independent units of one launch, a device
+    thread each in a GPU library, split over the cores in a CPU one (optimize/open_root_body.mojo)."""
     var d = List[Float32](length=1, fill=Float32(0))
     var d2 = List[Float32](length=1, fill=Float32(0))
     var own = q[_I_FPRIME] == 0
@@ -503,39 +476,39 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
     if has2:
         d2 = _plan_of(q[_I_FPRIME2], "fprime2", where)
         slots = max(slots, um_plan_header(d2, UH_SLOTS))
-    var per = 2 * slots + 1
-    var tasks = host_predict_task_count_work(count, count * len(plan) * maxiter)
-    var chunk = ceildiv(count, tasks)
-    var plan_at = Int(plan.unsafe_ptr())
-    var d_at = Int(d.unsafe_ptr())
-    var d2_at = Int(d2.unsafe_ptr())
-    var r_at = Int(r.unsafe_ptr())
-    var tol32 = Float32(tol)
-    var rtol32 = Float32(rtol)
+    var a = List[Float32](length=NF_LEN, fill=Float32(0))
+    a[NF_TOL] = Float32(tol)
+    a[NF_RTOL] = Float32(rtol)
+    a[NF_X1] = x1
+    var words = List[Int32](length=NQ_LEN, fill=Int32(0))
+    words[NQ_X0] = Int32(len(a))
+    a.extend(Span(unsafe_ptr=_U(unsafe_from_address=x0), length=count))
+    words[NQ_PLAN] = Int32(block_put(a, plan))
+    words[NQ_SLOPE] = Int32(block_put(a, d))
+    words[NQ_SECOND] = Int32(block_put(a, d2))
+    words[NQ_SLOTS] = Int32(slots)
+    words[NQ_OWN] = Int32(1 if own else 0)
+    words[NQ_OWN2] = Int32(1 if own2 else 0)
+    words[NQ_HAS2] = Int32(1 if has2 else 0)
+    words[NQ_HAS_X1] = Int32(1 if has_x1 else 0)
+    words[NQ_MAXITER] = Int32(maxiter)
+    var work = len(plan) * maxiter
+    if count == 1:
+        r = _open_run[False](a^, words^, method, 1, slots, work)
+    else:
+        r = _open_run[HOST_RAN_REPORTS](a^, words^, method, count, slots, work)
 
-    def task(u: Int) {imm plan_at, imm d_at, imm d2_at, imm r_at, imm x0, imm count, imm chunk, imm per, imm method,
-                      imm own, imm own2, imm has2, imm x1, imm has_x1, imm tol32, imm rtol32, imm maxiter}:
-        var scr = List[Float32](length=per + 3, fill=Float32(0))
-        var words = _U(unsafe_from_address=Int(scr.unsafe_ptr()))
-        var fun = _ProgramFn(_U(unsafe_from_address=plan_at), words, words + per - 1)
-        var slope = _SlopeFn(fun.copy(), _U(unsafe_from_address=d_at), _U(unsafe_from_address=d2_at), own, own2, has2)
-        var starts = _U(unsafe_from_address=x0)
-        for t in range(u * chunk, min(count, (u + 1) * chunk)):  # native data loop (one host task's starts)
-            var row = (_U(unsafe_from_address=r_at) + t * RR_LEN).unsafe_origin_cast[MutAnyOrigin]()
-            var dv = (words + per).unsafe_origin_cast[MutAnyOrigin]()
-            if method == ROOT_SECANT:
-                root_secant(fun, starts[t], x1, has_x1, tol32, rtol32, maxiter, row)
-            elif method == ROOT_HALLEY:
-                root_newton[_SlopeFn, True](slope, starts[t], tol32, rtol32, maxiter, dv, row)
-            else:
-                root_newton[_SlopeFn, False](slope, starts[t], tol32, rtol32, maxiter, dv, row)
-        _ = len(scr)
 
-    host_parallelize(task, tasks)
-    _ = len(plan)
-    _ = len(d)
-    _ = len(d2)
-    _ = len(r)
+def _open_run[DEVICE: Bool](var a: List[Float32], var q: List[Int32], method: Int, count: Int, slots: Int,
+                            work: Int) raises -> List[Float32]:
+    var s = SearchRun[DEVICE](a^, q^, count * RR_LEN, open_scratch(slots), count, work)
+    if method == ROOT_SECANT:
+        s.run[SU_OPEN_SECANT](count)
+    elif method == ROOT_HALLEY:
+        s.run[SU_OPEN_HALLEY](count)
+    else:
+        s.run[SU_OPEN_NEWTON](count)
+    return s.words(0, count * RR_LEN)
 
 
 def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -612,7 +585,8 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                     zero_at[t] = UInt8(1)
             fields.append(oks^)
             fields.append(zeros^)
-    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result)
+    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result,
+          _on_host(plan, "newton") if count == 1 else String(""))
 
 
 def scalar_fn_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:

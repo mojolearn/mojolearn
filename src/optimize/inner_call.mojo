@@ -146,10 +146,8 @@ struct InnerCall(Movable):
     def numbers(self, name: String, count: Int) raises -> List[Float32]:
         var result = result_at(self.handle)
         ref f = result[].arrays[result_field(result, name)]
-        var src = _F32P(unsafe_from_address=Int(f.data.unsafe_ptr()))
         var l = List[Float32](capacity=count)
-        for k in range(count):  # PACK: one field's words
-            l.append(src[k])
+        l.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=Int(f.data.unsafe_ptr())), length=count))
         return l^
 
     def done(mut self, mut notes: SearchNotes) raises:

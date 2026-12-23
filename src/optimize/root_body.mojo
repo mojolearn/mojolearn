@@ -54,7 +54,7 @@ comptime ROOT_NEWTON = 5
 comptime ROOT_SECANT = 6
 comptime ROOT_HALLEY = 7
 
-comptime ROOT_RTOL_MIN = Float32(4.76837158203125e-07)  # 2^-21 (R3)
+comptime ROOT_RTOL_MIN = Float32(4.76837158203125e-07)  # 2^-21 (R3): scipy's own rule in float32's epsilon
 comptime _SECANT_EPS = Float32(1.0e-4)  # scipy's offset of the second start
 comptime _F32_EPS = Float32(1.1920928955078125e-07)
 comptime _TOMS_APART = Float32(3.814697265625e-06)  # 32 float32 epsilons (scipy: float64's)

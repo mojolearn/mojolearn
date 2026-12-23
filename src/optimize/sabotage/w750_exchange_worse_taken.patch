@@ -5,8 +5,8 @@ diff --git a/optimize/qap_body.mojo b/optimize/qap_body.mojo
                  var gain = _exchange(A, B, p, n, i, j, size)
                  if maximize:
                      gain = -gain
--                if gain < -_nd_mul(QAP_NOISE, size):
-+                if gain > _nd_mul(QAP_NOISE, size):  # SABOTAGE (w750-exchange-worse-taken)
+-                if gain < -_nd_mul(noise, size):
++                if gain > _nd_mul(noise, size):  # SABOTAGE (w750-exchange-worse-taken)
                      var held = p[i]
                      p[i] = p[j]
                      p[j] = held

@@ -859,6 +859,7 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
         var h = pk_s(t_new, t)
         h_abs = h
         # y_predict = sum D[:order+1]; scale; psi = D[1:order+1]^T gamma[1:order+1] / alpha[order]
+        var alpha = _bdf_alpha(order)
         for i in range(n):
             var acc = Float32(0)
             for k in range(order + 1):
@@ -868,8 +869,8 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             var ps = Float32(0)
             for k in range(1, order + 1):
                 ps = pk_fma(ws[o.dd + k * n + i], _bdf_gamma(k), ps)
-            ws[o.psi + i] = pk_q(ps, _bdf_alpha(order))
-        var c = pk_q(h, _bdf_alpha(order))
+            ws[o.psi + i] = pk_q(ps, alpha)
+        var c = pk_q(h, alpha)
         var converged = False
         while not converged:  # driver-loop: over at most two Newton solves (the second with a fresh Jacobian)
             if not o.lu_ok:

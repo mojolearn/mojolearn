@@ -21,13 +21,17 @@ exchange's gain is summed directly (4 n products), not as the difference of two 
 
 THE PINNED DECISIONS:
   A1 every sum is an ascending fold; a sum over the matrix is the rows' folds, in order.
-  A2 an exchange counts as better when its gain passes 2^-20 of the size of its own terms: a smaller one is rounding."""
+  A2 an exchange counts as better when its gain passes 2^-20 of the size of its own terms, or n 2^-24 of it for more
+     than 16 nodes: a smaller one is rounding (the fold of n terms is within that of the true sum), and a search that
+     took it could come back to an assignment it left and never end."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
-from optimize.linalg_body import PF, PI, opt_abs, opt_dot, opt_sqrt
-from randstreams.stream import rs_stream_words, rs_u32_at, rs_unit
+from optimize.linalg_body import PF, PI, opt_abs, opt_dot, opt_max, opt_sqrt
+from randstreams.stream import rs_block, rs_stream_words, rs_unit, rs_word
 
 comptime QAP_STREAM = UInt32(0xD4000000)
-comptime QAP_NOISE = Float32(9.5367431640625e-07)
+# (A2: reasoned, not measured; they change which exchanges are taken, the same way on every column)
+comptime QAP_NOISE = Float32(9.5367431640625e-07)      # 2^-20
+comptime QAP_ROUNDING = Float32(5.9604644775390625e-08)  # 2^-24, half a float32 spacing of 1
 
 # ---- the ints
 comptime AQ_N = 0
@@ -209,16 +213,21 @@ def fq_random_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var r = ws + u
     var rand = rs_stream_words(q[AQ_SEED_LO].cast[DType.uint32](), q[AQ_SEED_HI].cast[DType.uint32](), UInt32(0),
                                QAP_STREAM)
-    for e in range(u * u):  # native data loop (over the entries)
-        K[e] = rs_unit(rs_u32_at(rand, UInt64(e)))
+    for block in range((u * u + 3) // 4):  # native data loop (over the entries: the generator makes four at a time)
+        var four = rs_block(rand, UInt64(block))
+        for e in range(4 * block, min(4 * block + 4, u * u)):  # small-loop(one block's entries)
+            K[e] = rs_unit(rs_word(four, e & 3))
     for i in range(u):  # native data loop (over the rows)
         r[i] = Float32(1)
     for _ in range(1001):  # small-loop(over the scalings)
         for j in range(u):  # native data loop (over the columns)
-            var acc = Float32(0)
-            for i in range(u):  # native data loop (over the rows, ascending)
-                acc = _nd_add(acc, _nd_mul(r[i], K[i * u + j]))
-            c[j] = _nd_div(Float32(1), acc)
+            c[j] = Float32(0)
+        for i in range(u):  # native data loop (over the rows, ascending: every column's fold, a row at a time)
+            var ri = r[i]
+            for j in range(u):  # native data loop (over the columns)
+                c[j] = _nd_add(c[j], _nd_mul(ri, K[i * u + j]))
+        for j in range(u):  # native data loop (over the columns)
+            c[j] = _nd_div(Float32(1), c[j])
         var settled = True
         for i in range(u):  # native data loop (over the rows)
             var acc = opt_dot(K + i * u, c, u)
@@ -277,6 +286,7 @@ def two_opt_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var p = s + AI_LEN
     var free = Int(q[AQ_FREE])
     var maximize = q[AQ_MAXIMIZE] != Int32(0)
+    var noise = opt_max(QAP_NOISE, _nd_mul(Float32(n), QAP_ROUNDING))  # A2
     var low = 0
     var high = 0
     var going = True
@@ -296,7 +306,7 @@ def two_opt_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
                 var gain = _exchange(A, B, p, n, i, j, size)
                 if maximize:
                     gain = -gain
-                if gain < -_nd_mul(QAP_NOISE, size):
+                if gain < -_nd_mul(noise, size):
                     var held = p[i]
                     p[i] = p[j]
                     p[j] = held

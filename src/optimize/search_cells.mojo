@@ -18,9 +18,13 @@ from optimize.qap_body import (
     fq_gradient_unit, fq_move_unit, fq_random_unit, fq_score_unit, fq_spread_unit, fq_step_row_unit,
     fq_step_spread_unit, fq_step_unit, two_opt_unit,
 )
+from optimize.open_root_body import open_unit
+from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
 from optimize.roots_body import ROOT_KRYLOV, root_unit
 from optimize.rules_body import rules_unit
-from optimize.tools_body import bounded_unit, difference_unit, rosen_unit, search_line_unit, slope_unit
+from optimize.tools_body import (
+    bounded_unit, difference_base_unit, difference_unit, rosen_unit, search_line_unit, slope_unit,
+)
 from optimize.trf_linear_body import trf_linear_unit
 
 #: root_unit's method m is code SU_ROOT + m (optimize/roots_body.mojo ROOT_*, at most 15)
@@ -72,6 +76,11 @@ comptime SU_DIRECT_VALUE = 62
 comptime SU_DIRECT_SPLIT = 63
 comptime SU_DIRECT_END = 64
 comptime SU_DIRECT_CLOSE = 65
+#: optimize.newton's three methods, a start a unit
+comptime SU_OPEN_NEWTON = 66
+comptime SU_OPEN_SECANT = 67
+comptime SU_OPEN_HALLEY = 68
+comptime SU_DIFFERENCE_BASE = 69
 
 
 @always_inline
@@ -139,6 +148,14 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         search_line_unit(t, a, q, s, ws)
     elif OP == SU_DIFFERENCE:
         difference_unit(t, a, q, s, ws)
+    elif OP == SU_DIFFERENCE_BASE:
+        difference_base_unit(t, a, q, s, ws)
+    elif OP == SU_OPEN_NEWTON:
+        open_unit[ROOT_NEWTON](t, a, q, s, ws)
+    elif OP == SU_OPEN_SECANT:
+        open_unit[ROOT_SECANT](t, a, q, s, ws)
+    elif OP == SU_OPEN_HALLEY:
+        open_unit[ROOT_HALLEY](t, a, q, s, ws)
     elif OP == SU_SLOPE:
         slope_unit(t, a, q, s, ws)
     elif OP == SU_ROSEN:

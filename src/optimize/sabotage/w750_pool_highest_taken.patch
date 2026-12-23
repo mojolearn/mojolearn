@@ -1,12 +1,12 @@
 diff --git a/optimize/direct_body.mojo b/optimize/direct_body.mojo
 --- a/optimize/direct_body.mojo
 +++ b/optimize/direct_body.mojo
-@@ -391,7 +391,7 @@
-         for j in range(n):  # small-loop(over the variables)
+@@ -605,7 +605,7 @@
              y[j] = _nd_div(y[j], dd) if dd > Float32(0) else Float32(0)
+         there[i] = opt_dot(y, y, n)
      for c in range(count):  # native data loop (over the points that are not above it)
 -        if c == t or f[c] > f[t]:
 +        if c == t or f[c] < f[t]:  # SABOTAGE (w750-pool-highest-taken): the local maxima
              continue
          var image = Y + c * n
-         var size = opt_sqrt(opt_dot(image, image, n))
+         var size = opt_sqrt(there[c])

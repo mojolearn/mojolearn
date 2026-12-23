@@ -5,8 +5,8 @@ diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
              h = _nd_sub(x[t], a[t])
      um_outputs(plan, scr, x, dst)
      for e in range(count):  # small-loop(over the program's values)
--        dst[e] = _nd_div(_nd_sub(dst[e], f0[e]), h)
-+        dst[e] = _nd_mul(_nd_sub(dst[e], f0[e]), h)  # SABOTAGE (w750-difference-undivided)
+-        column[e * units] = _nd_div(_nd_sub(dst[e], f0[e]), h)
++        column[e * units] = _nd_mul(_nd_sub(dst[e], f0[e]), h) # SABOTAGE (w750-difference-undivided)
 
 
  @always_inline

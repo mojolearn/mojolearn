@@ -479,26 +479,32 @@ def direct_close_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
 comptime PQ_N = 0
 comptime PQ_PLAN = 1
 comptime PQ_SLOTS = 2
-comptime PQ_POINTS = 3     # the points sampled so far
-comptime PQ_ROOM = 4       # the points `s` has room for
-comptime PQ_LEN = 5
-# ---- `s`: the points in the unit cube (room x n), the values (room), the flags (room)
+comptime PQ_ROOM = 3       # the points `s` has room for
+comptime PQ_LEN = 4
+# ---- `s`: the points in the unit cube (room x n), the values (room), the flags (room), then the round's two words: the
+# first point it samples (the ones before keep their values) and the points sampled with it
+comptime PS_FIRST = 0
+comptime PS_POINTS = 1
+comptime PS_LEN = 2
 
 comptime POOL_IN_CONE = Float32(1.0e-3)
 
 
 @always_inline
 def pool_scratch(n: Int, slots: Int, points: Int) -> Int:
-    """The images and the cone's generators (points x n each), the cone test's words, or a point's evaluation."""
-    return 2 * points * n + 5 * n + n * n + 4 + n + 2 * slots
+    """The images and the cone's generators (points x n each), a word a point, the cone test's words, or a point's
+    evaluation."""
+    return 2 * points * n + points + 5 * n + n * n + 4 + n + 2 * slots
 
 
 @always_inline
 def pool_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    """The value at sampled point t."""
+    """The value at the round's new point t."""
     var n = Int(q[PQ_N])
-    var p = s + t * n
-    s[Int(q[PQ_ROOM]) * n + t] = _at(a + Int(q[PQ_PLAN]), ws + n, p, a, a + n, ws, n)
+    var room = Int(q[PQ_ROOM])
+    var i = Int(s[room * (n + 2) + PS_FIRST]) + t
+    var p = s + i * n
+    s[room * n + i] = _at(a + Int(q[PQ_PLAN]), ws + n, p, a, a + n, ws, n)
 
 
 @always_inline
@@ -576,14 +582,15 @@ def _outside_cone(D: PF, count: Int, skip: Int, b: PF, n: Int, own: PF) -> Bool:
 def pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The flag of sampled point t: 1 when its value is less than every neighbour's."""
     var n = Int(q[PQ_N])
-    var count = Int(q[PQ_POINTS])
     var room = Int(q[PQ_ROOM])
+    var count = Int(s[room * (n + 2) + PS_POINTS])
     var p = s + t * n
     var f = s + room * n
     var flag = f + room + t
     var Y = ws
     var D = ws + count * n
-    var b = D + count * n
+    var there = D + count * n  # 0 for a point at p itself, whose image is no point
+    var b = there + count
     var own = b + n
     flag[0] = Float32(0)
     if not (f[t] < _FAR):
@@ -596,11 +603,12 @@ def pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             dd = _nd_add(dd, _nd_mul(y[j], y[j]))
         for j in range(n):  # small-loop(over the variables)
             y[j] = _nd_div(y[j], dd) if dd > Float32(0) else Float32(0)
+        there[i] = opt_dot(y, y, n)
     for c in range(count):  # native data loop (over the points that are not above it)
         if c == t or f[c] > f[t]:
             continue
         var image = Y + c * n
-        var size = opt_sqrt(opt_dot(image, image, n))
+        var size = opt_sqrt(there[c])
         if not (size > Float32(0)):
             continue  # the same point
         for j in range(n):  # small-loop(over the variables)
@@ -608,9 +616,12 @@ def pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
         for i in range(count):  # native data loop (over the sampled points: the cone's generators)
             var y = Y + i * n
             var d = D + i * n
-            var own_size = opt_dot(y, y, n)
+            if not (there[i] > Float32(0)):
+                for j in range(n):  # small-loop(over the variables)
+                    d[j] = Float32(0)
+                continue
             for j in range(n):  # small-loop(over the variables)
-                d[j] = _nd_sub(y[j], image[j]) if own_size > Float32(0) else Float32(0)
+                d[j] = _nd_sub(y[j], image[j])
             var length = opt_sqrt(opt_dot(d, d, n))
             for j in range(n):  # small-loop(over the variables)
                 d[j] = _nd_div(d[j], length) if length > Float32(0) else Float32(0)

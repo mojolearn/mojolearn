@@ -64,11 +64,8 @@ struct _Augmented(Copyable, KrylovPair, Movable):
 
     @always_inline
     def apply(self, v: PF, dst: PF):
-        for i in range(self.m):  # native data loop (over the rows)
-            var acc = Float32(0)
-            for k in range(self.n):  # small-loop(over the variables, ascending)
-                acc = _nd_add(acc, _nd_mul(self.A[k * self.m + i], _nd_mul(self.d[k], v[k])))
-            dst[i] = acc
+        _image(self.A.unsafe_origin_cast[MutAnyOrigin](), self.d.unsafe_origin_cast[MutAnyOrigin](), v, self.m, self.n,
+               dst)
         for k in range(self.n):  # small-loop(over the variables)
             dst[self.m + k] = _nd_mul(self.c[k], v[k])
 
@@ -83,12 +80,14 @@ struct _Augmented(Copyable, KrylovPair, Movable):
 
 @always_inline
 def _image(A: PF, d: PF, s: PF, m: Int, n: Int, dst: PF):
-    """dst = A (d s)."""
+    """dst = A (d s), each word's fold over the variables ascending, formed a column of A at a time."""
     for i in range(m):  # native data loop (over the rows)
-        var acc = Float32(0)
-        for k in range(n):  # small-loop(over the variables, ascending)
-            acc = _nd_add(acc, _nd_mul(A[k * m + i], _nd_mul(d[k], s[k])))
-        dst[i] = acc
+        dst[i] = Float32(0)
+    for k in range(n):  # small-loop(over the variables, ascending)
+        var col = A + k * m
+        var v = _nd_mul(d[k], s[k])
+        for i in range(m):  # native data loop (over the rows)
+            dst[i] = _nd_add(dst[i], _nd_mul(col[i], v))
 
 
 @always_inline
@@ -305,8 +304,11 @@ def trf_linear_unit[LSMR: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
         else:
             for k in range(n):  # native data loop (over the columns)
                 var col = own + k * rows
-                for i in range(rows):  # native data loop (over one column)
-                    col[i] = _nd_mul(A[k * m + i], d[k]) if i < m else (root[k] if i - m == k else Float32(0))
+                for i in range(m):  # native data loop (over one column)
+                    col[i] = _nd_mul(A[k * m + i], d[k])
+                for i in range(m, rows):  # small-loop(over the diagonal block)
+                    col[i] = Float32(0)
+                col[m + k] = root[k]
             _free_newton(own, rhs, rows, n, none, own + rows * n, ph)
         for k in range(n):  # small-loop(over the variables)
             p[k] = _nd_mul(d[k], ph[k])

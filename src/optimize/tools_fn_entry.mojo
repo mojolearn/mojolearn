@@ -11,9 +11,12 @@ a host body: a GPU library says so in a notice.
 Bounds and LinearConstraint are VALUES: the arrays minimize takes as `bounds` and `constraints`.
 
 THE REQUEST (optimize/search_request.mojo): each function states its words."""
+from std.math import ceildiv
 from checks.numerics import _nd_add, _nd_inf, _nd_mul, _nd_nan, _nd_sub
 from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_mint, f5_text_field
 from core.host_finite_scan import host_all_finite_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 from core.member_abi import MEMBER_I32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
@@ -25,8 +28,9 @@ from optimize.qap_body import (
     AQ_SEED_LO, QAP_STREAM, qap_gradient, qap_p, qap_rows, qap_state,
 )
 from optimize.search_cells import (
-    SU_BOUNDED, SU_DIFFERENCE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_SCORE, SU_FQ_SPREAD, SU_FQ_STEP,
-    SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR, SU_TWO_OPT,
+    SU_BOUNDED, SU_DIFFERENCE, SU_DIFFERENCE_BASE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_SCORE,
+    SU_FQ_SPREAD, SU_FQ_STEP, SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR,
+    SU_TWO_OPT,
 )
 from optimize.search_request import (
     S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put, plan_slots,
@@ -147,7 +151,7 @@ def _steps(call: SearchCall, k: Int, n: Int) raises -> List[Float32]:
 
 def _differences[DEVICE: Bool](x: List[Float32], steps: List[Float32], along: List[Float32],
                                plan: List[Float32]) raises -> List[Float32]:
-    """The forward-difference Jacobian by columns, or the one difference along `along` (when not empty)."""
+    """The forward-difference Jacobian by rows, as scipy's, or the one difference along `along` (when not empty)."""
     var n = len(x)
     var a = x.copy()
     _ = block_put(a, steps)
@@ -161,10 +165,11 @@ def _differences[DEVICE: Bool](x: List[Float32], steps: List[Float32], along: Li
     q[EQ_PLAN] = Int32(block_put(a, plan))
     q[EQ_SLOTS] = Int32(plan_slots(plan))
     q[EQ_COUNT] = Int32(count)
-    var r = SearchRun[DEVICE](a^, q^, units * count, difference_scratch(n, plan_slots(plan), count), units,
-                              2 * len(plan))
+    var r = SearchRun[DEVICE](a^, q^, count + units * count, difference_scratch(n, plan_slots(plan), count), units,
+                              len(plan))
+    r.run[SU_DIFFERENCE_BASE](1)
     r.run[SU_DIFFERENCE](units)
-    return r.words(0, units * count)
+    return r.words(count, units * count)
 
 
 def approx_fprime_run[DEVICE: Bool](call: SearchCall) raises:
@@ -179,12 +184,8 @@ def approx_fprime_run[DEVICE: Bool](call: SearchCall) raises:
     if m == 1:
         fields.append(opt_put("jac", J, 0, _vector(n)))
     else:
-        var rows = List[Float32](capacity=m * n)
-        for i in range(m):  # PACK: the Jacobian by rows, as scipy's
-            for k in range(n):  # PACK: one row
-                rows.append(J[k * m + i])
         var shape: List[Int] = [m, n]
-        fields.append(opt_put("jac", rows, 0, shape))
+        fields.append(opt_put("jac", J, 0, shape))
     f5_mint(fields^, call.result)
 
 
@@ -314,6 +315,23 @@ def _linear_sides(call: SearchCall, k: Int, n: Int, none: Float32, mut dst: List
         dst.append(side[j if len(shape) == 1 else 0])
 
 
+def _by_columns(A: List[Float32], m: Int, n: Int, mut dst: List[Float32], at: Int):
+    """The row-major m x n matrix by columns into dst[at ..] (admission: the run's copy of the caller's matrix), the
+    columns across the host's workers."""
+    var tasks = host_predict_task_count_work(n, m * n)
+    var chunk = ceildiv(n, tasks)
+    var dst_at = Int(dst.unsafe_ptr())
+
+    def task(u: Int) {imm A, imm dst_at, imm m, imm n, imm at, imm chunk}:
+        for k in range(u * chunk, min(n, (u + 1) * chunk)):  # admission: one host task's columns, its own words of dst
+            var col = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_at) + at + k * m
+            for i in range(m):  # admission: one column
+                col[i] = A[i * n + k]
+
+    host_parallelize(task, tasks)
+    _ = len(dst)
+
+
 def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 A, 1 b, 2 lb, 3 ub; ints 77 the method (0 'trf', 1 'bvls'), 84 max_iter (-1: None), 85 lsq_solver
     (0 'exact', 1 'lsmr'), 86 lsmr_tol (0 None, 1 'auto', 2 a number), 87 lsmr_maxiter (-1: None); floats 0 tol,
@@ -364,9 +382,8 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     var a = List[Float32](length=1, fill=Float32(tol))
     if trf:
         a.append(Float32(call.f[1] if lsmr_kind == 2 else 0.01 * tol))
-    for k in range(n):  # admission: the matrix by columns
-        for i in range(m):  # admission: one column
-            a.append(A[i * n + k])
+    a.resize(len(a) + m * n, Float32(0))
+    _by_columns(A, m, n, a, len(a) - m * n)
     _ = block_put(a, b)
     _ = block_put(a, limits)
     var info = 3 * n + m
@@ -483,6 +500,24 @@ def _shuffled(nodes: List[Int], seed: UInt64) -> List[Int]:
     return l^
 
 
+def _in_order(M: List[Float32], order: List[Int], n: Int, mut dst: List[Float32], at: Int):
+    """The n x n matrix M with its rows and columns in `order`, into dst[at ..] (admission: the run's copy of the
+    caller's matrix), the rows across the host's workers."""
+    var tasks = host_predict_task_count_work(n, n * n)
+    var chunk = ceildiv(n, tasks)
+    var dst_at = Int(dst.unsafe_ptr())
+
+    def task(u: Int) {imm M, imm order, imm dst_at, imm n, imm at, imm chunk}:
+        for i in range(u * chunk, min(n, (u + 1) * chunk)):  # admission: one host task's rows, its own words of dst
+            var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_at) + at + i * n
+            var src = order[i] * n
+            for j in range(n):  # admission: one row
+                row[j] = M[src + order[j]]
+
+    host_parallelize(task, tasks)
+    _ = len(dst)
+
+
 def _score[DEVICE: Bool](r: SearchRun[DEVICE], n: Int, u: Int) raises -> Float32:
     """The objective of the assignment held: the rows' sums, in order."""
     r.run[SU_FQ_SCORE](n)
@@ -556,10 +591,8 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
             order_b.append(rest_b[k])
         var u = n - seeds
         var a = List[Float32](length=1 + 2 * n * n, fill=Float32(tol))
-        for i in range(n):  # admission: both matrices in the new order
-            for j in range(n):  # admission: one row
-                a[1 + i * n + j] = A[order_a[i] * n + order_a[j]]
-                a[1 + n * n + i * n + j] = B[order_b[i] * n + order_b[j]]
+        _in_order(A, order_a, n, a, 1)
+        _in_order(B, order_b, n, a, 1 + n * n)
         var r = SearchRun[DEVICE](a^, _qap_words(n, seeds, maximize, seed, List[Int]()), qap_state(n, u), 2 * u, n * n, n)
         _start_matrix(r, call, n, u)
         var cost = List[Float64](length=u * u, fill=0.0)

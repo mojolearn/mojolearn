@@ -886,30 +886,26 @@ def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: 
     var u_at = f5_addr(m_ub)
     var e_at = f5_addr(m_eq)
 
-    def _rows(t: Int) {imm d_at, imm simplex, imm m, imm mub, imm meq, imm width, imm s_at, imm c_at, imm u_at,
+    var word = 8 if simplex else 4  # the dtype's bytes
+    var ub = mub * word
+    var eq = meq * word
+
+    def _rows(t: Int) {imm d_at, imm width, imm word, imm m, imm ub, imm eq, imm s_at, imm c_at, imm u_at,
                        imm e_at}:
-        var src = t * width
-        for i in range(m):  # PACK: the rows of one problem (the door's words, in its dtype)
-            if simplex:
-                var d64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=d_at)
-                var mk = d64[src + i]
-                var rs = d64[src + m + i]
-                if i < mub:
-                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=u_at)[t * mub + i] = mk
-                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=s_at)[t * mub + i] = rs
-                else:
-                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e_at)[t * meq + i - mub] = mk
-                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c_at)[t * meq + i - mub] = rs
-            else:
-                var d32 = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=d_at)
-                var mk = d32[src + i]
-                var rs = d32[src + m + i]
-                if i < mub:
-                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=u_at)[t * mub + i] = mk
-                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=s_at)[t * mub + i] = rs
-                else:
-                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=e_at)[t * meq + i - mub] = mk
-                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_at)[t * meq + i - mub] = rs
+        # PACK: one problem's rows, its own words of the four fields: the marginals, then the residuals, each the
+        # inequality rows before the equality ones
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d_at) + t * width * word
+        var rest = src + m * word
+        if ub > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=u_at) + t * ub, src=src,
+                          count=ub)
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=s_at) + t * ub, src=rest,
+                          count=ub)
+        if eq > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=e_at) + t * eq, src=src + ub,
+                          count=eq)
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c_at) + t * eq,
+                          src=rest + ub, count=eq)
 
     if m > 0:
         host_parallelize(_rows, B)

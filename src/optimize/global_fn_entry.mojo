@@ -23,8 +23,8 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_store import ResultArray
 from core.tails64 import log_gamma
 from optimize.direct_body import (
-    DIRECT_FMIN, DIRECT_LEVEL, DIRECT_MAXFUN, DIRECT_MAXITER, DIRECT_VOLUME, PQ_LEN, PQ_N, PQ_PLAN, PQ_POINTS,
-    PQ_ROOM, PQ_SLOTS, TF_EPS, TF_FMIN, TF_FMIN_RTOL, TF_LEN, TF_SIDE, TF_VOL, TI_CODE, TI_DIVIDED, TI_FUN, TI_LEN,
+    DIRECT_FMIN, DIRECT_LEVEL, DIRECT_MAXFUN, DIRECT_MAXITER, DIRECT_VOLUME, PQ_LEN, PQ_N, PQ_PLAN, PQ_ROOM, PQ_SLOTS,
+    PS_LEN, TF_EPS, TF_FMIN, TF_FMIN_RTOL, TF_LEN, TF_SIDE, TF_VOL, TI_CODE, TI_DIVIDED, TI_FUN, TI_LEN,
     TI_NEW, TI_NFEV, TI_NIT, TQ_BIASED, TQ_LEN, TQ_MAXFUN, TQ_N, TQ_PLAN, direct_capacity, direct_scratch,
     direct_state, pool_scratch,
 )
@@ -711,7 +711,6 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     q[PQ_PLAN] = Int32(block_put(a, plan))
     q[PQ_SLOTS] = Int32(plan_slots(plan))
     q[PQ_ROOM] = Int32(room)
-    q[PQ_POINTS] = Int32(more)
     var table = sobol_table(n, False, UInt64(0)) if sobol else halton_table(n, False, UInt64(0))
     var pairs = List[Float32](capacity=2 * n)
     for j in range(n):  # admission: the variables' bounds
@@ -725,15 +724,16 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     var low = 0
     var f_low = _nd_inf()
     var x_low = List[Float32]()
+    # one run for every round: a round samples and evaluates its own points only
+    var r = SearchRun[DEVICE](a^, q^, room * (n + 2) + PS_LEN, pool_scratch(n, plan_slots(plan), room), room,
+                              room * room * n)
     for k in range(iters):  # driver-loop: over the rounds
         var points = more * (k + 1)
-        var words = q.copy()
-        words[PQ_POINTS] = Int32(points)
-        var r = SearchRun[DEVICE](a.copy(), words^, room * (n + 2), pool_scratch(n, plan_slots(plan), points), points,
-                                  points * points * n)
-        r.points(table, 0, points, 0)
-        r.run[SU_POOL_VALUE](points)
-        r.run[SU_POOL](points)
+        var round_words: List[Float32] = [Float32(more * k), Float32(points)]  # PS_FIRST, PS_POINTS
+        r.write(room * (n + 2), round_words)
+        r.points(table, more * k, more, more * k * n)
+        r.run[SU_POOL_VALUE](more, len(plan) + n)
+        r.run[SU_POOL](points, points * points * n)
         var found = r.words(room * n, 2 * room)
         var pool = List[Int]()
         var values = List[Float32]()

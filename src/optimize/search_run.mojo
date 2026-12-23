@@ -16,11 +16,11 @@ THE GPU: one thread per unit. A unit is a member of a population, a point of a g
 solve (a chain of steps, each reading the last: the independent units of a root finding call are its starts, as minimize's
 are its problems). THE HOST: the same units split over the cores.
 
-CARE: once per launch, the context's lookup and one enqueue. No state: a second binary compiling this file holds nothing;
-the device context is the optimize family's (optimize/device.mojo OPT_CTX_SLOT)."""
+CARE: once per launch, one enqueue (the context is looked up once a run). No state: a second binary compiling this
+file holds nothing; the device context is the optimize family's (optimize/device.mojo OPT_CTX_SLOT)."""
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
-from max.gpu.host import DeviceBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -84,6 +84,7 @@ struct SearchRun[DEVICE: Bool](Movable):
     var q: SearchWords[DType.int32, Self.DEVICE]
     var s: SearchWords[DType.float32, Self.DEVICE]
     var ws: SearchWords[DType.float32, Self.DEVICE]
+    var ctx: List[DeviceContext]  # the family's one context, looked up once a run (device; empty on the host)
     var per: Int
     var span: Int  # the units one launch takes (device), or the most tasks (host)
     var work: Int  # scalar operations of one unit, about
@@ -92,7 +93,9 @@ struct SearchRun[DEVICE: Bool](Movable):
         """`state`: s's words (zeros at first); `per`: one unit's scratch; `units`: the most units of one launch."""
         self.per = max(per, 1)
         self.work = max(work, 1)
+        self.ctx = List[DeviceContext]()
         comptime if Self.DEVICE:
+            self.ctx.append(_opt_ctx())
             self.span = opt_range(self.per, max(units, 1))
         else:
             self.span = max(host_predict_task_count_work(max(units, 1), max(units, 1) * self.work), 1)
@@ -112,7 +115,7 @@ struct SearchRun[DEVICE: Bool](Movable):
         var ws = self.ws.at()
         var per = self.per
         comptime if Self.DEVICE:
-            var ctx = _opt_ctx()
+            ref ctx = self.ctx[0]
             var first = 0
             while first < units:  # driver-loop: over the launch ranges (one unless the scratch is huge)
                 var count = min(self.span, units - first)
@@ -134,7 +137,7 @@ struct SearchRun[DEVICE: Bool](Movable):
     def points(self, table: QmcTable, first: Int, count: Int, at: Int) raises:
         """Points first .. first + count - 1 of a Sobol or Halton sequence at s[at ..], a row a point."""
         comptime if Self.DEVICE:
-            qmc_fill_device(_opt_ctx(), table, UInt64(first), count, QmcF32P(self.s.at() + at))
+            qmc_fill_device(self.ctx[0], table, UInt64(first), count, QmcF32P(self.s.at() + at))
         else:
             qmc_fill_host(table, UInt64(first), count, (self.s.at() + at).unsafe_origin_cast[MutUntrackedOrigin]())
 
@@ -143,7 +146,7 @@ struct SearchRun[DEVICE: Bool](Movable):
         if len(words) < 1:
             return
         comptime if Self.DEVICE:
-            var ctx = _opt_ctx()
+            ref ctx = self.ctx[0]
             var part = self.s.held[0].create_sub_buffer[DType.float32](at, len(words))
             ctx.enqueue_copy(dst_buf=part, src_ptr=words.unsafe_ptr())
             ctx.synchronize()  # the caller's list is read until here
@@ -157,7 +160,7 @@ struct SearchRun[DEVICE: Bool](Movable):
         if count < 1:
             return l^
         comptime if Self.DEVICE:
-            var ctx = _opt_ctx()
+            ref ctx = self.ctx[0]
             var part = self.s.held[0].create_sub_buffer[DType.float32](at, count)
             ctx.enqueue_copy(dst_ptr=l.unsafe_ptr(), src_buf=part)
             ctx.synchronize()

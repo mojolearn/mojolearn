@@ -505,8 +505,9 @@ lines), so a short form would sample other points under that name; refused, 'sob
 (5) `fmin_cobyla`, with COBYLA itself.
 (6) fminbound, brent, golden and bracket evaluate a function of one number on the CPU, one point after another; in a GPU
 library a program that holds an array of data is reported (`optimize/search_request.mojo` `scalar_on_host`).
-minimize_scalar, root_scalar, brentq, bisect and newton (lane w730) say so in their docs only; an evaluator over data
-points in one launch (lane w749b, item 3) is what both need.
+since lane w759 minimize_scalar, root_scalar, brentq, bisect and newton from one start report it the same way, and
+newton from many starts is one device launch, a thread a start (`optimize/open_root_body.mojo`). Left: an evaluator of
+one scalar program over its data array in one launch (a sum across the data is what `usermodel/point.mojo` refuses).
 
 scipy.signal and scipy.fft (lane w752, 2026-12-23; written, NOT compiled or run). Written: every fft addition
 (`functions/fft_real.json`, `fft_hermitian.json`), the filter designs, forms and partial fractions
@@ -556,18 +557,24 @@ the words of `solver_ran_text` where a word left the choice to the library.
   `{"name", "absent": true}` since this lane, not a column); a point problem's scratch is `2 T + 3` words a point
   for a plan of T compact words, launched in ranges under `OPT_WS_WORDS`.
 - (audit w749a and lane w749b, written, not compiled, not run) `optimize.nnls`: a problem with more rows than
-  columns is reduced by one QR factorization of [A | b] on the column's device (`lsq_fn_entry.mojo`
-  `_nnls_reduced`), then the active set works on the n x n triangle. A problem with NO MORE ROWS THAN COLUMNS
+  columns is reduced by one QR factorization of [A | b] on the column's device (`lsq_body.mojo`
+  `nnls_reduce`, `nnls_device_reduce`), then the active set works on the n x n triangle. A problem with NO MORE ROWS THAN COLUMNS
   (lane w749b) keeps A on the device, which answers the columns' norms, the dual A^T (b - A x) and each passive
   set's QR (`lsq_body.mojo` `nnls_wide`, `optimize/nnls_device.mojo`, host twins beside the loop); its notice and
   the GPU case that read it (`capi/tests/function_gpu_cases_w749.json`) are gone, and
-  `identity.fn-optimize-nnls-leaves` requires `notices` absent. Bits change for these shapes. Left: each passive
-  solve allocates its three device buffers (the QR's scratch depends on the set's size).
-- (owner: the audit lane of w747, which owns `src/optimize/optimize_fn_entry.mojo`) `optimize.linear_sum_assignment`
-  (`_lsa`, near :1270) is a host body in every library over the caller's cost matrix and says nothing on a GPU
-  library. It is sequential by nature (each augmenting path starts from the duals the last one left, and the
-  assignment is not unique, so another order gives another answer): keep the body, add the notice of
-  `core/host_ran.mojo` under `comptime if HOST_RAN_REPORTS:` and a GPU-column case that reads it.
+  `identity.fn-optimize-nnls-leaves` requires `notices` absent. Bits change for these shapes. Left: the active
+  set of the reduced n x n triangle (and each passive set's back substitution) is on the CPU: words of the unknowns'
+  count, none of the rows'.
+- (lane w759, 2026-12-23) what a device request of `scipy.optimize` / `solve_ivp` still does on the CPU, one row a
+  function: `~/mojolearn-evidence/w759/where.tsv`. Open there: `optimize.differential_evolution(init=<array>)` maps
+  the caller's population into the unit cube on the CPU before its upload (`optimize/global_fn_entry.mojo`
+  `_unit_words`, one pass; a unit launch over the uploaded words would do it); the CPU orders `lsq_linear`'s matrix by
+  columns and `quadratic_assignment`'s matrices by its nodes before the upload (`optimize/tools_fn_entry.mojo`
+  `_by_columns`, `_in_order`, across the host's workers); and `solve_ivp` turns the answer's (time, state) rows into
+  SciPy's (n, m) after the download (`optimize/ivp_fn_entry.mojo` `_state_field`, across the host's workers). Each is
+  a copy that reads a word once beside a bus transfer of the same words. `quadratic_assignment`'s Sinkhorn scaling
+  of `P0='randomized'` is one device thread (`optimize/qap_body.mojo` `fq_random_unit`): a launch a half-sweep, one
+  thread a row or column, is the same fold in the same order.
 - (lane w749b, written, not compiled, not run; owner of what is left: the audit lane of w749b) the tree words
   `algorithm='kd_tree'` / `'ball_tree'` are served everywhere through ONE entry, `src/cluster/neighbor_search.mojo`:
   the neighbour estimators and `LocalOutlierFactor` (audit w749a), and now `DBSCAN` and `cluster.dbscan` (radius
@@ -904,6 +911,27 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   eigenvalue pairs 1e-2 to 1e-6 apart, the block left below the diagonal by every swap in units of eps times the
   block's largest entry, and the residual |A Z - Z T| of the ordered form, at 10 (LAPACK's), 32 and 100; the smallest
   value that refuses no swap whose residual is at rounding.
+- The constants of the optimization bodies that rest on reasoning (lane w759, 2026-12-23). Each changes results the
+  same way on every column (one body), so none is an identity question; each A/B compares the answers and iteration
+  counts of two values on the CPU column and the time on NVIDIA, on the SciPy test problems and on random problems of
+  neighbouring sizes, none of a board row:
+  - `optimize/ipm_body.mojo` IPM_FREE_REG (2^-27, the free variables' diagonal): 2^-20, 2^-27, 2^-34 on programs with
+    1 to 64 free variables: status, objective against 'highs-ds', iterations. The dependent-row threshold beside it:
+    half and double, on programs with duplicated and nearly duplicated rows. IPM_STALLS (10): 5, 10, 20.
+  - `optimize/min_methods_body.mojo` STALLS (10), WOLFE_NOISE (2^-22), GRAD_NOISE (2^-20), CURV_EPS (3e-7): half and
+    double each, BFGS, CG, Newton-CG and L-BFGS-B at the default tolerances: the final f and gradient norm, nit, nfev.
+  - `optimize/roots_body.mojo` ROOT_STILL (10), ROOT_XTOL_MIN and ROOT_FTOL_MIN: half and double, every method of
+    `root`: the residual's norm, the status and nfev.
+  - `optimize/scalar_body.mojo` SCALAR_XTOL_MIN and `optimize/root_body.mojo` ROOT_RTOL_MIN: half and double: the
+    bracket's last width and nfev.
+  - `optimize/qap_body.mojo` QAP_NOISE (2^-20) with n QAP_ROUNDING above 16 nodes: against n QAP_ROUNDING alone: the
+    objective reached and the exchanges taken, n of 8 to 512.
+  - `optimize/trust_constr_body.mojo` BARRIER_FLOOR (1e-7): 1e-6 and 1e-8: optimality, violation, nit.
+  - `optimize/slsqp_body.mojo` SQP_PAIR_EPS and SQP_LAM_TOL: a tenth and ten times: status, violation, nit.
+  - `pkpd/ode_bodies.mojo` `_rounding_norm` (4 spacings; solve_ivp's implicit methods only): 2, 4 and 8 on stiff
+    systems at rtol 1e-3 to the smallest accepted: steps, nlu, the error against a float64 reference.
+  - The forms that changed with the same words (a matrix read by rows, or by columns, in simplex, ipm, lsq, trf, qap):
+    time only, the lane's head against its base df9895c317, on NVIDIA in one job.
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
 - Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`

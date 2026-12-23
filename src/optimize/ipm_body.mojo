@@ -70,6 +70,10 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      the simplex methods' own answer) and the marginals are THAT BASIS'S prices, consistent with x (lane w747a:
      were the interior iterate's). With run_crossover False the answer is the interior iterate: where a whole face
      is optimal, a point inside it, and the marginals are y / tau, the interior dual iterate.
+  I7 STAGNATION (lane w759): a tolerance below what float64 words resolve of the problem is met by no iterate. After
+     IPM_STALLS iterations in a row in which neither residual, nor the gap's, nor mu fell below its least so far, the
+     solve ends with status 4 (scipy's numerical difficulties), not at maxiter: a converging solve, and one going to
+     I5's certificate, lowers mu at every step.
 Iteration limit: status 1. A NaN iterate: status 4.
 
 THE WORKSPACE. One problem's words: a UInt64 slice and an Int32 slice sized by `opt_ipm_scratch` /
@@ -95,12 +99,17 @@ from optimize.words import SW_SL, SW_SU, IF_PRIMAL, IF_DUAL, IF_GAP, IF_CROSSOVE
 comptime IPM_ALPHA0 = UInt64(0x3FEFFF972474538F)
 #: 0.1 (Andersen's beta_1)
 comptime IPM_BETA1 = UInt64(0x3FB999999999999A)
-#: 2^-27, a free column's proximal weight (I2)
+#: 2^-27, a free column's proximal weight (I2). Reasoned, not measured (OPEN_WORK section G): it changes the iterates of
+#: a problem with a free column, the same way on every column
 comptime IPM_FREE_REG = UInt64(0x3E40000000000000)
-#: 2^-53, the unit roundoff of a float64 word (the dependent row's pivot threshold is a count of these, I3), and
-#: 2^200, a dependent row's root
+#: 2^-53, the unit roundoff of a float64 word (the dependent row's pivot threshold is a count of these, I3: reasoned,
+#: not measured, OPEN_WORK section G; it decides which rows count as dependent, the same way on every column), and 2^200,
+#: a dependent row's root
 comptime IPM_UNIT = UInt64(0x3CA0000000000000)
 comptime IPM_BIG_ROOT = UInt64(0x4C70000000000000)
+#: I7. An unmeasured count (docs/plans/OPEN_WORK_0.9.2.md section G): it changes where a solve that cannot meet its
+#: tolerances stops, the same way on every column, and no answer of a solve that meets them
+comptime IPM_STALLS = 10
 
 # a column's bounds: bit 0 a lower one, bit 1 an upper one; IPM_FIXED a constant (lb = ub)
 comptime IPM_LOWER = 1
@@ -194,14 +203,20 @@ def _ipm_ax(P: IpLayout, ws: PW, xoff: Int, i: Int) -> D64:
 
 
 @always_inline
-def _ipm_aty(P: IpLayout, ws: PW, yoff: Int, j: Int) -> D64:
-    """Column j of A against the row vector at `yoff`: the rows ascending; a slack's column is its row's word."""
-    if j >= P.n:
-        return ws[yoff + j - P.n]
-    var acc = D64_ZERO
-    for i in range(P.m):  # native data loop (over column j, ascending)
-        acc = dadd(acc, dmul(ws[P.a + i * P.n + j], ws[yoff + i]))
-    return acc
+def _ipm_aty(P: IpLayout, ws: PW, yoff: Int, dst: Int):
+    """A' times the row vector at `yoff` into the column vector at `dst`: every column's fold over the rows ascending,
+    formed a row at a time (the block is read in its own order; a row whose word is 0 adds only zeros and is passed
+    over); a slack's column is its row's word."""
+    for j in range(P.n):  # native data loop (over the variables)
+        ws[dst + j] = D64_ZERO
+    for i in range(P.m):  # native data loop (over the rows, ascending)
+        var y = ws[yoff + i]
+        if i < P.mub:
+            ws[dst + P.n + i] = y
+        if deq(y, D64_ZERO):
+            continue
+        for j in range(P.n):  # native data loop (over row i)
+            ws[dst + j] = dadd(ws[dst + j], dmul(ws[P.a + i * P.n + j], y))
 
 
 @always_inline
@@ -286,8 +301,9 @@ def _ipm_direction(P: IpLayout, ws: PW, kind: PI, eta: D64, rg: D64, rct: D64, t
     var num = rr
     for i in range(P.m):  # native data loop (over the rows)
         num = dsub(num, dmul(ws[P.bt + i], ws[P.dy + i]))
+    _ipm_aty(P, ws, P.dy, P.dx)
     for j in range(P.cols):  # native data loop (over the columns): x_p = Theta (A'p - h)
-        var xp = dmul(ws[P.th + j], dsub(_ipm_aty(P, ws, P.dy, j), ws[P.h + j]))
+        var xp = dmul(ws[P.th + j], dsub(ws[P.dx + j], ws[P.h + j]))
         ws[P.dx + j] = xp
         num = dadd(num, dmul(ws[P.g2 + j], xp))
     var dtau = ddiv(num, den)
@@ -492,6 +508,12 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
     var pres = D64_ZERO
     var dres = D64_ZERO
     var gapn = D64_ZERO
+    # I7: the least of each so far, and the iterations in a row that lowered none
+    var least_p = D64_INF
+    var least_d = D64_INF
+    var least_g = D64_INF
+    var least_mu = D64_INF
+    var stalls = 0
     while True:  # native data loop (over the iterations, at most maxiter)
         # the residuals, the two objectives and mu
         var rpn = D64_ZERO
@@ -504,6 +526,7 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
         var rdn = D64_ZERO
         var pobj = D64_ZERO
         var comp = dmul(tau, kappa)
+        _ipm_aty(P, ws, P.y, P.rd)
         for j in range(P.cols):  # native data loop (over the columns)
             var kd = Int(kind[j])
             if kd == IPM_FIXED:
@@ -511,7 +534,7 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
                 continue
             var x = ws[P.x + j]
             var cj = ws[P.cc + j]
-            var r = dsub(dmul(cj, tau), _ipm_aty(P, ws, P.y, j))
+            var r = dsub(dmul(cj, tau), ws[P.rd + j])
             pobj = dadd(pobj, dmul(cj, x))
             if (kd & IPM_LOWER) != 0:
                 var v = dsub(x, dmul(ws[P.lo + j], tau))
@@ -553,6 +576,16 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
         if nit >= maxiter:
             status = LP_ITERATION_LIMIT
             break
+        # I7: four compares an iteration
+        var fell = dlt(rpn, least_p) or dlt(rdn, least_d) or dlt(dabs(rg), least_g) or dlt(mu, least_mu)
+        stalls = 0 if fell else stalls + 1
+        if stalls >= IPM_STALLS:
+            status = LP_NUMERICAL
+            break
+        least_p = dmin(least_p, rpn)
+        least_d = dmin(least_d, rdn)
+        least_g = dmin(least_g, dabs(rg))
+        least_mu = dmin(least_mu, mu)
         # Theta, the tau column (g, g2) and the tau equation's own term
         var den = ddiv(kappa, tau)
         for j in range(P.cols):  # native data loop (over the columns)
@@ -592,8 +625,9 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
         _ipm_solve(P, ws, P.q)
         for i in range(m):  # native data loop (over the rows)
             den = dadd(den, dmul(ws[P.bt + i], ws[P.q + i]))
+        _ipm_aty(P, ws, P.q, P.xq)
         for j in range(P.cols):  # native data loop (over the columns)
-            var xq = dmul(ws[P.th + j], dsub(_ipm_aty(P, ws, P.q, j), ws[P.g + j]))
+            var xq = dmul(ws[P.th + j], dsub(ws[P.xq + j], ws[P.g + j]))
             ws[P.xq + j] = xq
             den = dsub(den, dmul(ws[P.g2 + j], xq))
         # the predictor: the targets -v zl, -w zu, -tau kappa

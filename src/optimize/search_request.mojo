@@ -63,10 +63,8 @@ struct SearchCall(Movable):
     def array(self, k: Int) raises -> List[Float32]:
         """Array k's words, copied (the run owns what it uploads)."""
         var count = f5_count(self.shape(k))
-        var src = _F32P(unsafe_from_address=self.a[k])
         var l = List[Float32](capacity=count)
-        for i in range(count):  # admission: the array's words
-            l.append(src[i])
+        l.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=self.a[k]), length=count))
         return l^
 
     def refuse(self, text: String) -> Error:
@@ -130,8 +128,7 @@ def plan_values(plan: List[Float32]) -> Int:
 def block_put(mut block: List[Float32], words: List[Float32]) -> Int:
     """The words after the block's; where they start."""
     var at = len(block)
-    for k in range(len(words)):  # admission: the words of one part of the run's block
-        block.append(words[k])
+    block.extend(Span(words))
     return at
 
 
@@ -202,10 +199,10 @@ struct SearchNotes(Movable):
                      MEMBER_NOTICE_CATEGORY_USER)
 
     def scalar_on_host[DEVICE: Bool](mut self, call: SearchCall, name: String) raises:
-        """fminbound, brent, golden and bracket: a chain of evaluations of a function of ONE number, each choosing the
-        next, is CPU work by nature and says nothing (the functions' docs do). A program that holds an ARRAY of data
-        (more constant words than its instructions have scalar operands) makes each evaluation data-sized: that is
-        reported."""
+        """bracket (minimize_scalar says it for itself and its older names): a chain of evaluations of a function of
+        ONE number, each choosing the next, is CPU work by nature and says nothing (the functions' docs do). A
+        program that holds an ARRAY of data (more constant words than its instructions have scalar operands) makes
+        each evaluation data-sized: that is reported."""
         comptime if DEVICE:
             var plan = call.program(S_FUN, name)
             if um_plan_header(plan, UH_NCONST) > 2 * um_plan_header(plan, UH_NINST):

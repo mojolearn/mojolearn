@@ -103,12 +103,18 @@ comptime EQ_SLOTS = 2
 comptime EQ_COUNT = 3   # the values the program answers
 comptime EQ_ALONG = 4   # a direction (n words) in `a`: the difference along it, one unit (0: along each variable)
 comptime EQ_LEN = 5
-# ---- `s`: the Jacobian by columns (count words each)
+# ---- `s`: f(x) (count words), then the Jacobian by rows (count of them, a word a unit)
 
 
 @always_inline
 def difference_scratch(n: Int, slots: Int, count: Int) -> Int:
     return n + count + 2 * slots
+
+
+@always_inline
+def difference_base_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """f(x), once for all the differences (one unit, launched before them)."""
+    um_outputs(a + Int(q[EQ_PLAN]), ws, a, s)
 
 
 @always_inline
@@ -118,12 +124,13 @@ def difference_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var count = Int(q[EQ_COUNT])
     var plan = a + Int(q[EQ_PLAN])
     var x = ws
-    var f0 = ws + n
-    var scr = f0 + count
-    var dst = s + t * count
+    var dst = ws + n
+    var scr = dst + count
+    var f0 = s
+    var units = 1 if q[EQ_ALONG] != Int32(0) else n
+    var column = s + count + t
     for j in range(n):  # small-loop(over the variables)
         x[j] = a[j]
-    um_outputs(plan, scr, x, f0)
     var h = a[n]
     if q[EQ_ALONG] != Int32(0):
         var v = a + Int(q[EQ_ALONG])
@@ -139,7 +146,7 @@ def difference_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             h = _nd_sub(x[t], a[t])
     um_outputs(plan, scr, x, dst)
     for e in range(count):  # small-loop(over the program's values)
-        dst[e] = _nd_div(_nd_sub(dst[e], f0[e]), h)
+        column[e * units] = _nd_div(_nd_sub(dst[e], f0[e]), h)
 
 
 @always_inline
@@ -216,11 +223,14 @@ def bounded_scratch(m: Int, n: Int) -> Int:
 def _residual(A: PF, b: PF, x: PF, m: Int, n: Int, r: PF, held: PF, only_held: Bool):
     """r = A x - b, over the variables on a bound alone with `only_held`."""
     for i in range(m):  # native data loop (over the rows)
-        var acc = -b[i]
-        for k in range(n):  # small-loop(over the variables)
-            if not only_held or held[k] != Float32(0):
-                acc = _nd_add(acc, _nd_mul(A[k * m + i], x[k]))
-        r[i] = acc
+        r[i] = -b[i]
+    for k in range(n):  # small-loop(over the variables, ascending: a column of A at a time)
+        if only_held and held[k] == Float32(0):
+            continue
+        var col = A + k * m
+        var v = x[k]
+        for i in range(m):  # native data loop (over the rows)
+            r[i] = _nd_add(r[i], _nd_mul(col[i], v))
 
 
 @always_inline
