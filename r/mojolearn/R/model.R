@@ -2040,12 +2040,11 @@ is_live <- function(model) {
     out@x <- as.numeric(f$data)
     return(out)
   }
-  # (indices, indptr and shape are int64 fields in the glue's exact carrier: R's numbers of them, `.ml_whole`, a value
-  # past 2^53 refused in words; Matrix's own int32 indices refuse what is past 2^31)
+  # (the slots of the Matrix package's dgRMatrix written by the core, the glue's `ml_sparse_slots`: an index or an offset
+  # past int32, which that class holds, is refused in its words)
   dims <- if (is.null(f$shape)) dim(X) else as.integer(.ml_whole(f$shape, "the sparse answer's shape"))
-  Matrix::sparseMatrix(j = as.integer(.ml_whole(f$indices, "the sparse answer's indices")),
-                       p = as.integer(.ml_whole(f$indptr, "the sparse answer's indptr")), x = as.numeric(f$data),
-                       dims = dims, index1 = FALSE, repr = "R")
+  slots <- .ml_classed(.Call(C_ml_sparse_slots, f$data, f$indices, f$indptr, dims))
+  methods::new("dgRMatrix", j = slots$j, p = slots$p, x = slots$x, Dim = dims)
 }
 
 # mojolearn_member_call_named of `method` (`.ml_apply`): its keywords as named values of the method's parameter types

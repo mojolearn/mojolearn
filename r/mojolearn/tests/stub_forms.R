@@ -1303,8 +1303,13 @@ test_that("transform and fit_transform of a sparse X send no dst and a RESULT an
   rec <- stub_call("stub.last")$call
   expect_true(startsWith(rec, "member op=3\n"), info = rec)
   expect_identical(record_line(rec, "out"), "out dst=0 result=1")
-  expect_true(methods::is(out, "sparseMatrix"))
+  # (lane w712a: a dgRMatrix whose slots the core wrote, mojolearn_sparse_write)
+  expect_s4_class(out, "dgRMatrix")
+  expect_identical(list(out@j, out@p, out@x), list(c(0L, 2L, 1L), c(0L, 2L, 3L), c(0.5, 1.5, 2.5)))
   expect_equal(unname(as.matrix(out)), want)
+  # an answer whose rows are not ascending comes out ascending, as that class requires
+  slots <- .Call(mojolearn:::C_ml_sparse_slots, c(3, 1, 2), c(2L, 0L, 1L), c(0L, 2L, 3L), c(2L, 3L))
+  expect_identical(slots, list(j = c(0L, 2L, 1L), p = c(0L, 2L, 3L), x = c(1, 3, 2)))
   fitted <- attr(out, "model")
   out2 <- transform(fitted, x)
   rec <- stub_call("stub.last")$call

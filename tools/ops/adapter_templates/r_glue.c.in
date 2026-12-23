@@ -2859,6 +2859,78 @@ static SEXP ml_int64_carrier(const int64_t *words, int64_t n, int64_t rows, int6
     return obj;
 }
 
+/* The integer words of an R answer: an R integer vector's own, or the exact words of a carrier (ml_int64_carrier's attr
+ * "ml_int64"). *dtype their MOJOLEARN_DTYPE_*. */
+static const void *ml_index_words(SEXP v, const char *what, int64_t *dtype) {
+    if (TYPEOF(v) == INTSXP) {
+        *dtype = MOJOLEARN_DTYPE_I32;
+        return INTEGER(v);
+    }
+    SEXP bits = Rf_getAttrib(v, Rf_install("ml_int64"));
+    if (TYPEOF(v) != REALSXP || TYPEOF(bits) != REALSXP || XLENGTH(bits) != XLENGTH(v)) {
+        Rf_error("mojolearn: a sparse answer's %s are not integers", what);
+    }
+    *dtype = MOJOLEARN_DTYPE_I64;
+    return REAL(bits);
+}
+
+/* The core's sparse answer (its 0-based CSR: data, indices, indptr; `shape` its rows and columns) as the three slots of
+ * the Matrix package's dgRMatrix, list(j, p, x): int32 indices from 0, ascending in each row as that class requires, and
+ * doubles, all written by the core (mojolearn_sparse_write: into the other layout, then back: its rows ascend whatever
+ * order the answer had). Lane w712a: was R's numbers of every index and offset, their integers, and sparseMatrix()'s
+ * expansion of the offsets into rows and its sort. */
+SEXP ml_sparse_slots(SEXP data, SEXP indices, SEXP indptr, SEXP shape) {
+    ml_sparse_counted src;
+    memset(&src, 0, sizeof src);
+    src.s.layout = MOJOLEARN_SPARSE_CSR;
+    if (TYPEOF(shape) != INTSXP || XLENGTH(shape) != 2) Rf_error("mojolearn: a sparse answer's shape is its rows and columns");
+    src.s.rows = INTEGER(shape)[0];
+    src.s.cols = INTEGER(shape)[1];
+    if (TYPEOF(data) == REALSXP) {
+        src.s.data = REAL(data);
+        src.s.data_dtype = MOJOLEARN_DTYPE_F64;
+    } else if (TYPEOF(data) == INTSXP) {
+        src.s.data = INTEGER(data);
+        src.s.data_dtype = MOJOLEARN_DTYPE_I32;
+    } else {
+        Rf_error("mojolearn: a sparse answer's values are not numbers");
+    }
+    src.s.indices = ml_index_words(indices, "column indices", &src.s.index_dtype);
+    src.s.pointers = ml_index_words(indptr, "row offsets", &src.s.pointer_dtype);
+    src.s.nnz = (int64_t)XLENGTH(data);
+    src.s.flags = MOJOLEARN_SPARSE_COUNTED;
+    src.pointer_count = (int64_t)XLENGTH(indptr);
+    src.index_count = (int64_t)XLENGTH(indices);
+    src.data_count = src.s.nnz;
+    if (src.s.rows < 0 || src.s.cols < 0) Rf_error("mojolearn: a sparse answer's shape is its rows and columns");
+    int64_t room = src.s.nnz > 0 ? src.s.nnz : 1;
+    mojolearn_sparse by_column;
+    memset(&by_column, 0, sizeof by_column);
+    by_column.layout = MOJOLEARN_SPARSE_CSC;
+    by_column.rows = src.s.rows;
+    by_column.cols = src.s.cols;
+    by_column.nnz = src.s.nnz;
+    by_column.data = ml_alloc(room, sizeof(double));
+    by_column.data_dtype = MOJOLEARN_DTYPE_F64;
+    by_column.indices = ml_alloc(room, sizeof(int));
+    by_column.pointers = ml_alloc(src.s.cols + 1, sizeof(int));
+    by_column.index_dtype = by_column.pointer_dtype = MOJOLEARN_DTYPE_I32;
+    ML_CHECK("sparse_write", mojolearn_sparse_write(&src.s, &by_column, 0, NULL));
+    const char *names[] = {"j", "p", "x", ""};
+    SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(out, 0, Rf_allocVector(INTSXP, (R_xlen_t)src.s.nnz));
+    SET_VECTOR_ELT(out, 1, Rf_allocVector(INTSXP, (R_xlen_t)src.s.rows + 1));
+    SET_VECTOR_ELT(out, 2, Rf_allocVector(REALSXP, (R_xlen_t)src.s.nnz));
+    mojolearn_sparse dst = by_column;
+    dst.layout = MOJOLEARN_SPARSE_CSR;
+    dst.indices = INTEGER(VECTOR_ELT(out, 0));
+    dst.pointers = INTEGER(VECTOR_ELT(out, 1));
+    dst.data = REAL(VECTOR_ELT(out, 2));
+    ML_CHECK("sparse_write", mojolearn_sparse_write(&by_column, &dst, 0, NULL));
+    UNPROTECT(1);
+    return out;
+}
+
 /* An int64 field (`n` elements) of ANY RESULT, at any rank: its words copied once (as stored from the directory for a
  * number or a vector; by the core, column-major, for a matrix or an array), in the exact carrier (ml_int64_carrier),
  * its dim the field's extents from rank 2. The element order is the one the double read had (a vector as stored, a
