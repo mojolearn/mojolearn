@@ -1396,7 +1396,7 @@ mojolearn_model_file Scrublet "Scrublet"
 
 end Scrublet
 
-/-- A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
+/-- A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
 
 Make it with `RandomStream.new`. Methods: `random`, `uniform`, `normal`, `standardNormal`, `exponential`, `standardExponential`, `gamma`, `standardGamma`, `integers`, `permutation`, `stateDict`, `loadStateDict`, `beta`, `binomial`, `poisson`, `dirichlet`, `multivariateNormal`, `choice`, `standardT`, `lognormal`. Fitted attributes: `seed_`, `stream_`, `counter_`. -/
 mojolearn_model RandomStream
@@ -1405,7 +1405,7 @@ namespace RandomStream
 
 /-- The parameters of `RandomStream` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Seed in [0, 2**64). None (the default) takes a new seed from the operating system's entropy at each construction, as numpy.random.default_rng(None): nothing drawn from it is reproducible, in identical mode too. state_dict() reports the seed that was taken and the calls made, and load_state_dict() of that state on any stream continues the same draws; get_params() reports seed=None, the value given. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  /-- Seed in [0, 2**64). None (the default) is the fixed seed 0: with no seed the draws are the same on every run, where numpy.random.default_rng(None) takes a new seed; pass a seed of your own for different draws. state_dict() reports the seed in use and the calls made, and load_state_dict() of that state on any stream continues the same draws; get_params() reports seed=None, the value given. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   seed : Arg := .unset
   /-- Stream id in [0, 2**32): streams with the same seed are independent. Default: `0`. -/
   stream : Arg := .unset
@@ -1526,7 +1526,7 @@ structure Params where
   scramble : Arg := .unset
   /-- Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here. Default: `none`. -/
   bits : Arg := .unset
-  /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
   /-- Only None. Default: `none`. -/
   optimization : Arg := .unset
@@ -1579,7 +1579,7 @@ structure Params where
   scramble : Arg := .unset
   /-- Only None. Default: `none`. -/
   optimization : Arg := .unset
-  /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
   /-- SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   seed : Arg := .unset
@@ -1632,11 +1632,11 @@ structure Params where
   isModelValid : Arg := .unset
   /-- The most trials (random subsets); may be inf, then the trials end by the stop rules alone. Default: `100`. -/
   maxTrials : Arg := .unset
-  /-- The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end. Default: `1e+308`. -/
+  /-- The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end. Default: `inf`. -/
   maxSkips : Arg := .unset
-  /-- Stop once a model has at least this many inliers. Default: `1e+308`. -/
+  /-- Stop once a model has at least this many inliers. Default: `inf`. -/
   stopNInliers : Arg := .unset
-  /-- Stop once a model's R^2 on its inliers is at least this. Default: `1e+308`. -/
+  /-- Stop once a model's R^2 on its inliers is at least this. Default: `inf`. -/
   stopScore : Arg := .unset
   /-- Stop once the trials run make it this probable that one subset held only inliers (the trial bound shrinks with the best inlier share, as scikit-learn's). Default: `0.99`. -/
   stopProbability : Arg := .unset

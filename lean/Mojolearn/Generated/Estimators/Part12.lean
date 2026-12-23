@@ -7,6 +7,28 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- A hard swish activation, x relu6(x + 3) / 6, as PyTorch's nn.Hardswish, for Sequential.
+
+Make it with `Hardswish.new`. -/
+mojolearn_model Hardswish
+
+namespace Hardswish
+
+/-- The parameters of `Hardswish` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("inplace", p.inplace)]
+
+mojolearn_new Hardswish "Hardswish"
+
+mojolearn_common Hardswish "Hardswish"
+
+end Hardswish
+
 /-- A hard sigmoid activation, relu6(x + 3) / 6, as PyTorch's nn.Hardsigmoid, for Sequential.
 
 Make it with `Hardsigmoid.new`. -/
@@ -1068,35 +1090,5 @@ mojolearn_new CrossEntropyLoss "CrossEntropyLoss"
 mojolearn_common CrossEntropyLoss "CrossEntropyLoss"
 
 end CrossEntropyLoss
-
-/-- The binary cross entropy of logits, as PyTorch's nn.BCEWithLogitsLoss, for Sequential.configure; pos_weight is one factor for every output.
-
-Make it with `BCEWithLogitsLoss.new`. -/
-mojolearn_model BCEWithLogitsLoss
-
-namespace BCEWithLogitsLoss
-
-/-- The parameters of `BCEWithLogitsLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Must be None (a per-element rescaling is not served). Default: `none`. -/
-  weight : Arg := .unset
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-  /-- The positive class's weight, one number (None: 1). Default: `none`. -/
-  posWeight : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("weight", p.weight), ("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction), ("pos_weight", p.posWeight)]
-
-mojolearn_new BCEWithLogitsLoss "BCEWithLogitsLoss"
-
-mojolearn_common BCEWithLogitsLoss "BCEWithLogitsLoss"
-
-end BCEWithLogitsLoss
 
 end Mojolearn

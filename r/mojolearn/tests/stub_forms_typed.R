@@ -211,8 +211,8 @@ test_that("cluster.mean_shift", {
 })
 
 test_that("cluster.spectral_clustering", {
-  mojolearn:::cluster$spectral_clustering(affinity = typed_array(2, 0), n_clusters = 2L, eigen_solver = "a", verbose = TRUE)
-  check(last_record(), list(list("function cluster.spectral_clustering", character(0)), list("array affinity", c("rank=2", "shape=2x2", "sum=10")), list("value n_clusters", c("kind=INT", "integer=2")), list("value eigen_solver", c("kind=TEXT", "text=a")), list("value verbose", c("kind=BOOL", "number=1"))))
+  mojolearn:::cluster$spectral_clustering(affinity = typed_array(2, 0), n_clusters = 2L, eigen_solver = "arpack", verbose = TRUE)
+  check(last_record(), list(list("function cluster.spectral_clustering", character(0)), list("array affinity", c("rank=2", "shape=2x2", "sum=10")), list("value n_clusters", c("kind=INT", "integer=2")), list("value eigen_solver", c("kind=TEXT", "text=arpack")), list("value verbose", c("kind=BOOL", "number=1"))))
 })
 
 test_that("cluster.compute_optics_graph", {

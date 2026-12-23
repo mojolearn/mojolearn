@@ -5,8 +5,8 @@
 \description{RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit. The estimator RANSACRegressor of the mojolearn core.}
 \usage{
 ransac_regressor(estimator = NULL, ..., min_samples = NULL, residual_threshold = NULL,
-    is_data_valid = NULL, is_model_valid = NULL, max_trials = 100, max_skips = 1e+308,
-    stop_n_inliers = 1e+308, stop_score = 1e+308, stop_probability = 0.99,
+    is_data_valid = NULL, is_model_valid = NULL, max_trials = 100, max_skips = Inf,
+    stop_n_inliers = Inf, stop_score = Inf, stop_probability = 0.99,
     loss = "absolute_error", random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
@@ -16,9 +16,9 @@ ransac_regressor(estimator = NULL, ..., min_samples = NULL, residual_threshold =
 \item{is_data_valid}{None only: a Python callable cannot run inside the library (default NULL).}
 \item{is_model_valid}{None only: a Python callable cannot run inside the library (default NULL).}
 \item{max_trials}{The most trials (random subsets); may be inf, then the trials end by the stop rules alone (default 100).}
-\item{max_skips}{The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end (default 1e+308).}
-\item{stop_n_inliers}{Stop once a model has at least this many inliers (default 1e+308).}
-\item{stop_score}{Stop once a model's R^2 on its inliers is at least this (default 1e+308).}
+\item{max_skips}{The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end (default Inf).}
+\item{stop_n_inliers}{Stop once a model has at least this many inliers (default Inf).}
+\item{stop_score}{Stop once a model's R^2 on its inliers is at least this (default Inf).}
 \item{stop_probability}{Stop once the trials run make it this probable that one subset held only inliers (the trial bound shrinks with the best inlier share, as scikit-learn's) (default 0.99).}
 \item{loss}{A row's loss: 'absolute_error' |y - prediction| or 'squared_error' (y - prediction)^2, summed over targets. A Python callable is refused (it cannot run inside the library) (default "absolute_error").}
 \item{random_state}{Seed of the random subsets. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run (scikit-learn draws a fresh seed for None); the subsets are Mojolearn's own counter-based draws, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}

@@ -15,17 +15,17 @@ hist_gradient_boosting_classifier(loss = "log_loss", ..., learning_rate = 0.1,
 \arguments{
 \item{loss}{'log_loss', the binomial or multinomial deviance (default "log_loss").}
 \item{learning_rate}{The learning rate, the shrinkage of each tree's leaf values (default 0.1).}
-\item{max_iter}{The most boosting iterations, one tree each (with more than two classes one tree holding a value per class) (default 100).}
-\item{max_leaf_nodes}{The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth) (default 31).}
+\item{max_iter}{The most boosting iterations, one tree each (with more than two classes one tree per class) (default 100).}
+\item{max_leaf_nodes}{The most leaves of each tree, grown best-first; None is 65536, the most built (default 31).}
 \item{max_depth}{The most edges from a tree's root to a leaf; None is 16, the deepest tree built (default NULL).}
-\item{min_samples_leaf}{The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken (default 20).}
+\item{min_samples_leaf}{The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given) (default 20).}
 \item{l2_regularization}{The L2 penalty on the leaf values (the learner's l2_leaf_reg) (default 0.0).}
 \item{max_features}{The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split (default 1.0).}
 \item{max_bins}{The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own (default 255).}
 \item{categorical_features}{'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories (default "from_dtype").}
 \item{monotonic_cst}{One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names) (default NULL).}
 \item{interaction_cst}{Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. A position, counted from 1 as R counts (0 and negative values are refused) (default NULL).}
-\item{warm_start}{Only False is accepted; there is no incremental fit (default FALSE).}
+\item{warm_start}{When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration (default FALSE).}
 \item{early_stopping}{'auto' stops early when the fit has more than 10000 rows; True always, False never (default "auto").}
 \item{scoring}{Only 'loss' is taken: early stopping reads the validation rows' loss (default "loss").}
 \item{validation_fraction}{The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val (default 0.1).}

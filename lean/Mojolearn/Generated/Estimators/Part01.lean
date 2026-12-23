@@ -914,7 +914,7 @@ namespace TruncatedSVD
 structure Params where
   /-- Number of components, in [1, n_features]. Default: `2`. -/
   nComponents : Arg := .unset
-  /-- 'randomized' (the default, as scikit-learn's) runs the randomized SVD of Halko et al. with n_iter power iterations and n_oversamples extra vectors; 'covariance_eigh' (also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X. scikit-learn's 'arpack' is a different algorithm and is refused. One of: "covariance_eigh", "jacobi", "randomized". Default: `"randomized"`. -/
+  /-- 'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. scikit-learn's 'arpack' is a different algorithm and is refused. One of: "covariance_eigh", "jacobi", "randomized". Default: `"covariance_eigh"`. -/
   algorithm : Arg := .unset
   /-- Power iterations for 'randomized'. One of: "auto". Default: `5`. -/
   nIter : Arg := .unset
@@ -1040,7 +1040,7 @@ def scoreSamples (m : KernelDensity) (X : NDArray) (kwargs : Kwargs := #[]) : IO
 def score (m : KernelDensity) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 166 "score" (Option.some X) Option.none Option.none kwargs
 
-/-- Draw n_samples rows from the estimated density: each draw picks a training row (by its sample weight) and adds the kernel's random offset of scale bandwidth. Only the 'gaussian' and 'tophat' kernels can be sampled. Returns a float32 array of shape (n_samples, n_features). random_state seeds the draws; None draws a new seed each call. Raises NotFittedError before fit and NotImplementedError for another kernel. Keywords: `n_samples` (default 1): Number of rows to draw; `random_state` (default null): Seed of the draws; None draws a new seed each call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. -/
+/-- Draw n_samples rows from the estimated density: each draw picks a training row (by its sample weight) and adds the kernel's random offset of scale bandwidth. Only the 'gaussian' and 'tophat' kernels can be sampled. Returns a float32 array of shape (n_samples, n_features). random_state seeds the draws; with no seed the draws are the same on every call, where scikit-learn's differ, so pass a seed of your own for different draws. Raises NotFittedError before fit and NotImplementedError for another kernel. Keywords: `n_samples` (default 1): Number of rows to draw; `random_state` (default null): Seed of the draws. None (the default) is the fixed seed 0: the same draws on every call, where scikit-learn's None draws new ones. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. -/
 def sample (m : KernelDensity) (nSamples : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 167 "sample" Option.none Option.none Option.none (Runtime.given #[("n_samples", nSamples), ("random_state", randomState)] kwargs)
 
@@ -1078,15 +1078,15 @@ structure Params where
   eps : Arg := .unset
   /-- Neighbors (the row included) that make a row a core sample. Default: `5`. -/
   minSamples : Arg := .unset
-  /-- The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with p 1 or 2, or 'precomputed', which takes X as a square distance matrix. A callable is refused. One of: "euclidean", "l2", "manhattan", "l1", "cityblock", "cosine", "precomputed", "minkowski". Default: `"euclidean"`. -/
+  /-- The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with the power p (its weights in metric_params), 'seuclidean' and 'mahalanobis' (their variances or matrix in metric_params), or 'precomputed', which takes X as a square distance matrix. A callable is refused. One of: "euclidean", "l2", "manhattan", "l1", "cityblock", "cosine", "precomputed", "minkowski", "seuclidean", "mahalanobis". Default: `"euclidean"`. -/
   metric : Arg := .unset
-  /-- Only None is taken: none of the metrics served has keywords (the Minkowski power is p). Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
   /-- The eps-neighborhood search. Every value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's), 'kd_tree' and 'ball_tree' run the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover prunes arithmetically over flat arrays, where a recursive tree descent is the wrong shape for a GPU; it serves the euclidean distance only. One of: "brute", "rbc", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it. Default: `30`. -/
   leafSize : Arg := .unset
-  /-- The power of the Minkowski metric, read with metric='minkowski' only: 1 is the manhattan distance, 2 or None (the default) the euclidean distance; another power is refused. Default: `none`. -/
+  /-- The power of the Minkowski metric, read with metric='minkowski' only: a number above 0. 1 is the manhattan distance, 2 or None (the default) the euclidean distance. 'p' in metric_params wins over it. Default: `none`. -/
   p : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the search runs on every core of the device. Default: `none`. -/
   nJobs : Arg := .unset

@@ -13,8 +13,8 @@ spectral_embedding(n_components = 2, ..., affinity = "nearest_neighbors", gamma 
 \item{affinity}{How the graph is built (default "nearest_neighbors").}
 \item{gamma}{Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features (default NULL).}
 \item{random_state}{Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
-\item{eigen_solver}{Must be None: the solver is the thick-restart Lanczos (default NULL).}
-\item{eigen_tol}{Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5 (default "auto").}
+\item{eigen_solver}{The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors, each with its entry of the largest size positive; 'amg' needs a multigrid preconditioner and is refused (default NULL).}
+\item{eigen_tol}{Convergence tolerance of the eigensolver; 'auto' or None uses 1e-5 (default "auto").}
 \item{n_neighbors}{Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1) (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

@@ -144,7 +144,7 @@ classdef BayesianGaussianMixture < mojolearn.Model
         end
 
         function varargout = sample(obj, varargin)
-            %SAMPLE  The Python method sample (keywords: n_samples). Draw `n_samples` new rows from the fitted mixture, seeded by the estimator's `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by component in ascending order, and `y` int32 of shape (n_samples,), the component each row came from. The draws are those of a GaussianMixture with the same `weights_`, `means_` and `precisions_cholesky_`, for every covariance_type. With `random_state` None every call draws new rows. Raises when the model is not fitted and when `n_samples` is below 1.
+            %SAMPLE  The Python method sample (keywords: n_samples). Draw `n_samples` new rows from the fitted mixture, seeded by the estimator's `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by component in ascending order, and `y` int32 of shape (n_samples,), the component each row came from. The draws are those of a GaussianMixture with the same `weights_`, `means_` and `precisions_cholesky_`, for every covariance_type. With no seed (`random_state` None) the draws are the same on every call, where scikit-learn draws new rows each time; pass a seed of your own for different draws. Raises when the model is not fitted and when `n_samples` is below 1.
             %   n_samples: Number of rows to draw; below 1 is refused (int, default 1).
             %   Returns x: The drawn rows, grouped by component in ascending order.
             %   Returns y: The component each row was drawn from.

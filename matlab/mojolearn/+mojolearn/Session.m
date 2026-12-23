@@ -23,7 +23,7 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = reset(obj, varargin)
-            %RESET  The Python method reset. Drop every tensor and the recorded graph, keeping the session open for new work.
+            %RESET  The Python method reset. Drop every computed tensor and the recorded graph; the tensors you gave the session stay, ready for the next step. The session's random draws go on where they were, so a training loop that resets each step meets a fresh dropout mask each step: to start the draws again, open a new Session, or pass a `seed` to the calls that draw.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reset', varargin{:});
         end
 
@@ -825,14 +825,16 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = dropout(obj, varargin)
-            %DROPOUT  The Python method dropout (keywords: x, p, seed, counter). Inverted dropout of x: each element zeroed with probability `p`, the rest scaled by 1 / (1 - p), the mask drawn from `seed` and `counter` so it can be drawn again. Returns a new tensor.
+            %DROPOUT  The Python method dropout (keywords: x, p, seed, counter). Inverted dropout of x: each element zeroed with probability `p`, the rest scaled by 1 / (1 - p), the mask drawn from `seed` and `counter` so it can be drawn again, or, with neither, the session's next draw: another mask at each call, the same masks on every run. A captured program keeps the draw it was captured with, and its `fit` draws a fresh mask every step. Returns a new tensor.
             %   x: The input tensor, a tensor of this session (int, required).
             %   p: The probability of zeroing each element, in [0, 1) (float, required).
-            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. Also
-            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-            %     reproducible sequence (int|estimator, default 0).
+            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
+            %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
+            %     the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0.
+            %     Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
+            %     in a reproducible sequence (int|None|estimator, default null).
             %   counter: The draw counter: with the same seed, another counter gives fresh draws and the same counter
-            %     repeats them (int, default 0).
+            %     repeats them; None with a seed is 0 (int|None, default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout', varargin{:});
         end
@@ -1141,11 +1143,13 @@ classdef Session < mojolearn.Model
         function varargout = randperm(obj, varargin)
             %RANDPERM  The Python method randperm (keywords: n, seed, epoch). A random permutation of 0 .. n - 1 drawn from `seed` and `epoch`, the same on every device, as torch.randperm(n) draws one, as a new 1-D (n,) integer tensor without gradient, the Session's integer dtype int32 where torch's is int64: it indexes directly, so `s.index_select(x, 0, s.randperm(n))` shuffles the rows of x (and a slice of it a minibatch).
             %   n: The number of positions to permute, at least 1 (int, required).
-            %   seed: The seed of the permutation; the same seed and epoch give the same order on every device. Also
-            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-            %     reproducible sequence (int|estimator, default 0).
-            %   epoch: The epoch counter, at least 0: another epoch gives another order with the same seed (int, default
-            %     0).
+            %   seed: The seed of the permutation; the same seed and epoch give the same order on every device. With no
+            %     seed and no epoch each call takes the session's next draw: the orders differ from call to call and are
+            %     the same on every run and every device. Pass a seed for a chosen order; an epoch alone uses seed 0.
+            %     Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
+            %     in a reproducible sequence (int|None|estimator, default null).
+            %   epoch: The epoch counter, at least 0: another epoch gives another order with the same seed; None with a
+            %     seed is 0 (int|None, default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('randperm', varargin{:});
         end
@@ -1365,8 +1369,9 @@ classdef Session < mojolearn.Model
             %   reverse: Run from the last step to the first (bool, default false).
             %   lengths: A float tensor of one length per sequence: each sequence's state stops changing after its
             %     length; it takes no gradient. None runs every step (int|None, default null).
-            %   counter: The draw counter for random operations inside the cell (dropout): use a new value every
-            %     training step (int, default 0).
+            %   counter: The draw counter for random operations inside the cell (dropout): another counter gives fresh
+            %     draws and the same counter repeats them. None takes the session's next draw: other masks at every
+            %     call, the same on every run and every device (int|None, default null).
             %   checkpoint_every: In a recording session, keep the state only every this many steps (a positive int) and
             %     recompute the steps between during backward; None keeps every state (int|None, default null).
             %   Returns ys: Every step's output y_t, stacked along a new leading time axis, in time order.
@@ -1381,8 +1386,9 @@ classdef Session < mojolearn.Model
             %   inputs: The segment's inputs, tensors of this session in the segment's input order (list, required).
             %   params: Tensors of this session to use for the segment's parameters, in its parameter order; None uses
             %     the segment's own parameters (list|None, default null).
-            %   counter: The draw counter for random operations inside the segment (dropout): use a new value every
-            %     training step (int, default 0).
+            %   counter: The draw counter for random operations inside the segment (dropout): another counter gives
+            %     fresh draws and the same counter repeats them. None takes the session's next draw: other masks at
+            %     every call, the same on every run and every device (int|None, default null).
             %   recompute: Recompute the segment's intermediate values during backward instead of keeping them
             %     (activation checkpointing); False keeps them (bool, default true).
             %   Returns outputs: The segment's outputs, new tensors of this session in its output order.
@@ -1447,7 +1453,7 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = save_state(obj, varargin)
-            %SAVE_STATE  The Python method save_state (keywords: path, params, optimizer, seed, epoch, step). Save the parameter tensors `params`, the state of `optimizer` and the `seed`, `epoch` and `step` counters to `path`, so that `load_state` continues training with the same bits.
+            %SAVE_STATE  The Python method save_state (keywords: path, params, optimizer, seed, epoch, step). Save the parameter tensors `params`, the state of `optimizer` and the `seed`, `epoch` and `step` counters to `path`, so that `load_state` continues training with the same bits. The session's place in its unseeded random draws is saved too.
             %   path: The file to write (str, required).
             %   params: The parameter tensors to save, one or a list of at least one, in the order load_state returns
             %     them (list, required).
@@ -1462,7 +1468,7 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = load_state(obj, varargin)
-            %LOAD_STATE  The Python method load_state (keywords: path, optimizer, requires_grad). Load a state saved with `save_state` from `path`: new parameter tensors (trainable with `requires_grad=True`), the optimizer's state restored into `optimizer`, and the seed, epoch and step.
+            %LOAD_STATE  The Python method load_state (keywords: path, optimizer, requires_grad). Load a state saved with `save_state` from `path`: new parameter tensors (trainable with `requires_grad=True`), the optimizer's state restored into `optimizer`, and the seed, epoch and step. The session's random draws without a seed go on from where the saved session's stood, so a resumed loop meets the dropout masks the interrupted one would have.
             %   path: The file to read, as the matching save wrote it (str, required).
             %   optimizer: An optimizer of this session, made with the same settings as the saved one, into which the
             %     saved state is written; None restores no optimizer state (int|None, default null).
@@ -2464,11 +2470,13 @@ classdef Session < mojolearn.Model
         function varargout = randn_like(obj, varargin)
             %RANDN_LIKE  The Python method randn_like (keywords: x, seed, counter). Standard normal draws in the shape of x from `seed` and `counter`, the same on every device. Returns a new tensor.
             %   x: The input tensor, a tensor of this session (int, required).
-            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. Also
-            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-            %     reproducible sequence (int|estimator, default 0).
+            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
+            %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
+            %     the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0.
+            %     Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
+            %     in a reproducible sequence (int|None|estimator, default null).
             %   counter: The draw counter: with the same seed, another counter gives fresh draws and the same counter
-            %     repeats them (int, default 0).
+            %     repeats them; None with a seed is 0 (int|None, default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('randn_like', varargin{:});
         end
@@ -2511,11 +2519,13 @@ classdef Session < mojolearn.Model
             %GAMMA_SAMPLE  The Python method gamma_sample (keywords: concentration, rate, seed, counter). Gamma draws with `concentration` and `rate` from `seed` and `counter`, the same on every device. Returns a new tensor.
             %   concentration: The gamma shape, a positive tensor; the result has its shape (int, required).
             %   rate: The gamma rate (inverse scale), a positive tensor with concentration's shape (int, required).
-            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. Also
-            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-            %     reproducible sequence (int|estimator, default 0).
+            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
+            %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
+            %     the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0.
+            %     Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
+            %     in a reproducible sequence (int|None|estimator, default null).
             %   counter: The draw counter: with the same seed, another counter gives fresh draws and the same counter
-            %     repeats them (int, default 0).
+            %     repeats them; None with a seed is 0 (int|None, default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gamma_sample', varargin{:});
         end
@@ -2524,11 +2534,13 @@ classdef Session < mojolearn.Model
             %POISSON_SAMPLE  The Python method poisson_sample (keywords: rate, seed, counter). Poisson draws with `rate` from `seed` and `counter`, the same on every device. Returns a new tensor.
             %   rate: The Poisson rate of each draw, a nonnegative tensor; the result has its shape and takes no
             %     gradient (int, required).
-            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. Also
-            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-            %     reproducible sequence (int|estimator, default 0).
+            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
+            %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
+            %     the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0.
+            %     Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
+            %     in a reproducible sequence (int|None|estimator, default null).
             %   counter: The draw counter: with the same seed, another counter gives fresh draws and the same counter
-            %     repeats them (int, default 0).
+            %     repeats them; None with a seed is 0 (int|None, default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('poisson_sample', varargin{:});
         end
@@ -2811,13 +2823,15 @@ classdef Session < mojolearn.Model
             %   is_causal: Let each query attend only to keys at or before its position (bool, default false).
             %   dropout_p: The dropout probability on the attention weights, in [0, 1); it applies only with
             %     training=True (float, default 0.0).
-            %   training: Apply dropout, with the mask of seed and counter (use a new counter every step); False applies
-            %     none (bool, default true).
-            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. Also
-            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-            %     reproducible sequence (int|estimator, default 0).
+            %   training: Apply dropout, with the mask of seed and counter (another at every call with neither given;
+            %     with a seed, use a new counter every step); False applies none (bool, default true).
+            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
+            %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
+            %     the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0.
+            %     Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
+            %     in a reproducible sequence (int|None|estimator, default null).
             %   counter: The draw counter: with the same seed, another counter gives fresh draws and the same counter
-            %     repeats them (int, default 0).
+            %     repeats them; None with a seed is 0 (int|None, default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('multihead_attention', varargin{:});
         end
@@ -2828,13 +2842,15 @@ classdef Session < mojolearn.Model
             %     required).
             %   dropout_p: The dropout probability after adding the encoding, in [0, 1); it applies only with
             %     training=True (float, default 0.0).
-            %   training: Apply dropout, with the mask of seed and counter (use a new counter every step); False applies
-            %     none (bool, default true).
-            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. Also
-            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-            %     reproducible sequence (int|estimator, default 0).
+            %   training: Apply dropout, with the mask of seed and counter (another at every call with neither given;
+            %     with a seed, use a new counter every step); False applies none (bool, default true).
+            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
+            %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
+            %     the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0.
+            %     Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
+            %     in a reproducible sequence (int|None|estimator, default null).
             %   counter: The draw counter: with the same seed, another counter gives fresh draws and the same counter
-            %     repeats them (int, default 0).
+            %     repeats them; None with a seed is 0 (int|None, default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('positional_encoding', varargin{:});
         end
@@ -3010,13 +3026,15 @@ classdef Session < mojolearn.Model
             %   undirected: Average each bond's message with its reverse's at every step (bool, default false).
             %   dropout: The message passing's dropout probability, in [0, 1); it applies only with training=True
             %     (float, default 0.0).
-            %   training: Apply dropout, with the mask of seed and counter (use a new counter every step); False applies
-            %     none (bool, default false).
-            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. Also
-            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-            %     reproducible sequence (int|estimator, default 0).
+            %   training: Apply dropout, with the mask of seed and counter (another at every call with neither given;
+            %     with a seed, use a new counter every step); False applies none (bool, default false).
+            %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
+            %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
+            %     the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0.
+            %     Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
+            %     in a reproducible sequence (int|None|estimator, default null).
             %   counter: The draw counter: with the same seed, another counter gives fresh draws and the same counter
-            %     repeats them (int, default 0).
+            %     repeats them; None with a seed is 0 (int|None, default null).
             %   ffn: The feed-forward head as (weight, bias) pairs, weights (in, out): a linear layer, then activation,
             %     dropout and a linear layer for each further pair (chemprop's default head is two pairs); empty returns
             %     the fingerprints (list, default []).

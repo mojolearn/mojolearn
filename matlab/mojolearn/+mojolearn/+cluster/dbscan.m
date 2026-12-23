@@ -10,7 +10,7 @@ function varargout = dbscan(varargin)
 %     metric_params: None only; the Minkowski power is p (dict|None, default null).
 %     algorithm: How the neighbors are found (DBSCAN's algorithm); every value finds the same exact neighbors (str, default "auto").
 %     leaf_size: DBSCAN's leaf_size: it changes no result here (int, default 30).
-%     p: The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance; another power is refused by DBSCAN (float|None, default 2).
+%     p: The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance, or any other number above 0 (float|None, default 2).
 %     n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU (int|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: core_sample_indices, labels

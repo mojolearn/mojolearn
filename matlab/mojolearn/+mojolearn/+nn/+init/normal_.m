@@ -1,11 +1,11 @@
 function varargout = normal_(varargin)
-%NORMAL_  Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+%NORMAL_  Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 %   [result] = mojolearn.nn.init.normal_(tensor, mean, std, generator, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     tensor: an array (F32).
 %     mean: The mean (float, default 0.0).
 %     std: The standard deviation; at least 0 (float, default 1.0).
-%     generator: The Generator to draw from (its next stream); None draws new values each call (estimator|None, default null).
+%     generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own (estimator|None, default null).
 %     device: Where the draws run: None uses this library's device; every device gives the same values (str|None, default null).
 %   Outputs, in this order: result
 %

@@ -191,13 +191,35 @@ def stateCase1 (ran : IO.Ref Nat) : IO Unit := do
   ran.modify (· + 1)
   try
     let p ← Mojolearn.importModel (source := (Arg.given (.text "mnist-12-opset13.onnx")))
-    let mut b := ByteArray.empty
+    let mut b0 := ByteArray.empty
     for _ in [0:784] do
-      b := (((b.push 0).push 0).push 0).push 63
-    let x := NDArray.ofBytes b .f32 #[1, 1, 28, 28]
-    let answer ← Mojolearn.ImportedProgram.run p #[("Input3", x)]
+      b0 := (((b0.push 0).push 0).push 0).push 63
+    let x0 := NDArray.ofBytes b0 .f32 #[1, 1, 28, 28]
+    let answer ← Mojolearn.ImportedProgram.run p #[("Input3", x0)]
     digestOf "state_import_model" "Plus214_Output_0" (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)
   catch e => refusedLine "state_import_model" "Plus214_Output_0" (toString e)
+
+def stateCase2 (ran : IO.Ref Nat) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let p ← Mojolearn.importModel (source := (Arg.given (.text "mobilenet_v3_small.onnx")))
+    let mut b0 := ByteArray.empty
+    for _ in [0:150528] do
+      b0 := (((b0.push 0).push 0).push 0).push 63
+    let x0 := NDArray.ofBytes b0 .f32 #[1, 3, 224, 224]
+    let answer ← Mojolearn.ImportedProgram.run p #[("x", x0)]
+    digestOf "state_import_mobilenet" "addmm_1" (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)
+  catch e => refusedLine "state_import_mobilenet" "addmm_1" (toString e)
+
+def stateCase3 (ran : IO.Ref Nat) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let p ← Mojolearn.importModel (source := (Arg.given (.text "bert_tiny.onnx")))
+    let x0 := (NDArray.ofBytes (ByteArray.mk #[101, 0, 0, 0, 0, 0, 0, 0, 204, 7, 0, 0, 0, 0, 0, 0, 120, 8, 0, 0, 0, 0, 0, 0, 57, 35, 0, 0, 0, 0, 0, 0, 214, 7, 0, 0, 0, 0, 0, 0, 248, 8, 0, 0, 0, 0, 0, 0, 3, 8, 0, 0, 0, 0, 0, 0, 206, 7, 0, 0, 0, 0, 0, 0, 14, 12, 0, 0, 0, 0, 0, 0, 242, 3, 0, 0, 0, 0, 0, 0, 244, 3, 0, 0, 0, 0, 0, 0, 102, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) .i64 #[1, 16])
+    let x1 := (NDArray.ofBytes (ByteArray.mk #[1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) .i64 #[1, 16])
+    let answer ← Mojolearn.ImportedProgram.run p #[("input_ids", x0), ("attention_mask", x1)]
+    digestOf "state_import_bert" "pooler_output" (((Value.items? answer).bind (fun xs => xs[1]?)).getD answer)
+  catch e => refusedLine "state_import_bert" "pooler_output" (toString e)
 
 
 def main : IO UInt32 := do
@@ -313,5 +335,7 @@ def main : IO UInt32 := do
   functionCase ran "simulate_gbm" "mcrisk.simulate_gbm" "paths" #[] #[("S0", .float (1.0)), ("mu", .float (0.25)), ("sigma", .float (0.5)), ("T", .float (1.0)), ("n_steps", .int (2)), ("n_paths", .int (2)), ("random_state", .int (3))]
   stateCase0 ran
   stateCase1 ran
+  stateCase2 ran
+  stateCase3 ran
   IO.println s!"XLANG_END\t{← ran.get}"
   return 0

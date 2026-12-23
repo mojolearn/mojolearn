@@ -14,10 +14,11 @@ classdef SingleCellData < mojolearn.Model
         end
 
         function varargout = set_(obj, varargin)
-            %SET_  The Python method set (keywords: slot, key, kind, shape, ordered, copy, release, release_context). Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or numbers); a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None. Its core name is `set`.
+            %SET_  The Python method set (keywords: slot, key, kind, shape, ordered, copy, release, release_context, code_base, missing_code, transpose). Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or numbers); a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None. Its core name is `set`.
             %   data: The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a
             %     nullable array's values, or a text column: a list of str (the container stores its own copy of it,
-            %     once, whatever copy says), or its UTF-8 bytes (uint8) with offsets. A bool array is taken as bool.
+            %     once, whatever copy says; a missing value in it, None or NA, makes the column a nullable-string-array
+            %     with its mask), or its UTF-8 bytes (uint8) with offsets. A bool array is taken as bool.
             %   indices: A sparse matrix's column indices (CSR) or row indices (CSC).
             %   indptr: A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).
             %   offsets: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values. Without
@@ -38,8 +39,8 @@ classdef SingleCellData < mojolearn.Model
             %     mask: a nullable array; offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else
             %     'array') (str|None, default null).
             %   shape: A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the
-            %     C-order matrix its values are (data is read as that matrix, without a copy) (tuple|None, default
-            %     null).
+            %     C-order matrix its values are (data is read as that matrix, without a copy); with a text column given
+            %     as NUL-ended bytes, its value count as (count,), which the bytes must hold (tuple|None, default null).
             %   ordered: Whether a categorical's categories are ordered (bool, default false).
             %   copy: True: the container stores its own copy of the arrays (once, at the set). False: it borrows them
             %     without a copy (keep them alive and unchanged while it holds them); a list of str is always copied
@@ -48,16 +49,29 @@ classdef SingleCellData < mojolearn.Model
             %     lets this element's arrays go (the element set again or taken, or the container freed; at once with
             %     copy=True, the default); never when the set is refused. 0: none (int, default 0).
             %   release_context: The argument release is called with (int, default 0).
+            %   code_base: The code of a categorical's first category in data: 0 (pandas) or 1 (R's factors, Julia's and
+            %     MATLAB's categorical arrays). The container keeps codes from 0 (int, default 0).
+            %   missing_code: The code of a missing value in a categorical's data. None: every code below code_base (-1
+            %     from pandas, 0 from Julia, NA from R). The container keeps -1 (int|None, default null).
+            %   transpose: Whether data is the transpose of the element: a genes x cells matrix given for a cells x
+            %     genes slot. A column-major matrix and a sparse matrix are read in place, without a copy; a row-major
+            %     one is laid out once (bool, default false).
             %   Returns none: None.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set', varargin{:});
         end
 
         function varargout = get_(obj, varargin)
-            %GET_  The Python method get (keywords: slot, key, take). One element of the container as its parts: kind (its AnnData encoding), data, indices, indptr, categories, mask (each an empty array when the element has no such part), shape and ordered. Every part is a copy; with take=True the container's own parts are handed over without a copy and the element leaves the container. Raises KeyError when the slot holds no such key. Its core name is `get`.
+            %GET_  The Python method get (keywords: slot, key, take, code_base, missing_code, transpose). One element of the container as its parts: kind (its AnnData encoding), data, indices, indptr, categories, mask (each an empty array when the element has no such part), shape and ordered. Every part is a copy; with take=True the container's own parts are handed over without a copy and the element leaves the container. Raises KeyError when the slot holds no such key. Its core name is `get`.
             %   slot: The slot (as set takes it) (str, required).
             %   key: The element's key ('' for X and for a data frame's index) (str, default "").
             %   take: Hand the element's own parts over without a copy and remove it from the container (bool, default
             %     false).
+            %   code_base: The code a categorical's first category is answered with: 0 or 1. With 1, or with
+            %     missing_code given, the codes are int32; any other element is answered as it is (int, default 0).
+            %   missing_code: The code a categorical's missing value is answered with (an int32). None: code_base - 1
+            %     (int|None, default null).
+            %   transpose: Answer a matrix as its transpose (genes x cells): a sparse matrix as its own three arrays in
+            %     the other layout, a dense one laid out once in that order (bool, default false).
             %   Returns kind: The element's AnnData encoding-type ('array', 'csr_matrix', 'categorical', ...).
             %   Returns data: The values: a dense array in its own dtype and shape, a sparse matrix's stored values, a
             %     categorical's codes, a nullable array's values, a text column's values (text); for a data frame in
@@ -66,7 +80,7 @@ classdef SingleCellData < mojolearn.Model
             %   Returns indptr: A sparse matrix's index pointers (empty otherwise).
             %   Returns categories: A categorical's categories (for a data frame in uns, its column order; empty
             %     otherwise).
-            %   Returns mask: A nullable array's mask (empty otherwise).
+            %   Returns mask: A nullable array's mask, bools (empty otherwise).
             %   Returns shape: The element's shape: a dense array's extents, a sparse matrix's (rows, columns), a text
             %     column's (count,).
             %   Returns ordered: 1 when a categorical's categories are ordered, else 0.

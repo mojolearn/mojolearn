@@ -6,11 +6,11 @@ function varargout = ridge_regression(varargin)
 %     y: an array (F32).
 %     sample_weight: an array (F32), optional.
 %     alpha: Regularization strength, >= 0 (one value for every target) (float, required).
-%     solver: 'auto' (the closed-form solve Ridge has). Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words (str, default "auto").
-%     max_iter: Read by scikit-learn's iterative solvers; the closed-form solve runs no iterations (passed to Ridge, which accepts it) (int|None, default null).
-%     tol: Read by scikit-learn's iterative solvers; the closed-form solve is exact (float, default 0.0001).
+%     solver: 'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words (str, default "auto").
+%     max_iter: The most solver iterations with positive=True, at least 1; None is 15000. A fit it cuts warns. The closed-form solve runs no iterations (int|None, default null).
+%     tol: With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve has no tolerance (float, default 0.0001).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
-%     positive: Passed to Ridge, which refuses True (scikit-learn's 'lbfgs' solver) in its words (bool, default false).
+%     positive: When True, forces the coefficients to be non-negative. Only solver='auto' or 'lbfgs' takes it, and not with return_intercept (bool, default false).
 %     random_state: Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     return_n_iter: Also return n_iter (None: no iterations) (bool, default false).
 %     return_intercept: Fit and return the intercept (scikit-learn: solver 'sag' or 'auto' only) (bool, default false).

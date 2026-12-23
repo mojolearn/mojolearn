@@ -463,29 +463,29 @@ comptime _L594: StaticString = "i289534518;s10:squareforms27:spatial.distance.sq
 comptime _E647: StaticString = "i3254603273;s8:ks_2sampi-1;i0;i36;i1;s0:i18;i3;i19;i3;i21;i0;i12;s11:alternativei0;i0;i0;i2;i0;i3;d0;t48069;i176;t48165;i170;i64;i105;i1;.i12;s6:methodi3;i0;i0;i2;i0;i3;d0;s4:autoi176;t48294;i4;i2;i5;i5;i170;i64;i105;i1;i17;s4:autoi18;d0;i17;s5:exacti18;d1;i17;s5:asympi18;d2;i23;t48345;.i12;s4:axisi2;i0;i0;i2;i0;i0;d0;s0:i176;t37836;i4;i2;i5;i6;.i12;s10:nan_policyi3;i0;i0;i2;i0;i3;d0;t48412;i176;t48498;i4;i2;i5;i7;i170;i64;i17;t48412;i18;d0;i17;s5:raisei18;d1;i21;s4:omiti22;t48549;i23;t48618;.i12;s8:keepdimsi1;i0;i0;i2;i0;i2;d0;s0:i176;t7179;i4;i2;i5;i8;i169;i0;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
 comptime _L647: StaticString = "i289534518;s8:ks_2samps14:stats.ks_2samps46:mojolearn.preprocessing.scorecard.functions.v1i7;i0;i28;i28;i8;i8;s2:n1i9;i0;i8;s1:di9;i1;i8;s2:n2i9;i2;i8;s2:d2i9;i3;i10;s5:data1i1;i0;i12;i1;i1;s4:datai6;i0;i7;i1;i12;t48685;i13;i14;i23;i9;.i10;s5:data2i1;i0;i12;i2;i1;s4:datai6;i2;i7;i3;i12;t48735;i13;i14;i23;i10;.i11;s9:statistici2;i1;i13;i-1;i22;i1;.i11;s6:pvaluei2;i1;i13;i-1;i22;i1;.i11;s18:statistic_locationi2;i1;i13;i-1;i22;i1;.i11;s14:statistic_signi2;i3;i13;i-1;i22;i1;.i13;i1;i14;i3;i15;i3;i21;s11:alternativei3;i4;.i24;i1;."
 # logrank_test
-comptime _E708: StaticString = "i3254603273;s12:logrank_testi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:t_0i2;i3;i3;i2;i0;i0;d-1;s0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s10:weightingsi3;i3;i3;i2;i0;i4;d0;s0:i176;t49002;i4;i2;i5;i7;i170;i64;i105;i1;i17;t49043;i18;d1;i17;t49054;i18;d2;i17;s4:petoi18;d3;i17;t49069;i18;d4;i23;t49091;.i12;s1:pi2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i18;i117;i9;i105;i1;i8;d0;i38;i2;.i12;s1:qi2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i19;i117;i10;i105;i1;i8;d0;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
-comptime _L708: StaticString = "i289534518;s12:logrank_tests12:logrank_tests31:mojolearn.survival.functions.v1i0;i0;i14;i17;i3;i8;s2:nai9;i0;i8;s2:nbi9;i1;i8;s2:cai9;i11;i8;s2:cbi9;i12;i8;s3:ceai9;i13;i8;s3:cebi9;i14;i8;s3:cwai9;i15;i8;s3:cwbi9;i16;i10;s11:durations_Ai2;i1;i12;i0;i1;s4:datai6;i0;i7;i2;i10;t49220;i12;t49300;i13;i13;.i10;s11:durations_Bi2;i1;i12;i1;i1;s4:datai6;i1;i7;i3;i10;t49365;i12;t49445;i13;i13;.i10;s16:event_observed_Ai2;i1;i12;i2;i1;s6:eventsi5;i1;i6;i0;i7;i4;i10;t49510;i12;t49595;i13;i13;.i10;s16:event_observed_Bi2;i1;i12;i3;i1;s6:eventsi5;i1;i6;i1;i7;i5;i10;t49665;i12;t49750;i13;i13;.i10;s9:weights_Ai2;i1;i12;i4;i1;t7512;i5;i1;i6;i0;i7;i6;i10;t49820;i12;t49898;i13;i13;.i10;s9:weights_Bi2;i1;i12;i5;i1;t7512;i5;i1;i6;i1;i7;i7;i10;t49961;i12;t50039;i13;i13;.i11;s14:test_statistici2;i1;i0;i-1;i22;i1;.i11;s7:p_valuei2;i1;i0;i-1;i22;i1;.i11;s18:degrees_of_freedomi2;i3;i0;i-1;i22;i1;.i11;s3:t_0i2;i1;i0;i-1;i22;i1;.i11;s8:n_groupsi2;i3;i0;i-1;i22;i1;.i11;s9:test_namei2;i5;i13;i-1;i22;i1;.i11;s17:null_distributioni2;i5;i13;i-1;i22;i1;.i11;s10:weightingsi2;i5;i13;i-1;i22;i1;.i11;s1:pi2;i1;i0;i-1;i22;i1;i18;i7;i19;i4;.i11;s1:qi2;i1;i0;i-1;i22;i1;i18;i7;i19;i4;.i13;i1;i14;i3;i15;i3;i17;t50102;i24;i1;."
+comptime _E774: StaticString = "i3254603273;s12:logrank_testi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:t_0i2;i3;i3;i2;i0;i0;d-1;s0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s10:weightingsi3;i3;i3;i2;i0;i4;d0;s0:i176;t49002;i4;i2;i5;i7;i170;i64;i105;i1;i17;t49043;i18;d1;i17;t49054;i18;d2;i17;s4:petoi18;d3;i17;t49069;i18;d4;i23;t49091;.i12;s1:pi2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i18;i117;i9;i105;i1;i8;d0;i38;i2;.i12;s1:qi2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i19;i117;i10;i105;i1;i8;d0;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
+comptime _L774: StaticString = "i289534518;s12:logrank_tests12:logrank_tests31:mojolearn.survival.functions.v1i0;i0;i14;i17;i3;i8;s2:nai9;i0;i8;s2:nbi9;i1;i8;s2:cai9;i11;i8;s2:cbi9;i12;i8;s3:ceai9;i13;i8;s3:cebi9;i14;i8;s3:cwai9;i15;i8;s3:cwbi9;i16;i10;s11:durations_Ai2;i1;i12;i0;i1;s4:datai6;i0;i7;i2;i10;t49220;i12;t49300;i13;i13;.i10;s11:durations_Bi2;i1;i12;i1;i1;s4:datai6;i1;i7;i3;i10;t49365;i12;t49445;i13;i13;.i10;s16:event_observed_Ai2;i1;i12;i2;i1;s6:eventsi5;i1;i6;i0;i7;i4;i10;t49510;i12;t49595;i13;i13;.i10;s16:event_observed_Bi2;i1;i12;i3;i1;s6:eventsi5;i1;i6;i1;i7;i5;i10;t49665;i12;t49750;i13;i13;.i10;s9:weights_Ai2;i1;i12;i4;i1;t7512;i5;i1;i6;i0;i7;i6;i10;t49820;i12;t49898;i13;i13;.i10;s9:weights_Bi2;i1;i12;i5;i1;t7512;i5;i1;i6;i1;i7;i7;i10;t49961;i12;t50039;i13;i13;.i11;s14:test_statistici2;i1;i0;i-1;i22;i1;.i11;s7:p_valuei2;i1;i0;i-1;i22;i1;.i11;s18:degrees_of_freedomi2;i3;i0;i-1;i22;i1;.i11;s3:t_0i2;i1;i0;i-1;i22;i1;.i11;s8:n_groupsi2;i3;i0;i-1;i22;i1;.i11;s9:test_namei2;i5;i13;i-1;i22;i1;.i11;s17:null_distributioni2;i5;i13;i-1;i22;i1;.i11;s10:weightingsi2;i5;i13;i-1;i22;i1;.i11;s1:pi2;i1;i0;i-1;i22;i1;i18;i7;i19;i4;.i11;s1:qi2;i1;i0;i-1;i22;i1;i18;i7;i19;i4;.i13;i1;i14;i3;i15;i3;i17;t50102;i24;i1;."
 # multivariate_logrank_test
-comptime _E709: StaticString = "i3254603273;s25:multivariate_logrank_testi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:t_0i2;i3;i3;i2;i0;i0;d-1;s0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s10:weightingsi3;i3;i3;i2;i0;i4;d0;s0:i176;t49002;i4;i2;i5;i7;i170;i64;i105;i1;i17;t49043;i18;d1;i17;t49054;i18;d2;i17;s4:petoi18;d3;i17;t49069;i18;d4;i23;t49091;.i12;s1:pi2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i18;i117;i9;i105;i1;i8;d0;i38;i2;.i12;s1:qi2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i19;i117;i10;i105;i1;i8;d0;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
-comptime _L709: StaticString = "i289534518;s25:multivariate_logrank_tests25:multivariate_logrank_tests31:mojolearn.survival.functions.v1i1;i0;i14;i17;i3;i8;s1:ni9;i0;i8;s1:gi9;i1;i8;s2:cdi9;i11;i8;s2:cei9;i13;i8;s2:cwi9;i14;i10;s15:event_durationsi2;i1;i12;i0;i1;s4:datai6;i0;i7;i2;i10;t50180;i12;t50277;i13;i13;.i10;s6:groupsi64;i-1;i1;i1;i1;s6:labelsi6;i1;i9;i8;i12;t50359;.i10;s14:event_observedi2;i1;i12;i2;i1;s6:eventsi5;i1;i6;i0;i7;i3;i10;t50432;i12;t50528;i13;i13;.i10;s7:weightsi2;i1;i12;i3;i1;t7512;i5;i1;i6;i0;i7;i4;i10;t50609;i12;t50698;i13;i13;.i11;s14:test_statistici2;i1;i0;i-1;i22;i1;.i11;s7:p_valuei2;i1;i0;i-1;i22;i1;.i11;s18:degrees_of_freedomi2;i3;i0;i-1;i22;i1;.i11;s3:t_0i2;i1;i0;i-1;i22;i1;.i11;s8:n_groupsi2;i3;i0;i-1;i22;i1;.i11;s9:test_namei2;i5;i13;i-1;i22;i1;.i11;s17:null_distributioni2;i5;i13;i-1;i22;i1;.i11;s10:weightingsi2;i5;i13;i-1;i22;i1;.i11;s1:pi2;i1;i0;i-1;i22;i1;i18;i7;i19;i4;.i11;s1:qi2;i1;i0;i-1;i22;i1;i18;i7;i19;i4;.i13;i1;i14;i3;i15;i3;i17;t50772;i24;i1;."
+comptime _E775: StaticString = "i3254603273;s25:multivariate_logrank_testi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:t_0i2;i3;i3;i2;i0;i0;d-1;s0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s10:weightingsi3;i3;i3;i2;i0;i4;d0;s0:i176;t49002;i4;i2;i5;i7;i170;i64;i105;i1;i17;t49043;i18;d1;i17;t49054;i18;d2;i17;s4:petoi18;d3;i17;t49069;i18;d4;i23;t49091;.i12;s1:pi2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i18;i117;i9;i105;i1;i8;d0;i38;i2;.i12;s1:qi2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i19;i117;i10;i105;i1;i8;d0;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
+comptime _L775: StaticString = "i289534518;s25:multivariate_logrank_tests25:multivariate_logrank_tests31:mojolearn.survival.functions.v1i1;i0;i14;i17;i3;i8;s1:ni9;i0;i8;s1:gi9;i1;i8;s2:cdi9;i11;i8;s2:cei9;i13;i8;s2:cwi9;i14;i10;s15:event_durationsi2;i1;i12;i0;i1;s4:datai6;i0;i7;i2;i10;t50180;i12;t50277;i13;i13;.i10;s6:groupsi64;i-1;i1;i1;i1;s6:labelsi6;i1;i9;i8;i12;t50359;.i10;s14:event_observedi2;i1;i12;i2;i1;s6:eventsi5;i1;i6;i0;i7;i3;i10;t50432;i12;t50528;i13;i13;.i10;s7:weightsi2;i1;i12;i3;i1;t7512;i5;i1;i6;i0;i7;i4;i10;t50609;i12;t50698;i13;i13;.i11;s14:test_statistici2;i1;i0;i-1;i22;i1;.i11;s7:p_valuei2;i1;i0;i-1;i22;i1;.i11;s18:degrees_of_freedomi2;i3;i0;i-1;i22;i1;.i11;s3:t_0i2;i1;i0;i-1;i22;i1;.i11;s8:n_groupsi2;i3;i0;i-1;i22;i1;.i11;s9:test_namei2;i5;i13;i-1;i22;i1;.i11;s17:null_distributioni2;i5;i13;i-1;i22;i1;.i11;s10:weightingsi2;i5;i13;i-1;i22;i1;.i11;s1:pi2;i1;i0;i-1;i22;i1;i18;i7;i19;i4;.i11;s1:qi2;i1;i0;i-1;i22;i1;i18;i7;i19;i4;.i13;i1;i14;i3;i15;i3;i17;t50772;i24;i1;."
 # concordance_index
-comptime _E710: StaticString = "i3254603273;s17:concordance_indexi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
-comptime _L710: StaticString = "i289534518;s17:concordance_indexs17:concordance_indexs31:mojolearn.survival.functions.v1i2;i0;i14;i17;i3;i8;s1:ni9;i0;i8;s1:si9;i1;i8;s2:c0i9;i11;i8;s2:c1i9;i12;i8;s2:c2i9;i13;i10;s11:event_timesi2;i1;i12;i0;i1;s4:datai6;i0;i7;i2;i10;t50863;i12;t50948;i13;i13;.i10;s16:predicted_scoresi2;i1;i12;i1;i1;s6:scoresi6;i1;i7;i3;i10;t51018;i12;t51108;i13;i13;.i10;s14:event_observedi2;i1;i12;i2;i1;s6:eventsi5;i1;i6;i0;i7;i4;i10;t51183;i12;t51271;i13;i13;.i11;s6:cindexi0;i1;i0;i7;i9;i1;.i14;i3;i15;i3;i17;t51344;."
+comptime _E776: StaticString = "i3254603273;s17:concordance_indexi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
+comptime _L776: StaticString = "i289534518;s17:concordance_indexs17:concordance_indexs31:mojolearn.survival.functions.v1i2;i0;i14;i17;i3;i8;s1:ni9;i0;i8;s1:si9;i1;i8;s2:c0i9;i11;i8;s2:c1i9;i12;i8;s2:c2i9;i13;i10;s11:event_timesi2;i1;i12;i0;i1;s4:datai6;i0;i7;i2;i10;t50863;i12;t50948;i13;i13;.i10;s16:predicted_scoresi2;i1;i12;i1;i1;s6:scoresi6;i1;i7;i3;i10;t51018;i12;t51108;i13;i13;.i10;s14:event_observedi2;i1;i12;i2;i1;s6:eventsi5;i1;i6;i0;i7;i4;i10;t51183;i12;t51271;i13;i13;.i11;s6:cindexi0;i1;i0;i7;i9;i1;.i14;i3;i15;i3;i17;t51344;."
 # concordance_index_censored
-comptime _E711: StaticString = "i3254603273;s26:concordance_index_censoredi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s8:tied_toli2;i3;i3;i2;i0;i1;x3e45798ee2308c3as0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
-comptime _L711: StaticString = "i289534518;s26:concordance_index_censoreds26:concordance_index_censoreds31:mojolearn.survival.functions.v1i3;i0;i14;i17;i3;i8;s1:ni9;i0;i8;s1:si9;i1;i8;s1:ei9;i2;i8;s2:c0i9;i11;i8;s2:c1i9;i12;i8;s2:c2i9;i13;i10;s15:event_indicatori2;i1;i12;i0;i1;s6:eventsi6;i2;i7;i3;i10;t51427;i12;t51525;i13;i13;.i10;s10:event_timei2;i1;i12;i1;i1;s4:datai6;i0;i7;i4;i10;t51608;i12;t51701;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;s6:scoresi6;i1;i7;i5;i10;t51779;i12;t51870;i13;i13;.i11;s6:cindexi0;i1;i0;i7;i9;i1;.i11;s10:concordanti0;i3;i0;i8;i9;i1;.i11;s10:discordanti0;i3;i0;i9;i9;i1;.i11;s9:tied_riski0;i3;i0;i10;i9;i1;.i11;s9:tied_timei0;i3;i0;i11;i9;i1;.i14;i3;i15;i3;."
+comptime _E777: StaticString = "i3254603273;s26:concordance_index_censoredi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s8:tied_toli2;i3;i3;i2;i0;i1;x3e45798ee2308c3as0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
+comptime _L777: StaticString = "i289534518;s26:concordance_index_censoreds26:concordance_index_censoreds31:mojolearn.survival.functions.v1i3;i0;i14;i17;i3;i8;s1:ni9;i0;i8;s1:si9;i1;i8;s1:ei9;i2;i8;s2:c0i9;i11;i8;s2:c1i9;i12;i8;s2:c2i9;i13;i10;s15:event_indicatori2;i1;i12;i0;i1;s6:eventsi6;i2;i7;i3;i10;t51427;i12;t51525;i13;i13;.i10;s10:event_timei2;i1;i12;i1;i1;s4:datai6;i0;i7;i4;i10;t51608;i12;t51701;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;s6:scoresi6;i1;i7;i5;i10;t51779;i12;t51870;i13;i13;.i11;s6:cindexi0;i1;i0;i7;i9;i1;.i11;s10:concordanti0;i3;i0;i8;i9;i1;.i11;s10:discordanti0;i3;i0;i9;i9;i1;.i11;s9:tied_riski0;i3;i0;i10;i9;i1;.i11;s9:tied_timei0;i3;i0;i11;i9;i1;.i14;i3;i15;i3;."
 # concordance_index_ipcw
-comptime _E712: StaticString = "i3254603273;s22:concordance_index_ipcwi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:taui2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i18;i117;i9;i105;i1;i8;d0;i38;i2;.i12;s8:tied_toli2;i3;i3;i2;i0;i1;x3e45798ee2308c3as0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
-comptime _L712: StaticString = "i289534518;s22:concordance_index_ipcws22:concordance_index_ipcws31:mojolearn.survival.functions.v1i4;i0;i14;i17;i3;i8;s1:mi9;i0;i8;s1:ni9;i1;i8;s2:tai9;i2;i8;s2:tbi9;i3;i8;s1:si9;i4;i8;s2:sci9;i13;i10;s14:survival_traini2;i1;i2;i0;i1;t51946;i6;i2;i7;i0;i12;t51957;i13;i13;.i10;s13:survival_testi2;i1;i2;i1;i1;t51946;i6;i3;i7;i1;i12;t52097;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;s6:scoresi6;i4;i7;i5;i12;t52236;i13;i13;.i11;s6:cindexi0;i1;i0;i7;i9;i1;.i11;s10:concordanti0;i3;i0;i8;i9;i1;.i11;s10:discordanti0;i3;i0;i9;i9;i1;.i11;s9:tied_riski0;i3;i0;i10;i9;i1;.i11;s9:tied_timei0;i3;i0;i11;i9;i1;.i14;i3;i15;i3;."
+comptime _E778: StaticString = "i3254603273;s22:concordance_index_ipcwi-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:taui2;i3;i3;i2;i0;i4;d0;s0:i176;t49189;i4;i1;i5;i18;i117;i9;i105;i1;i8;d0;i38;i2;.i12;s8:tied_toli2;i3;i3;i2;i0;i1;x3e45798ee2308c3as0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
+comptime _L778: StaticString = "i289534518;s22:concordance_index_ipcws22:concordance_index_ipcws31:mojolearn.survival.functions.v1i4;i0;i14;i17;i3;i8;s1:mi9;i0;i8;s1:ni9;i1;i8;s2:tai9;i2;i8;s2:tbi9;i3;i8;s1:si9;i4;i8;s2:sci9;i13;i10;s14:survival_traini2;i1;i2;i0;i1;t51946;i6;i2;i7;i0;i12;t51957;i13;i13;.i10;s13:survival_testi2;i1;i2;i1;i1;t51946;i6;i3;i7;i1;i12;t52097;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;s6:scoresi6;i4;i7;i5;i12;t52236;i13;i13;.i11;s6:cindexi0;i1;i0;i7;i9;i1;.i11;s10:concordanti0;i3;i0;i8;i9;i1;.i11;s10:discordanti0;i3;i0;i9;i9;i1;.i11;s9:tied_riski0;i3;i0;i10;i9;i1;.i11;s9:tied_timei0;i3;i0;i11;i9;i1;.i14;i3;i15;i3;."
 # cumulative_dynamic_auc
-comptime _E713: StaticString = "i3254603273;s22:cumulative_dynamic_auci-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s8:tied_toli2;i3;i3;i2;i0;i1;x3e45798ee2308c3as0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
-comptime _L713: StaticString = "i289534518;s22:cumulative_dynamic_aucs22:cumulative_dynamic_aucs31:mojolearn.survival.functions.v1i5;i0;i14;i17;i3;i8;s1:mi9;i0;i8;s1:ni9;i1;i8;s2:tai9;i2;i8;s2:tbi9;i3;i8;s1:si9;i4;i8;s1:ci9;i5;i8;s1:ti9;i6;i8;s2:tci9;i14;i10;s14:survival_traini2;i1;i2;i0;i1;t51946;i6;i2;i7;i0;i12;t52308;i13;i13;.i10;s13:survival_testi2;i1;i2;i1;i1;t51946;i6;i3;i7;i1;i12;t52448;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;s6:scoresi6;i4;i7;i5;i12;t52587;i13;i13;.i10;s5:timesi2;i1;i12;i3;i1;s5:timesi6;i6;i7;i7;i12;t52710;i13;i13;.i11;s3:auci1;i1;i1;i7;i7;i6;.i11;s8:mean_auci0;i1;i0;i8;i9;i1;.i14;i3;i15;i3;."
+comptime _E779: StaticString = "i3254603273;s22:cumulative_dynamic_auci-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s8:tied_toli2;i3;i3;i2;i0;i1;x3e45798ee2308c3as0:i176;t48872;i4;i1;i5;i17;i105;i1;i38;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
+comptime _L779: StaticString = "i289534518;s22:cumulative_dynamic_aucs22:cumulative_dynamic_aucs31:mojolearn.survival.functions.v1i5;i0;i14;i17;i3;i8;s1:mi9;i0;i8;s1:ni9;i1;i8;s2:tai9;i2;i8;s2:tbi9;i3;i8;s1:si9;i4;i8;s1:ci9;i5;i8;s1:ti9;i6;i8;s2:tci9;i14;i10;s14:survival_traini2;i1;i2;i0;i1;t51946;i6;i2;i7;i0;i12;t52308;i13;i13;.i10;s13:survival_testi2;i1;i2;i1;i1;t51946;i6;i3;i7;i1;i12;t52448;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;s6:scoresi6;i4;i7;i5;i12;t52587;i13;i13;.i10;s5:timesi2;i1;i12;i3;i1;s5:timesi6;i6;i7;i7;i12;t52710;i13;i13;.i11;s3:auci1;i1;i1;i7;i7;i6;.i11;s8:mean_auci0;i1;i0;i8;i9;i1;.i14;i3;i15;i3;."
 # brier_score
-comptime _E714: StaticString = "i3254603273;s11:brier_scorei-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
-comptime _L714: StaticString = "i289534518;s11:brier_scores11:brier_scores31:mojolearn.survival.functions.v1i6;i0;i14;i17;i3;i8;s1:mi9;i0;i8;s1:ni9;i1;i8;s2:tai9;i2;i8;s2:tbi9;i3;i8;s1:si9;i4;i8;s1:ci9;i5;i8;s1:ti9;i6;i8;s2:tci9;i14;i10;s14:survival_traini2;i1;i2;i0;i1;t51946;i6;i2;i7;i0;i12;t52779;i13;i13;.i10;s13:survival_testi2;i1;i2;i1;i1;t51946;i6;i3;i7;i1;i12;t52908;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;t53036;i6;i4;i7;i5;i12;t53053;i13;i13;.i10;s5:timesi2;i1;i12;i3;i1;s5:timesi6;i6;i7;i7;i12;t53151;i13;i13;.i11;s5:timesi1;i1;i1;i7;i7;i6;.i11;s12:brier_scoresi1;i1;i1;i8;i7;i6;.i14;i3;i15;i3;."
+comptime _E780: StaticString = "i3254603273;s11:brier_scorei-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
+comptime _L780: StaticString = "i289534518;s11:brier_scores11:brier_scores31:mojolearn.survival.functions.v1i6;i0;i14;i17;i3;i8;s1:mi9;i0;i8;s1:ni9;i1;i8;s2:tai9;i2;i8;s2:tbi9;i3;i8;s1:si9;i4;i8;s1:ci9;i5;i8;s1:ti9;i6;i8;s2:tci9;i14;i10;s14:survival_traini2;i1;i2;i0;i1;t51946;i6;i2;i7;i0;i12;t52779;i13;i13;.i10;s13:survival_testi2;i1;i2;i1;i1;t51946;i6;i3;i7;i1;i12;t52908;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;t53036;i6;i4;i7;i5;i12;t53053;i13;i13;.i10;s5:timesi2;i1;i12;i3;i1;s5:timesi6;i6;i7;i7;i12;t53151;i13;i13;.i11;s5:timesi1;i1;i1;i7;i7;i6;.i11;s12:brier_scoresi1;i1;i1;i8;i7;i6;.i14;i3;i15;i3;."
 # integrated_brier_score
-comptime _E715: StaticString = "i3254603273;s22:integrated_brier_scorei-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
-comptime _L715: StaticString = "i289534518;s22:integrated_brier_scores22:integrated_brier_scores31:mojolearn.survival.functions.v1i7;i0;i14;i17;i3;i8;s1:mi9;i0;i8;s1:ni9;i1;i8;s2:tai9;i2;i8;s2:tbi9;i3;i8;s1:si9;i4;i8;s1:ci9;i5;i8;s1:ti9;i6;i8;s2:tci9;i14;i10;s14:survival_traini2;i1;i2;i0;i1;t51946;i6;i2;i7;i0;i12;t53209;i13;i13;.i10;s13:survival_testi2;i1;i2;i1;i1;t51946;i6;i3;i7;i1;i12;t53349;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;t53036;i6;i4;i7;i5;i12;t53488;i13;i13;.i10;s5:timesi2;i1;i12;i3;i1;s5:timesi6;i6;i7;i7;i12;t53598;i13;i13;.i11;s5:scorei0;i1;i0;i7;i9;i1;.i14;i3;i15;i3;."
+comptime _E781: StaticString = "i3254603273;s22:integrated_brier_scorei-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t787;i170;i64;i23;t822;.."
+comptime _L781: StaticString = "i289534518;s22:integrated_brier_scores22:integrated_brier_scores31:mojolearn.survival.functions.v1i7;i0;i14;i17;i3;i8;s1:mi9;i0;i8;s1:ni9;i1;i8;s2:tai9;i2;i8;s2:tbi9;i3;i8;s1:si9;i4;i8;s1:ci9;i5;i8;s1:ti9;i6;i8;s2:tci9;i14;i10;s14:survival_traini2;i1;i2;i0;i1;t51946;i6;i2;i7;i0;i12;t53209;i13;i13;.i10;s13:survival_testi2;i1;i2;i1;i1;t51946;i6;i3;i7;i1;i12;t53349;i13;i13;.i10;s8:estimatei2;i1;i12;i2;i1;t53036;i6;i4;i7;i5;i12;t53488;i13;i13;.i10;s5:timesi2;i1;i12;i3;i1;s5:timesi6;i6;i7;i7;i12;t53598;i13;i13;.i11;s5:scorei0;i1;i0;i7;i9;i1;.i14;i3;i15;i3;."
 
 
 def function_schema_rows_stats(index: Int, params: Bool) raises -> PackedText:
@@ -1095,36 +1095,36 @@ def function_schema_rows_stats(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E647, _P0)
         return packed_text(_L647, _P0)
-    if index == 708:
+    if index == 774:
         if params:
-            return packed_text(_E708, _P0)
-        return packed_text(_L708, _P0)
-    if index == 709:
+            return packed_text(_E774, _P0)
+        return packed_text(_L774, _P0)
+    if index == 775:
         if params:
-            return packed_text(_E709, _P0)
-        return packed_text(_L709, _P0)
-    if index == 710:
+            return packed_text(_E775, _P0)
+        return packed_text(_L775, _P0)
+    if index == 776:
         if params:
-            return packed_text(_E710, _P0)
-        return packed_text(_L710, _P0)
-    if index == 711:
+            return packed_text(_E776, _P0)
+        return packed_text(_L776, _P0)
+    if index == 777:
         if params:
-            return packed_text(_E711, _P0)
-        return packed_text(_L711, _P0)
-    if index == 712:
+            return packed_text(_E777, _P0)
+        return packed_text(_L777, _P0)
+    if index == 778:
         if params:
-            return packed_text(_E712, _P0)
-        return packed_text(_L712, _P0)
-    if index == 713:
+            return packed_text(_E778, _P0)
+        return packed_text(_L778, _P0)
+    if index == 779:
         if params:
-            return packed_text(_E713, _P0)
-        return packed_text(_L713, _P0)
-    if index == 714:
+            return packed_text(_E779, _P0)
+        return packed_text(_L779, _P0)
+    if index == 780:
         if params:
-            return packed_text(_E714, _P0)
-        return packed_text(_L714, _P0)
-    if index == 715:
+            return packed_text(_E780, _P0)
+        return packed_text(_L780, _P0)
+    if index == 781:
         if params:
-            return packed_text(_E715, _P0)
-        return packed_text(_L715, _P0)
+            return packed_text(_E781, _P0)
+        return packed_text(_L781, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the stats rows (an internal error: the tables of this build disagree; please report it)")

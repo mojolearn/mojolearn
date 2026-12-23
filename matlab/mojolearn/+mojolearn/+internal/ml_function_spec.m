@@ -163,18 +163,31 @@ if nargin == 0
     'special.log_softmax', 'special.logit', 'special.logsumexp', 'special.ndtr', 'special.ndtri', ...
     'special.polygamma', 'special.psi', 'special.rel_entr', 'special.softmax', 'special.softplus', 'special.stdtr', ...
     'special.stdtrit', 'special.xlog1py', 'special.xlogy', 'special.zeta', 'standard_bins', 'stats.beta.cdf', ...
-    'stats.beta.isf', 'stats.beta.logcdf', 'stats.beta.logpdf', 'stats.beta.logsf', 'stats.beta.pdf', ...
-    'stats.beta.ppf', 'stats.beta.sf', 'stats.bootstrap', 'stats.chi2.cdf', 'stats.chi2.isf', 'stats.chi2.logcdf', ...
-    'stats.chi2.logpdf', 'stats.chi2.logsf', 'stats.chi2.pdf', 'stats.chi2.ppf', 'stats.chi2.sf', ...
-    'stats.chi2_contingency', 'stats.describe', 'stats.f.cdf', 'stats.f.isf', 'stats.f.logcdf', 'stats.f.logpdf', ...
-    'stats.f.logsf', 'stats.f.pdf', 'stats.f.ppf', 'stats.f.sf', 'stats.f_oneway', 'stats.false_discovery_control', ...
-    'stats.gamma.cdf', 'stats.gamma.isf', 'stats.gamma.logcdf', 'stats.gamma.logpdf', 'stats.gamma.logsf', ...
-    'stats.gamma.pdf', 'stats.gamma.ppf', 'stats.gamma.sf', 'stats.iqr', 'stats.kendalltau', 'stats.ks_2samp', ...
-    'stats.mannwhitneyu', 'stats.multipletests', 'stats.norm.cdf', 'stats.norm.isf', 'stats.norm.logcdf', ...
-    'stats.norm.logpdf', 'stats.norm.logsf', 'stats.norm.pdf', 'stats.norm.ppf', 'stats.norm.sf', 'stats.pearsonr', ...
-    'stats.pearsonr_confidence_interval', 'stats.permutation_test', 'stats.rankdata', 'stats.ranksums', ...
-    'stats.sem', 'stats.spearmanr', 'stats.t.cdf', 'stats.t.isf', 'stats.t.logcdf', 'stats.t.logpdf', ...
-    'stats.t.logsf', 'stats.t.pdf', 'stats.t.ppf', 'stats.t.sf', 'stats.ttest_1samp', ...
+    'stats.beta.entropy', 'stats.beta.expect', 'stats.beta.interval', 'stats.beta.isf', 'stats.beta.logcdf', ...
+    'stats.beta.logpdf', 'stats.beta.logsf', 'stats.beta.mean', 'stats.beta.median', 'stats.beta.moment', ...
+    'stats.beta.pdf', 'stats.beta.ppf', 'stats.beta.rvs', 'stats.beta.sf', 'stats.beta.stats', 'stats.beta.std', ...
+    'stats.beta.support', 'stats.beta.var', 'stats.bootstrap', 'stats.chi2.cdf', 'stats.chi2.entropy', ...
+    'stats.chi2.expect', 'stats.chi2.interval', 'stats.chi2.isf', 'stats.chi2.logcdf', 'stats.chi2.logpdf', ...
+    'stats.chi2.logsf', 'stats.chi2.mean', 'stats.chi2.median', 'stats.chi2.moment', 'stats.chi2.pdf', ...
+    'stats.chi2.ppf', 'stats.chi2.rvs', 'stats.chi2.sf', 'stats.chi2.stats', 'stats.chi2.std', ...
+    'stats.chi2.support', 'stats.chi2.var', 'stats.chi2_contingency', 'stats.describe', 'stats.f.cdf', ...
+    'stats.f.entropy', 'stats.f.expect', 'stats.f.interval', 'stats.f.isf', 'stats.f.logcdf', 'stats.f.logpdf', ...
+    'stats.f.logsf', 'stats.f.mean', 'stats.f.median', 'stats.f.moment', 'stats.f.pdf', 'stats.f.ppf', ...
+    'stats.f.rvs', 'stats.f.sf', 'stats.f.stats', 'stats.f.std', 'stats.f.support', 'stats.f.var', ...
+    'stats.f_oneway', 'stats.false_discovery_control', 'stats.gamma.cdf', 'stats.gamma.entropy', ...
+    'stats.gamma.expect', 'stats.gamma.interval', 'stats.gamma.isf', 'stats.gamma.logcdf', 'stats.gamma.logpdf', ...
+    'stats.gamma.logsf', 'stats.gamma.mean', 'stats.gamma.median', 'stats.gamma.moment', 'stats.gamma.pdf', ...
+    'stats.gamma.ppf', 'stats.gamma.rvs', 'stats.gamma.sf', 'stats.gamma.stats', 'stats.gamma.std', ...
+    'stats.gamma.support', 'stats.gamma.var', 'stats.iqr', 'stats.kendalltau', 'stats.ks_2samp', ...
+    'stats.mannwhitneyu', 'stats.multipletests', 'stats.norm.cdf', 'stats.norm.entropy', 'stats.norm.expect', ...
+    'stats.norm.interval', 'stats.norm.isf', 'stats.norm.logcdf', 'stats.norm.logpdf', 'stats.norm.logsf', ...
+    'stats.norm.mean', 'stats.norm.median', 'stats.norm.moment', 'stats.norm.pdf', 'stats.norm.ppf', ...
+    'stats.norm.rvs', 'stats.norm.sf', 'stats.norm.stats', 'stats.norm.std', 'stats.norm.support', ...
+    'stats.norm.var', 'stats.pearsonr', 'stats.pearsonr_confidence_interval', 'stats.permutation_test', ...
+    'stats.rankdata', 'stats.ranksums', 'stats.sem', 'stats.spearmanr', 'stats.t.cdf', 'stats.t.entropy', ...
+    'stats.t.expect', 'stats.t.interval', 'stats.t.isf', 'stats.t.logcdf', 'stats.t.logpdf', 'stats.t.logsf', ...
+    'stats.t.mean', 'stats.t.median', 'stats.t.moment', 'stats.t.pdf', 'stats.t.ppf', 'stats.t.rvs', 'stats.t.sf', ...
+    'stats.t.stats', 'stats.t.std', 'stats.t.support', 'stats.t.var', 'stats.ttest_1samp', ...
     'stats.ttest_confidence_interval', 'stats.ttest_ind', 'stats.ttest_rel', 'stats.wilcoxon', 'stats.zscore', ...
     'survival.add_covariate_to_timeline', 'survival.concordance_index_time_varying', ...
     'survival.cox_elastic_net_path', 'survival.proportional_hazard_test', 'survival.schoenfeld_residuals', ...
@@ -1707,6 +1720,28 @@ switch path
         out = struct('spec', {struct('positional', {{'x', 'a', 'b', 'loc', 'scale'}}, 'array_names', {{'x', 'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.pdf', 'positions', {cell(1, 0)}, 'required', 3);
     case 'stats.beta.logpdf'
         out = struct('spec', {struct('positional', {{'x', 'a', 'b', 'loc', 'scale'}}, 'array_names', {{'x', 'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.logpdf', 'positions', {cell(1, 0)}, 'required', 3);
+    case 'stats.beta.mean'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale'}}, 'array_names', {{'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.mean', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.beta.var'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale'}}, 'array_names', {{'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.var', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.beta.std'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale'}}, 'array_names', {{'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.std', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.beta.median'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale'}}, 'array_names', {{'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.median', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.beta.support'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale'}}, 'array_names', {{'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.beta.support', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.beta.interval'
+        out = struct('spec', {struct('positional', {{'confidence', 'a', 'b', 'loc', 'scale'}}, 'array_names', {{'confidence', 'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.beta.interval', 'positions', {cell(1, 0)}, 'required', 3);
+    case 'stats.beta.stats'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale', 'moments'}}, 'array_names', {{'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'moments', 'device'}}, 'param_types', {{'str', 'str|None'}}, 'output_names', {{'mean', 'variance', 'skewness', 'kurtosis'}})}, 'name', 'mojolearn.stats.beta.stats', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.beta.moment'
+        out = struct('spec', {struct('positional', {{'order', 'a', 'b', 'loc', 'scale'}}, 'array_names', {{'order', 'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.moment', 'positions', {cell(1, 0)}, 'required', 3);
+    case 'stats.beta.entropy'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale'}}, 'array_names', {{'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.entropy', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.beta.expect'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale', 'func', 'lb', 'ub', 'conditional'}}, 'array_names', {{'a', 'b', 'loc', 'scale', 'lb', 'ub'}}, 'array_ranks', [13, 13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0, 0]), 'param_names', {{'func', 'conditional', 'device'}}, 'param_types', {{'None', 'bool', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.expect', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.beta.rvs'
+        out = struct('spec', {struct('positional', {{'a', 'b', 'loc', 'scale', 'size', 'random_state'}}, 'array_names', {{'a', 'b', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'size', 'random_state', 'device'}}, 'param_types', {{'int|tuple|None', 'int|None|estimator', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.beta.rvs', 'positions', {cell(1, 0)}, 'required', 2);
     case 'stats.chi2.cdf'
         out = struct('spec', {struct('positional', {{'x', 'df', 'loc', 'scale'}}, 'array_names', {{'x', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.cdf', 'positions', {cell(1, 0)}, 'required', 2);
     case 'stats.chi2.sf'
@@ -1723,6 +1758,28 @@ switch path
         out = struct('spec', {struct('positional', {{'x', 'df', 'loc', 'scale'}}, 'array_names', {{'x', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.pdf', 'positions', {cell(1, 0)}, 'required', 2);
     case 'stats.chi2.logpdf'
         out = struct('spec', {struct('positional', {{'x', 'df', 'loc', 'scale'}}, 'array_names', {{'x', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.logpdf', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.chi2.mean'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.mean', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.chi2.var'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.var', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.chi2.std'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.std', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.chi2.median'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.median', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.chi2.support'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.chi2.support', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.chi2.interval'
+        out = struct('spec', {struct('positional', {{'confidence', 'df', 'loc', 'scale'}}, 'array_names', {{'confidence', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.chi2.interval', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.chi2.stats'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale', 'moments'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'moments', 'device'}}, 'param_types', {{'str', 'str|None'}}, 'output_names', {{'mean', 'variance', 'skewness', 'kurtosis'}})}, 'name', 'mojolearn.stats.chi2.stats', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.chi2.moment'
+        out = struct('spec', {struct('positional', {{'order', 'df', 'loc', 'scale'}}, 'array_names', {{'order', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.moment', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.chi2.entropy'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.entropy', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.chi2.expect'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale', 'func', 'lb', 'ub', 'conditional'}}, 'array_names', {{'df', 'loc', 'scale', 'lb', 'ub'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'func', 'conditional', 'device'}}, 'param_types', {{'None', 'bool', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.expect', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.chi2.rvs'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale', 'size', 'random_state'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'size', 'random_state', 'device'}}, 'param_types', {{'int|tuple|None', 'int|None|estimator', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.chi2.rvs', 'positions', {cell(1, 0)}, 'required', 1);
     case 'stats.f.cdf'
         out = struct('spec', {struct('positional', {{'x', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'x', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.cdf', 'positions', {cell(1, 0)}, 'required', 3);
     case 'stats.f.sf'
@@ -1739,6 +1796,28 @@ switch path
         out = struct('spec', {struct('positional', {{'x', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'x', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.pdf', 'positions', {cell(1, 0)}, 'required', 3);
     case 'stats.f.logpdf'
         out = struct('spec', {struct('positional', {{'x', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'x', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.logpdf', 'positions', {cell(1, 0)}, 'required', 3);
+    case 'stats.f.mean'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.mean', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.f.var'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.var', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.f.std'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.std', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.f.median'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.median', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.f.support'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.f.support', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.f.interval'
+        out = struct('spec', {struct('positional', {{'confidence', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'confidence', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.f.interval', 'positions', {cell(1, 0)}, 'required', 3);
+    case 'stats.f.stats'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale', 'moments'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'moments', 'device'}}, 'param_types', {{'str', 'str|None'}}, 'output_names', {{'mean', 'variance', 'skewness', 'kurtosis'}})}, 'name', 'mojolearn.stats.f.stats', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.f.moment'
+        out = struct('spec', {struct('positional', {{'order', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'order', 'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.moment', 'positions', {cell(1, 0)}, 'required', 3);
+    case 'stats.f.entropy'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.entropy', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.f.expect'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale', 'func', 'lb', 'ub', 'conditional'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale', 'lb', 'ub'}}, 'array_ranks', [13, 13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0, 0]), 'param_names', {{'func', 'conditional', 'device'}}, 'param_types', {{'None', 'bool', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.expect', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.f.rvs'
+        out = struct('spec', {struct('positional', {{'dfn', 'dfd', 'loc', 'scale', 'size', 'random_state'}}, 'array_names', {{'dfn', 'dfd', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'size', 'random_state', 'device'}}, 'param_types', {{'int|tuple|None', 'int|None|estimator', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.f.rvs', 'positions', {cell(1, 0)}, 'required', 2);
     case 'stats.gamma.cdf'
         out = struct('spec', {struct('positional', {{'x', 'a', 'loc', 'scale'}}, 'array_names', {{'x', 'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.cdf', 'positions', {cell(1, 0)}, 'required', 2);
     case 'stats.gamma.sf'
@@ -1755,6 +1834,28 @@ switch path
         out = struct('spec', {struct('positional', {{'x', 'a', 'loc', 'scale'}}, 'array_names', {{'x', 'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.pdf', 'positions', {cell(1, 0)}, 'required', 2);
     case 'stats.gamma.logpdf'
         out = struct('spec', {struct('positional', {{'x', 'a', 'loc', 'scale'}}, 'array_names', {{'x', 'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.logpdf', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.gamma.mean'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale'}}, 'array_names', {{'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.mean', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.gamma.var'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale'}}, 'array_names', {{'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.var', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.gamma.std'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale'}}, 'array_names', {{'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.std', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.gamma.median'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale'}}, 'array_names', {{'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.median', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.gamma.support'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale'}}, 'array_names', {{'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.gamma.support', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.gamma.interval'
+        out = struct('spec', {struct('positional', {{'confidence', 'a', 'loc', 'scale'}}, 'array_names', {{'confidence', 'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.gamma.interval', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.gamma.stats'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale', 'moments'}}, 'array_names', {{'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'moments', 'device'}}, 'param_types', {{'str', 'str|None'}}, 'output_names', {{'mean', 'variance', 'skewness', 'kurtosis'}})}, 'name', 'mojolearn.stats.gamma.stats', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.gamma.moment'
+        out = struct('spec', {struct('positional', {{'order', 'a', 'loc', 'scale'}}, 'array_names', {{'order', 'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.moment', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.gamma.entropy'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale'}}, 'array_names', {{'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.entropy', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.gamma.expect'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale', 'func', 'lb', 'ub', 'conditional'}}, 'array_names', {{'a', 'loc', 'scale', 'lb', 'ub'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'func', 'conditional', 'device'}}, 'param_types', {{'None', 'bool', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.expect', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.gamma.rvs'
+        out = struct('spec', {struct('positional', {{'a', 'loc', 'scale', 'size', 'random_state'}}, 'array_names', {{'a', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'size', 'random_state', 'device'}}, 'param_types', {{'int|tuple|None', 'int|None|estimator', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.gamma.rvs', 'positions', {cell(1, 0)}, 'required', 1);
     case 'stats.norm.cdf'
         out = struct('spec', {struct('positional', {{'x', 'loc', 'scale'}}, 'array_names', {{'x', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.cdf', 'positions', {cell(1, 0)}, 'required', 1);
     case 'stats.norm.sf'
@@ -1771,6 +1872,28 @@ switch path
         out = struct('spec', {struct('positional', {{'x', 'loc', 'scale'}}, 'array_names', {{'x', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.pdf', 'positions', {cell(1, 0)}, 'required', 1);
     case 'stats.norm.logpdf'
         out = struct('spec', {struct('positional', {{'x', 'loc', 'scale'}}, 'array_names', {{'x', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.logpdf', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.norm.mean'
+        out = struct('spec', {struct('positional', {{'loc', 'scale'}}, 'array_names', {{'loc', 'scale'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.mean', 'positions', {cell(1, 0)}, 'required', 0);
+    case 'stats.norm.var'
+        out = struct('spec', {struct('positional', {{'loc', 'scale'}}, 'array_names', {{'loc', 'scale'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.var', 'positions', {cell(1, 0)}, 'required', 0);
+    case 'stats.norm.std'
+        out = struct('spec', {struct('positional', {{'loc', 'scale'}}, 'array_names', {{'loc', 'scale'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.std', 'positions', {cell(1, 0)}, 'required', 0);
+    case 'stats.norm.median'
+        out = struct('spec', {struct('positional', {{'loc', 'scale'}}, 'array_names', {{'loc', 'scale'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.median', 'positions', {cell(1, 0)}, 'required', 0);
+    case 'stats.norm.support'
+        out = struct('spec', {struct('positional', {{'loc', 'scale'}}, 'array_names', {{'loc', 'scale'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.norm.support', 'positions', {cell(1, 0)}, 'required', 0);
+    case 'stats.norm.interval'
+        out = struct('spec', {struct('positional', {{'confidence', 'loc', 'scale'}}, 'array_names', {{'confidence', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.norm.interval', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.norm.stats'
+        out = struct('spec', {struct('positional', {{'loc', 'scale', 'moments'}}, 'array_names', {{'loc', 'scale'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'moments', 'device'}}, 'param_types', {{'str', 'str|None'}}, 'output_names', {{'mean', 'variance', 'skewness', 'kurtosis'}})}, 'name', 'mojolearn.stats.norm.stats', 'positions', {cell(1, 0)}, 'required', 0);
+    case 'stats.norm.moment'
+        out = struct('spec', {struct('positional', {{'order', 'loc', 'scale'}}, 'array_names', {{'order', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.moment', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.norm.entropy'
+        out = struct('spec', {struct('positional', {{'loc', 'scale'}}, 'array_names', {{'loc', 'scale'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.entropy', 'positions', {cell(1, 0)}, 'required', 0);
+    case 'stats.norm.expect'
+        out = struct('spec', {struct('positional', {{'loc', 'scale', 'func', 'lb', 'ub', 'conditional'}}, 'array_names', {{'loc', 'scale', 'lb', 'ub'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'func', 'conditional', 'device'}}, 'param_types', {{'None', 'bool', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.expect', 'positions', {cell(1, 0)}, 'required', 0);
+    case 'stats.norm.rvs'
+        out = struct('spec', {struct('positional', {{'loc', 'scale', 'size', 'random_state'}}, 'array_names', {{'loc', 'scale'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'size', 'random_state', 'device'}}, 'param_types', {{'int|tuple|None', 'int|None|estimator', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.norm.rvs', 'positions', {cell(1, 0)}, 'required', 0);
     case 'stats.bootstrap'
         out = struct('spec', {struct('positional', {{'data', 'statistic'}}, 'array_names', {{'data', 'bootstrap_result'}}, 'array_ranks', [1, 1], 'array_lists', logical([1, 0]), 'array_named', logical([0, 0]), 'param_names', {{'statistic', 'n_resamples', 'batch', 'vectorized', 'paired', 'axis', 'confidence_level', 'alternative', ...
     'method', 'rng', 'random_state', 'q_or_prop', 'r_first', 'numeric_mode', 'device', 'devices'}}, 'param_types', {{'str|int', 'int', 'int|None', 'bool|None', 'bool', 'int', 'float|int', 'str|int', 'str|int', ...
@@ -1796,6 +1919,28 @@ switch path
         out = struct('spec', {struct('positional', {{'x', 'df', 'loc', 'scale'}}, 'array_names', {{'x', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.pdf', 'positions', {cell(1, 0)}, 'required', 2);
     case 'stats.t.logpdf'
         out = struct('spec', {struct('positional', {{'x', 'df', 'loc', 'scale'}}, 'array_names', {{'x', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.logpdf', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.t.mean'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.mean', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.t.var'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.var', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.t.std'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.std', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.t.median'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.median', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.t.support'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.t.support', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.t.interval'
+        out = struct('spec', {struct('positional', {{'confidence', 'df', 'loc', 'scale'}}, 'array_names', {{'confidence', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'low', 'high'}})}, 'name', 'mojolearn.stats.t.interval', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.t.stats'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale', 'moments'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'moments', 'device'}}, 'param_types', {{'str', 'str|None'}}, 'output_names', {{'mean', 'variance', 'skewness', 'kurtosis'}})}, 'name', 'mojolearn.stats.t.stats', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.t.moment'
+        out = struct('spec', {struct('positional', {{'order', 'df', 'loc', 'scale'}}, 'array_names', {{'order', 'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.moment', 'positions', {cell(1, 0)}, 'required', 2);
+    case 'stats.t.entropy'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.entropy', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.t.expect'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale', 'func', 'lb', 'ub', 'conditional'}}, 'array_names', {{'df', 'loc', 'scale', 'lb', 'ub'}}, 'array_ranks', [13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0]), 'param_names', {{'func', 'conditional', 'device'}}, 'param_types', {{'None', 'bool', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.expect', 'positions', {cell(1, 0)}, 'required', 1);
+    case 'stats.t.rvs'
+        out = struct('spec', {struct('positional', {{'df', 'loc', 'scale', 'size', 'random_state'}}, 'array_names', {{'df', 'loc', 'scale'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'size', 'random_state', 'device'}}, 'param_types', {{'int|tuple|None', 'int|None|estimator', 'str|None'}}, 'output_names', {{'result'}})}, 'name', 'mojolearn.stats.t.rvs', 'positions', {cell(1, 0)}, 'required', 1);
     case 'logrank_test'
         out = struct('spec', {struct('positional', {{'durations_A', 'durations_B', 'event_observed_A', 'event_observed_B', 't_0', 'weights_A', 'weights_B', ...
     'weightings', 'p', 'q'}}, 'array_names', {{'durations_A', 'durations_B', 'event_observed_A', 'event_observed_B', 'weights_A', 'weights_B'}}, 'array_ranks', [12, 12, 12, 12, 12, 12], 'array_lists', logical([0, 0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0, 0]), 'param_names', {{'t_0', 'weightings', 'p', 'q', 'device'}}, 'param_types', {{'int|float', 'str|None', 'int|float|None', 'int|float|None', 'str|None'}}, 'output_names', {{'test_statistic', 'p_value', 'degrees_of_freedom', 't_0', 'n_groups', 'test_name', 'null_distribution', ...

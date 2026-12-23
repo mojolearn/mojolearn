@@ -532,11 +532,36 @@ int main() {
             ++run;
             try {
                 auto program = mojolearn::import_model(mojolearn::import_model_params(), mojolearn::Keywords{{"source", Value(std::string("mnist-12-opset13.onnx"))}});
-                const std::vector<float> x(784, 0.5f);
-                mojolearn::Outputs answer = program.run({{"Input3", mojolearn::Input(x.data(), {1, 1, 28, 28})}});
+                const std::vector<float> x0(784, 0.5f);
+                mojolearn::Outputs answer = program.run({{"Input3", mojolearn::Input(x0.data(), {1, 1, 28, 28})}});
                 line("state_import_model", "Plus214_Output_0", digest_any(answer.nested("outputs")[0].array()));
             } catch (const std::exception &e) {
                 refused("state_import_model", "Plus214_Output_0", e.what());
+            }
+        }
+        // state_import_mobilenet
+        {
+            ++run;
+            try {
+                auto program = mojolearn::import_model(mojolearn::import_model_params(), mojolearn::Keywords{{"source", Value(std::string("mobilenet_v3_small.onnx"))}});
+                const std::vector<float> x0(150528, 0.5f);
+                mojolearn::Outputs answer = program.run({{"x", mojolearn::Input(x0.data(), {1, 3, 224, 224})}});
+                line("state_import_mobilenet", "addmm_1", digest_any(answer.nested("outputs")[0].array()));
+            } catch (const std::exception &e) {
+                refused("state_import_mobilenet", "addmm_1", e.what());
+            }
+        }
+        // state_import_bert
+        {
+            ++run;
+            try {
+                auto program = mojolearn::import_model(mojolearn::import_model_params(), mojolearn::Keywords{{"source", Value(std::string("bert_tiny.onnx"))}});
+                const std::vector<std::int64_t> x0 = {101, 1996, 2168, 9017, 2006, 2296, 2051, 1998, 3086, 1010, 1012, 102, 0, 0, 0, 0};
+                const std::vector<std::int64_t> x1 = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0};
+                mojolearn::Outputs answer = program.run({{"input_ids", mojolearn::Input(x0.data(), {1, 16})}, {"attention_mask", mojolearn::Input(x1.data(), {1, 16})}});
+                line("state_import_bert", "pooler_output", digest_any(answer.nested("outputs")[1].array()));
+            } catch (const std::exception &e) {
+                refused("state_import_bert", "pooler_output", e.what());
             }
         }
         if (made != nullptr) std::remove(made);

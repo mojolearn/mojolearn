@@ -16,7 +16,7 @@ embedding(num_embeddings, embedding_dim, padding_idx = NULL, max_norm = NULL,
 \item{norm_type}{Only 2.0 (default 2.0).}
 \item{scale_grad_by_freq}{Only False (default FALSE).}
 \item{sparse}{Only False (the gradient is the dense (V, d) array) (default FALSE).}
-\item{weight}{The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device (default NULL).}
+\item{weight}{The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) and zeroes the padding_idx row, as torch.nn.Embedding does: the layers of a program draw in turn from one fixed sequence, so two tables of one shape differ, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed or a table moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a table where that matters (default NULL).}
 \item{plan}{How the backward groups the positions of each row; both plans give the same bits (default "auto").}
 \item{numeric_mode}{Numeric mode. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

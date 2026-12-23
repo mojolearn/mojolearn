@@ -1,11 +1,11 @@
 function varargout = uniform_(varargin)
-%UNIFORM_  Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+%UNIFORM_  Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None is one default Generator(0) for the program, which moves on at each call as PyTorch's does), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
 %   [result] = mojolearn.nn.init.uniform_(tensor, a, b, generator, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     tensor: an array (F32).
 %     a: The lower bound (float, default 0.0).
 %     b: The upper bound; at least a (float, default 1.0).
-%     generator: The Generator to draw from (its next stream); None draws new values each call (estimator|None, default null).
+%     generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own (estimator|None, default null).
 %     device: Where the draws run: None uses this library's device; every device gives the same values (str|None, default null).
 %   Outputs, in this order: result
 %

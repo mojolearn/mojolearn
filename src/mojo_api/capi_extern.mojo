@@ -10,7 +10,7 @@ Regenerate with python3 tools/ops/gen_adapters.py --lang mojo.
 from std.ffi import external_call
 
 comptime CAPI_ABI_VERSION = 17  # MOJOLEARN_CORE_ABI_VERSION
-comptime CAPI_SCHEMA_HASH = 378543131771183665  # MOJOLEARN_SCHEMA_HASH
+comptime CAPI_SCHEMA_HASH = 1105818688312925449  # MOJOLEARN_SCHEMA_HASH
 comptime MEMBER_F32 = 0  # MOJOLEARN_DTYPE_F32
 comptime MEMBER_F64 = 1  # MOJOLEARN_DTYPE_F64
 comptime MEMBER_I32 = 2  # MOJOLEARN_DTYPE_I32
@@ -371,8 +371,8 @@ def mojolearn_estimator_get_param_sizes(state: Int, key: Int, n_numbers: Int, n_
 
 
 @always_inline
-def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numbers_cap: Int, integers: Int, integers_cap: Int, texts_buf: Int, texts_cap: Int, count: Int, texts_length: Int) -> Int:
-    return external_call["mojolearn_estimator_get_param_items", Int](state, key, numbers, numbers_cap, integers, integers_cap, texts_buf, texts_cap, count, texts_length)
+def mojolearn_estimator_get_param_items(state: Int, key: Int, flags: Int, numbers: Int, numbers_cap: Int, integers: Int, integers_cap: Int, texts_buf: Int, texts_cap: Int, count: Int, texts_length: Int) -> Int:
+    return external_call["mojolearn_estimator_get_param_items", Int](state, key, flags, numbers, numbers_cap, integers, integers_cap, texts_buf, texts_cap, count, texts_length)
 
 
 @always_inline

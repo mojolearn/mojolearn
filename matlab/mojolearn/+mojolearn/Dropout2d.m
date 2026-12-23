@@ -6,7 +6,7 @@ classdef Dropout2d < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     p: Probability that a channel is zeroed (float, default 0.5).
-%     random_state: Seed of the counter-based mask stream; None is 0. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default 0).
+%     random_state: Seed of the masks; every training forward draws another one. With None the layers of a program draw in turn from one fixed sequence: two layers drop different channels, and every run and every device gives the same masks. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     input_shape: (C, H, W) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

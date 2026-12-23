@@ -6,20 +6,20 @@ classdef HistGradientBoostingRegressor < mojolearn.Model
 %   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):
-%     loss: 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at a raw score of 0, where scikit-learn starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance (str, default "squared_error").
+%     loss: 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance (str, default "squared_error").
 %     quantile: The quantile of loss='quantile', required by it; levels strictly between 0 and 1 are built (float|None, default null).
 %     learning_rate: The learning rate, the shrinkage of each tree's leaf values (float, default 0.1).
-%     max_iter: The most boosting iterations, one tree each (with more than two classes one tree holding a value per class) (int, default 100).
-%     max_leaf_nodes: The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth) (int|None, default 31).
+%     max_iter: The most boosting iterations, one tree each (with more than two classes one tree per class) (int, default 100).
+%     max_leaf_nodes: The most leaves of each tree, grown best-first; None is 65536, the most built (int|None, default 31).
 %     max_depth: The most edges from a tree's root to a leaf; None is 16, the deepest tree built (int|None, default null).
-%     min_samples_leaf: The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken (int, default 20).
+%     min_samples_leaf: The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given) (int, default 20).
 %     l2_regularization: The L2 penalty on the leaf values (the learner's l2_leaf_reg) (float, default 0.0).
 %     max_features: The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split (float, default 1.0).
 %     max_bins: The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own (int, default 255).
 %     categorical_features: 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories (str|array|None, default "from_dtype").
 %     monotonic_cst: One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names) (array|None, default null).
 %     interaction_cst: Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves (array|str|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
-%     warm_start: Only False is accepted; there is no incremental fit (bool, default false).
+%     warm_start: When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration (bool, default false).
 %     early_stopping: 'auto' stops early when the fit has more than 10000 rows; True always, False never (str|bool, default "auto").
 %     scoring: Only 'loss' is taken: early stopping reads the validation rows' loss (str, default "loss").
 %     validation_fraction: The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val (float|int|None, default 0.1).
@@ -39,8 +39,8 @@ classdef HistGradientBoostingRegressor < mojolearn.Model
         n_iter_  % The number of iterations the fit ran: max_iter, or fewer when early stopping ended it.
         n_trees_per_iteration_  % Always 1: each iteration grows one tree.
         do_early_stopping_  % Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows).
-        train_score_  % The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
-        validation_score_  % The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+        train_score_  % The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stops early; empty otherwise (a warm_start fit without early stopping keeps the scores it has). scikit-learn adds a first entry for the starting point, which is not recorded here.
+        validation_score_  % The score of the validation rows after each iteration, the negative loss, when the fit stops early; empty otherwise, and with validation_fraction=None, where the training rows decide. scikit-learn adds a first entry for the starting point, which is not recorded here.
         is_categorical_  % None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X).
         numeric_mode_  % The numeric mode used by the fit.
     end

@@ -19,8 +19,8 @@ lasso_lars(alpha = 1.0, ..., fit_intercept = TRUE, verbose = FALSE, precompute =
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
 \item{fit_path}{Accepted for scikit-learn compatibility; ignored (default TRUE).}
 \item{positive}{Restrict the coefficients to be non-negative (default FALSE).}
-\item{jitter}{Only None is supported (default NULL).}
-\item{random_state}{Accepted for scikit-learn compatibility; unused (jitter is not implemented) (default NULL).}
+\item{jitter}{Upper bound of a uniform noise added to each value of `y` before the fit, for stability; None (the default) adds none. The noise is drawn in [0, jitter) with `random_state`, from Mojolearn's own random stream: the same on every device, but not scikit-learn's draws for the same seed (default NULL).}
+\item{random_state}{The seed of the noise `jitter` adds to `y`; unused without jitter. None is the fixed seed 0, so an unseeded fit gives the same result on every run (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

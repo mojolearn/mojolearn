@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 378543131771183665,
+ "schema_hash": 1105818688312925449,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -4640,7 +4640,7 @@
     {
      "name": "eigen_solver",
      "kind": "str",
-     "value": "a",
+     "value": "arpack",
      "required": false
     },
     {
@@ -4683,7 +4683,7 @@
      "value eigen_solver",
      [
       "kind=TEXT",
-      "text=a"
+      "text=arpack"
      ]
     ],
     [
@@ -25744,6 +25744,387 @@
    ]
   },
   {
+   "path": "stats.beta.mean",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.var",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.std",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.median",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.support",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.interval",
+   "arrays": [
+    {
+     "name": "confidence",
+     "optional": false
+    },
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.stats",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "skewness",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kurtosis",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.moment",
+   "arrays": [
+    {
+     "name": "order",
+     "optional": false
+    },
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.entropy",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.expect",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    },
+    {
+     "name": "lb",
+     "optional": true
+    },
+    {
+     "name": "ub",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.beta.rvs",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "stats.chi2.cdf",
    "arrays": [
     {
@@ -25960,6 +26341,343 @@
      "name": "x",
      "optional": false
     },
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.mean",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.var",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.std",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.median",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.support",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.interval",
+   "arrays": [
+    {
+     "name": "confidence",
+     "optional": false
+    },
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.stats",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "skewness",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kurtosis",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.moment",
+   "arrays": [
+    {
+     "name": "order",
+     "optional": false
+    },
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.entropy",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.expect",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    },
+    {
+     "name": "lb",
+     "optional": true
+    },
+    {
+     "name": "ub",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2.rvs",
+   "arrays": [
     {
      "name": "df",
      "optional": false
@@ -26256,6 +26974,387 @@
    ]
   },
   {
+   "path": "stats.f.mean",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.var",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.std",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.median",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.support",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.interval",
+   "arrays": [
+    {
+     "name": "confidence",
+     "optional": false
+    },
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.stats",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "skewness",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kurtosis",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.moment",
+   "arrays": [
+    {
+     "name": "order",
+     "optional": false
+    },
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.entropy",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.expect",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    },
+    {
+     "name": "lb",
+     "optional": true
+    },
+    {
+     "name": "ub",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.f.rvs",
+   "arrays": [
+    {
+     "name": "dfn",
+     "optional": false
+    },
+    {
+     "name": "dfd",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "stats.gamma.cdf",
    "arrays": [
     {
@@ -26496,6 +27595,343 @@
    ]
   },
   {
+   "path": "stats.gamma.mean",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.var",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.std",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.median",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.support",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.interval",
+   "arrays": [
+    {
+     "name": "confidence",
+     "optional": false
+    },
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.stats",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "skewness",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kurtosis",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.moment",
+   "arrays": [
+    {
+     "name": "order",
+     "optional": false
+    },
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.entropy",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.expect",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    },
+    {
+     "name": "lb",
+     "optional": true
+    },
+    {
+     "name": "ub",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.gamma.rvs",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "stats.norm.cdf",
    "arrays": [
     {
@@ -26684,6 +28120,299 @@
      "name": "x",
      "optional": false
     },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.mean",
+   "arrays": [
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.var",
+   "arrays": [
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.std",
+   "arrays": [
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.median",
+   "arrays": [
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.support",
+   "arrays": [
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.interval",
+   "arrays": [
+    {
+     "name": "confidence",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.stats",
+   "arrays": [
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "skewness",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kurtosis",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.moment",
+   "arrays": [
+    {
+     "name": "order",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.entropy",
+   "arrays": [
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.expect",
+   "arrays": [
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    },
+    {
+     "name": "lb",
+     "optional": true
+    },
+    {
+     "name": "ub",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.norm.rvs",
+   "arrays": [
     {
      "name": "loc",
      "optional": true
@@ -26920,6 +28649,343 @@
      "name": "x",
      "optional": false
     },
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.mean",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.var",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.std",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.median",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.support",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.interval",
+   "arrays": [
+    {
+     "name": "confidence",
+     "optional": false
+    },
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.stats",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "skewness",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kurtosis",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.moment",
+   "arrays": [
+    {
+     "name": "order",
+     "optional": false
+    },
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.entropy",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.expect",
+   "arrays": [
+    {
+     "name": "df",
+     "optional": false
+    },
+    {
+     "name": "loc",
+     "optional": true
+    },
+    {
+     "name": "scale",
+     "optional": true
+    },
+    {
+     "name": "lb",
+     "optional": true
+    },
+    {
+     "name": "ub",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.t.rvs",
+   "arrays": [
     {
      "name": "df",
      "optional": false

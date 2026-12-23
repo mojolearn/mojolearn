@@ -260,13 +260,42 @@ function main()
         RUN[] += 1
         try
             program = ML.import_model(; source = "mnist-12-opset13.onnx")
-            x = fill(Float32(0.5), 1, 1, 28, 28)
-            answer = ML.run(program; arrays = Dict("Input3" => x))
-            # (the per-output list's first item; one array answered as itself)
-            answer_line("state_import_model", "Plus214_Output_0", answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ? first(answer) : answer)
+            x0 = fill(Float32(0.5), 1, 1, 28, 28)
+            answer = ML.run(program; arrays = Dict("Input3" => x0))
+            # (the per-output list's item; one array answered as itself)
+            answer_line("state_import_model", "Plus214_Output_0", answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ? answer[1] : answer)
             close(program)
         catch e
             refused("state_import_model", "Plus214_Output_0", e)
+        end
+    end
+    # state_import_mobilenet
+    let
+        RUN[] += 1
+        try
+            program = ML.import_model(; source = "mobilenet_v3_small.onnx")
+            x0 = fill(Float32(0.5), 1, 3, 224, 224)
+            answer = ML.run(program; arrays = Dict("x" => x0))
+            # (the per-output list's item; one array answered as itself)
+            answer_line("state_import_mobilenet", "addmm_1", answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ? answer[1] : answer)
+            close(program)
+        catch e
+            refused("state_import_mobilenet", "addmm_1", e)
+        end
+    end
+    # state_import_bert
+    let
+        RUN[] += 1
+        try
+            program = ML.import_model(; source = "bert_tiny.onnx")
+            x0 = permutedims(reshape(Int64[101, 1996, 2168, 9017, 2006, 2296, 2051, 1998, 3086, 1010, 1012, 102, 0, 0, 0, 0], 16, 1))
+            x1 = permutedims(reshape(Int64[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0], 16, 1))
+            answer = ML.run(program; arrays = Dict("input_ids" => x0, "attention_mask" => x1))
+            # (the per-output list's item; one array answered as itself)
+            answer_line("state_import_bert", "pooler_output", answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ? answer[2] : answer)
+            close(program)
+        catch e
+            refused("state_import_bert", "pooler_output", e)
         end
     end
     println("XLANG_END\t", RUN[])

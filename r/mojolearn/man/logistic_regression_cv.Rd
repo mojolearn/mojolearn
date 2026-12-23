@@ -15,7 +15,7 @@ logistic_regression_cv(..., Cs = 10, l1_ratios = "warn", fit_intercept = TRUE, c
 \item{l1_ratios}{The default, 'warn' (scikit-learn 1.9's), and None mean the l2 penalty, the one implemented; a list of elastic-net ratios raises NotImplementedError (default "warn").}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{cv}{None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs (default NULL).}
-\item{dual}{Only False (the primal problem) is supported (default FALSE).}
+\item{dual}{Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation (default FALSE).}
 \item{penalty}{The default, 'deprecated' (scikit-learn 1.9's: the penalty follows l1_ratios), is the l2 penalty here, the one implemented; 'l2' names it directly (default "deprecated").}
 \item{scoring}{The default, 'warn' (scikit-learn 1.9's), None and 'accuracy' score each fold by accuracy, the one score implemented; any other scorer raises NotImplementedError (default "warn").}
 \item{solver}{'lbfgs' (the default and the one solver); scikit-learn's other solvers raise NotImplementedError (default "lbfgs").}
@@ -24,10 +24,10 @@ logistic_regression_cv(..., Cs = 10, l1_ratios = "warn", fit_intercept = TRUE, c
 \item{class_weight}{Weights per class; 'balanced' weighs classes inversely to their frequency (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
-\item{refit}{Only True is supported (default TRUE).}
+\item{refit}{True (the default): the C of the best mean score over the folds is chosen and the model is fitted again on all rows with it. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best C, and `C_` is the average of those C values (default TRUE).}
 \item{intercept_scaling}{Accepted for scikit-learn compatibility; ignored (the intercept is not penalized) (default 1.0).}
 \item{random_state}{Accepted for scikit-learn compatibility; unused (default NULL).}
-\item{use_legacy_attributes}{The default, 'warn' (scikit-learn 1.9's), and True keep scikit-learn's legacy attribute layout, the one implemented (scores_ maps each class to its table); False raises NotImplementedError (default "warn").}
+\item{use_legacy_attributes}{The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` holds the C once per row of `coef_`, `l1_ratio_` is None, `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs). False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, 1, n_cs) and `coefs_paths_` (n_folds, 1, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same (default "warn").}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

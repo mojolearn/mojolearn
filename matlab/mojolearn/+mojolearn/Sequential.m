@@ -1178,7 +1178,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward. The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on batch statistics), in the model's dtype; no parameter changes.
+            %FORWARD  The Python method forward. The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on batch statistics), or in inference mode after `eval()`, in the model's dtype; no parameter changes. A model whose layers hold no parameters (activations, pools, padding) runs as it is made, without a fit.
             %   X: The batch's inputs, (n_samples, ...) in the model's input layout.
             %   lengths: Each sample's number of valid steps, (n_samples,); left out, every step is valid.
             %   Returns output: The raw outputs of the last layer in training mode, in the model's dtype (float32,

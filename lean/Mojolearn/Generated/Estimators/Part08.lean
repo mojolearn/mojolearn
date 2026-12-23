@@ -1654,7 +1654,7 @@ namespace SpectralClustering
 structure Params where
   /-- Number of clusters. Default: `8`. -/
   nClusters : Arg := .unset
-  /-- Must be None: the solver is the thick-restart Lanczos. Default: `none`. -/
+  /-- The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * n_components + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors; 'amg' needs a multigrid preconditioner and is refused. One of: "arpack", "lobpcg". Default: `none`. -/
   eigenSolver : Arg := .unset
   /-- Dimension of the embedding; None follows n_clusters. Default: `none`. -/
   nComponents : Arg := .unset
@@ -1668,7 +1668,7 @@ structure Params where
   affinity : Arg := .unset
   /-- Neighbors of the 'nearest_neighbors' graph. Default: `10`. -/
   nNeighbors : Arg := .unset
-  /-- Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of: "auto". Default: `"auto"`. -/
+  /-- Convergence tolerance of the eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of: "auto". Default: `"auto"`. -/
   eigenTol : Arg := .unset
   /-- How labels are assigned in the embedding. One of: "kmeans", "discretize", "cluster_qr". Default: `"kmeans"`. -/
   assignLabels : Arg := .unset
@@ -1761,9 +1761,9 @@ structure Params where
   gamma : Arg := .unset
   /-- Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Must be None: the solver is the thick-restart Lanczos. Default: `none`. -/
+  /-- The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors, each with its entry of the largest size positive; 'amg' needs a multigrid preconditioner and is refused. One of: "arpack", "lobpcg". Default: `none`. -/
   eigenSolver : Arg := .unset
-  /-- Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5. One of: "auto". Default: `"auto"`. -/
+  /-- Convergence tolerance of the eigensolver; 'auto' or None uses 1e-5. One of: "auto". Default: `"auto"`. -/
   eigenTol : Arg := .unset
   /-- Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). Default: `none`. -/
   nNeighbors : Arg := .unset

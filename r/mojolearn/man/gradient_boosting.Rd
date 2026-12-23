@@ -58,7 +58,7 @@ gradient_boosting(loss = "RMSE", n_estimators = NULL, max_depth = 6, learning_ra
 \item{ctr_estimation_permutation_id}{Which permutation estimates the CTRs (default NULL).}
 \item{grow_policy}{None chooses SymmetricTree, or Depthwise when a split constraint is set (default NULL).}
 \item{max_leaves}{The Lossguide leaf budget (CatBoost's default 31, cap 65536) (default NULL).}
-\item{min_data_in_leaf}{A leaf with at most this many rows is terminal (default 1).}
+\item{min_data_in_leaf}{A leaf with at most this many rows is terminal. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training (default 1).}
 \item{min_split_gain}{Strict lower bound on a split's improvement in the selected score (default NULL).}
 \item{min_child_hessian}{Minimum weighted Hessian sum in each candidate child under a Newton score (NewtonL2, NewtonCosine); under a first-order score (Cosine, L2) the minimum summed sample weight, the row count when the rows are unweighted. Depthwise and Lossguide only (default NULL).}
 \item{feature_fraction}{Per-tree numeric feature subsampling in (0, 1] (default 1.0).}

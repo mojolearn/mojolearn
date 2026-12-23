@@ -181,8 +181,8 @@ end
         check(last_call(), [("function cluster.mean_shift", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array seeds", String["rank=2", "shape=2x2", "sum=50"]), ("value bandwidth", String["kind=FLOAT", "number=0.5"]), ("value bin_seeding", String["kind=BOOL", "number=1"]), ("value min_bin_freq", String["kind=INT", "integer=2"])])
     end
     @testset "cluster.spectral_clustering" begin
-        ML.Cluster.spectral_clustering(typed_array(2, 0); n_clusters = 2, eigen_solver = "a", verbose = true)
-        check(last_call(), [("function cluster.spectral_clustering", String[]), ("array affinity", String["rank=2", "shape=2x2", "sum=10"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value eigen_solver", String["kind=TEXT", "text=a"]), ("value verbose", String["kind=BOOL", "number=1"])])
+        ML.Cluster.spectral_clustering(typed_array(2, 0); n_clusters = 2, eigen_solver = "arpack", verbose = true)
+        check(last_call(), [("function cluster.spectral_clustering", String[]), ("array affinity", String["rank=2", "shape=2x2", "sum=10"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value eigen_solver", String["kind=TEXT", "text=arpack"]), ("value verbose", String["kind=BOOL", "number=1"])])
     end
     @testset "cluster.compute_optics_graph" begin
         ML.Cluster.compute_optics_graph(typed_array(2, 0); min_samples = 0.5, max_eps = 0.5, metric = "minkowski", p = 0.5, algorithm = "auto", leaf_size = 2, n_jobs = 2)

@@ -15,8 +15,8 @@ classdef LassoLars < mojolearn.Model
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
 %     fit_path: Accepted for scikit-learn compatibility; ignored (bool, default true).
 %     positive: Restrict the coefficients to be non-negative (bool, default false).
-%     jitter: Only None is supported (float|None, default null).
-%     random_state: Accepted for scikit-learn compatibility; unused (jitter is not implemented) (int|None, default null).
+%     jitter: Upper bound of a uniform noise added to each value of `y` before the fit, for stability; None (the default) adds none. The noise is drawn in [0, jitter) with `random_state`, from Mojolearn's own random stream: the same on every device, but not scikit-learn's draws for the same seed (float|None, default null).
+%     random_state: The seed of the noise `jitter` adds to `y`; unused without jitter. None is the fixed seed 0, so an unseeded fit gives the same result on every run (int|None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, alpha_, n_features_in_, active_, alphas_, coef_path_

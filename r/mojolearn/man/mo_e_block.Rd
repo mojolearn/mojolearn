@@ -5,7 +5,7 @@
 \description{Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock. The estimator MoEBlock of the mojolearn core.}
 \usage{
 mo_e_block(hidden_size, intermediate_size, num_experts = 8, top_k = 2,
-    norm_topk_prob = TRUE, hidden_act = "silu", random_state = 0, numeric_mode = NULL,
+    norm_topk_prob = TRUE, hidden_act = "silu", random_state = NULL, numeric_mode = NULL,
     ..., device = NULL)
 }
 \arguments{
@@ -15,7 +15,7 @@ mo_e_block(hidden_size, intermediate_size, num_experts = 8, top_k = 2,
 \item{top_k}{Experts per token; 1 <= top_k <= num_experts (default 2).}
 \item{norm_topk_prob}{Renormalize the kept routing probabilities (default TRUE).}
 \item{hidden_act}{Expert activation; only 'silu' (default "silu").}
-\item{random_state}{Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default 0).}
+\item{random_state}{Seed of the N(0, 0.02**2) weight initialization. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

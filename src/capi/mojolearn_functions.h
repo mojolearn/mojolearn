@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 738
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 378543131771183665LL
+#define MOJOLEARN_FUNCTION_COUNT 804
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1105818688312925449LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1202,7 +1202,7 @@
  *   value  device               device                 construct default null
  *   value  n_clusters           number                 fit_data  default 8
  *   value  n_components         number                 fit_data  default null
- *   value  eigen_solver         refuse_unless_default  construct default null
+ *   value  eigen_solver         union                  construct default null
  *   value  random_state         number                 fit_data  default null
  *   value  n_init               number                 fit_data  default 10
  *   value  eigen_tol            union                  fit_data  default "auto"
@@ -2532,7 +2532,7 @@
  */
 
 #define MOJOLEARN_FN_INSPECTION_PARTIAL_DEPENDENCE "inspection.partial_dependence"
-/* inspection.partial_dependence: Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+/* inspection.partial_dependence: Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion').
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n,d]
  *   array  sample_weight        weights    F32 [n] (optional)
@@ -5951,7 +5951,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_UNIFORM_ "nn.init.uniform_"
-/* nn.init.uniform_: Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+/* nn.init.uniform_: Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None is one default Generator(0) for the program, which moves on at each call as PyTorch's does), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  a                    number                 fit_data  default 0.0
@@ -5962,7 +5962,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_NORMAL_ "nn.init.normal_"
-/* nn.init.normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/* nn.init.normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  mean                 number                 fit_data  default 0.0
@@ -5973,7 +5973,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_TRUNC_NORMAL_ "nn.init.trunc_normal_"
-/* nn.init.trunc_normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
+/* nn.init.trunc_normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  mean                 number                 fit_data  default 0.0
@@ -6028,7 +6028,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_XAVIER_UNIFORM_ "nn.init.xavier_uniform_"
-/* nn.init.xavier_uniform_: Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/* nn.init.xavier_uniform_: Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  gain                 number                 fit_data  default 1.0
@@ -6038,7 +6038,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_XAVIER_NORMAL_ "nn.init.xavier_normal_"
-/* nn.init.xavier_normal_: Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/* nn.init.xavier_normal_: Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  gain                 number                 fit_data  default 1.0
@@ -6048,7 +6048,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_KAIMING_UNIFORM_ "nn.init.kaiming_uniform_"
-/* nn.init.kaiming_uniform_: Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/* nn.init.kaiming_uniform_: Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  a                    number                 fit_data  default 0
@@ -6060,7 +6060,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_KAIMING_NORMAL_ "nn.init.kaiming_normal_"
-/* nn.init.kaiming_normal_: Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/* nn.init.kaiming_normal_: Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  a                    number                 fit_data  default 0
@@ -6072,7 +6072,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_ORTHOGONAL_ "nn.init.orthogonal_"
-/* nn.init.orthogonal_: Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/* nn.init.orthogonal_: Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  gain                 number                 fit_data  default 1
@@ -6082,7 +6082,7 @@
  */
 
 #define MOJOLEARN_FN_NN_INIT_SPARSE_ "nn.init.sparse_"
-/* nn.init.sparse_: Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/* nn.init.sparse_: Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  tensor               parameter  F32 [...]
  *   value  sparsity             number                 fit_data  default null
@@ -7969,7 +7969,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_CONVOLVE "signal.convolve"
-/* signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+/* signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer: 'direct' sums the products, 'fft' takes an integer transform whose every step is exact (a full result of up to 2^26 values; a longer one is summed directly), and 'auto' takes the one with fewer operations (SciPy's FFT rounds back to the same integers within float64's exact range). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
  *   devices cpu, gpu, modes identical, fast
  *   array  in1                  signal     F32/F64/I32/I64/BOOL [...]
  *   array  in2                  signal     F32/F64/I32/I64/BOOL [...]
@@ -9226,6 +9226,141 @@
  *   output result               data   F64 [...]
  */
 
+#define MOJOLEARN_FN_STATS_BETA_MEAN "stats.beta.mean"
+/* stats.beta.mean: Mean of the beta distribution, as scipy.stats.beta.mean(a, b, loc=0, scale=1): loc + scale a / (a + b), elementwise over the broadcast of a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.mean(1.0, 3.0) is 0.25.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_VAR "stats.beta.var"
+/* stats.beta.var: Variance of the beta distribution, as scipy.stats.beta.var(a, b, loc=0, scale=1). Example: stats.beta.var(1.0, 3.0) is 3 / 80 = 0.0375.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_STD "stats.beta.std"
+/* stats.beta.std: Standard deviation of the beta distribution, as scipy.stats.beta.std(a, b, loc=0, scale=1): the square root of var. Example: stats.beta.std(2.0, 2.0) is sqrt(1 / 20) = 0.22360679774997896.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_MEDIAN "stats.beta.median"
+/* stats.beta.median: Median of the beta distribution, as scipy.stats.beta.median(a, b, loc=0, scale=1): ppf(0.5). Example: stats.beta.median(2.0, 2.0) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_SUPPORT "stats.beta.support"
+/* stats.beta.support: Ends of the support of the beta distribution, as scipy.stats.beta.support(a, b, loc=0, scale=1): loc and loc + scale (NaN where a parameter is outside its domain). Example: stats.beta.support(2.0, 2.0, 1.0, 2.0) is (1.0, 3.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_INTERVAL "stats.beta.interval"
+/* stats.beta.interval: Interval with equal areas around the median that holds the fraction confidence of the beta distribution, as scipy.stats.beta.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.beta.interval(0.5, 1.0, 1.0) is (0.25, 0.75).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  confidence           data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_STATS "stats.beta.stats"
+/* stats.beta.stats: Moments of the beta distribution by letter, as scipy.stats.beta.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.beta.stats(1.0, 3.0) is (0.25, 0.0375).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  moments              ignored                construct default "mv"
+ *   value  device               device                 construct default null
+ *   output mean                 data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output skewness             data   F64 [...]
+ *   output kurtosis             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_MOMENT "stats.beta.moment"
+/* stats.beta.moment: Non-central moment of the beta distribution, as scipy.stats.beta.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.beta.moment(2, 1.0, 1.0) is 0.3333333333333333.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  order                data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_ENTROPY "stats.beta.entropy"
+/* stats.beta.entropy: Differential entropy of the beta distribution, as scipy.stats.beta.entropy(a, b, loc=0, scale=1). Example: stats.beta.entropy(2.0, 2.0) is 5 / 3 - log(6) = -0.12509280256138833.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_EXPECT "stats.beta.expect"
+/* stats.beta.expect: Expected value of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   array  lb                   data       F64/F32 [...] (optional)
+ *   array  ub                   data       F64/F32 [...] (optional)
+ *   value  func                 refuse_unless_default  construct default null
+ *   value  conditional          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_RVS "stats.beta.rvs"
+/* stats.beta.rvs: Random draws from the beta distribution, float64, with the arguments of scipy.stats.beta.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.beta.rvs(2.0, 3.0, size=3, random_state=0) gives three draws.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  size                 int_list               construct default null
+ *   value  random_state         number                 construct default null
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_STATS_CHI2_CDF "stats.chi2.cdf"
 /* stats.chi2.cdf: Cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.cdf(x, df, loc=0, scale=1): gammainc(df / 2, z / 2), z = (x - loc) / scale, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.cdf(2.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
  *   devices cpu, gpu, modes identical, fast
@@ -9310,6 +9445,130 @@
  *   array  df                   data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_MEAN "stats.chi2.mean"
+/* stats.chi2.mean: Mean of the chi-squared distribution, as scipy.stats.chi2.mean(df, loc=0, scale=1): loc + scale df, elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.chi2.mean(2.0) is 2.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_VAR "stats.chi2.var"
+/* stats.chi2.var: Variance of the chi-squared distribution, as scipy.stats.chi2.var(df, loc=0, scale=1): scale squared times 2 df. Example: stats.chi2.var(2.0) is 4.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_STD "stats.chi2.std"
+/* stats.chi2.std: Standard deviation of the chi-squared distribution, as scipy.stats.chi2.std(df, loc=0, scale=1): scale sqrt(2 df). Example: stats.chi2.std(2.0) is 2.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_MEDIAN "stats.chi2.median"
+/* stats.chi2.median: Median of the chi-squared distribution, as scipy.stats.chi2.median(df, loc=0, scale=1): ppf(0.5). Example: stats.chi2.median(2.0) is 2 log(2) = 1.3862943611198906.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_SUPPORT "stats.chi2.support"
+/* stats.chi2.support: Ends of the support of the chi-squared distribution, as scipy.stats.chi2.support(df, loc=0, scale=1): loc and +inf (NaN where df or scale is not positive). Example: stats.chi2.support(2.0) is (0.0, inf).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_INTERVAL "stats.chi2.interval"
+/* stats.chi2.interval: Interval with equal areas around the median that holds the fraction confidence of the chi-squared distribution, as scipy.stats.chi2.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.chi2.interval(0.5, 2.0) is (0.5753641449035618, 2.772588722239781).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  confidence           data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_STATS "stats.chi2.stats"
+/* stats.chi2.stats: Moments of the chi-squared distribution by letter, as scipy.stats.chi2.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.chi2.stats(2.0, moments='mvsk') is (2.0, 4.0, 2.0, 6.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  moments              ignored                construct default "mv"
+ *   value  device               device                 construct default null
+ *   output mean                 data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output skewness             data   F64 [...]
+ *   output kurtosis             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_MOMENT "stats.chi2.moment"
+/* stats.chi2.moment: Non-central moment of the chi-squared distribution, as scipy.stats.chi2.moment(order, df, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.chi2.moment(2, 2.0) is 2 * 4 = 8.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  order                data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_ENTROPY "stats.chi2.entropy"
+/* stats.chi2.entropy: Differential entropy of the chi-squared distribution, as scipy.stats.chi2.entropy(df, loc=0, scale=1). Example: stats.chi2.entropy(2.0) is 1 + log(2) = 1.6931471805599454.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_EXPECT "stats.chi2.expect"
+/* stats.chi2.expect: Expected value of x over [lb, ub] under the chi-squared distribution, as scipy.stats.chi2.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.chi2.expect(df=2.0, ub=2.0) is 2 - 4 / e = 0.5284822353142307.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   array  lb                   data       F64/F32 [...] (optional)
+ *   array  ub                   data       F64/F32 [...] (optional)
+ *   value  func                 refuse_unless_default  construct default null
+ *   value  conditional          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_RVS "stats.chi2.rvs"
+/* stats.chi2.rvs: Random draws from the chi-squared distribution, float64, with the arguments of scipy.stats.chi2.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.chi2.rvs(2.0, size=3, random_state=0) gives three draws.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  size                 int_list               construct default null
+ *   value  random_state         number                 construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -9410,6 +9669,141 @@
  *   output result               data   F64 [...]
  */
 
+#define MOJOLEARN_FN_STATS_F_MEAN "stats.f.mean"
+/* stats.f.mean: Mean of the F distribution, as scipy.stats.f.mean(dfn, dfd, loc=0, scale=1): loc + scale dfd / (dfd - 2), inf for dfd <= 2, elementwise over the broadcast of dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.mean(2.0, 10.0) is 1.25.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_VAR "stats.f.var"
+/* stats.f.var: Variance of the F distribution, as scipy.stats.f.var(dfn, dfd, loc=0, scale=1); inf for dfd <= 4. Example: stats.f.var(2.0, 10.0) is 2.6041666666666665.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_STD "stats.f.std"
+/* stats.f.std: Standard deviation of the F distribution, as scipy.stats.f.std(dfn, dfd, loc=0, scale=1): the square root of var. Example: stats.f.std(2.0, 10.0) is 1.6137430609197572.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_MEDIAN "stats.f.median"
+/* stats.f.median: Median of the F distribution, as scipy.stats.f.median(dfn, dfd, loc=0, scale=1): ppf(0.5). Example: stats.f.median(2.0, 2.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_SUPPORT "stats.f.support"
+/* stats.f.support: Ends of the support of the F distribution, as scipy.stats.f.support(dfn, dfd, loc=0, scale=1): loc and +inf (NaN where a parameter is outside its domain). Example: stats.f.support(2.0, 10.0) is (0.0, inf).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_INTERVAL "stats.f.interval"
+/* stats.f.interval: Interval with equal areas around the median that holds the fraction confidence of the F distribution, as scipy.stats.f.interval(confidence, dfn, dfd, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.f.interval(0.5, 2.0, 2.0) is (0.3333333333333333, 3.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  confidence           data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_STATS "stats.f.stats"
+/* stats.f.stats: Moments of the F distribution by letter, as scipy.stats.f.stats(dfn, dfd, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness (NaN for dfd <= 6), 'k' the excess kurtosis (NaN for dfd <= 8), answered in that order (one letter answers one array). Example: stats.f.stats(2.0, 10.0) is (1.25, 2.6041666666666665).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  moments              ignored                construct default "mv"
+ *   value  device               device                 construct default null
+ *   output mean                 data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output skewness             data   F64 [...]
+ *   output kurtosis             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_MOMENT "stats.f.moment"
+/* stats.f.moment: Non-central moment of the F distribution, as scipy.stats.f.moment(order, dfn, dfd, loc=0, scale=1): the mean of x to the power order, in closed form; inf for order >= dfd / 2. Example: stats.f.moment(2, 2.0, 10.0) is 25 / 6 = 4.166666666666667.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  order                data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_ENTROPY "stats.f.entropy"
+/* stats.f.entropy: Differential entropy of the F distribution, as scipy.stats.f.entropy(dfn, dfd, loc=0, scale=1). Example: stats.f.entropy(2.0, 2.0) is 2.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_EXPECT "stats.f.expect"
+/* stats.f.expect: Expected value of x over [lb, ub] under the F distribution, as scipy.stats.f.expect with its default function (x itself): the integral of x pdf(x); with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.f.expect(dfn=2.0, dfd=2.0, ub=1.0) is log(2) - 1/2 = 0.1931471805599453.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   array  lb                   data       F64/F32 [...] (optional)
+ *   array  ub                   data       F64/F32 [...] (optional)
+ *   value  func                 refuse_unless_default  construct default null
+ *   value  conditional          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_RVS "stats.f.rvs"
+/* stats.f.rvs: Random draws from the F distribution, float64, with the arguments of scipy.stats.f.rvs(dfn, dfd, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.f.rvs(2.0, 10.0, size=3, random_state=0) gives three draws.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  size                 int_list               construct default null
+ *   value  random_state         number                 construct default null
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_STATS_GAMMA_CDF "stats.gamma.cdf"
 /* stats.gamma.cdf: Cumulative distribution function of the gamma distribution, as scipy.stats.gamma.cdf(x, a, loc=0, scale=1): gammainc(a, (x - loc) / scale), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.cdf(1.0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
  *   devices cpu, gpu, modes identical, fast
@@ -9498,6 +9892,130 @@
  *   output result               data   F64 [...]
  */
 
+#define MOJOLEARN_FN_STATS_GAMMA_MEAN "stats.gamma.mean"
+/* stats.gamma.mean: Mean of the gamma distribution, as scipy.stats.gamma.mean(a, loc=0, scale=1): loc + scale a, elementwise over the broadcast of a, loc and scale, float64. The same bits on every device. Example: stats.gamma.mean(2.0, scale=2.0) is 4.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_VAR "stats.gamma.var"
+/* stats.gamma.var: Variance of the gamma distribution, as scipy.stats.gamma.var(a, loc=0, scale=1): scale squared times a. Example: stats.gamma.var(2.0, scale=2.0) is 8.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_STD "stats.gamma.std"
+/* stats.gamma.std: Standard deviation of the gamma distribution, as scipy.stats.gamma.std(a, loc=0, scale=1): scale sqrt(a). Example: stats.gamma.std(4.0) is 2.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_MEDIAN "stats.gamma.median"
+/* stats.gamma.median: Median of the gamma distribution, as scipy.stats.gamma.median(a, loc=0, scale=1): ppf(0.5). Example: stats.gamma.median(1.0) is log(2) = 0.6931471805599453.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_SUPPORT "stats.gamma.support"
+/* stats.gamma.support: Ends of the support of the gamma distribution, as scipy.stats.gamma.support(a, loc=0, scale=1): loc and +inf (NaN where a or scale is not positive). Example: stats.gamma.support(2.0) is (0.0, inf).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_INTERVAL "stats.gamma.interval"
+/* stats.gamma.interval: Interval with equal areas around the median that holds the fraction confidence of the gamma distribution, as scipy.stats.gamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.gamma.interval(0.5, 1.0) is (log(4 / 3), log(4)).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  confidence           data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_STATS "stats.gamma.stats"
+/* stats.gamma.stats: Moments of the gamma distribution by letter, as scipy.stats.gamma.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.gamma.stats(4.0, moments='mvsk') is (4.0, 4.0, 1.0, 1.5).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  moments              ignored                construct default "mv"
+ *   value  device               device                 construct default null
+ *   output mean                 data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output skewness             data   F64 [...]
+ *   output kurtosis             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_MOMENT "stats.gamma.moment"
+/* stats.gamma.moment: Non-central moment of the gamma distribution, as scipy.stats.gamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.gamma.moment(3, 1.0) is 3! = 6.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  order                data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_ENTROPY "stats.gamma.entropy"
+/* stats.gamma.entropy: Differential entropy of the gamma distribution, as scipy.stats.gamma.entropy(a, loc=0, scale=1). Example: stats.gamma.entropy(1.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_EXPECT "stats.gamma.expect"
+/* stats.gamma.expect: Expected value of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   array  lb                   data       F64/F32 [...] (optional)
+ *   array  ub                   data       F64/F32 [...] (optional)
+ *   value  func                 refuse_unless_default  construct default null
+ *   value  conditional          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_RVS "stats.gamma.rvs"
+/* stats.gamma.rvs: Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  size                 int_list               construct default null
+ *   value  random_state         number                 construct default null
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_STATS_NORM_CDF "stats.norm.cdf"
 /* stats.norm.cdf: Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5.
  *   devices cpu, gpu, modes identical, fast
@@ -9574,6 +10092,119 @@
  *   array  x                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_MEAN "stats.norm.mean"
+/* stats.norm.mean: Mean of the normal distribution, as scipy.stats.norm.mean(loc=0, scale=1): loc, elementwise over the broadcast of loc and scale, float64. The same bits on every device. Example: stats.norm.mean(1.0, 2.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_VAR "stats.norm.var"
+/* stats.norm.var: Variance of the normal distribution, as scipy.stats.norm.var(loc=0, scale=1): scale squared, elementwise over the broadcast of loc and scale. Example: stats.norm.var(1.0, 2.0) is 4.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_STD "stats.norm.std"
+/* stats.norm.std: Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_MEDIAN "stats.norm.median"
+/* stats.norm.median: Median of the normal distribution, as scipy.stats.norm.median(loc=0, scale=1): ppf(0.5), which is loc. Example: stats.norm.median(1.0, 2.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_SUPPORT "stats.norm.support"
+/* stats.norm.support: Ends of the support of the normal distribution, as scipy.stats.norm.support(loc=0, scale=1): -inf and +inf (NaN where scale is not positive). Example: stats.norm.support() is (-inf, inf).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_INTERVAL "stats.norm.interval"
+/* stats.norm.interval: Interval with equal areas around the median that holds the fraction confidence of the normal distribution, as scipy.stats.norm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.norm.interval(0.95) is (-1.959963984540054, 1.959963984540054).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  confidence           data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_STATS "stats.norm.stats"
+/* stats.norm.stats: Moments of the normal distribution by letter, as scipy.stats.norm.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.norm.stats(1.0, 2.0, 'mvsk') is (1.0, 4.0, 0.0, 0.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  moments              ignored                construct default "mv"
+ *   value  device               device                 construct default null
+ *   output mean                 data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output skewness             data   F64 [...]
+ *   output kurtosis             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_MOMENT "stats.norm.moment"
+/* stats.norm.moment: Non-central moment of the normal distribution, as scipy.stats.norm.moment(order, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.norm.moment(3, 1.0, 2.0) is 1 + 3 * 4 = 13.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  order                data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_ENTROPY "stats.norm.entropy"
+/* stats.norm.entropy: Differential entropy of the normal distribution, as scipy.stats.norm.entropy(loc=0, scale=1): (log(2 pi) + 1) / 2 + log(scale). Example: stats.norm.entropy() is 1.4189385332046727.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_EXPECT "stats.norm.expect"
+/* stats.norm.expect: Expected value of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   array  lb                   data       F64/F32 [...] (optional)
+ *   array  ub                   data       F64/F32 [...] (optional)
+ *   value  func                 refuse_unless_default  construct default null
+ *   value  conditional          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_RVS "stats.norm.rvs"
+/* stats.norm.rvs: Random draws from the normal distribution, float64, with the arguments of scipy.stats.norm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.norm.rvs(size=3, random_state=0) gives three draws.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  size                 int_list               construct default null
+ *   value  random_state         number                 construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -9716,6 +10347,130 @@
  *   array  df                   data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_MEAN "stats.t.mean"
+/* stats.t.mean: Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_VAR "stats.t.var"
+/* stats.t.var: Variance of Student's t distribution, as scipy.stats.t.var(df, loc=0, scale=1): scale squared times df / (df - 2) for df > 2, inf for 1 < df <= 2, NaN below. Example: stats.t.var(5.0) is 5 / 3 = 1.6666666666666667.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_STD "stats.t.std"
+/* stats.t.std: Standard deviation of Student's t distribution, as scipy.stats.t.std(df, loc=0, scale=1): the square root of var. Example: stats.t.std(5.0) is sqrt(5 / 3) = 1.2909944487358056.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_MEDIAN "stats.t.median"
+/* stats.t.median: Median of Student's t distribution, as scipy.stats.t.median(df, loc=0, scale=1): ppf(0.5), which is loc. Example: stats.t.median(5.0, 1.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_SUPPORT "stats.t.support"
+/* stats.t.support: Ends of the support of Student's t distribution, as scipy.stats.t.support(df, loc=0, scale=1): -inf and +inf (NaN where df or scale is not positive). Example: stats.t.support(5.0) is (-inf, inf).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_INTERVAL "stats.t.interval"
+/* stats.t.interval: Interval with equal areas around the median that holds the fraction confidence of Student's t distribution, as scipy.stats.t.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.t.interval(0.5, 1.0) is (-1.0, 1.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  confidence           data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_STATS "stats.t.stats"
+/* stats.t.stats: Moments of Student's t distribution by letter, as scipy.stats.t.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness (0 for df > 3, else NaN), 'k' the excess kurtosis (6 / (df - 4) for df > 4, inf for 2 < df <= 4, NaN below), answered in that order (one letter answers one array). Example: stats.t.stats(5.0, moments='k') is 6.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  moments              ignored                construct default "mv"
+ *   value  device               device                 construct default null
+ *   output mean                 data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output skewness             data   F64 [...]
+ *   output kurtosis             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_MOMENT "stats.t.moment"
+/* stats.t.moment: Non-central moment of Student's t distribution, as scipy.stats.t.moment(order, df, loc=0, scale=1): the mean of x to the power order, in closed form; an even order k is inf for k / 2 < df <= k and NaN below. Example: stats.t.moment(4, 5.0) is 3 * 25 / (3 * 1) = 25.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  order                data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_ENTROPY "stats.t.entropy"
+/* stats.t.entropy: Differential entropy of Student's t distribution, as scipy.stats.t.entropy(df, loc=0, scale=1). Example: stats.t.entropy(1.0) is log(4 pi) = 2.5310242469692907.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_EXPECT "stats.t.expect"
+/* stats.t.expect: Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   array  lb                   data       F64/F32 [...] (optional)
+ *   array  ub                   data       F64/F32 [...] (optional)
+ *   value  func                 refuse_unless_default  construct default null
+ *   value  conditional          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_RVS "stats.t.rvs"
+/* stats.t.rvs: Random draws from Student's t distribution, float64, with the arguments of scipy.stats.t.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.t.rvs(5.0, size=3, random_state=0) gives three draws.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  size                 int_list               construct default null
+ *   value  random_state         number                 construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */

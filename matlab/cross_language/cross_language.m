@@ -941,8 +941,8 @@ try
     part = 'Plus214_Output_0';
     try
         p = mojolearn.import_model('source', 'mnist-12-opset13.onnx');
-        X = single(0.5) * ones(1, 1, 28, 28, 'single');
-        Y = p.run('arrays', X);
+        X1 = single(0.5) * ones(1, 1, 28, 28, 'single');
+        Y = p.run('arrays', X1);
         if iscell(Y)
             Y = Y{1};
         end
@@ -954,6 +954,45 @@ try
         fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'state_import_model', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_import_model', 'Plus214_Output_0', regexprep(err.message, '\s+', ' '));
+    end
+    % state_import_mobilenet
+    ran = ran + 1;
+    part = 'addmm_1';
+    try
+        p = mojolearn.import_model('source', 'mobilenet_v3_small.onnx');
+        X1 = single(0.5) * ones(1, 3, 224, 224, 'single');
+        Y = p.run('arrays', X1);
+        if iscell(Y)
+            Y = Y{1};
+        end
+        A = Y;
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'state_import_mobilenet', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_import_mobilenet', 'addmm_1', regexprep(err.message, '\s+', ' '));
+    end
+    % state_import_bert
+    ran = ran + 1;
+    part = 'pooler_output';
+    try
+        p = mojolearn.import_model('source', 'bert_tiny.onnx');
+        X1 = reshape(int64([101 1996 2168 9017 2006 2296 2051 1998 3086 1010 1012 102 0 0 0 0]), 16, 1).';
+        X2 = reshape(int64([1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0]), 16, 1).';
+        Y = p.run('arrays', {X1, X2});
+        if iscell(Y)
+            Y = Y{2};
+        end
+        A = Y;
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'state_import_bert', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_import_bert', 'pooler_output', regexprep(err.message, '\s+', ' '));
     end
     fprintf('XLANG_END\t%d\n', ran);
     status = 0;

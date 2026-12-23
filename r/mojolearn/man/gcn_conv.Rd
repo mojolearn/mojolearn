@@ -5,8 +5,8 @@
 \description{Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b. The estimator GCNConv of the mojolearn core. Positions count from 1 as R counts: edge_index.}
 \usage{
 gcn_conv(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE,
-    normalize = TRUE, bias = TRUE, random_state = 0, numeric_mode = NULL, cached = FALSE,
-    device = NULL)
+    normalize = TRUE, bias = TRUE, random_state = NULL, numeric_mode = NULL,
+    cached = FALSE, device = NULL)
 }
 \arguments{
 \item{in_channels}{Features per input node (required).}
@@ -15,7 +15,7 @@ gcn_conv(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE,
 \item{add_self_loops}{Add the remaining self loops before normalizing (default TRUE).}
 \item{normalize}{Apply the symmetric normalization (default TRUE).}
 \item{bias}{Add a learned bias (default TRUE).}
-\item{random_state}{Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default 0).}
+\item{random_state}{Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{cached}{Reuse the graph whenever the same edge arrays are passed, without reading their contents (default FALSE).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

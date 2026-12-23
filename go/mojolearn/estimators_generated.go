@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 378543131771183665
+const schemaHash int64 = 1105818688312925449
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -5500,7 +5500,7 @@ type TruncatedSVD struct {
 }
 type TruncatedSVDParams struct {
 	NComponents              Opt[int]     `ml:"n_components"`               // Number of components, in [1, n_features]. Default: 2.
-	Algorithm                Opt[string]  `ml:"algorithm"`                  // 'randomized' (the default, as scikit-learn's) runs the randomized SVD of Halko et al. with n_iter power iterations and n_oversamples extra vectors; 'covariance_eigh' (also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X. scikit-learn's 'arpack' is a different algorithm and is refused. One of 'covariance_eigh', 'jacobi', 'randomized'. Default: 'randomized'.
+	Algorithm                Opt[string]  `ml:"algorithm"`                  // 'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. scikit-learn's 'arpack' is a different algorithm and is refused. One of 'covariance_eigh', 'jacobi', 'randomized'. Default: 'covariance_eigh'.
 	NIter                    Opt[Value]   `ml:"n_iter"`                     // Power iterations for 'randomized'. One of 'auto'. Default: 5.
 	NOversamples             Opt[int]     `ml:"n_oversamples"`              // Extra random vectors for 'randomized'. Default: 10.
 	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
@@ -5587,7 +5587,7 @@ type KernelDensityParams struct {
 }
 type KernelDensitySampleArgs struct {
 	NSamples    Opt[int]   `ml:"n_samples"`    // Number of rows to draw. Default: 1.
-	RandomState Opt[Value] `ml:"random_state"` // Seed of the draws; None draws a new seed each call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	RandomState Opt[Value] `ml:"random_state"` // Seed of the draws. None (the default) is the fixed seed 0: the same draws on every call, where scikit-learn's None draws new ones. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 }
 
 func (e *KernelDensity) bind(m *Model) {
@@ -5612,14 +5612,16 @@ var kernelDensitySampleMethod = &methodInfo{name: "sample", op: opPredict, fitOu
 // Sample: Draw n_samples rows from the estimated density: each draw picks a training row (by its
 // sample weight) and adds the kernel's random offset of scale bandwidth. Only the 'gaussian' and
 // 'tophat' kernels can be sampled. Returns a float32 array of shape (n_samples, n_features).
-// random_state seeds the draws; None draws a new seed each call. Raises NotFittedError before fit
-// and NotImplementedError for another kernel.
+// random_state seeds the draws; with no seed the draws are the same on every call, where
+// scikit-learn's differ, so pass a seed of your own for different draws. Raises NotFittedError
+// before fit and NotImplementedError for another kernel.
 //
 // Keyword options (Keyword(name, value)):
 //   - n_samples: Number of rows to draw (default 1).
-//   - random_state: Seed of the draws; None draws a new seed each call. Also takes a
-//     `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-//     reproducible sequence (default None).
+//   - random_state: Seed of the draws. None (the default) is the fixed seed 0: the same draws on
+//     every call, where scikit-learn's None draws new ones. Also takes a `RandomStream`: each call
+//     draws its next seed from the stream, so repeated calls differ in a reproducible sequence
+//     (default None).
 //
 // Sample returns the Python method sample: its outputs by name (sample), each read once from the core's RESULT. Its keyword options: Args(KernelDensitySampleArgs{...}), or Arg(name, v) by name.
 func (e *KernelDensity) Sample(opts ...CallOption) (Outputs, error) {
@@ -5669,11 +5671,11 @@ type DBSCAN struct {
 type DBSCANParams struct {
 	Eps               Opt[float64] `ml:"eps"`                  // Neighborhood radius. Default: 0.5.
 	MinSamples        Opt[int]     `ml:"min_samples"`          // Neighbors (the row included) that make a row a core sample. Default: 5.
-	Metric            Opt[string]  `ml:"metric"`               // The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with p 1 or 2, or 'precomputed', which takes X as a square distance matrix. A callable is refused. One of 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed', 'minkowski'. Default: 'euclidean'.
-	MetricParams      Opt[Value]   `ml:"metric_params"`        // Only None is taken: none of the metrics served has keywords (the Minkowski power is p). Default: None.
+	Metric            Opt[string]  `ml:"metric"`               // The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with the power p (its weights in metric_params), 'seuclidean' and 'mahalanobis' (their variances or matrix in metric_params), or 'precomputed', which takes X as a square distance matrix. A callable is refused. One of 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed', 'minkowski', 'seuclidean', 'mahalanobis'. Default: 'euclidean'.
+	MetricParams      Opt[Value]   `ml:"metric_params"`        // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	Algorithm         Opt[string]  `ml:"algorithm"`            // The eps-neighborhood search. Every value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's), 'kd_tree' and 'ball_tree' run the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover prunes arithmetically over flat arrays, where a recursive tree descent is the wrong shape for a GPU; it serves the euclidean distance only. One of 'brute', 'rbc', 'auto', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize          Opt[int]     `ml:"leaf_size"`            // Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it. Default: 30.
-	P                 Opt[float64] `ml:"p"`                    // The power of the Minkowski metric, read with metric='minkowski' only: 1 is the manhattan distance, 2 or None (the default) the euclidean distance; another power is refused. Default: None.
+	P                 Opt[float64] `ml:"p"`                    // The power of the Minkowski metric, read with metric='minkowski' only: a number above 0. 1 is the manhattan distance, 2 or None (the default) the euclidean distance. 'p' in metric_params wins over it. Default: None.
 	NJobs             Opt[int]     `ml:"n_jobs"`               // Accepted for scikit-learn compatibility; the search runs on every core of the device. Default: None.
 	MaxMbytesPerBatch Opt[int]     `ml:"max_mbytes_per_batch"` // Memory budget of one neighborhood batch in megabytes; None lets the library choose. Default: None.
 	MaxIterations     Opt[int]     `ml:"max_iterations"`       // Cap on the label propagation's iterations; None runs to the fixed point. Default: None.
@@ -8525,9 +8527,9 @@ type ExtraTreesClassifierParams struct {
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: False.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
@@ -8662,7 +8664,7 @@ func (e *ExtraTreesClassifier) OobScore() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "oob_score_")
 }
 
-// OobDecisionFunction returns the fitted attribute oob_decision_function_: Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
+// OobDecisionFunction returns the fitted attribute oob_decision_function_: Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.
 func (e *ExtraTreesClassifier) OobDecisionFunction() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "oob_decision_function_")
 }
@@ -8767,9 +8769,9 @@ type ExtraTreesRegressorParams struct {
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: False.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
@@ -8872,7 +8874,7 @@ func (e *ExtraTreesRegressor) OobScore() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "oob_score_")
 }
 
-// OobPrediction returns the fitted attribute oob_prediction_: Out-of-bag predictions, float64; present when `oob_score=True`.
+// OobPrediction returns the fitted attribute oob_prediction_: Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.
 func (e *ExtraTreesRegressor) OobPrediction() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "oob_prediction_")
 }
@@ -11867,11 +11869,11 @@ type RandomForestClassifierParams struct {
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError, and oob_score=True while adding trees raises NotImplementedError. Default: False.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. oob_score=True scores every tree; set for a refit that adds none, it is computed over the fitted trees. Default: False.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. oob_score=True with ccp_alpha > 0 is refused. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. The out-of-bag score is of the pruned trees. Default: 0.0.
 	MaxSamples            Opt[float64] `ml:"max_samples"`              // Fraction of rows drawn per tree, in (0, 1]. Default: None.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: None.
 	MaxLeaves             Opt[int]     `ml:"max_leaves"`               // cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: -1.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of per-feature quantile bins searched for splits. Default: 128.
 	NStreams              Opt[int]     `ml:"n_streams"`                // cuML's stream count parameter. Default: 4.
@@ -12115,9 +12117,9 @@ type RandomForestRegressorParams struct {
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. Default: False.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error' and 'poisson'. The out-of-bag score is of the pruned trees. Default: 0.0.
 	MaxSamples            Opt[float64] `ml:"max_samples"`              // Fraction of rows drawn per tree, in (0, 1]. Default: None.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs. The children's values are compared in float32. Default: None.
 	MaxLeaves             Opt[int]     `ml:"max_leaves"`               // cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: -1.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of per-feature quantile bins searched for splits. Default: 128.
 	NStreams              Opt[int]     `ml:"n_streams"`                // cuML's stream count parameter. Default: 4.
@@ -12338,7 +12340,7 @@ type GradientBoostingParams struct {
 	CtrEstimationPermutationId Opt[int]     `ml:"ctr_estimation_permutation_id"` // Which permutation estimates the CTRs. Default: None.
 	GrowPolicy                 Opt[string]  `ml:"grow_policy"`                   // None chooses SymmetricTree, or Depthwise when a split constraint is set. One of 'SymmetricTree', 'Depthwise', 'Lossguide'. Default: None.
 	MaxLeaves                  Opt[int]     `ml:"max_leaves"`                    // The Lossguide leaf budget (CatBoost's default 31, cap 65536). Default: None.
-	MinDataInLeaf              Opt[int]     `ml:"min_data_in_leaf"`              // A leaf with at most this many rows is terminal. Default: 1.
+	MinDataInLeaf              Opt[int]     `ml:"min_data_in_leaf"`              // A leaf with at most this many rows is terminal. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Default: 1.
 	MinSplitGain               Opt[float64] `ml:"min_split_gain"`                // Strict lower bound on a split's improvement in the selected score. Default: None.
 	MinChildHessian            Opt[float64] `ml:"min_child_hessian"`             // Minimum weighted Hessian sum in each candidate child under a Newton score (NewtonL2, NewtonCosine); under a first-order score (Cosine, L2) the minimum summed sample weight, the row count when the rows are unweighted. Depthwise and Lossguide only. Default: None.
 	FeatureFraction            Opt[float64] `ml:"feature_fraction"`              // Per-tree numeric feature subsampling in (0, 1]. Default: 1.0.
@@ -12533,21 +12535,21 @@ type GradientBoostingClassifierParams struct {
 	NEstimators           Opt[int]     `ml:"n_estimators"`             // The number of boosting stages. Default: 100.
 	Subsample             Opt[float64] `ml:"subsample"`                // The fraction of rows used to fit each tree; below 1.0 this is stochastic gradient boosting. Each row is kept with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows. Default: 1.0.
 	Criterion             Opt[string]  `ml:"criterion"`                // Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients. One of 'deprecated', 'friedman_mse', 'squared_error'. Default: 'deprecated'.
-	MinSamplesSplit       Opt[Value]   `ml:"min_samples_split"`        // The minimum number of rows a node needs to be split. Only the count form is taken; a fraction of the rows is refused. With more than two classes the trees are symmetric and only 2 is taken. Default: 2.
-	MinSamplesLeaf        Opt[Value]   `ml:"min_samples_leaf"`         // The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). Only the count form is taken; a fraction of the rows is refused. With more than two classes the trees are symmetric and only 1 is taken. Default: 1.
-	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // The minimum summed sample weight of a leaf, as a fraction of the total weight; with min_samples_leaf the larger of the two bounds holds. With more than two classes only 0.0 is taken. Default: 0.0.
+	MinSamplesSplit       Opt[Value]   `ml:"min_samples_split"`        // The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. Only the count form is taken; a fraction of the rows is refused. Above 2, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does. Default: 2.
+	MinSamplesLeaf        Opt[Value]   `ml:"min_samples_leaf"`         // The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). Only the count form is taken; a fraction of the rows is refused. Above 1, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does. Default: 1.
+	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // The minimum summed sample weight of a leaf, as a fraction of the weight the tree is fitted on (with subsample below 1, of the drawn rows); with min_samples_leaf the larger of the two bounds holds. Default: 0.0.
 	MaxDepth              Opt[int]     `ml:"max_depth"`                // The maximum depth of each tree. None is taken as 16, the deepest tree built. Default: 3.
-	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Only 0.0 is accepted. Default: 0.0.
-	Init                  Opt[string]  `ml:"init"`                     // None starts every row at the log-odds of the class frequencies (two classes) or at zero (more classes); 'zero' starts at zero. One of 'zero'. Default: None.
+	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases the impurity (the squared error of the stage's gradients) by at least this value, weighted by the node's share of the training weight: N_t / N * (impurity - N_tR / N_t * right_impurity - N_tL / N_t * left_impurity). With subsample below 1 the counts and the total are those of the rows the tree was fitted on. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and the rule applies to each. Default: 0.0.
+	Init                  Opt[string]  `ml:"init"`                     // None starts every row at the class frequencies, as scikit-learn does: their log-odds (two classes) or the log of each class's frequency less the last class's (more classes); 'zero' starts at zero. One of 'zero'. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxFeatures           Opt[Value]   `ml:"max_features"`             // The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: 0.
-	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. With more than two classes the trees are symmetric and only None is taken. Default: None.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
+	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. Set, a classifier of more than two classes grows one such tree per class each stage, as scikit-learn does. Default: None.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, a fit keeps the stages of the previous fit and adds n_estimators - n_estimators_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that n_estimators (the row and feature draws continue where the kept stages left them). The features keep the bins of the first fit, and a changed loss applies to the new stages only. Early stopping starts afresh and scores the whole model after each new stage. The kept trees take the current learning_rate, as in scikit-learn. A smaller n_estimators, or data with another number of features or classes, raises ValueError; an unchanged n_estimators adds no stage. Default: False.
 	ValidationFraction    Opt[float64] `ml:"validation_fraction"`      // The fraction of the training rows set aside, stratified by class, to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set. Default: 0.1.
 	NIterNoChange         Opt[int]     `ml:"n_iter_no_change"`         // Stop early on the validation loss: a stage whose validation loss plus tol is not below any of the last n_iter_no_change accepted losses ends the fit (scikit-learn's rule); None never stops early. The fitted model keeps every tree it grew, the last included. Default: None.
 	Tol                   Opt[float64] `ml:"tol"`                      // Early stopping's tolerance: with n_iter_no_change set, a stage counts as an improvement when its validation loss plus tol is below one of the last n_iter_no_change accepted losses, and the fit stops at the first stage that is not. Without n_iter_no_change it has no effect. Default: 0.0001.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each stage's tree after it is grown and before its leaves are estimated (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha; a node's impurity is the squared error of the stage's gradients). 0.0 prunes nothing. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and each is pruned. Default: 0.0.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -12647,7 +12649,7 @@ func (e *GradientBoostingClassifier) NEstimators() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_estimators_")
 }
 
-// NTreesPerIteration returns the fitted attribute n_trees_per_iteration_: Always 1: each stage grows one tree, with one leaf value per class when there are more than two classes (scikit-learn grows one tree per class).
+// NTreesPerIteration returns the fitted attribute n_trees_per_iteration_: The trees each stage grows: 1, with one leaf value per class when there are more than two classes; n_classes for a fit of more than two classes with min_samples_split, min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha or max_leaf_nodes set, which grows one tree per class as scikit-learn does.
 func (e *GradientBoostingClassifier) NTreesPerIteration() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_trees_per_iteration_")
 }
@@ -12692,12 +12694,12 @@ func (e *GradientBoostingClassifier) ModelAttr() (string, error) {
 	return attributeText(modelOf(e), "model_")
 }
 
-// Estimators returns the fitted attribute estimators_: The fitted trees, one DecisionTreeRegressor per stage (for more than two classes, one per stage and class, stage after stage: each class's tree holds that class's values, and the last class's, whose score is fixed at zero, is a one-leaf tree of 0). Each predicts the raw score its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+// Estimators returns the fitted attribute estimators_: The fitted trees, one DecisionTreeRegressor per stage (for more than two classes, one per stage and class, stage after stage: each class's tree holds that class's values, and the last class's, whose score is fixed at zero, is a one-leaf tree of 0, except where n_trees_per_iteration_ is n_classes: every class then has a tree of its own). Each predicts the raw score its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *GradientBoostingClassifier) Estimators() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("estimators_")
 }
 
-// Init returns the fitted attribute init_: The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score (the log-odds of the class frequencies for two classes, 0 for more classes or init='zero'). scikit-learn holds a DummyClassifier here; this library has none. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+// Init returns the fitted attribute init_: The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score: the log-odds of the class frequencies for two classes; for more, one score per class, the log of its frequency less the last class's (whose score is fixed at zero); 0 with init='zero'. scikit-learn holds a DummyClassifier here; this library has none. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *GradientBoostingClassifier) Init() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("init_")
 }
@@ -12729,22 +12731,22 @@ type GradientBoostingRegressorParams struct {
 	NEstimators           Opt[int]     `ml:"n_estimators"`             // The number of boosting stages. Default: 100.
 	Subsample             Opt[float64] `ml:"subsample"`                // The fraction of rows used to fit each tree; below 1.0 this is stochastic gradient boosting. Each row is kept with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows. Default: 1.0.
 	Criterion             Opt[string]  `ml:"criterion"`                // Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients. One of 'deprecated', 'friedman_mse', 'squared_error'. Default: 'deprecated'.
-	MinSamplesSplit       Opt[Value]   `ml:"min_samples_split"`        // The minimum number of rows a node needs to be split. Only the count form is taken; a fraction of the rows is refused. Default: 2.
+	MinSamplesSplit       Opt[Value]   `ml:"min_samples_split"`        // The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. Only the count form is taken; a fraction of the rows is refused. Default: 2.
 	MinSamplesLeaf        Opt[Value]   `ml:"min_samples_leaf"`         // The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given), for every loss. Only the count form is taken; a fraction of the rows is refused. Default: 1.
-	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // The minimum summed sample weight of a leaf, as a fraction of the total weight; with min_samples_leaf the larger of the two bounds holds. With more than two classes only 0.0 is taken. Default: 0.0.
+	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // The minimum summed sample weight of a leaf, as a fraction of the weight the tree is fitted on (with subsample below 1, of the drawn rows); with min_samples_leaf the larger of the two bounds holds. Default: 0.0.
 	MaxDepth              Opt[int]     `ml:"max_depth"`                // The maximum depth of each tree. None is taken as 16, the deepest tree built. Default: 3.
-	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Only 0.0 is accepted. Default: 0.0.
+	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases the impurity (the squared error of the stage's gradients) by at least this value, weighted by the node's share of the training weight: N_t / N * (impurity - N_tR / N_t * right_impurity - N_tL / N_t * left_impurity). With subsample below 1 the counts and the total are those of the rows the tree was fitted on. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and the rule applies to each. Default: 0.0.
 	Init                  Opt[string]  `ml:"init"`                     // None starts every row at the loss's optimal constant (the mean, the median or the alpha-quantile of y); 'zero' starts at zero. One of 'zero'. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxFeatures           Opt[Value]   `ml:"max_features"`             // The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split. Default: None.
 	Alpha                 Opt[float64] `ml:"alpha"`                    // The quantile of loss='quantile'; read by no other loss. Default: 0.9.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: 0.
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. Default: None.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, a fit keeps the stages of the previous fit and adds n_estimators - n_estimators_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that n_estimators (the row and feature draws continue where the kept stages left them). The features keep the bins of the first fit, and a changed loss applies to the new stages only. Early stopping starts afresh and scores the whole model after each new stage. The kept trees take the current learning_rate, as in scikit-learn. A smaller n_estimators, or data with another number of features or classes, raises ValueError; an unchanged n_estimators adds no stage. Default: False.
 	ValidationFraction    Opt[float64] `ml:"validation_fraction"`      // The fraction of the training rows set aside at random to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set. Default: 0.1.
 	NIterNoChange         Opt[int]     `ml:"n_iter_no_change"`         // Stop early on the validation loss: a stage whose validation loss plus tol is not below any of the last n_iter_no_change accepted losses ends the fit (scikit-learn's rule); None never stops early. The fitted model keeps every tree it grew, the last included. Default: None.
 	Tol                   Opt[float64] `ml:"tol"`                      // Early stopping's tolerance: with n_iter_no_change set, a stage counts as an improvement when its validation loss plus tol is below one of the last n_iter_no_change accepted losses, and the fit stops at the first stage that is not. Without n_iter_no_change it has no effect. Default: 0.0001.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each stage's tree after it is grown and before its leaves are estimated (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha; a node's impurity is the squared error of the stage's gradients). 0.0 prunes nothing. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and each is pruned. Default: 0.0.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -12895,17 +12897,17 @@ type HistGradientBoostingClassifier struct {
 type HistGradientBoostingClassifierParams struct {
 	Loss                Opt[string]           `ml:"loss"`                 // 'log_loss', the binomial or multinomial deviance. Default: 'log_loss'.
 	LearningRate        Opt[float64]          `ml:"learning_rate"`        // The learning rate, the shrinkage of each tree's leaf values. Default: 0.1.
-	MaxIter             Opt[int]              `ml:"max_iter"`             // The most boosting iterations, one tree each (with more than two classes one tree holding a value per class). Default: 100.
-	MaxLeafNodes        Opt[int]              `ml:"max_leaf_nodes"`       // The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth). Default: 31.
+	MaxIter             Opt[int]              `ml:"max_iter"`             // The most boosting iterations, one tree each (with more than two classes one tree per class). Default: 100.
+	MaxLeafNodes        Opt[int]              `ml:"max_leaf_nodes"`       // The most leaves of each tree, grown best-first; None is 65536, the most built. Default: 31.
 	MaxDepth            Opt[int]              `ml:"max_depth"`            // The most edges from a tree's root to a leaf; None is 16, the deepest tree built. Default: None.
-	MinSamplesLeaf      Opt[int]              `ml:"min_samples_leaf"`     // The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken. Default: 20.
+	MinSamplesLeaf      Opt[int]              `ml:"min_samples_leaf"`     // The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). Default: 20.
 	L2Regularization    Opt[float64]          `ml:"l2_regularization"`    // The L2 penalty on the leaf values (the learner's l2_leaf_reg). Default: 0.0.
 	MaxFeatures         Opt[float64]          `ml:"max_features"`         // The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split. Default: 1.0.
 	MaxBins             Opt[int]              `ml:"max_bins"`             // The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Default: 255.
 	CategoricalFeatures Opt[Value]            `ml:"categorical_features"` // 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: 'from_dtype'.
 	MonotonicCst        Opt[*Matrix[float64]] `ml:"monotonic_cst"`        // One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names). Default: None.
 	InteractionCst      Opt[Value]            `ml:"interaction_cst"`      // Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
-	WarmStart           Opt[bool]             `ml:"warm_start"`           // Only False is accepted; there is no incremental fit. Default: False.
+	WarmStart           Opt[bool]             `ml:"warm_start"`           // When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: False.
 	EarlyStopping       Opt[Value]            `ml:"early_stopping"`       // 'auto' stops early when the fit has more than 10000 rows; True always, False never. Default: 'auto'.
 	Scoring             Opt[string]           `ml:"scoring"`              // Only 'loss' is taken: early stopping reads the validation rows' loss. Default: 'loss'.
 	ValidationFraction  Opt[Value]            `ml:"validation_fraction"`  // The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val. Default: 0.1.
@@ -12987,7 +12989,7 @@ func (e *HistGradientBoostingClassifier) StagedDecisionFunction(x Array, opts ..
 	return answerAs[*Matrix[float32]](modelOf(e).call(histGradientBoostingClassifierStagedDecisionFunctionMethod, x, nil, opts))
 }
 
-// NTreesPerIteration returns the fitted attribute n_trees_per_iteration_: Always 1: each iteration grows one tree, with one leaf value per class when there are more than two classes (scikit-learn grows one tree per class).
+// NTreesPerIteration returns the fitted attribute n_trees_per_iteration_: The trees each iteration grows: 1 for two classes, n_classes for more.
 func (e *HistGradientBoostingClassifier) NTreesPerIteration() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_trees_per_iteration_")
 }
@@ -12997,12 +12999,12 @@ func (e *HistGradientBoostingClassifier) DoEarlyStopping() (bool, error) {
 	return attributeBool(modelOf(e), "do_early_stopping_")
 }
 
-// TrainScore returns the fitted attribute train_score_: The score of the training rows after each iteration, the negative loss (the log loss), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+// TrainScore returns the fitted attribute train_score_: The score of the training rows after each iteration, the negative loss (the log loss), when the fit stops early; empty otherwise (a warm_start fit without early stopping keeps the scores it has). scikit-learn adds a first entry for the starting point, which is not recorded here.
 func (e *HistGradientBoostingClassifier) TrainScore() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "train_score_")
 }
 
-// ValidationScore returns the fitted attribute validation_score_: The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+// ValidationScore returns the fitted attribute validation_score_: The score of the validation rows after each iteration, the negative loss, when the fit stops early; empty otherwise, and with validation_fraction=None, where the training rows decide. scikit-learn adds a first entry for the starting point, which is not recorded here.
 func (e *HistGradientBoostingClassifier) ValidationScore() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "validation_score_")
 }
@@ -13036,20 +13038,20 @@ type HistGradientBoostingRegressor struct {
 	nIterScalar[int64]
 }
 type HistGradientBoostingRegressorParams struct {
-	Loss                Opt[string]           `ml:"loss"`                 // 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at a raw score of 0, where scikit-learn starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance. Default: 'squared_error'.
+	Loss                Opt[string]           `ml:"loss"`                 // 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance. Default: 'squared_error'.
 	Quantile            Opt[float64]          `ml:"quantile"`             // The quantile of loss='quantile', required by it; levels strictly between 0 and 1 are built. Default: None.
 	LearningRate        Opt[float64]          `ml:"learning_rate"`        // The learning rate, the shrinkage of each tree's leaf values. Default: 0.1.
-	MaxIter             Opt[int]              `ml:"max_iter"`             // The most boosting iterations, one tree each (with more than two classes one tree holding a value per class). Default: 100.
-	MaxLeafNodes        Opt[int]              `ml:"max_leaf_nodes"`       // The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth). Default: 31.
+	MaxIter             Opt[int]              `ml:"max_iter"`             // The most boosting iterations, one tree each (with more than two classes one tree per class). Default: 100.
+	MaxLeafNodes        Opt[int]              `ml:"max_leaf_nodes"`       // The most leaves of each tree, grown best-first; None is 65536, the most built. Default: 31.
 	MaxDepth            Opt[int]              `ml:"max_depth"`            // The most edges from a tree's root to a leaf; None is 16, the deepest tree built. Default: None.
-	MinSamplesLeaf      Opt[int]              `ml:"min_samples_leaf"`     // The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken. Default: 20.
+	MinSamplesLeaf      Opt[int]              `ml:"min_samples_leaf"`     // The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). Default: 20.
 	L2Regularization    Opt[float64]          `ml:"l2_regularization"`    // The L2 penalty on the leaf values (the learner's l2_leaf_reg). Default: 0.0.
 	MaxFeatures         Opt[float64]          `ml:"max_features"`         // The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split. Default: 1.0.
 	MaxBins             Opt[int]              `ml:"max_bins"`             // The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Default: 255.
 	CategoricalFeatures Opt[Value]            `ml:"categorical_features"` // 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: 'from_dtype'.
 	MonotonicCst        Opt[*Matrix[float64]] `ml:"monotonic_cst"`        // One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names). Default: None.
 	InteractionCst      Opt[Value]            `ml:"interaction_cst"`      // Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
-	WarmStart           Opt[bool]             `ml:"warm_start"`           // Only False is accepted; there is no incremental fit. Default: False.
+	WarmStart           Opt[bool]             `ml:"warm_start"`           // When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: False.
 	EarlyStopping       Opt[Value]            `ml:"early_stopping"`       // 'auto' stops early when the fit has more than 10000 rows; True always, False never. Default: 'auto'.
 	Scoring             Opt[string]           `ml:"scoring"`              // Only 'loss' is taken: early stopping reads the validation rows' loss. Default: 'loss'.
 	ValidationFraction  Opt[Value]            `ml:"validation_fraction"`  // The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val. Default: 0.1.
@@ -13112,12 +13114,12 @@ func (e *HistGradientBoostingRegressor) DoEarlyStopping() (bool, error) {
 	return attributeBool(modelOf(e), "do_early_stopping_")
 }
 
-// TrainScore returns the fitted attribute train_score_: The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+// TrainScore returns the fitted attribute train_score_: The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stops early; empty otherwise (a warm_start fit without early stopping keeps the scores it has). scikit-learn adds a first entry for the starting point, which is not recorded here.
 func (e *HistGradientBoostingRegressor) TrainScore() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "train_score_")
 }
 
-// ValidationScore returns the fitted attribute validation_score_: The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+// ValidationScore returns the fitted attribute validation_score_: The score of the validation rows after each iteration, the negative loss, when the fit stops early; empty otherwise, and with validation_fraction=None, where the training rows decide. scikit-learn adds a first entry for the starting point, which is not recorded here.
 func (e *HistGradientBoostingRegressor) ValidationScore() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "validation_score_")
 }
@@ -14085,7 +14087,7 @@ type GaussianProcessRegressorParams struct {
 	NRestartsOptimizer Opt[int]       `ml:"n_restarts_optimizer"` // Number of extra optimizer runs from log-uniform random starting points within the bounds. Default: 0.
 	NormalizeY         Opt[bool]      `ml:"normalize_y"`          // Center and scale y by its mean and standard deviation before the fit, and scale the predictions back. Default: False.
 	CopyXTrain         Opt[bool]      `ml:"copy_X_train"`         // Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows, so a later change to the caller's X never changes a prediction (scikit-learn's True behaviour) and False saves no memory. Default: True.
-	NTargets           Opt[Value]     `ml:"n_targets"`            // Only None is accepted; multi-target models are not supported. Default: None.
+	NTargets           Opt[int]       `ml:"n_targets"`            // The number of targets of the prior that predict and sample_y answer before fit is called: with 2 or more, the mean and the standard deviation have shape (n_samples, n_targets), the covariance (n_samples, n_samples, n_targets) and the draws (n_samples_X, n_targets, n_samples). None is one target. When it is given, fit raises ValueError for a y of another number of targets. Default: None.
 	RandomState        Opt[Value]     `ml:"random_state"`         // Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode        Opt[string]    `ml:"numeric_mode"`         // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]    `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -14098,7 +14100,7 @@ type GaussianProcessRegressorSampleYArgs struct {
 type GaussianProcessRegressorLogMarginalLikelihoodArgs struct {
 	Theta        Opt[Value] `ml:"theta"`         // None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims), at which the likelihood is evaluated. Default: None.
 	EvalGradient Opt[bool]  `ml:"eval_gradient"` // Also return the gradient with respect to theta; requires a theta. Default: False.
-	CloneKernel  Opt[bool]  `ml:"clone_kernel"`  // Accepted for scikit-learn compatibility; kernel_ is never modified. Default: True.
+	CloneKernel  Opt[bool]  `ml:"clone_kernel"`  // True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_std, predict_cov and sample_y then use kernel_ at theta with the alpha_ and L_ of the fit. The value is the same. Default: True.
 }
 
 func (e *GaussianProcessRegressor) bind(m *Model) {
@@ -14112,6 +14114,11 @@ var LoadGaussianProcessRegressorFile = loadFileOf[GaussianProcessRegressor](gaus
 
 var gaussianProcessRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
+// Fit: Fit the model to `X` and `y`, one value per row or, for several targets, an array of shape
+// (n_samples, n_targets). The targets share one kernel and one factorization: alpha_ has one column
+// per target, normalize_y centers and scales each column by itself, and the log marginal likelihood
+// (the optimizer's objective too) is the sum over the targets.
+//
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(gaussianProcessRegressorFitMethod, x, y, opts)
@@ -14121,9 +14128,10 @@ func (e *GaussianProcessRegressor) Fit(x, y Array, opts ...CallOption) error {
 var gaussianProcessRegressorPredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"std", "mean"}}
 
 // PredictStd: The predictive standard deviation and mean at the rows of `X`, from one query:
-// returns (std, mean), each float32 of length n_samples, in the units of y. A variance that
-// rounding makes negative is set to zero; clamped_ and n_clamped_ record which. Raises
-// NotFittedError before fit.
+// returns (std, mean), each float32 of length n_samples, or of shape (n_samples, n_targets) after a
+// fit on several targets, in the units of y. A variance that rounding makes negative is set to
+// zero; clamped_ and n_clamped_ record which. Before fit they are the prior's: the square root of
+// kernel(x, x) and zeros, each of shape (n_samples, n_targets) when n_targets is 2 or more.
 //
 // Outputs:
 //   - std: The predictive standard deviation; negative variances from rounding are clamped to zero
@@ -14149,8 +14157,10 @@ var gaussianProcessRegressorPredictCovMethod = &methodInfo{name: "predict_cov", 
 
 // PredictCov: The posterior covariance and mean at the rows of `X`, from one query: returns (cov,
 // mean), cov float32 of shape (n_samples, n_samples), exactly symmetric and not clamped, and mean
-// float32 of length n_samples, in the units of y. The memory grows with the square of the number of
-// rows. Raises an error before fit (the unfitted prior is not served).
+// float32 of length n_samples, in the units of y; after a fit on several targets cov has shape
+// (n_samples, n_samples, n_targets) and mean (n_samples, n_targets). The memory grows with the
+// square of the number of rows. Before fit they are the prior's: kernel(X, X), of shape (n_samples,
+// n_samples, n_targets) when n_targets is 2 or more, and zeros.
 //
 // Outputs:
 //   - cov: The posterior covariance k(X, X) - V^T V, exactly symmetric and not clamped.
@@ -14174,9 +14184,12 @@ func (e *GaussianProcessRegressor) PredictCov(x Array, opts ...CallOption) (r0 *
 var gaussianProcessRegressorSampleYMethod = &methodInfo{name: "sample_y", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false, args: argsOf[GaussianProcessRegressorSampleYArgs]}
 
 // SampleY: Draw `n_samples` joint samples of the posterior at the rows of `X`: a float32 array of
-// shape (number of rows of X, n_samples), one column per draw, in the units of y. random_state
-// seeds the draws: the same value gives the same draws on every device. Raises an error before fit
-// (the unfitted prior is not sampled) and when n_samples is below 1.
+// shape (number of rows of X, n_samples), one column per draw, in the units of y; after a fit on
+// several targets its shape is (number of rows of X, n_targets, n_samples), the targets drawn
+// independently. random_state seeds the draws: the same value gives the same draws on every device.
+// Before fit the draws are the kernel's prior's, of shape (number of rows of X, n_targets,
+// n_samples) when n_targets is 2 or more, independent from target to target. Raises an error when
+// n_samples is below 1.
 //
 // Keyword options (Keyword(name, value)):
 //   - n_samples: Number of joint draws (default 1).
@@ -14191,12 +14204,13 @@ func (e *GaussianProcessRegressor) SampleY(x Array, opts ...CallOption) (*Matrix
 
 var gaussianProcessRegressorLogMarginalLikelihoodMethod = &methodInfo{name: "log_marginal_likelihood", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, args: argsOf[GaussianProcessRegressorLogMarginalLikelihoodArgs]}
 
-// LogMarginalLikelihood: The log marginal likelihood of the training data, a float64 value. With
-// theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the
-// log of the kernel's free hyperparameters, it is evaluated at those hyperparameters, and with
-// eval_gradient=True its gradient with respect to theta comes with it (returned as the pair (value,
-// gradient)). kernel_ is never changed. Raises an error before fit, for eval_gradient=True without
-// theta, and with theta None when the fit's Cholesky factorization failed (info_ not 0).
+// LogMarginalLikelihood: The log marginal likelihood of the training data, a float64 value, summed
+// over the targets. With theta None it is the value computed during fit
+// (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is
+// evaluated at those hyperparameters, and with eval_gradient=True its gradient with respect to
+// theta comes with it (returned as the pair (value, gradient)). kernel_ keeps the hyperparameters
+// of the fit unless clone_kernel is False. Raises an error before fit, for eval_gradient=True
+// without theta, and with theta None when the fit's Cholesky factorization failed (info_ not 0).
 //
 // Keyword options (Keyword(name, value)):
 //   - theta: None returns the value computed during fit; otherwise the log of kernel_'s free
@@ -14204,12 +14218,14 @@ var gaussianProcessRegressorLogMarginalLikelihoodMethod = &methodInfo{name: "log
 //     None).
 //   - eval_gradient: Also return the gradient with respect to theta; requires a theta (default
 //     False).
-//   - clone_kernel: Accepted for scikit-learn compatibility; kernel_ is never modified (default
-//     True).
+//   - clone_kernel: True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in
+//     scikit-learn: predict, predict_std, predict_cov and sample_y then use kernel_ at theta with
+//     the alpha_ and L_ of the fit. The value is the same (default True).
 //
 // Outputs:
 //   - log_likelihood: The log marginal likelihood.
-//   - gradient: Its gradient with respect to theta (eval_gradient=True); empty otherwise.
+//   - gradient: Its gradient with respect to theta, one entry per entry of theta; only with
+//     eval_gradient=True.
 //
 // LogMarginalLikelihood returns the Python method log_marginal_likelihood: its outputs by name (log_likelihood, gradient), each read once from the core's RESULT. Its keyword options: Args(GaussianProcessRegressorLogMarginalLikelihoodArgs{...}), or Arg(name, v) by name.
 func (e *GaussianProcessRegressor) LogMarginalLikelihood(opts ...CallOption) (Outputs, error) {
@@ -14221,9 +14237,9 @@ func (e *GaussianProcessRegressor) XTrain() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "X_train_")
 }
 
-// YTrain returns the fitted attribute y_train_: The training targets, normalized when normalize_y=True.
-func (e *GaussianProcessRegressor) YTrain() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "y_train_")
+// YTrain returns the fitted attribute y_train_: The training targets, normalized when normalize_y=True; one column per target for a 2-D `y`.
+func (e *GaussianProcessRegressor) YTrain() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "y_train_")
 }
 
 // L returns the fitted attribute L_: Lower Cholesky factor of K + alpha * I.
@@ -14231,12 +14247,12 @@ func (e *GaussianProcessRegressor) L() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "L_")
 }
 
-// Alpha returns the fitted attribute alpha_: Dual coefficients (K + alpha * I)^-1 y.
-func (e *GaussianProcessRegressor) Alpha() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "alpha_")
+// Alpha returns the fitted attribute alpha_: Dual coefficients (K + alpha * I)^-1 y, one column per target for a 2-D `y`.
+func (e *GaussianProcessRegressor) Alpha() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "alpha_")
 }
 
-// LogMarginalLikelihoodValue returns the fitted attribute log_marginal_likelihood_value_: Log marginal likelihood of the fitted kernel.
+// LogMarginalLikelihoodValue returns the fitted attribute log_marginal_likelihood_value_: Log marginal likelihood of the fitted kernel, summed over the targets.
 func (e *GaussianProcessRegressor) LogMarginalLikelihoodValue() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "log_marginal_likelihood_value_")
 }
@@ -14251,14 +14267,14 @@ func (e *GaussianProcessRegressor) Nb() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "nb_")
 }
 
-// YTrainMean returns the fitted attribute _y_train_mean: The training target mean predict adds back (0 unless normalize_y).
-func (e *GaussianProcessRegressor) YTrainMean() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "_y_train_mean")
+// YTrainMean returns the fitted attribute _y_train_mean: The training target mean predict adds back (0 unless normalize_y), one per target for a 2-D `y`.
+func (e *GaussianProcessRegressor) YTrainMean() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "_y_train_mean")
 }
 
-// YTrainStd returns the fitted attribute _y_train_std: The training target scale predict applies (1 unless normalize_y).
-func (e *GaussianProcessRegressor) YTrainStd() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "_y_train_std")
+// YTrainStd returns the fitted attribute _y_train_std: The training target scale predict applies (1 unless normalize_y), one per target for a 2-D `y`.
+func (e *GaussianProcessRegressor) YTrainStd() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "_y_train_std")
 }
 
 // AlphaUsed returns the fitted attribute alpha_used_: The value added to the kernel diagonal that the fit used.
@@ -14317,7 +14333,7 @@ type GaussianProcessClassifierParams struct {
 	Optimizer          Opt[Value]     `ml:"optimizer"`            // Only None (or 'none') is accepted: the kernel's hyperparameters are kept as passed, so the fitted kernel_ is the kernel given. scikit-learn's default 'fmin_l_bfgs_b' optimizes them; with a kernel that has no free hyperparameter the two agree. One of 'none', 'nonE', 'noNe', 'noNE', 'nOne', 'nOnE', 'nONe', 'nONE', 'None', 'NonE', 'NoNe', 'NoNE', 'NOne', 'NOnE', 'NONe', 'NONE'. Default: None.
 	NRestartsOptimizer Opt[int]       `ml:"n_restarts_optimizer"` // Only 0 is accepted. Default: 0.
 	MaxIterPredict     Opt[int]       `ml:"max_iter_predict"`     // Maximum number of Newton iterations per binary fit. Default: 100.
-	WarmStart          Opt[bool]      `ml:"warm_start"`           // Only False is accepted. Default: False.
+	WarmStart          Opt[bool]      `ml:"warm_start"`           // When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); after it, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit. Default: False.
 	CopyXTrain         Opt[bool]      `ml:"copy_X_train"`         // Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory. Default: True.
 	RandomState        Opt[Value]     `ml:"random_state"`         // Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MultiClass         Opt[string]    `ml:"multi_class"`          // Only 'one_vs_rest' runs; 'one_vs_one' is refused. One of 'one_vs_rest'. Default: 'one_vs_rest'.
@@ -14327,9 +14343,9 @@ type GaussianProcessClassifierParams struct {
 	Devices            Opt[Value]     `ml:"devices"`              // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GaussianProcessClassifierLogMarginalLikelihoodArgs struct {
-	Theta        Opt[[]float64] `ml:"theta"`         // Only None is accepted: the value computed during fit. Default: None.
-	EvalGradient Opt[bool]      `ml:"eval_gradient"` // Only False is accepted (a gradient needs a theta). Default: False.
-	CloneKernel  Opt[bool]      `ml:"clone_kernel"`  // Accepted for scikit-learn compatibility; ignored. Default: True.
+	Theta        Opt[Value] `ml:"theta"`         // None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims, or n_classes times as many with more than two classes), at which the likelihood is evaluated. Default: None.
+	EvalGradient Opt[bool]  `ml:"eval_gradient"` // Also return the gradient with respect to theta; requires a theta and two classes. Default: False.
+	CloneKernel  Opt[bool]  `ml:"clone_kernel"`  // True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel: read estimators_[i].kernel_ (kernel_ then raises ValueError). The value is the same. Default: True.
 }
 
 func (e *GaussianProcessClassifier) bind(m *Model) {
@@ -14377,22 +14393,37 @@ func (e *GaussianProcessClassifier) LatentMeanAndVariance(x Array, opts ...CallO
 
 var gaussianProcessClassifierLogMarginalLikelihoodMethod = &methodInfo{name: "log_marginal_likelihood", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, args: argsOf[GaussianProcessClassifierLogMarginalLikelihoodArgs]}
 
-// LogMarginalLikelihood: The log marginal likelihood computed during fit, a float64 value: the
-// binary fit's, or with more than two classes the mean over the one-vs-rest fits. Only theta=None
-// and eval_gradient=False are served: a theta raises NotImplementedError and a true eval_gradient
-// an error. Raises an error before fit.
+// LogMarginalLikelihood: The log marginal likelihood of the Laplace approximation, a float64 value:
+// the binary problem's, or with more than two classes the mean over the one-vs-rest problems. With
+// theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the
+// log of the kernel's free hyperparameters, it is evaluated at those hyperparameters: one theta for
+// every class, or with more than two classes n_classes thetas after one another, each class at its
+// own. Each evaluation searches for the mode for at most max_iter_predict iterations: from zero, or
+// with warm_start=True from the mode the fit or the last evaluation found, so there the value also
+// depends on the calls before it. With eval_gradient=True, for two classes, its gradient with
+// respect to theta comes with it (returned as the pair (value, gradient)). kernel_ keeps the
+// hyperparameters of the fit unless clone_kernel is False. Raises an error before fit, for
+// eval_gradient=True without theta, and NotImplementedError for eval_gradient=True with more than
+// two classes, as in scikit-learn.
 //
 // Keyword options (Keyword(name, value)):
-//   - theta: Only None is accepted: the value computed during fit (default None; a list of numbers,
-//     Numbers(v...): a whole-number list takes each whole double as that integer).
-//   - eval_gradient: Only False is accepted (a gradient needs a theta) (default False).
-//   - clone_kernel: Accepted for scikit-learn compatibility; ignored (default True).
+//   - theta: None returns the value computed during fit; otherwise the log of kernel_'s free
+//     hyperparameters (one entry per kernel_.n_dims, or n_classes times as many with more than two
+//     classes), at which the likelihood is evaluated (default None).
+//   - eval_gradient: Also return the gradient with respect to theta; requires a theta and two
+//     classes (default False).
+//   - clone_kernel: True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in
+//     scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta
+//     with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class
+//     each class keeps its own kernel: read estimators_[i].kernel_ (kernel_ then raises
+//     ValueError). The value is the same (default True).
 //
 // Outputs:
-//   - log_likelihood: The log marginal likelihood computed during fit
-//     (log_marginal_likelihood_value_).
+//   - log_likelihood: The log marginal likelihood.
+//   - gradient: Its gradient with respect to theta, one entry per entry of theta; only with
+//     eval_gradient=True.
 //
-// LogMarginalLikelihood returns the Python method log_marginal_likelihood: its outputs by name (log_likelihood), each read once from the core's RESULT. Its keyword options: Args(GaussianProcessClassifierLogMarginalLikelihoodArgs{...}), or Arg(name, v) by name.
+// LogMarginalLikelihood returns the Python method log_marginal_likelihood: its outputs by name (log_likelihood, gradient), each read once from the core's RESULT. Its keyword options: Args(GaussianProcessClassifierLogMarginalLikelihoodArgs{...}), or Arg(name, v) by name.
 func (e *GaussianProcessClassifier) LogMarginalLikelihood(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(gaussianProcessClassifierLogMarginalLikelihoodMethod, nil, nil, opts)
 }
@@ -14432,7 +14463,7 @@ func (e *GaussianProcessClassifier) WSr() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "W_sr_")
 }
 
-// Kernel returns the fitted attribute kernel_: The fitted kernel (the kernel passed, as used). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+// Kernel returns the fitted attribute kernel_: The fitted kernel (the kernel passed, as used); for more than two classes a CompoundKernel, one kernel per one-vs-rest fit. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *GaussianProcessClassifier) Kernel() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("kernel_")
 }
@@ -15399,7 +15430,7 @@ type IsolationForestParams struct {
 	Bootstrap     Opt[bool]   `ml:"bootstrap"`     // Draw each tree's subsample with replacement. Default: False.
 	Contamination Opt[Value]  `ml:"contamination"` // Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores. One of 'auto'. Default: 'auto'.
 	RandomState   Opt[Value]  `ml:"random_state"`  // Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	WarmStart     Opt[bool]   `ml:"warm_start"`    // Only False is accepted. Default: False.
+	WarmStart     Opt[bool]   `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits on the same data holds the same trees as one fitted cold with that n_estimators and the same random_state. max_samples_ and offset_ are those of the last fit's data over every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features raises ValueError. Default: False.
 	NJobs         Opt[int]    `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	Verbose       Opt[int]    `ml:"verbose"`       // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	OutputType    Opt[Value]  `ml:"output_type"`   // Only None is accepted. Default: None.
@@ -16056,10 +16087,10 @@ type RidgeParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Regularization strength, non-negative. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: True.
-	MaxIter      Opt[int]     `ml:"max_iter"`      // Read by scikit-learn's iterative solvers only ('sparse_cg', 'lsqr', 'sag', 'saga', 'lbfgs'); the closed-form solve runs no iterations, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'. Default: None.
-	Tol          Opt[float64] `ml:"tol"`           // Read by scikit-learn's iterative solvers only; the closed-form solve is exact, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'. Default: 0.0001.
-	Solver       Opt[string]  `ml:"solver"`        // 'auto' (the default and the one solver): the closed-form solve by an eigendecomposition of the Gram matrix; it gives the solution scikit-learn's closed-form solvers give, in float32. The other scikit-learn solvers raise NotImplementedError. One of 'auto'. Default: 'auto'.
-	Positive     Opt[bool]    `ml:"positive"`      // Only False is supported; True raises NotImplementedError. Default: False.
+	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The closed-form solve of positive=False runs no iterations, as with scikit-learn's 'svd' and 'cholesky'. Default: None.
+	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve of positive=False has no tolerance, as with scikit-learn's 'svd' and 'cholesky'. Default: 0.0001.
+	Solver       Opt[string]  `ml:"solver"`        // 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, which gives the solution scikit-learn's closed-form solvers give, in float32; with positive=True it takes 'lbfgs'. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). The other scikit-learn solvers raise NotImplementedError. One of 'auto', 'lbfgs'. Default: 'auto'.
+	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be non-negative (every row of `coef_` for a 2-D `y`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: False.
 	RandomState  Opt[Value]   `ml:"random_state"`  // Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -16083,10 +16114,10 @@ func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Solver returns the fitted attribute solver_: The solver used, always 'eig' (the closed-form eigen solve).
+// Solver returns the fitted attribute solver_: The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True.
 func (e *Ridge) Solver() (string, error) { return attributeText(modelOf(e), "solver_") }
 
-// NIter returns the fitted attribute n_iter_: None: the closed-form solve runs no iterations (scikit-learn's value for its closed-form solvers). Always Python's None: nil.
+// NIter returns the fitted attribute n_iter_: None (scikit-learn's value for its closed-form and 'lbfgs' solvers). Always Python's None: nil.
 func (e *Ridge) NIter() (Array, error) { return nil, nil }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
@@ -21082,10 +21113,11 @@ var gaussianMixtureSampleMethod = &methodInfo{name: "sample", op: opPredict, fit
 // Sample: Draw `n_samples` new rows from the fitted mixture, seeded by the estimator's
 // `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by
 // component in ascending order, and `y` int32 of shape (n_samples,), the component each row came
-// from. With `random_state` None every call draws new rows. Every fitted model samples, whatever
-// its covariance_type, init_params, n_init, warm_start or starting values: a model whose precision
-// factors are tied, diagonal or spherical draws as the full model with the same parameters. Raises
-// when the model is not fitted and when `n_samples` is below 1.
+// from. With no seed (`random_state` None) the draws are the same on every call, where scikit-learn
+// draws new rows each time; pass a seed of your own for different draws. Every fitted model
+// samples, whatever its covariance_type, init_params, n_init, warm_start or starting values: a
+// model whose precision factors are tied, diagonal or spherical draws as the full model with the
+// same parameters. Raises when the model is not fitted and when `n_samples` is below 1.
 //
 // Keyword options (Keyword(name, value)):
 //   - n_samples: Number of rows to draw; below 1 is refused (default 1).
@@ -22134,9 +22166,9 @@ type NearestNeighborsParams struct {
 	Radius                Opt[float64] `ml:"radius"`                   // Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
 	Algorithm             Opt[string]  `ml:"algorithm"`                // 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto', 'rbc'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // Accepted for scikit-learn compatibility; ignored. Default: 30.
-	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-	MetricParams          Opt[Value]   `ml:"metric_params"`            // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
+	MetricParams          Opt[Value]   `ml:"metric_params"`            // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
 	QueryTile             Opt[int]     `ml:"query_tile"`               // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -22313,7 +22345,7 @@ func (e *NearestNeighbors) EffectiveMetric() (string, error) {
 	return attributeText(modelOf(e), "effective_metric_")
 }
 
-// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *NearestNeighbors) EffectiveMetricParams() (Output, error) {
 	return attributeNested(modelOf(e), "effective_metric_params_")
 }
@@ -22344,8 +22376,8 @@ type KNeighborsClassifierParams struct {
 	Algorithm             Opt[string]  `ml:"algorithm"`                // 'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // Accepted for scikit-learn compatibility; ignored. Default: 30.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
-	MetricParams          Opt[Value]   `ml:"metric_params"`            // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	MetricParams          Opt[Value]   `ml:"metric_params"`            // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
 	QueryTile             Opt[int]     `ml:"query_tile"`               // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -22537,7 +22569,7 @@ func (e *KNeighborsClassifier) EffectiveMetric() (string, error) {
 	return attributeText(modelOf(e), "effective_metric_")
 }
 
-// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *KNeighborsClassifier) EffectiveMetricParams() (Output, error) {
 	return attributeNested(modelOf(e), "effective_metric_params_")
 }
@@ -22580,8 +22612,8 @@ type KNeighborsRegressorParams struct {
 	Algorithm             Opt[string]  `ml:"algorithm"`                // 'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // Accepted for scikit-learn compatibility; ignored. Default: 30.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
-	MetricParams          Opt[Value]   `ml:"metric_params"`            // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	MetricParams          Opt[Value]   `ml:"metric_params"`            // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
 	QueryTile             Opt[int]     `ml:"query_tile"`               // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -22761,7 +22793,7 @@ func (e *KNeighborsRegressor) EffectiveMetric() (string, error) {
 	return attributeText(modelOf(e), "effective_metric_")
 }
 
-// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *KNeighborsRegressor) EffectiveMetricParams() (Output, error) {
 	return attributeNested(modelOf(e), "effective_metric_params_")
 }
@@ -22800,9 +22832,9 @@ type RadiusNeighborsClassifierParams struct {
 	Algorithm    Opt[string]  `ml:"algorithm"`     // Accepted for scikit-learn compatibility; every value runs the same exact search. One of 'auto', 'ball_tree', 'kd_tree', 'brute', 'rbc'. Default: 'auto'.
 	LeafSize     Opt[int]     `ml:"leaf_size"`     // Accepted for scikit-learn compatibility; no tree is built. Default: 30.
 	P            Opt[float64] `ml:"p"`             // Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Default: 2.
-	Metric       Opt[string]  `ml:"metric"`        // A true metric, by name. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	Metric       Opt[string]  `ml:"metric"`        // A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
 	OutlierLabel Opt[Value]   `ml:"outlier_label"` // The label of a query with no training point within `radius`. One of 'most_frequent'. Default: None.
-	MetricParams Opt[Value]   `ml:"metric_params"` // Accepted for scikit-learn compatibility; no metric here takes extra keywords. Default: None.
+	MetricParams Opt[Value]   `ml:"metric_params"` // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; not read. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the estimator runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
@@ -22956,8 +22988,8 @@ type RadiusNeighborsRegressorParams struct {
 	Algorithm    Opt[string]  `ml:"algorithm"`     // Accepted for scikit-learn compatibility; every value runs the same exact search. One of 'auto', 'ball_tree', 'kd_tree', 'brute', 'rbc'. Default: 'auto'.
 	LeafSize     Opt[int]     `ml:"leaf_size"`     // Accepted for scikit-learn compatibility; no tree is built. Default: 30.
 	P            Opt[float64] `ml:"p"`             // Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Default: 2.
-	Metric       Opt[string]  `ml:"metric"`        // A true metric, by name. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
-	MetricParams Opt[Value]   `ml:"metric_params"` // Accepted for scikit-learn compatibility; no metric here takes extra keywords. Default: None.
+	Metric       Opt[string]  `ml:"metric"`        // A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	MetricParams Opt[Value]   `ml:"metric_params"` // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; not read. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the estimator runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
@@ -25469,7 +25501,7 @@ type Conv2dParams struct {
 	Groups      Opt[int]       `ml:"groups"`       // Independent channel groups; groups == in_channels is a depthwise convolution. Default: 1.
 	Bias        Opt[bool]      `ml:"bias"`         // Add a learned bias per output channel. Default: True.
 	PaddingMode Opt[string]    `ml:"padding_mode"` // 'zeros', 'reflect', 'replicate' or 'circular'. Default: 'zeros'.
-	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: 0.
+	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -25849,7 +25881,7 @@ type Conv1dParams struct {
 	Groups      Opt[int]       `ml:"groups"`       // Independent channel groups. Default: 1.
 	Bias        Opt[bool]      `ml:"bias"`         // Add a learned bias per output channel. Default: True.
 	PaddingMode Opt[string]    `ml:"padding_mode"` // 'zeros', 'reflect', 'replicate' or 'circular'. Default: 'zeros'.
-	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: 0.
+	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, L) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -27788,7 +27820,7 @@ type Dropout2d struct {
 }
 type Dropout2dParams struct {
 	P           Opt[float64]   `ml:"p"`            // Probability that a channel is zeroed. Default: 0.5.
-	RandomState Opt[Value]     `ml:"random_state"` // Seed of the counter-based mask stream; None is 0. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: 0.
+	RandomState Opt[Value]     `ml:"random_state"` // Seed of the masks; every training forward draws another one. With None the layers of a program draw in turn from one fixed sequence: two layers drop different channels, and every run and every device gives the same masks. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -28416,7 +28448,7 @@ type BasicBlock struct {
 type BasicBlockParams struct {
 	Stride      Opt[int]       `ml:"stride"`       // Stride of the first convolution. Default: 1.
 	Downsample  Opt[bool]      `ml:"downsample"`   // Use the 1 x 1 convolution on the shortcut; None decides from the shapes. Default: None.
-	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: 0.
+	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -29066,7 +29098,7 @@ type GCNConvParams struct {
 	AddSelfLoops Opt[bool]   `ml:"add_self_loops"` // Add the remaining self loops before normalizing. Default: True.
 	Normalize    Opt[bool]   `ml:"normalize"`      // Apply the symmetric normalization. Default: True.
 	Bias         Opt[bool]   `ml:"bias"`           // Add a learned bias. Default: True.
-	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: 0.
+	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Cached       Opt[bool]   `ml:"cached"`         // Reuse the graph whenever the same edge arrays are passed, without reading their contents. Default: False.
 	Device       Opt[string] `ml:"device"`         // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -29284,7 +29316,7 @@ type SAGEConvParams struct {
 	RootWeight  Opt[bool]   `ml:"root_weight"`  // Add lin_r(x_i). Default: True.
 	Bias        Opt[bool]   `ml:"bias"`         // lin_l has a learned bias. Default: True.
 	Project     Opt[bool]   `ml:"project"`      // Project the source features through relu(lin(x)) first. Default: False.
-	RandomState Opt[Value]  `ml:"random_state"` // Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: 0.
+	RandomState Opt[Value]  `ml:"random_state"` // Seed of the weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Cached      Opt[bool]   `ml:"cached"`       // Reuse the graph whenever the same edge array is passed, without reading its contents. Default: False.
 	Device      Opt[string] `ml:"device"`       // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -29535,7 +29567,7 @@ type MoEBlockParams struct {
 	TopK         Opt[int]    `ml:"top_k"`          // Experts per token; 1 <= top_k <= num_experts. Default: 2.
 	NormTopkProb Opt[bool]   `ml:"norm_topk_prob"` // Renormalize the kept routing probabilities. Default: True.
 	HiddenAct    Opt[string] `ml:"hidden_act"`     // Expert activation; only 'silu'. One of 'silu'. Default: 'silu'.
-	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: 0.
+	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the N(0, 0.02**2) weight initialization. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string] `ml:"device"`         // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
@@ -29792,7 +29824,7 @@ type EmbeddingParams struct {
 	NormType        Opt[float64]          `ml:"norm_type"`          // Only 2.0. Default: 2.0.
 	ScaleGradByFreq Opt[bool]             `ml:"scale_grad_by_freq"` // Only False. Default: False.
 	Sparse          Opt[bool]             `ml:"sparse"`             // Only False (the gradient is the dense (V, d) array). Default: False.
-	Weight          Opt[*Matrix[float64]] `ml:"weight"`             // The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device. Default: None.
+	Weight          Opt[*Matrix[float64]] `ml:"weight"`             // The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) and zeroes the padding_idx row, as torch.nn.Embedding does: the layers of a program draw in turn from one fixed sequence, so two tables of one shape differ, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed or a table moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a table where that matters. Default: None.
 	Plan            Opt[string]           `ml:"plan"`               // How the backward groups the positions of each row; both plans give the same bits. One of 'scan', 'sort', 'auto'. Default: 'auto'.
 	NumericMode     Opt[string]           `ml:"numeric_mode"`       // Numeric mode. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]           `ml:"device"`             // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -39608,7 +39640,9 @@ func (e *Sequential) ApplyGradients(grads Array, opts ...CallOption) (*Sequentia
 var sequentialForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 111, takesY: false, noX: true, result: false}
 
 // Forward: The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on
-// batch statistics), in the model's dtype; no parameter changes.
+// batch statistics), or in inference mode after `eval()`, in the model's dtype; no parameter
+// changes. A model whose layers hold no parameters (activations, pools, padding) runs as it is
+// made, without a fit.
 //
 // Arrays:
 //   - X: The batch's inputs, (n_samples, ...) in the model's input layout.
@@ -40382,8 +40416,8 @@ type SessionLayerNormArgs struct {
 	Eps    Opt[float64] `ml:"eps"`    // A small positive number added to the variance before its square root, for numerical stability. Default: 1e-05.
 }
 type SessionDropoutArgs struct {
-	Seed    Opt[Value] `ml:"seed"`    // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Counter Opt[int]   `ml:"counter"` // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
+	Seed    Opt[Value] `ml:"seed"`    // The seed of the random draws; the same seed and counter give the same draws on every device. With no seed and no counter each call takes the session's next draws: they differ from call to call and are the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Counter Opt[int]   `ml:"counter"` // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them; None with a seed is 0. Default: None.
 }
 type SessionRmsNormArgs struct {
 	Weight Opt[int64]   `ml:"weight"` // The scale applied after normalizing, a tensor of this session holding one value per feature of input's last axis; None scales by 1. Default: None.
@@ -40459,8 +40493,8 @@ type SessionLmPickArgs struct {
 	Seed        Opt[Value]   `ml:"seed"`         // The seed of the sampling draws (with do_sample=True): each call draws afresh at the sequence position the generation state counts, and the same seed gives the same tokens on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 }
 type SessionRandpermArgs struct {
-	Seed  Opt[Value] `ml:"seed"`  // The seed of the permutation; the same seed and epoch give the same order on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Epoch Opt[int]   `ml:"epoch"` // The epoch counter, at least 0: another epoch gives another order with the same seed. Default: 0.
+	Seed  Opt[Value] `ml:"seed"`  // The seed of the permutation; the same seed and epoch give the same order on every device. With no seed and no epoch each call takes the session's next draw: the orders differ from call to call and are the same on every run and every device. Pass a seed for a chosen order; an epoch alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Epoch Opt[int]   `ml:"epoch"` // The epoch counter, at least 0: another epoch gives another order with the same seed; None with a seed is 0. Default: None.
 }
 type SessionEmbeddingArgs struct {
 	InputTensor     Opt[int64]   `ml:"input_tensor"`       // The ids as an ids() tensor of this session, instead of an id array. Default: None.
@@ -40507,12 +40541,12 @@ type SessionScanArgs struct {
 	Params          Opt[[]int64] `ml:"params"`           // Tensors of this session to use for the cell's parameters, in the cell's parameter order; None uses the cell's own parameters, which must then belong to this session. Default: None.
 	Reverse         Opt[bool]    `ml:"reverse"`          // Run from the last step to the first. Default: False.
 	Lengths         Opt[int64]   `ml:"lengths"`          // A float tensor of one length per sequence: each sequence's state stops changing after its length; it takes no gradient. None runs every step. Default: None.
-	Counter         Opt[int]     `ml:"counter"`          // The draw counter for random operations inside the cell (dropout): use a new value every training step. Default: 0.
+	Counter         Opt[int]     `ml:"counter"`          // The draw counter for random operations inside the cell (dropout): another counter gives fresh draws and the same counter repeats them. None takes the session's next draw: other masks at every call, the same on every run and every device. Default: None.
 	CheckpointEvery Opt[int]     `ml:"checkpoint_every"` // In a recording session, keep the state only every this many steps (a positive int) and recompute the steps between during backward; None keeps every state. Default: None.
 }
 type SessionCheckpointArgs struct {
 	Params    Opt[[]int64] `ml:"params"`    // Tensors of this session to use for the segment's parameters, in its parameter order; None uses the segment's own parameters. Default: None.
-	Counter   Opt[int]     `ml:"counter"`   // The draw counter for random operations inside the segment (dropout): use a new value every training step. Default: 0.
+	Counter   Opt[int]     `ml:"counter"`   // The draw counter for random operations inside the segment (dropout): another counter gives fresh draws and the same counter repeats them. None takes the session's next draw: other masks at every call, the same on every run and every device. Default: None.
 	Recompute Opt[bool]    `ml:"recompute"` // Recompute the segment's intermediate values during backward instead of keeping them (activation checkpointing); False keeps them. Default: True.
 }
 type SessionLoadTrainingArgs struct {
@@ -40783,8 +40817,8 @@ type SessionNonMaxSuppressionArgs struct {
 	CenterPointBox         Opt[int]     `ml:"center_point_box"`           // The box format: 0 corners, 1 center and size. Default: 0.
 }
 type SessionRandnLikeArgs struct {
-	Seed    Opt[Value] `ml:"seed"`    // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Counter Opt[int]   `ml:"counter"` // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
+	Seed    Opt[Value] `ml:"seed"`    // The seed of the random draws; the same seed and counter give the same draws on every device. With no seed and no counter each call takes the session's next draws: they differ from call to call and are the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Counter Opt[int]   `ml:"counter"` // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them; None with a seed is 0. Default: None.
 }
 type SessionNbLogProbArgs struct {
 	Eps Opt[float64] `ml:"eps"` // A small positive number added inside the logarithms, so a zero mean or dispersion gives a finite value. Default: 1e-08.
@@ -40793,12 +40827,12 @@ type SessionZinbLogProbArgs struct {
 	Eps Opt[float64] `ml:"eps"` // A small positive number added inside the logarithms, so a zero mean or dispersion gives a finite value. Default: 1e-08.
 }
 type SessionGammaSampleArgs struct {
-	Seed    Opt[Value] `ml:"seed"`    // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Counter Opt[int]   `ml:"counter"` // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
+	Seed    Opt[Value] `ml:"seed"`    // The seed of the random draws; the same seed and counter give the same draws on every device. With no seed and no counter each call takes the session's next draws: they differ from call to call and are the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Counter Opt[int]   `ml:"counter"` // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them; None with a seed is 0. Default: None.
 }
 type SessionPoissonSampleArgs struct {
-	Seed    Opt[Value] `ml:"seed"`    // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Counter Opt[int]   `ml:"counter"` // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
+	Seed    Opt[Value] `ml:"seed"`    // The seed of the random draws; the same seed and counter give the same draws on every device. With no seed and no counter each call takes the session's next draws: they differ from call to call and are the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Counter Opt[int]   `ml:"counter"` // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them; None with a seed is 0. Default: None.
 }
 type SessionFftArgs struct {
 	N    Opt[int]    `ml:"n"`    // The signal length, at least 1: the axis is zero-padded or cut to n points (for irfft, the output length); None keeps the axis length (irfft: 2 * (m - 1) for m input terms). Default: None.
@@ -40891,15 +40925,15 @@ type SessionMultiheadAttentionArgs struct {
 	AttnMask   Opt[int64]   `ml:"attn_mask"`   // Torch's attn_mask, (L, S) or (batch * num_heads, L, S): an ids tensor is a boolean mask whose nonzero (True) words are left out, as torch.nn.MultiheadAttention; a float tensor is added to the scaled scores. It applies together with is_causal and key_lengths; None masks nothing. A query whose every key is left out gives a row of zeros, not NaN. Default: None.
 	IsCausal   Opt[bool]    `ml:"is_causal"`   // Let each query attend only to keys at or before its position. Default: False.
 	DropoutP   Opt[float64] `ml:"dropout_p"`   // The dropout probability on the attention weights, in [0, 1); it applies only with training=True. Default: 0.0.
-	Training   Opt[bool]    `ml:"training"`    // Apply dropout, with the mask of seed and counter (use a new counter every step); False applies none. Default: True.
-	Seed       Opt[Value]   `ml:"seed"`        // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Counter    Opt[int]     `ml:"counter"`     // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
+	Training   Opt[bool]    `ml:"training"`    // Apply dropout, with the mask of seed and counter (another at every call with neither given; with a seed, use a new counter every step); False applies none. Default: True.
+	Seed       Opt[Value]   `ml:"seed"`        // The seed of the random draws; the same seed and counter give the same draws on every device. With no seed and no counter each call takes the session's next draws: they differ from call to call and are the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Counter    Opt[int]     `ml:"counter"`     // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them; None with a seed is 0. Default: None.
 }
 type SessionPositionalEncodingArgs struct {
 	DropoutP Opt[float64] `ml:"dropout_p"` // The dropout probability after adding the encoding, in [0, 1); it applies only with training=True. Default: 0.0.
-	Training Opt[bool]    `ml:"training"`  // Apply dropout, with the mask of seed and counter (use a new counter every step); False applies none. Default: True.
-	Seed     Opt[Value]   `ml:"seed"`      // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Counter  Opt[int]     `ml:"counter"`   // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
+	Training Opt[bool]    `ml:"training"`  // Apply dropout, with the mask of seed and counter (another at every call with neither given; with a seed, use a new counter every step); False applies none. Default: True.
+	Seed     Opt[Value]   `ml:"seed"`      // The seed of the random draws; the same seed and counter give the same draws on every device. With no seed and no counter each call takes the session's next draws: they differ from call to call and are the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Counter  Opt[int]     `ml:"counter"`   // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them; None with a seed is 0. Default: None.
 }
 type SessionSmoothL1LossArgs struct {
 	Reduction Opt[string]  `ml:"reduction"` // How the losses are combined: 'mean' (the default) or 'sum' give a one-element result; 'none' gives the losses themselves, one per element of the input (cross_entropy and nll_loss: one per position). Default: 'mean'.
@@ -40939,9 +40973,9 @@ type SessionDmpnnArgs struct {
 	AtomMessages    Opt[bool]    `ml:"atom_messages"`    // Pass messages between atoms (chemprop's AtomMessagePassing) instead of between bonds. Default: False.
 	Undirected      Opt[bool]    `ml:"undirected"`       // Average each bond's message with its reverse's at every step. Default: False.
 	Dropout         Opt[float64] `ml:"dropout"`          // The message passing's dropout probability, in [0, 1); it applies only with training=True. Default: 0.0.
-	Training        Opt[bool]    `ml:"training"`         // Apply dropout, with the mask of seed and counter (use a new counter every step); False applies none. Default: False.
-	Seed            Opt[Value]   `ml:"seed"`             // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Counter         Opt[int]     `ml:"counter"`          // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
+	Training        Opt[bool]    `ml:"training"`         // Apply dropout, with the mask of seed and counter (another at every call with neither given; with a seed, use a new counter every step); False applies none. Default: False.
+	Seed            Opt[Value]   `ml:"seed"`             // The seed of the random draws; the same seed and counter give the same draws on every device. With no seed and no counter each call takes the session's next draws: they differ from call to call and are the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Counter         Opt[int]     `ml:"counter"`          // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them; None with a seed is 0. Default: None.
 	Ffn             Opt[Value]   `ml:"ffn"`              // The feed-forward head as (weight, bias) pairs, weights (in, out): a linear layer, then activation, dropout and a linear layer for each further pair (chemprop's default head is two pairs); empty returns the fingerprints. Default: ().
 	FfnActivation   Opt[string]  `ml:"ffn_activation"`   // The head's activation, one of activation's words; None uses activation. Default: None.
 	VD              Opt[int64]   `ml:"V_d"`              // Optional atom descriptors, (atoms, descriptor width), joined to each atom's vector after the output layer; needs W_d and b_d. Default: None.
@@ -40983,7 +41017,10 @@ func (e *Session) Close(opts ...CallOption) error {
 
 var sessionResetMethod = &methodInfo{name: "reset", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
 
-// Reset: Drop every tensor and the recorded graph, keeping the session open for new work.
+// Reset: Drop every computed tensor and the recorded graph; the tensors you gave the session stay,
+// ready for the next step. The session's random draws go on where they were, so a training loop
+// that resets each step meets a fresh dropout mask each step: to start the draws again, open a new
+// Session, or pass a `seed` to the calls that draw.
 //
 // Reset runs the Python method reset (a typed core admission: the values in Python's order, checked by the core).
 func (e *Session) Reset(opts ...CallOption) error {
@@ -42965,16 +43002,21 @@ func (e *Session) LayerNorm(input int64, normalizedShape Value, opts ...CallOpti
 var sessionDropoutMethod = &methodInfo{name: "dropout", op: opPredict, fitOutput: 0, query: 122, takesY: false, noX: true, result: false, args: argsOf[SessionDropoutArgs]}
 
 // Dropout: Inverted dropout of x: each element zeroed with probability `p`, the rest scaled by 1 /
-// (1 - p), the mask drawn from `seed` and `counter` so it can be drawn again. Returns a new tensor.
+// (1 - p), the mask drawn from `seed` and `counter` so it can be drawn again, or, with neither, the
+// session's next draw: another mask at each call, the same masks on every run. A captured program
+// keeps the draw it was captured with, and its `fit` draws a fresh mask every step. Returns a new
+// tensor.
 //
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
 //   - p: The probability of zeroing each element, in [0, 1) (required).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
-//     device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default 0).
+//     device. With no seed and no counter each call takes the session's next draws: they differ
+//     from call to call and are the same on every run and every device. Pass a seed for a chosen
+//     stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next
+//     seed from the stream, so repeated calls differ in a reproducible sequence (default None).
 //   - counter: The draw counter: with the same seed, another counter gives fresh draws and the same
-//     counter repeats them (default 0).
+//     counter repeats them; None with a seed is 0 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -43558,10 +43600,12 @@ var sessionRandpermMethod = &methodInfo{name: "randperm", op: opPredict, fitOutp
 // Keyword options (Keyword(name, value)):
 //   - n: The number of positions to permute, at least 1 (required).
 //   - seed: The seed of the permutation; the same seed and epoch give the same order on every
-//     device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default 0).
-//   - epoch: The epoch counter, at least 0: another epoch gives another order with the same seed
-//     (default 0).
+//     device. With no seed and no epoch each call takes the session's next draw: the orders differ
+//     from call to call and are the same on every run and every device. Pass a seed for a chosen
+//     order; an epoch alone uses seed 0. Also takes a `RandomStream`: each call draws its next seed
+//     from the stream, so repeated calls differ in a reproducible sequence (default None).
+//   - epoch: The epoch counter, at least 0: another epoch gives another order with the same seed;
+//     None with a seed is 0 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -44041,8 +44085,9 @@ var sessionScanMethod = &methodInfo{name: "scan", op: opPredict, fitOutput: 0, q
 //   - reverse: Run from the last step to the first (default False).
 //   - lengths: A float tensor of one length per sequence: each sequence's state stops changing
 //     after its length; it takes no gradient. None runs every step (default None).
-//   - counter: The draw counter for random operations inside the cell (dropout): use a new value
-//     every training step (default 0).
+//   - counter: The draw counter for random operations inside the cell (dropout): another counter
+//     gives fresh draws and the same counter repeats them. None takes the session's next draw:
+//     other masks at every call, the same on every run and every device (default None).
 //   - checkpoint_every: In a recording session, keep the state only every this many steps (a
 //     positive int) and recompute the steps between during backward; None keeps every state
 //     (default None).
@@ -44070,8 +44115,9 @@ var sessionCheckpointMethod = &methodInfo{name: "checkpoint", op: opPredict, fit
 //     (required).
 //   - params: Tensors of this session to use for the segment's parameters, in its parameter order;
 //     None uses the segment's own parameters (default None).
-//   - counter: The draw counter for random operations inside the segment (dropout): use a new value
-//     every training step (default 0).
+//   - counter: The draw counter for random operations inside the segment (dropout): another counter
+//     gives fresh draws and the same counter repeats them. None takes the session's next draw:
+//     other masks at every call, the same on every run and every device (default None).
 //   - recompute: Recompute the segment's intermediate values during backward instead of keeping
 //     them (activation checkpointing); False keeps them (default True).
 //
@@ -44208,7 +44254,8 @@ func (e *Session) LoadDistributed(path string, opts ...CallOption) (Estimator, e
 var sessionSaveStateMethod = &methodInfo{name: "save_state", op: opPredict, fitOutput: 0, query: 29, takesY: false, noX: true, result: false, args: argsOf[SessionSaveStateArgs]}
 
 // SaveState: Save the parameter tensors `params`, the state of `optimizer` and the `seed`, `epoch`
-// and `step` counters to `path`, so that `load_state` continues training with the same bits.
+// and `step` counters to `path`, so that `load_state` continues training with the same bits. The
+// session's place in its unseeded random draws is saved too.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
@@ -44235,7 +44282,8 @@ var sessionLoadStateMethod = &methodInfo{name: "load_state", op: opPredict, fitO
 
 // LoadState: Load a state saved with `save_state` from `path`: new parameter tensors (trainable
 // with `requires_grad=True`), the optimizer's state restored into `optimizer`, and the seed, epoch
-// and step.
+// and step. The session's random draws without a seed go on from where the saved session's stood,
+// so a resumed loop meets the dropout masks the interrupted one would have.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to read, as the matching save wrote it (required).
@@ -46290,10 +46338,12 @@ var sessionRandnLikeMethod = &methodInfo{name: "randn_like", op: opPredict, fitO
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
-//     device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default 0).
+//     device. With no seed and no counter each call takes the session's next draws: they differ
+//     from call to call and are the same on every run and every device. Pass a seed for a chosen
+//     stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next
+//     seed from the stream, so repeated calls differ in a reproducible sequence (default None).
 //   - counter: The draw counter: with the same seed, another counter gives fresh draws and the same
-//     counter repeats them (default 0).
+//     counter repeats them; None with a seed is 0 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -46395,10 +46445,12 @@ var sessionGammaSampleMethod = &methodInfo{name: "gamma_sample", op: opPredict, 
 //   - rate: The gamma rate (inverse scale), a positive tensor with concentration's shape
 //     (required).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
-//     device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default 0).
+//     device. With no seed and no counter each call takes the session's next draws: they differ
+//     from call to call and are the same on every run and every device. Pass a seed for a chosen
+//     stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next
+//     seed from the stream, so repeated calls differ in a reproducible sequence (default None).
 //   - counter: The draw counter: with the same seed, another counter gives fresh draws and the same
-//     counter repeats them (default 0).
+//     counter repeats them; None with a seed is 0 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -46422,10 +46474,12 @@ var sessionPoissonSampleMethod = &methodInfo{name: "poisson_sample", op: opPredi
 //   - rate: The Poisson rate of each draw, a nonnegative tensor; the result has its shape and takes
 //     no gradient (required).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
-//     device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default 0).
+//     device. With no seed and no counter each call takes the session's next draws: they differ
+//     from call to call and are the same on every run and every device. Pass a seed for a chosen
+//     stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next
+//     seed from the stream, so repeated calls differ in a reproducible sequence (default None).
 //   - counter: The draw counter: with the same seed, another counter gives fresh draws and the same
-//     counter repeats them (default 0).
+//     counter repeats them; None with a seed is 0 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -47003,13 +47057,15 @@ var sessionMultiheadAttentionMethod = &methodInfo{name: "multihead_attention", o
 //   - is_causal: Let each query attend only to keys at or before its position (default False).
 //   - dropout_p: The dropout probability on the attention weights, in [0, 1); it applies only with
 //     training=True (default 0.0).
-//   - training: Apply dropout, with the mask of seed and counter (use a new counter every step);
-//     False applies none (default True).
+//   - training: Apply dropout, with the mask of seed and counter (another at every call with
+//     neither given; with a seed, use a new counter every step); False applies none (default True).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
-//     device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default 0).
+//     device. With no seed and no counter each call takes the session's next draws: they differ
+//     from call to call and are the same on every run and every device. Pass a seed for a chosen
+//     stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next
+//     seed from the stream, so repeated calls differ in a reproducible sequence (default None).
 //   - counter: The draw counter: with the same seed, another counter gives fresh draws and the same
-//     counter repeats them (default 0).
+//     counter repeats them; None with a seed is 0 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -47034,13 +47090,15 @@ var sessionPositionalEncodingMethod = &methodInfo{name: "positional_encoding", o
 //     8192 (required).
 //   - dropout_p: The dropout probability after adding the encoding, in [0, 1); it applies only with
 //     training=True (default 0.0).
-//   - training: Apply dropout, with the mask of seed and counter (use a new counter every step);
-//     False applies none (default True).
+//   - training: Apply dropout, with the mask of seed and counter (another at every call with
+//     neither given; with a seed, use a new counter every step); False applies none (default True).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
-//     device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default 0).
+//     device. With no seed and no counter each call takes the session's next draws: they differ
+//     from call to call and are the same on every run and every device. Pass a seed for a chosen
+//     stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next
+//     seed from the stream, so repeated calls differ in a reproducible sequence (default None).
 //   - counter: The draw counter: with the same seed, another counter gives fresh draws and the same
-//     counter repeats them (default 0).
+//     counter repeats them; None with a seed is 0 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -47373,13 +47431,16 @@ var sessionDmpnnMethod = &methodInfo{name: "dmpnn", op: opPredict, fitOutput: 0,
 //   - undirected: Average each bond's message with its reverse's at every step (default False).
 //   - dropout: The message passing's dropout probability, in [0, 1); it applies only with
 //     training=True (default 0.0).
-//   - training: Apply dropout, with the mask of seed and counter (use a new counter every step);
-//     False applies none (default False).
+//   - training: Apply dropout, with the mask of seed and counter (another at every call with
+//     neither given; with a seed, use a new counter every step); False applies none (default
+//     False).
 //   - seed: The seed of the random draws; the same seed and counter give the same draws on every
-//     device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default 0).
+//     device. With no seed and no counter each call takes the session's next draws: they differ
+//     from call to call and are the same on every run and every device. Pass a seed for a chosen
+//     stream; a counter alone uses seed 0. Also takes a `RandomStream`: each call draws its next
+//     seed from the stream, so repeated calls differ in a reproducible sequence (default None).
 //   - counter: The draw counter: with the same seed, another counter gives fresh draws and the same
-//     counter repeats them (default 0).
+//     counter repeats them; None with a seed is 0 (default None).
 //   - ffn: The feed-forward head as (weight, bias) pairs, weights (in, out): a linear layer, then
 //     activation, dropout and a linear layer for each further pair (chemprop's default head is two
 //     pairs); empty returns the fingerprints (default (); a Value (ValueList, ValueTuple,
@@ -52215,7 +52276,7 @@ var scrubletFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOu
 
 var scrubletInfo = &estimatorInfo{name: "Scrublet", params: paramsOf[ScrubletParams], wrap: wrapAs[Scrublet], fit: scrubletFitMethod, methods: []*methodInfo{scrubletFitMethod, scrubletFitPredictMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "threshold_", "detected_doublet_rate_", "detectable_doublet_fraction_", "overall_doublet_rate_", "n_neighbors_", "doublet_scores_", "doublet_errors_", "doublet_scores_sim_", "doublet_errors_sim_", "z_scores_", "doublet_parents_", "predicted_doublets_"}}
 
-// RandomStream is A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
+// RandomStream is A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
 //
 // Make it with NewRandomStream; its parameters are the fields of RandomStreamParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomStream checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomStream makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RandomStream (no LoadRandomStream): its MarshalBinary and WriteFile are refused in the core's words.
 type RandomStream struct {
@@ -52223,7 +52284,7 @@ type RandomStream struct {
 	cloner[RandomStream]
 }
 type RandomStreamParams struct {
-	Seed   Opt[Value]  `ml:"seed"`   // Seed in [0, 2**64). None (the default) takes a new seed from the operating system's entropy at each construction, as numpy.random.default_rng(None): nothing drawn from it is reproducible, in identical mode too. state_dict() reports the seed that was taken and the calls made, and load_state_dict() of that state on any stream continues the same draws; get_params() reports seed=None, the value given. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Seed   Opt[Value]  `ml:"seed"`   // Seed in [0, 2**64). None (the default) is the fixed seed 0: with no seed the draws are the same on every run, where numpy.random.default_rng(None) takes a new seed; pass a seed of your own for different draws. state_dict() reports the seed in use and the calls made, and load_state_dict() of that state on any stream continues the same draws; get_params() reports seed=None, the value given. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Stream Opt[int]    `ml:"stream"` // Stream id in [0, 2**32): streams with the same seed are independent. Default: 0.
 	Device Opt[string] `ml:"device"` // Where the draws run: None on this library's device; every device returns the same values. One of 'gpu', 'cpu'. Default: None.
 }
@@ -52808,7 +52869,7 @@ type Sobol struct {
 type SobolParams struct {
 	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble the points (a random linear matrix scramble and a digital shift drawn from rng). Default: True.
 	Bits         Opt[int]    `ml:"bits"`         // Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here. Default: None.
-	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Optimization Opt[string] `ml:"optimization"` // Only None. Default: None.
 	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Device       Opt[string] `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
@@ -52915,7 +52976,7 @@ type Halton struct {
 type HaltonParams struct {
 	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble each digit by a random linear map drawn from rng. Default: True.
 	Optimization Opt[string] `ml:"optimization"` // Only None. Default: None.
-	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Device       Opt[string] `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
 }
@@ -53013,9 +53074,9 @@ type RANSACRegressorParams struct {
 	IsDataValid       Opt[Value]     `ml:"is_data_valid"`      // None only: a Python callable cannot run inside the library. Default: None.
 	IsModelValid      Opt[Value]     `ml:"is_model_valid"`     // None only: a Python callable cannot run inside the library. Default: None.
 	MaxTrials         Opt[Value]     `ml:"max_trials"`         // The most trials (random subsets); may be inf, then the trials end by the stop rules alone. Default: 100.
-	MaxSkips          Opt[Value]     `ml:"max_skips"`          // The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end. Default: 1e+308.
-	StopNInliers      Opt[Value]     `ml:"stop_n_inliers"`     // Stop once a model has at least this many inliers. Default: 1e+308.
-	StopScore         Opt[float64]   `ml:"stop_score"`         // Stop once a model's R^2 on its inliers is at least this. Default: 1e+308.
+	MaxSkips          Opt[Value]     `ml:"max_skips"`          // The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end. Default: inf.
+	StopNInliers      Opt[Value]     `ml:"stop_n_inliers"`     // Stop once a model has at least this many inliers. Default: inf.
+	StopScore         Opt[float64]   `ml:"stop_score"`         // Stop once a model's R^2 on its inliers is at least this. Default: inf.
 	StopProbability   Opt[float64]   `ml:"stop_probability"`   // Stop once the trials run make it this probable that one subset held only inliers (the trial bound shrinks with the best inlier share, as scikit-learn's). Default: 0.99.
 	Loss              Opt[string]    `ml:"loss"`               // A row's loss: 'absolute_error' |y - prediction| or 'squared_error' (y - prediction)^2, summed over targets. A Python callable is refused (it cannot run inside the library). One of 'absolute_error', 'squared_error'. Default: 'absolute_error'.
 	RandomState       Opt[Value]     `ml:"random_state"`       // Seed of the random subsets. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run (scikit-learn draws a fresh seed for None); the subsets are Mojolearn's own counter-based draws, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
@@ -56541,14 +56602,14 @@ type SpectralClustering struct {
 }
 type SpectralClusteringParams struct {
 	NClusters      Opt[int]     `ml:"n_clusters"`      // Number of clusters. Default: 8.
-	EigenSolver    Opt[string]  `ml:"eigen_solver"`    // Must be None: the solver is the thick-restart Lanczos. Default: None.
+	EigenSolver    Opt[string]  `ml:"eigen_solver"`    // The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * n_components + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors; 'amg' needs a multigrid preconditioner and is refused. One of 'arpack', 'lobpcg'. Default: None.
 	NComponents    Opt[int]     `ml:"n_components"`    // Dimension of the embedding; None follows n_clusters. Default: None.
 	RandomState    Opt[Value]   `ml:"random_state"`    // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NInit          Opt[int]     `ml:"n_init"`          // Restarts of the k-means label assignment. Default: 10.
 	Gamma          Opt[float64] `ml:"gamma"`           // Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read). Default: 1.0.
 	Affinity       Opt[string]  `ml:"affinity"`        // How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'rbf'.
 	NNeighbors     Opt[int]     `ml:"n_neighbors"`     // Neighbors of the 'nearest_neighbors' graph. Default: 10.
-	EigenTol       Opt[Value]   `ml:"eigen_tol"`       // Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of 'auto'. Default: 'auto'.
+	EigenTol       Opt[Value]   `ml:"eigen_tol"`       // Convergence tolerance of the eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of 'auto'. Default: 'auto'.
 	AssignLabels   Opt[string]  `ml:"assign_labels"`   // How labels are assigned in the embedding. One of 'kmeans', 'discretize', 'cluster_qr'. Default: 'kmeans'.
 	Degree         Opt[float64] `ml:"degree"`          // Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result. Default: 3.
 	Coef0          Opt[float64] `ml:"coef0"`           // Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result. Default: 1.
@@ -56637,8 +56698,8 @@ type SpectralEmbeddingParams struct {
 	Affinity    Opt[string]  `ml:"affinity"`     // How the graph is built. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
 	Gamma       Opt[float64] `ml:"gamma"`        // Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Default: None.
 	RandomState Opt[Value]   `ml:"random_state"` // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	EigenSolver Opt[string]  `ml:"eigen_solver"` // Must be None: the solver is the thick-restart Lanczos. Default: None.
-	EigenTol    Opt[Value]   `ml:"eigen_tol"`    // Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5. One of 'auto'. Default: 'auto'.
+	EigenSolver Opt[string]  `ml:"eigen_solver"` // The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors, each with its entry of the largest size positive; 'amg' needs a multigrid preconditioner and is refused. One of 'arpack', 'lobpcg'. Default: None.
+	EigenTol    Opt[Value]   `ml:"eigen_tol"`    // Convergence tolerance of the eigensolver; 'auto' or None uses 1e-5. One of 'auto'. Default: 'auto'.
 	NNeighbors  Opt[int]     `ml:"n_neighbors"`  // Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). Default: None.
 	NJobs       Opt[int]     `ml:"n_jobs"`       // Accepted for scikit-learn compatibility; ignored. Default: None.
 }
@@ -58035,6 +58096,17 @@ type KalmanFilterFilterInformationArgs struct {
 	InitialInformationVector Opt[*Matrix[float64]] `ml:"initial_information_vector"` // The information vector of the state at the first observation, (n_dim_state,). Default: None.
 	InitialInformationMatrix Opt[*Matrix[float64]] `ml:"initial_information_matrix"` // Its information matrix; give both or neither (default: made from the initial mean and covariance). Default: None.
 }
+type KalmanFilterFilterUpdateArgs struct {
+	FilteredStateMean       Opt[*Matrix[float64]] `ml:"filtered_state_mean"`       // The mean of the state at step t given the observations up to t, (n_dim_state,). Required.
+	FilteredStateCovariance Opt[*Matrix[float64]] `ml:"filtered_state_covariance"` // Its covariance, (n_dim_state, n_dim_state). Required.
+	Observation             Opt[*Matrix[float64]] `ml:"observation"`               // The observation of step t + 1, (n_dim_obs,); None is a missing one. Default: None.
+	TransitionMatrix        Opt[*Matrix[float64]] `ml:"transition_matrix"`         // The transition matrix from step t to t + 1, (n_dim_state, n_dim_state); None is the model's. Default: None.
+	TransitionOffset        Opt[*Matrix[float64]] `ml:"transition_offset"`         // The transition's offset, (n_dim_state,); None is the model's. Default: None.
+	TransitionCovariance    Opt[*Matrix[float64]] `ml:"transition_covariance"`     // The covariance of the transition noise, (n_dim_state, n_dim_state); None is the model's. Default: None.
+	ObservationMatrix       Opt[*Matrix[float64]] `ml:"observation_matrix"`        // The observation matrix at step t + 1, (n_dim_obs, n_dim_state); None is the model's. Default: None.
+	ObservationOffset       Opt[*Matrix[float64]] `ml:"observation_offset"`        // The observation's offset, (n_dim_obs,); None is the model's. Default: None.
+	ObservationCovariance   Opt[*Matrix[float64]] `ml:"observation_covariance"`    // The covariance of the observation noise, (n_dim_obs, n_dim_obs); None is the model's. Default: None.
+}
 
 func (e *KalmanFilter) bind(m *Model) {
 	*e = KalmanFilter{m, cloner[KalmanFilter]{m}}
@@ -58150,7 +58222,47 @@ func (e *KalmanFilter) FilterInformation(x Array, opts ...CallOption) (Outputs, 
 	return modelOf(e).callResult(kalmanFilterFilterInformationMethod, x, nil, opts)
 }
 
-var kalmanFilterInfo = &estimatorInfo{name: "KalmanFilter", params: paramsOf[KalmanFilterParams], wrap: wrapAs[KalmanFilter], fit: nil, methods: []*methodInfo{kalmanFilterFilterMethod, kalmanFilterSmoothMethod, kalmanFilterLoglikelihoodMethod, kalmanFilterFilterInformationMethod}, attributes: []string{}}
+var kalmanFilterFilterUpdateMethod = &methodInfo{name: "filter_update", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: true, args: argsOf[KalmanFilterFilterUpdateArgs]}
+
+// FilterUpdate: Update a filtered state with one new observation: predict the next state from
+// `filtered_state_mean` and `filtered_state_covariance` (what filter or the last filter_update
+// returned for step t), then condition it on `observation`, the one of step t + 1. Observations
+// arriving one at a time are filtered this way without filtering the series again. An `observation`
+// of None, or one holding a NaN, is missing: the prediction alone is returned. The other arrays
+// replace the model's own for this step (None keeps the model's). Returns
+// (next_filtered_state_mean, next_filtered_state_covariance), shapes (n_dim_state,) and
+// (n_dim_state, n_dim_state).
+//
+// Keyword options (Keyword(name, value)):
+//   - filtered_state_mean: The mean of the state at step t given the observations up to t,
+//     (n_dim_state,) (required).
+//   - filtered_state_covariance: Its covariance, (n_dim_state, n_dim_state) (required).
+//   - observation: The observation of step t + 1, (n_dim_obs,); None is a missing one (default
+//     None).
+//   - transition_matrix: The transition matrix from step t to t + 1, (n_dim_state, n_dim_state);
+//     None is the model's (default None).
+//   - transition_offset: The transition's offset, (n_dim_state,); None is the model's (default
+//     None).
+//   - transition_covariance: The covariance of the transition noise, (n_dim_state, n_dim_state);
+//     None is the model's (default None).
+//   - observation_matrix: The observation matrix at step t + 1, (n_dim_obs, n_dim_state); None is
+//     the model's (default None).
+//   - observation_offset: The observation's offset, (n_dim_obs,); None is the model's (default
+//     None).
+//   - observation_covariance: The covariance of the observation noise, (n_dim_obs, n_dim_obs); None
+//     is the model's (default None).
+//
+// Outputs:
+//   - next_filtered_state_mean: The mean of the state at step t + 1 given the observations up to t
+//     + 1, (n_dim_state,).
+//   - next_filtered_state_covariance: Its covariance, (n_dim_state, n_dim_state).
+//
+// FilterUpdate returns the Python method filter_update: its outputs by name (next_filtered_state_mean, next_filtered_state_covariance), each read once from the core's RESULT. Its keyword options: Args(KalmanFilterFilterUpdateArgs{...}), or Arg(name, v) by name.
+func (e *KalmanFilter) FilterUpdate(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(kalmanFilterFilterUpdateMethod, nil, nil, opts)
+}
+
+var kalmanFilterInfo = &estimatorInfo{name: "KalmanFilter", params: paramsOf[KalmanFilterParams], wrap: wrapAs[KalmanFilter], fit: nil, methods: []*methodInfo{kalmanFilterFilterMethod, kalmanFilterSmoothMethod, kalmanFilterLoglikelihoodMethod, kalmanFilterFilterInformationMethod, kalmanFilterFilterUpdateMethod}, attributes: []string{}}
 
 // ExtendedKalmanFilter is Extended Kalman filter for the built-in tracking models.
 //
@@ -60760,7 +60872,7 @@ var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", para
 //
 // Make it with NewDecisionTreeClassifier; its parameters are the fields of DecisionTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
 //
-// The X of Fit, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, CostComplexityPruningPath, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DecisionTreeClassifier struct {
 	*Model
 	cloner[DecisionTreeClassifier]
@@ -60783,8 +60895,8 @@ type DecisionTreeClassifierParams struct {
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Default: 0.0.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes), for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: None.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search. Default: 128.
 	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
@@ -60813,6 +60925,24 @@ var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOut
 func (e *DecisionTreeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(decisionTreeClassifierFitMethod, x, y, opts)
 	return err
+}
+
+var decisionTreeClassifierCostComplexityPruningPathMethod = &methodInfo{name: "cost_complexity_pruning_path", op: opFit, fitOutput: opScoreSamples, query: -1, takesY: true, noX: false, result: true}
+
+// CostComplexityPruningPath: The pruning path of minimal cost-complexity pruning: a tree with this
+// estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed
+// one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and
+// impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and
+// a fitted one stays as it was.
+//
+// Outputs:
+//   - ccp_alphas: The effective alpha of each pruning step, the grown tree first at 0.0.
+//   - impurities: The sum of the impurities of the subtree's leaves, each weighted by its share of
+//     the samples, at each value of ccp_alphas.
+//
+// CostComplexityPruningPath fits the model on X and y and returns its outputs by name (ccp_alphas, impurities), each read once from the core's RESULT. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DecisionTreeClassifier) CostComplexityPruningPath(x, y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(decisionTreeClassifierCostComplexityPruningPathMethod, x, y, opts)
 }
 
 var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -60996,13 +61126,13 @@ func (e *DecisionTreeClassifier) FeatureImportances() ([]float32, error) {
 var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierDecisionPathMethod, decisionTreeClassifierPredictLogProbaMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
+var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierCostComplexityPruningPathMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierDecisionPathMethod, decisionTreeClassifierPredictLogProbaMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // DecisionTreeRegressor is A single regression tree (CART).
 //
 // Make it with NewDecisionTreeRegressor; its parameters are the fields of DecisionTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
 //
-// The X of Fit, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, CostComplexityPruningPath, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DecisionTreeRegressor struct {
 	*Model
 	cloner[DecisionTreeRegressor]
@@ -61023,8 +61153,8 @@ type DecisionTreeRegressorParams struct {
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Default: 0.0.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs. The children's values are compared in float32. Default: None.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
@@ -61053,6 +61183,24 @@ var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutp
 func (e *DecisionTreeRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(decisionTreeRegressorFitMethod, x, y, opts)
 	return err
+}
+
+var decisionTreeRegressorCostComplexityPruningPathMethod = &methodInfo{name: "cost_complexity_pruning_path", op: opFit, fitOutput: opScoreSamples, query: -1, takesY: true, noX: false, result: true}
+
+// CostComplexityPruningPath: The pruning path of minimal cost-complexity pruning: a tree with this
+// estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed
+// one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and
+// impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and
+// a fitted one stays as it was. Served with criterion='squared_error' and 'poisson'.
+//
+// Outputs:
+//   - ccp_alphas: The effective alpha of each pruning step, the grown tree first at 0.0.
+//   - impurities: The sum of the impurities of the subtree's leaves, each weighted by its share of
+//     the samples, at each value of ccp_alphas.
+//
+// CostComplexityPruningPath fits the model on X and y and returns its outputs by name (ccp_alphas, impurities), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DecisionTreeRegressor) CostComplexityPruningPath(x, y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(decisionTreeRegressorCostComplexityPruningPathMethod, x, y, opts)
 }
 
 var decisionTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
@@ -61141,7 +61289,7 @@ func (e *DecisionTreeRegressor) GetNLeaves(opts ...CallOption) (int64, error) {
 	return scalarAs[int64](modelOf(e).callDynamic(decisionTreeRegressorGetNLeavesMethod, nil, nil, opts))
 }
 
-// Tree returns the fitted attribute tree_: The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y, one column per target), impurity (the squared error, the mean over the targets for a fit on several; for criterion poisson, gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth. Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Tree returns the fitted attribute tree_: The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y, one column per target), impurity (the squared error, or for criterion poisson half the Poisson deviance, each the mean over the targets for a fit on several; for criterion gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth. Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *DecisionTreeRegressor) Tree() (Output, error) {
 	return attributeNested(modelOf(e), "tree_")
 }
@@ -61194,7 +61342,7 @@ func (e *DecisionTreeRegressor) FeatureImportances() ([]float32, error) {
 var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorDecisionPathMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
+var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorCostComplexityPruningPathMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorDecisionPathMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // RandomTreesEmbedding is An unsupervised embedding by totally random trees.
 //
@@ -61865,8 +62013,9 @@ var bayesianGaussianMixtureSampleMethod = &methodInfo{name: "sample", op: opPred
 // `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by
 // component in ascending order, and `y` int32 of shape (n_samples,), the component each row came
 // from. The draws are those of a GaussianMixture with the same `weights_`, `means_` and
-// `precisions_cholesky_`, for every covariance_type. With `random_state` None every call draws new
-// rows. Raises when the model is not fitted and when `n_samples` is below 1.
+// `precisions_cholesky_`, for every covariance_type. With no seed (`random_state` None) the draws
+// are the same on every call, where scikit-learn draws new rows each time; pass a seed of your own
+// for different draws. Raises when the model is not fitted and when `n_samples` is below 1.
 //
 // Keyword options (Keyword(name, value)):
 //   - n_samples: Number of rows to draw; below 1 is refused (default 1).
@@ -64319,8 +64468,8 @@ type LarsParams struct {
 	Eps           Opt[float64] `ml:"eps"`             // Accepted for scikit-learn compatibility; ignored. Default: 2.220446049250313e-16.
 	CopyX         Opt[bool]    `ml:"copy_X"`          // Accepted for scikit-learn compatibility; X is never modified. Default: True.
 	FitPath       Opt[bool]    `ml:"fit_path"`        // Accepted for scikit-learn compatibility; ignored. Default: True.
-	Jitter        Opt[float64] `ml:"jitter"`          // Only None is supported. Default: None.
-	RandomState   Opt[int]     `ml:"random_state"`    // Accepted for scikit-learn compatibility; unused (jitter is not implemented). Default: None.
+	Jitter        Opt[float64] `ml:"jitter"`          // Upper bound of a uniform noise added to each value of `y` before the fit, for stability; None (the default) adds none. The noise is drawn in [0, jitter) with `random_state`, from Mojolearn's own random stream: the same on every device, but not scikit-learn's draws for the same seed. Default: None.
+	RandomState   Opt[int]     `ml:"random_state"`    // The seed of the noise `jitter` adds to `y`; unused without jitter. None is the fixed seed 0, so an unseeded fit gives the same result on every run. Default: None.
 	NumericMode   Opt[string]  `ml:"numeric_mode"`    // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device        Opt[string]  `ml:"device"`          // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -64392,8 +64541,8 @@ type LassoLarsParams struct {
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified. Default: True.
 	FitPath      Opt[bool]    `ml:"fit_path"`      // Accepted for scikit-learn compatibility; ignored. Default: True.
 	Positive     Opt[bool]    `ml:"positive"`      // Restrict the coefficients to be non-negative. Default: False.
-	Jitter       Opt[float64] `ml:"jitter"`        // Only None is supported. Default: None.
-	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused (jitter is not implemented). Default: None.
+	Jitter       Opt[float64] `ml:"jitter"`        // Upper bound of a uniform noise added to each value of `y` before the fit, for stability; None (the default) adds none. The noise is drawn in [0, jitter) with `random_state`, from Mojolearn's own random stream: the same on every device, but not scikit-learn's draws for the same seed. Default: None.
+	RandomState  Opt[int]     `ml:"random_state"`  // The seed of the noise `jitter` adds to `y`; unused without jitter. None is the fixed seed 0, so an unseeded fit gives the same result on every run. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -64459,7 +64608,7 @@ type QuantileRegressorParams struct {
 	Alpha         Opt[float64] `ml:"alpha"`          // The l1 penalty strength, >= 0. Default: 1.0.
 	FitIntercept  Opt[bool]    `ml:"fit_intercept"`  // Whether to fit an intercept. Default: True.
 	Solver        Opt[string]  `ml:"solver"`         // 'highs' (the default) runs this library's one solver: ADMM on the quantile loss, stopped by max_iter and tol, which reaches scikit-learn's linear-programming solution to tol rather than exactly. scikit-learn's other solver names raise NotImplementedError. One of 'highs'. Default: 'highs'.
-	SolverOptions Opt[Value]   `ml:"solver_options"` // Only None (or an empty dict) is supported: scikit-learn hands it to scipy's linprog; the ADMM solver takes max_iter and tol. Default: None.
+	SolverOptions Opt[Value]   `ml:"solver_options"` // Options of the solver, by the names scikit-learn passes to SciPy's HiGHS solvers. 'maxiter' is the most solver iterations; 'primal_feasibility_tolerance', 'dual_feasibility_tolerance' and 'ipm_optimality_tolerance' are stopping tolerances, of which the smallest given is used; 'presolve' and disp=False are accepted and change nothing. They count and stop this library's ADMM solver, whose iterations are not simplex steps. 'time_limit', disp=True and any other name raise NotImplementedError. 'maxiter' cannot be given together with max_iter, nor a tolerance together with tol. Default: None.
 	MaxIter       Opt[int]     `ml:"max_iter"`       // A Mojolearn parameter scikit-learn does not have (its linprog solvers take solver_options): the most ADMM iterations. Default: 5000.
 	Tol           Opt[float64] `ml:"tol"`            // A Mojolearn parameter scikit-learn does not have: the ADMM stopping tolerance on the primal and dual residuals. Default: 0.0001.
 	NumericMode   Opt[string]  `ml:"numeric_mode"`   // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
@@ -64506,11 +64655,11 @@ type RidgeClassifierParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // The l2 penalty strength, >= 0. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified. Default: True.
-	MaxIter      Opt[int]     `ml:"max_iter"`      // Accepted for scikit-learn compatibility; the direct solve has no iterations. Default: None.
-	Tol          Opt[float64] `ml:"tol"`           // Accepted for scikit-learn compatibility; the direct solve has no tolerance. Default: 0.0001.
+	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The direct solve of positive=False has no iterations, as scikit-learn's 'cholesky'. Default: None.
+	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The direct solve of positive=False has no tolerance, as scikit-learn's 'cholesky'. Default: 0.0001.
 	ClassWeight  Opt[Value]   `ml:"class_weight"`  // Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-	Solver       Opt[string]  `ml:"solver"`        // Both values solve the normal equations by Cholesky. One of 'auto', 'cholesky'. Default: 'auto'.
-	Positive     Opt[bool]    `ml:"positive"`      // Only False is supported. Default: False.
+	Solver       Opt[string]  `ml:"solver"`        // 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name and needs positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of 'auto', 'cholesky', 'lbfgs'. Default: 'auto'.
+	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be non-negative (every row of `coef_`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: False.
 	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -64531,10 +64680,10 @@ func (e *RidgeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// NIter returns the fitted attribute n_iter_: None: the Cholesky solve runs no iterations (scikit-learn's value for its closed-form solvers). Always Python's None: nil.
+// NIter returns the fitted attribute n_iter_: None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers). Always Python's None: nil.
 func (e *RidgeClassifier) NIter() (Array, error) { return nil, nil }
 
-// Solver returns the fitted attribute solver_: The solver used, always 'cholesky' (the closed-form solve 'auto' chooses here).
+// Solver returns the fitted attribute solver_: The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True.
 func (e *RidgeClassifier) Solver() (string, error) { return attributeText(modelOf(e), "solver_") }
 
 var ridgeClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -64553,25 +64702,24 @@ type RidgeCV struct {
 	cloner[RidgeCV]
 	predictor[*Matrix[float32]]
 	scorerXY
-	coefVector[float32]
-	interceptScalar[float64]
-	alphaScalar[float64]
+	coefMatrix[float32]
+	interceptVector[float64]
 	nFeaturesInScalar[int64]
 }
 type RidgeCVParams struct {
-	Alphas         Opt[Value]  `ml:"alphas"`           // The candidate penalty strengths, each > 0. Default: (0.1, 1.0, 10.0).
+	Alphas         Opt[Value]  `ml:"alphas"`           // The candidate penalty strengths, each > 0; with a cv 0 is allowed. Default: (0.1, 1.0, 10.0).
 	FitIntercept   Opt[bool]   `ml:"fit_intercept"`    // Whether to fit an intercept. Default: True.
-	Scoring        Opt[string] `ml:"scoring"`          // Only None (the R^2 of the held-out rows) is supported. Default: None.
+	Scoring        Opt[string] `ml:"scoring"`          // The name of the regression scorer that chooses the alpha ('r2', 'neg_mean_squared_error', 'neg_mean_absolute_error', 'neg_root_mean_squared_error', 'explained_variance', ...). With cv=None it scores the leave-one-out predictions, which `cv_results_` then holds; with a cv, each split's held-out rows. None: the leave-one-out squared error with cv=None, the R^2 of the held-out rows otherwise. One of 'r2', 'neg_mean_squared_error', 'neg_mean_absolute_error', 'neg_root_mean_squared_error', 'neg_mean_squared_log_error', 'neg_root_mean_squared_log_error', 'neg_mean_absolute_percentage_error', 'neg_median_absolute_error', 'explained_variance', 'neg_max_error', 'neg_mean_poisson_deviance', 'neg_mean_gamma_deviance', 'd2_absolute_error_score'. Default: None.
 	Cv             Opt[Value]  `ml:"cv"`               // None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
 	GcvMode        Opt[string] `ml:"gcv_mode"`         // Accepted for scikit-learn compatibility; ignored. Default: None.
-	StoreCvResults Opt[bool]   `ml:"store_cv_results"` // Keep the leave-one-out errors of each alpha (cv=None only). Default: False.
-	AlphaPerTarget Opt[bool]   `ml:"alpha_per_target"` // Only False is supported. Default: False.
+	StoreCvResults Opt[bool]   `ml:"store_cv_results"` // Keep the leave-one-out errors of each target and alpha (cv=None only). Default: False.
+	AlphaPerTarget Opt[bool]   `ml:"alpha_per_target"` // Whether to choose the alpha of each target of a 2-D `y` separately, on that target's own leave-one-out error (cv=None only): `alpha_` and `best_score_` then have shape (n_targets,). False: one alpha for every target, by the mean error over the targets. With one target both choose the same alpha. Default: False.
 	NumericMode    Opt[string] `ml:"numeric_mode"`     // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device         Opt[string] `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 
 func (e *RidgeCV) bind(m *Model) {
-	*e = RidgeCV{m, cloner[RidgeCV]{m}, predictor[*Matrix[float32]]{m, ridgeCVPredictMethod}, scorerXY{m, ridgeCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = RidgeCV{m, cloner[RidgeCV]{m}, predictor[*Matrix[float32]]{m, ridgeCVPredictMethod}, scorerXY{m, ridgeCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRidgeCV = newOf[RidgeCV, RidgeCVParams](ridgeCVInfo)
@@ -64585,14 +64733,19 @@ func (e *RidgeCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// BestScore returns the fitted attribute best_score_: The cross-validated score of the chosen alpha.
-func (e *RidgeCV) BestScore() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "best_score_")
+// Alpha returns the fitted attribute alpha_: The chosen penalty strength: a float, or with alpha_per_target=True and several targets one per target.
+func (e *RidgeCV) Alpha() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "alpha_")
 }
 
-// CvResults returns the fitted attribute cv_results_: Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas) (store_cv_results=True with cv=None).
-func (e *RidgeCV) CvResults() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "cv_results_")
+// BestScore returns the fitted attribute best_score_: The score of the chosen alpha: a float, or with alpha_per_target=True and a 2-D `y` one per target (the `scoring`'s score; without one, cv=None: minus the mean squared leave-one-out error, otherwise the mean R^2 of the splits, itself the mean over the targets).
+func (e *RidgeCV) BestScore() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "best_score_")
+}
+
+// CvResults returns the fitted attribute cv_results_: Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas) for a 1-D `y`, (n_samples, n_targets, n_alphas) for a 2-D one (store_cv_results=True with cv=None). With a `scoring`, the leave-one-out predictions.
+func (e *RidgeCV) CvResults() (*Tensor[float32], error) {
+	return attributeTensor[float32](modelOf(e), "cv_results_")
 }
 
 var ridgeCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -64759,7 +64912,6 @@ type LogisticRegressionCV struct {
 	scorerXY
 	coefMatrix[float32]
 	interceptVector[float32]
-	nIterScalar[int64]
 	classesAttr
 	nFeaturesInScalar[int64]
 }
@@ -64768,7 +64920,7 @@ type LogisticRegressionCVParams struct {
 	L1Ratios            Opt[Value]   `ml:"l1_ratios"`             // The default, 'warn' (scikit-learn 1.9's), and None mean the l2 penalty, the one implemented; a list of elastic-net ratios raises NotImplementedError. One of 'warn'. Default: 'warn'.
 	FitIntercept        Opt[bool]    `ml:"fit_intercept"`         // Whether to fit an intercept. Default: True.
 	Cv                  Opt[Value]   `ml:"cv"`                    // None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-	Dual                Opt[bool]    `ml:"dual"`                  // Only False (the primal problem) is supported. Default: False.
+	Dual                Opt[bool]    `ml:"dual"`                  // Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation. Default: False.
 	Penalty             Opt[string]  `ml:"penalty"`               // The default, 'deprecated' (scikit-learn 1.9's: the penalty follows l1_ratios), is the l2 penalty here, the one implemented; 'l2' names it directly. One of 'l2', 'deprecated'. Default: 'deprecated'.
 	Scoring             Opt[string]  `ml:"scoring"`               // The default, 'warn' (scikit-learn 1.9's), None and 'accuracy' score each fold by accuracy, the one score implemented; any other scorer raises NotImplementedError. One of 'warn', 'accuracy'. Default: 'warn'.
 	Solver              Opt[string]  `ml:"solver"`                // 'lbfgs' (the default and the one solver); scikit-learn's other solvers raise NotImplementedError. One of 'lbfgs'. Default: 'lbfgs'.
@@ -64777,16 +64929,16 @@ type LogisticRegressionCVParams struct {
 	ClassWeight         Opt[Value]   `ml:"class_weight"`          // Weights per class; 'balanced' weighs classes inversely to their frequency. One of 'balanced'. Default: None.
 	NJobs               Opt[int]     `ml:"n_jobs"`                // Accepted for scikit-learn compatibility; ignored. Default: None.
 	Verbose             Opt[int]     `ml:"verbose"`               // Accepted for scikit-learn compatibility; ignored. Default: 0.
-	Refit               Opt[bool]    `ml:"refit"`                 // Only True is supported. Default: True.
+	Refit               Opt[bool]    `ml:"refit"`                 // True (the default): the C of the best mean score over the folds is chosen and the model is fitted again on all rows with it. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best C, and `C_` is the average of those C values. Default: True.
 	InterceptScaling    Opt[float64] `ml:"intercept_scaling"`     // Accepted for scikit-learn compatibility; ignored (the intercept is not penalized). Default: 1.0.
 	RandomState         Opt[int]     `ml:"random_state"`          // Accepted for scikit-learn compatibility; unused. Default: None.
-	UseLegacyAttributes Opt[Value]   `ml:"use_legacy_attributes"` // The default, 'warn' (scikit-learn 1.9's), and True keep scikit-learn's legacy attribute layout, the one implemented (scores_ maps each class to its table); False raises NotImplementedError. Default: 'warn'.
+	UseLegacyAttributes Opt[Value]   `ml:"use_legacy_attributes"` // The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` holds the C once per row of `coef_`, `l1_ratio_` is None, `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs). False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, 1, n_cs) and `coefs_paths_` (n_folds, 1, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same. One of 'warn'. Default: 'warn'.
 	NumericMode         Opt[string]  `ml:"numeric_mode"`          // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device              Opt[string]  `ml:"device"`                // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 
 func (e *LogisticRegressionCV) bind(m *Model) {
-	*e = LogisticRegressionCV{m, cloner[LogisticRegressionCV]{m}, decider[*Matrix[float32]]{m, logisticRegressionCVDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionCVPredictMethod}, probaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictLogProbaMethod}, scorerXY{m, logisticRegressionCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = LogisticRegressionCV{m, cloner[LogisticRegressionCV]{m}, decider[*Matrix[float32]]{m, logisticRegressionCVDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionCVPredictMethod}, probaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictLogProbaMethod}, scorerXY{m, logisticRegressionCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogisticRegressionCV = newOf[LogisticRegressionCV, LogisticRegressionCVParams](logisticRegressionCVInfo)
@@ -64800,17 +64952,22 @@ func (e *LogisticRegressionCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// C returns the fitted attribute C_: The chosen C (the Cs entry nearest the best), once per row of `coef_`.
+// C returns the fitted attribute C_: The chosen C (the Cs entry nearest the best), once per row of `coef_`; one float in scikit-learn 1.10's layout (use_legacy_attributes=False).
 func (e *LogisticRegressionCV) C() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "C_")
 }
 
-// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// NIter returns the fitted attribute n_iter_: The number of iterations of each fold's fit at each C, shape (1, n_folds, n_cs), or (n_folds, 1, n_cs) in scikit-learn 1.10's layout (use_legacy_attributes=False).
+func (e *LogisticRegressionCV) NIter() (*Tensor[int64], error) {
+	return attributeTensor[int64](modelOf(e), "n_iter_")
+}
+
+// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes); with use_legacy_attributes=False one array of shape (n_folds, 1, n_cs). Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LogisticRegressionCV) Scores() (Output, error) {
 	return attributeNested(modelOf(e), "scores_")
 }
 
-// CoefsPaths returns the fitted attribute coefs_paths_: The coefficients fitted on each fold for each C: {class label: array of shape (n_folds, n_cs, n_features + 1)} (n_features without an intercept, the intercept last), only the second label for two classes. Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// CoefsPaths returns the fitted attribute coefs_paths_: The coefficients fitted on each fold for each C: {class label: array of shape (n_folds, n_cs, n_features + 1)} (n_features without an intercept, the intercept last), only the second label for two classes; with use_legacy_attributes=False one array of shape (n_folds, 1, n_cs, n_classes, n_features + 1), with one row in place of n_classes for two classes. Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LogisticRegressionCV) CoefsPaths() (Output, error) {
 	return attributeNested(modelOf(e), "coefs_paths_")
 }
@@ -64818,8 +64975,10 @@ func (e *LogisticRegressionCV) CoefsPaths() (Output, error) {
 // Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LogisticRegressionCV) Cs() (Output, error) { return attributeNested(modelOf(e), "Cs_") }
 
-// L1Ratio returns the fitted attribute l1_ratio_: None: no elastic-net ratio was searched (only the l2 penalty is implemented; scikit-learn holds an array of None there). Always Python's None: nil.
-func (e *LogisticRegressionCV) L1Ratio() (Array, error) { return nil, nil }
+// L1Ratio returns the fitted attribute l1_ratio_: None: no elastic-net ratio was searched (only the l2 penalty is implemented; scikit-learn holds an array of None there). After a fit with refit=False 0.0, the l2 penalty's, once per row of `coef_`, as in scikit-learn; with use_legacy_attributes=False one 0.0.
+func (e *LogisticRegressionCV) L1Ratio() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "l1_ratio_")
+}
 
 // L1Ratios returns the fitted attribute l1_ratios_: None: no elastic-net ratios were searched (only the l2 penalty is implemented; scikit-learn holds an array of None there). Always Python's None: nil.
 func (e *LogisticRegressionCV) L1Ratios() (Array, error) { return nil, nil }
@@ -65142,9 +65301,9 @@ type RidgeClassifierCV struct {
 	nFeaturesInScalar[int64]
 }
 type RidgeClassifierCVParams struct {
-	Alphas         Opt[Value]  `ml:"alphas"`           // The candidate penalty strengths, each > 0. Default: (0.1, 1.0, 10.0).
+	Alphas         Opt[Value]  `ml:"alphas"`           // The candidate penalty strengths, each > 0; with a cv 0 is allowed. Default: (0.1, 1.0, 10.0).
 	FitIntercept   Opt[bool]   `ml:"fit_intercept"`    // Whether to fit an intercept. Default: True.
-	Scoring        Opt[string] `ml:"scoring"`          // Only None (the leave-one-out squared error with cv=None, the accuracy of the held-out rows otherwise) is supported. Default: None.
+	Scoring        Opt[string] `ml:"scoring"`          // The name of the classification scorer that chooses the alpha ('accuracy', 'balanced_accuracy', 'f1', 'f1_macro', 'roc_auc', ...). With a cv it scores each split's held-out rows. With cv=None it scores the classes the leave-one-out predictions give (the largest of a row; for two classes the sign), or the predictions themselves for a scorer of decision values. For two classes with cv=None scikit-learn 1.9.1 scores against a constant class, and Mojolearn scores the predictions. With cv=None `cv_results_` holds the predictions. The scorers of a positive class read the label 1. None: the leave-one-out squared error with cv=None, the accuracy of the held-out rows otherwise. One of 'accuracy', 'balanced_accuracy', 'matthews_corrcoef', 'precision', 'precision_micro', 'precision_macro', 'precision_weighted', 'recall', 'recall_micro', 'recall_macro', 'recall_weighted', 'f1', 'f1_micro', 'f1_macro', 'f1_weighted', 'jaccard', 'jaccard_micro', 'jaccard_macro', 'jaccard_weighted', 'roc_auc', 'average_precision', 'top_k_accuracy', 'positive_likelihood_ratio', 'neg_negative_likelihood_ratio', 'normalized_mutual_info_score', 'adjusted_mutual_info_score', 'rand_score', 'adjusted_rand_score', 'mutual_info_score', 'homogeneity_score', 'completeness_score', 'v_measure_score', 'fowlkes_mallows_score'. Default: None.
 	Cv             Opt[Value]  `ml:"cv"`               // None: efficient leave-one-out; an int: that many stratified folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
 	ClassWeight    Opt[Value]  `ml:"class_weight"`     // Weights of the classes (folded into the sample weights, as scikit-learn's): None, 'balanced' or a dict of label: weight. One of 'balanced'. Default: None.
 	StoreCvResults Opt[bool]   `ml:"store_cv_results"` // Keep the leave-one-out errors of each target and alpha (cv=None only). Default: False.
@@ -65167,12 +65326,12 @@ func (e *RidgeClassifierCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// BestScore returns the fitted attribute best_score_: The score of the estimator with the best alpha (cv=None: the negative mean squared leave-one-out error; otherwise the mean accuracy).
+// BestScore returns the fitted attribute best_score_: The score of the estimator with the best alpha (the `scoring`'s score; without one, cv=None: the negative mean squared leave-one-out error, otherwise the mean accuracy).
 func (e *RidgeClassifierCV) BestScore() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "best_score_")
 }
 
-// CvResults returns the fitted attribute cv_results_: Each sample's squared leave-one-out error for each coded target and alpha, shape (n_samples, n_targets, n_alphas): one target for two classes, one per class for more (store_cv_results=True with cv=None).
+// CvResults returns the fitted attribute cv_results_: Each sample's squared leave-one-out error for each coded target and alpha, shape (n_samples, n_targets, n_alphas): one target for two classes, one per class for more (store_cv_results=True with cv=None). With a `scoring`, the leave-one-out predictions.
 func (e *RidgeClassifierCV) CvResults() (*Tensor[float32], error) {
 	return attributeTensor[float32](modelOf(e), "cv_results_")
 }
@@ -66132,15 +66291,21 @@ type SingleCellData struct {
 }
 type SingleCellDataSetArgs struct {
 	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
-	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order matrix its values are (data is read as that matrix, without a copy). Default: None.
+	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order matrix its values are (data is read as that matrix, without a copy); with a text column given as NUL-ended bytes, its value count as (count,), which the bytes must hold. Default: None.
 	Ordered        Opt[bool]      `ml:"ordered"`         // Whether a categorical's categories are ordered. Default: False.
 	Copy           Opt[bool]      `ml:"copy"`            // True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them); a list of str is always copied once. Default: True.
 	Release        Opt[int]       `ml:"release"`         // The address of a C function void release(void *context), called exactly once when the container lets this element's arrays go (the element set again or taken, or the container freed; at once with copy=True, the default); never when the set is refused. 0: none. Default: 0.
 	ReleaseContext Opt[int]       `ml:"release_context"` // The argument release is called with. Default: 0.
+	CodeBase       Opt[int]       `ml:"code_base"`       // The code of a categorical's first category in data: 0 (pandas) or 1 (R's factors, Julia's and MATLAB's categorical arrays). The container keeps codes from 0. Default: 0.
+	MissingCode    Opt[int]       `ml:"missing_code"`    // The code of a missing value in a categorical's data. None: every code below code_base (-1 from pandas, 0 from Julia, NA from R). The container keeps -1. Default: None.
+	Transpose      Opt[bool]      `ml:"transpose"`       // Whether data is the transpose of the element: a genes x cells matrix given for a cells x genes slot. A column-major matrix and a sparse matrix are read in place, without a copy; a row-major one is laid out once. Default: False.
 }
 type SingleCellDataGetArgs struct {
-	Key  Opt[string] `ml:"key"`  // The element's key ('' for X and for a data frame's index). Default: ''.
-	Take Opt[bool]   `ml:"take"` // Hand the element's own parts over without a copy and remove it from the container. Default: False.
+	Key         Opt[string] `ml:"key"`          // The element's key ('' for X and for a data frame's index). Default: ''.
+	Take        Opt[bool]   `ml:"take"`         // Hand the element's own parts over without a copy and remove it from the container. Default: False.
+	CodeBase    Opt[int]    `ml:"code_base"`    // The code a categorical's first category is answered with: 0 or 1. With 1, or with missing_code given, the codes are int32; any other element is answered as it is. Default: 0.
+	MissingCode Opt[int]    `ml:"missing_code"` // The code a categorical's missing value is answered with (an int32). None: code_base - 1. Default: None.
+	Transpose   Opt[bool]   `ml:"transpose"`    // Answer a matrix as its transpose (genes x cells): a sparse matrix as its own three arrays in the other layout, a dense one laid out once in that order. Default: False.
 }
 type SingleCellDataDescribeArgs struct {
 	Container  Opt[string]   `ml:"container"`  // Whose slot names the description uses: 'anndata', 'mudata' or 'sce'. Default: 'anndata'.
@@ -66176,8 +66341,9 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 // Arrays:
 //   - data: The element's values: a dense array, a sparse matrix's stored values, a categorical's
 //     codes, a nullable array's values, or a text column: a list of str (the container stores its
-//     own copy of it, once, whatever copy says), or its UTF-8 bytes (uint8) with offsets. A bool
-//     array is taken as bool.
+//     own copy of it, once, whatever copy says; a missing value in it, None or NA, makes the column
+//     a nullable-string-array with its mask), or its UTF-8 bytes (uint8) with offsets. A bool array
+//     is taken as bool.
 //   - indices: A sparse matrix's column indices (CSR) or row indices (CSC).
 //   - indptr: A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).
 //   - offsets: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values.
@@ -66201,8 +66367,9 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 //     'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list of str:
 //     'string-array'; a scalar: 'numeric-scalar'; else 'array') (default None).
 //   - shape: A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows,
-//     columns) of the C-order matrix its values are (data is read as that matrix, without a copy)
-//     (default None).
+//     columns) of the C-order matrix its values are (data is read as that matrix, without a copy);
+//     with a text column given as NUL-ended bytes, its value count as (count,), which the bytes
+//     must hold (default None).
 //   - ordered: Whether a categorical's categories are ordered (default False).
 //   - copy: True: the container stores its own copy of the arrays (once, at the set). False: it
 //     borrows them without a copy (keep them alive and unchanged while it holds them); a list of
@@ -66212,6 +66379,13 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 //     freed; at once with copy=True, the default); never when the set is refused. 0: none (default
 //     0).
 //   - release_context: The argument release is called with (default 0).
+//   - code_base: The code of a categorical's first category in data: 0 (pandas) or 1 (R's factors,
+//     Julia's and MATLAB's categorical arrays). The container keeps codes from 0 (default 0).
+//   - missing_code: The code of a missing value in a categorical's data. None: every code below
+//     code_base (-1 from pandas, 0 from Julia, NA from R). The container keeps -1 (default None).
+//   - transpose: Whether data is the transpose of the element: a genes x cells matrix given for a
+//     cells x genes slot. A column-major matrix and a sparse matrix are read in place, without a
+//     copy; a row-major one is laid out once (default False).
 //
 // Outputs:
 //   - none: None.
@@ -66235,6 +66409,12 @@ var singleCellDataGetMethod = &methodInfo{name: "get", op: opPredict, fitOutput:
 //   - key: The element's key ("" for X and for a data frame's index) (default "").
 //   - take: Hand the element's own parts over without a copy and remove it from the container
 //     (default False).
+//   - code_base: The code a categorical's first category is answered with: 0 or 1. With 1, or with
+//     missing_code given, the codes are int32; any other element is answered as it is (default 0).
+//   - missing_code: The code a categorical's missing value is answered with (an int32). None:
+//     code_base - 1 (default None).
+//   - transpose: Answer a matrix as its transpose (genes x cells): a sparse matrix as its own three
+//     arrays in the other layout, a dense one laid out once in that order (default False).
 //
 // Outputs:
 //   - kind: The element's AnnData encoding-type ('array', 'csr_matrix', 'categorical', ...).
@@ -66245,7 +66425,7 @@ var singleCellDataGetMethod = &methodInfo{name: "get", op: opPredict, fitOutput:
 //   - indptr: A sparse matrix's index pointers (empty otherwise).
 //   - categories: A categorical's categories (for a data frame in uns, its column order; empty
 //     otherwise).
-//   - mask: A nullable array's mask (empty otherwise).
+//   - mask: A nullable array's mask, bools (empty otherwise).
 //   - shape: The element's shape: a dense array's extents, a sparse matrix's (rows, columns), a
 //     text column's (count,).
 //   - ordered: 1 when a categorical's categories are ordered, else 0.
@@ -68365,6 +68545,47 @@ func NewMultiplicativeLR(optimizer Estimator, p MultiplicativeLRParams, more ...
 var RestoreMultiplicativeLR = restoreOf[MultiplicativeLR](multiplicativeLRInfo)
 
 var multiplicativeLRInfo = &estimatorInfo{name: "MultiplicativeLR", params: paramsOf[MultiplicativeLRParams], wrap: wrapAs[MultiplicativeLR], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// CompoundKernel is Several kernels held side by side: `kernel_` of a GaussianProcessClassifier of more than two classes, one kernel per one-vs-rest fit. An estimator does not take it as its `kernel`.
+//
+// Make it with NewCompoundKernel; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreCompoundKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CompoundKernel (no LoadCompoundKernel): its MarshalBinary and WriteFile are refused in the core's words.
+type CompoundKernel struct {
+	*Model
+	cloner[CompoundKernel]
+}
+
+func (e *CompoundKernel) bind(m *Model) {
+	*e = CompoundKernel{m, cloner[CompoundKernel]{m}}
+}
+
+// NewCompoundKernel makes a CompoundKernel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewCompoundKernel(kernels []ListItem, more ...Option) (*CompoundKernel, error) {
+	return newPlain[CompoundKernel](compoundKernelInfo, []Option{With("kernels", NestedList(kernels...))}, more)
+}
+
+var RestoreCompoundKernel = restoreOf[CompoundKernel](compoundKernelInfo)
+
+// NDims returns the fitted attribute n_dims: Number of free hyperparameters of all the kernels (the length of theta).
+func (e *CompoundKernel) NDims() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_dims")
+}
+
+// Theta returns the fitted attribute theta: Natural log of the free hyperparameters, one kernel's after another's.
+func (e *CompoundKernel) Theta() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "theta")
+}
+
+// Bounds returns the fitted attribute bounds: Natural log of each free hyperparameter's (low, high) bounds.
+func (e *CompoundKernel) Bounds() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "bounds")
+}
+
+// Kernels returns the fitted attribute kernels: The kernels, in order. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *CompoundKernel) Kernels() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("kernels")
+}
+
+var compoundKernelInfo = &estimatorInfo{name: "CompoundKernel", wrap: wrapAs[CompoundKernel], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds", "kernels"}}
 
 // Linear is A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 //
@@ -71244,6 +71465,7 @@ var estimatorInfos = []*estimatorInfo{
 	chainedSchedulerInfo,
 	lambdaLRInfo,
 	multiplicativeLRInfo,
+	compoundKernelInfo,
 	linearInfo,
 	lazyLinearInfo,
 	reLUInfo,

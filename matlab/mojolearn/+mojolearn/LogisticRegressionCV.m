@@ -10,7 +10,7 @@ classdef LogisticRegressionCV < mojolearn.Model
 %     l1_ratios: The default, 'warn' (scikit-learn 1.9's), and None mean the l2 penalty, the one implemented; a list of elastic-net ratios raises NotImplementedError (str|array|None, default "warn").
 %     fit_intercept: Whether to fit an intercept (bool, default true).
 %     cv: None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs (int|estimator|None, default null).
-%     dual: Only False (the primal problem) is supported (bool, default false).
+%     dual: Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation (bool, default false).
 %     penalty: The default, 'deprecated' (scikit-learn 1.9's: the penalty follows l1_ratios), is the l2 penalty here, the one implemented; 'l2' names it directly (str, default "deprecated").
 %     scoring: The default, 'warn' (scikit-learn 1.9's), None and 'accuracy' score each fold by accuracy, the one score implemented; any other scorer raises NotImplementedError (str|None, default "warn").
 %     solver: 'lbfgs' (the default and the one solver); scikit-learn's other solvers raise NotImplementedError (str, default "lbfgs").
@@ -19,10 +19,10 @@ classdef LogisticRegressionCV < mojolearn.Model
 %     class_weight: Weights per class; 'balanced' weighs classes inversely to their frequency (dict|str|None, default null).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
-%     refit: Only True is supported (bool, default true).
+%     refit: True (the default): the C of the best mean score over the folds is chosen and the model is fitted again on all rows with it. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best C, and `C_` is the average of those C values (bool, default true).
 %     intercept_scaling: Accepted for scikit-learn compatibility; ignored (the intercept is not penalized) (float, default 1.0).
 %     random_state: Accepted for scikit-learn compatibility; unused (int|None, default null).
-%     use_legacy_attributes: The default, 'warn' (scikit-learn 1.9's), and True keep scikit-learn's legacy attribute layout, the one implemented (scores_ maps each class to its table); False raises NotImplementedError (str|bool, default "warn").
+%     use_legacy_attributes: The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` holds the C once per row of `coef_`, `l1_ratio_` is None, `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs). False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, 1, n_cs) and `coefs_paths_` (n_folds, 1, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same (str|bool, default "warn").
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: decision_function, predict_log_proba
@@ -33,14 +33,14 @@ classdef LogisticRegressionCV < mojolearn.Model
     properties (Dependent)
         coef_  % Coefficients: one row for two classes, one row per class for more.
         intercept_  % Intercepts, one per row of `coef_`.
-        C_  % The chosen C (the Cs entry nearest the best), once per row of `coef_`.
-        n_iter_  % The number of iterations of the final fit.
+        C_  % The chosen C (the Cs entry nearest the best), once per row of `coef_`; one float in scikit-learn 1.10's layout (use_legacy_attributes=False).
+        n_iter_  % The number of iterations of each fold's fit at each C, shape (1, n_folds, n_cs), or (n_folds, 1, n_cs) in scikit-learn 1.10's layout (use_legacy_attributes=False).
         classes_  % The sorted class labels.
         n_features_in_  % The number of features seen in `fit`.
-        scores_  % The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).
-        coefs_paths_  % The coefficients fitted on each fold for each C: {class label: array of shape (n_folds, n_cs, n_features + 1)} (n_features without an intercept, the intercept last), only the second label for two classes.
+        scores_  % The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes); with use_legacy_attributes=False one array of shape (n_folds, 1, n_cs).
+        coefs_paths_  % The coefficients fitted on each fold for each C: {class label: array of shape (n_folds, n_cs, n_features + 1)} (n_features without an intercept, the intercept last), only the second label for two classes; with use_legacy_attributes=False one array of shape (n_folds, 1, n_cs, n_classes, n_features + 1), with one row in place of n_classes for two classes.
         Cs_  % The grid of C values searched.
-        l1_ratio_  % None: no elastic-net ratio was searched (only the l2 penalty is implemented; scikit-learn holds an array of None there).
+        l1_ratio_  % None: no elastic-net ratio was searched (only the l2 penalty is implemented; scikit-learn holds an array of None there). After a fit with refit=False 0.0, the l2 penalty's, once per row of `coef_`, as in scikit-learn; with use_legacy_attributes=False one 0.0.
         l1_ratios_  % None: no elastic-net ratios were searched (only the l2 penalty is implemented; scikit-learn holds an array of None there).
     end
 

@@ -4,13 +4,13 @@
 \title{Dimensionality reduction by truncated singular value decomposition}
 \description{Dimensionality reduction by truncated singular value decomposition. The estimator TruncatedSVD of the mojolearn core.}
 \usage{
-truncated_svd(n_components = 2, ..., algorithm = "randomized", n_iter = 5,
+truncated_svd(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5,
     n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL,
     tol = 0.0, numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_components}{Number of components, in [1, n_features] (default 2).}
-\item{algorithm}{'randomized' (the default, as scikit-learn's) runs the randomized SVD of Halko et al. with n_iter power iterations and n_oversamples extra vectors; 'covariance_eigh' (also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X. scikit-learn's 'arpack' is a different algorithm and is refused (default "randomized").}
+\item{algorithm}{'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. scikit-learn's 'arpack' is a different algorithm and is refused (default "covariance_eigh").}
 \item{n_iter}{Power iterations for 'randomized' (default 5).}
 \item{n_oversamples}{Extra random vectors for 'randomized' (default 10).}
 \item{power_iteration_normalizer}{Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused (default "auto").}

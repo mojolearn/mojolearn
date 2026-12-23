@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 560
+#define MOJOLEARN_ESTIMATOR_COUNT 561
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 378543131771183665LL
+#define MOJOLEARN_SCHEMA_HASH 1105818688312925449LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -47,6 +47,8 @@
 #define MOJOLEARN_NOTICE_FUNC_INVERSE 29
 #define MOJOLEARN_NOTICE_SELF_NO_UNLABELED 30
 #define MOJOLEARN_NOTICE_SELF_K_BEST 31
+#define MOJOLEARN_NOTICE_CV_SCORE_FAILED 35
+#define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
 #define MOJOLEARN_NOTICE_WARM_BALANCED 33
 #define MOJOLEARN_NOTICE_WARM_NO_TREES 32
 #define MOJOLEARN_NOTICE_CATEGORY_USER 1
@@ -1507,7 +1509,7 @@
 #define MOJOLEARN_EST_TRUNCATEDSVD_MODES 3
 /* TruncatedSVD parameters:
  *   tol                        number                 fit       default 0.0
- *   algorithm                  enum                   fit       default "randomized"
+ *   algorithm                  enum                   fit       default "covariance_eigh"
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_data  default 2
  *   power_iteration_normalizer enum                   fit_data  default "auto"
@@ -1580,7 +1582,7 @@
  *   min_samples                number                 fit       default 5
  *   max_iterations             number                 fit       default null
  *   max_mbytes_per_batch       number                 fit_xy    default null
- *   metric_params              refuse_unless_default  fit       default null
+ *   metric_params              hook                   fit       default null
  *   leaf_size                  ignored                fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   numeric_mode               mode                   fit       default null
@@ -2539,7 +2541,7 @@
  *   warm_start                 truthy                 fit_data  default false
  *   ccp_alpha                  number                 fit_data  default 0.0
  *   max_samples                union                  fit_data  default null
- *   monotonic_cst              refuse_unless_default  fit_data  default null
+ *   monotonic_cst              int_list               construct default null
  *   max_leaf_nodes             number                 fit_data  default null
  *   devices                    int_list               construct default null
  *   trees_per_shard            number                 construct default null
@@ -2601,7 +2603,7 @@
  *   warm_start                 truthy                 fit_data  default false
  *   ccp_alpha                  number                 fit_data  default 0.0
  *   max_samples                union                  fit_data  default null
- *   monotonic_cst              refuse_unless_default  fit_data  default null
+ *   monotonic_cst              int_list               construct default null
  *   max_leaf_nodes             number                 fit_data  default null
  *   devices                    int_list               construct default null
  *   trees_per_shard            number                 construct default null
@@ -3679,17 +3681,17 @@
  *   min_samples_leaf           number                 fit       default 1
  *   min_weight_fraction_leaf   number                 fit       default 0.0
  *   max_depth                  number                 fit       default 3
- *   min_impurity_decrease      refuse_unless_default  fit       default 0.0
+ *   min_impurity_decrease      number                 fit       default 0.0
  *   init                       enum                   fit       default null
  *   random_state               number                 fit       default null
  *   max_features               ignored                fit       default null
  *   verbose                    ignored                fit       default 0
  *   max_leaf_nodes             number                 fit       default null
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   validation_fraction        number                 fit       default 0.1
  *   n_iter_no_change           number                 fit       default null
  *   tol                        number                 fit       default 0.0001
- *   ccp_alpha                  refuse_unless_default  fit       default 0.0
+ *   ccp_alpha                  number                 fit       default 0.0
  *   loss                       hook                   fit       default "log_loss"
  *   devices                    int_list               construct default null
  * GradientBoostingClassifier methods:
@@ -3709,7 +3711,7 @@
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
  *   n_estimators_          MOJOLEARN_BLOCK_FAMILY+4 scalar I64
- *   n_trees_per_iteration_ a constant scalar I64
+ *   n_trees_per_iteration_ MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   oob_improvement_       MOJOLEARN_BLOCK_FAMILY+30 [t] F64
  *   oob_scores_            MOJOLEARN_BLOCK_FAMILY+31 [t] F64
  *   oob_score_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
@@ -3740,18 +3742,18 @@
  *   min_samples_leaf           number                 fit       default 1
  *   min_weight_fraction_leaf   number                 fit       default 0.0
  *   max_depth                  number                 fit       default 3
- *   min_impurity_decrease      refuse_unless_default  fit       default 0.0
+ *   min_impurity_decrease      number                 fit       default 0.0
  *   init                       enum                   fit       default null
  *   random_state               number                 fit       default null
  *   max_features               ignored                fit       default null
  *   alpha                      number                 fit       default 0.9
  *   verbose                    ignored                fit       default 0
  *   max_leaf_nodes             number                 fit       default null
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   validation_fraction        number                 fit       default 0.1
  *   n_iter_no_change           number                 fit       default null
  *   tol                        number                 fit       default 0.0001
- *   ccp_alpha                  refuse_unless_default  fit       default 0.0
+ *   ccp_alpha                  number                 fit       default 0.0
  *   loss                       hook                   fit       default "squared_error"
  *   devices                    int_list               construct default null
  * GradientBoostingRegressor methods:
@@ -3798,7 +3800,7 @@
  *   categorical_features       ignored                fit       default "from_dtype"
  *   monotonic_cst              ignored                fit       default null
  *   interaction_cst            ignored                fit       default null
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   early_stopping             ignored                fit       default "auto"
  *   scoring                    ignored                fit       default "loss"
  *   validation_fraction        ignored                fit       default 0.1
@@ -3822,7 +3824,7 @@
  *   n_classes_             mojolearn_member_shape classes scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+4 scalar I64
- *   n_trees_per_iteration_ a constant scalar I64
+ *   n_trees_per_iteration_ MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   do_early_stopping_     MOJOLEARN_BLOCK_FAMILY+13 scalar F64
  *   train_score_           MOJOLEARN_BLOCK_FAMILY+11 [t] F64
  *   validation_score_      MOJOLEARN_BLOCK_FAMILY+12 [t] F64
@@ -3850,7 +3852,7 @@
  *   categorical_features       ignored                fit       default "from_dtype"
  *   monotonic_cst              ignored                fit       default null
  *   interaction_cst            ignored                fit       default null
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   early_stopping             ignored                fit       default "auto"
  *   scoring                    ignored                fit       default "loss"
  *   validation_fraction        ignored                fit       default 0.1
@@ -4184,28 +4186,28 @@
  *   n_restarts_optimizer       number                 fit       default 0
  *   normalize_y                number                 fit       default false
  *   copy_X_train               ignored                fit       default true
- *   n_targets                  refuse_unless_default  fit       default null
+ *   n_targets                  number                 fit       default null
  *   random_state               number                 fit       default null
  *   alpha                      number                 fit       default 9.5367431640625e-07
  *   devices                    int_list               construct default null
  * GaussianProcessRegressor methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t]) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   predict_std        MOJOLEARN_OP_PREDICT_STD (X:F32[n,d]) -> (std F32[n], mean F32[n])
  *   predict_cov        MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> (cov F32[n,n], mean F32[n])
  *   sample_y           MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, n_samples=1, *, random_state=0) -> F32[n,s]
  *   log_marginal_likelihood MOJOLEARN_OP_PREDICT query 3 (, *, theta=null, *, eval_gradient=false, *, clone_kernel=true) -> (log_likelihood F64[1], gradient F64[t])
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t]) -> F64
  * GaussianProcessRegressor attributes:
  *   X_train_               MOJOLEARN_BLOCK_FAMILY [n,d] F32
- *   y_train_               MOJOLEARN_BLOCK_FAMILY+1 [n] F32
+ *   y_train_               MOJOLEARN_BLOCK_FAMILY+1 [n,t] F32
  *   L_                     MOJOLEARN_BLOCK_FAMILY+2 [n,n] F32
- *   alpha_                 MOJOLEARN_BLOCK_FAMILY+3 [n] F32
+ *   alpha_                 MOJOLEARN_BLOCK_FAMILY+3 [n,t] F32
  *   log_marginal_likelihood_value_ MOJOLEARN_BLOCK_SCALARS scalar F64
  *   info_                  MOJOLEARN_BLOCK_SCALARS scalar F64
  *   nb_                    MOJOLEARN_BLOCK_SCALARS scalar F64
- *   _y_train_mean          MOJOLEARN_BLOCK_SCALARS scalar F64
- *   _y_train_std           MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _y_train_mean          MOJOLEARN_BLOCK_FAMILY+26 [t] F64
+ *   _y_train_std           MOJOLEARN_BLOCK_FAMILY+26 [t] F64
  *   alpha_used_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   optimizer_runs_        MOJOLEARN_BLOCK_FAMILY+8 [r,4] F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -4228,7 +4230,7 @@
  *   optimizer                  union                  fit       default null
  *   n_restarts_optimizer       number                 fit       default 0
  *   max_iter_predict           number                 fit       default 100
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   copy_X_train               ignored                fit       default true
  *   multi_class                enum                   fit       default "one_vs_rest"
  *   n_jobs                     ignored                fit       default null
@@ -4239,7 +4241,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,k]
  *   latent_mean_and_variance MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (mean F32[n], var F32[n])
- *   log_marginal_likelihood MOJOLEARN_OP_PREDICT query 3 (, *, theta=null, *, eval_gradient=false, *, clone_kernel=true) -> (log_likelihood F64[1])
+ *   log_marginal_likelihood MOJOLEARN_OP_PREDICT query 3 (, *, theta=null, *, eval_gradient=false, *, clone_kernel=true) -> (log_likelihood F64[1], gradient F64[t])
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
  * GaussianProcessClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
@@ -4623,7 +4625,7 @@
  *   max_features               union                  fit       default 1.0
  *   contamination              union                  fit       default "auto"
  *   random_state               number                 fit       default null
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   n_jobs                     ignored                fit       default null
  *   verbose                    ignored                fit       default 0
  *   output_type                refuse_unless_default  fit       default null
@@ -4908,9 +4910,9 @@
  *   alpha                      number                 fit_xy    default 1.0
  *   solver                     enum                   fit_xy    default "auto"
  *   copy_X                     ignored                fit_xy    default true
- *   max_iter                   ignored                fit_xy    default null
- *   tol                        ignored                fit_xy    default 0.0001
- *   positive                   refuse_unless_default  fit_xy    default false
+ *   max_iter                   number                 fit_xy    default null
+ *   tol                        number                 fit_xy    default 0.0001
+ *   positive                   truthy                 fit_xy    default false
  *   random_state               ignored                fit_xy    default null
  *   fit_intercept              truthy                 fit_xy    default true
  *   numeric_mode               mode                   fit       default null
@@ -4922,8 +4924,8 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t]) -> F64
  * Ridge attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
- *   intercept_             MOJOLEARN_BLOCK_SCALARS [t] F64
- *   solver_                a constant scalar text
+ *   intercept_             MOJOLEARN_BLOCK_FAMILY+2 [t] F64
+ *   solver_                MOJOLEARN_BLOCK_FAMILY+1 scalar text
  *   n_iter_                a constant scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   input_copied_          a constant scalar U8
@@ -6686,7 +6688,7 @@
  *   radius                     number                 call      default 1.0
  *   leaf_size                  ignored                fit       default 30
  *   n_jobs                     ignored                fit       default null
- *   metric_params              refuse_unless_default  fit       default null
+ *   metric_params              hook                   fit       default null
  *   device                     device                 construct default null
  *   devices                    int_list               construct default null
  *   rows_per_shard             number                 construct default null
@@ -6722,7 +6724,7 @@
  *   query_tile                 number                 call      default 0
  *   leaf_size                  ignored                fit       default 30
  *   n_jobs                     ignored                fit       default null
- *   metric_params              refuse_unless_default  fit       default null
+ *   metric_params              hook                   fit       default null
  *   device                     device                 construct default null
  *   devices                    int_list               construct default null
  *   rows_per_shard             number                 construct default null
@@ -6765,7 +6767,7 @@
  *   query_tile                 number                 call      default 0
  *   leaf_size                  ignored                fit       default 30
  *   n_jobs                     ignored                fit       default null
- *   metric_params              refuse_unless_default  fit       default null
+ *   metric_params              hook                   fit       default null
  *   device                     device                 construct default null
  *   devices                    int_list               construct default null
  *   rows_per_shard             number                 construct default null
@@ -6798,10 +6800,10 @@
 #define MOJOLEARN_EST_RADIUSNEIGHBORSCLASSIFIER_MODES 3
 /* RadiusNeighborsClassifier parameters:
  *   algorithm                  enum                   fit       default "auto"
- *   metric_params              refuse_unless_default  fit       default null
  *   weights                    enum                   fit       default "uniform"
  *   metric                     enum                   fit_xy    default "minkowski"
  *   p                          number                 fit_xy    default 2
+ *   metric_params              hook                   fit       default null
  *   radius                     number                 fit_xy    default 1.0
  *   outlier_label              union                  fit_data  default null
  *   leaf_size                  ignored                fit       default 30
@@ -6835,10 +6837,10 @@
 #define MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR_MODES 3
 /* RadiusNeighborsRegressor parameters:
  *   algorithm                  enum                   fit       default "auto"
- *   metric_params              refuse_unless_default  fit       default null
  *   weights                    enum                   fit       default "uniform"
  *   metric                     enum                   fit_xy    default "minkowski"
  *   p                          number                 fit_xy    default 2
+ *   metric_params              hook                   fit       default null
  *   radius                     number                 fit_xy    default 1.0
  *   leaf_size                  ignored                fit       default 30
  *   n_jobs                     ignored                fit       default null
@@ -7404,7 +7406,7 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   padding_mode               ignored                construct default "zeros"
- *   random_state               ignored                construct default 0
+ *   random_state               ignored                construct default null
  *   input_shape                ignored                construct default null
  *   numeric_mode               mode                   call      default null
  * Conv2d methods:
@@ -7454,7 +7456,7 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   padding_mode               ignored                construct default "zeros"
- *   random_state               ignored                construct default 0
+ *   random_state               ignored                construct default null
  *   input_shape                ignored                construct default null
  *   numeric_mode               mode                   call      default null
  * Conv1d methods:
@@ -7699,7 +7701,7 @@
 /* Dropout2d parameters:
  *   device                     device                 construct default null
  *   p                          hook                   construct default 0.5
- *   random_state               ignored                construct default 0
+ *   random_state               ignored                construct default null
  *   input_shape                ignored                construct default null
  *   numeric_mode               mode                   call      default null
  * Dropout2d methods:
@@ -7775,7 +7777,7 @@
  *   planes                     ignored                construct default null
  *   stride                     ignored                construct default 1
  *   downsample                 ignored                construct default null
- *   random_state               ignored                construct default 0
+ *   random_state               ignored                construct default null
  *   input_shape                ignored                construct default null
  *   numeric_mode               mode                   call      default null
  * BasicBlock methods:
@@ -7850,7 +7852,7 @@
  *   add_self_loops             truthy                 construct default true
  *   normalize                  truthy                 construct default true
  *   bias                       truthy                 construct default true
- *   random_state               number                 construct default 0
+ *   random_state               number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   cached                     truthy                 construct default false
  *   device                     device                 construct default null
@@ -7886,7 +7888,7 @@
  *   root_weight                truthy                 construct default true
  *   bias                       truthy                 construct default true
  *   project                    truthy                 construct default false
- *   random_state               number                 construct default 0
+ *   random_state               number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   cached                     truthy                 construct default false
  *   device                     device                 construct default null
@@ -7927,7 +7929,7 @@
  *   top_k                      number                 construct default 2
  *   norm_topk_prob             truthy                 construct default true
  *   hidden_act                 enum                   construct default "silu"
- *   random_state               number                 construct default 0
+ *   random_state               number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  * MoEBlock methods:
@@ -9313,7 +9315,7 @@
  *   index              MOJOLEARN_OP_PREDICT query 116 admit (, *, x=null, *, indices=null, *, axes=null) -> (result tensor)
  *   linear             MOJOLEARN_OP_PREDICT query 99 admit (, *, x=null, *, weight=null, *, bias=null, *, activation=null) -> (result tensor)
  *   layer_norm         MOJOLEARN_OP_PREDICT query 117 admit (, *, input=null, *, normalized_shape=null, *, weight=null, *, bias=null, *, eps=1e-05) -> (result tensor)
- *   dropout            MOJOLEARN_OP_PREDICT query 122 admit (, *, x=null, *, p=null, *, seed=0, *, counter=0) -> (result tensor)
+ *   dropout            MOJOLEARN_OP_PREDICT query 122 admit (, *, x=null, *, p=null, *, seed=null, *, counter=null) -> (result tensor)
  *   rms_norm           MOJOLEARN_OP_PREDICT query 120 admit (, *, input=null, *, normalized_shape=null, *, weight=null, *, eps=null) -> (result tensor)
  *   rotary             MOJOLEARN_OP_PREDICT query 121 admit (, *, x=null, *, head_dim=null, *, offset=0, *, theta=10000.0) -> (result tensor)
  *   mamba_block        MOJOLEARN_OP_PREDICT query 134 admit (weights[], *, version=1, *, batch_size=1, *, dt_limit=null, *, requires_grad=false) -> (block I64)
@@ -9331,7 +9333,7 @@
  *   lm_rows            MOJOLEARN_OP_PREDICT query 140 admit (, *, batch_size=null, *, eos_token_id=null) -> (rows tensor)
  *   lm_pick            MOJOLEARN_OP_PREDICT query 141 admit (, *, logits=null, *, rows=null, *, pad_token_id=0, *, do_sample=false, *, temperature=1.0, *, top_k=0, *, top_p=1.0, *, seed=0) -> (result tensor)
  *   lm_alive           MOJOLEARN_OP_PREDICT query 142 admit (, *, ids=null, *, rows=null) -> (result tensor)
- *   randperm           MOJOLEARN_OP_PREDICT query 123 admit (, *, n=null, *, seed=0, *, epoch=0) -> (result tensor)
+ *   randperm           MOJOLEARN_OP_PREDICT query 123 admit (, *, n=null, *, seed=null, *, epoch=null) -> (result tensor)
  *   embedding          MOJOLEARN_OP_PREDICT query 96 admit (input[], *, input_tensor=null, *, weight=null, *, padding_idx=null, *, max_norm=null, *, norm_type=2.0, *, scale_grad_by_freq=false, *, sparse=false) -> (result tensor)
  *   mse_loss           MOJOLEARN_OP_PREDICT query 125 admit (, *, input=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
  *   l1_loss            MOJOLEARN_OP_PREDICT query 126 admit (, *, input=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
@@ -9348,8 +9350,8 @@
  *   hvp                MOJOLEARN_OP_PREDICT query 36 admit (, *, loss=null, *, params=null, *, v=null) -> (products tensors)
  *   capture            MOJOLEARN_OP_PREDICT query 27 admit (, *, inputs=null, *, outputs=null) -> (program state)
  *   run                MOJOLEARN_OP_PREDICT query 11 admit (arrays[], *, program=null, *, dynamic_shapes=false, *, optimize=false) -> (outputs F32)
- *   scan               MOJOLEARN_OP_PREDICT query 1118 admit (, *, cell=null, *, xs=null, *, init_state=null, *, params=null, *, reverse=false, *, lengths=null, *, counter=0, *, checkpoint_every=null) -> (ys tensor, final_state tensors)
- *   checkpoint         MOJOLEARN_OP_PREDICT query 1119 admit (, *, segment=null, *, inputs=null, *, params=null, *, counter=0, *, recompute=true) -> (outputs tensors)
+ *   scan               MOJOLEARN_OP_PREDICT query 1118 admit (, *, cell=null, *, xs=null, *, init_state=null, *, params=null, *, reverse=false, *, lengths=null, *, counter=null, *, checkpoint_every=null) -> (ys tensor, final_state tensors)
+ *   checkpoint         MOJOLEARN_OP_PREDICT query 1119 admit (, *, segment=null, *, inputs=null, *, params=null, *, counter=null, *, recompute=true) -> (outputs tensors)
  *   load_control       MOJOLEARN_OP_PREDICT query 18 admit (, *, path=null) -> (body state, condition state, otherwise state, kind TEXT, max_iterations I64, optimizer I64, seed int)
  *   load_training      MOJOLEARN_OP_PREDICT query 1270 admit (, *, path=null, *, source=null) -> (program state, optimizer int, parameters tensors)
  *   load_program       MOJOLEARN_OP_PREDICT query 28 admit (, *, path=null) -> (program state)
@@ -9433,12 +9435,12 @@
  *   non_max_suppression MOJOLEARN_OP_PREDICT query 1250 admit (, *, boxes=null, *, scores=null, *, max_output_boxes_per_class=0, *, iou_threshold=0.0, *, score_threshold=null, *, center_point_box=0) -> (selected tensor, count tensor)
  *   lgamma             MOJOLEARN_OP_PREDICT query 1240 admit (, *, x=null) -> (result tensor)
  *   digamma            MOJOLEARN_OP_PREDICT query 1241 admit (, *, x=null) -> (result tensor)
- *   randn_like         MOJOLEARN_OP_PREDICT query 1242 admit (, *, x=null, *, seed=0, *, counter=0) -> (result tensor)
+ *   randn_like         MOJOLEARN_OP_PREDICT query 1242 admit (, *, x=null, *, seed=null, *, counter=null) -> (result tensor)
  *   nb_log_prob        MOJOLEARN_OP_PREDICT query 1243 admit (, *, x=null, *, mu=null, *, theta=null, *, eps=1e-08) -> (result tensor)
  *   zinb_log_prob      MOJOLEARN_OP_PREDICT query 1244 admit (, *, x=null, *, mu=null, *, theta=null, *, pi_logits=null, *, eps=1e-08) -> (result tensor)
  *   poisson_log_prob   MOJOLEARN_OP_PREDICT query 1245 admit (, *, x=null, *, rate=null) -> (result tensor)
- *   gamma_sample       MOJOLEARN_OP_PREDICT query 1246 admit (, *, concentration=null, *, rate=null, *, seed=0, *, counter=0) -> (result tensor)
- *   poisson_sample     MOJOLEARN_OP_PREDICT query 1247 admit (, *, rate=null, *, seed=0, *, counter=0) -> (result tensor)
+ *   gamma_sample       MOJOLEARN_OP_PREDICT query 1246 admit (, *, concentration=null, *, rate=null, *, seed=null, *, counter=null) -> (result tensor)
+ *   poisson_sample     MOJOLEARN_OP_PREDICT query 1247 admit (, *, rate=null, *, seed=null, *, counter=null) -> (result tensor)
  *   fft                MOJOLEARN_OP_PREDICT query 1280 admit (, *, input=null, *, n=null, *, dim=-1, *, norm=null) -> (result tensor)
  *   ifft               MOJOLEARN_OP_PREDICT query 1281 admit (, *, input=null, *, n=null, *, dim=-1, *, norm=null) -> (result tensor)
  *   rfft               MOJOLEARN_OP_PREDICT query 1282 admit (, *, input=null, *, n=null, *, dim=-1, *, norm=null) -> (result tensor)
@@ -9457,8 +9459,8 @@
  *   instance_norm      MOJOLEARN_OP_PREDICT query 1162 admit (, *, input=null, *, running_mean=null, *, running_var=null, *, weight=null, *, bias=null, *, use_input_stats=true, *, momentum=0.1, *, eps=1e-05) -> (result tensor)
  *   prelu              MOJOLEARN_OP_PREDICT query 1163 admit (, *, input=null, *, weight=null) -> (result tensor)
  *   mish               MOJOLEARN_OP_PREDICT query 1164 admit (, *, input=null) -> (result tensor)
- *   multihead_attention MOJOLEARN_OP_PREDICT query 1165 admit (, *, query=null, *, key=null, *, value=null, *, num_heads=null, *, in_proj_weight=null, *, in_proj_bias=null, *, out_proj_weight=null, *, out_proj_bias=null, *, key_lengths=null, *, attn_mask=null, *, is_causal=false, *, dropout_p=0.0, *, training=true, *, seed=0, *, counter=0) -> (result tensor)
- *   positional_encoding MOJOLEARN_OP_PREDICT query 1166 admit (, *, x=null, *, dropout_p=0.0, *, training=true, *, seed=0, *, counter=0) -> (result tensor)
+ *   multihead_attention MOJOLEARN_OP_PREDICT query 1165 admit (, *, query=null, *, key=null, *, value=null, *, num_heads=null, *, in_proj_weight=null, *, in_proj_bias=null, *, out_proj_weight=null, *, out_proj_bias=null, *, key_lengths=null, *, attn_mask=null, *, is_causal=false, *, dropout_p=0.0, *, training=true, *, seed=null, *, counter=null) -> (result tensor)
+ *   positional_encoding MOJOLEARN_OP_PREDICT query 1166 admit (, *, x=null, *, dropout_p=0.0, *, training=true, *, seed=null, *, counter=null) -> (result tensor)
  *   smooth_l1_loss     MOJOLEARN_OP_PREDICT query 1167 admit (, *, input=null, *, target=null, *, reduction="mean", *, beta=1.0) -> (result tensor)
  *   nll_loss           MOJOLEARN_OP_PREDICT query 1168 admit (, *, input=null, *, target=null, *, weight=null, *, ignore_index=-100, *, reduction="mean") -> (result tensor)
  *   kl_div             MOJOLEARN_OP_PREDICT query 1169 admit (, *, input=null, *, target=null, *, reduction="mean", *, log_target=false) -> (result tensor)
@@ -9468,7 +9470,7 @@
  *   ssd_scan           MOJOLEARN_OP_PREDICT query 1173 admit (, *, x=null, *, dt=null, *, A_log=null, *, D=null) -> (result tensor)
  *   trapezoid_scan     MOJOLEARN_OP_PREDICT query 1174 admit (, *, v=null, *, k=null, *, q=null, *, dt=null, *, A=null, *, trap=null, *, D=null, *, heads=null) -> (result tensor)
  *   nn_conv            MOJOLEARN_OP_PREDICT query 1300 admit (, *, x=null, *, src=null, *, dst=null, *, weight=null, *, aggr="add", *, root_weight=null, *, bias=null) -> (result tensor)
- *   dmpnn              MOJOLEARN_OP_PREDICT query 1301 admit (, *, atom_features=null, *, bond_features=null, *, src=null, *, dst=null, *, rev=null, *, batch=null, *, num_molecules=null, *, W_i=null, *, W_h=null, *, W_o=null, *, b_o=null, *, b_i=null, *, b_h=null, *, depth=3, *, activation="relu", *, aggregation="mean", *, aggregation_norm=100.0, *, atom_messages=false, *, undirected=false, *, dropout=0.0, *, training=false, *, seed=0, *, counter=0, *, ffn=[], *, ffn_activation=null, *, V_d=null, *, W_d=null, *, b_d=null, *, X_d=null, *, batch_norm=false, *, ffn_dropout=null, *, bn_weight=null, *, bn_bias=null, *, bn_running_mean=null, *, bn_running_var=null, *, bn_momentum=0.1, *, bn_eps=1e-05) -> (result tensor)
+ *   dmpnn              MOJOLEARN_OP_PREDICT query 1301 admit (, *, atom_features=null, *, bond_features=null, *, src=null, *, dst=null, *, rev=null, *, batch=null, *, num_molecules=null, *, W_i=null, *, W_h=null, *, W_o=null, *, b_o=null, *, b_i=null, *, b_h=null, *, depth=3, *, activation="relu", *, aggregation="mean", *, aggregation_norm=100.0, *, atom_messages=false, *, undirected=false, *, dropout=0.0, *, training=false, *, seed=null, *, counter=null, *, ffn=[], *, ffn_activation=null, *, V_d=null, *, W_d=null, *, b_d=null, *, X_d=null, *, batch_norm=false, *, ffn_dropout=null, *, bn_weight=null, *, bn_bias=null, *, bn_running_mean=null, *, bn_running_var=null, *, bn_momentum=0.1, *, bn_eps=1e-05) -> (result tensor)
  *   mesh_block         MOJOLEARN_OP_PREDICT query 1302 admit (, *, grid_nodes=null, *, mesh_nodes=null, *, grid2mesh=null, *, mesh=null, *, mesh2grid=null, *, weights=null, *, activation="swish", *, eps=1e-05, *, gnn_msg_steps=null) -> (result tensor)
  * Session attributes:
  */
@@ -10647,9 +10649,9 @@
  *   is_data_valid              refuse_unless_default  fit       default null
  *   is_model_valid             refuse_unless_default  fit       default null
  *   max_trials                 number                 fit       default 100
- *   max_skips                  number                 fit       default 1e+308
- *   stop_n_inliers             number                 fit       default 1e+308
- *   stop_score                 number                 fit       default 1e+308
+ *   max_skips                  number                 fit       default "inf"
+ *   stop_n_inliers             number                 fit       default "inf"
+ *   stop_score                 number                 fit       default "inf"
  *   stop_probability           number                 fit       default 0.99
  *   loss                       enum                   fit       default "absolute_error"
  *   random_state               number                 fit       default null
@@ -11803,7 +11805,7 @@
  *   affinity                   enum                   fit       default "rbf"
  *   assign_labels              enum                   fit       default "kmeans"
  *   prediction_data            truthy                 fit       default false
- *   eigen_solver               refuse_unless_default  fit       default null
+ *   eigen_solver               union                  fit       default null
  *   gamma                      number                 fit       default 1.0
  *   degree                     ignored                fit       default 3
  *   coef0                      ignored                fit       default 1
@@ -11844,7 +11846,7 @@
 /* SpectralEmbedding parameters:
  *   affinity                   enum                   fit       default "nearest_neighbors"
  *   gamma                      number                 fit       default null
- *   eigen_solver               refuse_unless_default  fit       default null
+ *   eigen_solver               union                  fit       default null
  *   eigen_tol                  union                  fit       default "auto"
  *   n_components               number                 fit       default 2
  *   n_neighbors                number                 fit       default null
@@ -12214,6 +12216,7 @@
  *   smooth             MOJOLEARN_OP_PREDICT query 1 (X:F32[n,m]) -> (smoothed_state_means F32, smoothed_state_covariances F32)
  *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32)
  *   filter_information MOJOLEARN_OP_PREDICT query 3 (X:F32[n,m], *, initial_information_vector=null, *, initial_information_matrix=null) -> (information_vectors F32, information_matrices F32)
+ *   filter_update      MOJOLEARN_OP_PREDICT query 4 (, *, filtered_state_mean=null, *, filtered_state_covariance=null, *, observation=null, *, transition_matrix=null, *, transition_offset=null, *, transition_covariance=null, *, observation_matrix=null, *, observation_offset=null, *, observation_covariance=null) -> (next_filtered_state_mean F32, next_filtered_state_covariance F32)
  * KalmanFilter attributes:
  */
 
@@ -12745,6 +12748,7 @@
  *   random_state               number                 fit_xy    default null
  * DecisionTreeClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, *, check_input=true) -> self
+ *   cost_complexity_pruning_path MOJOLEARN_OP_FIT fit_output SCORE_SAMPLES (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> (ccp_alphas F64[s], impurities F64[s])
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
@@ -12799,6 +12803,7 @@
  *   random_state               number                 fit_xy    default null
  * DecisionTreeRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?, *, check_input=true) -> self
+ *   cost_complexity_pruning_path MOJOLEARN_OP_FIT fit_output SCORE_SAMPLES (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> (ccp_alphas F64[s], impurities F64[s])
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
@@ -14123,7 +14128,7 @@
 #define MOJOLEARN_EST_LARS_MODES 3
 /* Lars parameters:
  *   numeric_mode               mode                   fit       default null
- *   jitter                     refuse_unless_default  fit       default null
+ *   jitter                     number                 fit       default null
  *   fit_intercept              truthy                 fit_data  default true
  *   n_nonzero_coefs            number                 fit_data  default 500
  *   verbose                    ignored                fit       default false
@@ -14131,7 +14136,7 @@
  *   eps                        ignored                fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
  *   fit_path                   ignored                fit       default true
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * Lars methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, Xy=null) -> self
@@ -14157,7 +14162,7 @@
 /* LassoLars parameters:
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
- *   jitter                     refuse_unless_default  fit       default null
+ *   jitter                     number                 fit       default null
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 500
  *   positive                   truthy                 fit_data  default false
@@ -14166,7 +14171,7 @@
  *   eps                        ignored                fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
  *   fit_path                   ignored                fit       default true
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * LassoLars methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, Xy=null) -> self
@@ -14197,7 +14202,7 @@
  *   max_iter                   number                 fit_data  default 5000
  *   tol                        number                 fit_data  default 0.0001
  *   solver                     enum                   fit       default "highs"
- *   solver_options             refuse_unless_default  fit       default null
+ *   solver_options             hook                   fit       default null
  *   device                     device                 construct default null
  * QuantileRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
@@ -14218,14 +14223,14 @@
 #define MOJOLEARN_EST_RIDGECLASSIFIER_MODES 3
 /* RidgeClassifier parameters:
  *   numeric_mode               mode                   fit       default null
- *   positive                   refuse_unless_default  fit       default false
+ *   positive                   truthy                 fit       default false
  *   solver                     enum                   fit       default "auto"
  *   alpha                      number                 fit       default 1.0
  *   fit_intercept              truthy                 fit       default true
  *   class_weight               union                  fit_data  default null
  *   copy_X                     ignored                fit       default true
- *   max_iter                   ignored                fit       default null
- *   tol                        ignored                fit       default 0.0001
+ *   max_iter                   number                 fit       default null
+ *   tol                        number                 fit       default 0.0001
  *   random_state               ignored                fit       default null
  *   device                     device                 construct default null
  * RidgeClassifier methods:
@@ -14235,11 +14240,11 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
  * RidgeClassifier attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
- *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   intercept_             MOJOLEARN_BLOCK_FAMILY+33 [t] F32
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_iter_                a constant scalar I64
- *   solver_                a constant scalar text
+ *   solver_                MOJOLEARN_BLOCK_FAMILY+22 scalar text
  */
 
 #define MOJOLEARN_EST_RIDGECV "RidgeCV"
@@ -14250,25 +14255,25 @@
 #define MOJOLEARN_EST_RIDGECV_MODES 3
 /* RidgeCV parameters:
  *   numeric_mode               mode                   fit       default null
- *   scoring                    refuse_unless_default  fit       default null
- *   alpha_per_target           refuse_unless_default  fit       default false
+ *   scoring                    enum                   fit       default null
  *   alphas                     number_list            fit       default [0.1, 1.0, 10.0]
  *   cv                         cv                     fit_xy    default null
  *   store_cv_results           truthy                 fit_xy    default false
+ *   alpha_per_target           truthy                 fit_xy    default false
  *   fit_intercept              truthy                 fit_xy    default true
  *   gcv_mode                   ignored                fit       default null
  *   device                     device                 construct default null
  * RidgeCV methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t]) -> F64
  * RidgeCV attributes:
- *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
- *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
- *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
- *   best_score_            MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_FAMILY+19 [t] F64
+ *   alpha_                 MOJOLEARN_BLOCK_FAMILY+20 [t] F64
+ *   best_score_            MOJOLEARN_BLOCK_FAMILY+21 [t] F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   cv_results_            MOJOLEARN_BLOCK_FAMILY+3 [n,a] F32
+ *   cv_results_            MOJOLEARN_BLOCK_FAMILY+3 [n,t,a] F32
  */
 
 #define MOJOLEARN_EST_LASSOCV "LassoCV"
@@ -14359,8 +14364,8 @@
  *   dual                       refuse_unless_default  fit       default false
  *   l1_ratios                  enum                   fit       default "warn"
  *   scoring                    enum                   fit       default "warn"
- *   use_legacy_attributes      refuse_unless_default  fit       default "warn"
- *   refit                      refuse_unless_default  fit       default true
+ *   use_legacy_attributes      union                  fit       default "warn"
+ *   refit                      truthy                 fit       default true
  *   solver                     enum                   fit       default "lbfgs"
  *   Cs                         union                  fit_xy    default 10
  *   cv                         cv                     fit_xy    default null
@@ -14383,14 +14388,14 @@
  * LogisticRegressionCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
- *   C_                     MOJOLEARN_BLOCK_SCALARS [t] F64
- *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   C_                     MOJOLEARN_BLOCK_FAMILY+24 [t] F64
+ *   n_iter_                MOJOLEARN_BLOCK_FAMILY+23 [o,f,m] F64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   scores_                MOJOLEARN_BLOCK_FAMILY+6 [f,m] F32
  *   coefs_paths_           MOJOLEARN_BLOCK_FAMILY+15 [r,c] F32
  *   Cs_                    a constant [m] F64
- *   l1_ratio_              a constant scalar F64
+ *   l1_ratio_              MOJOLEARN_BLOCK_FAMILY+26 [t] F64
  *   l1_ratios_             a constant scalar F64
  */
 
@@ -14534,7 +14539,7 @@
 #define MOJOLEARN_EST_RIDGECLASSIFIERCV_MODES 3
 /* RidgeClassifierCV parameters:
  *   numeric_mode               mode                   fit       default null
- *   scoring                    refuse_unless_default  fit       default null
+ *   scoring                    enum                   fit       default null
  *   alphas                     number_list            fit       default [0.1, 1.0, 10.0]
  *   cv                         cv                     fit_xy    default null
  *   store_cv_results           truthy                 fit_xy    default false
@@ -14548,7 +14553,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
  * RidgeClassifierCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
- *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   intercept_             MOJOLEARN_BLOCK_FAMILY+33 [t] F32
  *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   best_score_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
@@ -14918,8 +14923,8 @@
 #define MOJOLEARN_EST_SINGLECELLDATA_MODES 3
 /* SingleCellData parameters:
  * SingleCellData methods:
- *   set                MOJOLEARN_OP_PREDICT query 0 admit (data[], indices[], indptr[], offsets[], categories[], category_offsets[], mask[], *, slot=null, *, key=null, *, kind=null, *, shape=null, *, ordered=false, *, copy=true, *, release=0, *, release_context=0) -> (none none)
- *   get                MOJOLEARN_OP_PREDICT query 1 admit (, *, slot=null, *, key="", *, take=false) -> (kind TEXT, data entry, indices entry, indptr entry, categories entry, mask entry, shape I64, ordered I64)
+ *   set                MOJOLEARN_OP_PREDICT query 0 admit (data[], indices[], indptr[], offsets[], categories[], category_offsets[], mask[], *, slot=null, *, key=null, *, kind=null, *, shape=null, *, ordered=false, *, copy=true, *, release=0, *, release_context=0, *, code_base=0, *, missing_code=null, *, transpose=false) -> (none none)
+ *   get                MOJOLEARN_OP_PREDICT query 1 admit (, *, slot=null, *, key="", *, take=false, *, code_base=0, *, missing_code=null, *, transpose=false) -> (kind TEXT, data entry, indices entry, indptr entry, categories entry, mask entry, shape I64, ordered I64)
  *   keys               MOJOLEARN_OP_PREDICT query 2 admit (, *, slot=null) -> (keys TEXT)
  *   describe           MOJOLEARN_OP_PREDICT query 3 admit (, *, container="anndata", *, modalities=null) -> (contents U8)
  * SingleCellData attributes:
@@ -15293,6 +15298,22 @@
  *   last_epoch                 number                 construct default -1
  * MultiplicativeLR methods:
  * MultiplicativeLR attributes:
+ */
+
+#define MOJOLEARN_EST_COMPOUNDKERNEL "CompoundKernel"
+#define MOJOLEARN_EST_COMPOUNDKERNEL_FAMILY MOJOLEARN_FAMILY_GP
+#define MOJOLEARN_EST_COMPOUNDKERNEL_KIND 10
+#define MOJOLEARN_EST_COMPOUNDKERNEL_PARAMS 1
+#define MOJOLEARN_EST_COMPOUNDKERNEL_DEVICES 3
+#define MOJOLEARN_EST_COMPOUNDKERNEL_MODES 3
+/* CompoundKernel parameters:
+ *   kernels                    estimator_list         construct default null
+ * CompoundKernel methods:
+ * CompoundKernel attributes:
+ *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
+ *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   kernels                MOJOLEARN_BLOCK_FAMILY+40 scalar I64
  */
 
 #define MOJOLEARN_EST_LINEAR "Linear"

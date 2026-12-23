@@ -287,6 +287,7 @@
  *   mojolearn_result_arrow              name, array, schema may NOT be NULL
  *   mojolearn_dlpack_lend               descriptor, managed may NOT be NULL; release NULL: nothing to call at the end
  *   mojolearn_arrow_lend                descriptor, array, schema may NOT be NULL; release NULL as _dlpack_lend
+ *   mojolearn_sparse_write              src, dst may NOT be NULL; nnz may
  * A NULL `const char *` name (estimator, attribute, method, key) where it may not be NULL is refused in words.
  *
  * The #define values MIRROR the Mojo constants (core/member_families.mojo MEMBER_FAMILY_*,
@@ -326,6 +327,15 @@ extern "C" {
  * descriptor's element dtype from the descriptor (each adapter's copy of the dtype words is gone). Deleted:
  * mojolearn_dlpack_describe and MOJOLEARN_DLPACK_INFO_WORDS (both shipped with ABI 15 in 0.9.1: the change is
  * docs/MIGRATION_0.9.2.md's; give the tensor itself with MOJOLEARN_LAYOUT_DLPACK where the descriptor went).
+ * Lane w711 (same bump, every signature unchanged): WHAT ADAPTERS COMPUTED IS THE CORE'S. New entries
+ * mojolearn_text_values and mojolearn_array_nested; two new forms of a TEXT_COLUMN, MOJOLEARN_TEXT_COLUMN_LENGTHS and
+ * MOJOLEARN_TEXT_COLUMN_FIXED. A table X of NUMBERS columns alone is taken as the matrix they spell ("A TABLE X").
+ * Lanes w712 and w712a (same bump): new entry mojolearn_sparse_write; texts given DESCRIBED, with their byte count
+ * ("DESCRIBED TEXTS"). ONE SIGNATURE CHANGED: mojolearn_estimator_get_param_items takes `flags` after `key`
+ * (MOJOLEARN_LAYOUT_COLUMN_MAJOR, which ABI 15 asked by a negated capacity; mojolearn_estimator_get_param_times takes it
+ * in its own `flags`) and answers every text, name and key ended by its NUL (they were joined by "\x1f"), as
+ * mojolearn_estimator_param_names answers its keys (its signature unchanged). The `names` of
+ * Session.load_weights are a TREE of tuples only (they were also TEXTS joined by "\x1f").
  */
 /* 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15 shipped
  * with 0.9.1): every ABI 15 signature and meaning is unchanged. New word: the value kind MOJOLEARN_VALUE_TEXT_COLUMN 19,
@@ -720,6 +730,8 @@ typedef struct mojolearn_sparse {
  * converted: data into the core's reals, indices and pointers into int64) and counts them from their extents (as
  * MOJOLEARN_SPARSE_COUNTED), so no adapter refuses or copies a part of another dtype or layout. Twelve words. */
 #define MOJOLEARN_SPARSE_STRIDED_PARTS 16
+/* a flag of mojolearn_sparse_write (lane w712), never of a descriptor: stored values equal to zero are left out */
+#define MOJOLEARN_SPARSE_WRITE_NONZERO 1
 /* ABI 14 (lane core-admission, core/admission_array.mojo): A STRIDED ARRAY. Any array an adapter holds (any rank
  * 0 .. 8, any byte strides, either byte order, any element type below) is ONE borrowed descriptor passed where the
  * dense pointer goes, with MOJOLEARN_LAYOUT_STRIDED or-ed into its dtype word (x_dtype, y_dtype, weights_dtype, an
@@ -784,7 +796,7 @@ typedef struct mojolearn_strided {
     int64_t rank;           /* 0 .. 8 */
     int64_t unit;           /* MOJOLEARN_DTYPE_DATETIME: Y 0, M 1, W 2, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13 */
     int64_t flags;          /* MOJOLEARN_STRIDED_SWAP, MOJOLEARN_STRIDED_EPOCH_RATA_DIE, MOJOLEARN_STRIDED_INT_NA */
-    int64_t count;          /* MOJOLEARN_DTYPE_DATETIME: the unit multiplier (0 or 1: one unit) */
+    int64_t count;          /* MOJOLEARN_DTYPE_DATETIME: the unit multiplier (0 or 1: one unit); _TEXT: the byte count */
     /* words 6 .. 13: the extents, axis 0 first (rank of them; the rest 0). Eight named words, not an array
      * declarator, so every language's FFI maps the 22 words as written (core/admission_array.mojo reads words). */
     int64_t extent0, extent1, extent2, extent3, extent4, extent5, extent6, extent7;
@@ -811,7 +823,10 @@ typedef struct mojolearn_strided {
  * family reads a column whose values are all numbers as those numbers, whatever piece carried them (a Categorical of
  * numbers, cells of numbers and pandas.NA, fixed-width text that spells numbers, an Arrow number column); any other
  * family is refused in words when the table holds a column with a value that is not a number (text, None, Arrow text,
- * a Categorical of text). No adapter encodes, sorts or hashes: it lays its cells out once (CELLS) or hands its buffers
+ * a Categorical of text). A table whose EVERY column is NUMBERS is the matrix its columns spell (ABI 17, lane w711a): it
+ * goes wherever a matrix X does, in its columns' own type (columns of one type keep it; whole numbers of several types
+ * are int32 or int64; any mix with a floating or uint64 column, or of columns with and without MOJOLEARN_STRIDED_INT_NA,
+ * is float64), one column by pointer and several copied once. No adapter encodes, sorts or hashes: it lays its cells out once (CELLS) or hands its buffers
  * by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table is taken as the call's x and as a fit's eval_set X (the
  * first eval_set entry of the array block, its array_dtypes word MOJOLEARN_X_TABLE, rank 2, shape the table's rows and
  * cols; named "eval_set X" in refusals). A TABLE OF ARROW NUMBER COLUMNS (only ARROW pieces of boolean, integer or
@@ -962,10 +977,14 @@ typedef struct mojolearn_table {
  * (Python str, R characters and factors, Julia / Go / Rust / C++ strings) travel as a TEXT y: y_dtype
  * MOJOLEARN_DTYPE_TEXT, y_rows values x y_cols 1, ONE buffer holding the values' UTF-8 bytes one after the other, each
  * followed by a NUL byte (the form of a TEXT attribute, so the classes come back in the form they went in; a language
- * holding its strings elsewhere copies them once into this buffer, and a label containing a NUL byte cannot be passed:
- * the core finds the values by their NULs and takes no byte length, as every `const char *` of this API, so the
- * adapter refuses such a label in its one packing copy, the one check the core cannot make; R strings cannot hold
- * one, Rust's CString and Julia's Cstring refuse one, Go and C++ check while they copy).
+ * holding its strings elsewhere copies them once into this buffer).
+ * DESCRIBED TEXTS (lane w712): give that buffer as a `mojolearn_strided` (dtype word MOJOLEARN_LAYOUT_STRIDED |
+ * MOJOLEARN_DTYPE_TEXT, with MOJOLEARN_LAYOUT_COLUMN_MAJOR for a column-major matrix of texts): `data` the buffer,
+ * `dtype` MOJOLEARN_DTYPE_TEXT, `rank` 1 [values] or 2 [rows, cols], `count` THE BYTE COUNT (every NUL included), the
+ * strides not read. The core then holds the bytes to the count: a text holding a NUL character, which ends a text, is
+ * refused in one set of words in every language, and no adapter checks its texts. Taken as x, y and every array of a
+ * member's or a function's array block; the call's own rows / cols stay the descriptor's extents. A caller whose
+ * strings cannot hold a NUL (a C string, R's) may give the plain buffer, which carries no byte count.
  * The core sorts them as Python sorts str (by code point; for UTF-8 that is the byte order) with the Python door's
  * encoder, so classes_ and the fitted bits are the Python fit's. Then:
  *   - classes_ is a TEXT attribute: mojolearn_estimator_attribute answers all of it (rows 1, cols its byte count,
@@ -1268,7 +1287,8 @@ typedef struct mojolearn_table {
  * is integers[i], the handle (0 is refused; Python's None is MOJOLEARN_VALUE_NONE). An ESTIMATOR_LIST value is
  * integers[i] the count n and handles[i] its n handles (int64: a handle has 64 bits, so it never travels as a double),
  * each a handle or MOJOLEARN_HANDLE_DROP ('drop') / MOJOLEARN_HANDLE_PASSTHROUGH ('passthrough') where the parameter
- * takes them; texts[i] the n names joined by "\x1f" for a list of (name, estimator) pairs, NULL for a plain list.
+ * takes them; texts[i] the n names joined by "\x1f" for a list of (name, estimator) pairs, NULL for a plain list; or
+ * the names described (MOJOLEARN_VALUE_STRIDED, below), which no name can break.
  * The meta-estimator CLONES each nested estimator's settings when it is made, as scikit-learn clones at fit: the
  * caller may free its nested handles at once, and a later change of a nested state does not reach the
  * meta-estimator. A handle of another loaded library (another column or mode), a freed handle or a made-up one is
@@ -1326,8 +1346,15 @@ typedef struct mojolearn_table {
  * that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
  * holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
  * above take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
- * caller. */
+ * caller.
+ * ABI 17 (lane w711): two other words numbers[i] may hold, for a language that has no offsets: the core lays the column
+ * out itself, once, and admits it as any other. MOJOLEARN_TEXT_COLUMN_LENGTHS: tuples[i] the address of the n values'
+ * int64 byte lengths (texts[i] their bytes back to back, as above). MOJOLEARN_TEXT_COLUMN_FIXED: tuples[i] the address of
+ * a mojolearn_column of kind MOJOLEARN_COLUMN_FIXED_TEXT and n rows (NumPy's '<U5' and 'S5' arrays: fixed-width cells,
+ * trailing NULs padding), texts[i] not read. */
 #define MOJOLEARN_VALUE_TEXT_COLUMN 19
+#define MOJOLEARN_TEXT_COLUMN_LENGTHS 1
+#define MOJOLEARN_TEXT_COLUMN_FIXED 2
 /* ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
  * dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
  * check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64
@@ -1407,7 +1434,11 @@ typedef struct mojolearn_table {
  * any other parameter that reads a vector or a matrix refuses an array of rank 3 or more in words ("<param> must have
  * 1 or 2 dimensions, got <n>"), where an ARRAY of rank 3 .. 8 was read before as a matrix, its first axis the rows.
  * Give an array as it is held, with its own dtype: an adapter never reshapes or converts it. A dense ARRAY / INTEGERS
- * value without this flag is a vector or a matrix of float64 / int64 elements, as before. */
+ * value without this flag is a vector or a matrix of float64 / int64 elements, as before.
+ * A TEXTS value takes the flag too (lane w712): tuples[i] is the texts' descriptor with their byte count ("DESCRIBED
+ * TEXTS"), and texts[i] / integers[i] are not read. So does an ESTIMATOR_LIST: tuples[i] is then its n NAMES as such a
+ * descriptor ("" for an unnamed item; every adapter's form: a name may hold any character but NUL, which is refused),
+ * and texts[i] is not read. */
 #define MOJOLEARN_VALUE_STRIDED 64
 /* ABI 14 (leftovers3 W-LO9): a None inside a NUMBERS value or a DICT's numbers is THIS NaN (bits 0x7FF800004E4F4E45),
  * never a plain NaN (a caller's own NaN stays a NaN). */
@@ -1831,7 +1862,9 @@ typedef struct mojolearn_table {
  * ABI 14 (lane core-labels-out, row 24): the RESULT also holds the core's form words: "@form" (int64 rank 0:
  * MOJOLEARN_RESULT_FORM_VALUE 0 one field named as the attribute, _FIELDS 1 a mapping of every field not starting with
  * '@', _STATE 2 one state, _STATES 3 a list, _NAMED_STATES 4 a mapping), "@handles" (TEXT: the handle field), "@names"
- * (TEXT: the field naming each state). Every field the core adds starts with '@' ("@nesting" too). CausalLM's "blocks"
+ * (TEXT: the field naming each state), and "@keys" beside "@names" where the keys are numbers (mojolearn_estimator_present
+ * of a keyed state attribute: int64 when every key is whole, else float64, one per state; absent for text keys: a reader
+ * never guesses a key's type from its text). Every field the core adds starts with '@' ("@nesting" too). CausalLM's "blocks"
  * (lane core-state, row 29) is ONE RESULT of NEW NN_BLOCK states ("blocks", "family"). */
 #define MOJOLEARN_RESULT_FORM_VALUE 0
 #define MOJOLEARN_RESULT_FORM_FIELDS 1
@@ -1841,7 +1874,8 @@ typedef struct mojolearn_table {
 /* ABI 14 (lane core-state, rows 13, 30): a RESULT whose fields are one nested value flattened by DOTTED NAMES (an
  * optimizer's state_dict) carries its form: "@nesting" (TEXT: the paths whose form is not a mapping / array, "" the
  * root), "@nesting_forms" (int64 per path: MOJOLEARN_NESTING_LIST 1, _TUPLE 2), "@nesting_counts" (int64 per path: its
- * item count). Grammar: core/result_store.mojo. */
+ * item count). The paths come DEEPEST FIRST, the root last (lane w712), so a reader that builds each listed container
+ * in this order finds its items built; no adapter sorts them. Grammar: core/result_store.mojo. */
 #define MOJOLEARN_NESTING_LIST 1
 #define MOJOLEARN_NESTING_TUPLE 2
 /* ABI 15 (audit core-forms, same bump): MOJOLEARN_NESTING_MAPPING (count 0) an EMPTY mapping at that path (it has no
@@ -2005,6 +2039,8 @@ typedef struct mojolearn_table {
 
 
 
+
+
 /* ABI 15 (lane interchange, 2026-12-10; same bump, no signature changed: ABI 15 has not shipped): DLPACK AND THE
  * ARROW C DATA INTERFACE, IN AND OUT, NO COPY (core/dlpack_in.mojo, core/interchange_out.mojo, core/arrow_table_plan.mojo).
  * They are THE way a framework's array or a dataframe's columns cross the boundary; no second path is kept beside them.
@@ -2073,6 +2109,7 @@ typedef struct mojolearn_table {
 
 
 
+
 /* ---- THE CORE VERIFY (ABI 12, lane CORE-VERIFY; core/core_verify.mojo) ------------------------------------------------
  *
  * The verify of this library's bits, INSIDE the core. ONE LANE per served estimator (its conformance case: the schema's
@@ -2131,6 +2168,6 @@ typedef struct mojolearn_table {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 378543131771183665LL
+#define MOJOLEARN_SCHEMA_HASH 1105818688312925449LL
 
 #endif /* MOJOLEARN_CORE_H */

@@ -12,7 +12,7 @@ classdef Embedding < mojolearn.Model
 %     norm_type: Only 2.0 (float, default 2.0).
 %     scale_grad_by_freq: Only False (bool, default false).
 %     sparse: Only False (the gradient is the dense (V, d) array) (bool, default false).
-%     weight: The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device (array, default null).
+%     weight: The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) and zeroes the padding_idx row, as torch.nn.Embedding does: the layers of a program draw in turn from one fixed sequence, so two tables of one shape differ, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed or a table moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a table where that matters (array, default null).
 %     plan: How the backward groups the positions of each row; both plans give the same bits (str, default "auto").
 %     numeric_mode: Numeric mode. None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

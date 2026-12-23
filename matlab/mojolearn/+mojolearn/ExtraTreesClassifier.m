@@ -22,9 +22,9 @@ classdef ExtraTreesClassifier < mojolearn.Model
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).
 %     warm_start: When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError (bool, default false).
 %     class_weight: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (str|dict|list|None, default null).
-%     ccp_alpha: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' (float, default 0.0).
+%     ccp_alpha: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson' (float, default 0.0).
 %     max_samples: Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1) (int|float|None, default null).
-%     monotonic_cst: Only None is accepted (list|tuple|None, default null).
+%     monotonic_cst: The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32 (array|list|None, default null).
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     inference_engine: How `predict` reduces over trees (str, default "auto").
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
@@ -38,7 +38,7 @@ classdef ExtraTreesClassifier < mojolearn.Model
 
     properties (Dependent)
         oob_score_  % Out-of-bag accuracy; present when `oob_score=True`.
-        oob_decision_function_  % Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
+        oob_decision_function_  % Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.
         n_trees  % Number of trees in the model.
         model_sha256  % SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.
         n_offsets  % Each tree's first node (trees + 1 values, int32). Its core name is `_offsets`.

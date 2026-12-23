@@ -12,7 +12,7 @@ classdef GaussianProcessRegressor < mojolearn.Model
 %     n_restarts_optimizer: Number of extra optimizer runs from log-uniform random starting points within the bounds (int, default 0).
 %     normalize_y: Center and scale y by its mean and standard deviation before the fit, and scale the predictions back (bool, default false).
 %     copy_X_train: Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows, so a later change to the caller's X never changes a prediction (scikit-learn's True behaviour) and False saves no memory (bool, default true).
-%     n_targets: Only None is accepted; multi-target models are not supported (None, default null).
+%     n_targets: The number of targets of the prior that predict and sample_y answer before fit is called: with 2 or more, the mean and the standard deviation have shape (n_samples, n_targets), the covariance (n_samples, n_samples, n_targets) and the draws (n_samples_X, n_targets, n_samples). None is one target. When it is given, fit raises ValueError for a y of another number of targets (int|None, default null).
 %     random_state: Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -24,14 +24,14 @@ classdef GaussianProcessRegressor < mojolearn.Model
 
     properties (Dependent)
         X_train_  % The training inputs.
-        y_train_  % The training targets, normalized when normalize_y=True.
+        y_train_  % The training targets, normalized when normalize_y=True; one column per target for a 2-D `y`.
         L_  % Lower Cholesky factor of K + alpha * I.
-        alpha_  % Dual coefficients (K + alpha * I)^-1 y.
-        log_marginal_likelihood_value_  % Log marginal likelihood of the fitted kernel.
+        alpha_  % Dual coefficients (K + alpha * I)^-1 y, one column per target for a 2-D `y`.
+        log_marginal_likelihood_value_  % Log marginal likelihood of the fitted kernel, summed over the targets.
         info_  % LAPACK's Cholesky code; 0 means L_ is a valid factor.
         nb_  % The Cholesky panel width used.
-        n_y_train_mean  % The training target mean predict adds back (0 unless normalize_y). Its core name is `_y_train_mean`.
-        n_y_train_std  % The training target scale predict applies (1 unless normalize_y). Its core name is `_y_train_std`.
+        n_y_train_mean  % The training target mean predict adds back (0 unless normalize_y), one per target for a 2-D `y`. Its core name is `_y_train_mean`.
+        n_y_train_std  % The training target scale predict applies (1 unless normalize_y), one per target for a 2-D `y`. Its core name is `_y_train_std`.
         alpha_used_  % The value added to the kernel diagonal that the fit used.
         optimizer_runs_  % One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.
         n_features_in_  % Number of features seen during fit.
@@ -111,7 +111,7 @@ classdef GaussianProcessRegressor < mojolearn.Model
         end
 
         function varargout = predict_std(obj, varargin)
-            %PREDICT_STD  The Python method predict_std. The predictive standard deviation and mean at the rows of `X`, from one query: returns (std, mean), each float32 of length n_samples, in the units of y. A variance that rounding makes negative is set to zero; clamped_ and n_clamped_ record which. Raises NotFittedError before fit.
+            %PREDICT_STD  The Python method predict_std. The predictive standard deviation and mean at the rows of `X`, from one query: returns (std, mean), each float32 of length n_samples, or of shape (n_samples, n_targets) after a fit on several targets, in the units of y. A variance that rounding makes negative is set to zero; clamped_ and n_clamped_ record which. Before fit they are the prior's: the square root of kernel(x, x) and zeros, each of shape (n_samples, n_targets) when n_targets is 2 or more.
             %   Returns std: The predictive standard deviation; negative variances from rounding are clamped to zero
             %     (`clamped_`, `n_clamped_`).
             %   Returns mean: The predictive mean, from the same query.
@@ -119,14 +119,14 @@ classdef GaussianProcessRegressor < mojolearn.Model
         end
 
         function varargout = predict_cov(obj, varargin)
-            %PREDICT_COV  The Python method predict_cov. The posterior covariance and mean at the rows of `X`, from one query: returns (cov, mean), cov float32 of shape (n_samples, n_samples), exactly symmetric and not clamped, and mean float32 of length n_samples, in the units of y. The memory grows with the square of the number of rows. Raises an error before fit (the unfitted prior is not served).
+            %PREDICT_COV  The Python method predict_cov. The posterior covariance and mean at the rows of `X`, from one query: returns (cov, mean), cov float32 of shape (n_samples, n_samples), exactly symmetric and not clamped, and mean float32 of length n_samples, in the units of y; after a fit on several targets cov has shape (n_samples, n_samples, n_targets) and mean (n_samples, n_targets). The memory grows with the square of the number of rows. Before fit they are the prior's: kernel(X, X), of shape (n_samples, n_samples, n_targets) when n_targets is 2 or more, and zeros.
             %   Returns cov: The posterior covariance k(X, X) - V^T V, exactly symmetric and not clamped.
             %   Returns mean: The predictive mean, from the same query.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cov', varargin{:});
         end
 
         function varargout = sample_y(obj, varargin)
-            %SAMPLE_Y  The Python method sample_y (keywords: n_samples, random_state). Draw `n_samples` joint samples of the posterior at the rows of `X`: a float32 array of shape (number of rows of X, n_samples), one column per draw, in the units of y. random_state seeds the draws: the same value gives the same draws on every device. Raises an error before fit (the unfitted prior is not sampled) and when n_samples is below 1.
+            %SAMPLE_Y  The Python method sample_y (keywords: n_samples, random_state). Draw `n_samples` joint samples of the posterior at the rows of `X`: a float32 array of shape (number of rows of X, n_samples), one column per draw, in the units of y; after a fit on several targets its shape is (number of rows of X, n_targets, n_samples), the targets drawn independently. random_state seeds the draws: the same value gives the same draws on every device. Before fit the draws are the kernel's prior's, of shape (number of rows of X, n_targets, n_samples) when n_targets is 2 or more, independent from target to target. Raises an error when n_samples is below 1.
             %   n_samples: Number of joint draws (int, default 1).
             %   random_state: Seed of the draws, an int in [0, 2**64). Also takes a `RandomStream`: each call draws its
             %     next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default
@@ -135,14 +135,17 @@ classdef GaussianProcessRegressor < mojolearn.Model
         end
 
         function varargout = log_marginal_likelihood(obj, varargin)
-            %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel). The log marginal likelihood of the training data, a float64 value. With theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is evaluated at those hyperparameters, and with eval_gradient=True its gradient with respect to theta comes with it (returned as the pair (value, gradient)). kernel_ is never changed. Raises an error before fit, for eval_gradient=True without theta, and with theta None when the fit's Cholesky factorization failed (info_ not 0).
+            %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel). The log marginal likelihood of the training data, a float64 value, summed over the targets. With theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is evaluated at those hyperparameters, and with eval_gradient=True its gradient with respect to theta comes with it (returned as the pair (value, gradient)). kernel_ keeps the hyperparameters of the fit unless clone_kernel is False. Raises an error before fit, for eval_gradient=True without theta, and with theta None when the fit's Cholesky factorization failed (info_ not 0).
             %   theta: None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters
             %     (one entry per kernel_.n_dims), at which the likelihood is evaluated (list|float|int|None, default
             %     null).
             %   eval_gradient: Also return the gradient with respect to theta; requires a theta (bool, default false).
-            %   clone_kernel: Accepted for scikit-learn compatibility; kernel_ is never modified (bool, default true).
+            %   clone_kernel: True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn:
+            %     predict, predict_std, predict_cov and sample_y then use kernel_ at theta with the alpha_ and L_ of the
+            %     fit. The value is the same (bool, default true).
             %   Returns log_likelihood: The log marginal likelihood.
-            %   Returns gradient: Its gradient with respect to theta (eval_gradient=True); empty otherwise.
+            %   Returns gradient: Its gradient with respect to theta, one entry per entry of theta; only with
+            %     eval_gradient=True.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('log_marginal_likelihood', varargin{:});
         end
     end

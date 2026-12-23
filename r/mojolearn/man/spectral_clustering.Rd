@@ -12,14 +12,14 @@ spectral_clustering(n_clusters = 8, ..., eigen_solver = NULL, n_components = NUL
 }
 \arguments{
 \item{n_clusters}{Number of clusters (default 8).}
-\item{eigen_solver}{Must be None: the solver is the thick-restart Lanczos (default NULL).}
+\item{eigen_solver}{The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * n_components + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors; 'amg' needs a multigrid preconditioner and is refused (default NULL).}
 \item{n_components}{Dimension of the embedding; None follows n_clusters (default NULL).}
 \item{random_state}{Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_init}{Restarts of the k-means label assignment (default 10).}
 \item{gamma}{Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read) (default 1.0).}
 \item{affinity}{How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors' (default "rbf").}
 \item{n_neighbors}{Neighbors of the 'nearest_neighbors' graph (default 10).}
-\item{eigen_tol}{Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it (default "auto").}
+\item{eigen_tol}{Convergence tolerance of the eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it (default "auto").}
 \item{assign_labels}{How labels are assigned in the embedding (default "kmeans").}
 \item{degree}{Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result (default 3).}
 \item{coef0}{Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result (default 1).}

@@ -8,7 +8,7 @@ classdef Halton < mojolearn.Model
 %     d: Dimension, 1 to 10000 (int, required).
 %     scramble: Scramble each digit by a random linear map drawn from rng (bool, default true).
 %     optimization: Only None (str|None, default null).
-%     rng: The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
+%     rng: The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     seed: SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     device: Where the points are computed (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: random, reset, fast_forward

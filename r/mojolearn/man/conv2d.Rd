@@ -5,8 +5,8 @@
 \description{2-D convolution layer, as PyTorch's nn.Conv2d. The estimator Conv2d of the mojolearn core.}
 \usage{
 conv2d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1,
-    groups = 1, bias = TRUE, padding_mode = "zeros", random_state = 0, input_shape = NULL,
-    numeric_mode = NULL, device = NULL)
+    groups = 1, bias = TRUE, padding_mode = "zeros", random_state = NULL,
+    input_shape = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{in_channels}{Channels of the input (required).}
@@ -18,7 +18,7 @@ conv2d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation
 \item{groups}{Independent channel groups; groups == in_channels is a depthwise convolution (default 1).}
 \item{bias}{Add a learned bias per output channel (default TRUE).}
 \item{padding_mode}{'zeros', 'reflect', 'replicate' or 'circular' (default "zeros").}
-\item{random_state}{Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default 0).}
+\item{random_state}{Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{input_shape}{(C, H, W) of the rows transform takes (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

@@ -830,13 +830,13 @@ def main() raises:
     var keys36: List[String] = ["n_clusters", "eigen_solver", "verbose"]
     var values36 = List[SchemaValue]()
     values36.append(named_int(2))
-    values36.append(named_text("a"))
+    values36.append(named_text("arpack"))
     values36.append(named_bool(True))
     var akeys36: List[String] = ["affinity"]
     var arrays36 = List[FunctionArray]()
     arrays36.append(typed_array(2, 0.0))
     var heads36: List[String] = ["function cluster.spectral_clustering", "array affinity", "value n_clusters", "value eigen_solver", "value verbose"]
-    var parts36: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=TEXT|text=a", "kind=BOOL|number=1"]
+    var parts36: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=TEXT|text=arpack", "kind=BOOL|number=1"]
     try:
         _ = function_call(function_id(FN_CLUSTER_SPECTRAL_CLUSTERING), keys36, values36, akeys36, arrays36)
         if check(last_record(), heads36, parts36):

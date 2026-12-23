@@ -12,7 +12,7 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 378543131771183665
+SCHEMA_HASH = 1105818688312925449
 ABI_VERSION = 17
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18, 'text_column': 19}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
@@ -34,7 +34,7 @@ OPS_KEEP_STATE = frozenset((4, 5, 6, 7, 9, 10, 12, 13, 64))
 NOTICE_CATEGORIES = {1: 'UserWarning', 2: 'RuntimeWarning', 3: 'UndefinedMetricWarning', 4: 'DataConversionWarning', 5: 'DeprecationWarning', 6: 'ComplexWarning', 7: 'NumericProfileSpeedWarning', 8: 'FitFailedWarning', 9: 'OptimizeWarning', 10: 'ConstantInputWarning'}
 #: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the header words the runtime lays values out
 #: with after the move lanes (strided arrays, y as given, presented forms, the TREE value, ...)
-CORE_WORDS = {'CLASSES_GIVEN': -2, 'LAYOUT_Y_MATRIX': 4096, 'CALL_FORM_DST': 0, 'CALL_FORM_RESULT': 1, 'CALL_FORM_KEYWORDS': 3, 'PRESENT_ARRAY': 0, 'PRESENT_SCALAR': 1, 'PRESENT_TEXTS': 2, 'PRESENT_BOOL': 3, 'PRESENT_LIST': 4, 'PRESENT_NONE': 5, 'PRESENT_STATE': 6, 'PRESENT_STATES': 7, 'PRESENT_OPTIONAL': 8, 'RESULT_FORM_VALUE': 0, 'RESULT_FORM_FIELDS': 1, 'RESULT_FORM_STATE': 2, 'RESULT_FORM_STATES': 3, 'RESULT_FORM_NAMED_STATES': 4, 'LAYOUT_STRIDED': 2048, 'STRIDED_WORDS': 22, 'STRIDED_SWAP': 1, 'DTYPE_F16': 6, 'DTYPE_BOOL': 16, 'STRIDED_EPOCH_RATA_DIE': 2, 'STRIDED_INT_NA': 4, 'DTYPE_I16': 17, 'DTYPE_U16': 18, 'DTYPE_U64': 19, 'DTYPE_DATETIME': 20, 'SPARSE_DENSIFY': 4, 'DTYPE_TIMEDELTA': 23, 'RESULT_FIELD_WORDS': 15, 'VALUE_STRIDED': 64, 'VALUE_TREE': 16, 'TREE_LIST': 20, 'TREE_TUPLE': 21, 'TREE_DICT': 22, 'TREE_ARRAY': 23, 'NESTING_LIST': 1, 'NESTING_TUPLE': 2, 'NONE_NAN_BITS': 9221120238354910789, 'CALL_NOTICES': 2305843009213693952, 'NOTICED': 3, 'STATE_NO_SET_PARAMS': 576460752303423488, 'X_TABLE': 8192, 'TABLE_WORDS': 6, 'COLUMN_WORDS': 12, 'COLUMN_NUMBERS': 1, 'COLUMN_CELLS': 2, 'COLUMN_FIXED_TEXT': 3, 'COLUMN_ARROW': 4, 'COLUMN_CODES': 5, 'FIXED_UCS4': 1, 'FIXED_SWAPPED': 2, 'CELL_NONE': 0, 'CELL_INTEGER': 1, 'CELL_REAL': 2, 'CELL_TEXT': 3, 'CELL_NA': 4, 'CELL_WIDE': 5, 'CELL_OVERFLOW': 6, 'CELL_BAD_TEXT': 7, 'CELL_OTHER': 8, 'COLUMN_ONE_BASED': 1, 'LAYOUT_DEVICE': 16384, 'DEVICE_ARRAY_WORDS': 22, 'TEXT_OBJECTS': 32768, 'TEXT_FIXED': 1, 'FIELD_BYTES': 2}
+CORE_WORDS = {'CLASSES_GIVEN': -2, 'LAYOUT_Y_MATRIX': 4096, 'CALL_FORM_DST': 0, 'CALL_FORM_RESULT': 1, 'CALL_FORM_KEYWORDS': 3, 'PRESENT_ARRAY': 0, 'PRESENT_SCALAR': 1, 'PRESENT_TEXTS': 2, 'PRESENT_BOOL': 3, 'PRESENT_LIST': 4, 'PRESENT_NONE': 5, 'PRESENT_STATE': 6, 'PRESENT_STATES': 7, 'PRESENT_OPTIONAL': 8, 'RESULT_FORM_VALUE': 0, 'RESULT_FORM_FIELDS': 1, 'RESULT_FORM_STATE': 2, 'RESULT_FORM_STATES': 3, 'RESULT_FORM_NAMED_STATES': 4, 'LAYOUT_STRIDED': 2048, 'STRIDED_WORDS': 22, 'STRIDED_SWAP': 1, 'DTYPE_F16': 6, 'DTYPE_BOOL': 16, 'STRIDED_EPOCH_RATA_DIE': 2, 'STRIDED_INT_NA': 4, 'DTYPE_I16': 17, 'DTYPE_U16': 18, 'DTYPE_U64': 19, 'DTYPE_DATETIME': 20, 'SPARSE_DENSIFY': 4, 'DTYPE_TIMEDELTA': 23, 'RESULT_FIELD_WORDS': 15, 'VALUE_STRIDED': 64, 'VALUE_TREE': 16, 'TREE_LIST': 20, 'TREE_TUPLE': 21, 'TREE_DICT': 22, 'TREE_ARRAY': 23, 'NESTING_LIST': 1, 'NESTING_TUPLE': 2, 'NONE_NAN_BITS': 9221120238354910789, 'CALL_NOTICES': 2305843009213693952, 'NOTICED': 3, 'STATE_NO_SET_PARAMS': 576460752303423488, 'X_TABLE': 8192, 'TABLE_WORDS': 6, 'COLUMN_WORDS': 12, 'COLUMN_NUMBERS': 1, 'COLUMN_CELLS': 2, 'COLUMN_FIXED_TEXT': 3, 'COLUMN_ARROW': 4, 'COLUMN_CODES': 5, 'FIXED_UCS4': 1, 'FIXED_SWAPPED': 2, 'CELL_NONE': 0, 'CELL_INTEGER': 1, 'CELL_REAL': 2, 'CELL_TEXT': 3, 'CELL_NA': 4, 'CELL_WIDE': 5, 'CELL_OVERFLOW': 6, 'CELL_BAD_TEXT': 7, 'CELL_OTHER': 8, 'COLUMN_ONE_BASED': 1, 'LAYOUT_DEVICE': 16384, 'DEVICE_ARRAY_WORDS': 22, 'TEXT_OBJECTS': 32768, 'TEXT_FIXED': 1, 'FIELD_BYTES': 2, 'TEXT_COLUMN_LENGTHS': 1, 'TEXT_COLUMN_FIXED': 2}
 
 #: the public constants: {module ('' the package itself): {name: value}}
 CONSTANTS = {
@@ -169,6 +169,7 @@ CONSTANTS = {
 #: pointer); every entry returns int64_t. The runtime declares each once (`_runtime._declare`).
 C_SIGNATURES = {
     'mojolearn_array_contiguous': ('V', 'V', 'I',),
+    'mojolearn_array_nested': ('I', 'V', 'PI', 'V', 'I', 'I', 'I', 'V', 'I', 'PI',),
     'mojolearn_arrow_lend': ('V', 'V', 'V', 'V', 'V',),
     'mojolearn_arrow_release': ('V', 'V',),
     'mojolearn_core_abi_version': (),
@@ -196,7 +197,7 @@ C_SIGNATURES = {
     'mojolearn_estimator_describe': ('S', 'PI', 'PI', 'PI',),
     'mojolearn_estimator_folds': ('I', 'I', 'PI', 'I', 'PI', 'I',),
     'mojolearn_estimator_get_param': ('I', 'S', 'PI', 'PD', 'PI', 'V', 'I', 'PI', 'PI',),
-    'mojolearn_estimator_get_param_items': ('I', 'S', 'PD', 'I', 'PI', 'I', 'V', 'I', 'PI', 'PI',),
+    'mojolearn_estimator_get_param_items': ('I', 'S', 'I', 'PD', 'I', 'PI', 'I', 'V', 'I', 'PI', 'PI',),
     'mojolearn_estimator_get_param_shape': ('I', 'S', 'PI', 'PI', 'PI',),
     'mojolearn_estimator_get_param_sizes': ('I', 'S', 'PI', 'PI', 'PI',),
     'mojolearn_estimator_get_param_times': ('I', 'S', 'I', 'I', 'I', 'PI', 'I', 'PI',),
@@ -273,9 +274,11 @@ C_SIGNATURES = {
     'mojolearn_result_notice': ('I', 'I', 'PI', 'V', 'I', 'PI',),
     'mojolearn_result_read': ('I', 'PI', 'PI', 'I', 'V', 'I',),
     'mojolearn_result_shape': ('I', 'S', 'PI', 'PI',),
+    'mojolearn_sparse_write': ('V', 'V', 'I', 'PI',),
     'mojolearn_state_class': ('V', 'I', 'V', 'I', 'PI',),
     'mojolearn_state_load': ('V', 'I', 'I', 'S', 'PI', 'PI',),
     'mojolearn_state_save': ('I', 'I', 'V', 'I', 'PI',),
+    'mojolearn_text_values': ('V', 'S', 'V', 'I', 'PI',),
     'mojolearn_verify_count': (),
     'mojolearn_verify_coverage': ('PI',),
     'mojolearn_verify_find': ('S', 'PI',),

@@ -423,7 +423,7 @@ structure Params where
   normalizeY : Arg := .unset
   /-- Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows, so a later change to the caller's X never changes a prediction (scikit-learn's True behaviour) and False saves no memory. Default: `true`. -/
   copyXTrain : Arg := .unset
-  /-- Only None is accepted; multi-target models are not supported. Default: `none`. -/
+  /-- The number of targets of the prior that predict and sample_y answer before fit is called: with 2 or more, the mean and the standard deviation have shape (n_samples, n_targets), the covariance (n_samples, n_samples, n_targets) and the draws (n_samples_X, n_targets, n_samples). None is one target. When it is given, fit raises ValueError for a y of another number of targets. Default: `none`. -/
   nTargets : Arg := .unset
   /-- Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -440,27 +440,27 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new GaussianProcessRegressor "GaussianProcessRegressor"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the model to `X` and `y`, one value per row or, for several targets, an array of shape (n_samples, n_targets). The targets share one kernel and one factorization: alpha_ has one column per target, normalize_y centers and scales each column by itself, and the log marginal likelihood (the optimizer's objective too) is the sum over the targets. -/
 def fit (m : GaussianProcessRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 511 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
-/-- The posterior predictive mean at the rows of `X`, float32 of length n_samples, in the units of y (the normalize_y shift and scale are applied back). predict_std and predict_cov give the standard deviation or the covariance from the same query. Raises NotFittedError before fit, and ValueError when X has another number of features than the fit saw or a non-finite value. -/
+/-- The posterior predictive mean at the rows of `X`, float32 of length n_samples, or of shape (n_samples, n_targets) after a fit on several targets, in the units of y (the normalize_y shift and scale are applied back). predict_std and predict_cov give the standard deviation or the covariance from the same query. Before fit it is the mean of the kernel's prior, zeros, of shape (n_samples, n_targets) when n_targets is 2 or more. Raises ValueError when X has another number of features than the fit saw or a non-finite value. -/
 def predict (m : GaussianProcessRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 512 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The predictive standard deviation and mean at the rows of `X`, from one query: returns (std, mean), each float32 of length n_samples, in the units of y. A variance that rounding makes negative is set to zero; clamped_ and n_clamped_ record which. Raises NotFittedError before fit. Outputs: `std`: The predictive standard deviation; negative variances from rounding are clamped to zero (`clamped_`, `n_clamped_`); `mean`: The predictive mean, from the same query. -/
+/-- The predictive standard deviation and mean at the rows of `X`, from one query: returns (std, mean), each float32 of length n_samples, or of shape (n_samples, n_targets) after a fit on several targets, in the units of y. A variance that rounding makes negative is set to zero; clamped_ and n_clamped_ record which. Before fit they are the prior's: the square root of kernel(x, x) and zeros, each of shape (n_samples, n_targets) when n_targets is 2 or more. Outputs: `std`: The predictive standard deviation; negative variances from rounding are clamped to zero (`clamped_`, `n_clamped_`); `mean`: The predictive mean, from the same query. -/
 def predictStd (m : GaussianProcessRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 513 "predict_std" (Option.some X) Option.none Option.none kwargs
 
-/-- The posterior covariance and mean at the rows of `X`, from one query: returns (cov, mean), cov float32 of shape (n_samples, n_samples), exactly symmetric and not clamped, and mean float32 of length n_samples, in the units of y. The memory grows with the square of the number of rows. Raises an error before fit (the unfitted prior is not served). Outputs: `cov`: The posterior covariance k(X, X) - V^T V, exactly symmetric and not clamped; `mean`: The predictive mean, from the same query. -/
+/-- The posterior covariance and mean at the rows of `X`, from one query: returns (cov, mean), cov float32 of shape (n_samples, n_samples), exactly symmetric and not clamped, and mean float32 of length n_samples, in the units of y; after a fit on several targets cov has shape (n_samples, n_samples, n_targets) and mean (n_samples, n_targets). The memory grows with the square of the number of rows. Before fit they are the prior's: kernel(X, X), of shape (n_samples, n_samples, n_targets) when n_targets is 2 or more, and zeros. Outputs: `cov`: The posterior covariance k(X, X) - V^T V, exactly symmetric and not clamped; `mean`: The predictive mean, from the same query. -/
 def predictCov (m : GaussianProcessRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 514 "predict_cov" (Option.some X) Option.none Option.none kwargs
 
-/-- Draw `n_samples` joint samples of the posterior at the rows of `X`: a float32 array of shape (number of rows of X, n_samples), one column per draw, in the units of y. random_state seeds the draws: the same value gives the same draws on every device. Raises an error before fit (the unfitted prior is not sampled) and when n_samples is below 1. Keywords: `n_samples` (default 1): Number of joint draws; `random_state` (default 0): Seed of the draws, an int in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. -/
+/-- Draw `n_samples` joint samples of the posterior at the rows of `X`: a float32 array of shape (number of rows of X, n_samples), one column per draw, in the units of y; after a fit on several targets its shape is (number of rows of X, n_targets, n_samples), the targets drawn independently. random_state seeds the draws: the same value gives the same draws on every device. Before fit the draws are the kernel's prior's, of shape (number of rows of X, n_targets, n_samples) when n_targets is 2 or more, independent from target to target. Raises an error when n_samples is below 1. Keywords: `n_samples` (default 1): Number of joint draws; `random_state` (default 0): Seed of the draws, an int in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. -/
 def sampleY (m : GaussianProcessRegressor) (X : NDArray) (nSamples : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 515 "sample_y" (Option.some X) Option.none Option.none (Runtime.given #[("n_samples", nSamples), ("random_state", randomState)] kwargs)
 
-/-- The log marginal likelihood of the training data, a float64 value. With theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is evaluated at those hyperparameters, and with eval_gradient=True its gradient with respect to theta comes with it (returned as the pair (value, gradient)). kernel_ is never changed. Raises an error before fit, for eval_gradient=True without theta, and with theta None when the fit's Cholesky factorization failed (info_ not 0). Keywords: `theta` (default null): None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims), at which the likelihood is evaluated; `eval_gradient` (default false): Also return the gradient with respect to theta; requires a theta; `clone_kernel` (default true): Accepted for scikit-learn compatibility; kernel_ is never modified. Outputs: `log_likelihood`: The log marginal likelihood; `gradient`: Its gradient with respect to theta (eval_gradient=True); empty otherwise. -/
+/-- The log marginal likelihood of the training data, a float64 value, summed over the targets. With theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is evaluated at those hyperparameters, and with eval_gradient=True its gradient with respect to theta comes with it (returned as the pair (value, gradient)). kernel_ keeps the hyperparameters of the fit unless clone_kernel is False. Raises an error before fit, for eval_gradient=True without theta, and with theta None when the fit's Cholesky factorization failed (info_ not 0). Keywords: `theta` (default null): None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims), at which the likelihood is evaluated; `eval_gradient` (default false): Also return the gradient with respect to theta; requires a theta; `clone_kernel` (default true): True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_std, predict_cov and sample_y then use kernel_ at theta with the alpha_ and L_ of the fit. The value is the same. Outputs: `log_likelihood`: The log marginal likelihood; `gradient`: Its gradient with respect to theta, one entry per entry of theta; only with eval_gradient=True. -/
 def logMarginalLikelihood (m : GaussianProcessRegressor) (theta : Arg := .unset) (evalGradient : Arg := .unset) (cloneKernel : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 516 "log_marginal_likelihood" Option.none Option.none Option.none (Runtime.given #[("theta", theta), ("eval_gradient", evalGradient), ("clone_kernel", cloneKernel)] kwargs)
 
@@ -471,16 +471,16 @@ def score (m : GaussianProcessRegressor) (X : NDArray) (y : NDArray) (kwargs : K
 /-- The training inputs. (Python's `X_train_`, shape [n,d].) -/
 def XTrain_ (m : GaussianProcessRegressor) : IO Value := Runtime.attrDense m.model "X_train_" 0
 
-/-- The training targets, normalized when normalize_y=True. (Python's `y_train_`, shape [n].) -/
+/-- The training targets, normalized when normalize_y=True; one column per target for a 2-D `y`. (Python's `y_train_`, shape [n,t].) -/
 def yTrain_ (m : GaussianProcessRegressor) : IO Value := Runtime.attrDense m.model "y_train_" 0
 
 /-- Lower Cholesky factor of K + alpha * I. (Python's `L_`, shape [n,n].) -/
 def L_ (m : GaussianProcessRegressor) : IO Value := Runtime.attrDense m.model "L_" 0
 
-/-- Dual coefficients (K + alpha * I)^-1 y. (Python's `alpha_`, shape [n].) -/
+/-- Dual coefficients (K + alpha * I)^-1 y, one column per target for a 2-D `y`. (Python's `alpha_`, shape [n,t].) -/
 def alpha_ (m : GaussianProcessRegressor) : IO Value := Runtime.attrDense m.model "alpha_" 0
 
-/-- Log marginal likelihood of the fitted kernel. (Python's `log_marginal_likelihood_value_`, shape scalar.) -/
+/-- Log marginal likelihood of the fitted kernel, summed over the targets. (Python's `log_marginal_likelihood_value_`, shape scalar.) -/
 def logMarginalLikelihoodValue_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "log_marginal_likelihood_value_"
 
 /-- LAPACK's Cholesky code; 0 means L_ is a valid factor. (Python's `info_`, shape scalar.) -/
@@ -489,11 +489,11 @@ def info_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "inf
 /-- The Cholesky panel width used. (Python's `nb_`, shape scalar.) -/
 def nb_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "nb_"
 
-/-- The training target mean predict adds back (0 unless normalize_y). (Python's `_y_train_mean`, shape scalar.) -/
-def _yTrainMean (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "_y_train_mean"
+/-- The training target mean predict adds back (0 unless normalize_y), one per target for a 2-D `y`. (Python's `_y_train_mean`, shape [t].) -/
+def _yTrainMean (m : GaussianProcessRegressor) : IO Value := Runtime.attrDense m.model "_y_train_mean" 1
 
-/-- The training target scale predict applies (1 unless normalize_y). (Python's `_y_train_std`, shape scalar.) -/
-def _yTrainStd (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "_y_train_std"
+/-- The training target scale predict applies (1 unless normalize_y), one per target for a 2-D `y`. (Python's `_y_train_std`, shape [t].) -/
+def _yTrainStd (m : GaussianProcessRegressor) : IO Value := Runtime.attrDense m.model "_y_train_std" 1
 
 /-- The value added to the kernel diagonal that the fit used. (Python's `alpha_used_`, shape scalar.) -/
 def alphaUsed_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "alpha_used_"
@@ -539,7 +539,7 @@ structure Params where
   nRestartsOptimizer : Arg := .unset
   /-- Maximum number of Newton iterations per binary fit. Default: `100`. -/
   maxIterPredict : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); after it, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory. Default: `true`. -/
   copyXTrain : Arg := .unset
@@ -578,7 +578,7 @@ def predictProba (m : GaussianProcessClassifier) (X : NDArray) (kwargs : Kwargs 
 def latentMeanAndVariance (m : GaussianProcessClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 521 "latent_mean_and_variance" (Option.some X) Option.none Option.none kwargs
 
-/-- The log marginal likelihood computed during fit, a float64 value: the binary fit's, or with more than two classes the mean over the one-vs-rest fits. Only theta=None and eval_gradient=False are served: a theta raises NotImplementedError and a true eval_gradient an error. Raises an error before fit. Keywords: `theta` (default null): Only None is accepted: the value computed during fit; `eval_gradient` (default false): Only False is accepted (a gradient needs a theta); `clone_kernel` (default true): Accepted for scikit-learn compatibility; ignored. Outputs: `log_likelihood`: The log marginal likelihood computed during fit (log_marginal_likelihood_value_). -/
+/-- The log marginal likelihood of the Laplace approximation, a float64 value: the binary problem's, or with more than two classes the mean over the one-vs-rest problems. With theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is evaluated at those hyperparameters: one theta for every class, or with more than two classes n_classes thetas after one another, each class at its own. Each evaluation searches for the mode for at most max_iter_predict iterations: from zero, or with warm_start=True from the mode the fit or the last evaluation found, so there the value also depends on the calls before it. With eval_gradient=True, for two classes, its gradient with respect to theta comes with it (returned as the pair (value, gradient)). kernel_ keeps the hyperparameters of the fit unless clone_kernel is False. Raises an error before fit, for eval_gradient=True without theta, and NotImplementedError for eval_gradient=True with more than two classes, as in scikit-learn. Keywords: `theta` (default null): None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims, or n_classes times as many with more than two classes), at which the likelihood is evaluated; `eval_gradient` (default false): Also return the gradient with respect to theta; requires a theta and two classes; `clone_kernel` (default true): True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel: read estimators_[i].kernel_ (kernel_ then raises ValueError). The value is the same. Outputs: `log_likelihood`: The log marginal likelihood; `gradient`: Its gradient with respect to theta, one entry per entry of theta; only with eval_gradient=True. -/
 def logMarginalLikelihood (m : GaussianProcessClassifier) (theta : Arg := .unset) (evalGradient : Arg := .unset) (cloneKernel : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 522 "log_marginal_likelihood" Option.none Option.none Option.none (Runtime.given #[("theta", theta), ("eval_gradient", evalGradient), ("clone_kernel", cloneKernel)] kwargs)
 
@@ -619,7 +619,7 @@ def pi_ (m : GaussianProcessClassifier) : IO Value := Runtime.attrDense m.model 
 /-- The binary model's square root of W, two classes only. (Python's `W_sr_`, shape [n].) -/
 def WSr_ (m : GaussianProcessClassifier) : IO Value := Runtime.attrDense m.model "W_sr_" 0
 
-/-- The fitted kernel (the kernel passed, as used). (Python's `kernel_`, shape scalar.) -/
+/-- The fitted kernel (the kernel passed, as used); for more than two classes a CompoundKernel, one kernel per one-vs-rest fit. (Python's `kernel_`, shape scalar.) -/
 def kernel_ (m : GaussianProcessClassifier) : IO Value := Runtime.attr m.model "kernel_"
 
 /-- The binary Laplace models: one, or one per class past two. (Python's `estimators_`, shape scalar.) -/
@@ -1440,7 +1440,7 @@ structure Params where
   contamination : Arg := .unset
   /-- Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits on the same data holds the same trees as one fitted cold with that n_estimators and the same random_state. max_samples_ and offset_ are those of the last fit's data over every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features raises ValueError. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: `none`. -/
   nJobs : Arg := .unset
@@ -2148,13 +2148,13 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: `true`. -/
   copyX : Arg := .unset
-  /-- Read by scikit-learn's iterative solvers only ('sparse_cg', 'lsqr', 'sag', 'saga', 'lbfgs'); the closed-form solve runs no iterations, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'. Default: `none`. -/
+  /-- The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The closed-form solve of positive=False runs no iterations, as with scikit-learn's 'svd' and 'cholesky'. Default: `none`. -/
   maxIter : Arg := .unset
-  /-- Read by scikit-learn's iterative solvers only; the closed-form solve is exact, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'. Default: `0.0001`. -/
+  /-- With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve of positive=False has no tolerance, as with scikit-learn's 'svd' and 'cholesky'. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- 'auto' (the default and the one solver): the closed-form solve by an eigendecomposition of the Gram matrix; it gives the solution scikit-learn's closed-form solvers give, in float32. The other scikit-learn solvers raise NotImplementedError. One of: "auto". Default: `"auto"`. -/
+  /-- 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, which gives the solution scikit-learn's closed-form solvers give, in float32; with positive=True it takes 'lbfgs'. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). The other scikit-learn solvers raise NotImplementedError. One of: "auto", "lbfgs". Default: `"auto"`. -/
   solver : Arg := .unset
-  /-- Only False is supported; True raises NotImplementedError. Default: `false`. -/
+  /-- When True, forces the coefficients to be non-negative (every row of `coef_` for a 2-D `y`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: `false`. -/
   positive : Arg := .unset
   /-- Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -2183,16 +2183,16 @@ def predict (m : Ridge) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
 def score (m : Ridge) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 577 "score" (Option.some X) (Option.some y) Option.none kwargs
 
-/-- The fitted coefficients, one row per target for a 2-D `y`. (Python's `coef_`, shape [t,d].) -/
+/-- The fitted coefficients: shape (n_features,) for one target (a `y` of shape (n_samples,) or (n_samples, 1)), else (n_targets, n_features). (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : Ridge) : IO Value := Runtime.attrDense m.model "coef_" 0
 
-/-- The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
+/-- The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
 def intercept_ (m : Ridge) : IO Value := Runtime.attrDense m.model "intercept_" 1
 
-/-- The solver used, always 'eig' (the closed-form eigen solve). (Python's `solver_`, shape scalar.) -/
+/-- The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True. (Python's `solver_`, shape scalar.) -/
 def solver_ (m : Ridge) : IO Value := Runtime.attr m.model "solver_"
 
-/-- None: the closed-form solve runs no iterations (scikit-learn's value for its closed-form solvers). (Python's `n_iter_`, shape scalar.) -/
+/-- None (scikit-learn's value for its closed-form and 'lbfgs' solvers). (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : Ridge) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/

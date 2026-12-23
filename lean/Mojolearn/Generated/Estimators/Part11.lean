@@ -33,19 +33,19 @@ mojolearn_new MultiStepLR "MultiStepLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : MultiStepLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2488 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2491 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2489 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2492 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2490 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2493 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : MultiStepLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2491 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2494 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : MultiStepLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -89,19 +89,19 @@ mojolearn_new CosineAnnealingLR "CosineAnnealingLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : CosineAnnealingLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2492 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2495 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : CosineAnnealingLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2493 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2496 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_max and eta_min. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : CosineAnnealingLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2494 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2497 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CosineAnnealingLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2495 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2498 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CosineAnnealingLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -150,19 +150,19 @@ mojolearn_new CosineAnnealingWarmRestarts "CosineAnnealingWarmRestarts"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; a whole epoch: last_epoch set to it. -/
 def step (m : CosineAnnealingWarmRestarts) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2496 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2499 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : CosineAnnealingWarmRestarts) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2497 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2500 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_0, T_mult and eta_min. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : CosineAnnealingWarmRestarts) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2498 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2501 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CosineAnnealingWarmRestarts) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2499 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2502 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CosineAnnealingWarmRestarts) : IO Value := Runtime.attr m.model "last_epoch"
@@ -222,19 +222,19 @@ mojolearn_new ReduceLROnPlateau "ReduceLROnPlateau"
 
 /-- One epoch's end with its metric: the rate of each parameter group falls by factor after patience epochs without improvement (then cooldown epochs of no counting). Returns None. Keywords: `metrics` (required): The epoch's monitored quantity (a loss, an accuracy); `epoch` (default null): None: the next epoch (PyTorch's deprecated form sets it). -/
 def step (m : ReduceLROnPlateau) (metrics : Arg := .unset) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2500 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("metrics", metrics), ("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2503 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("metrics", metrics), ("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates after the last step (or at construction), one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2501 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2504 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2502 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2505 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters, best metric and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ReduceLROnPlateau) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2503 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2506 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "last_epoch"
@@ -295,19 +295,19 @@ mojolearn_new LinearLR "LinearLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : LinearLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2504 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2507 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : LinearLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2505 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2508 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, start_factor, end_factor and total_iters. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : LinearLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2506 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2509 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : LinearLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2507 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2510 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : LinearLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -357,19 +357,19 @@ mojolearn_new PolynomialLR "PolynomialLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : PolynomialLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2508 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2511 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : PolynomialLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2509 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2512 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_iters and power. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : PolynomialLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2510 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2513 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : PolynomialLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2511 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2514 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : PolynomialLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -434,19 +434,19 @@ mojolearn_new CyclicLR "CyclicLR"
 
 /-- Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None. Keywords: `epoch` (default null): None: the next step; a step: last_epoch set to it. -/
 def step (m : CyclicLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2512 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2515 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2513 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2516 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2514 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2517 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CyclicLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2515 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2518 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The steps taken (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CyclicLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -499,19 +499,19 @@ mojolearn_new ConstantLR "ConstantLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : ConstantLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2516 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2519 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2517 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2520 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, factor and total_iters. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2518 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2521 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ConstantLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2519 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2522 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : ConstantLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -558,19 +558,19 @@ mojolearn_new SequentialLR "SequentialLR"
 
 /-- Advance one epoch: the schedule of the current milestone steps (and starts at its epoch 0 at its milestone); each parameter group's rate is written into the optimizer. Returns None. -/
 def step (m : SequentialLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2520 "step" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2523 "step" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : SequentialLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2521 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2524 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict, as PyTorch's: last_epoch, _step_count, base_lrs, _last_lr and `_schedulers`, each held schedule's own state dict. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : SequentialLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2522 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2525 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned, the held schedules' states with it. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : SequentialLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2523 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2526 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : SequentialLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -607,19 +607,19 @@ mojolearn_new ChainedScheduler "ChainedScheduler"
 
 /-- Step every held schedule one epoch and write each parameter group's composed rate into the optimizer. Returns None. -/
 def step (m : ChainedScheduler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2524 "step" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2527 "step" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : ChainedScheduler) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2525 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2528 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict, as PyTorch's: _last_lr and `_schedulers`, each held schedule's own state dict. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : ChainedScheduler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2526 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2529 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned, the held schedules' states with it. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ChainedScheduler) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2527 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2530 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : ChainedScheduler) : IO Value := Runtime.attr m.model "optimizer"
@@ -679,6 +679,40 @@ mojolearn_new MultiplicativeLR "MultiplicativeLR"
 mojolearn_common MultiplicativeLR "MultiplicativeLR"
 
 end MultiplicativeLR
+
+/-- Several kernels held side by side: `kernel_` of a GaussianProcessClassifier of more than two classes, one kernel per one-vs-rest fit. An estimator does not take it as its `kernel`.
+
+Make it with `CompoundKernel.new`. Fitted attributes: `nDims`, `theta`, `bounds`, `kernels`. -/
+mojolearn_model CompoundKernel
+
+namespace CompoundKernel
+
+/-- The parameters of `CompoundKernel` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The kernels, in order. Required. -/
+  kernels : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("kernels", p.kernels)]
+
+mojolearn_new CompoundKernel "CompoundKernel"
+
+/-- Number of free hyperparameters of all the kernels (the length of theta). (Python's `n_dims`, shape scalar.) -/
+def nDims (m : CompoundKernel) : IO Value := Runtime.attr m.model "n_dims"
+
+/-- Natural log of the free hyperparameters, one kernel's after another's. (Python's `theta`, shape [t].) -/
+def theta (m : CompoundKernel) : IO Value := Runtime.attrDense m.model "theta" 1
+
+/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
+def bounds (m : CompoundKernel) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+/-- The kernels, in order. (Python's `kernels`, shape scalar.) -/
+def kernels (m : CompoundKernel) : IO Value := Runtime.attr m.model "kernels"
+
+mojolearn_common CompoundKernel "CompoundKernel"
+
+end CompoundKernel
 
 /-- A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 
@@ -1365,27 +1399,5 @@ mojolearn_new Mish "Mish"
 mojolearn_common Mish "Mish"
 
 end Mish
-
-/-- A hard swish activation, x relu6(x + 3) / 6, as PyTorch's nn.Hardswish, for Sequential.
-
-Make it with `Hardswish.new`. -/
-mojolearn_model Hardswish
-
-namespace Hardswish
-
-/-- The parameters of `Hardswish` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("inplace", p.inplace)]
-
-mojolearn_new Hardswish "Hardswish"
-
-mojolearn_common Hardswish "Hardswish"
-
-end Hardswish
 
 end Mojolearn

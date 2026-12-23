@@ -41,7 +41,7 @@ ESTIMATORS = [
     ('omp', 'OrthogonalMatchingPursuit', {}, True, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 'targets', [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], 'predict', 2),
     ('qn_regressor', 'QNRegressor', {}, True, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 'targets', [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], 'predict', 1),
     ('kernel_ridge', 'KernelRidge', {}, True, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 'targets', [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], 'predict', 2),
-    ('gaussian_process', 'GaussianProcessRegressor', {}, True, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 'targets', [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], 'predict', 1),
+    ('gaussian_process', 'GaussianProcessRegressor', {}, True, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 'targets', [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], 'predict', 2),
     ('nystroem', 'Nystroem', {}, True, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], None, None, 'transform', 2),
     ('gaussian_nb', 'GaussianNB', {}, True, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 'labels', [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], 'predict_proba', 2),
     ('gaussian_mixture', 'GaussianMixture', {}, True, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], None, None, 'predict_proba', 2),
@@ -104,9 +104,11 @@ STATE_FUNCTIONS = {'adapters.h5ad.write_h5ad': ('adapters.h5ad', 'write_h5ad'), 
 STATE_H5AD = [
     ('state_h5ad_round_trip', 'xlang_round_trip.h5ad', [('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X'), ('obsm', 'X_pca', 'F64', (1, 2), [0.5, -1.5], 'obsm.X_pca'), ('layers', 'counts', 'F32', (1, 6), [1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 'layers.counts'), ('var', 'gene_name', 'TEXT', (6, 1), ['a', 'bb', '', 'ccc', 'dddd', 'eeeee'], 'var.gene_name'), ('obs', 'label', 'TEXT', (1, 1), ['only'], 'obs.label')], 'data', 'pp.normalize_total', '{"target_sum": 12.0, "layer": "counts"}'),
 ]
-#: (case, source, input shape, fill, input name, part)
+#: (case, source, [(input name, dtype, shape, values or None: the fill)], fill, output index, part)
 STATE_IMPORT = [
-    ('state_import_model', 'mnist-12-opset13.onnx', (1, 1, 28, 28), 0.5, 'Input3', 'Plus214_Output_0'),
+    ('state_import_model', 'mnist-12-opset13.onnx', [('Input3', 'F32', (1, 1, 28, 28), None)], 0.5, 0, 'Plus214_Output_0'),
+    ('state_import_mobilenet', 'mobilenet_v3_small.onnx', [('x', 'F32', (1, 3, 224, 224), None)], 0.5, 0, 'addmm_1'),
+    ('state_import_bert', 'bert_tiny.onnx', [('input_ids', 'I64', (1, 16), [101, 1996, 2168, 9017, 2006, 2296, 2051, 1998, 3086, 1010, 1012, 102, 0, 0, 0, 0]), ('attention_mask', 'I64', (1, 16), [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0])], 0.5, 1, 'pooler_output'),
 ]
 
 DTYPES = {'F32': np.float32, 'F64': np.float64, 'I32': np.int32, 'I64': np.int64}
@@ -247,14 +249,17 @@ def main():
                 (text_line if dtype == 'TEXT' else answer_line)(case, part, back.get(slot, key)[field])
             except Exception as error:  # noqa: BLE001 - the error's text is the case's line
                 refused(case, part, error)
-    for case, source, shape, fill, input_name, part in STATE_IMPORT:
+    for case, source, inputs, fill, index, part in STATE_IMPORT:
         run += 1
         try:
             module, name = STATE_FUNCTIONS['import_model']
             program = FUNCTIONS[module][name](source)
-            answer = program.run({input_name: np.full(shape, fill, dtype=np.float32)})
-            # (a one-output program's run answers the array; several outputs a tuple, the first the case's)
-            answer_line(case, part, answer[0] if isinstance(answer, (tuple, list)) else answer)
+            # (lane w705b) every input of the model, by its name
+            answer = program.run({key: np.full(shape, fill, dtype=DTYPES[dtype]) if values is None
+                                  else np.array(values, dtype=DTYPES[dtype]).reshape(shape)
+                                  for key, dtype, shape, values in inputs})
+            # (a one-output program's run answers the array; several outputs a tuple, item `index` the case's)
+            answer_line(case, part, answer[index] if isinstance(answer, (tuple, list)) else answer)
         except Exception as error:  # noqa: BLE001 - the error's text is the case's line
             refused(case, part, error)
     print('XLANG_END\t%d' % run)

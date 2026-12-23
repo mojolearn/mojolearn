@@ -63,11 +63,12 @@ classdef KernelDensity < mojolearn.Model
         end
 
         function varargout = sample(obj, varargin)
-            %SAMPLE  The Python method sample (keywords: n_samples, random_state). Draw n_samples rows from the estimated density: each draw picks a training row (by its sample weight) and adds the kernel's random offset of scale bandwidth. Only the 'gaussian' and 'tophat' kernels can be sampled. Returns a float32 array of shape (n_samples, n_features). random_state seeds the draws; None draws a new seed each call. Raises NotFittedError before fit and NotImplementedError for another kernel.
+            %SAMPLE  The Python method sample (keywords: n_samples, random_state). Draw n_samples rows from the estimated density: each draw picks a training row (by its sample weight) and adds the kernel's random offset of scale bandwidth. Only the 'gaussian' and 'tophat' kernels can be sampled. Returns a float32 array of shape (n_samples, n_features). random_state seeds the draws; with no seed the draws are the same on every call, where scikit-learn's differ, so pass a seed of your own for different draws. Raises NotFittedError before fit and NotImplementedError for another kernel.
             %   n_samples: Number of rows to draw (int, default 1).
-            %   random_state: Seed of the draws; None draws a new seed each call. Also takes a `RandomStream`: each call
-            %     draws its next seed from the stream, so repeated calls differ in a reproducible sequence
-            %     (int|None|estimator, default null).
+            %   random_state: Seed of the draws. None (the default) is the fixed seed 0: the same draws on every call,
+            %     where scikit-learn's None draws new ones. Also takes a `RandomStream`: each call draws its next seed
+            %     from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default
+            %     null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sample', varargin{:});
         end
     end

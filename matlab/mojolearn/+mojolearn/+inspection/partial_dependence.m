@@ -1,5 +1,5 @@
 function varargout = partial_dependence(varargin)
-%PARTIAL_DEPENDENCE  Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+%PARTIAL_DEPENDENCE  Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion').
 %   [grid_values, average, individual] = mojolearn.inspection.partial_dependence(estimator, X, features, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
@@ -8,11 +8,11 @@ function varargout = partial_dependence(varargin)
 %     features: The column numbers whose joint partial dependence is computed (one or two columns, as usual) (int|list, required).
 %     categorical_features: A mask of n_features bools or column numbers: a categorical feature's grid is its unique values (list|None, default null).
 %     feature_names: Only None is accepted: features are column numbers (list|None, default null).
-%     response_method: A classifier's response: 'auto' is predict_proba when it has one, else decision_function. A regressor's is predict ('auto' only) (str, default "auto").
+%     response_method: A classifier's response: 'auto' is predict_proba when it has one, else decision_function; with method='recursion' it is decision_function, and 'predict_proba' raises ValueError. A regressor's is predict ('auto' only) (str, default "auto").
 %     percentiles: The lower and upper percentiles (scipy's mquantiles) between which a feature's evenly spaced grid lies (tuple, default [0.05, 0.95]).
 %     grid_resolution: The grid points per feature; a feature with fewer unique values uses them (int, default 100).
 %     custom_values: Only None is accepted: each feature's grid is built from X (dict|None, default null).
-%     method: 'brute' (and 'auto', which is 'brute' here): the estimator's response over the data at each grid point. 'recursion', the trees' weighted traversal, is refused in words naming 'brute' (str, default "auto").
+%     method: 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute' (str, default "auto").
 %     kind: 'average' (the mean response), 'individual' (every row's response) or 'both' (str, default "average").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: grid_values, average, individual

@@ -12,11 +12,11 @@ ridge_classifier(alpha = 1.0, ..., fit_intercept = TRUE, copy_X = TRUE, max_iter
 \item{alpha}{The l2 penalty strength, >= 0 (default 1.0).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
-\item{max_iter}{Accepted for scikit-learn compatibility; the direct solve has no iterations (default NULL).}
-\item{tol}{Accepted for scikit-learn compatibility; the direct solve has no tolerance (default 0.0001).}
+\item{max_iter}{The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The direct solve of positive=False has no iterations, as scikit-learn's 'cholesky' (default NULL).}
+\item{tol}{With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The direct solve of positive=False has no tolerance, as scikit-learn's 'cholesky' (default 0.0001).}
 \item{class_weight}{Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)) (default NULL).}
-\item{solver}{Both values solve the normal equations by Cholesky (default "auto").}
-\item{positive}{Only False is supported (default FALSE).}
+\item{solver}{'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name and needs positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point (default "auto").}
+\item{positive}{When True, forces the coefficients to be non-negative (every row of `coef_`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it (default FALSE).}
 \item{random_state}{Accepted for scikit-learn compatibility; unused (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

@@ -702,20 +702,59 @@ fn main() {
     // state_import_model
     {
         run += 1;
-        let x = vec![0.5f32; 784];
+        let x0 = vec![0.5f32; 784];
         let answered = (|| -> mojolearn::Result<Outputs> {
             let program = mojolearn::functions::import_model(Value::Text("mnist-12-opset13.onnx".to_owned())).call()?;
-            program.run(&[("Input3", ArrayRef::new(&x, &[1, 1, 28, 28])?)], &Options::new())
+            program.run(&[("Input3", ArrayRef::new(&x0, &[1, 1, 28, 28])?)], &Options::new())
         })();
         match answered {
-            Ok(o) => match o.list("outputs").and_then(|items| items.first()) {
+            Ok(o) => match o.list("outputs").and_then(|items| items.get(0)) {
                 Some(FunctionOutput::Array(a)) => match nd_ref(a) {
                     Ok(r) => digest("state_import_model", "Plus214_Output_0", r),
                     Err(t) => refused("state_import_model", "Plus214_Output_0", &t),
                 },
-                other => refused("state_import_model", "Plus214_Output_0", &format!("the run's first output is {other:?}")),
+                other => refused("state_import_model", "Plus214_Output_0", &format!("the run's output is {other:?}")),
             },
             Err(e) => refused("state_import_model", "Plus214_Output_0", e.text()),
+        }
+    }
+    // state_import_mobilenet
+    {
+        run += 1;
+        let x0 = vec![0.5f32; 150528];
+        let answered = (|| -> mojolearn::Result<Outputs> {
+            let program = mojolearn::functions::import_model(Value::Text("mobilenet_v3_small.onnx".to_owned())).call()?;
+            program.run(&[("x", ArrayRef::new(&x0, &[1, 3, 224, 224])?)], &Options::new())
+        })();
+        match answered {
+            Ok(o) => match o.list("outputs").and_then(|items| items.get(0)) {
+                Some(FunctionOutput::Array(a)) => match nd_ref(a) {
+                    Ok(r) => digest("state_import_mobilenet", "addmm_1", r),
+                    Err(t) => refused("state_import_mobilenet", "addmm_1", &t),
+                },
+                other => refused("state_import_mobilenet", "addmm_1", &format!("the run's output is {other:?}")),
+            },
+            Err(e) => refused("state_import_mobilenet", "addmm_1", e.text()),
+        }
+    }
+    // state_import_bert
+    {
+        run += 1;
+        let x0: [i64; 16] = [101, 1996, 2168, 9017, 2006, 2296, 2051, 1998, 3086, 1010, 1012, 102, 0, 0, 0, 0];
+        let x1: [i64; 16] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0];
+        let answered = (|| -> mojolearn::Result<Outputs> {
+            let program = mojolearn::functions::import_model(Value::Text("bert_tiny.onnx".to_owned())).call()?;
+            program.run(&[("input_ids", ArrayRef::new(&x0, &[1, 16])?), ("attention_mask", ArrayRef::new(&x1, &[1, 16])?)], &Options::new())
+        })();
+        match answered {
+            Ok(o) => match o.list("outputs").and_then(|items| items.get(1)) {
+                Some(FunctionOutput::Array(a)) => match nd_ref(a) {
+                    Ok(r) => digest("state_import_bert", "pooler_output", r),
+                    Err(t) => refused("state_import_bert", "pooler_output", &t),
+                },
+                other => refused("state_import_bert", "pooler_output", &format!("the run's output is {other:?}")),
+            },
+            Err(e) => refused("state_import_bert", "pooler_output", e.text()),
         }
     }
     let _ = std::fs::remove_dir(&dir);

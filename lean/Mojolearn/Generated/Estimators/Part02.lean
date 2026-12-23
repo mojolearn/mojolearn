@@ -154,11 +154,11 @@ structure Params where
   warmStart : Arg := .unset
   /-- Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: `none`. -/
   maxSamples : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- Where the model is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -216,7 +216,7 @@ def predictWithLeaves (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs 
 /-- Out-of-bag accuracy; present when `oob_score=True`. (Python's `oob_score_`, shape scalar.) -/
 def oobScore_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "oob_score_"
 
-/-- Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`. (Python's `oob_decision_function_`, shape [n,c].) -/
+/-- Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`. (Python's `oob_decision_function_`, shape [n,c].) -/
 def oobDecisionFunction_ (m : ExtraTreesClassifier) : IO Value := Runtime.attrDense m.model "oob_decision_function_" 1
 
 /-- Number of trees in the model. (Python's `n_trees`, shape scalar.) -/
@@ -315,11 +315,11 @@ structure Params where
   verbose : Arg := .unset
   /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: `none`. -/
   maxSamples : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- Where the model is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -369,7 +369,7 @@ def predictWithLeaves (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs :
 /-- Out-of-bag R^2; present when `oob_score=True`. (Python's `oob_score_`, shape scalar.) -/
 def oobScore_ (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "oob_score_"
 
-/-- Out-of-bag predictions, float64; present when `oob_score=True`. (Python's `oob_prediction_`, shape [n,t].) -/
+/-- Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`. (Python's `oob_prediction_`, shape [n,t].) -/
 def oobPrediction_ (m : ExtraTreesRegressor) : IO Value := Runtime.attrDense m.model "oob_prediction_" 1
 
 /-- Number of trees in the model. (Python's `n_trees`, shape scalar.) -/
@@ -2159,15 +2159,15 @@ structure Params where
   randomState : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
-  /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError, and oob_score=True while adding trees raises NotImplementedError. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. oob_score=True scores every tree; set for a refit that adds none, it is computed over the fitted trees. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. The out-of-bag score is of the pruned trees. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
   maxSamples : Arg := .unset
-  /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32. Default: `none`. -/
+  /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: `-1`. -/
   maxLeaves : Arg := .unset
@@ -2332,11 +2332,11 @@ structure Params where
   verbose : Arg := .unset
   /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error' and 'poisson'. The out-of-bag score is of the pruned trees. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
   maxSamples : Arg := .unset
-  /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32. Default: `none`. -/
+  /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: `-1`. -/
   maxLeaves : Arg := .unset
@@ -2524,7 +2524,7 @@ structure Params where
   growPolicy : Arg := .unset
   /-- The Lossguide leaf budget (CatBoost's default 31, cap 65536). Default: `none`. -/
   maxLeaves : Arg := .unset
-  /-- A leaf with at most this many rows is terminal. Default: `1`. -/
+  /-- A leaf with at most this many rows is terminal. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Default: `1`. -/
   minDataInLeaf : Arg := .unset
   /-- Strict lower bound on a split's improvement in the selected score. Default: `none`. -/
   minSplitGain : Arg := .unset
@@ -2663,17 +2663,17 @@ structure Params where
   subsample : Arg := .unset
   /-- Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients. One of: "deprecated", "friedman_mse", "squared_error". Default: `"deprecated"`. -/
   criterion : Arg := .unset
-  /-- The minimum number of rows a node needs to be split. Only the count form is taken; a fraction of the rows is refused. With more than two classes the trees are symmetric and only 2 is taken. Default: `2`. -/
+  /-- The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. Only the count form is taken; a fraction of the rows is refused. Above 2, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does. Default: `2`. -/
   minSamplesSplit : Arg := .unset
-  /-- The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). Only the count form is taken; a fraction of the rows is refused. With more than two classes the trees are symmetric and only 1 is taken. Default: `1`. -/
+  /-- The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). Only the count form is taken; a fraction of the rows is refused. Above 1, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does. Default: `1`. -/
   minSamplesLeaf : Arg := .unset
-  /-- The minimum summed sample weight of a leaf, as a fraction of the total weight; with min_samples_leaf the larger of the two bounds holds. With more than two classes only 0.0 is taken. Default: `0.0`. -/
+  /-- The minimum summed sample weight of a leaf, as a fraction of the weight the tree is fitted on (with subsample below 1, of the drawn rows); with min_samples_leaf the larger of the two bounds holds. Default: `0.0`. -/
   minWeightFractionLeaf : Arg := .unset
   /-- The maximum depth of each tree. None is taken as 16, the deepest tree built. Default: `3`. -/
   maxDepth : Arg := .unset
-  /-- Only 0.0 is accepted. Default: `0.0`. -/
+  /-- A node is split only if the split decreases the impurity (the squared error of the stage's gradients) by at least this value, weighted by the node's share of the training weight: N_t / N * (impurity - N_tR / N_t * right_impurity - N_tL / N_t * left_impurity). With subsample below 1 the counts and the total are those of the rows the tree was fitted on. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and the rule applies to each. Default: `0.0`. -/
   minImpurityDecrease : Arg := .unset
-  /-- None starts every row at the log-odds of the class frequencies (two classes) or at zero (more classes); 'zero' starts at zero. One of: "zero". Default: `none`. -/
+  /-- None starts every row at the class frequencies, as scikit-learn does: their log-odds (two classes) or the log of each class's frequency less the last class's (more classes); 'zero' starts at zero. One of: "zero". Default: `none`. -/
   init : Arg := .unset
   /-- The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -2681,9 +2681,9 @@ structure Params where
   maxFeatures : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: `0`. -/
   verbose : Arg := .unset
-  /-- Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. With more than two classes the trees are symmetric and only None is taken. Default: `none`. -/
+  /-- Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. Set, a classifier of more than two classes grows one such tree per class each stage, as scikit-learn does. Default: `none`. -/
   maxLeafNodes : Arg := .unset
-  /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
+  /-- When True, a fit keeps the stages of the previous fit and adds n_estimators - n_estimators_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that n_estimators (the row and feature draws continue where the kept stages left them). The features keep the bins of the first fit, and a changed loss applies to the new stages only. Early stopping starts afresh and scores the whole model after each new stage. The kept trees take the current learning_rate, as in scikit-learn. A smaller n_estimators, or data with another number of features or classes, raises ValueError; an unchanged n_estimators adds no stage. Default: `false`. -/
   warmStart : Arg := .unset
   /-- The fraction of the training rows set aside, stratified by class, to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set. Default: `0.1`. -/
   validationFraction : Arg := .unset
@@ -2691,7 +2691,7 @@ structure Params where
   nIterNoChange : Arg := .unset
   /-- Early stopping's tolerance: with n_iter_no_change set, a stage counts as an improvement when its validation loss plus tol is below one of the last n_iter_no_change accepted losses, and the fit stops at the first stage that is not. Without n_iter_no_change it has no effect. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each stage's tree after it is grown and before its leaves are estimated (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha; a node's impurity is the squared error of the stage's gradients). 0.0 prunes nothing. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and each is pruned. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2761,7 +2761,7 @@ def featureImportances_ (m : GradientBoostingClassifier) : IO Value := Runtime.a
 /-- The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit. (Python's `n_estimators_`, shape scalar.) -/
 def nEstimators_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "n_estimators_"
 
-/-- Always 1: each stage grows one tree, with one leaf value per class when there are more than two classes (scikit-learn grows one tree per class). (Python's `n_trees_per_iteration_`, shape scalar.) -/
+/-- The trees each stage grows: 1, with one leaf value per class when there are more than two classes; n_classes for a fit of more than two classes with min_samples_split, min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha or max_leaf_nodes set, which grows one tree per class as scikit-learn does. (Python's `n_trees_per_iteration_`, shape scalar.) -/
 def nTreesPerIteration_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "n_trees_per_iteration_"
 
 /-- With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise. (Python's `oob_improvement_`, shape [t].) -/
@@ -2791,10 +2791,10 @@ def fitLoop_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model
 /-- The fitted model text. (Python's `model_`, shape scalar.) -/
 def model_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "model_"
 
-/-- The fitted trees, one DecisionTreeRegressor per stage (for more than two classes, one per stage and class, stage after stage: each class's tree holds that class's values, and the last class's, whose score is fixed at zero, is a one-leaf tree of 0). Each predicts the raw score its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child. (Python's `estimators_`, shape scalar.) -/
+/-- The fitted trees, one DecisionTreeRegressor per stage (for more than two classes, one per stage and class, stage after stage: each class's tree holds that class's values, and the last class's, whose score is fixed at zero, is a one-leaf tree of 0, except where n_trees_per_iteration_ is n_classes: every class then has a tree of its own). Each predicts the raw score its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child. (Python's `estimators_`, shape scalar.) -/
 def estimators_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "estimators_"
 
-/-- The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score (the log-odds of the class frequencies for two classes, 0 for more classes or init='zero'). scikit-learn holds a DummyClassifier here; this library has none. (Python's `init_`, shape scalar.) -/
+/-- The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score: the log-odds of the class frequencies for two classes; for more, one score per class, the log of its frequency less the last class's (whose score is fixed at zero); 0 with init='zero'. scikit-learn holds a DummyClassifier here; this library has none. (Python's `init_`, shape scalar.) -/
 def init_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "init_"
 
 mojolearn_common GradientBoostingClassifier "GradientBoostingClassifier"
@@ -2822,15 +2822,15 @@ structure Params where
   subsample : Arg := .unset
   /-- Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients. One of: "deprecated", "friedman_mse", "squared_error". Default: `"deprecated"`. -/
   criterion : Arg := .unset
-  /-- The minimum number of rows a node needs to be split. Only the count form is taken; a fraction of the rows is refused. Default: `2`. -/
+  /-- The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. Only the count form is taken; a fraction of the rows is refused. Default: `2`. -/
   minSamplesSplit : Arg := .unset
   /-- The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given), for every loss. Only the count form is taken; a fraction of the rows is refused. Default: `1`. -/
   minSamplesLeaf : Arg := .unset
-  /-- The minimum summed sample weight of a leaf, as a fraction of the total weight; with min_samples_leaf the larger of the two bounds holds. With more than two classes only 0.0 is taken. Default: `0.0`. -/
+  /-- The minimum summed sample weight of a leaf, as a fraction of the weight the tree is fitted on (with subsample below 1, of the drawn rows); with min_samples_leaf the larger of the two bounds holds. Default: `0.0`. -/
   minWeightFractionLeaf : Arg := .unset
   /-- The maximum depth of each tree. None is taken as 16, the deepest tree built. Default: `3`. -/
   maxDepth : Arg := .unset
-  /-- Only 0.0 is accepted. Default: `0.0`. -/
+  /-- A node is split only if the split decreases the impurity (the squared error of the stage's gradients) by at least this value, weighted by the node's share of the training weight: N_t / N * (impurity - N_tR / N_t * right_impurity - N_tL / N_t * left_impurity). With subsample below 1 the counts and the total are those of the rows the tree was fitted on. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and the rule applies to each. Default: `0.0`. -/
   minImpurityDecrease : Arg := .unset
   /-- None starts every row at the loss's optimal constant (the mean, the median or the alpha-quantile of y); 'zero' starts at zero. One of: "zero". Default: `none`. -/
   init : Arg := .unset
@@ -2844,7 +2844,7 @@ structure Params where
   verbose : Arg := .unset
   /-- Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. Default: `none`. -/
   maxLeafNodes : Arg := .unset
-  /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
+  /-- When True, a fit keeps the stages of the previous fit and adds n_estimators - n_estimators_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that n_estimators (the row and feature draws continue where the kept stages left them). The features keep the bins of the first fit, and a changed loss applies to the new stages only. Early stopping starts afresh and scores the whole model after each new stage. The kept trees take the current learning_rate, as in scikit-learn. A smaller n_estimators, or data with another number of features or classes, raises ValueError; an unchanged n_estimators adds no stage. Default: `false`. -/
   warmStart : Arg := .unset
   /-- The fraction of the training rows set aside at random to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set. Default: `0.1`. -/
   validationFraction : Arg := .unset
@@ -2852,7 +2852,7 @@ structure Params where
   nIterNoChange : Arg := .unset
   /-- Early stopping's tolerance: with n_iter_no_change set, a stage counts as an improvement when its validation loss plus tol is below one of the last n_iter_no_change accepted losses, and the fit stops at the first stage that is not. Without n_iter_no_change it has no effect. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each stage's tree after it is grown and before its leaves are estimated (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha; a node's impurity is the squared error of the stage's gradients). 0.0 prunes nothing. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and each is pruned. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2951,13 +2951,13 @@ structure Params where
   loss : Arg := .unset
   /-- The learning rate, the shrinkage of each tree's leaf values. Default: `0.1`. -/
   learningRate : Arg := .unset
-  /-- The most boosting iterations, one tree each (with more than two classes one tree holding a value per class). Default: `100`. -/
+  /-- The most boosting iterations, one tree each (with more than two classes one tree per class). Default: `100`. -/
   maxIter : Arg := .unset
-  /-- The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth). Default: `31`. -/
+  /-- The most leaves of each tree, grown best-first; None is 65536, the most built. Default: `31`. -/
   maxLeafNodes : Arg := .unset
   /-- The most edges from a tree's root to a leaf; None is 16, the deepest tree built. Default: `none`. -/
   maxDepth : Arg := .unset
-  /-- The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken. Default: `20`. -/
+  /-- The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). Default: `20`. -/
   minSamplesLeaf : Arg := .unset
   /-- The L2 penalty on the leaf values (the learner's l2_leaf_reg). Default: `0.0`. -/
   l2Regularization : Arg := .unset
@@ -2971,7 +2971,7 @@ structure Params where
   monotonicCst : Arg := .unset
   /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. Default: `none`. -/
   interactionCst : Arg := .unset
-  /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
+  /-- When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: `false`. -/
   warmStart : Arg := .unset
   /-- 'auto' stops early when the fit has more than 10000 rows; True always, False never. Default: `"auto"`. -/
   earlyStopping : Arg := .unset
@@ -3044,16 +3044,16 @@ def classes_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr m.m
 /-- The number of iterations the fit ran: max_iter, or fewer when early stopping ended it. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr m.model "n_iter_"
 
-/-- Always 1: each iteration grows one tree, with one leaf value per class when there are more than two classes (scikit-learn grows one tree per class). (Python's `n_trees_per_iteration_`, shape scalar.) -/
+/-- The trees each iteration grows: 1 for two classes, n_classes for more. (Python's `n_trees_per_iteration_`, shape scalar.) -/
 def nTreesPerIteration_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr m.model "n_trees_per_iteration_"
 
 /-- Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows). (Python's `do_early_stopping_`, shape scalar.) -/
 def doEarlyStopping_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr m.model "do_early_stopping_"
 
-/-- The score of the training rows after each iteration, the negative loss (the log loss), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here. (Python's `train_score_`, shape [t].) -/
+/-- The score of the training rows after each iteration, the negative loss (the log loss), when the fit stops early; empty otherwise (a warm_start fit without early stopping keeps the scores it has). scikit-learn adds a first entry for the starting point, which is not recorded here. (Python's `train_score_`, shape [t].) -/
 def trainScore_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attrDense m.model "train_score_" 1
 
-/-- The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here. (Python's `validation_score_`, shape [t].) -/
+/-- The score of the validation rows after each iteration, the negative loss, when the fit stops early; empty otherwise, and with validation_fraction=None, where the training rows decide. scikit-learn adds a first entry for the starting point, which is not recorded here. (Python's `validation_score_`, shape [t].) -/
 def validationScore_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attrDense m.model "validation_score_" 1
 
 /-- None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X). (Python's `is_categorical_`, shape scalar.) -/
@@ -3075,19 +3075,19 @@ namespace HistGradientBoostingRegressor
 
 /-- The parameters of `HistGradientBoostingRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at a raw score of 0, where scikit-learn starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance. Default: `"squared_error"`. -/
+  /-- 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance. Default: `"squared_error"`. -/
   loss : Arg := .unset
   /-- The quantile of loss='quantile', required by it; levels strictly between 0 and 1 are built. Default: `none`. -/
   quantile : Arg := .unset
   /-- The learning rate, the shrinkage of each tree's leaf values. Default: `0.1`. -/
   learningRate : Arg := .unset
-  /-- The most boosting iterations, one tree each (with more than two classes one tree holding a value per class). Default: `100`. -/
+  /-- The most boosting iterations, one tree each (with more than two classes one tree per class). Default: `100`. -/
   maxIter : Arg := .unset
-  /-- The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth). Default: `31`. -/
+  /-- The most leaves of each tree, grown best-first; None is 65536, the most built. Default: `31`. -/
   maxLeafNodes : Arg := .unset
   /-- The most edges from a tree's root to a leaf; None is 16, the deepest tree built. Default: `none`. -/
   maxDepth : Arg := .unset
-  /-- The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken. Default: `20`. -/
+  /-- The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). Default: `20`. -/
   minSamplesLeaf : Arg := .unset
   /-- The L2 penalty on the leaf values (the learner's l2_leaf_reg). Default: `0.0`. -/
   l2Regularization : Arg := .unset
@@ -3101,7 +3101,7 @@ structure Params where
   monotonicCst : Arg := .unset
   /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. Default: `none`. -/
   interactionCst : Arg := .unset
-  /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
+  /-- When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: `false`. -/
   warmStart : Arg := .unset
   /-- 'auto' stops early when the fit has more than 10000 rows; True always, False never. Default: `"auto"`. -/
   earlyStopping : Arg := .unset
@@ -3156,10 +3156,10 @@ def nTreesPerIteration_ (m : HistGradientBoostingRegressor) : IO Value := Runtim
 /-- Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows). (Python's `do_early_stopping_`, shape scalar.) -/
 def doEarlyStopping_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attr m.model "do_early_stopping_"
 
-/-- The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here. (Python's `train_score_`, shape [t].) -/
+/-- The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stops early; empty otherwise (a warm_start fit without early stopping keeps the scores it has). scikit-learn adds a first entry for the starting point, which is not recorded here. (Python's `train_score_`, shape [t].) -/
 def trainScore_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attrDense m.model "train_score_" 1
 
-/-- The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here. (Python's `validation_score_`, shape [t].) -/
+/-- The score of the validation rows after each iteration, the negative loss, when the fit stops early; empty otherwise, and with validation_fraction=None, where the training rows decide. scikit-learn adds a first entry for the starting point, which is not recorded here. (Python's `validation_score_`, shape [t].) -/
 def validationScore_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attrDense m.model "validation_score_" 1
 
 /-- None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X). (Python's `is_categorical_`, shape scalar.) -/

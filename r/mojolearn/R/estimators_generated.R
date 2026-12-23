@@ -745,6 +745,7 @@
 # LEFT: RepeatedStratifiedKFold.split: Python's positional keywords (groups) are given by name in R
 # LEFT: RepeatedStratifiedKFold.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: KalmanFilter.filter_information: Python's positional keywords (initial_information_vector, initial_information_matrix) are given by name in R
+# LEFT: KalmanFilter.filter_update: Python's positional keywords (filtered_state_mean, filtered_state_covariance, observation, transition_matrix, transition_offset, transition_covariance, observation_matrix, observation_offset, observation_covariance) are given by name in R
 # LEFT: UnobservedComponents.fit: Python's positional keywords (start_params, method, maxiter, disp, callback) are given by name in R
 # LEFT: UnobservedComponents.predict: Python's positional keywords (start, end, dynamic, information_set, signal_only) are given by name in R
 # LEFT: UnobservedComponents.forecast: Python's positional keywords (steps, signal_only) are given by name in R
@@ -844,7 +845,7 @@
 # LEFT: ReduceLROnPlateau.step: Python's positional keywords (metrics, epoch) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "378543131771183665"
+.ml_schema_hash <- "1105818688312925449"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -1344,7 +1345,7 @@
     methods = list(fit = list(output = "self", shape = NULL), execute = list(output = "result", shape = NULL, call = "result")),
     attributes = c("lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z_ADJUSTED", "VALUES", "n_iter_", "converged_")),
   GaussianProcessRegressor = list(r_class = "mojolearn_gaussian_process_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_std = list(output = "rows", shape = "[n]", call = "result"), predict_cov = list(output = "rows", shape = "[n,n]", query = 1L, call = "result"), sample_y = list(output = "rows", shape = "[n,s]", query = 2L), log_marginal_likelihood = list(output = "result", shape = "[1]", query = 3L, call = "result"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), predict_std = list(output = "rows", shape = "[n]", call = "result"), predict_cov = list(output = "rows", shape = "[n,n]", query = 1L, call = "result"), sample_y = list(output = "rows", shape = "[n,s]", query = 2L), log_marginal_likelihood = list(output = "result", shape = "[1]", query = 3L, call = "result"), score = list(output = "scalar", shape = NULL)),
     attributes = c("X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "_y_train_mean", "_y_train_std", "alpha_used_", "optimizer_runs_", "n_features_in_", "clamped_", "n_clamped_", "kernel_", "input_copied_"),
     readings = c(kernel = "estimator"),
     states = c("kernel_")),
@@ -2224,7 +2225,7 @@
     methods = list(),
     attributes = c()),
   KalmanFilter = list(r_class = "mojolearn_kalman_filter", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE",
-    methods = list(filter = list(output = "result", shape = NULL, query = 0L, call = "result"), smooth = list(output = "result", shape = NULL, query = 1L, call = "result"), loglikelihood = list(output = "result", shape = NULL, query = 2L, call = "result"), filter_information = list(output = "result", shape = NULL, query = 3L, call = "result")),
+    methods = list(filter = list(output = "result", shape = NULL, query = 0L, call = "result"), smooth = list(output = "result", shape = NULL, query = 1L, call = "result"), loglikelihood = list(output = "result", shape = NULL, query = 2L, call = "result"), filter_information = list(output = "result", shape = NULL, query = 3L, call = "result"), filter_update = list(output = "result", shape = NULL, query = 4L, call = "result")),
     attributes = c()),
   ExtendedKalmanFilter = list(r_class = "mojolearn_extended_kalman_filter", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE",
     methods = list(filter = list(output = "result", shape = NULL, query = 0L, call = "result"), loglikelihood = list(output = "result", shape = NULL, query = 2L, call = "result")),
@@ -2269,10 +2270,10 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result"), predict_cumulative_hazard_function = list(output = "result", shape = "[n,t]", query = 1L, call = "result"), predict_survival_function = list(output = "result", shape = "[n,t]", query = 2L, call = "result")),
     attributes = c("unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_", "oob_prediction_", "oob_score_")),
   DecisionTreeClassifier = list(r_class = "mojolearn_decision_tree_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TREE",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n]", query = 76L), decision_path = list(output = "result", shape = NULL, query = 90L, call = "result"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 91L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", position_outputs = c("leaves")), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
+    methods = list(fit = list(output = "self", shape = NULL), cost_complexity_pruning_path = list(output = "result", shape = "[s]", fit = "output", call = "result"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n]", query = 76L), decision_path = list(output = "result", shape = NULL, query = 90L, call = "result"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 91L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", position_outputs = c("leaves")), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
     attributes = c("tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_")),
   DecisionTreeRegressor = list(r_class = "mojolearn_decision_tree_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TREE",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n]", query = 76L), decision_path = list(output = "result", shape = NULL, query = 90L, call = "result"), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", position_outputs = c("leaves")), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
+    methods = list(fit = list(output = "self", shape = NULL), cost_complexity_pruning_path = list(output = "result", shape = "[s]", fit = "output", call = "result"), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n]", query = 76L), decision_path = list(output = "result", shape = NULL, query = 90L, call = "result"), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", position_outputs = c("leaves")), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
     attributes = c("tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_")),
   RandomTreesEmbedding = list(r_class = "mojolearn_random_trees_embedding", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,w]"), fit_transform = list(output = "result", shape = "[n,w]", fit = "output", call = "result"), apply = list(output = "rows", shape = "[n,t]", query = 76L), decision_path = list(output = "result", shape = NULL, query = 90L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
@@ -2396,7 +2397,7 @@
     methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "classes_", "n_features_in_", "n_iter_", "solver_")),
   RidgeCV = list(r_class = "mojolearn_ridge_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "alpha_", "best_score_", "n_features_in_", "cv_results_"),
     readings = c(cv = "cv")),
   LassoCV = list(r_class = "mojolearn_lasso_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
@@ -2532,6 +2533,11 @@
     methods = list(),
     attributes = c(),
     readings = c(optimizer = "estimator")),
+  CompoundKernel = list(r_class = "mojolearn_compound_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
+    methods = list(),
+    attributes = c("n_dims", "theta", "bounds", "kernels"),
+    readings = c(kernels = "estimator_list"),
+    states = c("kernels")),
   Linear = list(r_class = "mojolearn_linear", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
     methods = list(),
     attributes = c()),
@@ -3049,7 +3055,7 @@ pca <- function(n_components = NULL, ..., copy = TRUE, whiten = FALSE, svd_solve
 }
 
 # truncated_svd: Dimensionality reduction by truncated singular value decomposition. (man/truncated_svd.Rd)
-truncated_svd <- function(n_components = 2, ..., algorithm = "randomized", n_iter = 5, n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL, tol = 0.0, numeric_mode = NULL, device = NULL, devices = NULL) {
+truncated_svd <- function(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5, n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL, tol = 0.0, numeric_mode = NULL, device = NULL, devices = NULL) {
   .ml_model("TruncatedSVD", c(list(n_components = n_components, algorithm = algorithm, n_iter = n_iter, n_oversamples = n_oversamples, power_iteration_normalizer = power_iteration_normalizer, random_state = random_state, tol = tol, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(n_components), !missing(algorithm), !missing(n_iter), !missing(n_oversamples), !missing(power_iteration_normalizer), !missing(random_state), !missing(tol), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("truncated_svd", 1L, ...)))
 }
 
@@ -3976,12 +3982,12 @@ transformer_state <- function(batch_size, n_kv_heads, head_dim, max_tokens, k_ca
 }
 
 # conv2d: 2-D convolution layer, as PyTorch's nn.Conv2d. (man/conv2d.Rd)
-conv2d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros", random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+conv2d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros", random_state = NULL, input_shape = NULL, numeric_mode = NULL, device = NULL) {
   .ml_model("Conv2d", c(list(in_channels = in_channels, out_channels = out_channels, kernel_size = kernel_size, stride = stride, padding = padding, dilation = dilation, groups = groups, bias = bias, padding_mode = padding_mode, random_state = random_state, input_shape = input_shape, numeric_mode = numeric_mode, device = device)[c(!missing(in_channels), !missing(out_channels), !missing(kernel_size), !missing(stride), !missing(padding), !missing(dilation), !missing(groups), !missing(bias), !missing(padding_mode), !missing(random_state), !missing(input_shape), !missing(numeric_mode), !missing(device))]))
 }
 
 # conv1d: 1-D convolution layer, as PyTorch's nn.Conv1d. (man/conv1d.Rd)
-conv1d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros", random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+conv1d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros", random_state = NULL, input_shape = NULL, numeric_mode = NULL, device = NULL) {
   .ml_model("Conv1d", c(list(in_channels = in_channels, out_channels = out_channels, kernel_size = kernel_size, stride = stride, padding = padding, dilation = dilation, groups = groups, bias = bias, padding_mode = padding_mode, random_state = random_state, input_shape = input_shape, numeric_mode = numeric_mode, device = device)[c(!missing(in_channels), !missing(out_channels), !missing(kernel_size), !missing(stride), !missing(padding), !missing(dilation), !missing(groups), !missing(bias), !missing(padding_mode), !missing(random_state), !missing(input_shape), !missing(numeric_mode), !missing(device))]))
 }
 
@@ -4016,7 +4022,7 @@ batch_norm1d <- function(num_features, eps = 1e-05, momentum = 0.1, affine = TRU
 }
 
 # dropout2d: Channel dropout layer, as PyTorch's nn.Dropout2d. (man/dropout2d.Rd)
-dropout2d <- function(p = 0.5, random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+dropout2d <- function(p = 0.5, random_state = NULL, input_shape = NULL, numeric_mode = NULL, device = NULL) {
   .ml_model("Dropout2d", c(list(p = p, random_state = random_state, input_shape = input_shape, numeric_mode = numeric_mode, device = device)[c(!missing(p), !missing(random_state), !missing(input_shape), !missing(numeric_mode), !missing(device))]))
 }
 
@@ -4031,7 +4037,7 @@ adaptive_max_pool2d <- function(output_size = 1, input_shape = NULL, numeric_mod
 }
 
 # basic_block: ResNet basic block, as torchvision's models.resnet.BasicBlock. (man/basic_block.Rd)
-basic_block <- function(inplanes, planes, stride = 1, downsample = NULL, random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+basic_block <- function(inplanes, planes, stride = 1, downsample = NULL, random_state = NULL, input_shape = NULL, numeric_mode = NULL, device = NULL) {
   .ml_model("BasicBlock", c(list(inplanes = inplanes, planes = planes, stride = stride, downsample = downsample, random_state = random_state, input_shape = input_shape, numeric_mode = numeric_mode, device = device)[c(!missing(inplanes), !missing(planes), !missing(stride), !missing(downsample), !missing(random_state), !missing(input_shape), !missing(numeric_mode), !missing(device))]))
 }
 
@@ -4041,17 +4047,17 @@ generator <- function(seed, numeric_mode = NULL, ..., device = NULL) {
 }
 
 # gcn_conv: Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b. (man/gcn_conv.Rd)
-gcn_conv <- function(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, bias = TRUE, random_state = 0, numeric_mode = NULL, cached = FALSE, device = NULL) {
+gcn_conv <- function(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, bias = TRUE, random_state = NULL, numeric_mode = NULL, cached = FALSE, device = NULL) {
   .ml_model("GCNConv", c(list(in_channels = in_channels, out_channels = out_channels, improved = improved, add_self_loops = add_self_loops, normalize = normalize, bias = bias, random_state = random_state, numeric_mode = numeric_mode, cached = cached, device = device)[c(!missing(in_channels), !missing(out_channels), !missing(improved), !missing(add_self_loops), !missing(normalize), !missing(bias), !missing(random_state), !missing(numeric_mode), !missing(cached), !missing(device))]))
 }
 
 # sage_conv: GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i). (man/sage_conv.Rd)
-sage_conv <- function(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weight = TRUE, bias = TRUE, project = FALSE, random_state = 0, numeric_mode = NULL, cached = FALSE, device = NULL) {
+sage_conv <- function(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weight = TRUE, bias = TRUE, project = FALSE, random_state = NULL, numeric_mode = NULL, cached = FALSE, device = NULL) {
   .ml_model("SAGEConv", c(list(in_channels = in_channels, out_channels = out_channels, aggr = aggr, normalize = normalize, root_weight = root_weight, bias = bias, project = project, random_state = random_state, numeric_mode = numeric_mode, cached = cached, device = device)[c(!missing(in_channels), !missing(out_channels), !missing(aggr), !missing(normalize), !missing(root_weight), !missing(bias), !missing(project), !missing(random_state), !missing(numeric_mode), !missing(cached), !missing(device))]))
 }
 
 # mo_e_block: Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock. (man/mo_e_block.Rd)
-mo_e_block <- function(hidden_size, intermediate_size, num_experts = 8, top_k = 2, norm_topk_prob = TRUE, hidden_act = "silu", random_state = 0, numeric_mode = NULL, ..., device = NULL) {
+mo_e_block <- function(hidden_size, intermediate_size, num_experts = 8, top_k = 2, norm_topk_prob = TRUE, hidden_act = "silu", random_state = NULL, numeric_mode = NULL, ..., device = NULL) {
   .ml_model("MoEBlock", c(list(hidden_size = hidden_size, intermediate_size = intermediate_size, num_experts = num_experts, top_k = top_k, norm_topk_prob = norm_topk_prob, hidden_act = hidden_act, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(hidden_size), !missing(intermediate_size), !missing(num_experts), !missing(top_k), !missing(norm_topk_prob), !missing(hidden_act), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("mo_e_block", 8L, ...)))
 }
 
@@ -4420,7 +4426,7 @@ scrublet <- function(..., sim_doublet_ratio = 2.0, n_neighbors = NULL, expected_
   .ml_model("Scrublet", c(list(sim_doublet_ratio = sim_doublet_ratio, n_neighbors = n_neighbors, expected_doublet_rate = expected_doublet_rate, stdev_doublet_rate = stdev_doublet_rate, n_prin_comps = n_prin_comps, gene_mask = gene_mask, log_transform = log_transform, threshold = threshold, random_state = random_state, device = device)[c(!missing(sim_doublet_ratio), !missing(n_neighbors), !missing(expected_doublet_rate), !missing(stdev_doublet_rate), !missing(n_prin_comps), !missing(gene_mask), !missing(log_transform), !missing(threshold), !missing(random_state), !missing(device))], .ml_extra("scrublet", 0L, ...)))
 }
 
-# random_stream: A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's. (man/random_stream.Rd)
+# random_stream: A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's. (man/random_stream.Rd)
 random_stream <- function(seed = NULL, stream = 0, ..., device = NULL) {
   .ml_model("RandomStream", c(list(seed = seed, stream = stream, device = device)[c(!missing(seed), !missing(stream), !missing(device))], .ml_extra("random_stream", 2L, ...)))
 }
@@ -4436,7 +4442,7 @@ halton <- function(d, ..., scramble = TRUE, optimization = NULL, rng = NULL, see
 }
 
 # ransac_regressor: RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit. (man/ransac_regressor.Rd)
-ransac_regressor <- function(estimator = NULL, ..., min_samples = NULL, residual_threshold = NULL, is_data_valid = NULL, is_model_valid = NULL, max_trials = 100, max_skips = 1e+308, stop_n_inliers = 1e+308, stop_score = 1e+308, stop_probability = 0.99, loss = "absolute_error", random_state = NULL, numeric_mode = NULL, device = NULL) {
+ransac_regressor <- function(estimator = NULL, ..., min_samples = NULL, residual_threshold = NULL, is_data_valid = NULL, is_model_valid = NULL, max_trials = 100, max_skips = Inf, stop_n_inliers = Inf, stop_score = Inf, stop_probability = 0.99, loss = "absolute_error", random_state = NULL, numeric_mode = NULL, device = NULL) {
   .ml_model("RANSACRegressor", c(list(estimator = estimator, min_samples = min_samples, residual_threshold = residual_threshold, is_data_valid = is_data_valid, is_model_valid = is_model_valid, max_trials = max_trials, max_skips = max_skips, stop_n_inliers = stop_n_inliers, stop_score = stop_score, stop_probability = stop_probability, loss = loss, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(estimator), !missing(min_samples), !missing(residual_threshold), !missing(is_data_valid), !missing(is_model_valid), !missing(max_trials), !missing(max_skips), !missing(stop_n_inliers), !missing(stop_score), !missing(stop_probability), !missing(loss), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("ransac_regressor", 1L, ...)))
 }
 
@@ -5175,6 +5181,11 @@ lambda_lr <- function(optimizer, lr_lambda = NULL, last_epoch = -1) {
 # multiplicative_lr: PyTorch's MultiplicativeLR, whose factor is a Python function of the epoch: refused, as the Mojolearn core cannot call a Python function. Use a closed-form schedule (ExponentialLR multiplies by a constant factor every epoch) or a ChainedScheduler or SequentialLR of them. (man/multiplicative_lr.Rd)
 multiplicative_lr <- function(optimizer, lr_lambda = NULL, last_epoch = -1) {
   .ml_model("MultiplicativeLR", c(list(optimizer = optimizer, lr_lambda = lr_lambda, last_epoch = last_epoch)[c(!missing(optimizer), !missing(lr_lambda), !missing(last_epoch))]))
+}
+
+# compound_kernel: Several kernels held side by side: `kernel_` of a GaussianProcessClassifier of more than two classes, one kernel per one-vs-rest fit. An estimator does not take it as its `kernel`. (man/compound_kernel.Rd)
+compound_kernel <- function(kernels) {
+  .ml_model("CompoundKernel", c(list(kernels = kernels)[c(!missing(kernels))]))
 }
 
 # linear: A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives. (man/linear.Rd)
@@ -8384,6 +8395,11 @@ filter_information <- function(.model, ...) UseMethod("filter_information")
 
 filter_information.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "filter_information", ...)
 
+#' filter_update of a model (the Python method `filter_update`)
+filter_update <- function(.model, ...) UseMethod("filter_update")
+
+filter_update.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "filter_update", ...)
+
 #' fit_right_censoring: fit a model (the Python method `fit_right_censoring`)
 fit_right_censoring <- function(.model, ...) UseMethod("fit_right_censoring")
 
@@ -8456,6 +8472,13 @@ predict_cumulative_incidence.mojolearn_model <- function(.model, ...) .ml_apply_
 predict_cumulative_hazard_function <- function(.model, ...) UseMethod("predict_cumulative_hazard_function")
 
 predict_cumulative_hazard_function.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_cumulative_hazard_function", ...)
+
+#' cost_complexity_pruning_path: fit a model (the Python method `cost_complexity_pruning_path`)
+cost_complexity_pruning_path <- function(.model, ...) UseMethod("cost_complexity_pruning_path")
+
+cost_complexity_pruning_path.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  .ml_fit(.model, "cost_complexity_pruning_path", X, y, sample_weight, ...)$output
+}
 
 #' get_depth of a model (the Python method `get_depth`)
 get_depth <- function(.model, ...) UseMethod("get_depth")
@@ -9225,6 +9248,17 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.beta.isf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.pdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.logpdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.mean" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.var" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.std" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.median" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.support" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.beta.interval" = list(arrays = c("confidence", "a", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.beta.stats" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.beta.moment" = list(arrays = c("order", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.entropy" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.expect" = list(arrays = c("a", "b", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.beta.rvs" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.logcdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
@@ -9233,6 +9267,17 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.chi2.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.logpdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.mean" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.var" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.std" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.median" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.support" = list(arrays = c("df", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.chi2.interval" = list(arrays = c("confidence", "df", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.chi2.stats" = list(arrays = c("df", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.chi2.moment" = list(arrays = c("order", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.entropy" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.expect" = list(arrays = c("df", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.chi2.rvs" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.cdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.sf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.logcdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
@@ -9241,6 +9286,17 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.f.isf" = list(arrays = c("q", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.pdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.logpdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.mean" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.var" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.std" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.median" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.support" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.f.interval" = list(arrays = c("confidence", "dfn", "dfd", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.f.stats" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.f.moment" = list(arrays = c("order", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.entropy" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.expect" = list(arrays = c("dfn", "dfd", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.f.rvs" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.cdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.sf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.logcdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
@@ -9249,6 +9305,17 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.gamma.isf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.pdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.logpdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.mean" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.var" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.std" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.median" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.support" = list(arrays = c("a", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.gamma.interval" = list(arrays = c("confidence", "a", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.gamma.stats" = list(arrays = c("a", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.gamma.moment" = list(arrays = c("order", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.entropy" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.expect" = list(arrays = c("a", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.gamma.rvs" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
@@ -9257,6 +9324,17 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.norm.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.norm.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.norm.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.norm.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.norm.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
   "stats.bootstrap" = list(arrays = c("data", "bootstrap_result"), outputs = c(confidence_interval = "array", bootstrap_distribution = "data", standard_error = "scalar", point_estimate = "scalar", sorted_distribution = "data", order_low = "scalar", order_high = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_bootstrap_result", parts = list())),
   "stats.permutation_test" = list(arrays = c("data"), outputs = c(statistic = "scalar", pvalue = "scalar", null_distribution = "data", count_less = "scalar", count_greater = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_permutation_test_result", parts = list())),
   "stats.t.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
@@ -9267,6 +9345,17 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.t.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.logpdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.mean" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.var" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.std" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.median" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.support" = list(arrays = c("df", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.t.interval" = list(arrays = c("confidence", "df", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.t.stats" = list(arrays = c("df", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.t.moment" = list(arrays = c("order", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.entropy" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.expect" = list(arrays = c("df", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.t.rvs" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "logrank_test" = list(arrays = c("durations_A", "durations_B", "event_observed_A", "event_observed_B", "weights_A", "weights_B"), outputs = c(test_statistic = "data", p_value = "data", degrees_of_freedom = "data", t_0 = "data", n_groups = "data", test_name = "data", null_distribution = "data", weightings = "data", p = "data", q = "data")),
   "multivariate_logrank_test" = list(arrays = c("event_durations", "groups", "event_observed", "weights"), outputs = c(test_statistic = "data", p_value = "data", degrees_of_freedom = "data", t_0 = "data", n_groups = "data", test_name = "data", null_distribution = "data", weightings = "data", p = "data", q = "data")),
   "concordance_index" = list(arrays = c("event_times", "predicted_scores", "event_observed"), outputs = c(cindex = "scalar")),
@@ -9902,7 +9991,7 @@ image_fns$resample_to_spacing <- function(data, current_spacing, new_spacing, ..
 # Feature importances: how much the estimator's score drops when one column's rows are shuffled.
 inspection$permutation_importance <- function(estimator, X, y, ..., scoring = NULL, n_repeats = 5, n_jobs = NULL, random_state = NULL, sample_weight = NULL, max_samples = 1.0, device = NULL) .ml_function_call("inspection.permutation_importance", list(X = X, y = y, sample_weight = sample_weight), list(estimator = estimator, scoring = scoring, n_repeats = n_repeats, n_jobs = n_jobs, random_state = random_state, max_samples = max_samples, device = device)[c(!missing(estimator), !missing(scoring), !missing(n_repeats), !missing(n_jobs), !missing(random_state), !missing(max_samples), !missing(device))], list(...))
 
-# Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+# Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion').
 inspection$partial_dependence <- function(estimator, X, features, ..., sample_weight = NULL, categorical_features = NULL, feature_names = NULL, response_method = "auto", percentiles = c(0.05, 0.95), grid_resolution = 100, custom_values = NULL, method = "auto", kind = "average", device = NULL) .ml_function_call("inspection.partial_dependence", list(X = X, sample_weight = sample_weight), list(estimator = estimator, features = features, categorical_features = categorical_features, feature_names = feature_names, response_method = response_method, percentiles = percentiles, grid_resolution = grid_resolution, custom_values = custom_values, method = method, kind = kind, device = device)[c(!missing(estimator), !missing(features), !missing(categorical_features), !missing(feature_names), !missing(response_method), !missing(percentiles), !missing(grid_resolution), !missing(custom_values), !missing(method), !missing(kind), !missing(device))], list(...))
 
 # Integrate along an axis by the trapezoidal rule, as SciPy's scipy.integrate.trapezoid: the sum of d_i (y_i + y_(i-1)) / 2, with d_i = x_i - x_(i-1) when x is given (1-D along the axis, or an array that broadcasts to y), else dx. Returns float64: a scalar for 1-D y, else y's shape without the axis. The terms are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: trapezoid([1, 2, 3]) gives 4.0; trapezoid([1, 2, 3], x=[8, 6, 4]) gives -8.0.
@@ -10676,13 +10765,13 @@ importers$supported_ops <- function(...) .ml_function_call("importers.supported_
 # Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 importers_onnx$read <- function(path, binding = NULL, ...) .ml_function_call("importers.onnx.read", list(), list(path = path, binding = binding)[c(!missing(path), !missing(binding))], list(...))
 
-# Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+# Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None is one default Generator(0) for the program, which moves on at each call as PyTorch's does), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
 nn_init$uniform_ <- function(tensor, a = 0.0, b = 1.0, generator = NULL, ..., device = NULL) .ml_function_call("nn.init.uniform_", list(tensor = tensor), list(a = a, b = b, generator = generator, device = device)[c(!missing(a), !missing(b), !missing(generator), !missing(device))], list(...))
 
-# Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+# Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 nn_init$normal_ <- function(tensor, mean = 0.0, std = 1.0, generator = NULL, ..., device = NULL) .ml_function_call("nn.init.normal_", list(tensor = tensor), list(mean = mean, std = std, generator = generator, device = device)[c(!missing(mean), !missing(std), !missing(generator), !missing(device))], list(...))
 
-# Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
+# Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
 nn_init$trunc_normal_ <- function(tensor, mean = 0.0, std = 1.0, a = -2.0, b = 2.0, generator = NULL, ..., device = NULL) .ml_function_call("nn.init.trunc_normal_", list(tensor = tensor), list(mean = mean, std = std, a = a, b = b, generator = generator, device = device)[c(!missing(mean), !missing(std), !missing(a), !missing(b), !missing(generator), !missing(device))], list(...))
 
 # Fill `tensor` with the value `val`, as torch.nn.init.constant_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
@@ -10700,22 +10789,22 @@ nn_init$eye_ <- function(tensor, ..., device = NULL) .ml_function_call("nn.init.
 # Fill the 3-, 4- or 5-D `tensor` with the Dirac delta, as torch.nn.init.dirac_: zeros, and a one at the centre of the window of every output channel g * (size(0) // groups) + d and input channel d, for d below min(size(0) // groups, size(1)), so a convolution with these weights keeps its input's channels. Another number of dimensions, or a size(0) that `groups` does not divide, raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 nn_init$dirac_ <- function(tensor, groups = 1, ..., device = NULL) .ml_function_call("nn.init.dirac_", list(tensor = tensor), list(groups = groups, device = device)[c(!missing(groups), !missing(device))], list(...))
 
-# Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+# Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 nn_init$xavier_uniform_ <- function(tensor, gain = 1.0, generator = NULL, ..., device = NULL) .ml_function_call("nn.init.xavier_uniform_", list(tensor = tensor), list(gain = gain, generator = generator, device = device)[c(!missing(gain), !missing(generator), !missing(device))], list(...))
 
-# Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+# Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 nn_init$xavier_normal_ <- function(tensor, gain = 1.0, generator = NULL, ..., device = NULL) .ml_function_call("nn.init.xavier_normal_", list(tensor = tensor), list(gain = gain, generator = generator, device = device)[c(!missing(gain), !missing(generator), !missing(device))], list(...))
 
-# Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+# Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 nn_init$kaiming_uniform_ <- function(tensor, a = 0, mode = "fan_in", nonlinearity = "leaky_relu", generator = NULL, ..., device = NULL) .ml_function_call("nn.init.kaiming_uniform_", list(tensor = tensor), list(a = a, mode = mode, nonlinearity = nonlinearity, generator = generator, device = device)[c(!missing(a), !missing(mode), !missing(nonlinearity), !missing(generator), !missing(device))], list(...))
 
-# Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+# Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 nn_init$kaiming_normal_ <- function(tensor, a = 0, mode = "fan_in", nonlinearity = "leaky_relu", generator = NULL, ..., device = NULL) .ml_function_call("nn.init.kaiming_normal_", list(tensor = tensor), list(a = a, mode = mode, nonlinearity = nonlinearity, generator = generator, device = device)[c(!missing(a), !missing(mode), !missing(nonlinearity), !missing(generator), !missing(device))], list(...))
 
-# Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+# Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 nn_init$orthogonal_ <- function(tensor, gain = 1, generator = NULL, ..., device = NULL) .ml_function_call("nn.init.orthogonal_", list(tensor = tensor), list(gain = gain, generator = generator, device = device)[c(!missing(gain), !missing(generator), !missing(device))], list(...))
 
-# Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+# Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 nn_init$sparse_ <- function(tensor, sparsity, std = 0.01, generator = NULL, ..., device = NULL) .ml_function_call("nn.init.sparse_", list(tensor = tensor), list(sparsity = sparsity, std = std, generator = generator, device = device)[c(!missing(sparsity), !missing(std), !missing(generator), !missing(device))], list(...))
 
 # The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728.
@@ -11086,7 +11175,7 @@ signal$online_changepoint_detection <- function(data, lam = 250.0, alpha = 0.1, 
 # Remove a linear or constant trend along an axis, as SciPy's scipy.signal.detrend. type='linear' (the default) subtracts the least-squares line of each part of the data between two breakpoints (bp: indices into the data along the axis; 0 and the length are always breakpoints); type='constant' subtracts the mean and reads no breakpoint. Returns float32 of the data's shape (SciPy answers float64 for float64 input). The sums of each part are taken in one fixed order on every device (runs of 1024 samples, each summed in index order, then the runs in order), so the CPU and every GPU give the same bits; a part of one sample is its own line. overwrite_data is accepted and has no effect (the input is never written). Example: detrend([0, 1, 0, 1]) gives [-0.2, 0.6, -0.6, 0.2].
 signal$detrend <- function(data, axis = -1, type = "linear", bp = 0, overwrite_data = FALSE, ..., device = NULL) .ml_function_call("signal.detrend", list(data = data), list(axis = axis, type = type, bp = bp, overwrite_data = overwrite_data, device = device)[c(!missing(axis), !missing(type), !missing(bp), !missing(overwrite_data), !missing(device))], list(...))
 
-# Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+# Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer: 'direct' sums the products, 'fft' takes an integer transform whose every step is exact (a full result of up to 2^26 values; a longer one is summed directly), and 'auto' takes the one with fewer operations (SciPy's FFT rounds back to the same integers within float64's exact range). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
 signal$convolve <- function(in1, in2, mode = "full", method = "auto", ..., device = NULL) .ml_function_call("signal.convolve", list(in1 = in1, in2 = in2), list(mode = mode, method = method, device = device)[c(!missing(mode), !missing(method), !missing(device))], list(...))
 
 # Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype: two integer or bool inputs are summed exactly and returned as int64, int32 or bool (NumPy's result type, as SciPy), float inputs computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
@@ -11377,6 +11466,39 @@ stats_beta$pdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL
 # Log of the probability density function of the beta distribution, as scipy.stats.beta.logpdf(x, a, b, loc=0, scale=1), on the prefix around the mode for large shapes. Example: stats.beta.logpdf(0.5, 2.0, 2.0) is log 1.5 = 0.4054651081081644.
 stats_beta$logpdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.logpdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
+# Mean of the beta distribution, as scipy.stats.beta.mean(a, b, loc=0, scale=1): loc + scale a / (a + b), elementwise over the broadcast of a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.mean(1.0, 3.0) is 0.25.
+stats_beta$mean <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.mean", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the beta distribution, as scipy.stats.beta.var(a, b, loc=0, scale=1). Example: stats.beta.var(1.0, 3.0) is 3 / 80 = 0.0375.
+stats_beta$var <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.var", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the beta distribution, as scipy.stats.beta.std(a, b, loc=0, scale=1): the square root of var. Example: stats.beta.std(2.0, 2.0) is sqrt(1 / 20) = 0.22360679774997896.
+stats_beta$std <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.std", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the beta distribution, as scipy.stats.beta.median(a, b, loc=0, scale=1): ppf(0.5). Example: stats.beta.median(2.0, 2.0) is 0.5.
+stats_beta$median <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.median", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the beta distribution, as scipy.stats.beta.support(a, b, loc=0, scale=1): loc and loc + scale (NaN where a parameter is outside its domain). Example: stats.beta.support(2.0, 2.0, 1.0, 2.0) is (1.0, 3.0).
+stats_beta$support <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.support", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the beta distribution, as scipy.stats.beta.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.beta.interval(0.5, 1.0, 1.0) is (0.25, 0.75).
+stats_beta$interval <- function(confidence, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.interval", list(confidence = confidence, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the beta distribution by letter, as scipy.stats.beta.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.beta.stats(1.0, 3.0) is (0.25, 0.0375).
+stats_beta$stats <- function(a, b, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.beta.stats", list(a = a, b = b, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the beta distribution, as scipy.stats.beta.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.beta.moment(2, 1.0, 1.0) is 0.3333333333333333.
+stats_beta$moment <- function(order, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.moment", list(order = order, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the beta distribution, as scipy.stats.beta.entropy(a, b, loc=0, scale=1). Example: stats.beta.entropy(2.0, 2.0) is 5 / 3 - log(6) = -0.12509280256138833.
+stats_beta$entropy <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.entropy", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.
+stats_beta$expect <- function(a, b, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.beta.expect", list(a = a, b = b, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the beta distribution, float64, with the arguments of scipy.stats.beta.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.beta.rvs(2.0, 3.0, size=3, random_state=0) gives three draws.
+stats_beta$rvs <- function(a, b, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.beta.rvs", list(a = a, b = b, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
 # Cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.cdf(x, df, loc=0, scale=1): gammainc(df / 2, z / 2), z = (x - loc) / scale, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.cdf(2.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
 stats_chi2$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.cdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -11400,6 +11522,39 @@ stats_chi2$pdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) 
 
 # Log of the probability density function of the chi-squared distribution, as scipy.stats.chi2.logpdf(x, df, loc=0, scale=1), the gamma prefix in its Stirling form for large df. Example: stats.chi2.logpdf(2.0, 2.0) is -1 - log 2 = -1.6931471805599454.
 stats_chi2$logpdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.logpdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the chi-squared distribution, as scipy.stats.chi2.mean(df, loc=0, scale=1): loc + scale df, elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.chi2.mean(2.0) is 2.0.
+stats_chi2$mean <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.mean", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the chi-squared distribution, as scipy.stats.chi2.var(df, loc=0, scale=1): scale squared times 2 df. Example: stats.chi2.var(2.0) is 4.0.
+stats_chi2$var <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.var", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the chi-squared distribution, as scipy.stats.chi2.std(df, loc=0, scale=1): scale sqrt(2 df). Example: stats.chi2.std(2.0) is 2.0.
+stats_chi2$std <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.std", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the chi-squared distribution, as scipy.stats.chi2.median(df, loc=0, scale=1): ppf(0.5). Example: stats.chi2.median(2.0) is 2 log(2) = 1.3862943611198906.
+stats_chi2$median <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.median", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the chi-squared distribution, as scipy.stats.chi2.support(df, loc=0, scale=1): loc and +inf (NaN where df or scale is not positive). Example: stats.chi2.support(2.0) is (0.0, inf).
+stats_chi2$support <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.support", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the chi-squared distribution, as scipy.stats.chi2.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.chi2.interval(0.5, 2.0) is (0.5753641449035618, 2.772588722239781).
+stats_chi2$interval <- function(confidence, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.interval", list(confidence = confidence, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the chi-squared distribution by letter, as scipy.stats.chi2.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.chi2.stats(2.0, moments='mvsk') is (2.0, 4.0, 2.0, 6.0).
+stats_chi2$stats <- function(df, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.chi2.stats", list(df = df, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the chi-squared distribution, as scipy.stats.chi2.moment(order, df, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.chi2.moment(2, 2.0) is 2 * 4 = 8.0.
+stats_chi2$moment <- function(order, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.moment", list(order = order, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the chi-squared distribution, as scipy.stats.chi2.entropy(df, loc=0, scale=1). Example: stats.chi2.entropy(2.0) is 1 + log(2) = 1.6931471805599454.
+stats_chi2$entropy <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.entropy", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of x over [lb, ub] under the chi-squared distribution, as scipy.stats.chi2.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.chi2.expect(df=2.0, ub=2.0) is 2 - 4 / e = 0.5284822353142307.
+stats_chi2$expect <- function(df, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.chi2.expect", list(df = df, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the chi-squared distribution, float64, with the arguments of scipy.stats.chi2.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.chi2.rvs(2.0, size=3, random_state=0) gives three draws.
+stats_chi2$rvs <- function(df, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.chi2.rvs", list(df = df, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
 
 # Cumulative distribution function of the F distribution, as scipy.stats.f.cdf(x, dfn, dfd, loc=0, scale=1): fdtr(dfn, dfd, (x - loc) / scale), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.cdf(1.0, 1.0, 2.0) is 0.5773502691896258.
 stats_f$cdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.cdf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -11425,6 +11580,39 @@ stats_f$pdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NUL
 # Log of the probability density function of the F distribution, as scipy.stats.f.logpdf(x, dfn, dfd, loc=0, scale=1), on the beta prefix around its mode (no cancellation for large degrees of freedom). Example: stats.f.logpdf(1.0, 1.0, 2.0) is -1.5 log 3 = -1.6479184330021646.
 stats_f$logpdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.logpdf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
+# Mean of the F distribution, as scipy.stats.f.mean(dfn, dfd, loc=0, scale=1): loc + scale dfd / (dfd - 2), inf for dfd <= 2, elementwise over the broadcast of dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.mean(2.0, 10.0) is 1.25.
+stats_f$mean <- function(dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.mean", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the F distribution, as scipy.stats.f.var(dfn, dfd, loc=0, scale=1); inf for dfd <= 4. Example: stats.f.var(2.0, 10.0) is 2.6041666666666665.
+stats_f$var <- function(dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.var", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the F distribution, as scipy.stats.f.std(dfn, dfd, loc=0, scale=1): the square root of var. Example: stats.f.std(2.0, 10.0) is 1.6137430609197572.
+stats_f$std <- function(dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.std", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the F distribution, as scipy.stats.f.median(dfn, dfd, loc=0, scale=1): ppf(0.5). Example: stats.f.median(2.0, 2.0) is 1.0.
+stats_f$median <- function(dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.median", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the F distribution, as scipy.stats.f.support(dfn, dfd, loc=0, scale=1): loc and +inf (NaN where a parameter is outside its domain). Example: stats.f.support(2.0, 10.0) is (0.0, inf).
+stats_f$support <- function(dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.support", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the F distribution, as scipy.stats.f.interval(confidence, dfn, dfd, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.f.interval(0.5, 2.0, 2.0) is (0.3333333333333333, 3.0).
+stats_f$interval <- function(confidence, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.interval", list(confidence = confidence, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the F distribution by letter, as scipy.stats.f.stats(dfn, dfd, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness (NaN for dfd <= 6), 'k' the excess kurtosis (NaN for dfd <= 8), answered in that order (one letter answers one array). Example: stats.f.stats(2.0, 10.0) is (1.25, 2.6041666666666665).
+stats_f$stats <- function(dfn, dfd, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.f.stats", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the F distribution, as scipy.stats.f.moment(order, dfn, dfd, loc=0, scale=1): the mean of x to the power order, in closed form; inf for order >= dfd / 2. Example: stats.f.moment(2, 2.0, 10.0) is 25 / 6 = 4.166666666666667.
+stats_f$moment <- function(order, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.moment", list(order = order, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the F distribution, as scipy.stats.f.entropy(dfn, dfd, loc=0, scale=1). Example: stats.f.entropy(2.0, 2.0) is 2.0.
+stats_f$entropy <- function(dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.entropy", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of x over [lb, ub] under the F distribution, as scipy.stats.f.expect with its default function (x itself): the integral of x pdf(x); with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.f.expect(dfn=2.0, dfd=2.0, ub=1.0) is log(2) - 1/2 = 0.1931471805599453.
+stats_f$expect <- function(dfn, dfd, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.f.expect", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the F distribution, float64, with the arguments of scipy.stats.f.rvs(dfn, dfd, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.f.rvs(2.0, 10.0, size=3, random_state=0) gives three draws.
+stats_f$rvs <- function(dfn, dfd, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.f.rvs", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
 # Cumulative distribution function of the gamma distribution, as scipy.stats.gamma.cdf(x, a, loc=0, scale=1): gammainc(a, (x - loc) / scale), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.cdf(1.0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
 stats_gamma$cdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.cdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -11449,6 +11637,39 @@ stats_gamma$pdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) 
 # Log of the probability density function of the gamma distribution, as scipy.stats.gamma.logpdf(x, a, loc=0, scale=1), the prefix in its Stirling form for large a. Example: stats.gamma.logpdf(1.0, 1.0) is -1.0.
 stats_gamma$logpdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.logpdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
+# Mean of the gamma distribution, as scipy.stats.gamma.mean(a, loc=0, scale=1): loc + scale a, elementwise over the broadcast of a, loc and scale, float64. The same bits on every device. Example: stats.gamma.mean(2.0, scale=2.0) is 4.0.
+stats_gamma$mean <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.mean", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the gamma distribution, as scipy.stats.gamma.var(a, loc=0, scale=1): scale squared times a. Example: stats.gamma.var(2.0, scale=2.0) is 8.0.
+stats_gamma$var <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.var", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the gamma distribution, as scipy.stats.gamma.std(a, loc=0, scale=1): scale sqrt(a). Example: stats.gamma.std(4.0) is 2.0.
+stats_gamma$std <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.std", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the gamma distribution, as scipy.stats.gamma.median(a, loc=0, scale=1): ppf(0.5). Example: stats.gamma.median(1.0) is log(2) = 0.6931471805599453.
+stats_gamma$median <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.median", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the gamma distribution, as scipy.stats.gamma.support(a, loc=0, scale=1): loc and +inf (NaN where a or scale is not positive). Example: stats.gamma.support(2.0) is (0.0, inf).
+stats_gamma$support <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.support", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the gamma distribution, as scipy.stats.gamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.gamma.interval(0.5, 1.0) is (log(4 / 3), log(4)).
+stats_gamma$interval <- function(confidence, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.interval", list(confidence = confidence, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the gamma distribution by letter, as scipy.stats.gamma.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.gamma.stats(4.0, moments='mvsk') is (4.0, 4.0, 1.0, 1.5).
+stats_gamma$stats <- function(a, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.gamma.stats", list(a = a, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the gamma distribution, as scipy.stats.gamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.gamma.moment(3, 1.0) is 3! = 6.0.
+stats_gamma$moment <- function(order, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.moment", list(order = order, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the gamma distribution, as scipy.stats.gamma.entropy(a, loc=0, scale=1). Example: stats.gamma.entropy(1.0) is 1.0.
+stats_gamma$entropy <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.entropy", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533.
+stats_gamma$expect <- function(a, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.gamma.expect", list(a = a, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.
+stats_gamma$rvs <- function(a, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.gamma.rvs", list(a = a, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
 # Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5.
 stats_norm$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -11472,6 +11693,39 @@ stats_norm$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_
 
 # Log of the probability density function of the normal distribution, as scipy.stats.norm.logpdf(x, loc=0, scale=1): -z^2/2 - log(2 pi)/2 - log(scale). Example: stats.norm.logpdf(0.0) is -0.9189385332046727.
 stats_norm$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the normal distribution, as scipy.stats.norm.mean(loc=0, scale=1): loc, elementwise over the broadcast of loc and scale, float64. The same bits on every device. Example: stats.norm.mean(1.0, 2.0) is 1.0.
+stats_norm$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the normal distribution, as scipy.stats.norm.var(loc=0, scale=1): scale squared, elementwise over the broadcast of loc and scale. Example: stats.norm.var(1.0, 2.0) is 4.0.
+stats_norm$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+stats_norm$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the normal distribution, as scipy.stats.norm.median(loc=0, scale=1): ppf(0.5), which is loc. Example: stats.norm.median(1.0, 2.0) is 1.0.
+stats_norm$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the normal distribution, as scipy.stats.norm.support(loc=0, scale=1): -inf and +inf (NaN where scale is not positive). Example: stats.norm.support() is (-inf, inf).
+stats_norm$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the normal distribution, as scipy.stats.norm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.norm.interval(0.95) is (-1.959963984540054, 1.959963984540054).
+stats_norm$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the normal distribution by letter, as scipy.stats.norm.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.norm.stats(1.0, 2.0, 'mvsk') is (1.0, 4.0, 0.0, 0.0).
+stats_norm$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.norm.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the normal distribution, as scipy.stats.norm.moment(order, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.norm.moment(3, 1.0, 2.0) is 1 + 3 * 4 = 13.0.
+stats_norm$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the normal distribution, as scipy.stats.norm.entropy(loc=0, scale=1): (log(2 pi) + 1) / 2 + log(scale). Example: stats.norm.entropy() is 1.4189385332046727.
+stats_norm$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.
+stats_norm$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.norm.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the normal distribution, float64, with the arguments of scipy.stats.norm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.norm.rvs(size=3, random_state=0) gives three draws.
+stats_norm$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.norm.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
 
 # Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
 stats$bootstrap <- function(data, statistic, ..., n_resamples = 9999, batch = NULL, vectorized = NULL, paired = FALSE, axis = 0, confidence_level = 0.95, alternative = "two-sided", method = "BCa", bootstrap_result = NULL, rng = NULL, random_state = NULL, q_or_prop = 0.5, r_first = 0, numeric_mode = NULL, device = NULL, devices = NULL) .ml_function_call("stats.bootstrap", list(data = data, bootstrap_result = bootstrap_result), list(statistic = statistic, n_resamples = n_resamples, batch = batch, vectorized = vectorized, paired = paired, axis = axis, confidence_level = confidence_level, alternative = alternative, method = method, rng = rng, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(statistic), !missing(n_resamples), !missing(batch), !missing(vectorized), !missing(paired), !missing(axis), !missing(confidence_level), !missing(alternative), !missing(method), !missing(rng), !missing(random_state), !missing(q_or_prop), !missing(r_first), !missing(numeric_mode), !missing(device), !missing(devices))], list(...))
@@ -11502,6 +11756,39 @@ stats_t$pdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml
 
 # Log of the probability density function of Student's t distribution, as scipy.stats.t.logpdf(x, df, loc=0, scale=1), with log Gamma((df+1)/2) - log Gamma(df/2) in the Stirling form for large df (no cancellation of two large logs). Example: stats.t.logpdf(0.0, 1.0) is -log(pi) = -1.1447298858494002.
 stats_t$logpdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.logpdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+stats_t$mean <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.mean", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of Student's t distribution, as scipy.stats.t.var(df, loc=0, scale=1): scale squared times df / (df - 2) for df > 2, inf for 1 < df <= 2, NaN below. Example: stats.t.var(5.0) is 5 / 3 = 1.6666666666666667.
+stats_t$var <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.var", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of Student's t distribution, as scipy.stats.t.std(df, loc=0, scale=1): the square root of var. Example: stats.t.std(5.0) is sqrt(5 / 3) = 1.2909944487358056.
+stats_t$std <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.std", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of Student's t distribution, as scipy.stats.t.median(df, loc=0, scale=1): ppf(0.5), which is loc. Example: stats.t.median(5.0, 1.0) is 1.0.
+stats_t$median <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.median", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of Student's t distribution, as scipy.stats.t.support(df, loc=0, scale=1): -inf and +inf (NaN where df or scale is not positive). Example: stats.t.support(5.0) is (-inf, inf).
+stats_t$support <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.support", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of Student's t distribution, as scipy.stats.t.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.t.interval(0.5, 1.0) is (-1.0, 1.0).
+stats_t$interval <- function(confidence, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.interval", list(confidence = confidence, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of Student's t distribution by letter, as scipy.stats.t.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness (0 for df > 3, else NaN), 'k' the excess kurtosis (6 / (df - 4) for df > 4, inf for 2 < df <= 4, NaN below), answered in that order (one letter answers one array). Example: stats.t.stats(5.0, moments='k') is 6.0.
+stats_t$stats <- function(df, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.t.stats", list(df = df, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of Student's t distribution, as scipy.stats.t.moment(order, df, loc=0, scale=1): the mean of x to the power order, in closed form; an even order k is inf for k / 2 < df <= k and NaN below. Example: stats.t.moment(4, 5.0) is 3 * 25 / (3 * 1) = 25.0.
+stats_t$moment <- function(order, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.moment", list(order = order, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of Student's t distribution, as scipy.stats.t.entropy(df, loc=0, scale=1). Example: stats.t.entropy(1.0) is log(4 pi) = 2.5310242469692907.
+stats_t$entropy <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.entropy", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.
+stats_t$expect <- function(df, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.t.expect", list(df = df, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from Student's t distribution, float64, with the arguments of scipy.stats.t.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.t.rvs(5.0, size=3, random_state=0) gives three draws.
+stats_t$rvs <- function(df, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.t.rvs", list(df = df, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
 
 # Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
 logrank_test <- function(durations_A, durations_B, event_observed_A = NULL, event_observed_B = NULL, t_0 = -1, weights_A = NULL, weights_B = NULL, weightings = NULL, p = NULL, q = NULL, ..., device = NULL) .ml_function_call("logrank_test", list(durations_A = durations_A, durations_B = durations_B, event_observed_A = event_observed_A, event_observed_B = event_observed_B, weights_A = weights_A, weights_B = weights_B), list(t_0 = t_0, weightings = weightings, p = p, q = q, device = device)[c(!missing(t_0), !missing(weightings), !missing(p), !missing(q), !missing(device))], list(...))
@@ -11593,7 +11880,7 @@ verification$partitioned_program <- function(..., compare = NULL, output = NULL)
 # Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
 verification$show_paths <- function(lanes = NULL, ..., out = NULL, from_doc = NULL, as_json = FALSE) .ml_function_call("verification.show_paths", list(), list(lanes = lanes, out = out, from_doc = from_doc, as_json = as_json)[c(!missing(lanes), !missing(out), !missing(from_doc), !missing(as_json))], list(...))
 
-# The frozen form of stats.beta (scipy.stats' frozen distribution): stats_beta$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+# The frozen form of stats.beta (scipy.stats' frozen distribution): stats_beta$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_beta$frozen <- function(...) {
   held_ <- list(...)
   do.call(function(a, b, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
@@ -11606,10 +11893,33 @@ stats_beta$frozen <- function(...) {
     isf = function(q) do.call(stats_beta$isf, c(list(q), held_)),
     pdf = function(x) do.call(stats_beta$pdf, c(list(x), held_)),
     logpdf = function(x) do.call(stats_beta$logpdf, c(list(x), held_)),
+    mean = function() do.call(stats_beta$mean, held_),
+    var = function() do.call(stats_beta$var, held_),
+    std = function() do.call(stats_beta$std, held_),
+    median = function() do.call(stats_beta$median, held_),
+    support = function() do.call(stats_beta$support, held_),
+    interval = function(confidence) do.call(stats_beta$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_beta$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_beta$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_beta$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_beta$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_beta$rvs, c(held_, own_))
+    },
     args = held_), class = "mojolearn_frozen")
 }
 
-# The frozen form of stats.chi2 (scipy.stats' frozen distribution): stats_chi2$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+# The frozen form of stats.chi2 (scipy.stats' frozen distribution): stats_chi2$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_chi2$frozen <- function(...) {
   held_ <- list(...)
   do.call(function(df, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
@@ -11622,10 +11932,33 @@ stats_chi2$frozen <- function(...) {
     isf = function(q) do.call(stats_chi2$isf, c(list(q), held_)),
     pdf = function(x) do.call(stats_chi2$pdf, c(list(x), held_)),
     logpdf = function(x) do.call(stats_chi2$logpdf, c(list(x), held_)),
+    mean = function() do.call(stats_chi2$mean, held_),
+    var = function() do.call(stats_chi2$var, held_),
+    std = function() do.call(stats_chi2$std, held_),
+    median = function() do.call(stats_chi2$median, held_),
+    support = function() do.call(stats_chi2$support, held_),
+    interval = function(confidence) do.call(stats_chi2$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_chi2$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_chi2$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_chi2$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_chi2$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_chi2$rvs, c(held_, own_))
+    },
     args = held_), class = "mojolearn_frozen")
 }
 
-# The frozen form of stats.f (scipy.stats' frozen distribution): stats_f$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+# The frozen form of stats.f (scipy.stats' frozen distribution): stats_f$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_f$frozen <- function(...) {
   held_ <- list(...)
   do.call(function(dfn, dfd, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
@@ -11638,10 +11971,33 @@ stats_f$frozen <- function(...) {
     isf = function(q) do.call(stats_f$isf, c(list(q), held_)),
     pdf = function(x) do.call(stats_f$pdf, c(list(x), held_)),
     logpdf = function(x) do.call(stats_f$logpdf, c(list(x), held_)),
+    mean = function() do.call(stats_f$mean, held_),
+    var = function() do.call(stats_f$var, held_),
+    std = function() do.call(stats_f$std, held_),
+    median = function() do.call(stats_f$median, held_),
+    support = function() do.call(stats_f$support, held_),
+    interval = function(confidence) do.call(stats_f$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_f$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_f$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_f$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_f$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_f$rvs, c(held_, own_))
+    },
     args = held_), class = "mojolearn_frozen")
 }
 
-# The frozen form of stats.gamma (scipy.stats' frozen distribution): stats_gamma$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+# The frozen form of stats.gamma (scipy.stats' frozen distribution): stats_gamma$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_gamma$frozen <- function(...) {
   held_ <- list(...)
   do.call(function(a, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
@@ -11654,10 +12010,33 @@ stats_gamma$frozen <- function(...) {
     isf = function(q) do.call(stats_gamma$isf, c(list(q), held_)),
     pdf = function(x) do.call(stats_gamma$pdf, c(list(x), held_)),
     logpdf = function(x) do.call(stats_gamma$logpdf, c(list(x), held_)),
+    mean = function() do.call(stats_gamma$mean, held_),
+    var = function() do.call(stats_gamma$var, held_),
+    std = function() do.call(stats_gamma$std, held_),
+    median = function() do.call(stats_gamma$median, held_),
+    support = function() do.call(stats_gamma$support, held_),
+    interval = function(confidence) do.call(stats_gamma$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gamma$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_gamma$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_gamma$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gamma$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gamma$rvs, c(held_, own_))
+    },
     args = held_), class = "mojolearn_frozen")
 }
 
-# The frozen form of stats.norm (scipy.stats' frozen distribution): stats_norm$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+# The frozen form of stats.norm (scipy.stats' frozen distribution): stats_norm$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_norm$frozen <- function(...) {
   held_ <- list(...)
   do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
@@ -11670,10 +12049,33 @@ stats_norm$frozen <- function(...) {
     isf = function(q) do.call(stats_norm$isf, c(list(q), held_)),
     pdf = function(x) do.call(stats_norm$pdf, c(list(x), held_)),
     logpdf = function(x) do.call(stats_norm$logpdf, c(list(x), held_)),
+    mean = function() do.call(stats_norm$mean, held_),
+    var = function() do.call(stats_norm$var, held_),
+    std = function() do.call(stats_norm$std, held_),
+    median = function() do.call(stats_norm$median, held_),
+    support = function() do.call(stats_norm$support, held_),
+    interval = function(confidence) do.call(stats_norm$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_norm$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_norm$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_norm$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_norm$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_norm$rvs, c(held_, own_))
+    },
     args = held_), class = "mojolearn_frozen")
 }
 
-# The frozen form of stats.t (scipy.stats' frozen distribution): stats_t$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+# The frozen form of stats.t (scipy.stats' frozen distribution): stats_t$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_t$frozen <- function(...) {
   held_ <- list(...)
   do.call(function(df, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
@@ -11686,6 +12088,29 @@ stats_t$frozen <- function(...) {
     isf = function(q) do.call(stats_t$isf, c(list(q), held_)),
     pdf = function(x) do.call(stats_t$pdf, c(list(x), held_)),
     logpdf = function(x) do.call(stats_t$logpdf, c(list(x), held_)),
+    mean = function() do.call(stats_t$mean, held_),
+    var = function() do.call(stats_t$var, held_),
+    std = function() do.call(stats_t$std, held_),
+    median = function() do.call(stats_t$median, held_),
+    support = function() do.call(stats_t$support, held_),
+    interval = function(confidence) do.call(stats_t$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_t$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_t$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_t$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_t$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_t$rvs, c(held_, own_))
+    },
     args = held_), class = "mojolearn_frozen")
 }
 

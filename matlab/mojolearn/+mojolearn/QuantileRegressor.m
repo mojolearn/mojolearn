@@ -10,7 +10,7 @@ classdef QuantileRegressor < mojolearn.Model
 %     alpha: The l1 penalty strength, >= 0 (float, default 1.0).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
 %     solver: 'highs' (the default) runs this library's one solver: ADMM on the quantile loss, stopped by max_iter and tol, which reaches scikit-learn's linear-programming solution to tol rather than exactly. scikit-learn's other solver names raise NotImplementedError (str, default "highs").
-%     solver_options: Only None (or an empty dict) is supported: scikit-learn hands it to scipy's linprog; the ADMM solver takes max_iter and tol (dict|None, default null).
+%     solver_options: Options of the solver, by the names scikit-learn passes to SciPy's HiGHS solvers. 'maxiter' is the most solver iterations; 'primal_feasibility_tolerance', 'dual_feasibility_tolerance' and 'ipm_optimality_tolerance' are stopping tolerances, of which the smallest given is used; 'presolve' and disp=False are accepted and change nothing. They count and stop this library's ADMM solver, whose iterations are not simplex steps. 'time_limit', disp=True and any other name raise NotImplementedError. 'maxiter' cannot be given together with max_iter, nor a tolerance together with tol (dict|None, default null).
 %     max_iter: A Mojolearn parameter scikit-learn does not have (its linprog solvers take solver_options): the most ADMM iterations (int, default 5000).
 %     tol: A Mojolearn parameter scikit-learn does not have: the ADMM stopping tolerance on the primal and dual residuals (float, default 0.0001).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.

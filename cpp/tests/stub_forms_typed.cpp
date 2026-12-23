@@ -290,10 +290,10 @@ int main() {
     run("cluster.spectral_clustering", [&]() {
         mojolearn::cluster::spectral_clustering_params p;
         p.n_clusters = Value(std::int64_t{2});
-        p.eigen_solver = Value(std::string("a"));
+        p.eigen_solver = Value(std::string("arpack"));
         p.verbose = Value(true);
         (void)mojolearn::cluster::spectral_clustering(array_of(2, 0), p);
-    }, {{"function cluster.spectral_clustering", {}}, {"array affinity", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value eigen_solver", {"kind=TEXT", "text=a"}}, {"value verbose", {"kind=BOOL", "number=1"}}});
+    }, {{"function cluster.spectral_clustering", {}}, {"array affinity", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value eigen_solver", {"kind=TEXT", "text=arpack"}}, {"value verbose", {"kind=BOOL", "number=1"}}});
     run("cluster.compute_optics_graph", [&]() {
         mojolearn::cluster::compute_optics_graph_params p;
         p.min_samples = Value(0.5);

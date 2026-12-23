@@ -17,13 +17,13 @@ classdef DecisionTreeClassifier < mojolearn.Model
 %     max_leaf_nodes: Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit (int|None, default null).
 %     min_impurity_decrease: A node is split only if the split decreases impurity by at least this much (float, default 0.0).
 %     class_weight: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (str|dict|list|None, default null).
-%     ccp_alpha: Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' (float, default 0.0).
-%     monotonic_cst: The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes), for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32 (array|list|None, default null).
+%     ccp_alpha: Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson' (float, default 0.0).
+%     monotonic_cst: The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32 (array|list|None, default null).
 %     n_bins: Number of quantile bins per feature used for the split search (int, default 128).
 %     device: Where the tree is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     inference_engine: Prediction kernel (str, default "auto").
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
-%   Methods: apply, decision_path, predict_log_proba, staged_predict, predict_with_leaves, get_depth, get_n_leaves
+%   Methods: cost_complexity_pruning_path, apply, decision_path, predict_log_proba, staged_predict, predict_with_leaves, get_depth, get_n_leaves
 %   predict_log_proba: When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 %   Fitted attributes (properties): tree_, n_offsets, n_colid, n_quesval, n_left_child, n_leaves, n_n_node_samples, n_outputs_, max_features_, n_features_in_, n_classes_, classes_, n_classes_per_output_, fit_loop_, inference_engine_, feature_importances_
 %
@@ -115,6 +115,14 @@ classdef DecisionTreeClassifier < mojolearn.Model
 
         function v = get.feature_importances_(obj)
             v = obj.attribute('feature_importances_');
+        end
+
+        function varargout = cost_complexity_pruning_path(obj, varargin)
+            %COST_COMPLEXITY_PRUNING_PATH  The Python method cost_complexity_pruning_path. The pruning path of minimal cost-complexity pruning: a tree with this estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and a fitted one stays as it was.
+            %   Returns ccp_alphas: The effective alpha of each pruning step, the grown tree first at 0.0.
+            %   Returns impurities: The sum of the impurities of the subtree's leaves, each weighted by its share of the
+            %     samples, at each value of ccp_alphas.
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('cost_complexity_pruning_path', varargin{:});
         end
 
         function varargout = apply(obj, varargin)

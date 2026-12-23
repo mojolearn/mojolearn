@@ -275,11 +275,30 @@ end of trees
   run <- run + 1L
   tryCatch({
     p <- mojolearn:::import_model(source = "mnist-12-opset13.onnx")
-    x <- as_float32(array(0.5, dim = c(1, 1, 28, 28)))
-    answer <- run(p, arrays = list(Input3 = x))
-    # (the per-output list's first item; one array answered as itself)
+    x0 <- as_float32(array(0.5, dim = c(1, 1, 28, 28)))
+    answer <- run(p, arrays = list(Input3 = x0))
+    # (the per-output list's item; one array answered as itself)
     answer_line("state_import_model", "Plus214_Output_0", if (is.list(answer)) answer[[1L]] else answer, "F32")
   }, error = function(e) refused("state_import_model", "Plus214_Output_0", e))
+  # state_import_mobilenet
+  run <- run + 1L
+  tryCatch({
+    p <- mojolearn:::import_model(source = "mobilenet_v3_small.onnx")
+    x0 <- as_float32(array(0.5, dim = c(1, 3, 224, 224)))
+    answer <- run(p, arrays = list(x = x0))
+    # (the per-output list's item; one array answered as itself)
+    answer_line("state_import_mobilenet", "addmm_1", if (is.list(answer)) answer[[1L]] else answer, "F32")
+  }, error = function(e) refused("state_import_mobilenet", "addmm_1", e))
+  # state_import_bert
+  run <- run + 1L
+  tryCatch({
+    p <- mojolearn:::import_model(source = "bert_tiny.onnx")
+    x0 <- matrix(c(101L, 1996L, 2168L, 9017L, 2006L, 2296L, 2051L, 1998L, 3086L, 1010L, 1012L, 102L, 0L, 0L, 0L, 0L), nrow = 1, ncol = 16, byrow = TRUE)
+    x1 <- matrix(c(1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 0L, 0L, 0L, 0L), nrow = 1, ncol = 16, byrow = TRUE)
+    answer <- run(p, arrays = list(input_ids = x0, attention_mask = x1))
+    # (the per-output list's item; one array answered as itself)
+    answer_line("state_import_bert", "pooler_output", if (is.list(answer)) answer[[2L]] else answer, "F32")
+  }, error = function(e) refused("state_import_bert", "pooler_output", e))
   cat("XLANG_END\t", run, "\n", sep = "")
   0L
 }, error = function(e) {

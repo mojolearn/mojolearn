@@ -41,7 +41,7 @@ classdef GradientBoosting < mojolearn.Model
 %     ctr_estimation_permutation_id: Which permutation estimates the CTRs (int|None, default null).
 %     grow_policy: None chooses SymmetricTree, or Depthwise when a split constraint is set (str|None, default null).
 %     max_leaves: The Lossguide leaf budget (CatBoost's default 31, cap 65536) (int|None, default null).
-%     min_data_in_leaf: A leaf with at most this many rows is terminal (int, default 1).
+%     min_data_in_leaf: A leaf with at most this many rows is terminal. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training (int, default 1).
 %     min_split_gain: Strict lower bound on a split's improvement in the selected score (float|None, default null).
 %     min_child_hessian: Minimum weighted Hessian sum in each candidate child under a Newton score (NewtonL2, NewtonCosine); under a first-order score (Cosine, L2) the minimum summed sample weight, the row count when the rows are unweighted. Depthwise and Lossguide only (float|None, default null).
 %     feature_fraction: Per-tree numeric feature subsampling in (0, 1] (float, default 1.0).

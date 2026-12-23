@@ -399,10 +399,14 @@ static void state_h5ad_case(const char *name, const char *dir, const char *file,
 }
 
 /* (audit w632a) THE PACKAGED MODEL IMPORTED BY ITS FILE NAME (import_model, the catalog's import line: found in the
- * package's models directory), its one new state run once on a constant float32 input of `extents` (rank 4; one value
- * everywhere, so every language's layout holds the same bytes) and output `output` digested */
-static void state_import_case(const char *name, const char *source, const int64_t *extents, float fill,
-                              const char *list, const char *output) {
+ * package's models directory), its one new state run once on its `n` inputs in input order (lane w705b: a list, each of
+ * any rank and dtype; was one float32 array of rank 4) and output `output`, item `index` of the run's list, digested.
+ * An input whose `given` is NULL is a float32 array of `fill` everywhere (every language's layout holds the same
+ * bytes) */
+enum { IMPORT_INPUTS_MAX = 4 };
+static void state_import_case(const char *name, const char *source, int64_t n, const void *const *given,
+                              const int64_t *ranks, const int64_t *const *shapes, const int64_t *dtypes, float fill,
+                              const char *list, int64_t index, const char *output) {
     ++cases_run;
     int64_t result = 0, family = 0, state = 0;
     static const char *const keys[] = {"source"};
@@ -420,31 +424,36 @@ static void state_import_case(const char *name, const char *source, const int64_
         printf("XLANG\t%s\t%s\tREFUSED\timport_model answered no new state\n", name, output);
         return;
     }
-    int64_t count = extents[0] * extents[1] * extents[2] * extents[3];
-    float *x = (float *)calloc((size_t)(count > 0 ? count : 1), sizeof(float));
-    if (x == NULL) {
-        refused(name, output);
-        mojolearn_member_free(family, state);
-        return;
+    static const char *const array_keys[IMPORT_INPUTS_MAX] = {"arrays", "arrays", "arrays", "arrays"};
+    const void *ptrs[IMPORT_INPUTS_MAX] = {NULL, NULL, NULL, NULL};
+    float *filled[IMPORT_INPUTS_MAX] = {NULL, NULL, NULL, NULL};
+    int ready = n <= IMPORT_INPUTS_MAX;
+    for (int64_t j = 0; ready && j < n; ++j) {  /* small-loop(the model's inputs: at most IMPORT_INPUTS_MAX) */
+        ptrs[j] = given[j];
+        if (given[j] != NULL) continue;
+        int64_t count = 1;
+        for (int64_t k = 0; k < ranks[j]; ++k) count *= shapes[j][k];
+        filled[j] = (float *)calloc((size_t)(count > 0 ? count : 1), sizeof(float));
+        if (filled[j] == NULL) {
+            ready = 0;
+            break;
+        }
+        for (int64_t k = 0; k < count; ++k) filled[j][k] = fill;  /* (the input's elements, once) */
+        ptrs[j] = filled[j];
     }
-    for (int64_t k = 0; k < count; ++k) x[k] = fill;  /* (the input's elements, once) */
-    static const char *const array_key[] = {"arrays"};
-    const void *const ptr[] = {x};
-    const int64_t rank[] = {4};
-    const int64_t *const shape[] = {extents};
-    const int64_t dtype[] = {MOJOLEARN_DTYPE_F32};
     /* (lane w651) the run's answer is the per-output LIST `list` of fields "<list>.<k>" with its "@nesting" fields
-     * (core/member_result.mojo member_result_per_output_list): the model's one output is the field "<list>.0" (was the
-     * RESULT's field 0 when it held one field, which the nesting fields made four) */
+     * (core/member_result.mojo member_result_per_output_list): the digested output is the field "<list>.<index>" */
     char field[256] = {0};
-    snprintf(field, sizeof field, "%s.0", list);
-    if (admit_call("ImportedProgram", "run", family, state, 0, NULL, NULL, 1, array_key, ptr, rank, shape, dtype,
-                   &result) != 0)
+    snprintf(field, sizeof field, "%s.%lld", list, (long long)index);
+    if (!ready)
+        printf("XLANG\t%s\t%s\tREFUSED\tno memory for the model's inputs\n", name, output);
+    else if (admit_call("ImportedProgram", "run", family, state, 0, NULL, NULL, n, array_keys, ptrs, ranks, shapes,
+                        dtypes, &result) != 0)
         refused(name, output);
     else
-        (void)digest_field(name, output, result, field);  /* (the model's one output) */
+        (void)digest_field(name, output, result, field);
     if (result != 0) mojolearn_result_free(result);
-    free(x);
+    for (int64_t j = 0; j < IMPORT_INPUTS_MAX; ++j) free(filled[j]);
     mojolearn_member_free(family, state);
 }
 
@@ -1224,8 +1233,27 @@ int main(void) {
         } else {
             state_h5ad_case("state_h5ad_round_trip", made, "xlang_round_trip.h5ad", 5, ss0, sk0, sp0, sd0, st0, sr0, sc0, "pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}");
         }
-        static const int64_t se1[] = {INT64_C(1), INT64_C(1), INT64_C(28), INT64_C(28)};
-        state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs", "Plus214_Output_0");
+        static const int64_t se1_0[] = {INT64_C(1), INT64_C(1), INT64_C(28), INT64_C(28)};
+        const void *const sg1[] = {NULL};
+        static const int64_t sr1[] = {4};
+        const int64_t *const sh1[] = {se1_0};
+        static const int64_t st1[] = {MOJOLEARN_DTYPE_F32};
+        state_import_case("state_import_model", "mnist-12-opset13.onnx", 1, sg1, sr1, sh1, st1, (float)0.5, "outputs", 0, "Plus214_Output_0");
+        static const int64_t se2_0[] = {INT64_C(1), INT64_C(3), INT64_C(224), INT64_C(224)};
+        const void *const sg2[] = {NULL};
+        static const int64_t sr2[] = {4};
+        const int64_t *const sh2[] = {se2_0};
+        static const int64_t st2[] = {MOJOLEARN_DTYPE_F32};
+        state_import_case("state_import_mobilenet", "mobilenet_v3_small.onnx", 1, sg2, sr2, sh2, st2, (float)0.5, "outputs", 0, "addmm_1");
+        static const int64_t se3_0[] = {INT64_C(1), INT64_C(16)};
+        static const int64_t si3_0[] = {INT64_C(101), INT64_C(1996), INT64_C(2168), INT64_C(9017), INT64_C(2006), INT64_C(2296), INT64_C(2051), INT64_C(1998), INT64_C(3086), INT64_C(1010), INT64_C(1012), INT64_C(102), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0)};
+        static const int64_t se3_1[] = {INT64_C(1), INT64_C(16)};
+        static const int64_t si3_1[] = {INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(1), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0)};
+        const void *const sg3[] = {si3_0, si3_1};
+        static const int64_t sr3[] = {2, 2};
+        const int64_t *const sh3[] = {se3_0, se3_1};
+        static const int64_t st3[] = {MOJOLEARN_DTYPE_I64, MOJOLEARN_DTYPE_I64};
+        state_import_case("state_import_bert", "bert_tiny.onnx", 2, sg3, sr3, sh3, st3, (float)0.5, "outputs", 1, "pooler_output");
         if (made != NULL) remove(made);
     }
     printf("XLANG_END\t%lld\n", (long long)cases_run);

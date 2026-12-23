@@ -24,11 +24,11 @@ structure Params where
   algorithm : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `30`. -/
   leafSize : Arg := .unset
-  /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
   /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
   p : Arg := .unset
-  /-- Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
   nJobs : Arg := .unset
@@ -84,7 +84,7 @@ def usedQueryTile_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "us
 /-- The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1. (Python's `effective_metric_`, shape scalar.) -/
 def effectiveMetric_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "effective_metric_"
 
-/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty. (Python's `effective_metric_params_`, shape [k].) -/
+/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. (Python's `effective_metric_params_`, shape [k].) -/
 def effectiveMetricParams_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "effective_metric_params_"
 
 /-- Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one. (Python's `n_candidate_distances_`, shape scalar.) -/
@@ -115,9 +115,9 @@ structure Params where
   leafSize : Arg := .unset
   /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
   p : Arg := .unset
-  /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
-  /-- Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
   nJobs : Arg := .unset
@@ -191,7 +191,7 @@ def usedQueryTile_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model
 /-- The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1. (Python's `effective_metric_`, shape scalar.) -/
 def effectiveMetric_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "effective_metric_"
 
-/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty. (Python's `effective_metric_params_`, shape [k].) -/
+/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. (Python's `effective_metric_params_`, shape [k].) -/
 def effectiveMetricParams_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "effective_metric_params_"
 
 /-- Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class. (Python's `n_candidate_distances_`, shape scalar.) -/
@@ -228,9 +228,9 @@ structure Params where
   leafSize : Arg := .unset
   /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
   p : Arg := .unset
-  /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
-  /-- Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
   nJobs : Arg := .unset
@@ -297,7 +297,7 @@ def usedQueryTile_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model 
 /-- The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1. (Python's `effective_metric_`, shape scalar.) -/
 def effectiveMetric_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "effective_metric_"
 
-/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty. (Python's `effective_metric_params_`, shape [k].) -/
+/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. (Python's `effective_metric_params_`, shape [k].) -/
 def effectiveMetricParams_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "effective_metric_params_"
 
 /-- Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class. (Python's `n_candidate_distances_`, shape scalar.) -/
@@ -331,11 +331,11 @@ structure Params where
   leafSize : Arg := .unset
   /-- Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Default: `2`. -/
   p : Arg := .unset
-  /-- A true metric, by name. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
   /-- The label of a query with no training point within `radius`. One of: "most_frequent". Default: `none`. -/
   outlierLabel : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; no metric here takes extra keywords. Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
   /-- Accepted for scikit-learn compatibility; not read. Default: `none`. -/
   nJobs : Arg := .unset
@@ -425,9 +425,9 @@ structure Params where
   leafSize : Arg := .unset
   /-- Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Default: `2`. -/
   p : Arg := .unset
-  /-- A true metric, by name. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  /-- A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; no metric here takes extra keywords. Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
   /-- Accepted for scikit-learn compatibility; not read. Default: `none`. -/
   nJobs : Arg := .unset
@@ -1713,7 +1713,7 @@ structure Params where
   bias : Arg := .unset
   /-- 'zeros', 'reflect', 'replicate' or 'circular'. Default: `"zeros"`. -/
   paddingMode : Arg := .unset
-  /-- Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
+  /-- Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   randomState : Arg := .unset
   /-- (C, H, W) of the rows transform takes. Default: `none`. -/
   inputShape : Arg := .unset
@@ -1850,7 +1850,7 @@ structure Params where
   bias : Arg := .unset
   /-- 'zeros', 'reflect', 'replicate' or 'circular'. Default: `"zeros"`. -/
   paddingMode : Arg := .unset
-  /-- Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
+  /-- Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   randomState : Arg := .unset
   /-- (C, L) of the rows transform takes. Default: `none`. -/
   inputShape : Arg := .unset
@@ -2502,7 +2502,7 @@ namespace Dropout2d
 structure Params where
   /-- Probability that a channel is zeroed. Default: `0.5`. -/
   p : Arg := .unset
-  /-- Seed of the counter-based mask stream; None is 0. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
+  /-- Seed of the masks; every training forward draws another one. With None the layers of a program draw in turn from one fixed sequence: two layers drop different channels, and every run and every device gives the same masks. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   randomState : Arg := .unset
   /-- (C, H, W) of the rows transform takes. Default: `none`. -/
   inputShape : Arg := .unset
@@ -2696,7 +2696,7 @@ structure Params where
   stride : Arg := .unset
   /-- Use the 1 x 1 convolution on the shortcut; None decides from the shapes. Default: `none`. -/
   downsample : Arg := .unset
-  /-- Seed of the initial weights. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
+  /-- Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   randomState : Arg := .unset
   /-- (C, H, W) of the rows transform takes. Default: `none`. -/
   inputShape : Arg := .unset
@@ -2906,7 +2906,7 @@ structure Params where
   normalize : Arg := .unset
   /-- Add a learned bias. Default: `true`. -/
   bias : Arg := .unset
-  /-- Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
+  /-- Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   randomState : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2997,7 +2997,7 @@ structure Params where
   bias : Arg := .unset
   /-- Project the source features through relu(lin(x)) first. Default: `false`. -/
   project : Arg := .unset
-  /-- Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
+  /-- Seed of the weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   randomState : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -3104,7 +3104,7 @@ structure Params where
   normTopkProb : Arg := .unset
   /-- Expert activation; only 'silu'. One of: "silu". Default: `"silu"`. -/
   hiddenAct : Arg := .unset
-  /-- Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
+  /-- Seed of the N(0, 0.02**2) weight initialization. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   randomState : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -3211,7 +3211,7 @@ structure Params where
   scaleGradByFreq : Arg := .unset
   /-- Only False (the gradient is the dense (V, d) array). Default: `false`. -/
   sparse : Arg := .unset
-  /-- The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device. Default: `none`. -/
+  /-- The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) and zeroes the padding_idx row, as torch.nn.Embedding does: the layers of a program draw in turn from one fixed sequence, so two tables of one shape differ, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed or a table moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a table where that matters. Default: `none`. -/
   weight : Arg := .unset
   /-- How the backward groups the positions of each row; both plans give the same bits. One of: "scan", "sort", "auto". Default: `"auto"`. -/
   plan : Arg := .unset

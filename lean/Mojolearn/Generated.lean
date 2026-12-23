@@ -101,6 +101,7 @@ import Mojolearn.Generated.Functions.Part06
 import Mojolearn.Generated.Functions.Part07
 import Mojolearn.Generated.Functions.Part08
 import Mojolearn.Generated.Functions.Part09
+import Mojolearn.Generated.Functions.Part10
 import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Constructors
 import Mojolearn.Generated.Verify

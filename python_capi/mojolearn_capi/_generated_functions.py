@@ -14,7 +14,7 @@ from ._runtime import _class_for  # noqa: F401
 from ._runtime import _as_class  # noqa: F401
 from ._runtime import _record_type  # noqa: F401
 from ._runtime import _part_of, _whole_of  # noqa: F401
-from ._runtime import _flat, _as_bytes  # noqa: F401
+from ._runtime import _as_bytes  # noqa: F401
 from ._runtime import _shards_flat  # noqa: F401
 from ._runtime import _arg_form  # noqa: F401
 from ._runtime import _unknown_values  # noqa: F401
@@ -214,7 +214,7 @@ _F_median = _Function('median', {'out': 'array|None'})
 _FD_F_median = (None, None, False, False)
 
 
-def median(a, axis=_FD_F_median[0], out=_FD_F_median[1], overwrite_input=_FD_F_median[2], keepdims=_FD_F_median[3]):
+def _top__median(a, axis=_FD_F_median[0], out=_FD_F_median[1], overwrite_input=_FD_F_median[2], keepdims=_FD_F_median[3]):
     """Compute the median along the specified axis (numpy.median): the middle value of each sorted line, or the mean of
     the two middle values when the line has an even length. A line holding a NaN gives NaN, and an empty line gives
     NaN. The values are compared and averaged in float32 (numpy computes in the input's floating dtype) with
@@ -240,6 +240,9 @@ def median(a, axis=_FD_F_median[0], out=_FD_F_median[1], overwrite_input=_FD_F_m
     its output
     """
     return _function_call(_F_median, (('a', a),), (('axis', axis, _FD_F_median[0]), ('out', out, _FD_F_median[1]), ('overwrite_input', overwrite_input, _FD_F_median[2]), ('keepdims', keepdims, _FD_F_median[3])))
+
+
+_top__median.__name__ = _top__median.__qualname__ = 'median'
 
 _F_nanquantile = _Function('nanquantile', {'out': 'array|None', 'weights': 'array|None'})
 _FD_F_nanquantile = (None, None, False, 'linear', False, None)
@@ -2298,7 +2301,7 @@ def dbscan(X, eps=_FD_F_cluster_dbscan[0], *, min_samples=_FD_F_cluster_dbscan[1
         DBSCAN's leaf_size: it changes no result here.
     p : float or None, default=2
         The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan
-        distance; another power is refused by DBSCAN.
+        distance, or any other number above 0.
     n_jobs : int or None, default=None
         Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
     device : str or None, default=None
@@ -2400,7 +2403,8 @@ def spectral_clustering(affinity, *, n_clusters=_FD_F_cluster_spectral_clusterin
     n_components : int or None, default=None
         Eigenvectors of the embedding; None: n_clusters.
     eigen_solver : str or None, default=None
-        None only: the one eigen-solver here (SpectralClustering's eigen_solver).
+        The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos
+        iteration, or 'lobpcg', LOBPCG without a preconditioner.
     random_state : int or None or estimator, default=None
         Seed of the eigen-solver's start and the label assignment. None (the default) is the fixed seed 0, so an
         unseeded call gives the same labels on every run; scikit-learn draws a fresh seed for None. Also takes a
@@ -5375,11 +5379,12 @@ def permutation_importance(estimator, X, y, *, scoring=_FD_F_inspection_permutat
         Accepted for scikit-learn compatibility: the shuffled blocks are batched into the estimator's own calls,
         which use every core.
     random_state : int or None or estimator, default=None
-        Seed of the shuffles and of max_samples' rows; None draws a new seed at each call, so pass an int for a
-        reproducible result. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed;
-        it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. Also
-        takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-        reproducible sequence.
+        Seed of the shuffles and of max_samples' rows; None (the default) is the fixed seed 0: with no seed the
+        shuffles are the same on every call, where scikit-learn's differ; pass an int of your own for different
+        shuffles. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not
+        reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
     max_samples : int or float, default=1.0
         The rows each shuffle is scored on: an int count (at most n_samples) or a fraction in (0, 1] of the rows,
         drawn once without replacement.
@@ -5397,7 +5402,8 @@ _FD_F_inspection_partial_dependence = (None, None, 'auto', (0.05, 0.95), 100, No
 
 
 def partial_dependence(estimator, X, features, *, sample_weight=None, categorical_features=_FD_F_inspection_partial_dependence[0], feature_names=_FD_F_inspection_partial_dependence[1], response_method=_FD_F_inspection_partial_dependence[2], percentiles=_FD_F_inspection_partial_dependence[3], grid_resolution=_FD_F_inspection_partial_dependence[4], custom_values=_FD_F_inspection_partial_dependence[5], method=_FD_F_inspection_partial_dependence[6], kind=_FD_F_inspection_partial_dependence[7], device=_FD_F_inspection_partial_dependence[8]):
-    """Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+    """Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'),
+    or read from the fitted trees (method='recursion').
 
     Parameters
     ----------
@@ -5412,8 +5418,9 @@ def partial_dependence(estimator, X, features, *, sample_weight=None, categorica
     feature_names : list or None, default=None
         Only None is accepted: features are column numbers.
     response_method : str, default='auto'
-        A classifier's response: 'auto' is predict_proba when it has one, else decision_function. A regressor's is
-        predict ('auto' only).
+        A classifier's response: 'auto' is predict_proba when it has one, else decision_function; with
+        method='recursion' it is decision_function, and 'predict_proba' raises ValueError. A regressor's is predict
+        ('auto' only).
     percentiles : tuple, default=[0.05, 0.95]
         The lower and upper percentiles (scipy's mquantiles) between which a feature's evenly spaced grid lies.
     grid_resolution : int, default=100
@@ -5421,8 +5428,14 @@ def partial_dependence(estimator, X, features, *, sample_weight=None, categorica
     custom_values : dict or None, default=None
         Only None is accepted: each feature's grid is built from X.
     method : str, default='auto'
-        'brute' (and 'auto', which is 'brute' here): the estimator's response over the data at each grid point.
-        'recursion', the trees' weighted traversal, is refused in words naming 'brute'.
+        'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked
+        once per grid point, both sides of a split on another feature taken with the share of the training weight
+        that went there; X only gives the grid. It is for DecisionTreeRegressor, RandomForestRegressor,
+        GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and
+        HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is
+        its raw score without the constant the boosting starts from, and that of a model of several targets is its
+        first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies,
+        else 'brute'.
     kind : str, default='average'
         'average' (the mean response), 'individual' (every row's response) or 'both'.
     device : str or None, default=None
@@ -6815,18 +6828,20 @@ def ridge_regression(X, y, alpha, *, sample_weight=None, solver=_FD_F_linear_mod
     alpha : float
         Regularization strength, >= 0 (one value for every target).
     solver : str, default='auto'
-        'auto' (the closed-form solve Ridge has). Ridge refuses the other solvers in its words; with
-        return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused
-        in scikit-learn's words.
+        'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs
+        positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the
+        closed-form solve with an intercept and another solver is refused in scikit-learn's words.
     max_iter : int or None, default=None
-        Read by scikit-learn's iterative solvers; the closed-form solve runs no iterations (passed to Ridge, which
-        accepts it).
+        The most solver iterations with positive=True, at least 1; None is 15000. A fit it cuts warns. The
+        closed-form solve runs no iterations.
     tol : float, default=0.0001
-        Read by scikit-learn's iterative solvers; the closed-form solve is exact.
+        With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that
+        gradient, where larger). The closed-form solve has no tolerance.
     verbose : int, default=0
         Accepted for scikit-learn compatibility; nothing is printed.
     positive : bool, default=False
-        Passed to Ridge, which refuses True (scikit-learn's 'lbfgs' solver) in its words.
+        When True, forces the coefficients to be non-negative. Only solver='auto' or 'lbfgs' takes it, and not with
+        return_intercept.
     random_state : int or None or estimator, default=None
         Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a
         `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
@@ -9561,7 +9576,7 @@ def auc(x, y, *, device=_FD_F_metrics_auc[0]):
     -------
     its output
     """
-    return _function_call(_F_metrics_auc, (('x', _flat(x)), ('y', _flat(y))), (('device', device, _FD_F_metrics_auc[0]),))
+    return _function_call(_F_metrics_auc, (('x', x), ('y', y)), (('device', device, _FD_F_metrics_auc[0]),))
 
 _F_metrics_roc_curve = _Function('metrics.roc_curve', {})
 _FD_F_metrics_roc_curve = (None, True, None, None)
@@ -9916,7 +9931,7 @@ _F_metrics_entropy = _Function('metrics.entropy', {})
 _FD_F_metrics_entropy = (None, None)
 
 
-def entropy(clustering, *, base=_FD_F_metrics_entropy[0], device=_FD_F_metrics_entropy[1]):
+def metrics__entropy(clustering, *, base=_FD_F_metrics_entropy[0], device=_FD_F_metrics_entropy[1]):
     """Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.
 
     Parameters
@@ -9932,6 +9947,9 @@ def entropy(clustering, *, base=_FD_F_metrics_entropy[0], device=_FD_F_metrics_e
     its output
     """
     return _function_call(_F_metrics_entropy, (('clustering', clustering),), (('base', base, _FD_F_metrics_entropy[0]), ('device', device, _FD_F_metrics_entropy[1])))
+
+
+metrics__entropy.__name__ = metrics__entropy.__qualname__ = 'entropy'
 
 _F_metrics_fowlkes_mallows_score = _Function('metrics.fowlkes_mallows_score', {})
 _FD_F_metrics_fowlkes_mallows_score = (None,)
@@ -12986,10 +13004,11 @@ _FD_F_nn_init_uniform_ = (0.0, 1.0, None, None)
 
 def uniform_(tensor, a=_FD_F_nn_init_uniform_[0], b=_FD_F_nn_init_uniform_[1], generator=_FD_F_nn_init_uniform_[2], *, device=_FD_F_nn_init_uniform_[3]):
     """Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values
-    come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one
-    Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in
-    place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is
-    left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+    come from `generator`'s stream (each call takes its next stream; None is one default Generator(0) for the
+    program, which moves on at each call as PyTorch's does), so one Generator gives the same values on every device;
+    they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in
+    R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the
+    answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
 
     Parameters
     ----------
@@ -12999,7 +13018,10 @@ def uniform_(tensor, a=_FD_F_nn_init_uniform_[0], b=_FD_F_nn_init_uniform_[1], g
     b : float, default=1.0
         The upper bound; at least a.
     generator : estimator or None, default=None
-        The Generator to draw from (its next stream); None draws new values each call.
+        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which
+        moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets
+        the same values on every run and every device. Calls made at the same time on several threads take their
+        values in the order they happen to run: give each thread a Generator of its own.
     device : str or None, default=None
         Where the draws run: None uses this library's device; every device gives the same values.
 
@@ -13015,9 +13037,10 @@ _FD_F_nn_init_normal_ = (0.0, 1.0, None, None)
 
 def normal_(tensor, mean=_FD_F_nn_init_normal_[0], std=_FD_F_nn_init_normal_[1], generator=_FD_F_nn_init_normal_[2], *, device=_FD_F_nn_init_normal_[3]):
     """Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The
-    values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every
-    device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose
-    arrays are values, the given array is left unchanged and the returned values are the answer.
+    values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each
+    call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and
+    its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left
+    unchanged and the returned values are the answer.
 
     Parameters
     ----------
@@ -13027,7 +13050,10 @@ def normal_(tensor, mean=_FD_F_nn_init_normal_[0], std=_FD_F_nn_init_normal_[1],
     std : float, default=1.0
         The standard deviation; at least 0.
     generator : estimator or None, default=None
-        The Generator to draw from (its next stream); None draws new values each call.
+        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which
+        moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets
+        the same values on every run and every device. Calls made at the same time on several threads take their
+        values in the order they happen to run: give each thread a Generator of its own.
     device : str or None, default=None
         Where the draws run: None uses this library's device; every device gives the same values.
 
@@ -13045,11 +13071,12 @@ def trunc_normal_(tensor, mean=_FD_F_nn_init_trunc_normal_[0], std=_FD_F_nn_init
     """Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as
     torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the
     normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None:
-    new values each call); one Generator gives the same values on every device. The tensor is written in place and
-    its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left
-    unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean
-    more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in
-    nn.init.trunc_normal_. The distribution of values may be incorrect.').
+    one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives
+    the same values on every device. The tensor is written in place and its values are returned (float32); in R,
+    MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the
+    answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives
+    PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values
+    may be incorrect.').
 
     Parameters
     ----------
@@ -13063,7 +13090,10 @@ def trunc_normal_(tensor, mean=_FD_F_nn_init_trunc_normal_[0], std=_FD_F_nn_init
     b : float, default=2.0
         The upper end of the truncation.
     generator : estimator or None, default=None
-        The Generator to draw from (its next stream); None draws new values each call.
+        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which
+        moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets
+        the same values on every run and every device. Calls made at the same time on several threads take their
+        values in the order they happen to run: give each thread a Generator of its own.
     device : str or None, default=None
         Where the draws run: None uses this library's device; every device gives the same values.
 
@@ -13194,9 +13224,10 @@ def xavier_uniform_(tensor, gain=_FD_F_nn_init_xavier_uniform_[0], generator=_FD
     """Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain *
     sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes
     past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None:
-    new values each call); one Generator gives the same values on every device. The tensor is written in place and
-    its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left
-    unchanged and the returned values are the answer.
+    one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives
+    the same values on every device. The tensor is written in place and its values are returned (float32); in R,
+    MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the
+    answer.
 
     Parameters
     ----------
@@ -13204,7 +13235,10 @@ def xavier_uniform_(tensor, gain=_FD_F_nn_init_xavier_uniform_[0], generator=_FD
     gain : float, default=1.0
         The scaling factor (calculate_gain gives the recommended one).
     generator : estimator or None, default=None
-        The Generator to draw from (its next stream); None draws new values each call.
+        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which
+        moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets
+        the same values on every run and every device. Calls made at the same time on several threads take their
+        values in the order they happen to run: give each thread a Generator of its own.
     device : str or None, default=None
         Where the draws run: None uses this library's device; every device gives the same values.
 
@@ -13221,9 +13255,10 @@ _FD_F_nn_init_xavier_normal_ = (1.0, None, None)
 def xavier_normal_(tensor, gain=_FD_F_nn_init_xavier_normal_[0], generator=_FD_F_nn_init_xavier_normal_[1], *, device=_FD_F_nn_init_xavier_normal_[2]):
     """Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain *
     sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The
-    values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every
-    device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose
-    arrays are values, the given array is left unchanged and the returned values are the answer.
+    values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each
+    call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and
+    its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left
+    unchanged and the returned values are the answer.
 
     Parameters
     ----------
@@ -13231,7 +13266,10 @@ def xavier_normal_(tensor, gain=_FD_F_nn_init_xavier_normal_[0], generator=_FD_F
     gain : float, default=1.0
         The scaling factor (calculate_gain gives the recommended one).
     generator : estimator or None, default=None
-        The Generator to draw from (its next stream); None draws new values each call.
+        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which
+        moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets
+        the same values on every run and every device. Calls made at the same time on several threads take their
+        values in the order they happen to run: give each thread a Generator of its own.
     device : str or None, default=None
         Where the draws run: None uses this library's device; every device gives the same values.
 
@@ -13251,10 +13289,10 @@ def kaiming_uniform_(tensor, a=_FD_F_nn_init_kaiming_uniform_[0], mode=_FD_F_nn_
     says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu'
     (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a
     zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a
-    no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values
-    each call); one Generator gives the same values on every device. The tensor is written in place and its values
-    are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and
-    the returned values are the answer.
+    no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default
+    Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same
+    values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and
+    Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 
     Parameters
     ----------
@@ -13268,7 +13306,10 @@ def kaiming_uniform_(tensor, a=_FD_F_nn_init_kaiming_uniform_[0], mode=_FD_F_nn_
         The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended
         ones.
     generator : estimator or None, default=None
-        The Generator to draw from (its next stream); None draws new values each call.
+        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which
+        moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets
+        the same values on every run and every device. Calls made at the same time on several threads take their
+        values in the order they happen to run: give each thread a Generator of its own.
     device : str or None, default=None
         Where the draws run: None uses this library's device; every device gives the same values.
 
@@ -13287,10 +13328,10 @@ def kaiming_normal_(tensor, a=_FD_F_nn_init_kaiming_normal_[0], mode=_FD_F_nn_in
     sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The
     defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a
     zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a
-    no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values
-    each call); one Generator gives the same values on every device. The tensor is written in place and its values
-    are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and
-    the returned values are the answer.
+    no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default
+    Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same
+    values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and
+    Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 
     Parameters
     ----------
@@ -13304,7 +13345,10 @@ def kaiming_normal_(tensor, a=_FD_F_nn_init_kaiming_normal_[0], mode=_FD_F_nn_in
         The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended
         ones.
     generator : estimator or None, default=None
-        The Generator to draw from (its next stream); None draws new values each call.
+        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which
+        moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets
+        the same values on every run and every device. Calls made at the same time on several threads take their
+        values in the order they happen to run: give each thread a Generator of its own.
     device : str or None, default=None
         Where the draws run: None uses this library's device; every device gives the same values.
 
@@ -13322,9 +13366,10 @@ def orthogonal_(tensor, gain=_FD_F_nn_init_orthogonal_[0], generator=_FD_F_nn_in
     """Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of
     N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the
     signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise
-    ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same
-    values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and
-    Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+    ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which
+    moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is
+    written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the
+    given array is left unchanged and the returned values are the answer.
 
     Parameters
     ----------
@@ -13332,7 +13377,10 @@ def orthogonal_(tensor, gain=_FD_F_nn_init_orthogonal_[0], generator=_FD_F_nn_in
     gain : float, default=1
         The scaling factor.
     generator : estimator or None, default=None
-        The Generator to draw from (its next stream); None draws new values each call.
+        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which
+        moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets
+        the same values on every run and every device. Calls made at the same time on several threads take their
+        values in the order they happen to run: give each thread a Generator of its own.
     device : str or None, default=None
         Where the draws and the decomposition run: None uses this library's device; every device gives the same
         values.
@@ -13352,9 +13400,10 @@ def sparse_(tensor, sparsity, std=_FD_F_nn_init_sparse_[0], generator=_FD_F_nn_i
     rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator`
     after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator
     given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises
-    ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same
-    values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and
-    Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+    ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which
+    moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is
+    written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the
+    given array is left unchanged and the returned values are the answer.
 
     Parameters
     ----------
@@ -13364,8 +13413,11 @@ def sparse_(tensor, sparsity, std=_FD_F_nn_init_sparse_[0], generator=_FD_F_nn_i
     std : float, default=0.01
         The standard deviation of the nonzero values.
     generator : estimator or None, default=None
-        The Generator to draw from (its next two streams: the values, then the zero rows); None draws new values
-        each call.
+        The Generator to draw from (its next two streams: the values, then the zero rows); None is one default
+        Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape
+        get different values, and the program gets the same values on every run and every device. Calls made at the
+        same time on several threads take their values in the order they happen to run: give each thread a Generator
+        of its own.
     device : str or None, default=None
         Where the draws run: None uses this library's device; every device gives the same values.
 
@@ -16992,10 +17044,10 @@ def convolve(in1, in2, mode=_FD_F_signal_convolve[0], method=_FD_F_signal_convol
     range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or
     bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy:
     int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two
-    bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum
-    (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in
-    float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so
-    method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or
+    bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer: 'direct' sums the
+    products, 'fft' takes an integer transform whose every step is exact (a full result of up to 2^26 values; a
+    longer one is summed directly), and 'auto' takes the one with fewer operations (SciPy's FFT rounds back to the
+    same integers within float64's exact range). Float inputs (float32 or float64, or a float with an integer or
     bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are
     refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the
     FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2,
@@ -19981,6 +20033,329 @@ def stats_beta__logpdf(x, a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_logpd
 
 stats_beta__logpdf.__name__ = stats_beta__logpdf.__qualname__ = 'logpdf'
 
+_F_stats_beta_mean = _Function('stats.beta.mean', {})
+_FD_F_stats_beta_mean = (None,)
+
+
+def stats_beta__mean(a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_mean[0]):
+    """Mean of the beta distribution, as scipy.stats.beta.mean(a, b, loc=0, scale=1): loc + scale a / (a + b),
+    elementwise over the broadcast of a, b, loc and scale, float64. The same bits on every device. Example:
+    stats.beta.mean(1.0, 3.0) is 0.25.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_beta_mean, (('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_beta_mean[0]),))
+
+
+stats_beta__mean.__name__ = stats_beta__mean.__qualname__ = 'mean'
+
+_F_stats_beta_var = _Function('stats.beta.var', {})
+_FD_F_stats_beta_var = (None,)
+
+
+def stats_beta__var(a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_var[0]):
+    """Variance of the beta distribution, as scipy.stats.beta.var(a, b, loc=0, scale=1). Example: stats.beta.var(1.0,
+    3.0) is 3 / 80 = 0.0375.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_beta_var, (('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_beta_var[0]),))
+
+
+stats_beta__var.__name__ = stats_beta__var.__qualname__ = 'var'
+
+_F_stats_beta_std = _Function('stats.beta.std', {})
+_FD_F_stats_beta_std = (None,)
+
+
+def stats_beta__std(a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_std[0]):
+    """Standard deviation of the beta distribution, as scipy.stats.beta.std(a, b, loc=0, scale=1): the square root of
+    var. Example: stats.beta.std(2.0, 2.0) is sqrt(1 / 20) = 0.22360679774997896.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_beta_std, (('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_beta_std[0]),))
+
+
+stats_beta__std.__name__ = stats_beta__std.__qualname__ = 'std'
+
+_F_stats_beta_median = _Function('stats.beta.median', {})
+_FD_F_stats_beta_median = (None,)
+
+
+def stats_beta__median(a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_median[0]):
+    """Median of the beta distribution, as scipy.stats.beta.median(a, b, loc=0, scale=1): ppf(0.5). Example:
+    stats.beta.median(2.0, 2.0) is 0.5.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_beta_median, (('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_beta_median[0]),))
+
+
+stats_beta__median.__name__ = stats_beta__median.__qualname__ = 'median'
+
+_F_stats_beta_support = _Function('stats.beta.support', {})
+_FD_F_stats_beta_support = (None,)
+
+
+def stats_beta__support(a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_support[0]):
+    """Ends of the support of the beta distribution, as scipy.stats.beta.support(a, b, loc=0, scale=1): loc and loc +
+    scale (NaN where a parameter is outside its domain). Example: stats.beta.support(2.0, 2.0, 1.0, 2.0) is (1.0,
+    3.0).
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_beta_support, (('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_beta_support[0]),))
+
+
+stats_beta__support.__name__ = stats_beta__support.__qualname__ = 'support'
+
+_F_stats_beta_interval = _Function('stats.beta.interval', {})
+_FD_F_stats_beta_interval = (None,)
+
+
+def stats_beta__interval(confidence, a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_interval[0]):
+    """Interval with equal areas around the median that holds the fraction confidence of the beta distribution, as
+    scipy.stats.beta.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence)
+    / 2). Example: stats.beta.interval(0.5, 1.0, 1.0) is (0.25, 0.75).
+
+    Parameters
+    ----------
+    confidence : array (F64/F32)
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_beta_interval, (('confidence', confidence), ('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_beta_interval[0]),))
+
+
+stats_beta__interval.__name__ = stats_beta__interval.__qualname__ = 'interval'
+
+_F_stats_beta_stats = _Function('stats.beta.stats', {}, omits=('mean', 'variance', 'skewness', 'kurtosis'))
+_FD_F_stats_beta_stats = ('mv', None)
+
+
+def stats_beta__stats(a, b, loc=0, scale=1, moments=_FD_F_stats_beta_stats[0], *, device=_FD_F_stats_beta_stats[1]):
+    """Moments of the beta distribution by letter, as scipy.stats.beta.stats(a, b, loc=0, scale=1, moments='mv'): 'm'
+    the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter
+    answers one array). Example: stats.beta.stats(1.0, 3.0) is (0.25, 0.0375).
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    moments : str, default='mv'
+        The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess
+        kurtosis).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (mean, variance, skewness, kurtosis); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_beta_stats, (('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('moments', moments, _FD_F_stats_beta_stats[0]), ('device', device, _FD_F_stats_beta_stats[1])))
+
+
+stats_beta__stats.__name__ = stats_beta__stats.__qualname__ = 'stats'
+
+_F_stats_beta_moment = _Function('stats.beta.moment', {})
+_FD_F_stats_beta_moment = (None,)
+
+
+def stats_beta__moment(order, a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_moment[0]):
+    """Non-central moment of the beta distribution, as scipy.stats.beta.moment(order, a, b, loc=0, scale=1): the mean
+    of x to the power order, in closed form. Example: stats.beta.moment(2, 1.0, 1.0) is 0.3333333333333333.
+
+    Parameters
+    ----------
+    order : array (F64/F32)
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_beta_moment, (('order', order), ('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_beta_moment[0]),))
+
+
+stats_beta__moment.__name__ = stats_beta__moment.__qualname__ = 'moment'
+
+_F_stats_beta_entropy = _Function('stats.beta.entropy', {})
+_FD_F_stats_beta_entropy = (None,)
+
+
+def stats_beta__entropy(a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_entropy[0]):
+    """Differential entropy of the beta distribution, as scipy.stats.beta.entropy(a, b, loc=0, scale=1). Example:
+    stats.beta.entropy(2.0, 2.0) is 5 / 3 - log(6) = -0.12509280256138833.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_beta_entropy, (('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_beta_entropy[0]),))
+
+
+stats_beta__entropy.__name__ = stats_beta__entropy.__qualname__ = 'entropy'
+
+_F_stats_beta_expect = _Function('stats.beta.expect', {})
+_FD_F_stats_beta_expect = (None, False, None)
+
+
+def stats_beta__expect(a, b, loc=0, scale=1, func=_FD_F_stats_beta_expect[0], lb=None, ub=None, conditional=_FD_F_stats_beta_expect[1], *, device=_FD_F_stats_beta_expect[2]):
+    """Expected value of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect with its default
+    function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability
+    of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example:
+    stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    lb : array (F64/F32), optional
+    ub : array (F64/F32), optional
+    func : None, default=None
+        SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code.
+    conditional : bool, default=False
+        Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_beta_expect, (('a', a), ('b', b), ('loc', loc), ('scale', scale), ('lb', lb), ('ub', ub)), (('func', func, _FD_F_stats_beta_expect[0]), ('conditional', conditional, _FD_F_stats_beta_expect[1]), ('device', device, _FD_F_stats_beta_expect[2])))
+
+
+stats_beta__expect.__name__ = stats_beta__expect.__qualname__ = 'expect'
+
+_F_stats_beta_rvs = _Function('stats.beta.rvs', {})
+_FD_F_stats_beta_rvs = (None, None, None)
+
+
+def stats_beta__rvs(a, b, loc=0, scale=1, size=_FD_F_stats_beta_rvs[0], random_state=_FD_F_stats_beta_rvs[1], *, device=_FD_F_stats_beta_rvs[2]):
+    """Random draws from the beta distribution, float64, with the arguments of scipy.stats.beta.rvs(a, b, loc=0,
+    scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream
+    random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example:
+    stats.beta.rvs(2.0, 3.0, size=3, random_state=0) gives three draws.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    b : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    size : int or tuple or None, default=None
+        The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one
+        value for scalars).
+    random_state : int or None or estimator, default=None
+        The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new
+        seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated
+        calls differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_beta_rvs, (('a', a), ('b', b), ('loc', loc), ('scale', scale)), (('size', size, _FD_F_stats_beta_rvs[0]), ('random_state', random_state, _FD_F_stats_beta_rvs[1]), ('device', device, _FD_F_stats_beta_rvs[2])))
+
+
+stats_beta__rvs.__name__ = stats_beta__rvs.__qualname__ = 'rvs'
+
 _F_stats_chi2_cdf = _Function('stats.chi2.cdf', {})
 _FD_F_stats_chi2_cdf = (None,)
 
@@ -20207,6 +20582,317 @@ def stats_chi2__logpdf(x, df, loc=0, scale=1, *, device=_FD_F_stats_chi2_logpdf[
 
 
 stats_chi2__logpdf.__name__ = stats_chi2__logpdf.__qualname__ = 'logpdf'
+
+_F_stats_chi2_mean = _Function('stats.chi2.mean', {})
+_FD_F_stats_chi2_mean = (None,)
+
+
+def stats_chi2__mean(df, loc=0, scale=1, *, device=_FD_F_stats_chi2_mean[0]):
+    """Mean of the chi-squared distribution, as scipy.stats.chi2.mean(df, loc=0, scale=1): loc + scale df, elementwise
+    over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.chi2.mean(2.0)
+    is 2.0.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_chi2_mean, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_chi2_mean[0]),))
+
+
+stats_chi2__mean.__name__ = stats_chi2__mean.__qualname__ = 'mean'
+
+_F_stats_chi2_var = _Function('stats.chi2.var', {})
+_FD_F_stats_chi2_var = (None,)
+
+
+def stats_chi2__var(df, loc=0, scale=1, *, device=_FD_F_stats_chi2_var[0]):
+    """Variance of the chi-squared distribution, as scipy.stats.chi2.var(df, loc=0, scale=1): scale squared times 2 df.
+    Example: stats.chi2.var(2.0) is 4.0.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_chi2_var, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_chi2_var[0]),))
+
+
+stats_chi2__var.__name__ = stats_chi2__var.__qualname__ = 'var'
+
+_F_stats_chi2_std = _Function('stats.chi2.std', {})
+_FD_F_stats_chi2_std = (None,)
+
+
+def stats_chi2__std(df, loc=0, scale=1, *, device=_FD_F_stats_chi2_std[0]):
+    """Standard deviation of the chi-squared distribution, as scipy.stats.chi2.std(df, loc=0, scale=1): scale sqrt(2
+    df). Example: stats.chi2.std(2.0) is 2.0.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_chi2_std, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_chi2_std[0]),))
+
+
+stats_chi2__std.__name__ = stats_chi2__std.__qualname__ = 'std'
+
+_F_stats_chi2_median = _Function('stats.chi2.median', {})
+_FD_F_stats_chi2_median = (None,)
+
+
+def stats_chi2__median(df, loc=0, scale=1, *, device=_FD_F_stats_chi2_median[0]):
+    """Median of the chi-squared distribution, as scipy.stats.chi2.median(df, loc=0, scale=1): ppf(0.5). Example:
+    stats.chi2.median(2.0) is 2 log(2) = 1.3862943611198906.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_chi2_median, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_chi2_median[0]),))
+
+
+stats_chi2__median.__name__ = stats_chi2__median.__qualname__ = 'median'
+
+_F_stats_chi2_support = _Function('stats.chi2.support', {})
+_FD_F_stats_chi2_support = (None,)
+
+
+def stats_chi2__support(df, loc=0, scale=1, *, device=_FD_F_stats_chi2_support[0]):
+    """Ends of the support of the chi-squared distribution, as scipy.stats.chi2.support(df, loc=0, scale=1): loc and
+    +inf (NaN where df or scale is not positive). Example: stats.chi2.support(2.0) is (0.0, inf).
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_chi2_support, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_chi2_support[0]),))
+
+
+stats_chi2__support.__name__ = stats_chi2__support.__qualname__ = 'support'
+
+_F_stats_chi2_interval = _Function('stats.chi2.interval', {})
+_FD_F_stats_chi2_interval = (None,)
+
+
+def stats_chi2__interval(confidence, df, loc=0, scale=1, *, device=_FD_F_stats_chi2_interval[0]):
+    """Interval with equal areas around the median that holds the fraction confidence of the chi-squared distribution,
+    as scipy.stats.chi2.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence)
+    / 2). Example: stats.chi2.interval(0.5, 2.0) is (0.5753641449035618, 2.772588722239781).
+
+    Parameters
+    ----------
+    confidence : array (F64/F32)
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_chi2_interval, (('confidence', confidence), ('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_chi2_interval[0]),))
+
+
+stats_chi2__interval.__name__ = stats_chi2__interval.__qualname__ = 'interval'
+
+_F_stats_chi2_stats = _Function('stats.chi2.stats', {}, omits=('mean', 'variance', 'skewness', 'kurtosis'))
+_FD_F_stats_chi2_stats = ('mv', None)
+
+
+def stats_chi2__stats(df, loc=0, scale=1, moments=_FD_F_stats_chi2_stats[0], *, device=_FD_F_stats_chi2_stats[1]):
+    """Moments of the chi-squared distribution by letter, as scipy.stats.chi2.stats(df, loc=0, scale=1, moments='mv'):
+    'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter
+    answers one array). Example: stats.chi2.stats(2.0, moments='mvsk') is (2.0, 4.0, 2.0, 6.0).
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    moments : str, default='mv'
+        The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess
+        kurtosis).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (mean, variance, skewness, kurtosis); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_chi2_stats, (('df', df), ('loc', loc), ('scale', scale)), (('moments', moments, _FD_F_stats_chi2_stats[0]), ('device', device, _FD_F_stats_chi2_stats[1])))
+
+
+stats_chi2__stats.__name__ = stats_chi2__stats.__qualname__ = 'stats'
+
+_F_stats_chi2_moment = _Function('stats.chi2.moment', {})
+_FD_F_stats_chi2_moment = (None,)
+
+
+def stats_chi2__moment(order, df, loc=0, scale=1, *, device=_FD_F_stats_chi2_moment[0]):
+    """Non-central moment of the chi-squared distribution, as scipy.stats.chi2.moment(order, df, loc=0, scale=1): the
+    mean of x to the power order, in closed form. Example: stats.chi2.moment(2, 2.0) is 2 * 4 = 8.0.
+
+    Parameters
+    ----------
+    order : array (F64/F32)
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_chi2_moment, (('order', order), ('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_chi2_moment[0]),))
+
+
+stats_chi2__moment.__name__ = stats_chi2__moment.__qualname__ = 'moment'
+
+_F_stats_chi2_entropy = _Function('stats.chi2.entropy', {})
+_FD_F_stats_chi2_entropy = (None,)
+
+
+def stats_chi2__entropy(df, loc=0, scale=1, *, device=_FD_F_stats_chi2_entropy[0]):
+    """Differential entropy of the chi-squared distribution, as scipy.stats.chi2.entropy(df, loc=0, scale=1). Example:
+    stats.chi2.entropy(2.0) is 1 + log(2) = 1.6931471805599454.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_chi2_entropy, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_chi2_entropy[0]),))
+
+
+stats_chi2__entropy.__name__ = stats_chi2__entropy.__qualname__ = 'entropy'
+
+_F_stats_chi2_expect = _Function('stats.chi2.expect', {})
+_FD_F_stats_chi2_expect = (None, False, None)
+
+
+def stats_chi2__expect(df, loc=0, scale=1, func=_FD_F_stats_chi2_expect[0], lb=None, ub=None, conditional=_FD_F_stats_chi2_expect[1], *, device=_FD_F_stats_chi2_expect[2]):
+    """Expected value of x over [lb, ub] under the chi-squared distribution, as scipy.stats.chi2.expect with its
+    default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the
+    probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example:
+    stats.chi2.expect(df=2.0, ub=2.0) is 2 - 4 / e = 0.5284822353142307.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    lb : array (F64/F32), optional
+    ub : array (F64/F32), optional
+    func : None, default=None
+        SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code.
+    conditional : bool, default=False
+        Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_chi2_expect, (('df', df), ('loc', loc), ('scale', scale), ('lb', lb), ('ub', ub)), (('func', func, _FD_F_stats_chi2_expect[0]), ('conditional', conditional, _FD_F_stats_chi2_expect[1]), ('device', device, _FD_F_stats_chi2_expect[2])))
+
+
+stats_chi2__expect.__name__ = stats_chi2__expect.__qualname__ = 'expect'
+
+_F_stats_chi2_rvs = _Function('stats.chi2.rvs', {})
+_FD_F_stats_chi2_rvs = (None, None, None)
+
+
+def stats_chi2__rvs(df, loc=0, scale=1, size=_FD_F_stats_chi2_rvs[0], random_state=_FD_F_stats_chi2_rvs[1], *, device=_FD_F_stats_chi2_rvs[2]):
+    """Random draws from the chi-squared distribution, float64, with the arguments of scipy.stats.chi2.rvs(df, loc=0,
+    scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream
+    random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example:
+    stats.chi2.rvs(2.0, size=3, random_state=0) gives three draws.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    size : int or tuple or None, default=None
+        The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one
+        value for scalars).
+    random_state : int or None or estimator, default=None
+        The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new
+        seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated
+        calls differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_chi2_rvs, (('df', df), ('loc', loc), ('scale', scale)), (('size', size, _FD_F_stats_chi2_rvs[0]), ('random_state', random_state, _FD_F_stats_chi2_rvs[1]), ('device', device, _FD_F_stats_chi2_rvs[2])))
+
+
+stats_chi2__rvs.__name__ = stats_chi2__rvs.__qualname__ = 'rvs'
 
 _F_stats_f_cdf = _Function('stats.f.cdf', {})
 _FD_F_stats_f_cdf = (None,)
@@ -20441,6 +21127,330 @@ def stats_f__logpdf(x, dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_logpdf[
 
 stats_f__logpdf.__name__ = stats_f__logpdf.__qualname__ = 'logpdf'
 
+_F_stats_f_mean = _Function('stats.f.mean', {})
+_FD_F_stats_f_mean = (None,)
+
+
+def stats_f__mean(dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_mean[0]):
+    """Mean of the F distribution, as scipy.stats.f.mean(dfn, dfd, loc=0, scale=1): loc + scale dfd / (dfd - 2), inf
+    for dfd <= 2, elementwise over the broadcast of dfn, dfd, loc and scale, float64. The same bits on every device.
+    Example: stats.f.mean(2.0, 10.0) is 1.25.
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_f_mean, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_f_mean[0]),))
+
+
+stats_f__mean.__name__ = stats_f__mean.__qualname__ = 'mean'
+
+_F_stats_f_var = _Function('stats.f.var', {})
+_FD_F_stats_f_var = (None,)
+
+
+def stats_f__var(dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_var[0]):
+    """Variance of the F distribution, as scipy.stats.f.var(dfn, dfd, loc=0, scale=1); inf for dfd <= 4. Example:
+    stats.f.var(2.0, 10.0) is 2.6041666666666665.
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_f_var, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_f_var[0]),))
+
+
+stats_f__var.__name__ = stats_f__var.__qualname__ = 'var'
+
+_F_stats_f_std = _Function('stats.f.std', {})
+_FD_F_stats_f_std = (None,)
+
+
+def stats_f__std(dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_std[0]):
+    """Standard deviation of the F distribution, as scipy.stats.f.std(dfn, dfd, loc=0, scale=1): the square root of
+    var. Example: stats.f.std(2.0, 10.0) is 1.6137430609197572.
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_f_std, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_f_std[0]),))
+
+
+stats_f__std.__name__ = stats_f__std.__qualname__ = 'std'
+
+_F_stats_f_median = _Function('stats.f.median', {})
+_FD_F_stats_f_median = (None,)
+
+
+def stats_f__median(dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_median[0]):
+    """Median of the F distribution, as scipy.stats.f.median(dfn, dfd, loc=0, scale=1): ppf(0.5). Example:
+    stats.f.median(2.0, 2.0) is 1.0.
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_f_median, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_f_median[0]),))
+
+
+stats_f__median.__name__ = stats_f__median.__qualname__ = 'median'
+
+_F_stats_f_support = _Function('stats.f.support', {})
+_FD_F_stats_f_support = (None,)
+
+
+def stats_f__support(dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_support[0]):
+    """Ends of the support of the F distribution, as scipy.stats.f.support(dfn, dfd, loc=0, scale=1): loc and +inf (NaN
+    where a parameter is outside its domain). Example: stats.f.support(2.0, 10.0) is (0.0, inf).
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_f_support, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_f_support[0]),))
+
+
+stats_f__support.__name__ = stats_f__support.__qualname__ = 'support'
+
+_F_stats_f_interval = _Function('stats.f.interval', {})
+_FD_F_stats_f_interval = (None,)
+
+
+def stats_f__interval(confidence, dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_interval[0]):
+    """Interval with equal areas around the median that holds the fraction confidence of the F distribution, as
+    scipy.stats.f.interval(confidence, dfn, dfd, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence)
+    / 2). Example: stats.f.interval(0.5, 2.0, 2.0) is (0.3333333333333333, 3.0).
+
+    Parameters
+    ----------
+    confidence : array (F64/F32)
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_f_interval, (('confidence', confidence), ('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_f_interval[0]),))
+
+
+stats_f__interval.__name__ = stats_f__interval.__qualname__ = 'interval'
+
+_F_stats_f_stats = _Function('stats.f.stats', {}, omits=('mean', 'variance', 'skewness', 'kurtosis'))
+_FD_F_stats_f_stats = ('mv', None)
+
+
+def stats_f__stats(dfn, dfd, loc=0, scale=1, moments=_FD_F_stats_f_stats[0], *, device=_FD_F_stats_f_stats[1]):
+    """Moments of the F distribution by letter, as scipy.stats.f.stats(dfn, dfd, loc=0, scale=1, moments='mv'): 'm' the
+    mean, 'v' the variance, 's' the skewness (NaN for dfd <= 6), 'k' the excess kurtosis (NaN for dfd <= 8),
+    answered in that order (one letter answers one array). Example: stats.f.stats(2.0, 10.0) is (1.25,
+    2.6041666666666665).
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    moments : str, default='mv'
+        The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess
+        kurtosis).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (mean, variance, skewness, kurtosis); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_f_stats, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('moments', moments, _FD_F_stats_f_stats[0]), ('device', device, _FD_F_stats_f_stats[1])))
+
+
+stats_f__stats.__name__ = stats_f__stats.__qualname__ = 'stats'
+
+_F_stats_f_moment = _Function('stats.f.moment', {})
+_FD_F_stats_f_moment = (None,)
+
+
+def stats_f__moment(order, dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_moment[0]):
+    """Non-central moment of the F distribution, as scipy.stats.f.moment(order, dfn, dfd, loc=0, scale=1): the mean of
+    x to the power order, in closed form; inf for order >= dfd / 2. Example: stats.f.moment(2, 2.0, 10.0) is 25 / 6
+    = 4.166666666666667.
+
+    Parameters
+    ----------
+    order : array (F64/F32)
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_f_moment, (('order', order), ('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_f_moment[0]),))
+
+
+stats_f__moment.__name__ = stats_f__moment.__qualname__ = 'moment'
+
+_F_stats_f_entropy = _Function('stats.f.entropy', {})
+_FD_F_stats_f_entropy = (None,)
+
+
+def stats_f__entropy(dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_entropy[0]):
+    """Differential entropy of the F distribution, as scipy.stats.f.entropy(dfn, dfd, loc=0, scale=1). Example:
+    stats.f.entropy(2.0, 2.0) is 2.0.
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_f_entropy, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_f_entropy[0]),))
+
+
+stats_f__entropy.__name__ = stats_f__entropy.__qualname__ = 'entropy'
+
+_F_stats_f_expect = _Function('stats.f.expect', {})
+_FD_F_stats_f_expect = (None, False, None)
+
+
+def stats_f__expect(dfn, dfd, loc=0, scale=1, func=_FD_F_stats_f_expect[0], lb=None, ub=None, conditional=_FD_F_stats_f_expect[1], *, device=_FD_F_stats_f_expect[2]):
+    """Expected value of x over [lb, ub] under the F distribution, as scipy.stats.f.expect with its default function (x
+    itself): the integral of x pdf(x); with conditional=True divided by the probability of the interval. The shape
+    parameters are passed by name, not in SciPy's args tuple. Example: stats.f.expect(dfn=2.0, dfd=2.0, ub=1.0) is
+    log(2) - 1/2 = 0.1931471805599453.
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    lb : array (F64/F32), optional
+    ub : array (F64/F32), optional
+    func : None, default=None
+        SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code.
+    conditional : bool, default=False
+        Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_f_expect, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale), ('lb', lb), ('ub', ub)), (('func', func, _FD_F_stats_f_expect[0]), ('conditional', conditional, _FD_F_stats_f_expect[1]), ('device', device, _FD_F_stats_f_expect[2])))
+
+
+stats_f__expect.__name__ = stats_f__expect.__qualname__ = 'expect'
+
+_F_stats_f_rvs = _Function('stats.f.rvs', {})
+_FD_F_stats_f_rvs = (None, None, None)
+
+
+def stats_f__rvs(dfn, dfd, loc=0, scale=1, size=_FD_F_stats_f_rvs[0], random_state=_FD_F_stats_f_rvs[1], *, device=_FD_F_stats_f_rvs[2]):
+    """Random draws from the F distribution, float64, with the arguments of scipy.stats.f.rvs(dfn, dfd, loc=0, scale=1,
+    size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream
+    random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example:
+    stats.f.rvs(2.0, 10.0, size=3, random_state=0) gives three draws.
+
+    Parameters
+    ----------
+    dfn : array (F64/F32)
+    dfd : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    size : int or tuple or None, default=None
+        The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one
+        value for scalars).
+    random_state : int or None or estimator, default=None
+        The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new
+        seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated
+        calls differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_f_rvs, (('dfn', dfn), ('dfd', dfd), ('loc', loc), ('scale', scale)), (('size', size, _FD_F_stats_f_rvs[0]), ('random_state', random_state, _FD_F_stats_f_rvs[1]), ('device', device, _FD_F_stats_f_rvs[2])))
+
+
+stats_f__rvs.__name__ = stats_f__rvs.__qualname__ = 'rvs'
+
 _F_stats_gamma_cdf = _Function('stats.gamma.cdf', {})
 _FD_F_stats_gamma_cdf = (None,)
 
@@ -20665,6 +21675,317 @@ def stats_gamma__logpdf(x, a, loc=0, scale=1, *, device=_FD_F_stats_gamma_logpdf
 
 stats_gamma__logpdf.__name__ = stats_gamma__logpdf.__qualname__ = 'logpdf'
 
+_F_stats_gamma_mean = _Function('stats.gamma.mean', {})
+_FD_F_stats_gamma_mean = (None,)
+
+
+def stats_gamma__mean(a, loc=0, scale=1, *, device=_FD_F_stats_gamma_mean[0]):
+    """Mean of the gamma distribution, as scipy.stats.gamma.mean(a, loc=0, scale=1): loc + scale a, elementwise over
+    the broadcast of a, loc and scale, float64. The same bits on every device. Example: stats.gamma.mean(2.0,
+    scale=2.0) is 4.0.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_gamma_mean, (('a', a), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_gamma_mean[0]),))
+
+
+stats_gamma__mean.__name__ = stats_gamma__mean.__qualname__ = 'mean'
+
+_F_stats_gamma_var = _Function('stats.gamma.var', {})
+_FD_F_stats_gamma_var = (None,)
+
+
+def stats_gamma__var(a, loc=0, scale=1, *, device=_FD_F_stats_gamma_var[0]):
+    """Variance of the gamma distribution, as scipy.stats.gamma.var(a, loc=0, scale=1): scale squared times a. Example:
+    stats.gamma.var(2.0, scale=2.0) is 8.0.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_gamma_var, (('a', a), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_gamma_var[0]),))
+
+
+stats_gamma__var.__name__ = stats_gamma__var.__qualname__ = 'var'
+
+_F_stats_gamma_std = _Function('stats.gamma.std', {})
+_FD_F_stats_gamma_std = (None,)
+
+
+def stats_gamma__std(a, loc=0, scale=1, *, device=_FD_F_stats_gamma_std[0]):
+    """Standard deviation of the gamma distribution, as scipy.stats.gamma.std(a, loc=0, scale=1): scale sqrt(a).
+    Example: stats.gamma.std(4.0) is 2.0.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_gamma_std, (('a', a), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_gamma_std[0]),))
+
+
+stats_gamma__std.__name__ = stats_gamma__std.__qualname__ = 'std'
+
+_F_stats_gamma_median = _Function('stats.gamma.median', {})
+_FD_F_stats_gamma_median = (None,)
+
+
+def stats_gamma__median(a, loc=0, scale=1, *, device=_FD_F_stats_gamma_median[0]):
+    """Median of the gamma distribution, as scipy.stats.gamma.median(a, loc=0, scale=1): ppf(0.5). Example:
+    stats.gamma.median(1.0) is log(2) = 0.6931471805599453.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_gamma_median, (('a', a), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_gamma_median[0]),))
+
+
+stats_gamma__median.__name__ = stats_gamma__median.__qualname__ = 'median'
+
+_F_stats_gamma_support = _Function('stats.gamma.support', {})
+_FD_F_stats_gamma_support = (None,)
+
+
+def stats_gamma__support(a, loc=0, scale=1, *, device=_FD_F_stats_gamma_support[0]):
+    """Ends of the support of the gamma distribution, as scipy.stats.gamma.support(a, loc=0, scale=1): loc and +inf
+    (NaN where a or scale is not positive). Example: stats.gamma.support(2.0) is (0.0, inf).
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_gamma_support, (('a', a), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_gamma_support[0]),))
+
+
+stats_gamma__support.__name__ = stats_gamma__support.__qualname__ = 'support'
+
+_F_stats_gamma_interval = _Function('stats.gamma.interval', {})
+_FD_F_stats_gamma_interval = (None,)
+
+
+def stats_gamma__interval(confidence, a, loc=0, scale=1, *, device=_FD_F_stats_gamma_interval[0]):
+    """Interval with equal areas around the median that holds the fraction confidence of the gamma distribution, as
+    scipy.stats.gamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) /
+    2). Example: stats.gamma.interval(0.5, 1.0) is (log(4 / 3), log(4)).
+
+    Parameters
+    ----------
+    confidence : array (F64/F32)
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_gamma_interval, (('confidence', confidence), ('a', a), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_gamma_interval[0]),))
+
+
+stats_gamma__interval.__name__ = stats_gamma__interval.__qualname__ = 'interval'
+
+_F_stats_gamma_stats = _Function('stats.gamma.stats', {}, omits=('mean', 'variance', 'skewness', 'kurtosis'))
+_FD_F_stats_gamma_stats = ('mv', None)
+
+
+def stats_gamma__stats(a, loc=0, scale=1, moments=_FD_F_stats_gamma_stats[0], *, device=_FD_F_stats_gamma_stats[1]):
+    """Moments of the gamma distribution by letter, as scipy.stats.gamma.stats(a, loc=0, scale=1, moments='mv'): 'm'
+    the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter
+    answers one array). Example: stats.gamma.stats(4.0, moments='mvsk') is (4.0, 4.0, 1.0, 1.5).
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    moments : str, default='mv'
+        The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess
+        kurtosis).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (mean, variance, skewness, kurtosis); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_gamma_stats, (('a', a), ('loc', loc), ('scale', scale)), (('moments', moments, _FD_F_stats_gamma_stats[0]), ('device', device, _FD_F_stats_gamma_stats[1])))
+
+
+stats_gamma__stats.__name__ = stats_gamma__stats.__qualname__ = 'stats'
+
+_F_stats_gamma_moment = _Function('stats.gamma.moment', {})
+_FD_F_stats_gamma_moment = (None,)
+
+
+def stats_gamma__moment(order, a, loc=0, scale=1, *, device=_FD_F_stats_gamma_moment[0]):
+    """Non-central moment of the gamma distribution, as scipy.stats.gamma.moment(order, a, loc=0, scale=1): the mean of
+    x to the power order, in closed form. Example: stats.gamma.moment(3, 1.0) is 3! = 6.0.
+
+    Parameters
+    ----------
+    order : array (F64/F32)
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_gamma_moment, (('order', order), ('a', a), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_gamma_moment[0]),))
+
+
+stats_gamma__moment.__name__ = stats_gamma__moment.__qualname__ = 'moment'
+
+_F_stats_gamma_entropy = _Function('stats.gamma.entropy', {})
+_FD_F_stats_gamma_entropy = (None,)
+
+
+def stats_gamma__entropy(a, loc=0, scale=1, *, device=_FD_F_stats_gamma_entropy[0]):
+    """Differential entropy of the gamma distribution, as scipy.stats.gamma.entropy(a, loc=0, scale=1). Example:
+    stats.gamma.entropy(1.0) is 1.0.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_gamma_entropy, (('a', a), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_gamma_entropy[0]),))
+
+
+stats_gamma__entropy.__name__ = stats_gamma__entropy.__qualname__ = 'entropy'
+
+_F_stats_gamma_expect = _Function('stats.gamma.expect', {})
+_FD_F_stats_gamma_expect = (None, False, None)
+
+
+def stats_gamma__expect(a, loc=0, scale=1, func=_FD_F_stats_gamma_expect[0], lb=None, ub=None, conditional=_FD_F_stats_gamma_expect[1], *, device=_FD_F_stats_gamma_expect[2]):
+    """Expected value of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect with its default
+    function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability
+    of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example:
+    stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    lb : array (F64/F32), optional
+    ub : array (F64/F32), optional
+    func : None, default=None
+        SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code.
+    conditional : bool, default=False
+        Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_gamma_expect, (('a', a), ('loc', loc), ('scale', scale), ('lb', lb), ('ub', ub)), (('func', func, _FD_F_stats_gamma_expect[0]), ('conditional', conditional, _FD_F_stats_gamma_expect[1]), ('device', device, _FD_F_stats_gamma_expect[2])))
+
+
+stats_gamma__expect.__name__ = stats_gamma__expect.__qualname__ = 'expect'
+
+_F_stats_gamma_rvs = _Function('stats.gamma.rvs', {})
+_FD_F_stats_gamma_rvs = (None, None, None)
+
+
+def stats_gamma__rvs(a, loc=0, scale=1, size=_FD_F_stats_gamma_rvs[0], random_state=_FD_F_stats_gamma_rvs[1], *, device=_FD_F_stats_gamma_rvs[2]):
+    """Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0,
+    scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream
+    random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example:
+    stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.
+
+    Parameters
+    ----------
+    a : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    size : int or tuple or None, default=None
+        The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one
+        value for scalars).
+    random_state : int or None or estimator, default=None
+        The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new
+        seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated
+        calls differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_gamma_rvs, (('a', a), ('loc', loc), ('scale', scale)), (('size', size, _FD_F_stats_gamma_rvs[0]), ('random_state', random_state, _FD_F_stats_gamma_rvs[1]), ('device', device, _FD_F_stats_gamma_rvs[2])))
+
+
+stats_gamma__rvs.__name__ = stats_gamma__rvs.__qualname__ = 'rvs'
+
 _F_stats_norm_cdf = _Function('stats.norm.cdf', {})
 _FD_F_stats_norm_cdf = (None,)
 
@@ -20879,6 +22200,304 @@ def stats_norm__logpdf(x, loc=0, scale=1, *, device=_FD_F_stats_norm_logpdf[0]):
 
 stats_norm__logpdf.__name__ = stats_norm__logpdf.__qualname__ = 'logpdf'
 
+_F_stats_norm_mean = _Function('stats.norm.mean', {})
+_FD_F_stats_norm_mean = (None,)
+
+
+def stats_norm__mean(loc=0, scale=1, *, device=_FD_F_stats_norm_mean[0]):
+    """Mean of the normal distribution, as scipy.stats.norm.mean(loc=0, scale=1): loc, elementwise over the broadcast
+    of loc and scale, float64. The same bits on every device. Example: stats.norm.mean(1.0, 2.0) is 1.0.
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_norm_mean, (('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_norm_mean[0]),))
+
+
+stats_norm__mean.__name__ = stats_norm__mean.__qualname__ = 'mean'
+
+_F_stats_norm_var = _Function('stats.norm.var', {})
+_FD_F_stats_norm_var = (None,)
+
+
+def stats_norm__var(loc=0, scale=1, *, device=_FD_F_stats_norm_var[0]):
+    """Variance of the normal distribution, as scipy.stats.norm.var(loc=0, scale=1): scale squared, elementwise over
+    the broadcast of loc and scale. Example: stats.norm.var(1.0, 2.0) is 4.0.
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_norm_var, (('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_norm_var[0]),))
+
+
+stats_norm__var.__name__ = stats_norm__var.__qualname__ = 'var'
+
+_F_stats_norm_std = _Function('stats.norm.std', {})
+_FD_F_stats_norm_std = (None,)
+
+
+def stats_norm__std(loc=0, scale=1, *, device=_FD_F_stats_norm_std[0]):
+    """Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over
+    the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_norm_std, (('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_norm_std[0]),))
+
+
+stats_norm__std.__name__ = stats_norm__std.__qualname__ = 'std'
+
+_F_stats_norm_median = _Function('stats.norm.median', {})
+_FD_F_stats_norm_median = (None,)
+
+
+def stats_norm__median(loc=0, scale=1, *, device=_FD_F_stats_norm_median[0]):
+    """Median of the normal distribution, as scipy.stats.norm.median(loc=0, scale=1): ppf(0.5), which is loc. Example:
+    stats.norm.median(1.0, 2.0) is 1.0.
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_norm_median, (('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_norm_median[0]),))
+
+
+stats_norm__median.__name__ = stats_norm__median.__qualname__ = 'median'
+
+_F_stats_norm_support = _Function('stats.norm.support', {})
+_FD_F_stats_norm_support = (None,)
+
+
+def stats_norm__support(loc=0, scale=1, *, device=_FD_F_stats_norm_support[0]):
+    """Ends of the support of the normal distribution, as scipy.stats.norm.support(loc=0, scale=1): -inf and +inf (NaN
+    where scale is not positive). Example: stats.norm.support() is (-inf, inf).
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_norm_support, (('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_norm_support[0]),))
+
+
+stats_norm__support.__name__ = stats_norm__support.__qualname__ = 'support'
+
+_F_stats_norm_interval = _Function('stats.norm.interval', {})
+_FD_F_stats_norm_interval = (None,)
+
+
+def stats_norm__interval(confidence, loc=0, scale=1, *, device=_FD_F_stats_norm_interval[0]):
+    """Interval with equal areas around the median that holds the fraction confidence of the normal distribution, as
+    scipy.stats.norm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+    Example: stats.norm.interval(0.95) is (-1.959963984540054, 1.959963984540054).
+
+    Parameters
+    ----------
+    confidence : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_norm_interval, (('confidence', confidence), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_norm_interval[0]),))
+
+
+stats_norm__interval.__name__ = stats_norm__interval.__qualname__ = 'interval'
+
+_F_stats_norm_stats = _Function('stats.norm.stats', {}, omits=('mean', 'variance', 'skewness', 'kurtosis'))
+_FD_F_stats_norm_stats = ('mv', None)
+
+
+def stats_norm__stats(loc=0, scale=1, moments=_FD_F_stats_norm_stats[0], *, device=_FD_F_stats_norm_stats[1]):
+    """Moments of the normal distribution by letter, as scipy.stats.norm.stats(loc=0, scale=1, moments='mv'): 'm' the
+    mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers
+    one array). Example: stats.norm.stats(1.0, 2.0, 'mvsk') is (1.0, 4.0, 0.0, 0.0).
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    moments : str, default='mv'
+        The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess
+        kurtosis).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (mean, variance, skewness, kurtosis); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_norm_stats, (('loc', loc), ('scale', scale)), (('moments', moments, _FD_F_stats_norm_stats[0]), ('device', device, _FD_F_stats_norm_stats[1])))
+
+
+stats_norm__stats.__name__ = stats_norm__stats.__qualname__ = 'stats'
+
+_F_stats_norm_moment = _Function('stats.norm.moment', {})
+_FD_F_stats_norm_moment = (None,)
+
+
+def stats_norm__moment(order, loc=0, scale=1, *, device=_FD_F_stats_norm_moment[0]):
+    """Non-central moment of the normal distribution, as scipy.stats.norm.moment(order, loc=0, scale=1): the mean of x
+    to the power order, in closed form. Example: stats.norm.moment(3, 1.0, 2.0) is 1 + 3 * 4 = 13.0.
+
+    Parameters
+    ----------
+    order : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_norm_moment, (('order', order), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_norm_moment[0]),))
+
+
+stats_norm__moment.__name__ = stats_norm__moment.__qualname__ = 'moment'
+
+_F_stats_norm_entropy = _Function('stats.norm.entropy', {})
+_FD_F_stats_norm_entropy = (None,)
+
+
+def stats_norm__entropy(loc=0, scale=1, *, device=_FD_F_stats_norm_entropy[0]):
+    """Differential entropy of the normal distribution, as scipy.stats.norm.entropy(loc=0, scale=1): (log(2 pi) + 1) /
+    2 + log(scale). Example: stats.norm.entropy() is 1.4189385332046727.
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_norm_entropy, (('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_norm_entropy[0]),))
+
+
+stats_norm__entropy.__name__ = stats_norm__entropy.__qualname__ = 'entropy'
+
+_F_stats_norm_expect = _Function('stats.norm.expect', {})
+_FD_F_stats_norm_expect = (None, False, None)
+
+
+def stats_norm__expect(loc=0, scale=1, func=_FD_F_stats_norm_expect[0], lb=None, ub=None, conditional=_FD_F_stats_norm_expect[1], *, device=_FD_F_stats_norm_expect[2]):
+    """Expected value of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect with its default
+    function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability
+    of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    lb : array (F64/F32), optional
+    ub : array (F64/F32), optional
+    func : None, default=None
+        SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code.
+    conditional : bool, default=False
+        Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_norm_expect, (('loc', loc), ('scale', scale), ('lb', lb), ('ub', ub)), (('func', func, _FD_F_stats_norm_expect[0]), ('conditional', conditional, _FD_F_stats_norm_expect[1]), ('device', device, _FD_F_stats_norm_expect[2])))
+
+
+stats_norm__expect.__name__ = stats_norm__expect.__qualname__ = 'expect'
+
+_F_stats_norm_rvs = _Function('stats.norm.rvs', {})
+_FD_F_stats_norm_rvs = (None, None, None)
+
+
+def stats_norm__rvs(loc=0, scale=1, size=_FD_F_stats_norm_rvs[0], random_state=_FD_F_stats_norm_rvs[1], *, device=_FD_F_stats_norm_rvs[2]):
+    """Random draws from the normal distribution, float64, with the arguments of scipy.stats.norm.rvs(loc=0, scale=1,
+    size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream
+    random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example:
+    stats.norm.rvs(size=3, random_state=0) gives three draws.
+
+    Parameters
+    ----------
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    size : int or tuple or None, default=None
+        The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one
+        value for scalars).
+    random_state : int or None or estimator, default=None
+        The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new
+        seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated
+        calls differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_norm_rvs, (('loc', loc), ('scale', scale)), (('size', size, _FD_F_stats_norm_rvs[0]), ('random_state', random_state, _FD_F_stats_norm_rvs[1]), ('device', device, _FD_F_stats_norm_rvs[2])))
+
+
+stats_norm__rvs.__name__ = stats_norm__rvs.__qualname__ = 'rvs'
+
 _F_stats_bootstrap = _Function('stats.bootstrap', {}, result_object=True, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}}, fn_forms={'from_result': {'bootstrap_result': 'bootstrap_distribution'}})
 _FD_F_stats_bootstrap = (9999, None, None, False, 0, 0.95, 'two-sided', 'BCa', None, None, 0.5, 0, None, None, None)
 
@@ -20936,11 +22555,11 @@ def bootstrap(data, statistic, *, n_resamples=_FD_F_stats_bootstrap[0], batch=_F
         the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval),
         case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife.
     rng : int or None or estimator, default=None
-        The seed of the resamples: None draws a new seed from the operating system at every call, as SciPy's; an int
-        gives the same resamples (and the same bits on every vendor) at every call. SciPy also takes a numpy
-        Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a
-        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
-        sequence.
+        The seed of the resamples. None (the default) is the fixed seed 0: with no seed the resamples are the same
+        on every call, where SciPy draws new ones; pass an int of your own for different resamples. One seed gives
+        the same bits on every vendor. SciPy also takes a numpy Generator; this library's generator is its own
+        counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the
+        stream, so repeated calls differ in a reproducible sequence.
     random_state : int or None or estimator, default=None
         SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving
         both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from
@@ -21013,11 +22632,12 @@ def permutation_test(data, statistic, *, permutation_type=_FD_F_stats_permutatio
         The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a
         sample of more dimensions is refused).
     rng : int or None or estimator, default=None
-        The seed of the random rearrangements: None draws a new seed from the operating system at every call, as
-        SciPy's; an int gives the same rearrangements (and the same bits on every vendor) at every call; the exact
-        test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based
-        stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-        repeated calls differ in a reproducible sequence.
+        The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the
+        rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different
+        rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes
+        a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
     random_state : int or None or estimator, default=None
         SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving
         both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from
@@ -21261,6 +22881,319 @@ def stats_t__logpdf(x, df, loc=0, scale=1, *, device=_FD_F_stats_t_logpdf[0]):
 
 
 stats_t__logpdf.__name__ = stats_t__logpdf.__qualname__ = 'logpdf'
+
+_F_stats_t_mean = _Function('stats.t.mean', {})
+_FD_F_stats_t_mean = (None,)
+
+
+def stats_t__mean(df, loc=0, scale=1, *, device=_FD_F_stats_t_mean[0]):
+    """Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1
+    (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device.
+    Example: stats.t.mean(5.0, 1.0) is 1.0.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_t_mean, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_t_mean[0]),))
+
+
+stats_t__mean.__name__ = stats_t__mean.__qualname__ = 'mean'
+
+_F_stats_t_var = _Function('stats.t.var', {})
+_FD_F_stats_t_var = (None,)
+
+
+def stats_t__var(df, loc=0, scale=1, *, device=_FD_F_stats_t_var[0]):
+    """Variance of Student's t distribution, as scipy.stats.t.var(df, loc=0, scale=1): scale squared times df / (df -
+    2) for df > 2, inf for 1 < df <= 2, NaN below. Example: stats.t.var(5.0) is 5 / 3 = 1.6666666666666667.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_t_var, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_t_var[0]),))
+
+
+stats_t__var.__name__ = stats_t__var.__qualname__ = 'var'
+
+_F_stats_t_std = _Function('stats.t.std', {})
+_FD_F_stats_t_std = (None,)
+
+
+def stats_t__std(df, loc=0, scale=1, *, device=_FD_F_stats_t_std[0]):
+    """Standard deviation of Student's t distribution, as scipy.stats.t.std(df, loc=0, scale=1): the square root of
+    var. Example: stats.t.std(5.0) is sqrt(5 / 3) = 1.2909944487358056.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_t_std, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_t_std[0]),))
+
+
+stats_t__std.__name__ = stats_t__std.__qualname__ = 'std'
+
+_F_stats_t_median = _Function('stats.t.median', {})
+_FD_F_stats_t_median = (None,)
+
+
+def stats_t__median(df, loc=0, scale=1, *, device=_FD_F_stats_t_median[0]):
+    """Median of Student's t distribution, as scipy.stats.t.median(df, loc=0, scale=1): ppf(0.5), which is loc.
+    Example: stats.t.median(5.0, 1.0) is 1.0.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_t_median, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_t_median[0]),))
+
+
+stats_t__median.__name__ = stats_t__median.__qualname__ = 'median'
+
+_F_stats_t_support = _Function('stats.t.support', {})
+_FD_F_stats_t_support = (None,)
+
+
+def stats_t__support(df, loc=0, scale=1, *, device=_FD_F_stats_t_support[0]):
+    """Ends of the support of Student's t distribution, as scipy.stats.t.support(df, loc=0, scale=1): -inf and +inf
+    (NaN where df or scale is not positive). Example: stats.t.support(5.0) is (-inf, inf).
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_t_support, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_t_support[0]),))
+
+
+stats_t__support.__name__ = stats_t__support.__qualname__ = 'support'
+
+_F_stats_t_interval = _Function('stats.t.interval', {})
+_FD_F_stats_t_interval = (None,)
+
+
+def stats_t__interval(confidence, df, loc=0, scale=1, *, device=_FD_F_stats_t_interval[0]):
+    """Interval with equal areas around the median that holds the fraction confidence of Student's t distribution, as
+    scipy.stats.t.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+    Example: stats.t.interval(0.5, 1.0) is (-1.0, 1.0).
+
+    Parameters
+    ----------
+    confidence : array (F64/F32)
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (low, high); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_t_interval, (('confidence', confidence), ('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_t_interval[0]),))
+
+
+stats_t__interval.__name__ = stats_t__interval.__qualname__ = 'interval'
+
+_F_stats_t_stats = _Function('stats.t.stats', {}, omits=('mean', 'variance', 'skewness', 'kurtosis'))
+_FD_F_stats_t_stats = ('mv', None)
+
+
+def stats_t__stats(df, loc=0, scale=1, moments=_FD_F_stats_t_stats[0], *, device=_FD_F_stats_t_stats[1]):
+    """Moments of Student's t distribution by letter, as scipy.stats.t.stats(df, loc=0, scale=1, moments='mv'): 'm' the
+    mean, 'v' the variance, 's' the skewness (0 for df > 3, else NaN), 'k' the excess kurtosis (6 / (df - 4) for df
+    > 4, inf for 2 < df <= 4, NaN below), answered in that order (one letter answers one array). Example:
+    stats.t.stats(5.0, moments='k') is 6.0.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    moments : str, default='mv'
+        The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess
+        kurtosis).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (mean, variance, skewness, kurtosis); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_stats_t_stats, (('df', df), ('loc', loc), ('scale', scale)), (('moments', moments, _FD_F_stats_t_stats[0]), ('device', device, _FD_F_stats_t_stats[1])))
+
+
+stats_t__stats.__name__ = stats_t__stats.__qualname__ = 'stats'
+
+_F_stats_t_moment = _Function('stats.t.moment', {})
+_FD_F_stats_t_moment = (None,)
+
+
+def stats_t__moment(order, df, loc=0, scale=1, *, device=_FD_F_stats_t_moment[0]):
+    """Non-central moment of Student's t distribution, as scipy.stats.t.moment(order, df, loc=0, scale=1): the mean of
+    x to the power order, in closed form; an even order k is inf for k / 2 < df <= k and NaN below. Example:
+    stats.t.moment(4, 5.0) is 3 * 25 / (3 * 1) = 25.0.
+
+    Parameters
+    ----------
+    order : array (F64/F32)
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_t_moment, (('order', order), ('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_t_moment[0]),))
+
+
+stats_t__moment.__name__ = stats_t__moment.__qualname__ = 'moment'
+
+_F_stats_t_entropy = _Function('stats.t.entropy', {})
+_FD_F_stats_t_entropy = (None,)
+
+
+def stats_t__entropy(df, loc=0, scale=1, *, device=_FD_F_stats_t_entropy[0]):
+    """Differential entropy of Student's t distribution, as scipy.stats.t.entropy(df, loc=0, scale=1). Example:
+    stats.t.entropy(1.0) is log(4 pi) = 2.5310242469692907.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_t_entropy, (('df', df), ('loc', loc), ('scale', scale)), (('device', device, _FD_F_stats_t_entropy[0]),))
+
+
+stats_t__entropy.__name__ = stats_t__entropy.__qualname__ = 'entropy'
+
+_F_stats_t_expect = _Function('stats.t.expect', {})
+_FD_F_stats_t_expect = (None, False, None)
+
+
+def stats_t__expect(df, loc=0, scale=1, func=_FD_F_stats_t_expect[0], lb=None, ub=None, conditional=_FD_F_stats_t_expect[1], *, device=_FD_F_stats_t_expect[2]):
+    """Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default
+    function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability
+    of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example:
+    stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    lb : array (F64/F32), optional
+    ub : array (F64/F32), optional
+    func : None, default=None
+        SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code.
+    conditional : bool, default=False
+        Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_t_expect, (('df', df), ('loc', loc), ('scale', scale), ('lb', lb), ('ub', ub)), (('func', func, _FD_F_stats_t_expect[0]), ('conditional', conditional, _FD_F_stats_t_expect[1]), ('device', device, _FD_F_stats_t_expect[2])))
+
+
+stats_t__expect.__name__ = stats_t__expect.__qualname__ = 'expect'
+
+_F_stats_t_rvs = _Function('stats.t.rvs', {})
+_FD_F_stats_t_rvs = (None, None, None)
+
+
+def stats_t__rvs(df, loc=0, scale=1, size=_FD_F_stats_t_rvs[0], random_state=_FD_F_stats_t_rvs[1], *, device=_FD_F_stats_t_rvs[2]):
+    """Random draws from Student's t distribution, float64, with the arguments of scipy.stats.t.rvs(df, loc=0, scale=1,
+    size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream
+    random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example:
+    stats.t.rvs(5.0, size=3, random_state=0) gives three draws.
+
+    Parameters
+    ----------
+    df : array (F64/F32)
+    loc : array (F64/F32), optional
+    scale : array (F64/F32), optional
+    size : int or tuple or None, default=None
+        The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one
+        value for scalars).
+    random_state : int or None or estimator, default=None
+        The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new
+        seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated
+        calls differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_stats_t_rvs, (('df', df), ('loc', loc), ('scale', scale)), (('size', size, _FD_F_stats_t_rvs[0]), ('random_state', random_state, _FD_F_stats_t_rvs[1]), ('device', device, _FD_F_stats_t_rvs[2])))
+
+
+stats_t__rvs.__name__ = stats_t__rvs.__qualname__ = 'rvs'
 
 _F_logrank_test = _Function('logrank_test', {}, result_object=True)
 _FD_F_logrank_test = (-1, None, None, None, None)
@@ -22139,7 +24072,7 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'quantile': quantile, 'percentile': percentile, 'median': median, 'nanquantile': nanquantile, 'nanpercentile': nanpercentile, 'nanmedian': nanmedian, 'cumsum': cumsum, 'cumprod': cumprod, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'quantile': quantile, 'percentile': percentile, 'median': _top__median, 'nanquantile': nanquantile, 'nanpercentile': nanpercentile, 'nanmedian': nanmedian, 'cumsum': cumsum, 'cumprod': cumprod, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
@@ -22175,7 +24108,7 @@ FUNCTIONS = {
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
     'adapters.medimage': {'read_image': read_image, 'read_mask': read_mask, 'one_hot': one_hot, 'read_pairs': read_pairs, 'write_nifti': write_nifti, 'write_dicom': write_dicom, 'write_mask': write_mask, 'MedicalImage': _record_class('MedicalImage')},
     'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': medimg__label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
-    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'check_scoring': check_scoring, 'confusion_matrix_at_thresholds': confusion_matrix_at_thresholds, 'metric_at_thresholds': metric_at_thresholds, 'consensus_score': consensus_score, 'pairwise_distances': pairwise_distances, 'euclidean_distances': euclidean_distances, 'nan_euclidean_distances': nan_euclidean_distances, 'pairwise_distances_argmin': pairwise_distances_argmin, 'pairwise_distances_argmin_min': pairwise_distances_argmin_min, 'pairwise_distances_chunked': pairwise_distances_chunked, 'pairwise_kernels': pairwise_kernels},
+    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': metrics__entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'check_scoring': check_scoring, 'confusion_matrix_at_thresholds': confusion_matrix_at_thresholds, 'metric_at_thresholds': metric_at_thresholds, 'consensus_score': consensus_score, 'pairwise_distances': pairwise_distances, 'euclidean_distances': euclidean_distances, 'nan_euclidean_distances': nan_euclidean_distances, 'pairwise_distances_argmin': pairwise_distances_argmin, 'pairwise_distances_argmin_min': pairwise_distances_argmin_min, 'pairwise_distances_chunked': pairwise_distances_chunked, 'pairwise_kernels': pairwise_kernels},
     'metrics.pairwise': {'manhattan_distances': manhattan_distances, 'cosine_distances': cosine_distances, 'haversine_distances': haversine_distances, 'linear_kernel': linear_kernel, 'polynomial_kernel': polynomial_kernel, 'sigmoid_kernel': sigmoid_kernel, 'rbf_kernel': rbf_kernel, 'laplacian_kernel': laplacian_kernel, 'cosine_similarity': cosine_similarity, 'additive_chi2_kernel': additive_chi2_kernel, 'chi2_kernel': chi2_kernel, 'paired_distances': paired_distances, 'paired_euclidean_distances': paired_euclidean_distances, 'paired_manhattan_distances': paired_manhattan_distances, 'paired_cosine_distances': paired_cosine_distances},
     'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'scorer_call': scorer_call, 'cross_val_score': cross_val_score, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score},
     'ndimage': {'zoom': zoom, 'map_coordinates': map_coordinates, 'spline_filter': spline_filter, 'spline_filter1d': spline_filter1d, 'affine_transform': affine_transform, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'label': ndimage__label},
@@ -22204,12 +24137,12 @@ FUNCTIONS = {
     'spatial.distance': {'cdist': cdist, 'pdist': pdist, 'squareform': squareform},
     'special': {'erf': erf, 'erfc': erfc, 'ndtr': ndtr, 'ndtri': ndtri, 'gammaln': gammaln, 'digamma': digamma, 'psi': psi, 'expit': expit, 'logit': logit, 'log_expit': log_expit, 'log1p': log1p, 'expm1': expm1, 'xlogy': xlogy, 'xlog1py': xlog1py, 'entr': entr, 'rel_entr': rel_entr, 'softplus': softplus, 'i0': i0, 'zeta': zeta, 'polygamma': polygamma, 'logsumexp': logsumexp, 'softmax': softmax, 'log_softmax': log_softmax, 'betainc': betainc, 'betaincc': betaincc, 'betaincinv': betaincinv, 'betainccinv': betainccinv, 'gammainc': gammainc, 'gammaincc': gammaincc, 'gammaincinv': gammaincinv, 'gammainccinv': gammainccinv, 'stdtr': stdtr, 'stdtrit': stdtrit, 'chdtr': chdtr, 'chdtrc': chdtrc, 'chdtri': chdtri, 'fdtr': fdtr, 'fdtrc': fdtrc, 'fdtri': fdtri, 'gdtr': gdtr, 'gdtrc': gdtrc, 'log_ndtr': log_ndtr},
     'stats': {'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'rankdata': rankdata, 'ks_2samp': ks_2samp, 'pearsonr': pearsonr, 'pearsonr_confidence_interval': pearsonr_confidence_interval, 'spearmanr': spearmanr, 'kendalltau': kendalltau, 'f_oneway': f_oneway, 'chi2_contingency': chi2_contingency, 'describe': describe, 'sem': sem, 'iqr': iqr, 'zscore': zscore, 'bootstrap': bootstrap, 'permutation_test': permutation_test, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult')},
-    'stats.beta': {'cdf': stats_beta__cdf, 'sf': stats_beta__sf, 'logcdf': stats_beta__logcdf, 'logsf': stats_beta__logsf, 'ppf': stats_beta__ppf, 'isf': stats_beta__isf, 'pdf': stats_beta__pdf, 'logpdf': stats_beta__logpdf},
-    'stats.chi2': {'cdf': stats_chi2__cdf, 'sf': stats_chi2__sf, 'logcdf': stats_chi2__logcdf, 'logsf': stats_chi2__logsf, 'ppf': stats_chi2__ppf, 'isf': stats_chi2__isf, 'pdf': stats_chi2__pdf, 'logpdf': stats_chi2__logpdf},
-    'stats.f': {'cdf': stats_f__cdf, 'sf': stats_f__sf, 'logcdf': stats_f__logcdf, 'logsf': stats_f__logsf, 'ppf': stats_f__ppf, 'isf': stats_f__isf, 'pdf': stats_f__pdf, 'logpdf': stats_f__logpdf},
-    'stats.gamma': {'cdf': stats_gamma__cdf, 'sf': stats_gamma__sf, 'logcdf': stats_gamma__logcdf, 'logsf': stats_gamma__logsf, 'ppf': stats_gamma__ppf, 'isf': stats_gamma__isf, 'pdf': stats_gamma__pdf, 'logpdf': stats_gamma__logpdf},
-    'stats.norm': {'cdf': stats_norm__cdf, 'sf': stats_norm__sf, 'logcdf': stats_norm__logcdf, 'logsf': stats_norm__logsf, 'ppf': stats_norm__ppf, 'isf': stats_norm__isf, 'pdf': stats_norm__pdf, 'logpdf': stats_norm__logpdf},
-    'stats.t': {'cdf': stats_t__cdf, 'sf': stats_t__sf, 'logcdf': stats_t__logcdf, 'logsf': stats_t__logsf, 'ppf': stats_t__ppf, 'isf': stats_t__isf, 'pdf': stats_t__pdf, 'logpdf': stats_t__logpdf},
+    'stats.beta': {'cdf': stats_beta__cdf, 'sf': stats_beta__sf, 'logcdf': stats_beta__logcdf, 'logsf': stats_beta__logsf, 'ppf': stats_beta__ppf, 'isf': stats_beta__isf, 'pdf': stats_beta__pdf, 'logpdf': stats_beta__logpdf, 'mean': stats_beta__mean, 'var': stats_beta__var, 'std': stats_beta__std, 'median': stats_beta__median, 'support': stats_beta__support, 'interval': stats_beta__interval, 'stats': stats_beta__stats, 'moment': stats_beta__moment, 'entropy': stats_beta__entropy, 'expect': stats_beta__expect, 'rvs': stats_beta__rvs},
+    'stats.chi2': {'cdf': stats_chi2__cdf, 'sf': stats_chi2__sf, 'logcdf': stats_chi2__logcdf, 'logsf': stats_chi2__logsf, 'ppf': stats_chi2__ppf, 'isf': stats_chi2__isf, 'pdf': stats_chi2__pdf, 'logpdf': stats_chi2__logpdf, 'mean': stats_chi2__mean, 'var': stats_chi2__var, 'std': stats_chi2__std, 'median': stats_chi2__median, 'support': stats_chi2__support, 'interval': stats_chi2__interval, 'stats': stats_chi2__stats, 'moment': stats_chi2__moment, 'entropy': stats_chi2__entropy, 'expect': stats_chi2__expect, 'rvs': stats_chi2__rvs},
+    'stats.f': {'cdf': stats_f__cdf, 'sf': stats_f__sf, 'logcdf': stats_f__logcdf, 'logsf': stats_f__logsf, 'ppf': stats_f__ppf, 'isf': stats_f__isf, 'pdf': stats_f__pdf, 'logpdf': stats_f__logpdf, 'mean': stats_f__mean, 'var': stats_f__var, 'std': stats_f__std, 'median': stats_f__median, 'support': stats_f__support, 'interval': stats_f__interval, 'stats': stats_f__stats, 'moment': stats_f__moment, 'entropy': stats_f__entropy, 'expect': stats_f__expect, 'rvs': stats_f__rvs},
+    'stats.gamma': {'cdf': stats_gamma__cdf, 'sf': stats_gamma__sf, 'logcdf': stats_gamma__logcdf, 'logsf': stats_gamma__logsf, 'ppf': stats_gamma__ppf, 'isf': stats_gamma__isf, 'pdf': stats_gamma__pdf, 'logpdf': stats_gamma__logpdf, 'mean': stats_gamma__mean, 'var': stats_gamma__var, 'std': stats_gamma__std, 'median': stats_gamma__median, 'support': stats_gamma__support, 'interval': stats_gamma__interval, 'stats': stats_gamma__stats, 'moment': stats_gamma__moment, 'entropy': stats_gamma__entropy, 'expect': stats_gamma__expect, 'rvs': stats_gamma__rvs},
+    'stats.norm': {'cdf': stats_norm__cdf, 'sf': stats_norm__sf, 'logcdf': stats_norm__logcdf, 'logsf': stats_norm__logsf, 'ppf': stats_norm__ppf, 'isf': stats_norm__isf, 'pdf': stats_norm__pdf, 'logpdf': stats_norm__logpdf, 'mean': stats_norm__mean, 'var': stats_norm__var, 'std': stats_norm__std, 'median': stats_norm__median, 'support': stats_norm__support, 'interval': stats_norm__interval, 'stats': stats_norm__stats, 'moment': stats_norm__moment, 'entropy': stats_norm__entropy, 'expect': stats_norm__expect, 'rvs': stats_norm__rvs},
+    'stats.t': {'cdf': stats_t__cdf, 'sf': stats_t__sf, 'logcdf': stats_t__logcdf, 'logsf': stats_t__logsf, 'ppf': stats_t__ppf, 'isf': stats_t__isf, 'pdf': stats_t__pdf, 'logpdf': stats_t__logpdf, 'mean': stats_t__mean, 'var': stats_t__var, 'std': stats_t__std, 'median': stats_t__median, 'support': stats_t__support, 'interval': stats_t__interval, 'stats': stats_t__stats, 'moment': stats_t__moment, 'entropy': stats_t__entropy, 'expect': stats_t__expect, 'rvs': stats_t__rvs},
     'svm': {'l1_min_c': l1_min_c},
     'utils.graph': {'single_source_shortest_path_length': single_source_shortest_path_length},
     'utils': {'murmurhash3_32': murmurhash3_32},
@@ -22219,7 +24152,7 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_simpson, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_log_ndtr, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_simpson, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_log_ndtr, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
 
 
 # ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's "frozen")
@@ -22228,9 +24161,10 @@ _FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_perce
 class stats_beta_frozen(_Frozen):
     """
     A frozen beta distribution, as scipy.stats.beta(a, b, loc=0, scale=1): it holds a, b, loc, scale (and device),
-    and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf) is the stats.beta function of that name called
-    with them, so its answer is that function's, bit for bit. Example: stats.beta(2.0, 2.0).cdf(0.5) is 0.5.
-    Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's.
+    and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval,
+    stats, moment, entropy, expect, rvs) is the stats.beta function of that name called with them, so its answer is
+    that function's, bit for bit. Example: stats.beta(2.0, 2.0).cdf(0.5) is 0.5. Attributes `args` and `kwds` are
+    the arguments as given, and `dist` the module, as SciPy's.
     """
     __slots__ = ()
 
@@ -22271,14 +24205,58 @@ class stats_beta_frozen(_Frozen):
         """mojolearn.stats.beta.logpdf(x, *self.args, **self.kwds)."""
         return stats_beta__logpdf(x, *self.args, **self.kwds)
 
+    def mean(self):
+        """mojolearn.stats.beta.mean(*self.args, **self.kwds)."""
+        return stats_beta__mean(*self.args, **self.kwds)
+
+    def var(self):
+        """mojolearn.stats.beta.var(*self.args, **self.kwds)."""
+        return stats_beta__var(*self.args, **self.kwds)
+
+    def std(self):
+        """mojolearn.stats.beta.std(*self.args, **self.kwds)."""
+        return stats_beta__std(*self.args, **self.kwds)
+
+    def median(self):
+        """mojolearn.stats.beta.median(*self.args, **self.kwds)."""
+        return stats_beta__median(*self.args, **self.kwds)
+
+    def support(self):
+        """mojolearn.stats.beta.support(*self.args, **self.kwds)."""
+        return stats_beta__support(*self.args, **self.kwds)
+
+    def interval(self, confidence):
+        """mojolearn.stats.beta.interval(confidence, *self.args, **self.kwds)."""
+        return stats_beta__interval(confidence, *self.args, **self.kwds)
+
+    def stats(self, moments=_FD_F_stats_beta_stats[0]):
+        """mojolearn.stats.beta.stats(*self.args, moments=moments, **self.kwds)."""
+        return stats_beta__stats(*self.args, moments=moments, **self.kwds)
+
+    def moment(self, order):
+        """mojolearn.stats.beta.moment(order, *self.args, **self.kwds)."""
+        return stats_beta__moment(order, *self.args, **self.kwds)
+
+    def entropy(self):
+        """mojolearn.stats.beta.entropy(*self.args, **self.kwds)."""
+        return stats_beta__entropy(*self.args, **self.kwds)
+
+    def expect(self, func=_FD_F_stats_beta_expect[0], lb=None, ub=None, conditional=_FD_F_stats_beta_expect[1]):
+        """mojolearn.stats.beta.expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)."""
+        return stats_beta__expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)
+
+    def rvs(self, size=_FD_F_stats_beta_rvs[0], random_state=_FD_F_stats_beta_rvs[1]):
+        """mojolearn.stats.beta.rvs(*self.args, size=size, random_state=random_state, **self.kwds)."""
+        return stats_beta__rvs(*self.args, size=size, random_state=random_state, **self.kwds)
+
 
 class stats_chi2_frozen(_Frozen):
     """
     A frozen chi-squared distribution, as scipy.stats.chi2(df, loc=0, scale=1): it holds df, loc, scale (and
-    device), and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf) is the stats.chi2 function of that name
-    called with them, so its answer is that function's, bit for bit. Example: stats.chi2(2.0).cdf(2.0) is 1 -
-    exp(-1) = 0.6321205588285577. Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as
-    SciPy's.
+    device), and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support,
+    interval, stats, moment, entropy, expect, rvs) is the stats.chi2 function of that name called with them, so its
+    answer is that function's, bit for bit. Example: stats.chi2(2.0).cdf(2.0) is 1 - exp(-1) = 0.6321205588285577.
+    Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's.
     """
     __slots__ = ()
 
@@ -22319,13 +24297,58 @@ class stats_chi2_frozen(_Frozen):
         """mojolearn.stats.chi2.logpdf(x, *self.args, **self.kwds)."""
         return stats_chi2__logpdf(x, *self.args, **self.kwds)
 
+    def mean(self):
+        """mojolearn.stats.chi2.mean(*self.args, **self.kwds)."""
+        return stats_chi2__mean(*self.args, **self.kwds)
+
+    def var(self):
+        """mojolearn.stats.chi2.var(*self.args, **self.kwds)."""
+        return stats_chi2__var(*self.args, **self.kwds)
+
+    def std(self):
+        """mojolearn.stats.chi2.std(*self.args, **self.kwds)."""
+        return stats_chi2__std(*self.args, **self.kwds)
+
+    def median(self):
+        """mojolearn.stats.chi2.median(*self.args, **self.kwds)."""
+        return stats_chi2__median(*self.args, **self.kwds)
+
+    def support(self):
+        """mojolearn.stats.chi2.support(*self.args, **self.kwds)."""
+        return stats_chi2__support(*self.args, **self.kwds)
+
+    def interval(self, confidence):
+        """mojolearn.stats.chi2.interval(confidence, *self.args, **self.kwds)."""
+        return stats_chi2__interval(confidence, *self.args, **self.kwds)
+
+    def stats(self, moments=_FD_F_stats_chi2_stats[0]):
+        """mojolearn.stats.chi2.stats(*self.args, moments=moments, **self.kwds)."""
+        return stats_chi2__stats(*self.args, moments=moments, **self.kwds)
+
+    def moment(self, order):
+        """mojolearn.stats.chi2.moment(order, *self.args, **self.kwds)."""
+        return stats_chi2__moment(order, *self.args, **self.kwds)
+
+    def entropy(self):
+        """mojolearn.stats.chi2.entropy(*self.args, **self.kwds)."""
+        return stats_chi2__entropy(*self.args, **self.kwds)
+
+    def expect(self, func=_FD_F_stats_chi2_expect[0], lb=None, ub=None, conditional=_FD_F_stats_chi2_expect[1]):
+        """mojolearn.stats.chi2.expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)."""
+        return stats_chi2__expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)
+
+    def rvs(self, size=_FD_F_stats_chi2_rvs[0], random_state=_FD_F_stats_chi2_rvs[1]):
+        """mojolearn.stats.chi2.rvs(*self.args, size=size, random_state=random_state, **self.kwds)."""
+        return stats_chi2__rvs(*self.args, size=size, random_state=random_state, **self.kwds)
+
 
 class stats_f_frozen(_Frozen):
     """
     A frozen F distribution, as scipy.stats.f(dfn, dfd, loc=0, scale=1): it holds dfn, dfd, loc, scale (and device),
-    and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf) is the stats.f function of that name called with
-    them, so its answer is that function's, bit for bit. Example: stats.f(1.0, 2.0).cdf(1.0) is 0.5773502691896258.
-    Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's.
+    and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval,
+    stats, moment, entropy, expect, rvs) is the stats.f function of that name called with them, so its answer is
+    that function's, bit for bit. Example: stats.f(1.0, 2.0).cdf(1.0) is 0.5773502691896258. Attributes `args` and
+    `kwds` are the arguments as given, and `dist` the module, as SciPy's.
     """
     __slots__ = ()
 
@@ -22366,13 +24389,58 @@ class stats_f_frozen(_Frozen):
         """mojolearn.stats.f.logpdf(x, *self.args, **self.kwds)."""
         return stats_f__logpdf(x, *self.args, **self.kwds)
 
+    def mean(self):
+        """mojolearn.stats.f.mean(*self.args, **self.kwds)."""
+        return stats_f__mean(*self.args, **self.kwds)
+
+    def var(self):
+        """mojolearn.stats.f.var(*self.args, **self.kwds)."""
+        return stats_f__var(*self.args, **self.kwds)
+
+    def std(self):
+        """mojolearn.stats.f.std(*self.args, **self.kwds)."""
+        return stats_f__std(*self.args, **self.kwds)
+
+    def median(self):
+        """mojolearn.stats.f.median(*self.args, **self.kwds)."""
+        return stats_f__median(*self.args, **self.kwds)
+
+    def support(self):
+        """mojolearn.stats.f.support(*self.args, **self.kwds)."""
+        return stats_f__support(*self.args, **self.kwds)
+
+    def interval(self, confidence):
+        """mojolearn.stats.f.interval(confidence, *self.args, **self.kwds)."""
+        return stats_f__interval(confidence, *self.args, **self.kwds)
+
+    def stats(self, moments=_FD_F_stats_f_stats[0]):
+        """mojolearn.stats.f.stats(*self.args, moments=moments, **self.kwds)."""
+        return stats_f__stats(*self.args, moments=moments, **self.kwds)
+
+    def moment(self, order):
+        """mojolearn.stats.f.moment(order, *self.args, **self.kwds)."""
+        return stats_f__moment(order, *self.args, **self.kwds)
+
+    def entropy(self):
+        """mojolearn.stats.f.entropy(*self.args, **self.kwds)."""
+        return stats_f__entropy(*self.args, **self.kwds)
+
+    def expect(self, func=_FD_F_stats_f_expect[0], lb=None, ub=None, conditional=_FD_F_stats_f_expect[1]):
+        """mojolearn.stats.f.expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)."""
+        return stats_f__expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)
+
+    def rvs(self, size=_FD_F_stats_f_rvs[0], random_state=_FD_F_stats_f_rvs[1]):
+        """mojolearn.stats.f.rvs(*self.args, size=size, random_state=random_state, **self.kwds)."""
+        return stats_f__rvs(*self.args, size=size, random_state=random_state, **self.kwds)
+
 
 class stats_gamma_frozen(_Frozen):
     """
     A frozen gamma distribution, as scipy.stats.gamma(a, loc=0, scale=1): it holds a, loc, scale (and device), and
-    each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf) is the stats.gamma function of that name called with
-    them, so its answer is that function's, bit for bit. Example: stats.gamma(1.0).cdf(1.0) is 1 - exp(-1) =
-    0.6321205588285577. Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's.
+    each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval, stats,
+    moment, entropy, expect, rvs) is the stats.gamma function of that name called with them, so its answer is that
+    function's, bit for bit. Example: stats.gamma(1.0).cdf(1.0) is 1 - exp(-1) = 0.6321205588285577. Attributes
+    `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's.
     """
     __slots__ = ()
 
@@ -22413,13 +24481,58 @@ class stats_gamma_frozen(_Frozen):
         """mojolearn.stats.gamma.logpdf(x, *self.args, **self.kwds)."""
         return stats_gamma__logpdf(x, *self.args, **self.kwds)
 
+    def mean(self):
+        """mojolearn.stats.gamma.mean(*self.args, **self.kwds)."""
+        return stats_gamma__mean(*self.args, **self.kwds)
+
+    def var(self):
+        """mojolearn.stats.gamma.var(*self.args, **self.kwds)."""
+        return stats_gamma__var(*self.args, **self.kwds)
+
+    def std(self):
+        """mojolearn.stats.gamma.std(*self.args, **self.kwds)."""
+        return stats_gamma__std(*self.args, **self.kwds)
+
+    def median(self):
+        """mojolearn.stats.gamma.median(*self.args, **self.kwds)."""
+        return stats_gamma__median(*self.args, **self.kwds)
+
+    def support(self):
+        """mojolearn.stats.gamma.support(*self.args, **self.kwds)."""
+        return stats_gamma__support(*self.args, **self.kwds)
+
+    def interval(self, confidence):
+        """mojolearn.stats.gamma.interval(confidence, *self.args, **self.kwds)."""
+        return stats_gamma__interval(confidence, *self.args, **self.kwds)
+
+    def stats(self, moments=_FD_F_stats_gamma_stats[0]):
+        """mojolearn.stats.gamma.stats(*self.args, moments=moments, **self.kwds)."""
+        return stats_gamma__stats(*self.args, moments=moments, **self.kwds)
+
+    def moment(self, order):
+        """mojolearn.stats.gamma.moment(order, *self.args, **self.kwds)."""
+        return stats_gamma__moment(order, *self.args, **self.kwds)
+
+    def entropy(self):
+        """mojolearn.stats.gamma.entropy(*self.args, **self.kwds)."""
+        return stats_gamma__entropy(*self.args, **self.kwds)
+
+    def expect(self, func=_FD_F_stats_gamma_expect[0], lb=None, ub=None, conditional=_FD_F_stats_gamma_expect[1]):
+        """mojolearn.stats.gamma.expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)."""
+        return stats_gamma__expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)
+
+    def rvs(self, size=_FD_F_stats_gamma_rvs[0], random_state=_FD_F_stats_gamma_rvs[1]):
+        """mojolearn.stats.gamma.rvs(*self.args, size=size, random_state=random_state, **self.kwds)."""
+        return stats_gamma__rvs(*self.args, size=size, random_state=random_state, **self.kwds)
+
 
 class stats_norm_frozen(_Frozen):
     """
     A frozen normal distribution, as scipy.stats.norm(loc=0, scale=1): it holds loc, scale (and device), and each
-    method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf) is the stats.norm function of that name called with them,
-    so its answer is that function's, bit for bit. Example: stats.norm(loc=1.0, scale=2.0).cdf(1.0) is 0.5.
-    Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's.
+    method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval, stats, moment,
+    entropy, expect, rvs) is the stats.norm function of that name called with them, so its answer is that
+    function's, bit for bit. Example: stats.norm(loc=1.0, scale=2.0).cdf(1.0) is 0.5. Attributes `args` and `kwds`
+    are the arguments as given, and `dist` the module, as SciPy's.
     """
     __slots__ = ()
 
@@ -22460,13 +24573,58 @@ class stats_norm_frozen(_Frozen):
         """mojolearn.stats.norm.logpdf(x, *self.args, **self.kwds)."""
         return stats_norm__logpdf(x, *self.args, **self.kwds)
 
+    def mean(self):
+        """mojolearn.stats.norm.mean(*self.args, **self.kwds)."""
+        return stats_norm__mean(*self.args, **self.kwds)
+
+    def var(self):
+        """mojolearn.stats.norm.var(*self.args, **self.kwds)."""
+        return stats_norm__var(*self.args, **self.kwds)
+
+    def std(self):
+        """mojolearn.stats.norm.std(*self.args, **self.kwds)."""
+        return stats_norm__std(*self.args, **self.kwds)
+
+    def median(self):
+        """mojolearn.stats.norm.median(*self.args, **self.kwds)."""
+        return stats_norm__median(*self.args, **self.kwds)
+
+    def support(self):
+        """mojolearn.stats.norm.support(*self.args, **self.kwds)."""
+        return stats_norm__support(*self.args, **self.kwds)
+
+    def interval(self, confidence):
+        """mojolearn.stats.norm.interval(confidence, *self.args, **self.kwds)."""
+        return stats_norm__interval(confidence, *self.args, **self.kwds)
+
+    def stats(self, moments=_FD_F_stats_norm_stats[0]):
+        """mojolearn.stats.norm.stats(*self.args, moments=moments, **self.kwds)."""
+        return stats_norm__stats(*self.args, moments=moments, **self.kwds)
+
+    def moment(self, order):
+        """mojolearn.stats.norm.moment(order, *self.args, **self.kwds)."""
+        return stats_norm__moment(order, *self.args, **self.kwds)
+
+    def entropy(self):
+        """mojolearn.stats.norm.entropy(*self.args, **self.kwds)."""
+        return stats_norm__entropy(*self.args, **self.kwds)
+
+    def expect(self, func=_FD_F_stats_norm_expect[0], lb=None, ub=None, conditional=_FD_F_stats_norm_expect[1]):
+        """mojolearn.stats.norm.expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)."""
+        return stats_norm__expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)
+
+    def rvs(self, size=_FD_F_stats_norm_rvs[0], random_state=_FD_F_stats_norm_rvs[1]):
+        """mojolearn.stats.norm.rvs(*self.args, size=size, random_state=random_state, **self.kwds)."""
+        return stats_norm__rvs(*self.args, size=size, random_state=random_state, **self.kwds)
+
 
 class stats_t_frozen(_Frozen):
     """
     A frozen Student's t distribution, as scipy.stats.t(df, loc=0, scale=1): it holds df, loc, scale (and device),
-    and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf) is the stats.t function of that name called with
-    them, so its answer is that function's, bit for bit. Example: stats.t(1.0).cdf(1.0) is 0.75. Attributes `args`
-    and `kwds` are the arguments as given, and `dist` the module, as SciPy's.
+    and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval,
+    stats, moment, entropy, expect, rvs) is the stats.t function of that name called with them, so its answer is
+    that function's, bit for bit. Example: stats.t(1.0).cdf(1.0) is 0.75. Attributes `args` and `kwds` are the
+    arguments as given, and `dist` the module, as SciPy's.
     """
     __slots__ = ()
 
@@ -22506,6 +24664,50 @@ class stats_t_frozen(_Frozen):
     def logpdf(self, x):
         """mojolearn.stats.t.logpdf(x, *self.args, **self.kwds)."""
         return stats_t__logpdf(x, *self.args, **self.kwds)
+
+    def mean(self):
+        """mojolearn.stats.t.mean(*self.args, **self.kwds)."""
+        return stats_t__mean(*self.args, **self.kwds)
+
+    def var(self):
+        """mojolearn.stats.t.var(*self.args, **self.kwds)."""
+        return stats_t__var(*self.args, **self.kwds)
+
+    def std(self):
+        """mojolearn.stats.t.std(*self.args, **self.kwds)."""
+        return stats_t__std(*self.args, **self.kwds)
+
+    def median(self):
+        """mojolearn.stats.t.median(*self.args, **self.kwds)."""
+        return stats_t__median(*self.args, **self.kwds)
+
+    def support(self):
+        """mojolearn.stats.t.support(*self.args, **self.kwds)."""
+        return stats_t__support(*self.args, **self.kwds)
+
+    def interval(self, confidence):
+        """mojolearn.stats.t.interval(confidence, *self.args, **self.kwds)."""
+        return stats_t__interval(confidence, *self.args, **self.kwds)
+
+    def stats(self, moments=_FD_F_stats_t_stats[0]):
+        """mojolearn.stats.t.stats(*self.args, moments=moments, **self.kwds)."""
+        return stats_t__stats(*self.args, moments=moments, **self.kwds)
+
+    def moment(self, order):
+        """mojolearn.stats.t.moment(order, *self.args, **self.kwds)."""
+        return stats_t__moment(order, *self.args, **self.kwds)
+
+    def entropy(self):
+        """mojolearn.stats.t.entropy(*self.args, **self.kwds)."""
+        return stats_t__entropy(*self.args, **self.kwds)
+
+    def expect(self, func=_FD_F_stats_t_expect[0], lb=None, ub=None, conditional=_FD_F_stats_t_expect[1]):
+        """mojolearn.stats.t.expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)."""
+        return stats_t__expect(*self.args, func=func, lb=lb, ub=ub, conditional=conditional, **self.kwds)
+
+    def rvs(self, size=_FD_F_stats_t_rvs[0], random_state=_FD_F_stats_t_rvs[1]):
+        """mojolearn.stats.t.rvs(*self.args, size=size, random_state=random_state, **self.kwds)."""
+        return stats_t__rvs(*self.args, size=size, random_state=random_state, **self.kwds)
 
 
 #: the frozen distributions: {module: its frozen class} (python_capi/mojolearn_capi/__init__.py makes

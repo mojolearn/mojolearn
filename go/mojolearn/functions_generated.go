@@ -2217,7 +2217,7 @@ func ClusterDbscanAlgorithm(v string) Option { return With("algorithm", Str(v)) 
 // ClusterDbscanLeafSize sets leaf_size: DBSCAN's leaf_size: it changes no result here. Default: 30.
 func ClusterDbscanLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
 
-// ClusterDbscanP sets p: The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance; another power is refused by DBSCAN. Default: 2.
+// ClusterDbscanP sets p: The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance, or any other number above 0. Default: 2.
 func ClusterDbscanP(v float64) Option { return With("p", Float(v)) }
 
 // ClusterDbscanPNone sets p to None.
@@ -2336,7 +2336,7 @@ func ClusterSpectralClusteringNComponents(v int64) Option { return With("n_compo
 // ClusterSpectralClusteringNComponentsNone sets n_components to None.
 func ClusterSpectralClusteringNComponentsNone() Option { return With("n_components", None()) }
 
-// ClusterSpectralClusteringEigenSolver sets eigen_solver: None only: the one eigen-solver here (SpectralClustering's eigen_solver). Default: None.
+// ClusterSpectralClusteringEigenSolver sets eigen_solver: The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner. One of 'arpack', 'lobpcg'. Default: None.
 func ClusterSpectralClusteringEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
 
 // ClusterSpectralClusteringEigenSolverNone sets eigen_solver to None.
@@ -5591,7 +5591,7 @@ func InspectionPermutationImportanceNJobs(v int64) Option { return With("n_jobs"
 // InspectionPermutationImportanceNJobsNone sets n_jobs to None.
 func InspectionPermutationImportanceNJobsNone() Option { return With("n_jobs", None()) }
 
-// InspectionPermutationImportanceRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the shuffles and of max_samples' rows; None draws a new seed at each call, so pass an int for a reproducible result. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+// InspectionPermutationImportanceRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the shuffles and of max_samples' rows; None (the default) is the fixed seed 0: with no seed the shuffles are the same on every call, where scikit-learn's differ; pass an int of your own for different shuffles. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func InspectionPermutationImportanceRandomState(v Value) Option { return With("random_state", v) }
 
 // InspectionPermutationImportanceMaxSamples sets max_samples (int|float: give a Value, such as Int, Float, Str, Dict or None): The rows each shuffle is scored on: an int count (at most n_samples) or a fraction in (0, 1] of the rows, drawn once without replacement. Default: 1.0.
@@ -5605,7 +5605,7 @@ func InspectionPermutationImportanceDeviceNone() Option { return With("device", 
 
 var fnInspectionPartialDependence = &function{path: "inspection.partial_dependence", forms: []outputForm{{name: "grid_values", nested: true}}}
 
-// InspectionPartialDependence is inspection.partial_dependence: Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+// InspectionPartialDependence is inspection.partial_dependence: Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion').
 // Its arrays: x (F32); sampleWeight (F32, nil: not given).
 // Its options: InspectionPartialDependenceEstimator, InspectionPartialDependenceFeatures, InspectionPartialDependenceCategoricalFeatures, InspectionPartialDependenceFeatureNames, InspectionPartialDependenceResponseMethod, InspectionPartialDependencePercentiles, InspectionPartialDependenceGridResolution, InspectionPartialDependenceCustomValues, InspectionPartialDependenceMethod, InspectionPartialDependenceKind, InspectionPartialDependenceDevice.
 // It returns the function's outputs by name: grid_values (data), average (data), individual (data).
@@ -5639,7 +5639,7 @@ func InspectionPartialDependenceFeatureNames(v ...string) Option {
 // InspectionPartialDependenceFeatureNamesNone sets feature_names to None.
 func InspectionPartialDependenceFeatureNamesNone() Option { return With("feature_names", None()) }
 
-// InspectionPartialDependenceResponseMethod sets response_method: A classifier's response: 'auto' is predict_proba when it has one, else decision_function. A regressor's is predict ('auto' only). One of 'auto', 'predict_proba', 'decision_function'. Default: 'auto'.
+// InspectionPartialDependenceResponseMethod sets response_method: A classifier's response: 'auto' is predict_proba when it has one, else decision_function; with method='recursion' it is decision_function, and 'predict_proba' raises ValueError. A regressor's is predict ('auto' only). One of 'auto', 'predict_proba', 'decision_function'. Default: 'auto'.
 func InspectionPartialDependenceResponseMethod(v string) Option {
 	return With("response_method", Str(v))
 }
@@ -5657,7 +5657,7 @@ func InspectionPartialDependenceGridResolution(v int64) Option {
 // InspectionPartialDependenceCustomValues sets custom_values (dict|None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted: each feature's grid is built from X. Default: None.
 func InspectionPartialDependenceCustomValues(v Value) Option { return With("custom_values", v) }
 
-// InspectionPartialDependenceMethod sets method: 'brute' (and 'auto', which is 'brute' here): the estimator's response over the data at each grid point. 'recursion', the trees' weighted traversal, is refused in words naming 'brute'. One of 'auto', 'brute', 'recursion'. Default: 'auto'.
+// InspectionPartialDependenceMethod sets method: 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute'. One of 'auto', 'brute', 'recursion'. Default: 'auto'.
 func InspectionPartialDependenceMethod(v string) Option { return With("method", Str(v)) }
 
 // InspectionPartialDependenceKind sets kind: 'average' (the mean response), 'individual' (every row's response) or 'both'. One of 'average', 'individual', 'both'. Default: 'average'.
@@ -6779,22 +6779,22 @@ func LinearModelRidgeRegression(x Array, y Array, sampleWeight Array, opts ...Op
 // LinearModelRidgeRegressionAlpha sets alpha: Regularization strength, >= 0 (one value for every target). Required.
 func LinearModelRidgeRegressionAlpha(v float64) Option { return With("alpha", Float(v)) }
 
-// LinearModelRidgeRegressionSolver sets solver: 'auto' (the closed-form solve Ridge has). Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words. One of 'auto', 'svd', 'cholesky', 'lsqr', 'sparse_cg', 'sag', 'saga', 'lbfgs'. Default: 'auto'.
+// LinearModelRidgeRegressionSolver sets solver: 'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words. One of 'auto', 'svd', 'cholesky', 'lsqr', 'sparse_cg', 'sag', 'saga', 'lbfgs'. Default: 'auto'.
 func LinearModelRidgeRegressionSolver(v string) Option { return With("solver", Str(v)) }
 
-// LinearModelRidgeRegressionMaxIter sets max_iter: Read by scikit-learn's iterative solvers; the closed-form solve runs no iterations (passed to Ridge, which accepts it). Default: None.
+// LinearModelRidgeRegressionMaxIter sets max_iter: The most solver iterations with positive=True, at least 1; None is 15000. A fit it cuts warns. The closed-form solve runs no iterations. Default: None.
 func LinearModelRidgeRegressionMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // LinearModelRidgeRegressionMaxIterNone sets max_iter to None.
 func LinearModelRidgeRegressionMaxIterNone() Option { return With("max_iter", None()) }
 
-// LinearModelRidgeRegressionTol sets tol: Read by scikit-learn's iterative solvers; the closed-form solve is exact. Default: 0.0001.
+// LinearModelRidgeRegressionTol sets tol: With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve has no tolerance. Default: 0.0001.
 func LinearModelRidgeRegressionTol(v float64) Option { return With("tol", Float(v)) }
 
 // LinearModelRidgeRegressionVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 func LinearModelRidgeRegressionVerbose(v int64) Option { return With("verbose", Int(v)) }
 
-// LinearModelRidgeRegressionPositive sets positive: Passed to Ridge, which refuses True (scikit-learn's 'lbfgs' solver) in its words. Default: False.
+// LinearModelRidgeRegressionPositive sets positive: When True, forces the coefficients to be non-negative. Only solver='auto' or 'lbfgs' takes it, and not with return_intercept. Default: False.
 func LinearModelRidgeRegressionPositive(v bool) Option { return With("positive", Bool(v)) }
 
 // LinearModelRidgeRegressionRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -12999,7 +12999,7 @@ func ImportersOnnxReadBinding(v Value) Option { return With("binding", v) }
 
 var fnNnInitUniform = &function{path: "nn.init.uniform_"}
 
-// NnInitUniform is nn.init.uniform_: Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+// NnInitUniform is nn.init.uniform_: Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None is one default Generator(0) for the program, which moves on at each call as PyTorch's does), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
 // Its arrays: tensor (F32).
 // Its options: NnInitUniformA, NnInitUniformB, NnInitUniformGenerator, NnInitUniformDevice.
 // It returns the function's outputs by name: result (data).
@@ -13013,7 +13013,7 @@ func NnInitUniformA(v float64) Option { return With("a", Float(v)) }
 // NnInitUniformB sets b: The upper bound; at least a. Default: 1.0.
 func NnInitUniformB(v float64) Option { return With("b", Float(v)) }
 
-// NnInitUniformGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+// NnInitUniformGenerator sets generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitUniformGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitUniformGeneratorNone sets generator to None.
@@ -13027,7 +13027,7 @@ func NnInitUniformDeviceNone() Option { return With("device", None()) }
 
 var fnNnInitNormal = &function{path: "nn.init.normal_"}
 
-// NnInitNormal is nn.init.normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// NnInitNormal is nn.init.normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 // Its arrays: tensor (F32).
 // Its options: NnInitNormalMean, NnInitNormalStd, NnInitNormalGenerator, NnInitNormalDevice.
 // It returns the function's outputs by name: result (data).
@@ -13041,7 +13041,7 @@ func NnInitNormalMean(v float64) Option { return With("mean", Float(v)) }
 // NnInitNormalStd sets std: The standard deviation; at least 0. Default: 1.0.
 func NnInitNormalStd(v float64) Option { return With("std", Float(v)) }
 
-// NnInitNormalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+// NnInitNormalGenerator sets generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitNormalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitNormalGeneratorNone sets generator to None.
@@ -13055,7 +13055,7 @@ func NnInitNormalDeviceNone() Option { return With("device", None()) }
 
 var fnNnInitTruncNormal = &function{path: "nn.init.trunc_normal_"}
 
-// NnInitTruncNormal is nn.init.trunc_normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
+// NnInitTruncNormal is nn.init.trunc_normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
 // Its arrays: tensor (F32).
 // Its options: NnInitTruncNormalMean, NnInitTruncNormalStd, NnInitTruncNormalA, NnInitTruncNormalB, NnInitTruncNormalGenerator, NnInitTruncNormalDevice.
 // It returns the function's outputs by name: result (data).
@@ -13075,7 +13075,7 @@ func NnInitTruncNormalA(v float64) Option { return With("a", Float(v)) }
 // NnInitTruncNormalB sets b: The upper end of the truncation. Default: 2.0.
 func NnInitTruncNormalB(v float64) Option { return With("b", Float(v)) }
 
-// NnInitTruncNormalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+// NnInitTruncNormalGenerator sets generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitTruncNormalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitTruncNormalGeneratorNone sets generator to None.
@@ -13175,7 +13175,7 @@ func NnInitDiracDeviceNone() Option { return With("device", None()) }
 
 var fnNnInitXavierUniform = &function{path: "nn.init.xavier_uniform_"}
 
-// NnInitXavierUniform is nn.init.xavier_uniform_: Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// NnInitXavierUniform is nn.init.xavier_uniform_: Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 // Its arrays: tensor (F32).
 // Its options: NnInitXavierUniformGain, NnInitXavierUniformGenerator, NnInitXavierUniformDevice.
 // It returns the function's outputs by name: result (data).
@@ -13186,7 +13186,7 @@ func NnInitXavierUniform(tensor Array, opts ...Option) (Outputs, error) {
 // NnInitXavierUniformGain sets gain: The scaling factor (calculate_gain gives the recommended one). Default: 1.0.
 func NnInitXavierUniformGain(v float64) Option { return With("gain", Float(v)) }
 
-// NnInitXavierUniformGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+// NnInitXavierUniformGenerator sets generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitXavierUniformGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitXavierUniformGeneratorNone sets generator to None.
@@ -13200,7 +13200,7 @@ func NnInitXavierUniformDeviceNone() Option { return With("device", None()) }
 
 var fnNnInitXavierNormal = &function{path: "nn.init.xavier_normal_"}
 
-// NnInitXavierNormal is nn.init.xavier_normal_: Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// NnInitXavierNormal is nn.init.xavier_normal_: Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 // Its arrays: tensor (F32).
 // Its options: NnInitXavierNormalGain, NnInitXavierNormalGenerator, NnInitXavierNormalDevice.
 // It returns the function's outputs by name: result (data).
@@ -13211,7 +13211,7 @@ func NnInitXavierNormal(tensor Array, opts ...Option) (Outputs, error) {
 // NnInitXavierNormalGain sets gain: The scaling factor (calculate_gain gives the recommended one). Default: 1.0.
 func NnInitXavierNormalGain(v float64) Option { return With("gain", Float(v)) }
 
-// NnInitXavierNormalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+// NnInitXavierNormalGenerator sets generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitXavierNormalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitXavierNormalGeneratorNone sets generator to None.
@@ -13225,7 +13225,7 @@ func NnInitXavierNormalDeviceNone() Option { return With("device", None()) }
 
 var fnNnInitKaimingUniform = &function{path: "nn.init.kaiming_uniform_"}
 
-// NnInitKaimingUniform is nn.init.kaiming_uniform_: Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// NnInitKaimingUniform is nn.init.kaiming_uniform_: Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 // Its arrays: tensor (F32).
 // Its options: NnInitKaimingUniformA, NnInitKaimingUniformMode, NnInitKaimingUniformNonlinearity, NnInitKaimingUniformGenerator, NnInitKaimingUniformDevice.
 // It returns the function's outputs by name: result (data).
@@ -13245,7 +13245,7 @@ func NnInitKaimingUniformMode(v string) Option { return With("mode", Str(v)) }
 // NnInitKaimingUniformNonlinearity sets nonlinearity: The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended ones. One of 'linear', 'conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d', 'sigmoid', 'tanh', 'relu', 'leaky_relu', 'selu'. Default: 'leaky_relu'.
 func NnInitKaimingUniformNonlinearity(v string) Option { return With("nonlinearity", Str(v)) }
 
-// NnInitKaimingUniformGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+// NnInitKaimingUniformGenerator sets generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitKaimingUniformGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitKaimingUniformGeneratorNone sets generator to None.
@@ -13259,7 +13259,7 @@ func NnInitKaimingUniformDeviceNone() Option { return With("device", None()) }
 
 var fnNnInitKaimingNormal = &function{path: "nn.init.kaiming_normal_"}
 
-// NnInitKaimingNormal is nn.init.kaiming_normal_: Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// NnInitKaimingNormal is nn.init.kaiming_normal_: Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 // Its arrays: tensor (F32).
 // Its options: NnInitKaimingNormalA, NnInitKaimingNormalMode, NnInitKaimingNormalNonlinearity, NnInitKaimingNormalGenerator, NnInitKaimingNormalDevice.
 // It returns the function's outputs by name: result (data).
@@ -13279,7 +13279,7 @@ func NnInitKaimingNormalMode(v string) Option { return With("mode", Str(v)) }
 // NnInitKaimingNormalNonlinearity sets nonlinearity: The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended ones. One of 'linear', 'conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d', 'sigmoid', 'tanh', 'relu', 'leaky_relu', 'selu'. Default: 'leaky_relu'.
 func NnInitKaimingNormalNonlinearity(v string) Option { return With("nonlinearity", Str(v)) }
 
-// NnInitKaimingNormalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+// NnInitKaimingNormalGenerator sets generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitKaimingNormalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitKaimingNormalGeneratorNone sets generator to None.
@@ -13293,7 +13293,7 @@ func NnInitKaimingNormalDeviceNone() Option { return With("device", None()) }
 
 var fnNnInitOrthogonal = &function{path: "nn.init.orthogonal_"}
 
-// NnInitOrthogonal is nn.init.orthogonal_: Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// NnInitOrthogonal is nn.init.orthogonal_: Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 // Its arrays: tensor (F32).
 // Its options: NnInitOrthogonalGain, NnInitOrthogonalGenerator, NnInitOrthogonalDevice.
 // It returns the function's outputs by name: result (data).
@@ -13304,7 +13304,7 @@ func NnInitOrthogonal(tensor Array, opts ...Option) (Outputs, error) {
 // NnInitOrthogonalGain sets gain: The scaling factor. Default: 1.
 func NnInitOrthogonalGain(v float64) Option { return With("gain", Float(v)) }
 
-// NnInitOrthogonalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+// NnInitOrthogonalGenerator sets generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitOrthogonalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitOrthogonalGeneratorNone sets generator to None.
@@ -13318,7 +13318,7 @@ func NnInitOrthogonalDeviceNone() Option { return With("device", None()) }
 
 var fnNnInitSparse = &function{path: "nn.init.sparse_"}
 
-// NnInitSparse is nn.init.sparse_: Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// NnInitSparse is nn.init.sparse_: Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
 // Its arrays: tensor (F32).
 // Its options: NnInitSparseSparsity, NnInitSparseStd, NnInitSparseGenerator, NnInitSparseDevice.
 // It returns the function's outputs by name: result (data).
@@ -13332,7 +13332,7 @@ func NnInitSparseSparsity(v float64) Option { return With("sparsity", Float(v)) 
 // NnInitSparseStd sets std: The standard deviation of the nonzero values. Default: 0.01.
 func NnInitSparseStd(v float64) Option { return With("std", Float(v)) }
 
-// NnInitSparseGenerator sets generator: The Generator to draw from (its next two streams: the values, then the zero rows); None draws new values each call. Default: None.
+// NnInitSparseGenerator sets generator: The Generator to draw from (its next two streams: the values, then the zero rows); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own. Default: None.
 func NnInitSparseGenerator(v Estimator) Option { return With("generator", Nested(v)) }
 
 // NnInitSparseGeneratorNone sets generator to None.
@@ -16982,7 +16982,7 @@ func SignalDetrendDeviceNone() Option { return With("device", None()) }
 
 var fnSignalConvolve = &function{path: "signal.convolve"}
 
-// SignalConvolve is signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+// SignalConvolve is signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer: 'direct' sums the products, 'fft' takes an integer transform whose every step is exact (a full result of up to 2^26 values; a longer one is summed directly), and 'auto' takes the one with fewer operations (SciPy's FFT rounds back to the same integers within float64's exact range). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
 // Its arrays: in1 (F32/F64/I32/I64/BOOL); in2 (F32/F64/I32/I64/BOOL).
 // Its options: SignalConvolveMode, SignalConvolveMethod, SignalConvolveDevice.
 // It returns the function's outputs by name: out (data).
@@ -19444,6 +19444,197 @@ func StatsBetaLogpdfDevice(v string) Option { return With("device", Str(v)) }
 // StatsBetaLogpdfDeviceNone sets device to None.
 func StatsBetaLogpdfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsBetaMean = &function{path: "stats.beta.mean"}
+
+// StatsBetaMean is stats.beta.mean: Mean of the beta distribution, as scipy.stats.beta.mean(a, b, loc=0, scale=1): loc + scale a / (a + b), elementwise over the broadcast of a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.mean(1.0, 3.0) is 0.25.
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaMean(a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaMean.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaMeanDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaMeanDeviceNone sets device to None.
+func StatsBetaMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaVar = &function{path: "stats.beta.var"}
+
+// StatsBetaVar is stats.beta.var: Variance of the beta distribution, as scipy.stats.beta.var(a, b, loc=0, scale=1). Example: stats.beta.var(1.0, 3.0) is 3 / 80 = 0.0375.
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaVar(a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaVar.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaVarDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaVarDeviceNone sets device to None.
+func StatsBetaVarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaStd = &function{path: "stats.beta.std"}
+
+// StatsBetaStd is stats.beta.std: Standard deviation of the beta distribution, as scipy.stats.beta.std(a, b, loc=0, scale=1): the square root of var. Example: stats.beta.std(2.0, 2.0) is sqrt(1 / 20) = 0.22360679774997896.
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaStdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaStd(a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaStd.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaStdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaStdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaStdDeviceNone sets device to None.
+func StatsBetaStdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaMedian = &function{path: "stats.beta.median"}
+
+// StatsBetaMedian is stats.beta.median: Median of the beta distribution, as scipy.stats.beta.median(a, b, loc=0, scale=1): ppf(0.5). Example: stats.beta.median(2.0, 2.0) is 0.5.
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaMedianDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaMedian(a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaMedian.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaMedianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaMedianDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaMedianDeviceNone sets device to None.
+func StatsBetaMedianDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaSupport = &function{path: "stats.beta.support"}
+
+// StatsBetaSupport is stats.beta.support: Ends of the support of the beta distribution, as scipy.stats.beta.support(a, b, loc=0, scale=1): loc and loc + scale (NaN where a parameter is outside its domain). Example: stats.beta.support(2.0, 2.0, 1.0, 2.0) is (1.0, 3.0).
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaSupportDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsBetaSupport(a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaSupport.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaSupportDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaSupportDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaSupportDeviceNone sets device to None.
+func StatsBetaSupportDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaInterval = &function{path: "stats.beta.interval"}
+
+// StatsBetaInterval is stats.beta.interval: Interval with equal areas around the median that holds the fraction confidence of the beta distribution, as scipy.stats.beta.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.beta.interval(0.5, 1.0, 1.0) is (0.25, 0.75).
+// Its arrays: confidence (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsBetaInterval(confidence Array, a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaInterval.call([]fnArray{{"confidence", confidence, rankAsGiven}, {"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaIntervalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaIntervalDeviceNone sets device to None.
+func StatsBetaIntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaStats = &function{path: "stats.beta.stats"}
+
+// StatsBetaStats is stats.beta.stats: Moments of the beta distribution by letter, as scipy.stats.beta.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.beta.stats(1.0, 3.0) is (0.25, 0.0375).
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaStatsMoments, StatsBetaStatsDevice.
+// It returns the function's outputs by name: mean (data), variance (data), skewness (data), kurtosis (data).
+func StatsBetaStats(a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaStats.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaStatsMoments sets moments: The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis). Default: 'mv'.
+func StatsBetaStatsMoments(v string) Option { return With("moments", Str(v)) }
+
+// StatsBetaStatsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaStatsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaStatsDeviceNone sets device to None.
+func StatsBetaStatsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaMoment = &function{path: "stats.beta.moment"}
+
+// StatsBetaMoment is stats.beta.moment: Non-central moment of the beta distribution, as scipy.stats.beta.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.beta.moment(2, 1.0, 1.0) is 0.3333333333333333.
+// Its arrays: order (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaMomentDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaMoment(order Array, a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaMoment.call([]fnArray{{"order", order, rankAsGiven}, {"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaMomentDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaMomentDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaMomentDeviceNone sets device to None.
+func StatsBetaMomentDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaEntropy = &function{path: "stats.beta.entropy"}
+
+// StatsBetaEntropy is stats.beta.entropy: Differential entropy of the beta distribution, as scipy.stats.beta.entropy(a, b, loc=0, scale=1). Example: stats.beta.entropy(2.0, 2.0) is 5 / 3 - log(6) = -0.12509280256138833.
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaEntropy(a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaEntropy.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaEntropyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaEntropyDeviceNone sets device to None.
+func StatsBetaEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaExpect = &function{path: "stats.beta.expect"}
+
+// StatsBetaExpect is stats.beta.expect: Expected value of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given); lb (F64/F32, nil: not given); ub (F64/F32, nil: not given).
+// Its options: StatsBetaExpectFunc, StatsBetaExpectConditional, StatsBetaExpectDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaExpect(a Array, b Array, loc Array, scale Array, lb Array, ub Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaExpect.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}, {"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
+}
+
+// StatsBetaExpectFunc sets func (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code. Default: None.
+func StatsBetaExpectFunc(v Value) Option { return With("func", v) }
+
+// StatsBetaExpectConditional sets conditional: Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there. Default: False.
+func StatsBetaExpectConditional(v bool) Option { return With("conditional", Bool(v)) }
+
+// StatsBetaExpectDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaExpectDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaExpectDeviceNone sets device to None.
+func StatsBetaExpectDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaRvs = &function{path: "stats.beta.rvs"}
+
+// StatsBetaRvs is stats.beta.rvs: Random draws from the beta distribution, float64, with the arguments of scipy.stats.beta.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.beta.rvs(2.0, 3.0, size=3, random_state=0) gives three draws.
+// Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaRvsSize, StatsBetaRvsRandomState, StatsBetaRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaRvs(a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaRvs.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars). Default: None.
+func StatsBetaRvsSize(v Value) Option { return With("size", v) }
+
+// StatsBetaRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsBetaRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsBetaRvsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaRvsDeviceNone sets device to None.
+func StatsBetaRvsDeviceNone() Option { return With("device", None()) }
+
 var fnStatsChi2Cdf = &function{path: "stats.chi2.cdf"}
 
 // StatsChi2Cdf is stats.chi2.cdf: Cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.cdf(x, df, loc=0, scale=1): gammainc(df / 2, z / 2), z = (x - loc) / scale, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.cdf(2.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
@@ -19571,6 +19762,197 @@ func StatsChi2LogpdfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsChi2LogpdfDeviceNone sets device to None.
 func StatsChi2LogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Mean = &function{path: "stats.chi2.mean"}
+
+// StatsChi2Mean is stats.chi2.mean: Mean of the chi-squared distribution, as scipy.stats.chi2.mean(df, loc=0, scale=1): loc + scale df, elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.chi2.mean(2.0) is 2.0.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2MeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Mean(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Mean.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2MeanDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2MeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2MeanDeviceNone sets device to None.
+func StatsChi2MeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Var = &function{path: "stats.chi2.var"}
+
+// StatsChi2Var is stats.chi2.var: Variance of the chi-squared distribution, as scipy.stats.chi2.var(df, loc=0, scale=1): scale squared times 2 df. Example: stats.chi2.var(2.0) is 4.0.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2VarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Var(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Var.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2VarDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2VarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2VarDeviceNone sets device to None.
+func StatsChi2VarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Std = &function{path: "stats.chi2.std"}
+
+// StatsChi2Std is stats.chi2.std: Standard deviation of the chi-squared distribution, as scipy.stats.chi2.std(df, loc=0, scale=1): scale sqrt(2 df). Example: stats.chi2.std(2.0) is 2.0.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2StdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Std(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Std.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2StdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2StdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2StdDeviceNone sets device to None.
+func StatsChi2StdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Median = &function{path: "stats.chi2.median"}
+
+// StatsChi2Median is stats.chi2.median: Median of the chi-squared distribution, as scipy.stats.chi2.median(df, loc=0, scale=1): ppf(0.5). Example: stats.chi2.median(2.0) is 2 log(2) = 1.3862943611198906.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2MedianDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Median(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Median.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2MedianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2MedianDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2MedianDeviceNone sets device to None.
+func StatsChi2MedianDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Support = &function{path: "stats.chi2.support"}
+
+// StatsChi2Support is stats.chi2.support: Ends of the support of the chi-squared distribution, as scipy.stats.chi2.support(df, loc=0, scale=1): loc and +inf (NaN where df or scale is not positive). Example: stats.chi2.support(2.0) is (0.0, inf).
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2SupportDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsChi2Support(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Support.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2SupportDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2SupportDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2SupportDeviceNone sets device to None.
+func StatsChi2SupportDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Interval = &function{path: "stats.chi2.interval"}
+
+// StatsChi2Interval is stats.chi2.interval: Interval with equal areas around the median that holds the fraction confidence of the chi-squared distribution, as scipy.stats.chi2.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.chi2.interval(0.5, 2.0) is (0.5753641449035618, 2.772588722239781).
+// Its arrays: confidence (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2IntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsChi2Interval(confidence Array, df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Interval.call([]fnArray{{"confidence", confidence, rankAsGiven}, {"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2IntervalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2IntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2IntervalDeviceNone sets device to None.
+func StatsChi2IntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Stats = &function{path: "stats.chi2.stats"}
+
+// StatsChi2Stats is stats.chi2.stats: Moments of the chi-squared distribution by letter, as scipy.stats.chi2.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.chi2.stats(2.0, moments='mvsk') is (2.0, 4.0, 2.0, 6.0).
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2StatsMoments, StatsChi2StatsDevice.
+// It returns the function's outputs by name: mean (data), variance (data), skewness (data), kurtosis (data).
+func StatsChi2Stats(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Stats.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2StatsMoments sets moments: The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis). Default: 'mv'.
+func StatsChi2StatsMoments(v string) Option { return With("moments", Str(v)) }
+
+// StatsChi2StatsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2StatsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2StatsDeviceNone sets device to None.
+func StatsChi2StatsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Moment = &function{path: "stats.chi2.moment"}
+
+// StatsChi2Moment is stats.chi2.moment: Non-central moment of the chi-squared distribution, as scipy.stats.chi2.moment(order, df, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.chi2.moment(2, 2.0) is 2 * 4 = 8.0.
+// Its arrays: order (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2MomentDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Moment(order Array, df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Moment.call([]fnArray{{"order", order, rankAsGiven}, {"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2MomentDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2MomentDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2MomentDeviceNone sets device to None.
+func StatsChi2MomentDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Entropy = &function{path: "stats.chi2.entropy"}
+
+// StatsChi2Entropy is stats.chi2.entropy: Differential entropy of the chi-squared distribution, as scipy.stats.chi2.entropy(df, loc=0, scale=1). Example: stats.chi2.entropy(2.0) is 1 + log(2) = 1.6931471805599454.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2EntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Entropy(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Entropy.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2EntropyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2EntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2EntropyDeviceNone sets device to None.
+func StatsChi2EntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Expect = &function{path: "stats.chi2.expect"}
+
+// StatsChi2Expect is stats.chi2.expect: Expected value of x over [lb, ub] under the chi-squared distribution, as scipy.stats.chi2.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.chi2.expect(df=2.0, ub=2.0) is 2 - 4 / e = 0.5284822353142307.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given); lb (F64/F32, nil: not given); ub (F64/F32, nil: not given).
+// Its options: StatsChi2ExpectFunc, StatsChi2ExpectConditional, StatsChi2ExpectDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Expect(df Array, loc Array, scale Array, lb Array, ub Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Expect.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}, {"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
+}
+
+// StatsChi2ExpectFunc sets func (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code. Default: None.
+func StatsChi2ExpectFunc(v Value) Option { return With("func", v) }
+
+// StatsChi2ExpectConditional sets conditional: Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there. Default: False.
+func StatsChi2ExpectConditional(v bool) Option { return With("conditional", Bool(v)) }
+
+// StatsChi2ExpectDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2ExpectDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2ExpectDeviceNone sets device to None.
+func StatsChi2ExpectDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Rvs = &function{path: "stats.chi2.rvs"}
+
+// StatsChi2Rvs is stats.chi2.rvs: Random draws from the chi-squared distribution, float64, with the arguments of scipy.stats.chi2.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.chi2.rvs(2.0, size=3, random_state=0) gives three draws.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2RvsSize, StatsChi2RvsRandomState, StatsChi2RvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Rvs(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Rvs.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2RvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars). Default: None.
+func StatsChi2RvsSize(v Value) Option { return With("size", v) }
+
+// StatsChi2RvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsChi2RvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsChi2RvsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2RvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2RvsDeviceNone sets device to None.
+func StatsChi2RvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFCdf = &function{path: "stats.f.cdf"}
 
@@ -19700,6 +20082,197 @@ func StatsFLogpdfDevice(v string) Option { return With("device", Str(v)) }
 // StatsFLogpdfDeviceNone sets device to None.
 func StatsFLogpdfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsFMean = &function{path: "stats.f.mean"}
+
+// StatsFMean is stats.f.mean: Mean of the F distribution, as scipy.stats.f.mean(dfn, dfd, loc=0, scale=1): loc + scale dfd / (dfd - 2), inf for dfd <= 2, elementwise over the broadcast of dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.mean(2.0, 10.0) is 1.25.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFMean(dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFMean.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFMeanDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFMeanDeviceNone sets device to None.
+func StatsFMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFVar = &function{path: "stats.f.var"}
+
+// StatsFVar is stats.f.var: Variance of the F distribution, as scipy.stats.f.var(dfn, dfd, loc=0, scale=1); inf for dfd <= 4. Example: stats.f.var(2.0, 10.0) is 2.6041666666666665.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFVar(dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFVar.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFVarDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFVarDeviceNone sets device to None.
+func StatsFVarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFStd = &function{path: "stats.f.std"}
+
+// StatsFStd is stats.f.std: Standard deviation of the F distribution, as scipy.stats.f.std(dfn, dfd, loc=0, scale=1): the square root of var. Example: stats.f.std(2.0, 10.0) is 1.6137430609197572.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFStdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFStd(dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFStd.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFStdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFStdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFStdDeviceNone sets device to None.
+func StatsFStdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFMedian = &function{path: "stats.f.median"}
+
+// StatsFMedian is stats.f.median: Median of the F distribution, as scipy.stats.f.median(dfn, dfd, loc=0, scale=1): ppf(0.5). Example: stats.f.median(2.0, 2.0) is 1.0.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFMedianDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFMedian(dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFMedian.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFMedianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFMedianDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFMedianDeviceNone sets device to None.
+func StatsFMedianDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFSupport = &function{path: "stats.f.support"}
+
+// StatsFSupport is stats.f.support: Ends of the support of the F distribution, as scipy.stats.f.support(dfn, dfd, loc=0, scale=1): loc and +inf (NaN where a parameter is outside its domain). Example: stats.f.support(2.0, 10.0) is (0.0, inf).
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFSupportDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsFSupport(dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFSupport.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFSupportDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFSupportDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFSupportDeviceNone sets device to None.
+func StatsFSupportDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFInterval = &function{path: "stats.f.interval"}
+
+// StatsFInterval is stats.f.interval: Interval with equal areas around the median that holds the fraction confidence of the F distribution, as scipy.stats.f.interval(confidence, dfn, dfd, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.f.interval(0.5, 2.0, 2.0) is (0.3333333333333333, 3.0).
+// Its arrays: confidence (F64/F32); dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsFInterval(confidence Array, dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFInterval.call([]fnArray{{"confidence", confidence, rankAsGiven}, {"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFIntervalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFIntervalDeviceNone sets device to None.
+func StatsFIntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFStats = &function{path: "stats.f.stats"}
+
+// StatsFStats is stats.f.stats: Moments of the F distribution by letter, as scipy.stats.f.stats(dfn, dfd, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness (NaN for dfd <= 6), 'k' the excess kurtosis (NaN for dfd <= 8), answered in that order (one letter answers one array). Example: stats.f.stats(2.0, 10.0) is (1.25, 2.6041666666666665).
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFStatsMoments, StatsFStatsDevice.
+// It returns the function's outputs by name: mean (data), variance (data), skewness (data), kurtosis (data).
+func StatsFStats(dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFStats.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFStatsMoments sets moments: The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis). Default: 'mv'.
+func StatsFStatsMoments(v string) Option { return With("moments", Str(v)) }
+
+// StatsFStatsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFStatsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFStatsDeviceNone sets device to None.
+func StatsFStatsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFMoment = &function{path: "stats.f.moment"}
+
+// StatsFMoment is stats.f.moment: Non-central moment of the F distribution, as scipy.stats.f.moment(order, dfn, dfd, loc=0, scale=1): the mean of x to the power order, in closed form; inf for order >= dfd / 2. Example: stats.f.moment(2, 2.0, 10.0) is 25 / 6 = 4.166666666666667.
+// Its arrays: order (F64/F32); dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFMomentDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFMoment(order Array, dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFMoment.call([]fnArray{{"order", order, rankAsGiven}, {"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFMomentDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFMomentDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFMomentDeviceNone sets device to None.
+func StatsFMomentDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFEntropy = &function{path: "stats.f.entropy"}
+
+// StatsFEntropy is stats.f.entropy: Differential entropy of the F distribution, as scipy.stats.f.entropy(dfn, dfd, loc=0, scale=1). Example: stats.f.entropy(2.0, 2.0) is 2.0.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFEntropy(dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFEntropy.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFEntropyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFEntropyDeviceNone sets device to None.
+func StatsFEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFExpect = &function{path: "stats.f.expect"}
+
+// StatsFExpect is stats.f.expect: Expected value of x over [lb, ub] under the F distribution, as scipy.stats.f.expect with its default function (x itself): the integral of x pdf(x); with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.f.expect(dfn=2.0, dfd=2.0, ub=1.0) is log(2) - 1/2 = 0.1931471805599453.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given); lb (F64/F32, nil: not given); ub (F64/F32, nil: not given).
+// Its options: StatsFExpectFunc, StatsFExpectConditional, StatsFExpectDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFExpect(dfn Array, dfd Array, loc Array, scale Array, lb Array, ub Array, opts ...Option) (Outputs, error) {
+	return fnStatsFExpect.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}, {"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
+}
+
+// StatsFExpectFunc sets func (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code. Default: None.
+func StatsFExpectFunc(v Value) Option { return With("func", v) }
+
+// StatsFExpectConditional sets conditional: Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there. Default: False.
+func StatsFExpectConditional(v bool) Option { return With("conditional", Bool(v)) }
+
+// StatsFExpectDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFExpectDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFExpectDeviceNone sets device to None.
+func StatsFExpectDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFRvs = &function{path: "stats.f.rvs"}
+
+// StatsFRvs is stats.f.rvs: Random draws from the F distribution, float64, with the arguments of scipy.stats.f.rvs(dfn, dfd, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.f.rvs(2.0, 10.0, size=3, random_state=0) gives three draws.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFRvsSize, StatsFRvsRandomState, StatsFRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFRvs(dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFRvs.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars). Default: None.
+func StatsFRvsSize(v Value) Option { return With("size", v) }
+
+// StatsFRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsFRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsFRvsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFRvsDeviceNone sets device to None.
+func StatsFRvsDeviceNone() Option { return With("device", None()) }
+
 var fnStatsGammaCdf = &function{path: "stats.gamma.cdf"}
 
 // StatsGammaCdf is stats.gamma.cdf: Cumulative distribution function of the gamma distribution, as scipy.stats.gamma.cdf(x, a, loc=0, scale=1): gammainc(a, (x - loc) / scale), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.cdf(1.0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
@@ -19827,6 +20400,197 @@ func StatsGammaLogpdfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsGammaLogpdfDeviceNone sets device to None.
 func StatsGammaLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaMean = &function{path: "stats.gamma.mean"}
+
+// StatsGammaMean is stats.gamma.mean: Mean of the gamma distribution, as scipy.stats.gamma.mean(a, loc=0, scale=1): loc + scale a, elementwise over the broadcast of a, loc and scale, float64. The same bits on every device. Example: stats.gamma.mean(2.0, scale=2.0) is 4.0.
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaMean(a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaMean.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaMeanDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaMeanDeviceNone sets device to None.
+func StatsGammaMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaVar = &function{path: "stats.gamma.var"}
+
+// StatsGammaVar is stats.gamma.var: Variance of the gamma distribution, as scipy.stats.gamma.var(a, loc=0, scale=1): scale squared times a. Example: stats.gamma.var(2.0, scale=2.0) is 8.0.
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaVar(a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaVar.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaVarDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaVarDeviceNone sets device to None.
+func StatsGammaVarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaStd = &function{path: "stats.gamma.std"}
+
+// StatsGammaStd is stats.gamma.std: Standard deviation of the gamma distribution, as scipy.stats.gamma.std(a, loc=0, scale=1): scale sqrt(a). Example: stats.gamma.std(4.0) is 2.0.
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaStdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaStd(a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaStd.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaStdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaStdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaStdDeviceNone sets device to None.
+func StatsGammaStdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaMedian = &function{path: "stats.gamma.median"}
+
+// StatsGammaMedian is stats.gamma.median: Median of the gamma distribution, as scipy.stats.gamma.median(a, loc=0, scale=1): ppf(0.5). Example: stats.gamma.median(1.0) is log(2) = 0.6931471805599453.
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaMedianDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaMedian(a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaMedian.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaMedianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaMedianDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaMedianDeviceNone sets device to None.
+func StatsGammaMedianDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaSupport = &function{path: "stats.gamma.support"}
+
+// StatsGammaSupport is stats.gamma.support: Ends of the support of the gamma distribution, as scipy.stats.gamma.support(a, loc=0, scale=1): loc and +inf (NaN where a or scale is not positive). Example: stats.gamma.support(2.0) is (0.0, inf).
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaSupportDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsGammaSupport(a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaSupport.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaSupportDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaSupportDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaSupportDeviceNone sets device to None.
+func StatsGammaSupportDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaInterval = &function{path: "stats.gamma.interval"}
+
+// StatsGammaInterval is stats.gamma.interval: Interval with equal areas around the median that holds the fraction confidence of the gamma distribution, as scipy.stats.gamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.gamma.interval(0.5, 1.0) is (log(4 / 3), log(4)).
+// Its arrays: confidence (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsGammaInterval(confidence Array, a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaInterval.call([]fnArray{{"confidence", confidence, rankAsGiven}, {"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaIntervalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaIntervalDeviceNone sets device to None.
+func StatsGammaIntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaStats = &function{path: "stats.gamma.stats"}
+
+// StatsGammaStats is stats.gamma.stats: Moments of the gamma distribution by letter, as scipy.stats.gamma.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.gamma.stats(4.0, moments='mvsk') is (4.0, 4.0, 1.0, 1.5).
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaStatsMoments, StatsGammaStatsDevice.
+// It returns the function's outputs by name: mean (data), variance (data), skewness (data), kurtosis (data).
+func StatsGammaStats(a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaStats.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaStatsMoments sets moments: The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis). Default: 'mv'.
+func StatsGammaStatsMoments(v string) Option { return With("moments", Str(v)) }
+
+// StatsGammaStatsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaStatsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaStatsDeviceNone sets device to None.
+func StatsGammaStatsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaMoment = &function{path: "stats.gamma.moment"}
+
+// StatsGammaMoment is stats.gamma.moment: Non-central moment of the gamma distribution, as scipy.stats.gamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.gamma.moment(3, 1.0) is 3! = 6.0.
+// Its arrays: order (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaMomentDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaMoment(order Array, a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaMoment.call([]fnArray{{"order", order, rankAsGiven}, {"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaMomentDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaMomentDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaMomentDeviceNone sets device to None.
+func StatsGammaMomentDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaEntropy = &function{path: "stats.gamma.entropy"}
+
+// StatsGammaEntropy is stats.gamma.entropy: Differential entropy of the gamma distribution, as scipy.stats.gamma.entropy(a, loc=0, scale=1). Example: stats.gamma.entropy(1.0) is 1.0.
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaEntropy(a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaEntropy.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaEntropyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaEntropyDeviceNone sets device to None.
+func StatsGammaEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaExpect = &function{path: "stats.gamma.expect"}
+
+// StatsGammaExpect is stats.gamma.expect: Expected value of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533.
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given); lb (F64/F32, nil: not given); ub (F64/F32, nil: not given).
+// Its options: StatsGammaExpectFunc, StatsGammaExpectConditional, StatsGammaExpectDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaExpect(a Array, loc Array, scale Array, lb Array, ub Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaExpect.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}, {"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
+}
+
+// StatsGammaExpectFunc sets func (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code. Default: None.
+func StatsGammaExpectFunc(v Value) Option { return With("func", v) }
+
+// StatsGammaExpectConditional sets conditional: Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there. Default: False.
+func StatsGammaExpectConditional(v bool) Option { return With("conditional", Bool(v)) }
+
+// StatsGammaExpectDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaExpectDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaExpectDeviceNone sets device to None.
+func StatsGammaExpectDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaRvs = &function{path: "stats.gamma.rvs"}
+
+// StatsGammaRvs is stats.gamma.rvs: Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.
+// Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaRvsSize, StatsGammaRvsRandomState, StatsGammaRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaRvs(a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaRvs.call([]fnArray{{"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars). Default: None.
+func StatsGammaRvsSize(v Value) Option { return With("size", v) }
+
+// StatsGammaRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsGammaRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsGammaRvsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaRvsDeviceNone sets device to None.
+func StatsGammaRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNormCdf = &function{path: "stats.norm.cdf"}
 
@@ -19956,6 +20720,197 @@ func StatsNormLogpdfDevice(v string) Option { return With("device", Str(v)) }
 // StatsNormLogpdfDeviceNone sets device to None.
 func StatsNormLogpdfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsNormMean = &function{path: "stats.norm.mean"}
+
+// StatsNormMean is stats.norm.mean: Mean of the normal distribution, as scipy.stats.norm.mean(loc=0, scale=1): loc, elementwise over the broadcast of loc and scale, float64. The same bits on every device. Example: stats.norm.mean(1.0, 2.0) is 1.0.
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormMean(loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormMean.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormMeanDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormMeanDeviceNone sets device to None.
+func StatsNormMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormVar = &function{path: "stats.norm.var"}
+
+// StatsNormVar is stats.norm.var: Variance of the normal distribution, as scipy.stats.norm.var(loc=0, scale=1): scale squared, elementwise over the broadcast of loc and scale. Example: stats.norm.var(1.0, 2.0) is 4.0.
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormVar(loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormVar.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormVarDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormVarDeviceNone sets device to None.
+func StatsNormVarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormStd = &function{path: "stats.norm.std"}
+
+// StatsNormStd is stats.norm.std: Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormStdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormStd(loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormStd.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormStdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormStdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormStdDeviceNone sets device to None.
+func StatsNormStdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormMedian = &function{path: "stats.norm.median"}
+
+// StatsNormMedian is stats.norm.median: Median of the normal distribution, as scipy.stats.norm.median(loc=0, scale=1): ppf(0.5), which is loc. Example: stats.norm.median(1.0, 2.0) is 1.0.
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormMedianDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormMedian(loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormMedian.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormMedianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormMedianDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormMedianDeviceNone sets device to None.
+func StatsNormMedianDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormSupport = &function{path: "stats.norm.support"}
+
+// StatsNormSupport is stats.norm.support: Ends of the support of the normal distribution, as scipy.stats.norm.support(loc=0, scale=1): -inf and +inf (NaN where scale is not positive). Example: stats.norm.support() is (-inf, inf).
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormSupportDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsNormSupport(loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormSupport.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormSupportDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormSupportDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormSupportDeviceNone sets device to None.
+func StatsNormSupportDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormInterval = &function{path: "stats.norm.interval"}
+
+// StatsNormInterval is stats.norm.interval: Interval with equal areas around the median that holds the fraction confidence of the normal distribution, as scipy.stats.norm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.norm.interval(0.95) is (-1.959963984540054, 1.959963984540054).
+// Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsNormInterval(confidence Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormInterval.call([]fnArray{{"confidence", confidence, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormIntervalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormIntervalDeviceNone sets device to None.
+func StatsNormIntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormStats = &function{path: "stats.norm.stats"}
+
+// StatsNormStats is stats.norm.stats: Moments of the normal distribution by letter, as scipy.stats.norm.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.norm.stats(1.0, 2.0, 'mvsk') is (1.0, 4.0, 0.0, 0.0).
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormStatsMoments, StatsNormStatsDevice.
+// It returns the function's outputs by name: mean (data), variance (data), skewness (data), kurtosis (data).
+func StatsNormStats(loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormStats.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormStatsMoments sets moments: The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis). Default: 'mv'.
+func StatsNormStatsMoments(v string) Option { return With("moments", Str(v)) }
+
+// StatsNormStatsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormStatsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormStatsDeviceNone sets device to None.
+func StatsNormStatsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormMoment = &function{path: "stats.norm.moment"}
+
+// StatsNormMoment is stats.norm.moment: Non-central moment of the normal distribution, as scipy.stats.norm.moment(order, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.norm.moment(3, 1.0, 2.0) is 1 + 3 * 4 = 13.0.
+// Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormMomentDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormMoment(order Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormMoment.call([]fnArray{{"order", order, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormMomentDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormMomentDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormMomentDeviceNone sets device to None.
+func StatsNormMomentDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormEntropy = &function{path: "stats.norm.entropy"}
+
+// StatsNormEntropy is stats.norm.entropy: Differential entropy of the normal distribution, as scipy.stats.norm.entropy(loc=0, scale=1): (log(2 pi) + 1) / 2 + log(scale). Example: stats.norm.entropy() is 1.4189385332046727.
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormEntropy(loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormEntropy.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormEntropyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormEntropyDeviceNone sets device to None.
+func StatsNormEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormExpect = &function{path: "stats.norm.expect"}
+
+// StatsNormExpect is stats.norm.expect: Expected value of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given); lb (F64/F32, nil: not given); ub (F64/F32, nil: not given).
+// Its options: StatsNormExpectFunc, StatsNormExpectConditional, StatsNormExpectDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormExpect(loc Array, scale Array, lb Array, ub Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormExpect.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}, {"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
+}
+
+// StatsNormExpectFunc sets func (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code. Default: None.
+func StatsNormExpectFunc(v Value) Option { return With("func", v) }
+
+// StatsNormExpectConditional sets conditional: Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there. Default: False.
+func StatsNormExpectConditional(v bool) Option { return With("conditional", Bool(v)) }
+
+// StatsNormExpectDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormExpectDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormExpectDeviceNone sets device to None.
+func StatsNormExpectDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormRvs = &function{path: "stats.norm.rvs"}
+
+// StatsNormRvs is stats.norm.rvs: Random draws from the normal distribution, float64, with the arguments of scipy.stats.norm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.norm.rvs(size=3, random_state=0) gives three draws.
+// Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormRvsSize, StatsNormRvsRandomState, StatsNormRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormRvs(loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormRvs.call([]fnArray{{"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars). Default: None.
+func StatsNormRvsSize(v Value) Option { return With("size", v) }
+
+// StatsNormRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsNormRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsNormRvsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormRvsDeviceNone sets device to None.
+func StatsNormRvsDeviceNone() Option { return With("device", None()) }
+
 var fnStatsBootstrap = &function{path: "stats.bootstrap"}
 
 // StatsBootstrap is stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
@@ -20002,7 +20957,7 @@ func StatsBootstrapAlternative(v Value) Option { return With("alternative", v) }
 // StatsBootstrapMethod sets method (str|int: give a Value, such as Int, Float, Str, Dict or None): 'BCa' (bias-corrected and accelerated: the bias correction from the share of resamples below the estimate, the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval), case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife. One of 'percentile', 'basic', 'bca'. Default: 'BCa'.
 func StatsBootstrapMethod(v Value) Option { return With("method", v) }
 
-// StatsBootstrapRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the resamples: None draws a new seed from the operating system at every call, as SciPy's; an int gives the same resamples (and the same bits on every vendor) at every call. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+// StatsBootstrapRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the resamples. None (the default) is the fixed seed 0: with no seed the resamples are the same on every call, where SciPy draws new ones; pass an int of your own for different resamples. One seed gives the same bits on every vendor. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func StatsBootstrapRng(v Value) Option { return With("rng", v) }
 
 // StatsBootstrapRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -20070,7 +21025,7 @@ func StatsPermutationTestAlternative(v Value) Option { return With("alternative"
 // StatsPermutationTestAxis sets axis: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused). Default: 0.
 func StatsPermutationTestAxis(v int64) Option { return With("axis", Int(v)) }
 
-// StatsPermutationTestRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random rearrangements: None draws a new seed from the operating system at every call, as SciPy's; an int gives the same rearrangements (and the same bits on every vendor) at every call; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+// StatsPermutationTestRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func StatsPermutationTestRng(v Value) Option { return With("rng", v) }
 
 // StatsPermutationTestRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -20221,6 +21176,197 @@ func StatsTLogpdfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsTLogpdfDeviceNone sets device to None.
 func StatsTLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTMean = &function{path: "stats.t.mean"}
+
+// StatsTMean is stats.t.mean: Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTMean(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTMean.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTMeanDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTMeanDeviceNone sets device to None.
+func StatsTMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTVar = &function{path: "stats.t.var"}
+
+// StatsTVar is stats.t.var: Variance of Student's t distribution, as scipy.stats.t.var(df, loc=0, scale=1): scale squared times df / (df - 2) for df > 2, inf for 1 < df <= 2, NaN below. Example: stats.t.var(5.0) is 5 / 3 = 1.6666666666666667.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTVar(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTVar.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTVarDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTVarDeviceNone sets device to None.
+func StatsTVarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTStd = &function{path: "stats.t.std"}
+
+// StatsTStd is stats.t.std: Standard deviation of Student's t distribution, as scipy.stats.t.std(df, loc=0, scale=1): the square root of var. Example: stats.t.std(5.0) is sqrt(5 / 3) = 1.2909944487358056.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTStdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTStd(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTStd.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTStdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTStdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTStdDeviceNone sets device to None.
+func StatsTStdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTMedian = &function{path: "stats.t.median"}
+
+// StatsTMedian is stats.t.median: Median of Student's t distribution, as scipy.stats.t.median(df, loc=0, scale=1): ppf(0.5), which is loc. Example: stats.t.median(5.0, 1.0) is 1.0.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTMedianDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTMedian(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTMedian.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTMedianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTMedianDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTMedianDeviceNone sets device to None.
+func StatsTMedianDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTSupport = &function{path: "stats.t.support"}
+
+// StatsTSupport is stats.t.support: Ends of the support of Student's t distribution, as scipy.stats.t.support(df, loc=0, scale=1): -inf and +inf (NaN where df or scale is not positive). Example: stats.t.support(5.0) is (-inf, inf).
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTSupportDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsTSupport(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTSupport.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTSupportDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTSupportDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTSupportDeviceNone sets device to None.
+func StatsTSupportDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTInterval = &function{path: "stats.t.interval"}
+
+// StatsTInterval is stats.t.interval: Interval with equal areas around the median that holds the fraction confidence of Student's t distribution, as scipy.stats.t.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.t.interval(0.5, 1.0) is (-1.0, 1.0).
+// Its arrays: confidence (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsTInterval(confidence Array, df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTInterval.call([]fnArray{{"confidence", confidence, rankAsGiven}, {"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTIntervalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTIntervalDeviceNone sets device to None.
+func StatsTIntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTStats = &function{path: "stats.t.stats"}
+
+// StatsTStats is stats.t.stats: Moments of Student's t distribution by letter, as scipy.stats.t.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness (0 for df > 3, else NaN), 'k' the excess kurtosis (6 / (df - 4) for df > 4, inf for 2 < df <= 4, NaN below), answered in that order (one letter answers one array). Example: stats.t.stats(5.0, moments='k') is 6.0.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTStatsMoments, StatsTStatsDevice.
+// It returns the function's outputs by name: mean (data), variance (data), skewness (data), kurtosis (data).
+func StatsTStats(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTStats.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTStatsMoments sets moments: The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis). Default: 'mv'.
+func StatsTStatsMoments(v string) Option { return With("moments", Str(v)) }
+
+// StatsTStatsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTStatsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTStatsDeviceNone sets device to None.
+func StatsTStatsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTMoment = &function{path: "stats.t.moment"}
+
+// StatsTMoment is stats.t.moment: Non-central moment of Student's t distribution, as scipy.stats.t.moment(order, df, loc=0, scale=1): the mean of x to the power order, in closed form; an even order k is inf for k / 2 < df <= k and NaN below. Example: stats.t.moment(4, 5.0) is 3 * 25 / (3 * 1) = 25.0.
+// Its arrays: order (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTMomentDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTMoment(order Array, df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTMoment.call([]fnArray{{"order", order, rankAsGiven}, {"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTMomentDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTMomentDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTMomentDeviceNone sets device to None.
+func StatsTMomentDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTEntropy = &function{path: "stats.t.entropy"}
+
+// StatsTEntropy is stats.t.entropy: Differential entropy of Student's t distribution, as scipy.stats.t.entropy(df, loc=0, scale=1). Example: stats.t.entropy(1.0) is log(4 pi) = 2.5310242469692907.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTEntropy(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTEntropy.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTEntropyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTEntropyDeviceNone sets device to None.
+func StatsTEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTExpect = &function{path: "stats.t.expect"}
+
+// StatsTExpect is stats.t.expect: Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given); lb (F64/F32, nil: not given); ub (F64/F32, nil: not given).
+// Its options: StatsTExpectFunc, StatsTExpectConditional, StatsTExpectDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTExpect(df Array, loc Array, scale Array, lb Array, ub Array, opts ...Option) (Outputs, error) {
+	return fnStatsTExpect.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}, {"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
+}
+
+// StatsTExpectFunc sets func (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code. Default: None.
+func StatsTExpectFunc(v Value) Option { return With("func", v) }
+
+// StatsTExpectConditional sets conditional: Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there. Default: False.
+func StatsTExpectConditional(v bool) Option { return With("conditional", Bool(v)) }
+
+// StatsTExpectDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTExpectDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTExpectDeviceNone sets device to None.
+func StatsTExpectDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTRvs = &function{path: "stats.t.rvs"}
+
+// StatsTRvs is stats.t.rvs: Random draws from Student's t distribution, float64, with the arguments of scipy.stats.t.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.t.rvs(5.0, size=3, random_state=0) gives three draws.
+// Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTRvsSize, StatsTRvsRandomState, StatsTRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTRvs(df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTRvs.call([]fnArray{{"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars). Default: None.
+func StatsTRvsSize(v Value) Option { return With("size", v) }
+
+// StatsTRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsTRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsTRvsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTRvsDeviceNone sets device to None.
+func StatsTRvsDeviceNone() Option { return With("device", None()) }
 
 var fnLogrankTest = &function{path: "logrank_test"}
 
@@ -20987,44 +22133,99 @@ func StatsBeta(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Opt
 	return StatsBetaFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
 }
 
-// Cdf is StatsBetaCdf(xArg, the held arrays, the held options...).
+// Cdf is StatsBetaCdf with the held arrays and options, and its own x.
 func (d StatsBetaFrozen) Cdf(xArg Array) (Outputs, error) {
 	return StatsBetaCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Sf is StatsBetaSf(xArg, the held arrays, the held options...).
+// Sf is StatsBetaSf with the held arrays and options, and its own x.
 func (d StatsBetaFrozen) Sf(xArg Array) (Outputs, error) {
 	return StatsBetaSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logcdf is StatsBetaLogcdf(xArg, the held arrays, the held options...).
+// Logcdf is StatsBetaLogcdf with the held arrays and options, and its own x.
 func (d StatsBetaFrozen) Logcdf(xArg Array) (Outputs, error) {
 	return StatsBetaLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logsf is StatsBetaLogsf(xArg, the held arrays, the held options...).
+// Logsf is StatsBetaLogsf with the held arrays and options, and its own x.
 func (d StatsBetaFrozen) Logsf(xArg Array) (Outputs, error) {
 	return StatsBetaLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Ppf is StatsBetaPpf(qArg, the held arrays, the held options...).
+// Ppf is StatsBetaPpf with the held arrays and options, and its own q.
 func (d StatsBetaFrozen) Ppf(qArg Array) (Outputs, error) {
 	return StatsBetaPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Isf is StatsBetaIsf(qArg, the held arrays, the held options...).
+// Isf is StatsBetaIsf with the held arrays and options, and its own q.
 func (d StatsBetaFrozen) Isf(qArg Array) (Outputs, error) {
 	return StatsBetaIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Pdf is StatsBetaPdf(xArg, the held arrays, the held options...).
+// Pdf is StatsBetaPdf with the held arrays and options, and its own x.
 func (d StatsBetaFrozen) Pdf(xArg Array) (Outputs, error) {
 	return StatsBetaPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logpdf is StatsBetaLogpdf(xArg, the held arrays, the held options...).
+// Logpdf is StatsBetaLogpdf with the held arrays and options, and its own x.
 func (d StatsBetaFrozen) Logpdf(xArg Array) (Outputs, error) {
 	return StatsBetaLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsBetaMean with the held arrays and options.
+func (d StatsBetaFrozen) Mean() (Outputs, error) {
+	return StatsBetaMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsBetaVar with the held arrays and options.
+func (d StatsBetaFrozen) Var() (Outputs, error) {
+	return StatsBetaVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsBetaStd with the held arrays and options.
+func (d StatsBetaFrozen) Std() (Outputs, error) {
+	return StatsBetaStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsBetaMedian with the held arrays and options.
+func (d StatsBetaFrozen) Median() (Outputs, error) {
+	return StatsBetaMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsBetaSupport with the held arrays and options.
+func (d StatsBetaFrozen) Support() (Outputs, error) {
+	return StatsBetaSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsBetaInterval with the held arrays and options, and its own confidence.
+func (d StatsBetaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsBetaInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsBetaStats with the held arrays and options, and its own moments.
+func (d StatsBetaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBetaStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsBetaMoment with the held arrays and options, and its own order.
+func (d StatsBetaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsBetaMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsBetaEntropy with the held arrays and options.
+func (d StatsBetaFrozen) Entropy() (Outputs, error) {
+	return StatsBetaEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsBetaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsBetaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsBetaExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsBetaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsBetaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsBetaRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
 // StatsChi2Frozen is the frozen form of stats.chi2 (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the options, and each method is the stats.chi2 wrapper of that name called with them (the same call, so the same answer, bit for bit).
@@ -21040,44 +22241,99 @@ func StatsChi2(dfArg Array, locArg Array, scaleArg Array, opts ...Option) StatsC
 	return StatsChi2Frozen{df_: dfArg, loc_: locArg, scale_: scaleArg, opts_: opts}
 }
 
-// Cdf is StatsChi2Cdf(xArg, the held arrays, the held options...).
+// Cdf is StatsChi2Cdf with the held arrays and options, and its own x.
 func (d StatsChi2Frozen) Cdf(xArg Array) (Outputs, error) {
 	return StatsChi2Cdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Sf is StatsChi2Sf(xArg, the held arrays, the held options...).
+// Sf is StatsChi2Sf with the held arrays and options, and its own x.
 func (d StatsChi2Frozen) Sf(xArg Array) (Outputs, error) {
 	return StatsChi2Sf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logcdf is StatsChi2Logcdf(xArg, the held arrays, the held options...).
+// Logcdf is StatsChi2Logcdf with the held arrays and options, and its own x.
 func (d StatsChi2Frozen) Logcdf(xArg Array) (Outputs, error) {
 	return StatsChi2Logcdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logsf is StatsChi2Logsf(xArg, the held arrays, the held options...).
+// Logsf is StatsChi2Logsf with the held arrays and options, and its own x.
 func (d StatsChi2Frozen) Logsf(xArg Array) (Outputs, error) {
 	return StatsChi2Logsf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Ppf is StatsChi2Ppf(qArg, the held arrays, the held options...).
+// Ppf is StatsChi2Ppf with the held arrays and options, and its own q.
 func (d StatsChi2Frozen) Ppf(qArg Array) (Outputs, error) {
 	return StatsChi2Ppf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Isf is StatsChi2Isf(qArg, the held arrays, the held options...).
+// Isf is StatsChi2Isf with the held arrays and options, and its own q.
 func (d StatsChi2Frozen) Isf(qArg Array) (Outputs, error) {
 	return StatsChi2Isf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Pdf is StatsChi2Pdf(xArg, the held arrays, the held options...).
+// Pdf is StatsChi2Pdf with the held arrays and options, and its own x.
 func (d StatsChi2Frozen) Pdf(xArg Array) (Outputs, error) {
 	return StatsChi2Pdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logpdf is StatsChi2Logpdf(xArg, the held arrays, the held options...).
+// Logpdf is StatsChi2Logpdf with the held arrays and options, and its own x.
 func (d StatsChi2Frozen) Logpdf(xArg Array) (Outputs, error) {
 	return StatsChi2Logpdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsChi2Mean with the held arrays and options.
+func (d StatsChi2Frozen) Mean() (Outputs, error) {
+	return StatsChi2Mean(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsChi2Var with the held arrays and options.
+func (d StatsChi2Frozen) Var() (Outputs, error) {
+	return StatsChi2Var(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsChi2Std with the held arrays and options.
+func (d StatsChi2Frozen) Std() (Outputs, error) {
+	return StatsChi2Std(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsChi2Median with the held arrays and options.
+func (d StatsChi2Frozen) Median() (Outputs, error) {
+	return StatsChi2Median(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsChi2Support with the held arrays and options.
+func (d StatsChi2Frozen) Support() (Outputs, error) {
+	return StatsChi2Support(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsChi2Interval with the held arrays and options, and its own confidence.
+func (d StatsChi2Frozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsChi2Interval(confidenceArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsChi2Stats with the held arrays and options, and its own moments.
+func (d StatsChi2Frozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsChi2Stats(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsChi2Moment with the held arrays and options, and its own order.
+func (d StatsChi2Frozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsChi2Moment(orderArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsChi2Entropy with the held arrays and options.
+func (d StatsChi2Frozen) Entropy() (Outputs, error) {
+	return StatsChi2Entropy(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsChi2Expect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsChi2Frozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsChi2Expect(d.df_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsChi2Rvs with the held arrays and options, and its own size, random_state.
+func (d StatsChi2Frozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsChi2Rvs(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
 // StatsFFrozen is the frozen form of stats.f (scipy.stats' frozen distribution): it holds the arrays dfn, dfd, loc, scale and the options, and each method is the stats.f wrapper of that name called with them (the same call, so the same answer, bit for bit).
@@ -21094,44 +22350,99 @@ func StatsF(dfnArg Array, dfdArg Array, locArg Array, scaleArg Array, opts ...Op
 	return StatsFFrozen{dfn_: dfnArg, dfd_: dfdArg, loc_: locArg, scale_: scaleArg, opts_: opts}
 }
 
-// Cdf is StatsFCdf(xArg, the held arrays, the held options...).
+// Cdf is StatsFCdf with the held arrays and options, and its own x.
 func (d StatsFFrozen) Cdf(xArg Array) (Outputs, error) {
 	return StatsFCdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Sf is StatsFSf(xArg, the held arrays, the held options...).
+// Sf is StatsFSf with the held arrays and options, and its own x.
 func (d StatsFFrozen) Sf(xArg Array) (Outputs, error) {
 	return StatsFSf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logcdf is StatsFLogcdf(xArg, the held arrays, the held options...).
+// Logcdf is StatsFLogcdf with the held arrays and options, and its own x.
 func (d StatsFFrozen) Logcdf(xArg Array) (Outputs, error) {
 	return StatsFLogcdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logsf is StatsFLogsf(xArg, the held arrays, the held options...).
+// Logsf is StatsFLogsf with the held arrays and options, and its own x.
 func (d StatsFFrozen) Logsf(xArg Array) (Outputs, error) {
 	return StatsFLogsf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Ppf is StatsFPpf(qArg, the held arrays, the held options...).
+// Ppf is StatsFPpf with the held arrays and options, and its own q.
 func (d StatsFFrozen) Ppf(qArg Array) (Outputs, error) {
 	return StatsFPpf(qArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Isf is StatsFIsf(qArg, the held arrays, the held options...).
+// Isf is StatsFIsf with the held arrays and options, and its own q.
 func (d StatsFFrozen) Isf(qArg Array) (Outputs, error) {
 	return StatsFIsf(qArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Pdf is StatsFPdf(xArg, the held arrays, the held options...).
+// Pdf is StatsFPdf with the held arrays and options, and its own x.
 func (d StatsFFrozen) Pdf(xArg Array) (Outputs, error) {
 	return StatsFPdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logpdf is StatsFLogpdf(xArg, the held arrays, the held options...).
+// Logpdf is StatsFLogpdf with the held arrays and options, and its own x.
 func (d StatsFFrozen) Logpdf(xArg Array) (Outputs, error) {
 	return StatsFLogpdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsFMean with the held arrays and options.
+func (d StatsFFrozen) Mean() (Outputs, error) {
+	return StatsFMean(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsFVar with the held arrays and options.
+func (d StatsFFrozen) Var() (Outputs, error) {
+	return StatsFVar(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsFStd with the held arrays and options.
+func (d StatsFFrozen) Std() (Outputs, error) {
+	return StatsFStd(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsFMedian with the held arrays and options.
+func (d StatsFFrozen) Median() (Outputs, error) {
+	return StatsFMedian(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsFSupport with the held arrays and options.
+func (d StatsFFrozen) Support() (Outputs, error) {
+	return StatsFSupport(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsFInterval with the held arrays and options, and its own confidence.
+func (d StatsFFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsFInterval(confidenceArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsFStats with the held arrays and options, and its own moments.
+func (d StatsFFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsFStats(d.dfn_, d.dfd_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsFMoment with the held arrays and options, and its own order.
+func (d StatsFFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsFMoment(orderArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsFEntropy with the held arrays and options.
+func (d StatsFFrozen) Entropy() (Outputs, error) {
+	return StatsFEntropy(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsFExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsFFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsFExpect(d.dfn_, d.dfd_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsFRvs with the held arrays and options, and its own size, random_state.
+func (d StatsFFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsFRvs(d.dfn_, d.dfd_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
 // StatsGammaFrozen is the frozen form of stats.gamma (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.gamma wrapper of that name called with them (the same call, so the same answer, bit for bit).
@@ -21147,44 +22458,99 @@ func StatsGamma(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsG
 	return StatsGammaFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
 }
 
-// Cdf is StatsGammaCdf(xArg, the held arrays, the held options...).
+// Cdf is StatsGammaCdf with the held arrays and options, and its own x.
 func (d StatsGammaFrozen) Cdf(xArg Array) (Outputs, error) {
 	return StatsGammaCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Sf is StatsGammaSf(xArg, the held arrays, the held options...).
+// Sf is StatsGammaSf with the held arrays and options, and its own x.
 func (d StatsGammaFrozen) Sf(xArg Array) (Outputs, error) {
 	return StatsGammaSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logcdf is StatsGammaLogcdf(xArg, the held arrays, the held options...).
+// Logcdf is StatsGammaLogcdf with the held arrays and options, and its own x.
 func (d StatsGammaFrozen) Logcdf(xArg Array) (Outputs, error) {
 	return StatsGammaLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logsf is StatsGammaLogsf(xArg, the held arrays, the held options...).
+// Logsf is StatsGammaLogsf with the held arrays and options, and its own x.
 func (d StatsGammaFrozen) Logsf(xArg Array) (Outputs, error) {
 	return StatsGammaLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Ppf is StatsGammaPpf(qArg, the held arrays, the held options...).
+// Ppf is StatsGammaPpf with the held arrays and options, and its own q.
 func (d StatsGammaFrozen) Ppf(qArg Array) (Outputs, error) {
 	return StatsGammaPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Isf is StatsGammaIsf(qArg, the held arrays, the held options...).
+// Isf is StatsGammaIsf with the held arrays and options, and its own q.
 func (d StatsGammaFrozen) Isf(qArg Array) (Outputs, error) {
 	return StatsGammaIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Pdf is StatsGammaPdf(xArg, the held arrays, the held options...).
+// Pdf is StatsGammaPdf with the held arrays and options, and its own x.
 func (d StatsGammaFrozen) Pdf(xArg Array) (Outputs, error) {
 	return StatsGammaPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logpdf is StatsGammaLogpdf(xArg, the held arrays, the held options...).
+// Logpdf is StatsGammaLogpdf with the held arrays and options, and its own x.
 func (d StatsGammaFrozen) Logpdf(xArg Array) (Outputs, error) {
 	return StatsGammaLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGammaMean with the held arrays and options.
+func (d StatsGammaFrozen) Mean() (Outputs, error) {
+	return StatsGammaMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGammaVar with the held arrays and options.
+func (d StatsGammaFrozen) Var() (Outputs, error) {
+	return StatsGammaVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGammaStd with the held arrays and options.
+func (d StatsGammaFrozen) Std() (Outputs, error) {
+	return StatsGammaStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGammaMedian with the held arrays and options.
+func (d StatsGammaFrozen) Median() (Outputs, error) {
+	return StatsGammaMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGammaSupport with the held arrays and options.
+func (d StatsGammaFrozen) Support() (Outputs, error) {
+	return StatsGammaSupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGammaInterval with the held arrays and options, and its own confidence.
+func (d StatsGammaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGammaInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGammaStats with the held arrays and options, and its own moments.
+func (d StatsGammaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGammaStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGammaMoment with the held arrays and options, and its own order.
+func (d StatsGammaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGammaMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGammaEntropy with the held arrays and options.
+func (d StatsGammaFrozen) Entropy() (Outputs, error) {
+	return StatsGammaEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGammaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGammaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGammaExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGammaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGammaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGammaRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
 // StatsNormFrozen is the frozen form of stats.norm (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.norm wrapper of that name called with them (the same call, so the same answer, bit for bit).
@@ -21199,44 +22565,99 @@ func StatsNorm(locArg Array, scaleArg Array, opts ...Option) StatsNormFrozen {
 	return StatsNormFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
 }
 
-// Cdf is StatsNormCdf(xArg, the held arrays, the held options...).
+// Cdf is StatsNormCdf with the held arrays and options, and its own x.
 func (d StatsNormFrozen) Cdf(xArg Array) (Outputs, error) {
 	return StatsNormCdf(xArg, d.loc_, d.scale_, d.opts_...)
 }
 
-// Sf is StatsNormSf(xArg, the held arrays, the held options...).
+// Sf is StatsNormSf with the held arrays and options, and its own x.
 func (d StatsNormFrozen) Sf(xArg Array) (Outputs, error) {
 	return StatsNormSf(xArg, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logcdf is StatsNormLogcdf(xArg, the held arrays, the held options...).
+// Logcdf is StatsNormLogcdf with the held arrays and options, and its own x.
 func (d StatsNormFrozen) Logcdf(xArg Array) (Outputs, error) {
 	return StatsNormLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logsf is StatsNormLogsf(xArg, the held arrays, the held options...).
+// Logsf is StatsNormLogsf with the held arrays and options, and its own x.
 func (d StatsNormFrozen) Logsf(xArg Array) (Outputs, error) {
 	return StatsNormLogsf(xArg, d.loc_, d.scale_, d.opts_...)
 }
 
-// Ppf is StatsNormPpf(qArg, the held arrays, the held options...).
+// Ppf is StatsNormPpf with the held arrays and options, and its own q.
 func (d StatsNormFrozen) Ppf(qArg Array) (Outputs, error) {
 	return StatsNormPpf(qArg, d.loc_, d.scale_, d.opts_...)
 }
 
-// Isf is StatsNormIsf(qArg, the held arrays, the held options...).
+// Isf is StatsNormIsf with the held arrays and options, and its own q.
 func (d StatsNormFrozen) Isf(qArg Array) (Outputs, error) {
 	return StatsNormIsf(qArg, d.loc_, d.scale_, d.opts_...)
 }
 
-// Pdf is StatsNormPdf(xArg, the held arrays, the held options...).
+// Pdf is StatsNormPdf with the held arrays and options, and its own x.
 func (d StatsNormFrozen) Pdf(xArg Array) (Outputs, error) {
 	return StatsNormPdf(xArg, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logpdf is StatsNormLogpdf(xArg, the held arrays, the held options...).
+// Logpdf is StatsNormLogpdf with the held arrays and options, and its own x.
 func (d StatsNormFrozen) Logpdf(xArg Array) (Outputs, error) {
 	return StatsNormLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsNormMean with the held arrays and options.
+func (d StatsNormFrozen) Mean() (Outputs, error) {
+	return StatsNormMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsNormVar with the held arrays and options.
+func (d StatsNormFrozen) Var() (Outputs, error) {
+	return StatsNormVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsNormStd with the held arrays and options.
+func (d StatsNormFrozen) Std() (Outputs, error) {
+	return StatsNormStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsNormMedian with the held arrays and options.
+func (d StatsNormFrozen) Median() (Outputs, error) {
+	return StatsNormMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsNormSupport with the held arrays and options.
+func (d StatsNormFrozen) Support() (Outputs, error) {
+	return StatsNormSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsNormInterval with the held arrays and options, and its own confidence.
+func (d StatsNormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsNormInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsNormStats with the held arrays and options, and its own moments.
+func (d StatsNormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNormStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsNormMoment with the held arrays and options, and its own order.
+func (d StatsNormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsNormMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsNormEntropy with the held arrays and options.
+func (d StatsNormFrozen) Entropy() (Outputs, error) {
+	return StatsNormEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsNormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsNormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsNormExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsNormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsNormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsNormRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
 // StatsTFrozen is the frozen form of stats.t (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the options, and each method is the stats.t wrapper of that name called with them (the same call, so the same answer, bit for bit).
@@ -21252,44 +22673,99 @@ func StatsT(dfArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTFro
 	return StatsTFrozen{df_: dfArg, loc_: locArg, scale_: scaleArg, opts_: opts}
 }
 
-// Cdf is StatsTCdf(xArg, the held arrays, the held options...).
+// Cdf is StatsTCdf with the held arrays and options, and its own x.
 func (d StatsTFrozen) Cdf(xArg Array) (Outputs, error) {
 	return StatsTCdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Sf is StatsTSf(xArg, the held arrays, the held options...).
+// Sf is StatsTSf with the held arrays and options, and its own x.
 func (d StatsTFrozen) Sf(xArg Array) (Outputs, error) {
 	return StatsTSf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logcdf is StatsTLogcdf(xArg, the held arrays, the held options...).
+// Logcdf is StatsTLogcdf with the held arrays and options, and its own x.
 func (d StatsTFrozen) Logcdf(xArg Array) (Outputs, error) {
 	return StatsTLogcdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logsf is StatsTLogsf(xArg, the held arrays, the held options...).
+// Logsf is StatsTLogsf with the held arrays and options, and its own x.
 func (d StatsTFrozen) Logsf(xArg Array) (Outputs, error) {
 	return StatsTLogsf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Ppf is StatsTPpf(qArg, the held arrays, the held options...).
+// Ppf is StatsTPpf with the held arrays and options, and its own q.
 func (d StatsTFrozen) Ppf(qArg Array) (Outputs, error) {
 	return StatsTPpf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Isf is StatsTIsf(qArg, the held arrays, the held options...).
+// Isf is StatsTIsf with the held arrays and options, and its own q.
 func (d StatsTFrozen) Isf(qArg Array) (Outputs, error) {
 	return StatsTIsf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Pdf is StatsTPdf(xArg, the held arrays, the held options...).
+// Pdf is StatsTPdf with the held arrays and options, and its own x.
 func (d StatsTFrozen) Pdf(xArg Array) (Outputs, error) {
 	return StatsTPdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
 }
 
-// Logpdf is StatsTLogpdf(xArg, the held arrays, the held options...).
+// Logpdf is StatsTLogpdf with the held arrays and options, and its own x.
 func (d StatsTFrozen) Logpdf(xArg Array) (Outputs, error) {
 	return StatsTLogpdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTMean with the held arrays and options.
+func (d StatsTFrozen) Mean() (Outputs, error) {
+	return StatsTMean(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTVar with the held arrays and options.
+func (d StatsTFrozen) Var() (Outputs, error) {
+	return StatsTVar(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTStd with the held arrays and options.
+func (d StatsTFrozen) Std() (Outputs, error) {
+	return StatsTStd(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTMedian with the held arrays and options.
+func (d StatsTFrozen) Median() (Outputs, error) {
+	return StatsTMedian(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTSupport with the held arrays and options.
+func (d StatsTFrozen) Support() (Outputs, error) {
+	return StatsTSupport(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTInterval with the held arrays and options, and its own confidence.
+func (d StatsTFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTInterval(confidenceArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTStats with the held arrays and options, and its own moments.
+func (d StatsTFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTStats(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTMoment with the held arrays and options, and its own order.
+func (d StatsTFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTMoment(orderArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTEntropy with the held arrays and options.
+func (d StatsTFrozen) Entropy() (Outputs, error) {
+	return StatsTEntropy(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTExpect(d.df_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTRvs(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.go verifyColumns)

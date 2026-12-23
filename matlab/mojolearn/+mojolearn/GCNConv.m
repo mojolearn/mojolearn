@@ -11,7 +11,7 @@ classdef GCNConv < mojolearn.Model
 %     add_self_loops: Add the remaining self loops before normalizing (bool, default true).
 %     normalize: Apply the symmetric normalization (bool, default true).
 %     bias: Add a learned bias (bool, default true).
-%     random_state: Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default 0).
+%     random_state: Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     cached: Reuse the graph whenever the same edge arrays are passed, without reading their contents (bool, default false).
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

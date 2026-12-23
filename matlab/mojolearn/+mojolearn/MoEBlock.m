@@ -12,7 +12,7 @@ classdef MoEBlock < mojolearn.Model
 %     top_k: Experts per token; 1 <= top_k <= num_experts (int, default 2).
 %     norm_topk_prob: Renormalize the kept routing probabilities (bool, default true).
 %     hidden_act: Expert activation; only 'silu' (str, default "silu").
-%     random_state: Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default 0).
+%     random_state: Seed of the N(0, 0.02**2) weight initialization. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, load_state_dict, set_weights, to_device, forward_tensor, backward_tensor

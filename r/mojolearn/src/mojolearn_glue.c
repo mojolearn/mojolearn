@@ -14,9 +14,8 @@
  * when the core takes it): the kept-form cache and its staleness counts (ml_kept_form, ml_formed, ml_plain_call's list
  * of ops that change no state, g_ml_form_gen); the presentation rules ml_x_terms_dst and ml_form_dst (rank 1 or 2,
  * vector or matrix); the function outputs added for unnamed RESULT fields and the "@given." slots
- * (ml_function_call_body); the row-major to column-major copies of a BOOL / U8 attribute (ml_bytes_logical,
- * ml_raw_attribute); a list item's rank 2 (ml_attribute_value); nanoseconds to POSIXct seconds (ml_result_field_w).
- * Added by audit w14xa: the vendor words, a fixed table (ml_column, ml_used); the verify's choice of every lane
+ * (ml_function_call_body). (Gone to the core, lane w711: the transposes and changes of type of a BOOL / U8 answer, a list
+ * item's shape, nanoseconds to POSIXct seconds, the row-major copy of a y of rank 3 or more.) Added by audit w14xa: the vendor words, a fixed table (ml_column, ml_used); the verify's choice of every lane
  * (ml_verify); the float32 / float16 byte count against the extents (ml_arrays_of). (Gone to the core, 2026-12-14:
  * the sparse slot length refusals (MOJOLEARN_SPARSE_COUNTED); the 128-byte name limit and the 64-output limit (names
  * are held whole, answers asked at the core's length, a method's output count taken as the core answers it); the int64
@@ -102,7 +101,7 @@
 #endif
 
 /* THE CORE'S FUNCTIONS, THROUGH ONE TABLE (tools/ops/adapter_templates/r_glue.py, from
- * src/capi/mojolearn_core_capi.mojo's C blocks: the 56 functions this file calls). The package links no Mojolearn
+ * src/capi/mojolearn_core_capi.mojo's C blocks: the 57 functions this file calls). The package links no Mojolearn
  * library: R/library.R opens it at load (dyn.load) and hands every function's address to ml_bind ONCE; each call
  * below goes through its pointer (the macros at the end of this block), as a call into a linked library goes
  * through its PLT slot: no lookup per call. Until then every pointer is its ABSENT stand-in: it returns 2
@@ -140,7 +139,6 @@ typedef int64_t (*ml_fn_mojolearn_member_call_named)(int64_t family, int64_t sta
 typedef int64_t (*ml_fn_mojolearn_estimator_method_output)(const char *estimator, const char *method, int64_t index, char *name_buf, int64_t cap, int64_t *n_outputs, int64_t *dtype, int64_t *rank);
 typedef int64_t (*ml_fn_mojolearn_estimator_attribute_items)(const char *estimator, int64_t state, const char *attribute, int64_t *items);
 typedef int64_t (*ml_fn_mojolearn_estimator_attribute_form)(const char *estimator, int64_t state, const char *attribute, int64_t *form);
-typedef int64_t (*ml_fn_mojolearn_estimator_attribute_item)(const char *estimator, int64_t state, const char *attribute, int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype);
 typedef int64_t (*ml_fn_mojolearn_estimator_index_base)(int64_t state, int64_t base);
 typedef int64_t (*ml_fn_mojolearn_estimator_result)(int64_t state, const char *name, int64_t *result);
 typedef int64_t (*ml_fn_mojolearn_estimator_clone)(int64_t state, int64_t *family, int64_t *clone);
@@ -161,6 +159,7 @@ typedef int64_t (*ml_fn_mojolearn_estimator_get_params_read)(int64_t state, int6
 typedef int64_t (*ml_fn_mojolearn_dlpack_free)(void *managed, int64_t flags);
 typedef int64_t (*ml_fn_mojolearn_result_dlpack)(int64_t result, const char *name, int64_t flags, int64_t *managed);
 typedef int64_t (*ml_fn_mojolearn_dlpack_lend)(const mojolearn_strided *descriptor, int64_t flags, void *release, void *context, int64_t *managed);
+typedef int64_t (*ml_fn_mojolearn_sparse_write)(const mojolearn_sparse *src, const mojolearn_sparse *dst, int64_t flags, int64_t *nnz);
 typedef int64_t (*ml_fn_mojolearn_result_notice)(int64_t result, int64_t index, int64_t *category, char *buf, int64_t cap, int64_t *length);
 typedef int64_t (*ml_fn_mojolearn_result_key)(const char *segment, int64_t length, int64_t *kind, int64_t *integer, char *buf, int64_t cap, int64_t *len);
 typedef int64_t (*ml_fn_mojolearn_result_free)(int64_t result);
@@ -168,6 +167,7 @@ typedef int64_t (*ml_fn_mojolearn_verify_find)(const char *name, int64_t *lane);
 typedef int64_t (*ml_fn_mojolearn_verify_run)(int64_t lane, int64_t flags, int64_t *result);
 typedef int64_t (*ml_fn_mojolearn_verify_coverage)(int64_t *result);
 typedef int64_t (*ml_fn_mojolearn_estimator_set_attribute)(const char *estimator, int64_t state, const char *attribute, const void *src, int64_t rows, int64_t cols, int64_t dtype);
+typedef int64_t (*ml_fn_mojolearn_estimator_attribute_item_shaped)(const char *estimator, int64_t state, const char *attribute, int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *rank, int64_t *extents);
 
 static int64_t ml_absent_mojolearn_core_abi_version(void) {
     return 2;
@@ -457,19 +457,6 @@ static int64_t ml_absent_mojolearn_estimator_attribute_form(const char *estimato
     (void)form;
     return 2;
 }
-static int64_t ml_absent_mojolearn_estimator_attribute_item(const char *estimator, int64_t state, const char *attribute, int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype) {
-    (void)estimator;
-    (void)state;
-    (void)attribute;
-    (void)item;
-    (void)dst;
-    (void)dst_bytes;
-    (void)dst_dtype;
-    (void)rows;
-    (void)cols;
-    (void)dtype;
-    return 2;
-}
 static int64_t ml_absent_mojolearn_estimator_index_base(int64_t state, int64_t base) {
     (void)state;
     (void)base;
@@ -667,6 +654,13 @@ static int64_t ml_absent_mojolearn_dlpack_lend(const mojolearn_strided *descript
     (void)managed;
     return 2;
 }
+static int64_t ml_absent_mojolearn_sparse_write(const mojolearn_sparse *src, const mojolearn_sparse *dst, int64_t flags, int64_t *nnz) {
+    (void)src;
+    (void)dst;
+    (void)flags;
+    (void)nnz;
+    return 2;
+}
 static int64_t ml_absent_mojolearn_result_notice(int64_t result, int64_t index, int64_t *category, char *buf, int64_t cap, int64_t *length) {
     (void)result;
     (void)index;
@@ -715,6 +709,21 @@ static int64_t ml_absent_mojolearn_estimator_set_attribute(const char *estimator
     (void)dtype;
     return 2;
 }
+static int64_t ml_absent_mojolearn_estimator_attribute_item_shaped(const char *estimator, int64_t state, const char *attribute, int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *rank, int64_t *extents) {
+    (void)estimator;
+    (void)state;
+    (void)attribute;
+    (void)item;
+    (void)dst;
+    (void)dst_bytes;
+    (void)dst_dtype;
+    (void)rows;
+    (void)cols;
+    (void)dtype;
+    (void)rank;
+    (void)extents;
+    return 2;
+}
 
 static struct {
     ml_fn_mojolearn_core_abi_version mojolearn_core_abi_version;
@@ -745,7 +754,6 @@ static struct {
     ml_fn_mojolearn_estimator_method_output mojolearn_estimator_method_output;
     ml_fn_mojolearn_estimator_attribute_items mojolearn_estimator_attribute_items;
     ml_fn_mojolearn_estimator_attribute_form mojolearn_estimator_attribute_form;
-    ml_fn_mojolearn_estimator_attribute_item mojolearn_estimator_attribute_item;
     ml_fn_mojolearn_estimator_index_base mojolearn_estimator_index_base;
     ml_fn_mojolearn_estimator_result mojolearn_estimator_result;
     ml_fn_mojolearn_estimator_clone mojolearn_estimator_clone;
@@ -766,6 +774,7 @@ static struct {
     ml_fn_mojolearn_dlpack_free mojolearn_dlpack_free;
     ml_fn_mojolearn_result_dlpack mojolearn_result_dlpack;
     ml_fn_mojolearn_dlpack_lend mojolearn_dlpack_lend;
+    ml_fn_mojolearn_sparse_write mojolearn_sparse_write;
     ml_fn_mojolearn_result_notice mojolearn_result_notice;
     ml_fn_mojolearn_result_key mojolearn_result_key;
     ml_fn_mojolearn_result_free mojolearn_result_free;
@@ -773,6 +782,7 @@ static struct {
     ml_fn_mojolearn_verify_run mojolearn_verify_run;
     ml_fn_mojolearn_verify_coverage mojolearn_verify_coverage;
     ml_fn_mojolearn_estimator_set_attribute mojolearn_estimator_set_attribute;
+    ml_fn_mojolearn_estimator_attribute_item_shaped mojolearn_estimator_attribute_item_shaped;
 } ml_core = {
     ml_absent_mojolearn_core_abi_version,
     ml_absent_mojolearn_core_schema_hash,
@@ -802,7 +812,6 @@ static struct {
     ml_absent_mojolearn_estimator_method_output,
     ml_absent_mojolearn_estimator_attribute_items,
     ml_absent_mojolearn_estimator_attribute_form,
-    ml_absent_mojolearn_estimator_attribute_item,
     ml_absent_mojolearn_estimator_index_base,
     ml_absent_mojolearn_estimator_result,
     ml_absent_mojolearn_estimator_clone,
@@ -823,16 +832,18 @@ static struct {
     ml_absent_mojolearn_dlpack_free,
     ml_absent_mojolearn_result_dlpack,
     ml_absent_mojolearn_dlpack_lend,
+    ml_absent_mojolearn_sparse_write,
     ml_absent_mojolearn_result_notice,
     ml_absent_mojolearn_result_key,
     ml_absent_mojolearn_result_free,
     ml_absent_mojolearn_verify_find,
     ml_absent_mojolearn_verify_run,
     ml_absent_mojolearn_verify_coverage,
-    ml_absent_mojolearn_estimator_set_attribute
+    ml_absent_mojolearn_estimator_set_attribute,
+    ml_absent_mojolearn_estimator_attribute_item_shaped
 };
 
-#define ML_CORE_COUNT 56
+#define ML_CORE_COUNT 57
 static const char *const ml_core_names[ML_CORE_COUNT] = {
     "mojolearn_core_abi_version",
     "mojolearn_core_schema_hash",
@@ -862,7 +873,6 @@ static const char *const ml_core_names[ML_CORE_COUNT] = {
     "mojolearn_estimator_method_output",
     "mojolearn_estimator_attribute_items",
     "mojolearn_estimator_attribute_form",
-    "mojolearn_estimator_attribute_item",
     "mojolearn_estimator_index_base",
     "mojolearn_estimator_result",
     "mojolearn_estimator_clone",
@@ -883,13 +893,15 @@ static const char *const ml_core_names[ML_CORE_COUNT] = {
     "mojolearn_dlpack_free",
     "mojolearn_result_dlpack",
     "mojolearn_dlpack_lend",
+    "mojolearn_sparse_write",
     "mojolearn_result_notice",
     "mojolearn_result_key",
     "mojolearn_result_free",
     "mojolearn_verify_find",
     "mojolearn_verify_run",
     "mojolearn_verify_coverage",
-    "mojolearn_estimator_set_attribute"
+    "mojolearn_estimator_set_attribute",
+    "mojolearn_estimator_attribute_item_shaped"
 };
 
 /* table slot `i` (the order of ml_core_names) set to `f`, an address R found in the library */
@@ -923,27 +935,27 @@ static void ml_core_set(int i, DL_FUNC f) {
         case 25: ml_core.mojolearn_estimator_method_output = (ml_fn_mojolearn_estimator_method_output)f; break;
         case 26: ml_core.mojolearn_estimator_attribute_items = (ml_fn_mojolearn_estimator_attribute_items)f; break;
         case 27: ml_core.mojolearn_estimator_attribute_form = (ml_fn_mojolearn_estimator_attribute_form)f; break;
-        case 28: ml_core.mojolearn_estimator_attribute_item = (ml_fn_mojolearn_estimator_attribute_item)f; break;
-        case 29: ml_core.mojolearn_estimator_index_base = (ml_fn_mojolearn_estimator_index_base)f; break;
-        case 30: ml_core.mojolearn_estimator_result = (ml_fn_mojolearn_estimator_result)f; break;
-        case 31: ml_core.mojolearn_estimator_clone = (ml_fn_mojolearn_estimator_clone)f; break;
-        case 32: ml_core.mojolearn_estimator_class = (ml_fn_mojolearn_estimator_class)f; break;
-        case 33: ml_core.mojolearn_estimator_closed_text = (ml_fn_mojolearn_estimator_closed_text)f; break;
-        case 34: ml_core.mojolearn_estimator_set_params = (ml_fn_mojolearn_estimator_set_params)f; break;
-        case 35: ml_core.mojolearn_estimator_notice = (ml_fn_mojolearn_estimator_notice)f; break;
-        case 36: ml_core.mojolearn_function_find = (ml_fn_mojolearn_function_find)f; break;
-        case 37: ml_core.mojolearn_function_describe = (ml_fn_mojolearn_function_describe)f; break;
-        case 38: ml_core.mojolearn_function_output = (ml_fn_mojolearn_function_output)f; break;
-        case 39: ml_core.mojolearn_function_call_form = (ml_fn_mojolearn_function_call_form)f; break;
-        case 40: ml_core.mojolearn_function_call = (ml_fn_mojolearn_function_call)f; break;
-        case 41: ml_core.mojolearn_result_get = (ml_fn_mojolearn_result_get)f; break;
-        case 42: ml_core.mojolearn_result_shape = (ml_fn_mojolearn_result_shape)f; break;
-        case 43: ml_core.mojolearn_result_read = (ml_fn_mojolearn_result_read)f; break;
-        case 44: ml_core.mojolearn_estimator_present_read = (ml_fn_mojolearn_estimator_present_read)f; break;
-        case 45: ml_core.mojolearn_estimator_get_params_read = (ml_fn_mojolearn_estimator_get_params_read)f; break;
-        case 46: ml_core.mojolearn_dlpack_free = (ml_fn_mojolearn_dlpack_free)f; break;
-        case 47: ml_core.mojolearn_result_dlpack = (ml_fn_mojolearn_result_dlpack)f; break;
-        case 48: ml_core.mojolearn_dlpack_lend = (ml_fn_mojolearn_dlpack_lend)f; break;
+        case 28: ml_core.mojolearn_estimator_index_base = (ml_fn_mojolearn_estimator_index_base)f; break;
+        case 29: ml_core.mojolearn_estimator_result = (ml_fn_mojolearn_estimator_result)f; break;
+        case 30: ml_core.mojolearn_estimator_clone = (ml_fn_mojolearn_estimator_clone)f; break;
+        case 31: ml_core.mojolearn_estimator_class = (ml_fn_mojolearn_estimator_class)f; break;
+        case 32: ml_core.mojolearn_estimator_closed_text = (ml_fn_mojolearn_estimator_closed_text)f; break;
+        case 33: ml_core.mojolearn_estimator_set_params = (ml_fn_mojolearn_estimator_set_params)f; break;
+        case 34: ml_core.mojolearn_estimator_notice = (ml_fn_mojolearn_estimator_notice)f; break;
+        case 35: ml_core.mojolearn_function_find = (ml_fn_mojolearn_function_find)f; break;
+        case 36: ml_core.mojolearn_function_describe = (ml_fn_mojolearn_function_describe)f; break;
+        case 37: ml_core.mojolearn_function_output = (ml_fn_mojolearn_function_output)f; break;
+        case 38: ml_core.mojolearn_function_call_form = (ml_fn_mojolearn_function_call_form)f; break;
+        case 39: ml_core.mojolearn_function_call = (ml_fn_mojolearn_function_call)f; break;
+        case 40: ml_core.mojolearn_result_get = (ml_fn_mojolearn_result_get)f; break;
+        case 41: ml_core.mojolearn_result_shape = (ml_fn_mojolearn_result_shape)f; break;
+        case 42: ml_core.mojolearn_result_read = (ml_fn_mojolearn_result_read)f; break;
+        case 43: ml_core.mojolearn_estimator_present_read = (ml_fn_mojolearn_estimator_present_read)f; break;
+        case 44: ml_core.mojolearn_estimator_get_params_read = (ml_fn_mojolearn_estimator_get_params_read)f; break;
+        case 45: ml_core.mojolearn_dlpack_free = (ml_fn_mojolearn_dlpack_free)f; break;
+        case 46: ml_core.mojolearn_result_dlpack = (ml_fn_mojolearn_result_dlpack)f; break;
+        case 47: ml_core.mojolearn_dlpack_lend = (ml_fn_mojolearn_dlpack_lend)f; break;
+        case 48: ml_core.mojolearn_sparse_write = (ml_fn_mojolearn_sparse_write)f; break;
         case 49: ml_core.mojolearn_result_notice = (ml_fn_mojolearn_result_notice)f; break;
         case 50: ml_core.mojolearn_result_key = (ml_fn_mojolearn_result_key)f; break;
         case 51: ml_core.mojolearn_result_free = (ml_fn_mojolearn_result_free)f; break;
@@ -951,6 +963,7 @@ static void ml_core_set(int i, DL_FUNC f) {
         case 53: ml_core.mojolearn_verify_run = (ml_fn_mojolearn_verify_run)f; break;
         case 54: ml_core.mojolearn_verify_coverage = (ml_fn_mojolearn_verify_coverage)f; break;
         case 55: ml_core.mojolearn_estimator_set_attribute = (ml_fn_mojolearn_estimator_set_attribute)f; break;
+        case 56: ml_core.mojolearn_estimator_attribute_item_shaped = (ml_fn_mojolearn_estimator_attribute_item_shaped)f; break;
         default: break;
     }
 }
@@ -985,7 +998,6 @@ static void ml_core_reset(void) {
     ml_core.mojolearn_estimator_method_output = ml_absent_mojolearn_estimator_method_output;
     ml_core.mojolearn_estimator_attribute_items = ml_absent_mojolearn_estimator_attribute_items;
     ml_core.mojolearn_estimator_attribute_form = ml_absent_mojolearn_estimator_attribute_form;
-    ml_core.mojolearn_estimator_attribute_item = ml_absent_mojolearn_estimator_attribute_item;
     ml_core.mojolearn_estimator_index_base = ml_absent_mojolearn_estimator_index_base;
     ml_core.mojolearn_estimator_result = ml_absent_mojolearn_estimator_result;
     ml_core.mojolearn_estimator_clone = ml_absent_mojolearn_estimator_clone;
@@ -1006,6 +1018,7 @@ static void ml_core_reset(void) {
     ml_core.mojolearn_dlpack_free = ml_absent_mojolearn_dlpack_free;
     ml_core.mojolearn_result_dlpack = ml_absent_mojolearn_result_dlpack;
     ml_core.mojolearn_dlpack_lend = ml_absent_mojolearn_dlpack_lend;
+    ml_core.mojolearn_sparse_write = ml_absent_mojolearn_sparse_write;
     ml_core.mojolearn_result_notice = ml_absent_mojolearn_result_notice;
     ml_core.mojolearn_result_key = ml_absent_mojolearn_result_key;
     ml_core.mojolearn_result_free = ml_absent_mojolearn_result_free;
@@ -1013,6 +1026,7 @@ static void ml_core_reset(void) {
     ml_core.mojolearn_verify_run = ml_absent_mojolearn_verify_run;
     ml_core.mojolearn_verify_coverage = ml_absent_mojolearn_verify_coverage;
     ml_core.mojolearn_estimator_set_attribute = ml_absent_mojolearn_estimator_set_attribute;
+    ml_core.mojolearn_estimator_attribute_item_shaped = ml_absent_mojolearn_estimator_attribute_item_shaped;
 }
 
 /* every call of the template's code goes through the table (defined after the setter, which names the slots) */
@@ -1044,7 +1058,6 @@ static void ml_core_reset(void) {
 #define mojolearn_estimator_method_output (*ml_core.mojolearn_estimator_method_output)
 #define mojolearn_estimator_attribute_items (*ml_core.mojolearn_estimator_attribute_items)
 #define mojolearn_estimator_attribute_form (*ml_core.mojolearn_estimator_attribute_form)
-#define mojolearn_estimator_attribute_item (*ml_core.mojolearn_estimator_attribute_item)
 #define mojolearn_estimator_index_base (*ml_core.mojolearn_estimator_index_base)
 #define mojolearn_estimator_result (*ml_core.mojolearn_estimator_result)
 #define mojolearn_estimator_clone (*ml_core.mojolearn_estimator_clone)
@@ -1065,6 +1078,7 @@ static void ml_core_reset(void) {
 #define mojolearn_dlpack_free (*ml_core.mojolearn_dlpack_free)
 #define mojolearn_result_dlpack (*ml_core.mojolearn_result_dlpack)
 #define mojolearn_dlpack_lend (*ml_core.mojolearn_dlpack_lend)
+#define mojolearn_sparse_write (*ml_core.mojolearn_sparse_write)
 #define mojolearn_result_notice (*ml_core.mojolearn_result_notice)
 #define mojolearn_result_key (*ml_core.mojolearn_result_key)
 #define mojolearn_result_free (*ml_core.mojolearn_result_free)
@@ -1072,6 +1086,7 @@ static void ml_core_reset(void) {
 #define mojolearn_verify_run (*ml_core.mojolearn_verify_run)
 #define mojolearn_verify_coverage (*ml_core.mojolearn_verify_coverage)
 #define mojolearn_estimator_set_attribute (*ml_core.mojolearn_estimator_set_attribute)
+#define mojolearn_estimator_attribute_item_shaped (*ml_core.mojolearn_estimator_attribute_item_shaped)
 
 /* ---- 0. the library, opened at run time (R/library.R) ----------------------------------------------- */
 
@@ -1495,8 +1510,8 @@ static const void *ml_sparse(SEXP X, ml_sparse_counted *spc, int64_t *rows, int6
 static void *ml_alloc(int64_t count, size_t elem);  /* below */
 
 /* ---- THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "r") ----------------------
- * A data frame with a character or factor column (R/model.R `.ml_table` marks it "mojolearn_table") is ONE borrowed
- * mojolearn_table of one piece per column, passed where x goes with MOJOLEARN_X_TABLE:
+ * A data frame (R/model.R `.check_x` marks it "mojolearn_table") is ONE borrowed mojolearn_table of one piece per column,
+ * passed where x goes with MOJOLEARN_X_TABLE (of numbers alone, lane w711a: the core reads it as the matrix they spell):
  *   - a double column: a NUMBERS piece, a rank-1 strided descriptor of R's own doubles (no copy);
  *   - an integer or logical column: a NUMBERS piece of R's own int32 (no copy) with MOJOLEARN_STRIDED_INT_NA (lane
  *     old-python-core r3 NA): the core reads NA_integer_ / NA as NaN (R/model.R made a double copy before);
@@ -1650,12 +1665,17 @@ static const void *ml_table(SEXP X, int64_t *rows, int64_t *cols, int64_t *dtype
             pc->data = ml_strided1((const void *)REAL(col), MOJOLEARN_DTYPE_F64, (int64_t)XLENGTH(col),
                                    (int64_t)sizeof(double));
         } else if (TYPEOF(col) == INTSXP || TYPEOF(col) == LGLSXP) {
-            /* R's int32 as it is (a logical's TRUE / FALSE are 1 / 0); NA read as NaN by the core */
+            /* R's int32 as it is, a logical said to be one (MOJOLEARN_DTYPE_BOOL32, as a logical matrix is in ml_x: a
+             * data frame of logicals alone is R's logical matrix); NA read as NaN by the core */
+            int64_t m = (int64_t)XLENGTH(col);
+            int lgl = TYPEOF(col) == LGLSXP;
             memset(pc, 0, sizeof *pc);
             pc->kind = MOJOLEARN_COLUMN_NUMBERS;
             pc->feature = (int64_t)j;
-            pc->rows = (int64_t)XLENGTH(col);
-            pc->data = ml_strided1_na(TYPEOF(col) == LGLSXP ? LOGICAL(col) : INTEGER(col), (int64_t)XLENGTH(col));
+            pc->rows = m;
+            pc->data = ml_strided(lgl ? (const void *)LOGICAL(col) : (const void *)INTEGER(col),
+                                  lgl ? MOJOLEARN_DTYPE_BOOL32 : MOJOLEARN_DTYPE_I32, MOJOLEARN_STRIDED_INT_NA, 1, &m,
+                                  (int64_t)sizeof(int), 1);
         } else {
             Rf_error("mojolearn: table column %lld is not double, integer, logical, character or a factor",
                      (long long)j + 1);
@@ -1802,7 +1822,8 @@ static const void *ml_weights(SEXP v, int64_t *n, int64_t *dtype) {
  * adapters-a-owed (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED): a y given as an R LIST (`ml_y`; Python's object array)
  * is read value by value: a character value of one element is its text (NA the missing label), NULL or a logical NA
  * the missing label, any other value the byte 0xFE and its R type's name ("double"), which the core refuses in
- * np.unique's words ("'<' not supported between instances of 'double' and 'str'"). *count the values. */
+ * np.unique's words ("'<' not supported between instances of 'double' and 'str'"). *count the values, *nbytes (NULL
+ * where not asked) the bytes with every NUL. */
 static const char ml_text_na[2] = {(char)MOJOLEARN_TEXT_NA, '\0'};
 
 /* One value of an R list of labels as `ml_text` packs it (R_alloc'd for this .Call when it is the 0xFE word). */
@@ -1818,8 +1839,7 @@ static const char *ml_list_label(SEXP e) {
     return word;
 }
 
-static const void *ml_text(SEXP v, const char *what, int64_t *count) {
-    (void)what;
+static const void *ml_text(SEXP v, int64_t *count, int64_t *nbytes) {
     R_xlen_t n = XLENGTH(v);
     *count = (int64_t)n;
     const char **at = (const char **)ml_alloc((int64_t)n, sizeof(char *));
@@ -1841,6 +1861,7 @@ static const void *ml_text(SEXP v, const char *what, int64_t *count) {
         memcpy(buf + off, at[i], len);
         off += len;
     }
+    if (nbytes != NULL) *nbytes = (int64_t)bytes;
     return (const void *)buf;
 }
 
@@ -1882,7 +1903,7 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
     *cols = 1;
     if (TYPEOF(y) == STRSXP || TYPEOF(y) == VECSXP) {  /* (a list: value by value, `ml_text`; adapters-a-owed) */
         *dtype = MOJOLEARN_DTYPE_TEXT;
-        const void *text = ml_text(y, "y", n);
+        const void *text = ml_text(y, n, NULL);
         SEXP tdim = Rf_getAttrib(y, R_DimSymbol);
         if (TYPEOF(y) == STRSXP && TYPEOF(tdim) == INTSXP && XLENGTH(tdim) == 2) {
             /* a character MATRIX (a recurrent classifier's one label a step, n x T): its values in R's column-major
@@ -1901,6 +1922,27 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
     if (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 2) {
         *n = INTEGER(dim)[0];
         *cols = INTEGER(dim)[1];
+    }
+    if (TYPEOF(dim) == INTSXP && XLENGTH(dim) > 2) {
+        /* lane w711: a y of rank 3 or more (an NN block's grad_output, rows x steps x features) AS R HOLDS IT, one
+         * strided descriptor as a rank-3 X is (ml_x): the core reads it beside an X of that rank or refuses its rank in
+         * its words. Was: R/model.R `.ml_y` transposed it into a row-major matrix (aperm, matrix, t: three copies) */
+        int r = (int)XLENGTH(dim);
+        int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0}, rest = 1;
+        for (int a = 0; a < r && a < 8; a++) {  /* driver-loop: over y's axes (at most 8) */
+            ext[a] = INTEGER(dim)[a];
+            if (a > 0) rest *= ext[a];
+        }
+        int real = TYPEOF(y) == REALSXP;
+        mojolearn_strided *d = ml_strided(
+            real ? (const void *)REAL(y) : TYPEOF(y) == INTSXP ? (const void *)INTEGER(y) : (const void *)LOGICAL(y),
+            real ? MOJOLEARN_DTYPE_F64 : MOJOLEARN_DTYPE_I32, real ? 0 : MOJOLEARN_STRIDED_INT_NA, r < 8 ? r : 8, ext,
+            real ? (int64_t)sizeof(double) : (int64_t)sizeof(int), 1);
+        d->rank = r;  /* (a rank above 8 keeps its rank word: the core refuses it in its words) */
+        *n = ext[0];
+        *cols = rest;
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)d;
     }
     if (TYPEOF(y) == LGLSXP) {
         /* thin5-g2 (thin4-core D2, ABI 15 MOJOLEARN_DTYPE_BOOL32): R's logical AS R HOLDS IT, its 4-byte storage by
@@ -2315,7 +2357,7 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
                 out->integers[i] = (int64_t)m;
                 continue;
             }
-            out->texts[i] = (const char *)ml_text(txt, out->keys[i], &count);
+            out->texts[i] = (const char *)ml_text(txt, &count, NULL);
             /* thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
              * length + 1, read off the packed buffer itself (each text there is translateCharUTF8's bytes and a NUL; an
              * R string holds no NUL, so the length is whole). One step per node of the value's structure. */
@@ -2326,6 +2368,18 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
                 at += len + 1;
             }
             out->integers[i] = (int64_t)m;
+            continue;
+        }
+        if (kind == MOJOLEARN_VALUE_ESTIMATOR_LIST && TYPEOF(VECTOR_ELT(tuples, i)) == STRSXP) {
+            /* lane w712a: the names of a list of models as DESCRIBED TEXTS (capi/mojolearn_core.h), their one copy with
+             * its byte count, so any character may be in a name (was: R/model.R joined them at "\x1f", where one inside
+             * a name split it). The models' handles are laid in by ml_handles_of */
+            int64_t count = 0, bytes = 0;
+            const void *names = ml_text(VECTOR_ELT(tuples, i), &count, &bytes);
+            mojolearn_strided *d = ml_strided(names, MOJOLEARN_DTYPE_TEXT, 0, 1, &count, 1, 1);
+            d->count = bytes;
+            out->tuples[i] = (const double *)(const void *)d;
+            out->kinds[i] |= MOJOLEARN_VALUE_STRIDED;
             continue;
         }
         /* (lane adapters-thin K7 rows 7, 8: the FOLD_PAIRS branch is gone: explicit folds are a TREE, R/model.R) */
@@ -2401,7 +2455,7 @@ static void ml_handles_of(SEXP handles, ml_named *v) {
             }
         } else if (v->kinds[i] == MOJOLEARN_VALUE_ESTIMATOR) {
             v->integers[i] = ml_live(e)->state;
-        } else if (v->kinds[i] == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
+        } else if ((v->kinds[i] & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
             if (TYPEOF(e) != VECSXP) Rf_error("mojolearn: %s: a list of estimators is an R list", v->keys[i]);
             R_xlen_t m = XLENGTH(e);
             int64_t *words = (int64_t *)ml_alloc((int64_t)m, sizeof(int64_t));
@@ -2838,7 +2892,7 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         } else if (!strcmp(form, "text")) {
             if (TYPEOF(data) != STRSXP || aranks[i] != 1) Rf_error("mojolearn: %s: a text array is a character vector", akeys[i]);
             int64_t count = 0;
-            adata[i] = ml_text(data, akeys[i], &count);
+            adata[i] = ml_text(data, &count, NULL);
             adtypes[i] = MOJOLEARN_DTYPE_TEXT;
         } else if (!strcmp(form, "int64")) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);
@@ -2846,6 +2900,13 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             adata[i] = (const void *)ml_strided((const void *)REAL(data), MOJOLEARN_DTYPE_I64, MOJOLEARN_STRIDED_INT_NA,
                                                 aranks[i], extents,
                                                 (int64_t)sizeof(double), 1);
+            adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
+        } else if (!strcmp(form, "codes")) {
+            /* lane w711: a factor's codes (R/model.R `.ml_codes`), R's int32 by pointer with NO NA flag: NA (INT_MIN) is
+             * a word the core reads as a missing code by the call's code_base, never as a missing number */
+            if (TYPEOF(data) != INTSXP) Rf_error("mojolearn: %s: categorical codes are a factor's integers", akeys[i]);
+            adata[i] = (const void *)ml_strided((const void *)INTEGER(data), MOJOLEARN_DTYPE_I32, 0, aranks[i], extents,
+                                                (int64_t)sizeof(int), 1);
             adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
         } else if (form[0] != '\0') {
             /* (lane thin8-g2, capi-root2 g2 #1 / R5: the "i64" form, a ragged X's ids made int64 here, is deleted: the
@@ -3396,19 +3457,37 @@ static void ml_member_call(ml_handle *h, int64_t op, const ml_inputs *in, const 
     if (rc != 0) ml_raise_core("member_call_named", rc);
 }
 
+/* The extents of an X whose form may be kept, its rank in *rank: a described array's, or (lane w711a) the rows and
+ * columns of a data frame of numbers, which the core reads as that matrix; NULL for any other X. */
+static const int64_t *ml_x_extents(const ml_inputs *in, int64_t *rank) {
+    if (in->x == NULL) return NULL;
+    if (in->x_dtype == MOJOLEARN_LAYOUT_STRIDED) {
+        const mojolearn_strided *d = (const mojolearn_strided *)in->x;
+        *rank = d->rank;
+        return d->rank >= 0 && d->rank <= 8 ? &d->extent0 : NULL;
+    }
+    if (in->x_dtype != MOJOLEARN_X_TABLE) return NULL;
+    const mojolearn_table *t = (const mojolearn_table *)in->x;
+    const mojolearn_column *pieces = (const mojolearn_column *)t->pieces;
+    for (int64_t j = 0; j < t->n_pieces; j++) {  /* driver-loop: over the data frame's columns (a word each) */
+        if (pieces[j].kind != MOJOLEARN_COLUMN_NUMBERS) return NULL;
+    }
+    *rank = 2;
+    return &t->rows;  /* (its cols the next word) */
+}
+
 /* Compare the admitted shape in place. Only a cache miss copies extents into a slot. */
 static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *in, int64_t n_kw, int64_t *form) {
-    int keyed = n_kw == 0 && ml_plain_call(op, flags) && in->x != NULL && in->y == NULL && in->x_dtype == MOJOLEARN_LAYOUT_STRIDED;
-    const mojolearn_strided *x_desc = keyed ? (const mojolearn_strided *)in->x : NULL;
-    keyed = keyed && x_desc->rank >= 0 && x_desc->rank <= 8;
+    int64_t rank = 0;
+    const int64_t *extents = n_kw == 0 && ml_plain_call(op, flags) && in->y == NULL ? ml_x_extents(in, &rank) : NULL;
+    int keyed = extents != NULL;
     int slot = -1;
-    size_t bytes = keyed ? (size_t)x_desc->rank * sizeof(int64_t) : 0;
+    size_t bytes = keyed ? (size_t)rank * sizeof(int64_t) : 0;
     uint64_t gen = g_ml_form_gen;
     if (keyed) {
         for (int i = 0; i < h->n_forms; i++) {
             ml_kept_form *f = &h->forms[i];
-            if (f->op != op || f->flags != flags || f->rank != x_desc->rank ||
-                memcmp(f->extents, &x_desc->extent0, bytes) != 0) continue;
+            if (f->op != op || f->flags != flags || f->rank != rank || memcmp(f->extents, extents, bytes) != 0) continue;
             if (f->gen == gen && f->own == h->form_own) {
                 memcpy(form, f->form, sizeof f->form);
                 return 1;
@@ -3428,8 +3507,8 @@ static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *i
         ml_kept_form *f = &h->forms[slot];
         f->op = op;
         f->flags = flags;
-        f->rank = x_desc->rank;
-        memcpy(f->extents, &x_desc->extent0, bytes);
+        f->rank = rank;
+        memcpy(f->extents, extents, bytes);
         f->own = h->form_own;
         f->gen = gen;
         memcpy(f->form, form, sizeof f->form);
@@ -3527,7 +3606,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     /* the answer of a described X in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X is described like every X; a
        sparse or table X as before). Wave 32: for every method (was a method stating an x form only, the `xform`
        argument, so InverseRealSHT's (nlat, nlon) answer was the member's 1 x nlat*nlon, box job cpc1-0097 fn42) */
-    int xform = in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int xform = in.x != NULL && (in.x_dtype & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_X_TABLE)) != 0;
     for (;;) {  /* (at most twice: a kept form refused, then the form asked again; lane predict-cache) */
         int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
@@ -3583,20 +3662,6 @@ static SEXP ml_split_text(const char *buf, int64_t bytes) {
         int64_t len = (int64_t)strlen(buf + start);
         SET_STRING_ELT(out, k, Rf_mkCharLenCE(buf + start, (int)len, CE_UTF8));
         start += len + 1;
-    }
-    UNPROTECT(1);
-    return out;
-}
-
-/* Bytes 0 / 1 (a Python bool array, stored row-major) as an R logical vector, or matrix when `rank` is 2: a change
- * of type, not a computation (the header's rule for a FLAG attribute, MOJOLEARN_DTYPE_BOOL). */
-static SEXP ml_bytes_logical(const unsigned char *buf, int64_t rank, int64_t rows, int64_t cols) {
-    int64_t n = rows * cols;
-    SEXP out = PROTECT(rank == 2 ? Rf_allocMatrix(LGLSXP, (int)rows, (int)cols) : Rf_allocVector(LGLSXP, (R_xlen_t)n));
-    int *dst = LOGICAL(out);
-    int64_t r = rank == 2 ? rows : n, c = rank == 2 ? cols : 1;
-    for (int64_t i = 0; i < r; i++) {
-        for (int64_t j = 0; j < c; j++) dst[j * r + i] = buf[i * c + j] != 0;
     }
     UNPROTECT(1);
     return out;
@@ -3786,6 +3851,78 @@ static SEXP ml_int64_carrier(const int64_t *words, int64_t n, int64_t rows, int6
     return obj;
 }
 
+/* The integer words of an R answer: an R integer vector's own, or the exact words of a carrier (ml_int64_carrier's attr
+ * "ml_int64"). *dtype their MOJOLEARN_DTYPE_*. */
+static const void *ml_index_words(SEXP v, const char *what, int64_t *dtype) {
+    if (TYPEOF(v) == INTSXP) {
+        *dtype = MOJOLEARN_DTYPE_I32;
+        return INTEGER(v);
+    }
+    SEXP bits = Rf_getAttrib(v, Rf_install("ml_int64"));
+    if (TYPEOF(v) != REALSXP || TYPEOF(bits) != REALSXP || XLENGTH(bits) != XLENGTH(v)) {
+        Rf_error("mojolearn: a sparse answer's %s are not integers", what);
+    }
+    *dtype = MOJOLEARN_DTYPE_I64;
+    return REAL(bits);
+}
+
+/* The core's sparse answer (its 0-based CSR: data, indices, indptr; `shape` its rows and columns) as the three slots of
+ * the Matrix package's dgRMatrix, list(j, p, x): int32 indices from 0, ascending in each row as that class requires, and
+ * doubles, all written by the core (mojolearn_sparse_write: into the other layout, then back: its rows ascend whatever
+ * order the answer had). Lane w712a: was R's numbers of every index and offset, their integers, and sparseMatrix()'s
+ * expansion of the offsets into rows and its sort. */
+SEXP ml_sparse_slots(SEXP data, SEXP indices, SEXP indptr, SEXP shape) {
+    ml_sparse_counted src;
+    memset(&src, 0, sizeof src);
+    src.s.layout = MOJOLEARN_SPARSE_CSR;
+    if (TYPEOF(shape) != INTSXP || XLENGTH(shape) != 2) Rf_error("mojolearn: a sparse answer's shape is its rows and columns");
+    src.s.rows = INTEGER(shape)[0];
+    src.s.cols = INTEGER(shape)[1];
+    if (TYPEOF(data) == REALSXP) {
+        src.s.data = REAL(data);
+        src.s.data_dtype = MOJOLEARN_DTYPE_F64;
+    } else if (TYPEOF(data) == INTSXP) {
+        src.s.data = INTEGER(data);
+        src.s.data_dtype = MOJOLEARN_DTYPE_I32;
+    } else {
+        Rf_error("mojolearn: a sparse answer's values are not numbers");
+    }
+    src.s.indices = ml_index_words(indices, "column indices", &src.s.index_dtype);
+    src.s.pointers = ml_index_words(indptr, "row offsets", &src.s.pointer_dtype);
+    src.s.nnz = (int64_t)XLENGTH(data);
+    src.s.flags = MOJOLEARN_SPARSE_COUNTED;
+    src.pointer_count = (int64_t)XLENGTH(indptr);
+    src.index_count = (int64_t)XLENGTH(indices);
+    src.data_count = src.s.nnz;
+    if (src.s.rows < 0 || src.s.cols < 0) Rf_error("mojolearn: a sparse answer's shape is its rows and columns");
+    int64_t room = src.s.nnz > 0 ? src.s.nnz : 1;
+    mojolearn_sparse by_column;
+    memset(&by_column, 0, sizeof by_column);
+    by_column.layout = MOJOLEARN_SPARSE_CSC;
+    by_column.rows = src.s.rows;
+    by_column.cols = src.s.cols;
+    by_column.nnz = src.s.nnz;
+    by_column.data = ml_alloc(room, sizeof(double));
+    by_column.data_dtype = MOJOLEARN_DTYPE_F64;
+    by_column.indices = ml_alloc(room, sizeof(int));
+    by_column.pointers = ml_alloc(src.s.cols + 1, sizeof(int));
+    by_column.index_dtype = by_column.pointer_dtype = MOJOLEARN_DTYPE_I32;
+    ML_CHECK("sparse_write", mojolearn_sparse_write(&src.s, &by_column, 0, NULL));
+    const char *names[] = {"j", "p", "x", ""};
+    SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(out, 0, Rf_allocVector(INTSXP, (R_xlen_t)src.s.nnz));
+    SET_VECTOR_ELT(out, 1, Rf_allocVector(INTSXP, (R_xlen_t)src.s.rows + 1));
+    SET_VECTOR_ELT(out, 2, Rf_allocVector(REALSXP, (R_xlen_t)src.s.nnz));
+    mojolearn_sparse dst = by_column;
+    dst.layout = MOJOLEARN_SPARSE_CSR;
+    dst.indices = INTEGER(VECTOR_ELT(out, 0));
+    dst.pointers = INTEGER(VECTOR_ELT(out, 1));
+    dst.data = REAL(VECTOR_ELT(out, 2));
+    ML_CHECK("sparse_write", mojolearn_sparse_write(&by_column, &dst, 0, NULL));
+    UNPROTECT(1);
+    return out;
+}
+
 /* An int64 field (`n` elements) of ANY RESULT, at any rank: its words copied once (as stored from the directory for a
  * number or a vector; by the core, column-major, for a matrix or an array), in the exact carrier (ml_int64_carrier),
  * its dim the field's extents from rank 2. The element order is the one the double read had (a vector as stored, a
@@ -3899,20 +4036,20 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
         return rv;
     }
     if (dtype == MOJOLEARN_DTYPE_DATETIME_NS && ints && rank <= 1) {
-        /* (lane adopt-r-matlab, B4: a DATETIMES parameter's answer, R's POSIXct as get_param_times gave it: whole
-         * seconds since 1970, floored as numpy's astype, NaT NA; one change of unit of the value's few elements) */
+        /* (lane adopt-r-matlab, B4: a DATETIMES parameter's answer is R's POSIXct. Lane w711: its seconds since 1970 are
+         * written by the core, one descriptor of R's doubles in the unit a POSIXct is given in (unit 7 's'), so a time
+         * reads back as it was given, its fraction kept, NaT a NaN (NA to R). Was: a copy of the nanoseconds, divided
+         * and floored here to whole seconds) */
         int64_t n = rows * (cols > 0 ? cols : 1);
-        int64_t *ns = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
-        if (n > 0 && stored != NULL) memcpy(ns, stored, (size_t)n * sizeof(int64_t));  /* (as stored: the directory's) */
-        else if (n > 0) rc = mojolearn_result_get(result, name, ns, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
-        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         SEXP when = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-        double *wd = REAL(when);  /* taken once */
-        for (int64_t i = 0; i < n; i++) {
-            int64_t s = ns[i] / 1000000000LL;
-            if (ns[i] % 1000000000LL < 0) s -= 1;  /* (floored) */
-            wd[i] = ns[i] == INT64_MIN ? NA_REAL : (double)s;
+        if (n > 0) {
+            mojolearn_strided *d = ml_strided((const void *)REAL(when), MOJOLEARN_DTYPE_DATETIME_F64, 0, rank, shape,
+                                              (int64_t)sizeof(double), 1);
+            d->unit = 7;
+            d->count = 1;
+            rc = mojolearn_result_get(result, name, d, 0, MOJOLEARN_LAYOUT_STRIDED, &rows, &cols, &dtype);
         }
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         SEXP cls = PROTECT(Rf_allocVector(STRSXP, 2));
         SET_STRING_ELT(cls, 0, Rf_mkChar("POSIXct"));
         SET_STRING_ELT(cls, 1, Rf_mkChar("POSIXt"));
@@ -3936,22 +4073,16 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
      * thin5-g2 (thin4-core: "@read_dtype" and the item fields state U8 4 and BOOL 16 apart): only a BOOL field is R's
      * logical; a U8 field is R's integer (the core widens it into the int32 dst, below; was logical too) */
     if (dtype == MOJOLEARN_DTYPE_BOOL) {
-        /* thin6-g2b: the core writes a BOOL field of any rank in COLUMN-MAJOR order in its own dtype
-         * (core/result_store.mojo `_result_copy_column_major_nd`, as MATLAB's gateway reads it): R's logical is each
-         * byte made 0 / 1, its dim the field's shape. (Deleted here: the row-major read and ml_bytes_logical's
-         * transpose; a byte ATTRIBUTE keeps it, FOR thin7-core R1.) */
+        /* thin6-g2b: the core writes a BOOL field of any rank in COLUMN-MAJOR order, and (lane w711) in R's own logical
+         * storage (MOJOLEARN_DTYPE_BOOL32) straight into the R vector, its dim the field's shape. (Deleted here: the
+         * byte buffer and the loop that made each byte R's logical.) */
         int64_t n = rows * width;
-        unsigned char *buf = (unsigned char *)ml_alloc(n > 0 ? n : 1, 1);
-        if (n > 0 && stored != NULL && rank <= 1) {
-            memcpy(buf, stored, (size_t)n);  /* (a vector or one flag as stored: the same order; the directory's) */
-        } else if (n > 0) {
-            rc = mojolearn_result_get(result, name, buf, n, MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows,
-                                      &cols, &dtype);
+        SEXP lg = PROTECT(Rf_allocVector(LGLSXP, (R_xlen_t)n));
+        if (n > 0) {
+            rc = mojolearn_result_get(result, name, LOGICAL(lg), n * (int64_t)sizeof(int),
+                                      MOJOLEARN_DTYPE_BOOL32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
         }
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        SEXP lg = PROTECT(Rf_allocVector(LGLSXP, (R_xlen_t)n));
-        int *dst = LOGICAL(lg);  /* taken once */
-        for (int64_t i = 0; i < n; i++) dst[i] = buf[i] != 0;  /* one change of type of the field's bytes */
         if (rank >= 2) {
             SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
             for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];
@@ -4193,7 +4324,7 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     int wr = Rf_asInteger(want_result);
     int want = (wr & 1) != 0;
     int given = (wr & 4) != 0;
-    int xform = in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int xform = in.x != NULL && (in.x_dtype & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_X_TABLE)) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     int64_t asked_dst = n_dst;  /* (lane predict-cache: the caller's dst count, again for a kept form's retry) */
     int asked_want = want;
@@ -4503,14 +4634,15 @@ SEXP ml_method_outputs(SEXP estimator, SEXP method) {
 /* A TEXT attribute (the classes_ of a fit on text labels; capi/mojolearn_core.h "SIZING BY DTYPE"): rows 1 x `bytes`
  * = every value's UTF-8 bytes and its NUL, copied as stored (dst_dtype -1) into one R_alloc'd buffer and split at the
  * NULs into a character vector (UTF-8 marked). Once per attribute read (R/model.R reads classes_ once after a fit). */
-/* (item < 0: the whole attribute; else item `item` of a LIST attribute: mojolearn_estimator_attribute_item, read as the
- * whole one is) */
+/* (item < 0: the whole attribute; else item `item` of a LIST attribute: mojolearn_estimator_attribute_item_shaped, which
+ * writes an item of any rank in its own column-major order) */
 static int64_t ml_attr_read(ml_handle *h, const char *attribute, int64_t item, void *dst, int64_t bytes, int64_t want,
                             int64_t *rows, int64_t *cols, int64_t *dtype) {
     if (item < 0) return mojolearn_estimator_attribute(h->estimator, h->state, attribute, dst, bytes, want, rows, cols,
                                                        dtype);
-    return mojolearn_estimator_attribute_item(h->estimator, h->state, attribute, item, dst, bytes, want, rows, cols,
-                                              dtype);
+    int64_t rank = 0, extents[8];
+    return mojolearn_estimator_attribute_item_shaped(h->estimator, h->state, attribute, item, dst, bytes, want, rows,
+                                                     cols, dtype, &rank, extents);
 }
 
 static SEXP ml_text_attribute(ml_handle *h, const char *attribute, int64_t item, int64_t bytes) {
@@ -4521,38 +4653,21 @@ static SEXP ml_text_attribute(ml_handle *h, const char *attribute, int64_t item,
     return ml_split_text(buf, bytes);
 }
 
-/* A FLAG attribute (MOJOLEARN_DTYPE_BOOL: a Python bool or bool array, one byte 0 / 1 an element, copied as stored only): R's logical, a
- * nonzero byte TRUE (a change of type; the header's rule). A rank-2 one is a logical matrix: the stored bytes are
- * row-major, so element (i, j) is read from i * cols + j into R's column-major slot. Once per attribute read. */
+/* A FLAG attribute (MOJOLEARN_DTYPE_BOOL: a Python bool or bool array): R's logical; or a U8 one (numbers: a byte
+ * string's bytes, never flags; lane w22-tools): R's raw. A vector, or a matrix of rank 2, written once by the core into
+ * the R object itself in R's storage (MOJOLEARN_DTYPE_BOOL32, a logical's 4 bytes) and column-major order. Once per
+ * attribute read. (Lane w711: the byte buffer, the change of type and both transposes that were here are deleted.) */
 static SEXP ml_byte_attribute(ml_handle *h, const char *attribute, int64_t item, int64_t rank, int64_t rows,
-                              int64_t cols) {
-    int64_t n = rows * cols;
-    if (n <= 0) return rank == 2 ? Rf_allocMatrix(LGLSXP, (int)rows, (int)cols) : Rf_allocVector(LGLSXP, 0);
-    unsigned char *buf = (unsigned char *)ml_alloc(n, 1);
-    int64_t got = 0;
-    ML_CHECK("attribute", ml_attr_read(h, attribute, item, buf, n, -1, &rows, &cols, &got));
-    return ml_bytes_logical(buf, rank, rows, cols);
-}
-
-/* A U8 attribute (numbers: a byte string's bytes, never flags; lane w22-tools): R's raw vector, or a raw matrix of
- * rank 2 (the stored bytes row-major, element (i, j) from i * cols + j into R's column-major slot). Copied as stored
- * once (dst_dtype -1). Once per attribute read. */
-static SEXP ml_raw_attribute(ml_handle *h, const char *attribute, int64_t item, int64_t rank, int64_t rows,
-                             int64_t cols) {
-    int64_t n = rows * cols;
-    SEXP out = PROTECT(rank == 2 ? Rf_allocMatrix(RAWSXP, (int)rows, (int)cols) : Rf_allocVector(RAWSXP, (R_xlen_t)n));
+                              int64_t cols, int flags) {
+    SEXPTYPE type = flags ? LGLSXP : RAWSXP;
+    int64_t n = rows * cols, got = 0;
+    SEXP out = PROTECT(rank == 2 ? Rf_allocMatrix(type, (int)rows, (int)cols) : Rf_allocVector(type, (R_xlen_t)n));
     if (n > 0) {
-        unsigned char *buf = (unsigned char *)ml_alloc(n, 1);
-        int64_t got = 0;
-        ML_CHECK("attribute", ml_attr_read(h, attribute, item, buf, n, -1, &rows, &cols, &got));
-        Rbyte *dst = RAW(out);
-        if (rank == 2) {
-            for (int64_t i = 0; i < rows; i++) {  /* small-loop(the attribute's bytes, once per read) */
-                for (int64_t j = 0; j < cols; j++) dst[i + j * rows] = buf[i * cols + j];
-            }
-        } else {
-            memcpy(dst, buf, (size_t)n);
-        }
+        ML_CHECK("attribute", ml_attr_read(h, attribute, item, flags ? (void *)LOGICAL(out) : (void *)RAW(out),
+                                           n * (flags ? (int64_t)sizeof(int) : 1),
+                                           (flags ? MOJOLEARN_DTYPE_BOOL32 : MOJOLEARN_DTYPE_U8) |
+                                               (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0),
+                                           &rows, &cols, &got));
     }
     UNPROTECT(1);
     return out;
@@ -4567,8 +4682,16 @@ static SEXP ml_raw_attribute(ml_handle *h, const char *attribute, int64_t item, 
  * attribute reads take the form's dtype. One compare per read. */
 static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item, int64_t rank, const int64_t *extents,
                                int64_t presented) {
-    int64_t rows = 0, cols = 0, dtype = 0;
-    ML_CHECK("attribute", ml_attr_read(h, attribute, item, NULL, 0, -1, &rows, &cols, &dtype));
+    int64_t rows = 0, cols = 0, dtype = 0, own[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    if (item >= 0) {
+        /* a list item's shape is the core's, any rank (a one-row item a vector, a CNN's weights in their own shape;
+         * lane w711: was this glue's "a matrix when rows and cols are both above 1") */
+        ML_CHECK("attribute", mojolearn_estimator_attribute_item_shaped(h->estimator, h->state, attribute, item, NULL, 0,
+                                                                        -1, &rows, &cols, &dtype, &rank, own));
+        extents = own;
+    } else {
+        ML_CHECK("attribute", ml_attr_read(h, attribute, item, NULL, 0, -1, &rows, &cols, &dtype));
+    }
     if ((presented & 255) == MOJOLEARN_DTYPE_BOOL32) dtype = MOJOLEARN_DTYPE_BOOL32;
     if (rows < 0 || cols < 0 || rows > INT_MAX || cols > INT_MAX || rows * cols > (int64_t)R_XLEN_T_MAX) {
         Rf_error("mojolearn: attribute %s is %lld x %lld", attribute, (long long)rows, (long long)cols);
@@ -4579,9 +4702,9 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
     /* lane w22-tools: a FLAG attribute is MOJOLEARN_DTYPE_BOOL (the core answers every one so: header
      * mojolearn_estimator_attribute) and is R's logical; a U8 one is NUMBERS (a byte string's bytes), R's raw. It was
      * the reverse: U8 read as logical, and a BOOL attribute fell to the float64 conversion below */
-    if (dtype == MOJOLEARN_DTYPE_BOOL) return ml_byte_attribute(h, attribute, item, rank, rows, cols);
-    if (dtype == MOJOLEARN_DTYPE_U8) return ml_raw_attribute(h, attribute, item, rank, rows, cols);
-    if (item >= 0 && rows > 1 && cols > 1) rank = 2;  /* a list item of rows x cols (an MLP layer's weights) */
+    if (dtype == MOJOLEARN_DTYPE_BOOL || dtype == MOJOLEARN_DTYPE_U8) {
+        return ml_byte_attribute(h, attribute, item, rank, rows, cols, dtype == MOJOLEARN_DTYPE_BOOL);
+    }
     if (dtype == MOJOLEARN_DTYPE_I64) {
         /* AN int64 ATTRIBUTE, at any rank: its exact words, read once by the core (column-major for a matrix or a
          * rank-3 array), in the exact carrier (`ml_int64_carrier`), which R/model.R answers by the schema's range of
@@ -4595,10 +4718,10 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
                                                MOJOLEARN_DTYPE_I64 | (rank >= 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0),
                                                &rows, &cols, &dtype));
         }
-        if (rank != 3) return ml_int64_carrier(words, n, rank == 2 ? rows : -1, cols);
+        if (rank <= 2) return ml_int64_carrier(words, n, rank == 2 ? rows : -1, cols);
         SEXP obj = PROTECT(ml_int64_carrier(words, n, -1, -1));
-        SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
-        for (int a = 0; a < 3; a++) INTEGER(dims)[a] = (int)extents[a];
+        SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
+        for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)extents[a];
         Rf_setAttrib(obj, R_DimSymbol, dims);
         UNPROTECT(2); /* dims: held by obj; obj: returned unprotected, as the carrier is */
         return obj;
@@ -4607,7 +4730,7 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
     SEXP out;
     void *dst;
     int64_t want, bytes;
-    if (rank == 3) {
+    if (rank > 2) {
         /* ABI 10 (decision (f)): a rank-3 attribute (GaussianMixture's covariances_ by covariance_type) as the R array
          * of its extents. Lane adopt-r-matlab (core-forms B6: MOJOLEARN_LAYOUT_COLUMN_MAJOR at any rank): written by
          * the core in R's column-major order straight into it, its dim set here. (Deleted: the row-major read with
@@ -4616,8 +4739,8 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
         dst = (void *)REAL(out);
         want = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
         bytes = rows * cols * 8;
-        SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
-        for (int a = 0; a < 3; a++) INTEGER(dims)[a] = (int)extents[a];
+        SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
+        for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)extents[a];
         Rf_setAttrib(out, R_DimSymbol, dims);
         UNPROTECT(1); /* dims: held by out */
     } else if (dtype == MOJOLEARN_DTYPE_BOOL32) {
@@ -4854,8 +4977,7 @@ SEXP ml_attribute(SEXP state, SEXP name) {
         if (items < 0 || items > INT_MAX) Rf_error("mojolearn: attribute %s has %lld items", attribute, (long long)items);
         SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)items));
         for (int64_t i = 0; i < items; i++) {  /* one read per item of the core's list */
-            SET_VECTOR_ELT(out, (R_xlen_t)i, ml_attribute_value(h, attribute, i, rank > 2 ? 2 : rank, extents,
-                                                                form[5]));
+            SET_VECTOR_ELT(out, (R_xlen_t)i, ml_attribute_value(h, attribute, i, 0, extents, form[5]));
         }
         UNPROTECT(1);
         return out;

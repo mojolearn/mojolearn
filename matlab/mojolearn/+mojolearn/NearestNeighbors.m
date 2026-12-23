@@ -10,9 +10,9 @@ classdef NearestNeighbors < mojolearn.Model
 %     radius: Default radius of `radius_neighbors` and `radius_neighbors_graph` (float, default 1.0).
 %     algorithm: 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused (str, default "auto").
 %     leaf_size: Accepted for scikit-learn compatibility; ignored (int, default 30).
-%     metric: Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used (str, default "minkowski").
+%     metric: Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights (str, default "minkowski").
 %     p: Minkowski exponent, read only by metric='minkowski' (or 'lp') (float, default 2).
-%     metric_params: Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p (dict|None, default null).
+%     metric_params: Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword (dict|None, default null).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     query_tile: Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose) (int, default 0).
 %     device: Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -30,7 +30,7 @@ classdef NearestNeighbors < mojolearn.Model
         n_features_in_  % Number of features seen at `fit`.
         used_query_tile_  % Query batch size the last `kneighbors` call ran with.
         effective_metric_  % The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1.
-        effective_metric_params_  % The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty.
+        effective_metric_params_  % The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty.
         n_candidate_distances_  % Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one.
     end
 

@@ -10,7 +10,7 @@ classdef GaussianProcessClassifier < mojolearn.Model
 %     optimizer: Only None (or 'none') is accepted: the kernel's hyperparameters are kept as passed, so the fitted kernel_ is the kernel given. scikit-learn's default 'fmin_l_bfgs_b' optimizes them; with a kernel that has no free hyperparameter the two agree (None, default null).
 %     n_restarts_optimizer: Only 0 is accepted (int, default 0).
 %     max_iter_predict: Maximum number of Newton iterations per binary fit (int, default 100).
-%     warm_start: Only False is accepted (bool, default false).
+%     warm_start: When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); after it, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit (bool, default false).
 %     copy_X_train: Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory (bool, default true).
 %     random_state: Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     multi_class: Only 'one_vs_rest' runs; 'one_vs_one' is refused (str, default "one_vs_rest").
@@ -35,7 +35,7 @@ classdef GaussianProcessClassifier < mojolearn.Model
         L_  % The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.
         pi_  % The binary model's training probabilities at the mode, two classes only.
         W_sr_  % The binary model's square root of W, two classes only.
-        kernel_  % The fitted kernel (the kernel passed, as used).
+        kernel_  % The fitted kernel (the kernel passed, as used); for more than two classes a CompoundKernel, one kernel per one-vs-rest fit.
         estimators_  % The binary Laplace models: one, or one per class past two.
         input_copied_  % Whether fit had to copy X to reach float32 C order.
     end
@@ -109,12 +109,20 @@ classdef GaussianProcessClassifier < mojolearn.Model
         end
 
         function varargout = log_marginal_likelihood(obj, varargin)
-            %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel). The log marginal likelihood computed during fit, a float64 value: the binary fit's, or with more than two classes the mean over the one-vs-rest fits. Only theta=None and eval_gradient=False are served: a theta raises NotImplementedError and a true eval_gradient an error. Raises an error before fit.
-            %   theta: Only None is accepted: the value computed during fit (list|None, default null).
-            %   eval_gradient: Only False is accepted (a gradient needs a theta) (bool, default false).
-            %   clone_kernel: Accepted for scikit-learn compatibility; ignored (bool, default true).
-            %   Returns log_likelihood: The log marginal likelihood computed during fit
-            %     (log_marginal_likelihood_value_).
+            %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel). The log marginal likelihood of the Laplace approximation, a float64 value: the binary problem's, or with more than two classes the mean over the one-vs-rest problems. With theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is evaluated at those hyperparameters: one theta for every class, or with more than two classes n_classes thetas after one another, each class at its own. Each evaluation searches for the mode for at most max_iter_predict iterations: from zero, or with warm_start=True from the mode the fit or the last evaluation found, so there the value also depends on the calls before it. With eval_gradient=True, for two classes, its gradient with respect to theta comes with it (returned as the pair (value, gradient)). kernel_ keeps the hyperparameters of the fit unless clone_kernel is False. Raises an error before fit, for eval_gradient=True without theta, and NotImplementedError for eval_gradient=True with more than two classes, as in scikit-learn.
+            %   theta: None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters
+            %     (one entry per kernel_.n_dims, or n_classes times as many with more than two classes), at which the
+            %     likelihood is evaluated (list|float|int|None, default null).
+            %   eval_gradient: Also return the gradient with respect to theta; requires a theta and two classes (bool,
+            %     default false).
+            %   clone_kernel: True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn:
+            %     predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and
+            %     W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel:
+            %     read estimators_[i].kernel_ (kernel_ then raises ValueError). The value is the same (bool, default
+            %     true).
+            %   Returns log_likelihood: The log marginal likelihood.
+            %   Returns gradient: Its gradient with respect to theta, one entry per entry of theta; only with
+            %     eval_gradient=True.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('log_marginal_likelihood', varargin{:});
         end
     end

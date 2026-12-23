@@ -267,8 +267,8 @@ end
 
 function t_typed_function_37()
 % cluster.spectral_clustering
-mojolearn.cluster.spectral_clustering(typed_array(2, 0), 'n_clusters', int64(2), 'eigen_solver', 'a', 'verbose', true);
-typed_check(last_record(), {{'function cluster.spectral_clustering', {}}, {'array affinity', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value eigen_solver', {'kind=TEXT', 'text=a'}}, {'value verbose', {'kind=BOOL', 'number=1'}}});
+mojolearn.cluster.spectral_clustering(typed_array(2, 0), 'n_clusters', int64(2), 'eigen_solver', 'arpack', 'verbose', true);
+typed_check(last_record(), {{'function cluster.spectral_clustering', {}}, {'array affinity', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value eigen_solver', {'kind=TEXT', 'text=arpack'}}, {'value verbose', {'kind=BOOL', 'number=1'}}});
 end
 
 function t_typed_function_38()

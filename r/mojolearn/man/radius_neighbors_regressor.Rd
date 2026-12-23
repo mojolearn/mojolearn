@@ -14,8 +14,8 @@ radius_neighbors_regressor(radius = 1.0, ..., weights = "uniform", algorithm = "
 \item{algorithm}{Accepted for scikit-learn compatibility; every value runs the same exact search (default "auto").}
 \item{leaf_size}{Accepted for scikit-learn compatibility; no tree is built (default 30).}
 \item{p}{Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1 (default 2).}
-\item{metric}{A true metric, by name (default "minkowski").}
-\item{metric_params}{Accepted for scikit-learn compatibility; no metric here takes extra keywords (default NULL).}
+\item{metric}{A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params (default "minkowski").}
+\item{metric_params}{Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; not read (default NULL).}
 \item{device}{Where the estimator runs: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

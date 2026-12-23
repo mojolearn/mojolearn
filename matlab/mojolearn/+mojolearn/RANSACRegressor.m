@@ -12,9 +12,9 @@ classdef RANSACRegressor < mojolearn.Model
 %     is_data_valid: None only: a Python callable cannot run inside the library (None, default null).
 %     is_model_valid: None only: a Python callable cannot run inside the library (None, default null).
 %     max_trials: The most trials (random subsets); may be inf, then the trials end by the stop rules alone (int|float, default 100).
-%     max_skips: The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end (int|float, default 1e+308).
-%     stop_n_inliers: Stop once a model has at least this many inliers (int|float, default 1e+308).
-%     stop_score: Stop once a model's R^2 on its inliers is at least this (float, default 1e+308).
+%     max_skips: The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end (int|float, default Inf).
+%     stop_n_inliers: Stop once a model has at least this many inliers (int|float, default Inf).
+%     stop_score: Stop once a model's R^2 on its inliers is at least this (float, default Inf).
 %     stop_probability: Stop once the trials run make it this probable that one subset held only inliers (the trial bound shrinks with the best inlier share, as scikit-learn's) (float, default 0.99).
 %     loss: A row's loss: 'absolute_error' |y - prediction| or 'squared_error' (y - prediction)^2, summed over targets. A Python callable is refused (it cannot run inside the library) (str, default "absolute_error").
 %     random_state: Seed of the random subsets. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run (scikit-learn draws a fresh seed for None); the subsets are Mojolearn's own counter-based draws, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).

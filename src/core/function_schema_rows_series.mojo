@@ -475,11 +475,11 @@ comptime _L616: StaticString = "i289534518;s7:softmaxs15:special.softmaxs24:mojo
 comptime _E617: StaticString = "i3254603273;s11:log_softmaxi-1;i0;i24;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:axisi14;i3;i3;i2;i0;i4;d0;s0:i176;t37257;i4;i10;i5;i2;i170;i6;i105;i1;i78;i0;i22;i18;i23;i4;i24;d0;.i78;i2;i22;i18;i23;i4;i24;d2;i22;i19;i23;i0;i24;d0;.i78;i7;i22;i18;i23;i4;i24;d1;..i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t2537;i170;i64;i23;t2575;.."
 comptime _L617: StaticString = "i289534518;s11:log_softmaxs19:special.log_softmaxs24:mojolearn.special.lse.v1i2;i0;i3;i23;i1;i10;s1:xi1;i0;i13;i0;i1;s4:datai11;t37491;i13;i124446;i23;i0;i27;i1;.i11;s1:si2;i0;i13;i-1;i22;i1;.i14;i3;i15;i3;i22;i2;i23;i20;i24;i1;."
 # kpss_test
-comptime _E717: StaticString = "i3254603273;s9:kpss_testi-1;i0;i8;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t2537;i170;i64;i23;t2575;.i12;s1:di2;i3;i3;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i2;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s1:Di2;i3;i3;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i3;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s1:si2;i3;i3;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i4;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s14:pval_thresholdi2;i3;i3;i2;i0;i1;x3fa999999999999as0:i176;t4351;i4;i1;i5;i7;i169;i0;i105;i1;i38;i2;.i12;s16:return_statistici1;i3;i3;i2;i0;i2;d0;s0:i176;t2131;i4;i2;i5;i6;i169;i0;i105;i1;.."
-comptime _L717: StaticString = "i289534518;s9:kpss_tests9:kpss_tests29:mojolearn.tsa.stationarity.v1i0;i0;i5;i7;i1;i8;s1:ni9;i0;i8;s1:ki9;i1;i10;s1:yi1;i0;i12;i0;i1;s4:datai6;i0;i7;i1;i12;t37761;i20;i1;.i11;s10:stationaryi1;i4;i1;i1;i7;i1;.i11;s9:statistici1;i0;i1;i2;i7;i1;i18;i6;i19;i0;i20;i0;.i14;i3;i15;i3;."
+comptime _E783: StaticString = "i3254603273;s9:kpss_testi-1;i0;i8;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t2537;i170;i64;i23;t2575;.i12;s1:di2;i3;i3;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i2;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s1:Di2;i3;i3;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i3;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s1:si2;i3;i3;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i4;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s14:pval_thresholdi2;i3;i3;i2;i0;i1;x3fa999999999999as0:i176;t4351;i4;i1;i5;i7;i169;i0;i105;i1;i38;i2;.i12;s16:return_statistici1;i3;i3;i2;i0;i2;d0;s0:i176;t2131;i4;i2;i5;i6;i169;i0;i105;i1;.."
+comptime _L783: StaticString = "i289534518;s9:kpss_tests9:kpss_tests29:mojolearn.tsa.stationarity.v1i0;i0;i5;i7;i1;i8;s1:ni9;i0;i8;s1:ki9;i1;i10;s1:yi1;i0;i12;i0;i1;s4:datai6;i0;i7;i1;i12;t37761;i20;i1;.i11;s10:stationaryi1;i4;i1;i1;i7;i1;.i11;s9:statistici1;i0;i1;i2;i7;i1;i18;i6;i19;i0;i20;i0;.i14;i3;i15;i3;."
 # select_d
-comptime _E718: StaticString = "i3254603273;s8:select_di-1;i0;i8;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t2537;i170;i64;i23;t2575;.i12;s1:Di2;i1;i1;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i3;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s5:d_maxi2;i1;i1;i2;i0;i4;d0;s0:i176;t37836;i4;i2;i5;i5;i169;i1;i6;i1;i105;i1;i8;d-1;i38;i1;.i12;s1:si2;i3;i3;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i4;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s14:pval_thresholdi2;i3;i3;i2;i0;i1;x3fa999999999999as0:i176;t4351;i4;i1;i5;i7;i169;i0;i105;i1;i38;i2;.."
-comptime _L718: StaticString = "i289534518;s8:select_ds8:select_ds29:mojolearn.tsa.stationarity.v1i1;i0;i5;i7;i1;i8;s1:ni9;i0;i8;s1:ki9;i1;i10;s1:yi1;i0;i12;i0;i1;s4:datai6;i0;i7;i1;i12;t37865;i20;i1;.i11;s1:di1;i2;i1;i3;i7;i1;.i14;i3;i15;i3;."
+comptime _E784: StaticString = "i3254603273;s8:select_di-1;i0;i8;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t2537;i170;i64;i23;t2575;.i12;s1:Di2;i1;i1;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i3;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s5:d_maxi2;i1;i1;i2;i0;i4;d0;s0:i176;t37836;i4;i2;i5;i5;i169;i1;i6;i1;i105;i1;i8;d-1;i38;i1;.i12;s1:si2;i3;i3;i2;i0;i0;d0;s0:i176;t37724;i4;i2;i5;i4;i169;i1;i6;i1;i105;i1;i38;i1;.i12;s14:pval_thresholdi2;i3;i3;i2;i0;i1;x3fa999999999999as0:i176;t4351;i4;i1;i5;i7;i169;i0;i105;i1;i38;i2;.."
+comptime _L784: StaticString = "i289534518;s8:select_ds8:select_ds29:mojolearn.tsa.stationarity.v1i1;i0;i5;i7;i1;i8;s1:ni9;i0;i8;s1:ki9;i1;i10;s1:yi1;i0;i12;i0;i1;s4:datai6;i0;i7;i1;i12;t37865;i20;i1;.i11;s1:di1;i2;i1;i3;i7;i1;.i14;i3;i15;i3;."
 
 
 def function_schema_rows_series(index: Int, params: Bool) raises -> PackedText:
@@ -1105,12 +1105,12 @@ def function_schema_rows_series(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E617, _P0)
         return packed_text(_L617, _P0)
-    if index == 717:
+    if index == 783:
         if params:
-            return packed_text(_E717, _P0)
-        return packed_text(_L717, _P0)
-    if index == 718:
+            return packed_text(_E783, _P0)
+        return packed_text(_L783, _P0)
+    if index == 784:
         if params:
-            return packed_text(_E718, _P0)
-        return packed_text(_L718, _P0)
+            return packed_text(_E784, _P0)
+        return packed_text(_L784, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the series rows (an internal error: the tables of this build disagree; please report it)")

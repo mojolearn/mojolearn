@@ -9,7 +9,7 @@ classdef BasicBlock < mojolearn.Model
 %     planes: Channels of the output (int, required).
 %     stride: Stride of the first convolution (int, default 1).
 %     downsample: Use the 1 x 1 convolution on the shortcut; None decides from the shapes (bool|None, default null).
-%     random_state: Seed of the initial weights. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default 0).
+%     random_state: Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     input_shape: (C, H, W) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

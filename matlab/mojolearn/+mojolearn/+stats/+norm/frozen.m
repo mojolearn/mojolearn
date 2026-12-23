@@ -1,5 +1,5 @@
 function d = frozen(varargin)
-%FROZEN  The frozen form of mojolearn.stats.norm (scipy.stats' frozen distribution): it keeps the arguments and each of its functions (cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf) calls the function of that name with them (the same call, so the same answer, bit for bit).
+%FROZEN  The frozen form of mojolearn.stats.norm (scipy.stats' frozen distribution): it keeps the arguments and each of its functions (cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) calls the function of that name with them (the same call, so the same answer, bit for bit).
 %   d = mojolearn.stats.norm.frozen(loc, scale, Name, Value, ...)
 %   d.cdf(x) is mojolearn.stats.norm.cdf(x, loc, scale, Name, Value, ...); d.args holds the arguments.
 %
@@ -22,4 +22,15 @@ d.ppf = @(q) mojolearn.stats.norm.ppf(q, held{:});
 d.isf = @(q) mojolearn.stats.norm.isf(q, held{:});
 d.pdf = @(x) mojolearn.stats.norm.pdf(x, held{:});
 d.logpdf = @(x) mojolearn.stats.norm.logpdf(x, held{:});
+d.mean = @() mojolearn.stats.norm.mean(held{:});
+d.var = @() mojolearn.stats.norm.var(held{:});
+d.std = @() mojolearn.stats.norm.std(held{:});
+d.median = @() mojolearn.stats.norm.median(held{:});
+d.support = @() mojolearn.stats.norm.support(held{:});
+d.interval = @(confidence) mojolearn.stats.norm.interval(confidence, held{:});
+d.stats = @(varargin) mojolearn.stats.norm.stats(held{:}, varargin{:});
+d.moment = @(order) mojolearn.stats.norm.moment(order, held{:});
+d.entropy = @() mojolearn.stats.norm.entropy(held{:});
+d.expect = @(varargin) mojolearn.stats.norm.expect(held{:}, varargin{:});
+d.rvs = @(varargin) mojolearn.stats.norm.rvs(held{:}, varargin{:});
 end

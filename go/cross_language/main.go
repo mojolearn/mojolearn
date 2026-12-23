@@ -421,21 +421,63 @@ func main() {
 	// state_import_model
 	{
 		run++
-		x := make([]float32, 784)
-		for k := range x {
-			x[k] = 0.5
+		x0 := make([]float32, 784)
+		for k := range x0 {
+			x0[k] = 0.5
 		}
 		p, err := mojolearn.ImportModel(mojolearn.ImportModelSource(mojolearn.Str("mnist-12-opset13.onnx")))
 		if err != nil {
 			refused("state_import_model", "Plus214_Output_0", err)
 		} else {
-			o, err := p.Run(map[string]mojolearn.Array{"Input3": &mojolearn.Tensor[float32]{Extents: []int{1, 1, 28, 28}, Data: x}})
+			o, err := p.Run(map[string]mojolearn.Array{"Input3": &mojolearn.Tensor[float32]{Extents: []int{1, 1, 28, 28}, Data: x0}})
 			if err != nil {
 				refused("state_import_model", "Plus214_Output_0", err)
-			} else if len(o.Items) == 0 || o.Items[0].Array == nil {
-				refused("state_import_model", "Plus214_Output_0", fmt.Errorf("the run answered no output in its list outputs"))
+			} else if len(o.Items) <= 0 || o.Items[0].Array == nil {
+				refused("state_import_model", "Plus214_Output_0", fmt.Errorf("the run answered no such output in its list outputs"))
 			} else {
 				digest("state_import_model", "Plus214_Output_0", o.Items[0].Array)
+			}
+			p.Release()
+		}
+	}
+	// state_import_mobilenet
+	{
+		run++
+		x0 := make([]float32, 150528)
+		for k := range x0 {
+			x0[k] = 0.5
+		}
+		p, err := mojolearn.ImportModel(mojolearn.ImportModelSource(mojolearn.Str("mobilenet_v3_small.onnx")))
+		if err != nil {
+			refused("state_import_mobilenet", "addmm_1", err)
+		} else {
+			o, err := p.Run(map[string]mojolearn.Array{"x": &mojolearn.Tensor[float32]{Extents: []int{1, 3, 224, 224}, Data: x0}})
+			if err != nil {
+				refused("state_import_mobilenet", "addmm_1", err)
+			} else if len(o.Items) <= 0 || o.Items[0].Array == nil {
+				refused("state_import_mobilenet", "addmm_1", fmt.Errorf("the run answered no such output in its list outputs"))
+			} else {
+				digest("state_import_mobilenet", "addmm_1", o.Items[0].Array)
+			}
+			p.Release()
+		}
+	}
+	// state_import_bert
+	{
+		run++
+		x0 := []int64{101, 1996, 2168, 9017, 2006, 2296, 2051, 1998, 3086, 1010, 1012, 102, 0, 0, 0, 0}
+		x1 := []int64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0}
+		p, err := mojolearn.ImportModel(mojolearn.ImportModelSource(mojolearn.Str("bert_tiny.onnx")))
+		if err != nil {
+			refused("state_import_bert", "pooler_output", err)
+		} else {
+			o, err := p.Run(map[string]mojolearn.Array{"input_ids": &mojolearn.Tensor[int64]{Extents: []int{1, 16}, Data: x0}, "attention_mask": &mojolearn.Tensor[int64]{Extents: []int{1, 16}, Data: x1}})
+			if err != nil {
+				refused("state_import_bert", "pooler_output", err)
+			} else if len(o.Items) <= 1 || o.Items[1].Array == nil {
+				refused("state_import_bert", "pooler_output", fmt.Errorf("the run answered no such output in its list outputs"))
+			} else {
+				digest("state_import_bert", "pooler_output", o.Items[1].Array)
 			}
 			p.Release()
 		}

@@ -9,13 +9,13 @@ ridge_cv(alphas = c(0.1, 1.0, 10.0), ..., fit_intercept = TRUE, scoring = NULL, 
     numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{alphas}{The candidate penalty strengths, each > 0 (default c(0.1, 1.0, 10.0)).}
+\item{alphas}{The candidate penalty strengths, each > 0; with a cv 0 is allowed (default c(0.1, 1.0, 10.0)).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
-\item{scoring}{Only None (the R^2 of the held-out rows) is supported (default NULL).}
+\item{scoring}{The name of the regression scorer that chooses the alpha ('r2', 'neg_mean_squared_error', 'neg_mean_absolute_error', 'neg_root_mean_squared_error', 'explained_variance', ...). With cv=None it scores the leave-one-out predictions, which `cv_results_` then holds; with a cv, each split's held-out rows. None: the leave-one-out squared error with cv=None, the R^2 of the held-out rows otherwise (default NULL).}
 \item{cv}{None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs (default NULL).}
 \item{gcv_mode}{Accepted for scikit-learn compatibility; ignored (default NULL).}
-\item{store_cv_results}{Keep the leave-one-out errors of each alpha (cv=None only) (default FALSE).}
-\item{alpha_per_target}{Only False is supported (default FALSE).}
+\item{store_cv_results}{Keep the leave-one-out errors of each target and alpha (cv=None only) (default FALSE).}
+\item{alpha_per_target}{Whether to choose the alpha of each target of a 2-D `y` separately, on that target's own leave-one-out error (cv=None only): `alpha_` and `best_score_` then have shape (n_targets,). False: one alpha for every target, by the mean error over the targets. With one target both choose the same alpha (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

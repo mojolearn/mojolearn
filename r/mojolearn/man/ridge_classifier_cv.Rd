@@ -9,9 +9,9 @@ ridge_classifier_cv(alphas = c(0.1, 1.0, 10.0), ..., fit_intercept = TRUE, scori
     device = NULL)
 }
 \arguments{
-\item{alphas}{The candidate penalty strengths, each > 0 (default c(0.1, 1.0, 10.0)).}
+\item{alphas}{The candidate penalty strengths, each > 0; with a cv 0 is allowed (default c(0.1, 1.0, 10.0)).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
-\item{scoring}{Only None (the leave-one-out squared error with cv=None, the accuracy of the held-out rows otherwise) is supported (default NULL).}
+\item{scoring}{The name of the classification scorer that chooses the alpha ('accuracy', 'balanced_accuracy', 'f1', 'f1_macro', 'roc_auc', ...). With a cv it scores each split's held-out rows. With cv=None it scores the classes the leave-one-out predictions give (the largest of a row; for two classes the sign), or the predictions themselves for a scorer of decision values. For two classes with cv=None scikit-learn 1.9.1 scores against a constant class, and Mojolearn scores the predictions. With cv=None `cv_results_` holds the predictions. The scorers of a positive class read the label 1. None: the leave-one-out squared error with cv=None, the accuracy of the held-out rows otherwise (default NULL).}
 \item{cv}{None: efficient leave-one-out; an int: that many stratified folds; also one of mojolearn's splitters or a list of (train, test) index pairs (default NULL).}
 \item{class_weight}{Weights of the classes (folded into the sample weights, as scikit-learn's): None, 'balanced' or a dict of label: weight (default NULL).}
 \item{store_cv_results}{Keep the leave-one-out errors of each target and alpha (cv=None only) (default FALSE).}

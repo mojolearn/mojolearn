@@ -5,7 +5,7 @@ function varargout = spectral_clustering(varargin)
 %     affinity: an array (F32).
 %     n_clusters: The number of clusters (int, default 8).
 %     n_components: Eigenvectors of the embedding; None: n_clusters (int|None, default null).
-%     eigen_solver: None only: the one eigen-solver here (SpectralClustering's eigen_solver) (str|None, default null).
+%     eigen_solver: The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner (str|None, default null).
 %     random_state: Seed of the eigen-solver's start and the label assignment. None (the default) is the fixed seed 0, so an unseeded call gives the same labels on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     n_init: Restarts of the k-means label assignment (int, default 10).
 %     eigen_tol: Stopping tolerance of the eigen-solver; 'auto' is the solver's own 1e-5 (float|str, default "auto").

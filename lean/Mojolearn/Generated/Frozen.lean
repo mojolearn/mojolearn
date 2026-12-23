@@ -13,10 +13,11 @@ import Mojolearn.Generated.Functions.Part06
 import Mojolearn.Generated.Functions.Part07
 import Mojolearn.Generated.Functions.Part08
 import Mojolearn.Generated.Functions.Part09
+import Mojolearn.Generated.Functions.Part10
 
 namespace Mojolearn.Stats.Beta
 
-/-- The frozen form of `stats.beta` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+/-- The frozen form of `stats.beta` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
   a : NDArray
   b : NDArray
@@ -57,11 +58,55 @@ def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
 def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Stats.Beta.logpdf x d.a d.b d.loc d.scale d.device d.kwargs
 
+/-- `mean` (Python's `stats.beta.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.mean d.a d.b d.loc d.scale d.device d.kwargs
+
+/-- `var` (Python's `stats.beta.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.var d.a d.b d.loc d.scale d.device d.kwargs
+
+/-- `std` (Python's `stats.beta.std`) with the held arguments. -/
+def Frozen.std (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.std d.a d.b d.loc d.scale d.device d.kwargs
+
+/-- `median` (Python's `stats.beta.median`) with the held arguments. -/
+def Frozen.median (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.median d.a d.b d.loc d.scale d.device d.kwargs
+
+/-- `support` (Python's `stats.beta.support`) with the held arguments. -/
+def Frozen.support (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.support d.a d.b d.loc d.scale d.device d.kwargs
+
+/-- `interval` (Python's `stats.beta.interval`) with the held arguments. -/
+def Frozen.interval (d : Frozen) (confidence : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.interval confidence d.a d.b d.loc d.scale d.device d.kwargs
+
+/-- `stats` (Python's `stats.beta.stats`) with the held arguments. -/
+def Frozen.stats (d : Frozen) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.stats d.a d.b d.loc d.scale moments d.device d.kwargs
+
+/-- `moment` (Python's `stats.beta.moment`) with the held arguments. -/
+def Frozen.moment (d : Frozen) (order : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.moment order d.a d.b d.loc d.scale d.device d.kwargs
+
+/-- `entropy` (Python's `stats.beta.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.entropy d.a d.b d.loc d.scale d.device d.kwargs
+
+/-- `expect` (Python's `stats.beta.expect`) with the held arguments. -/
+def Frozen.expect (d : Frozen) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.expect d.a d.b d.loc d.scale func lb ub conditional d.device d.kwargs
+
+/-- `rvs` (Python's `stats.beta.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Beta.rvs d.a d.b d.loc d.scale size randomState d.device d.kwargs
+
 end Mojolearn.Stats.Beta
 
 namespace Mojolearn.Stats.Chi2
 
-/-- The frozen form of `stats.chi2` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+/-- The frozen form of `stats.chi2` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
   df : NDArray
   loc : Option NDArray := Option.none
@@ -101,11 +146,55 @@ def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
 def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Stats.Chi2.logpdf x d.df d.loc d.scale d.device d.kwargs
 
+/-- `mean` (Python's `stats.chi2.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.mean d.df d.loc d.scale d.device d.kwargs
+
+/-- `var` (Python's `stats.chi2.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.var d.df d.loc d.scale d.device d.kwargs
+
+/-- `std` (Python's `stats.chi2.std`) with the held arguments. -/
+def Frozen.std (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.std d.df d.loc d.scale d.device d.kwargs
+
+/-- `median` (Python's `stats.chi2.median`) with the held arguments. -/
+def Frozen.median (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.median d.df d.loc d.scale d.device d.kwargs
+
+/-- `support` (Python's `stats.chi2.support`) with the held arguments. -/
+def Frozen.support (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.support d.df d.loc d.scale d.device d.kwargs
+
+/-- `interval` (Python's `stats.chi2.interval`) with the held arguments. -/
+def Frozen.interval (d : Frozen) (confidence : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.interval confidence d.df d.loc d.scale d.device d.kwargs
+
+/-- `stats` (Python's `stats.chi2.stats`) with the held arguments. -/
+def Frozen.stats (d : Frozen) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.stats d.df d.loc d.scale moments d.device d.kwargs
+
+/-- `moment` (Python's `stats.chi2.moment`) with the held arguments. -/
+def Frozen.moment (d : Frozen) (order : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.moment order d.df d.loc d.scale d.device d.kwargs
+
+/-- `entropy` (Python's `stats.chi2.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.entropy d.df d.loc d.scale d.device d.kwargs
+
+/-- `expect` (Python's `stats.chi2.expect`) with the held arguments. -/
+def Frozen.expect (d : Frozen) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.expect d.df d.loc d.scale func lb ub conditional d.device d.kwargs
+
+/-- `rvs` (Python's `stats.chi2.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Chi2.rvs d.df d.loc d.scale size randomState d.device d.kwargs
+
 end Mojolearn.Stats.Chi2
 
 namespace Mojolearn.Stats.F
 
-/-- The frozen form of `stats.f` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+/-- The frozen form of `stats.f` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
   dfn : NDArray
   dfd : NDArray
@@ -146,11 +235,55 @@ def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
 def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Stats.F.logpdf x d.dfn d.dfd d.loc d.scale d.device d.kwargs
 
+/-- `mean` (Python's `stats.f.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.F.mean d.dfn d.dfd d.loc d.scale d.device d.kwargs
+
+/-- `var` (Python's `stats.f.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.F.var d.dfn d.dfd d.loc d.scale d.device d.kwargs
+
+/-- `std` (Python's `stats.f.std`) with the held arguments. -/
+def Frozen.std (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.F.std d.dfn d.dfd d.loc d.scale d.device d.kwargs
+
+/-- `median` (Python's `stats.f.median`) with the held arguments. -/
+def Frozen.median (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.F.median d.dfn d.dfd d.loc d.scale d.device d.kwargs
+
+/-- `support` (Python's `stats.f.support`) with the held arguments. -/
+def Frozen.support (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.F.support d.dfn d.dfd d.loc d.scale d.device d.kwargs
+
+/-- `interval` (Python's `stats.f.interval`) with the held arguments. -/
+def Frozen.interval (d : Frozen) (confidence : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.F.interval confidence d.dfn d.dfd d.loc d.scale d.device d.kwargs
+
+/-- `stats` (Python's `stats.f.stats`) with the held arguments. -/
+def Frozen.stats (d : Frozen) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.F.stats d.dfn d.dfd d.loc d.scale moments d.device d.kwargs
+
+/-- `moment` (Python's `stats.f.moment`) with the held arguments. -/
+def Frozen.moment (d : Frozen) (order : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.F.moment order d.dfn d.dfd d.loc d.scale d.device d.kwargs
+
+/-- `entropy` (Python's `stats.f.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.F.entropy d.dfn d.dfd d.loc d.scale d.device d.kwargs
+
+/-- `expect` (Python's `stats.f.expect`) with the held arguments. -/
+def Frozen.expect (d : Frozen) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.F.expect d.dfn d.dfd d.loc d.scale func lb ub conditional d.device d.kwargs
+
+/-- `rvs` (Python's `stats.f.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.F.rvs d.dfn d.dfd d.loc d.scale size randomState d.device d.kwargs
+
 end Mojolearn.Stats.F
 
 namespace Mojolearn.Stats.Gamma
 
-/-- The frozen form of `stats.gamma` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+/-- The frozen form of `stats.gamma` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
   a : NDArray
   loc : Option NDArray := Option.none
@@ -190,11 +323,55 @@ def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
 def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Stats.Gamma.logpdf x d.a d.loc d.scale d.device d.kwargs
 
+/-- `mean` (Python's `stats.gamma.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.mean d.a d.loc d.scale d.device d.kwargs
+
+/-- `var` (Python's `stats.gamma.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.var d.a d.loc d.scale d.device d.kwargs
+
+/-- `std` (Python's `stats.gamma.std`) with the held arguments. -/
+def Frozen.std (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.std d.a d.loc d.scale d.device d.kwargs
+
+/-- `median` (Python's `stats.gamma.median`) with the held arguments. -/
+def Frozen.median (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.median d.a d.loc d.scale d.device d.kwargs
+
+/-- `support` (Python's `stats.gamma.support`) with the held arguments. -/
+def Frozen.support (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.support d.a d.loc d.scale d.device d.kwargs
+
+/-- `interval` (Python's `stats.gamma.interval`) with the held arguments. -/
+def Frozen.interval (d : Frozen) (confidence : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.interval confidence d.a d.loc d.scale d.device d.kwargs
+
+/-- `stats` (Python's `stats.gamma.stats`) with the held arguments. -/
+def Frozen.stats (d : Frozen) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.stats d.a d.loc d.scale moments d.device d.kwargs
+
+/-- `moment` (Python's `stats.gamma.moment`) with the held arguments. -/
+def Frozen.moment (d : Frozen) (order : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.moment order d.a d.loc d.scale d.device d.kwargs
+
+/-- `entropy` (Python's `stats.gamma.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.entropy d.a d.loc d.scale d.device d.kwargs
+
+/-- `expect` (Python's `stats.gamma.expect`) with the held arguments. -/
+def Frozen.expect (d : Frozen) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.expect d.a d.loc d.scale func lb ub conditional d.device d.kwargs
+
+/-- `rvs` (Python's `stats.gamma.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Gamma.rvs d.a d.loc d.scale size randomState d.device d.kwargs
+
 end Mojolearn.Stats.Gamma
 
 namespace Mojolearn.Stats.Norm
 
-/-- The frozen form of `stats.norm` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+/-- The frozen form of `stats.norm` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
   loc : Option NDArray := Option.none
   scale : Option NDArray := Option.none
@@ -233,11 +410,55 @@ def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
 def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Stats.Norm.logpdf x d.loc d.scale d.device d.kwargs
 
+/-- `mean` (Python's `stats.norm.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.mean d.loc d.scale d.device d.kwargs
+
+/-- `var` (Python's `stats.norm.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.var d.loc d.scale d.device d.kwargs
+
+/-- `std` (Python's `stats.norm.std`) with the held arguments. -/
+def Frozen.std (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.std d.loc d.scale d.device d.kwargs
+
+/-- `median` (Python's `stats.norm.median`) with the held arguments. -/
+def Frozen.median (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.median d.loc d.scale d.device d.kwargs
+
+/-- `support` (Python's `stats.norm.support`) with the held arguments. -/
+def Frozen.support (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.support d.loc d.scale d.device d.kwargs
+
+/-- `interval` (Python's `stats.norm.interval`) with the held arguments. -/
+def Frozen.interval (d : Frozen) (confidence : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.interval confidence d.loc d.scale d.device d.kwargs
+
+/-- `stats` (Python's `stats.norm.stats`) with the held arguments. -/
+def Frozen.stats (d : Frozen) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.stats d.loc d.scale moments d.device d.kwargs
+
+/-- `moment` (Python's `stats.norm.moment`) with the held arguments. -/
+def Frozen.moment (d : Frozen) (order : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.moment order d.loc d.scale d.device d.kwargs
+
+/-- `entropy` (Python's `stats.norm.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.entropy d.loc d.scale d.device d.kwargs
+
+/-- `expect` (Python's `stats.norm.expect`) with the held arguments. -/
+def Frozen.expect (d : Frozen) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.expect d.loc d.scale func lb ub conditional d.device d.kwargs
+
+/-- `rvs` (Python's `stats.norm.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Norm.rvs d.loc d.scale size randomState d.device d.kwargs
+
 end Mojolearn.Stats.Norm
 
 namespace Mojolearn.Stats.T
 
-/-- The frozen form of `stats.t` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+/-- The frozen form of `stats.t` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.cdf`, `Frozen.sf`, `Frozen.logcdf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.pdf`, `Frozen.logpdf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
   df : NDArray
   loc : Option NDArray := Option.none
@@ -276,5 +497,49 @@ def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
 /-- `logpdf` (Python's `stats.t.logpdf`) with the held arguments. -/
 def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Stats.T.logpdf x d.df d.loc d.scale d.device d.kwargs
+
+/-- `mean` (Python's `stats.t.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.T.mean d.df d.loc d.scale d.device d.kwargs
+
+/-- `var` (Python's `stats.t.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.T.var d.df d.loc d.scale d.device d.kwargs
+
+/-- `std` (Python's `stats.t.std`) with the held arguments. -/
+def Frozen.std (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.T.std d.df d.loc d.scale d.device d.kwargs
+
+/-- `median` (Python's `stats.t.median`) with the held arguments. -/
+def Frozen.median (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.T.median d.df d.loc d.scale d.device d.kwargs
+
+/-- `support` (Python's `stats.t.support`) with the held arguments. -/
+def Frozen.support (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.T.support d.df d.loc d.scale d.device d.kwargs
+
+/-- `interval` (Python's `stats.t.interval`) with the held arguments. -/
+def Frozen.interval (d : Frozen) (confidence : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.T.interval confidence d.df d.loc d.scale d.device d.kwargs
+
+/-- `stats` (Python's `stats.t.stats`) with the held arguments. -/
+def Frozen.stats (d : Frozen) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.T.stats d.df d.loc d.scale moments d.device d.kwargs
+
+/-- `moment` (Python's `stats.t.moment`) with the held arguments. -/
+def Frozen.moment (d : Frozen) (order : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.T.moment order d.df d.loc d.scale d.device d.kwargs
+
+/-- `entropy` (Python's `stats.t.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.T.entropy d.df d.loc d.scale d.device d.kwargs
+
+/-- `expect` (Python's `stats.t.expect`) with the held arguments. -/
+def Frozen.expect (d : Frozen) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.T.expect d.df d.loc d.scale func lb ub conditional d.device d.kwargs
+
+/-- `rvs` (Python's `stats.t.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.T.rvs d.df d.loc d.scale size randomState d.device d.kwargs
 
 end Mojolearn.Stats.T

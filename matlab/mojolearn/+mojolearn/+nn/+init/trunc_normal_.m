@@ -1,5 +1,5 @@
 function varargout = trunc_normal_(varargin)
-%TRUNC_NORMAL_  Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
+%TRUNC_NORMAL_  Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
 %   [result] = mojolearn.nn.init.trunc_normal_(tensor, mean, std, a, b, generator, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     tensor: an array (F32).
@@ -7,7 +7,7 @@ function varargout = trunc_normal_(varargin)
 %     std: The standard deviation of the normal distribution (float, default 1.0).
 %     a: The lower end of the truncation (float, default -2.0).
 %     b: The upper end of the truncation (float, default 2.0).
-%     generator: The Generator to draw from (its next stream); None draws new values each call (estimator|None, default null).
+%     generator: The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape get different values, and the program gets the same values on every run and every device. Calls made at the same time on several threads take their values in the order they happen to run: give each thread a Generator of its own (estimator|None, default null).
 %     device: Where the draws run: None uses this library's device; every device gives the same values (str|None, default null).
 %   Outputs, in this order: result
 %

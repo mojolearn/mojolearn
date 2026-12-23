@@ -212,14 +212,51 @@ def state_case_1() raises:
     var imported = function_call(function_id("import_model"), keys, values, List[String](), List[FunctionArray]())
     var answered = imported.take_state("program", 0)
     var program = ImportedProgram(wrapped=answered.member())
-    var x = List[Float32](length=784, fill=0.5)
-    var extents: List[Int] = [1, 1, 28, 28]
     var arrays = List[MemberMatrix]()
-    arrays.append(MemberMatrix(Int(x.unsafe_ptr()), 784, 0, MEMBER_F32).with_shape(extents))
+    var x0 = List[Float32](length=784, fill=0.5)
+    var extents0: List[Int] = [1, 1, 28, 28]
+    arrays.append(MemberMatrix(Int(x0.unsafe_ptr()), 784, 0, MEMBER_F32).with_shape(extents0))
     var array_keys: List[String] = ["Input3"]
     var answer = program.run(array_keys, arrays)
-    _ = len(x) + len(extents)
+    _ = len(x0) + len(extents0)
     digest_line("state_import_model", "Plus214_Output_0", field_array(answer, String("outputs.0"), "F32"), "F32", "F64")
+
+
+def state_case_2() raises:
+    """state_import_mobilenet."""
+    var keys: List[String] = ["source"]
+    var values = List[SchemaValue]()
+    values.append(named_text(String("mobilenet_v3_small.onnx")))
+    var imported = function_call(function_id("import_model"), keys, values, List[String](), List[FunctionArray]())
+    var answered = imported.take_state("program", 0)
+    var program = ImportedProgram(wrapped=answered.member())
+    var arrays = List[MemberMatrix]()
+    var x0 = List[Float32](length=150528, fill=0.5)
+    var extents0: List[Int] = [1, 3, 224, 224]
+    arrays.append(MemberMatrix(Int(x0.unsafe_ptr()), 150528, 0, MEMBER_F32).with_shape(extents0))
+    var array_keys: List[String] = ["x"]
+    var answer = program.run(array_keys, arrays)
+    _ = len(x0) + len(extents0)
+    digest_line("state_import_mobilenet", "addmm_1", field_array(answer, String("outputs.0"), "F32"), "F32", "F64")
+
+
+def state_case_3() raises:
+    """state_import_bert."""
+    var keys: List[String] = ["source"]
+    var values = List[SchemaValue]()
+    values.append(named_text(String("bert_tiny.onnx")))
+    var imported = function_call(function_id("import_model"), keys, values, List[String](), List[FunctionArray]())
+    var answered = imported.take_state("program", 0)
+    var program = ImportedProgram(wrapped=answered.member())
+    var arrays = List[MemberMatrix]()
+    var x0: List[Int64] = [101, 1996, 2168, 9017, 2006, 2296, 2051, 1998, 3086, 1010, 1012, 102, 0, 0, 0, 0]
+    arrays.append(MemberMatrix(Int(x0.unsafe_ptr()), 1, 16, MEMBER_I64))
+    var x1: List[Int64] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0]
+    arrays.append(MemberMatrix(Int(x1.unsafe_ptr()), 1, 16, MEMBER_I64))
+    var array_keys: List[String] = ["input_ids", "attention_mask"]
+    var answer = program.run(array_keys, arrays)
+    _ = len(x0) + len(x1)
+    digest_line("state_import_bert", "pooler_output", field_array(answer, String("outputs.1"), "F32"), "F32", "F64")
 
 
 def case_0() raises:
@@ -1262,6 +1299,16 @@ def run() raises -> Int:
         state_case_1()
     except error:
         refused("state_import_model", "Plus214_Output_0", String(error))
+    ran += 1
+    try:
+        state_case_2()
+    except error:
+        refused("state_import_mobilenet", "addmm_1", String(error))
+    ran += 1
+    try:
+        state_case_3()
+    except error:
+        refused("state_import_bert", "pooler_output", String(error))
     print("XLANG_END\t" + String(ran))
     return 0
 

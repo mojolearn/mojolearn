@@ -207,9 +207,9 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return err
 		}, []typedLine{{"function cluster.mean_shift", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array seeds", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value bandwidth", []string{"kind=FLOAT", "number=0.5"}}, {"value bin_seeding", []string{"kind=BOOL", "number=1"}}, {"value min_bin_freq", []string{"kind=INT", "integer=2"}}}},
 		{"cluster.spectral_clustering", func() error {
-			_, err := ClusterSpectralClustering(typedArray(2, 0), ClusterSpectralClusteringNClusters(2), ClusterSpectralClusteringEigenSolver("a"), ClusterSpectralClusteringVerbose(true))
+			_, err := ClusterSpectralClustering(typedArray(2, 0), ClusterSpectralClusteringNClusters(2), ClusterSpectralClusteringEigenSolver("arpack"), ClusterSpectralClusteringVerbose(true))
 			return err
-		}, []typedLine{{"function cluster.spectral_clustering", nil}, {"array affinity", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value eigen_solver", []string{"kind=TEXT", "text=a"}}, {"value verbose", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function cluster.spectral_clustering", nil}, {"array affinity", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value eigen_solver", []string{"kind=TEXT", "text=arpack"}}, {"value verbose", []string{"kind=BOOL", "number=1"}}}},
 		{"cluster.compute_optics_graph", func() error {
 			_, err := ClusterComputeOpticsGraph(typedArray(2, 0), ClusterComputeOpticsGraphMinSamples(Float(0.5)), ClusterComputeOpticsGraphMaxEps(0.5), ClusterComputeOpticsGraphMetric("minkowski"), ClusterComputeOpticsGraphP(0.5), ClusterComputeOpticsGraphAlgorithm("auto"), ClusterComputeOpticsGraphLeafSize(2), ClusterComputeOpticsGraphNJobs(2))
 			return err
