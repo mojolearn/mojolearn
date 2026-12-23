@@ -7,7 +7,7 @@ function varargout = cubature(varargin)
 %     args: an array (F64), optional.
 %     points: an array (F64), optional.
 %     f: The integrand: a UserObjective whose program takes x, then args' numbers (estimator|None, default null).
-%     rule: 'gk21' (also 'gauss-kronrod'), 'gk15' or 'genz-malik' (str, default "gk21").
+%     rule: 'gk21', 'gk15' or 'genz-malik'; 'gauss-kronrod' is SciPy's other name of 'gk21', the 21-point Gauss-Kronrod rule (str, default "gk21").
 %     rtol: The relative tolerance (float, default 1e-08).
 %     atol: The absolute tolerance (float, default 0).
 %     max_subdivisions: The most boxes cut; None for no limit (int|None, default 10000).

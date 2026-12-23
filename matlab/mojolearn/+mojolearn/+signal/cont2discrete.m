@@ -7,7 +7,7 @@ function varargout = cont2discrete(varargin)
 %     s2: an array (F64/C128), optional.
 %     s3: an array (F64/C128), optional.
 %     dt: The step (float, required).
-%     method: The rule (str, default "zoh").
+%     method: The rule. 'tustin' is SciPy's other name of 'bilinear', and 'forward_diff' of 'euler'; 'gbt' reads `alpha` (str, default "zoh").
 %     alpha: The weight of method='gbt', in [0, 1] (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: num, den, zeros, poles, gain, A, B, C, D, dt

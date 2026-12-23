@@ -5,342 +5,342 @@
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
 
-namespace Mojolearn.Stats.Loggamma
+namespace Mojolearn.Stats.GumbelL
 
-/-- Standard deviation of the log-gamma distribution, as scipy.stats.loggamma.std(c, loc=0, scale=1): the square root of var. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loggamma.std`; returns its output. -/
-def std (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1600 "stats.loggamma.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Median of the log-gamma distribution, as scipy.stats.loggamma.median(c, loc=0, scale=1): ppf(0.5). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loggamma.median`; returns its output. -/
-def median (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1601 "stats.loggamma.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Ends of the support of the log-gamma distribution, as scipy.stats.loggamma.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loggamma.support`; returns its output (several: `Value.fields` by name: low, high). -/
-def support (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1602 "stats.loggamma.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Interval with equal areas around the median that holds the fraction confidence of the log-gamma distribution, as scipy.stats.loggamma.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loggamma.interval`; returns its output (several: `Value.fields` by name: low, high). -/
-def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1603 "stats.loggamma.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Moments of the log-gamma distribution by letter, as scipy.stats.loggamma.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loggamma.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
-def stats (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1604 "stats.loggamma.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
-
-/-- Non-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loggamma.moment`; returns its output. -/
-def moment (order : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1605 "stats.loggamma.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Differential entropy of the log-gamma distribution, as scipy.stats.loggamma.entropy(c, loc=0, scale=1). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loggamma.entropy`; returns its output. -/
-def entropy (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1606 "stats.loggamma.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Expected value of a function of x over [lb, ub] under the log-gamma distribution, as scipy.stats.loggamma.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.loggamma.expect`; returns its output. -/
-def expect (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1607 "stats.loggamma.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
-
-/-- Random draws from the log-gamma distribution, float64, with the arguments of scipy.stats.loggamma.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loggamma.rvs`; returns its output. -/
-def rvs (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1608 "stats.loggamma.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
-
-/-- Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0). Arrays: `data` (F32). Python's `stats.loggamma.fit`; returns its output (several: `Value.fields` by name: c, loc, scale). -/
-def fit (data : NDArray) (f0 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1609 "stats.loggamma.fit" (#[("data", (Option.some data))]) (Runtime.given #[("f0", f0), ("floc", floc), ("fscale", fscale), ("method", method), ("device", device)] kwargs)
-
-/-- Negative log likelihood of a sample under the log-gamma distribution, as scipy.stats.loggamma.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.loggamma.nnlf`; returns its output. -/
-def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1610 "stats.loggamma.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-end Mojolearn.Stats.Loggamma
-
-namespace Mojolearn.Stats.Logistic
-
-/-- Probability density function of the logistic distribution, as scipy.stats.logistic.pdf(x, loc=0, scale=1): exp(-z) / ((1 + exp(-z))^2 scale); 0 outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.pdf`; returns its output. -/
-def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1611 "stats.logistic.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the density of the logistic distribution, as scipy.stats.logistic.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.logpdf`; returns its output. -/
-def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1612 "stats.logistic.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Cumulative distribution function of the logistic distribution, as scipy.stats.logistic.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 / (1 + exp(-z)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.logistic.cdf(0.0) is 0.5. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.cdf`; returns its output. -/
-def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1613 "stats.logistic.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the cumulative distribution function of the logistic distribution, as scipy.stats.logistic.logcdf(x, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.logcdf`; returns its output. -/
-def logcdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1614 "stats.logistic.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Survival function (1 - cdf) of the logistic distribution, as scipy.stats.logistic.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.sf`; returns its output. -/
-def sf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1615 "stats.logistic.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the survival function of the logistic distribution, as scipy.stats.logistic.logsf(x, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.logsf`; returns its output. -/
-def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1616 "stats.logistic.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Percent point function (the inverse of cdf) of the logistic distribution, as scipy.stats.logistic.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.ppf`; returns its output. -/
-def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1617 "stats.logistic.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Inverse survival function of the logistic distribution, as scipy.stats.logistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.isf`; returns its output. -/
-def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1618 "stats.logistic.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Mean of the logistic distribution, as scipy.stats.logistic.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.mean`; returns its output. -/
+/-- Mean of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.mean`; returns its output. -/
 def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1619 "stats.logistic.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1600 "stats.gumbel_l.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Variance of the logistic distribution, as scipy.stats.logistic.var(loc=0, scale=1): +inf where the second moment diverges. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.var`; returns its output. -/
+/-- Variance of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.var(loc=0, scale=1): +inf where the second moment diverges. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.var`; returns its output. -/
 def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1620 "stats.logistic.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1601 "stats.gumbel_l.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the logistic distribution, as scipy.stats.logistic.std(loc=0, scale=1): the square root of var. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.std`; returns its output. -/
+/-- Standard deviation of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.std(loc=0, scale=1): the square root of var. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.std`; returns its output. -/
 def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1621 "stats.logistic.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1602 "stats.gumbel_l.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Median of the logistic distribution, as scipy.stats.logistic.median(loc=0, scale=1): ppf(0.5). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.median`; returns its output. -/
+/-- Median of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.median(loc=0, scale=1): ppf(0.5). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.median`; returns its output. -/
 def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1622 "stats.logistic.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1603 "stats.gumbel_l.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Ends of the support of the logistic distribution, as scipy.stats.logistic.support(loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.support`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Ends of the support of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.support(loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1623 "stats.logistic.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1604 "stats.gumbel_l.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the logistic distribution, as scipy.stats.logistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1624 "stats.logistic.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1605 "stats.gumbel_l.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Moments of the logistic distribution by letter, as scipy.stats.logistic.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
+/-- Moments of the left-skewed Gumbel distribution by letter, as scipy.stats.gumbel_l.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1625 "stats.logistic.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 1606 "stats.gumbel_l.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the logistic distribution, as scipy.stats.logistic.moment(order, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.moment`; returns its output. -/
+/-- Non-central moment of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.moment(order, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.moment`; returns its output. -/
 def moment (order : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1626 "stats.logistic.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1607 "stats.gumbel_l.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Differential entropy of the logistic distribution, as scipy.stats.logistic.entropy(loc=0, scale=1). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.entropy`; returns its output. -/
+/-- Differential entropy of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.entropy(loc=0, scale=1). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.entropy`; returns its output. -/
 def entropy (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1627 "stats.logistic.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1608 "stats.gumbel_l.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Expected value of a function of x over [lb, ub] under the logistic distribution, as scipy.stats.logistic.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.logistic.expect`; returns its output. -/
+/-- Expected value of a function of x over [lb, ub] under the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.gumbel_l.expect`; returns its output. -/
 def expect (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1628 "stats.logistic.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+  Runtime.function 1609 "stats.gumbel_l.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
 
-/-- Random draws from the logistic distribution, float64, with the arguments of scipy.stats.logistic.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.logistic.rvs`; returns its output. -/
+/-- Random draws from the left-skewed Gumbel distribution, float64, with the arguments of scipy.stats.gumbel_l.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.rvs`; returns its output. -/
 def rvs (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1629 "stats.logistic.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 1610 "stats.gumbel_l.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
 
-/-- Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places. Arrays: `data` (F32). Python's `stats.logistic.fit`; returns its output (several: `Value.fields` by name: loc, scale). -/
+/-- Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0). Arrays: `data` (F32). Python's `stats.gumbel_l.fit`; returns its output (several: `Value.fields` by name: loc, scale). -/
 def fit (data : NDArray) (floc : Arg := .unset) (fscale : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1630 "stats.logistic.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("method", method), ("device", device)] kwargs)
+  Runtime.function 1611 "stats.gumbel_l.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("method", method), ("device", device)] kwargs)
 
-/-- Negative log likelihood of a sample under the logistic distribution, as scipy.stats.logistic.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.logistic.nnlf`; returns its output. -/
+/-- Negative log likelihood of a sample under the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.gumbel_l.nnlf`; returns its output. -/
 def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1631 "stats.logistic.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1612 "stats.gumbel_l.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
-end Mojolearn.Stats.Logistic
+end Mojolearn.Stats.GumbelL
 
-namespace Mojolearn.Stats.Loglaplace
+namespace Mojolearn.Stats.GumbelR
 
-/-- Probability density function of the log-Laplace distribution, as scipy.stats.loglaplace.pdf(x, c, loc=0, scale=1): c z^(c - 1) / (2 scale) up to z = 1 and c z^(-c - 1) / (2 scale) above; 0 outside the support. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.pdf`; returns its output. -/
-def pdf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1632 "stats.loglaplace.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the density of the log-Laplace distribution, as scipy.stats.loglaplace.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.logpdf`; returns its output. -/
-def logpdf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1633 "stats.loglaplace.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Cumulative distribution function of the log-Laplace distribution, as scipy.stats.loglaplace.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: z^c / 2 up to z = 1 and 1 - z^(-c) / 2 above, z = (x - loc) / scale >= 0. NaN where scale or c is not positive. The same bits on every device. Example: stats.loglaplace.cdf(2.0, 1.0) is 0.75. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.cdf`; returns its output. -/
-def cdf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1634 "stats.loglaplace.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the cumulative distribution function of the log-Laplace distribution, as scipy.stats.loglaplace.logcdf(x, c, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.logcdf`; returns its output. -/
-def logcdf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1635 "stats.loglaplace.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Survival function (1 - cdf) of the log-Laplace distribution, as scipy.stats.loglaplace.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.sf`; returns its output. -/
-def sf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1636 "stats.loglaplace.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the survival function of the log-Laplace distribution, as scipy.stats.loglaplace.logsf(x, c, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.logsf`; returns its output. -/
-def logsf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1637 "stats.loglaplace.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Percent point function (the inverse of cdf) of the log-Laplace distribution, as scipy.stats.loglaplace.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.ppf`; returns its output. -/
-def ppf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1638 "stats.loglaplace.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Inverse survival function of the log-Laplace distribution, as scipy.stats.loglaplace.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.isf`; returns its output. -/
-def isf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1639 "stats.loglaplace.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Mean of the log-Laplace distribution, as scipy.stats.loglaplace.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.mean`; returns its output. -/
-def mean (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1640 "stats.loglaplace.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Variance of the log-Laplace distribution, as scipy.stats.loglaplace.var(c, loc=0, scale=1): +inf where the second moment diverges. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.var`; returns its output. -/
-def var (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1641 "stats.loglaplace.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Standard deviation of the log-Laplace distribution, as scipy.stats.loglaplace.std(c, loc=0, scale=1): the square root of var. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.std`; returns its output. -/
-def std (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1642 "stats.loglaplace.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Median of the log-Laplace distribution, as scipy.stats.loglaplace.median(c, loc=0, scale=1): ppf(0.5). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.median`; returns its output. -/
-def median (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1643 "stats.loglaplace.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Ends of the support of the log-Laplace distribution, as scipy.stats.loglaplace.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.support`; returns its output (several: `Value.fields` by name: low, high). -/
-def support (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1644 "stats.loglaplace.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Interval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution, as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.interval`; returns its output (several: `Value.fields` by name: low, high). -/
-def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1645 "stats.loglaplace.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Moments of the log-Laplace distribution by letter, as scipy.stats.loglaplace.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
-def stats (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1646 "stats.loglaplace.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
-
-/-- Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.moment`; returns its output. -/
-def moment (order : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1647 "stats.loglaplace.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Differential entropy of the log-Laplace distribution, as scipy.stats.loglaplace.entropy(c, loc=0, scale=1). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.entropy`; returns its output. -/
-def entropy (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1648 "stats.loglaplace.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Expected value of a function of x over [lb, ub] under the log-Laplace distribution, as scipy.stats.loglaplace.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.loglaplace.expect`; returns its output. -/
-def expect (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1649 "stats.loglaplace.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
-
-/-- Random draws from the log-Laplace distribution, float64, with the arguments of scipy.stats.loglaplace.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.loglaplace.rvs`; returns its output. -/
-def rvs (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1650 "stats.loglaplace.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
-
-/-- Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0). Arrays: `data` (F32). Python's `stats.loglaplace.fit`; returns its output (several: `Value.fields` by name: c, loc, scale). -/
-def fit (data : NDArray) (f0 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1651 "stats.loglaplace.fit" (#[("data", (Option.some data))]) (Runtime.given #[("f0", f0), ("floc", floc), ("fscale", fscale), ("method", method), ("device", device)] kwargs)
-
-/-- Negative log likelihood of a sample under the log-Laplace distribution, as scipy.stats.loglaplace.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.loglaplace.nnlf`; returns its output. -/
-def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1652 "stats.loglaplace.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-end Mojolearn.Stats.Loglaplace
-
-namespace Mojolearn.Stats.Lognorm
-
-/-- Probability density function of the log-normal distribution, as scipy.stats.lognorm.pdf(x, s, loc=0, scale=1): exp(-log(z)^2 / (2 s^2)) / (s z sqrt(2 pi) scale); 0 outside the support. Arrays: `x` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.pdf`; returns its output. -/
-def pdf (x : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1653 "stats.lognorm.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the density of the log-normal distribution, as scipy.stats.lognorm.logpdf(x, s, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.logpdf`; returns its output. -/
-def logpdf (x : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1654 "stats.lognorm.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Cumulative distribution function of the log-normal distribution, as scipy.stats.lognorm.cdf(x, s, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(log(z) / s), z = (x - loc) / scale. NaN where scale or s is not positive. The same bits on every device. Example: stats.lognorm.cdf(1.0, 0.5) is 0.5. Arrays: `x` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.cdf`; returns its output. -/
-def cdf (x : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1655 "stats.lognorm.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the cumulative distribution function of the log-normal distribution, as scipy.stats.lognorm.logcdf(x, s, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.logcdf`; returns its output. -/
-def logcdf (x : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1656 "stats.lognorm.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Survival function (1 - cdf) of the log-normal distribution, as scipy.stats.lognorm.sf(x, s, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.sf`; returns its output. -/
-def sf (x : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1657 "stats.lognorm.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the survival function of the log-normal distribution, as scipy.stats.lognorm.logsf(x, s, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.logsf`; returns its output. -/
-def logsf (x : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1658 "stats.lognorm.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Percent point function (the inverse of cdf) of the log-normal distribution, as scipy.stats.lognorm.ppf(q, s, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.ppf`; returns its output. -/
-def ppf (q : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1659 "stats.lognorm.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Inverse survival function of the log-normal distribution, as scipy.stats.lognorm.isf(q, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.isf`; returns its output. -/
-def isf (q : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1660 "stats.lognorm.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Mean of the log-normal distribution, as scipy.stats.lognorm.mean(s, loc=0, scale=1), elementwise over the broadcast of s, loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.mean`; returns its output. -/
-def mean (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1661 "stats.lognorm.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Variance of the log-normal distribution, as scipy.stats.lognorm.var(s, loc=0, scale=1): +inf where the second moment diverges. Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.var`; returns its output. -/
-def var (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1662 "stats.lognorm.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Standard deviation of the log-normal distribution, as scipy.stats.lognorm.std(s, loc=0, scale=1): the square root of var. Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.std`; returns its output. -/
-def std (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1663 "stats.lognorm.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Median of the log-normal distribution, as scipy.stats.lognorm.median(s, loc=0, scale=1): ppf(0.5). Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.median`; returns its output. -/
-def median (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1664 "stats.lognorm.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Ends of the support of the log-normal distribution, as scipy.stats.lognorm.support(s, loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.support`; returns its output (several: `Value.fields` by name: low, high). -/
-def support (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1665 "stats.lognorm.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.interval`; returns its output (several: `Value.fields` by name: low, high). -/
-def interval (confidence : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1666 "stats.lognorm.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Moments of the log-normal distribution by letter, as scipy.stats.lognorm.stats(s, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
-def stats (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1667 "stats.lognorm.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
-
-/-- Non-central moment of the log-normal distribution, as scipy.stats.lognorm.moment(order, s, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.moment`; returns its output. -/
-def moment (order : NDArray) (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1668 "stats.lognorm.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Differential entropy of the log-normal distribution, as scipy.stats.lognorm.entropy(s, loc=0, scale=1). Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.entropy`; returns its output. -/
-def entropy (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1669 "stats.lognorm.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Expected value of a function of x over [lb, ub] under the log-normal distribution, as scipy.stats.lognorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.lognorm.expect`; returns its output. -/
-def expect (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1670 "stats.lognorm.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
-
-/-- Random draws from the log-normal distribution, float64, with the arguments of scipy.stats.lognorm.rvs(s, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `s` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.lognorm.rvs`; returns its output. -/
-def rvs (s : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1671 "stats.lognorm.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s", (Option.some s))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
-
-/-- Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0). Arrays: `data` (F32). Python's `stats.lognorm.fit`; returns its output (several: `Value.fields` by name: s, loc, scale). -/
-def fit (data : NDArray) (f0 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1672 "stats.lognorm.fit" (#[("data", (Option.some data))]) (Runtime.given #[("f0", f0), ("floc", floc), ("fscale", fscale), ("method", method), ("device", device)] kwargs)
-
-/-- Negative log likelihood of a sample under the log-normal distribution, as scipy.stats.lognorm.nnlf(theta, x): minus the sum of logpdf(x, s, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.lognorm.nnlf`; returns its output. -/
-def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1673 "stats.lognorm.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-end Mojolearn.Stats.Lognorm
-
-namespace Mojolearn.Stats.Maxwell
-
-/-- Probability density function of the Maxwell distribution, as scipy.stats.maxwell.pdf(x, loc=0, scale=1): sqrt(2 / pi) z^2 exp(-z^2 / 2) / scale; 0 outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.maxwell.pdf`; returns its output. -/
+/-- Probability density function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.pdf(x, loc=0, scale=1): exp(-(z + exp(-z))) / scale; 0 outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.pdf`; returns its output. -/
 def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1674 "stats.maxwell.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1613 "stats.gumbel_r.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Logarithm of the density of the Maxwell distribution, as scipy.stats.maxwell.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.maxwell.logpdf`; returns its output. -/
+/-- Logarithm of the density of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1675 "stats.maxwell.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1614 "stats.gumbel_r.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Cumulative distribution function of the Maxwell distribution, as scipy.stats.maxwell.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(3/2, z^2 / 2), z = (x - loc) / scale >= 0. NaN where scale is not positive. The same bits on every device. Example: stats.maxwell.cdf(1.0) is erf(1 / sqrt(2)) - sqrt(2 / pi) exp(-1/2) = 0.19874804309879915. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.maxwell.cdf`; returns its output. -/
+/-- Cumulative distribution function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: exp(-exp(-z)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.gumbel_r.cdf(0.0) is exp(-1) = 0.36787944117144233. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.cdf`; returns its output. -/
 def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1676 "stats.maxwell.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1615 "stats.gumbel_r.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Logarithm of the cumulative distribution function of the Maxwell distribution, as scipy.stats.maxwell.logcdf(x, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.maxwell.logcdf`; returns its output. -/
+/-- Logarithm of the cumulative distribution function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.logcdf(x, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.logcdf`; returns its output. -/
 def logcdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1677 "stats.maxwell.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1616 "stats.gumbel_r.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Survival function (1 - cdf) of the Maxwell distribution, as scipy.stats.maxwell.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.maxwell.sf`; returns its output. -/
+/-- Survival function (1 - cdf) of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.sf`; returns its output. -/
 def sf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1678 "stats.maxwell.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1617 "stats.gumbel_r.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Logarithm of the survival function of the Maxwell distribution, as scipy.stats.maxwell.logsf(x, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.maxwell.logsf`; returns its output. -/
+/-- Logarithm of the survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.logsf(x, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.logsf`; returns its output. -/
 def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1679 "stats.maxwell.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1618 "stats.gumbel_r.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-end Mojolearn.Stats.Maxwell
+/-- Percent point function (the inverse of cdf) of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.ppf`; returns its output. -/
+def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1619 "stats.gumbel_r.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Inverse survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.isf`; returns its output. -/
+def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1620 "stats.gumbel_r.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Mean of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.mean`; returns its output. -/
+def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1621 "stats.gumbel_r.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Variance of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.var(loc=0, scale=1): +inf where the second moment diverges. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.var`; returns its output. -/
+def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1622 "stats.gumbel_r.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Standard deviation of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.std(loc=0, scale=1): the square root of var. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.std`; returns its output. -/
+def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1623 "stats.gumbel_r.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Median of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.median(loc=0, scale=1): ppf(0.5). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.median`; returns its output. -/
+def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1624 "stats.gumbel_r.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Ends of the support of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.support(loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.support`; returns its output (several: `Value.fields` by name: low, high). -/
+def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1625 "stats.gumbel_r.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Interval with equal areas around the median that holds the fraction confidence of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1626 "stats.gumbel_r.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Moments of the right-skewed Gumbel distribution by letter, as scipy.stats.gumbel_r.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
+def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1627 "stats.gumbel_r.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+
+/-- Non-central moment of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.moment(order, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.moment`; returns its output. -/
+def moment (order : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1628 "stats.gumbel_r.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Differential entropy of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.entropy(loc=0, scale=1). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.entropy`; returns its output. -/
+def entropy (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1629 "stats.gumbel_r.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Expected value of a function of x over [lb, ub] under the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.gumbel_r.expect`; returns its output. -/
+def expect (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1630 "stats.gumbel_r.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+
+/-- Random draws from the right-skewed Gumbel distribution, float64, with the arguments of scipy.stats.gumbel_r.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_r.rvs`; returns its output. -/
+def rvs (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1631 "stats.gumbel_r.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+
+/-- Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0). Arrays: `data` (F32). Python's `stats.gumbel_r.fit`; returns its output (several: `Value.fields` by name: loc, scale). -/
+def fit (data : NDArray) (floc : Arg := .unset) (fscale : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1632 "stats.gumbel_r.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("method", method), ("device", device)] kwargs)
+
+/-- Negative log likelihood of a sample under the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.gumbel_r.nnlf`; returns its output. -/
+def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1633 "stats.gumbel_r.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+
+end Mojolearn.Stats.GumbelR
+
+namespace Mojolearn.Stats.Halfcauchy
+
+/-- Probability density function of the half-Cauchy distribution, as scipy.stats.halfcauchy.pdf(x, loc=0, scale=1): 2 / (pi (1 + z^2) scale); 0 outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.pdf`; returns its output. -/
+def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1634 "stats.halfcauchy.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the density of the half-Cauchy distribution, as scipy.stats.halfcauchy.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.logpdf`; returns its output. -/
+def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1635 "stats.halfcauchy.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Cumulative distribution function of the half-Cauchy distribution, as scipy.stats.halfcauchy.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 2 arctan(z) / pi, z = (x - loc) / scale >= 0. NaN where scale is not positive. The same bits on every device. Example: stats.halfcauchy.cdf(1.0) is 0.5. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.cdf`; returns its output. -/
+def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1636 "stats.halfcauchy.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the cumulative distribution function of the half-Cauchy distribution, as scipy.stats.halfcauchy.logcdf(x, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.logcdf`; returns its output. -/
+def logcdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1637 "stats.halfcauchy.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Survival function (1 - cdf) of the half-Cauchy distribution, as scipy.stats.halfcauchy.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.sf`; returns its output. -/
+def sf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1638 "stats.halfcauchy.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.logsf(x, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.logsf`; returns its output. -/
+def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1639 "stats.halfcauchy.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Percent point function (the inverse of cdf) of the half-Cauchy distribution, as scipy.stats.halfcauchy.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.ppf`; returns its output. -/
+def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1640 "stats.halfcauchy.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Inverse survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.isf`; returns its output. -/
+def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1641 "stats.halfcauchy.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Mean of the half-Cauchy distribution, as scipy.stats.halfcauchy.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.mean`; returns its output. -/
+def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1642 "stats.halfcauchy.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Variance of the half-Cauchy distribution, as scipy.stats.halfcauchy.var(loc=0, scale=1): +inf where the second moment diverges. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.var`; returns its output. -/
+def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1643 "stats.halfcauchy.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Standard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square root of var. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.std`; returns its output. -/
+def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1644 "stats.halfcauchy.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Median of the half-Cauchy distribution, as scipy.stats.halfcauchy.median(loc=0, scale=1): ppf(0.5). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.median`; returns its output. -/
+def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1645 "stats.halfcauchy.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Ends of the support of the half-Cauchy distribution, as scipy.stats.halfcauchy.support(loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.support`; returns its output (several: `Value.fields` by name: low, high). -/
+def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1646 "stats.halfcauchy.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Interval with equal areas around the median that holds the fraction confidence of the half-Cauchy distribution, as scipy.stats.halfcauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1647 "stats.halfcauchy.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Moments of the half-Cauchy distribution by letter, as scipy.stats.halfcauchy.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
+def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1648 "stats.halfcauchy.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+
+/-- Non-central moment of the half-Cauchy distribution, as scipy.stats.halfcauchy.moment(order, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.moment`; returns its output. -/
+def moment (order : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1649 "stats.halfcauchy.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Differential entropy of the half-Cauchy distribution, as scipy.stats.halfcauchy.entropy(loc=0, scale=1). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.entropy`; returns its output. -/
+def entropy (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1650 "stats.halfcauchy.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Expected value of a function of x over [lb, ub] under the half-Cauchy distribution, as scipy.stats.halfcauchy.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.halfcauchy.expect`; returns its output. -/
+def expect (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1651 "stats.halfcauchy.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+
+/-- Random draws from the half-Cauchy distribution, float64, with the arguments of scipy.stats.halfcauchy.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfcauchy.rvs`; returns its output. -/
+def rvs (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1652 "stats.halfcauchy.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+
+/-- Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0). Arrays: `data` (F32). Python's `stats.halfcauchy.fit`; returns its output (several: `Value.fields` by name: loc, scale). -/
+def fit (data : NDArray) (floc : Arg := .unset) (fscale : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1653 "stats.halfcauchy.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("method", method), ("device", device)] kwargs)
+
+/-- Negative log likelihood of a sample under the half-Cauchy distribution, as scipy.stats.halfcauchy.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.halfcauchy.nnlf`; returns its output. -/
+def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1654 "stats.halfcauchy.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+
+end Mojolearn.Stats.Halfcauchy
+
+namespace Mojolearn.Stats.Halfnorm
+
+/-- Probability density function of the half-normal distribution, as scipy.stats.halfnorm.pdf(x, loc=0, scale=1): sqrt(2 / pi) exp(-z^2 / 2) / scale; 0 outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.pdf`; returns its output. -/
+def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1655 "stats.halfnorm.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the density of the half-normal distribution, as scipy.stats.halfnorm.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.logpdf`; returns its output. -/
+def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1656 "stats.halfnorm.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Cumulative distribution function of the half-normal distribution, as scipy.stats.halfnorm.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: erf(z / sqrt(2)), z = (x - loc) / scale >= 0. NaN where scale is not positive. The same bits on every device. Example: stats.halfnorm.cdf(1.0) is erf(1 / sqrt(2)) = 0.6826894921370859. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.cdf`; returns its output. -/
+def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1657 "stats.halfnorm.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the cumulative distribution function of the half-normal distribution, as scipy.stats.halfnorm.logcdf(x, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.logcdf`; returns its output. -/
+def logcdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1658 "stats.halfnorm.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Survival function (1 - cdf) of the half-normal distribution, as scipy.stats.halfnorm.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.sf`; returns its output. -/
+def sf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1659 "stats.halfnorm.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the survival function of the half-normal distribution, as scipy.stats.halfnorm.logsf(x, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.logsf`; returns its output. -/
+def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1660 "stats.halfnorm.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Percent point function (the inverse of cdf) of the half-normal distribution, as scipy.stats.halfnorm.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.ppf`; returns its output. -/
+def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1661 "stats.halfnorm.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Inverse survival function of the half-normal distribution, as scipy.stats.halfnorm.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.isf`; returns its output. -/
+def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1662 "stats.halfnorm.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Mean of the half-normal distribution, as scipy.stats.halfnorm.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.mean`; returns its output. -/
+def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1663 "stats.halfnorm.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Variance of the half-normal distribution, as scipy.stats.halfnorm.var(loc=0, scale=1): +inf where the second moment diverges. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.var`; returns its output. -/
+def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1664 "stats.halfnorm.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Standard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root of var. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.std`; returns its output. -/
+def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1665 "stats.halfnorm.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Median of the half-normal distribution, as scipy.stats.halfnorm.median(loc=0, scale=1): ppf(0.5). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.median`; returns its output. -/
+def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1666 "stats.halfnorm.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Ends of the support of the half-normal distribution, as scipy.stats.halfnorm.support(loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.support`; returns its output (several: `Value.fields` by name: low, high). -/
+def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1667 "stats.halfnorm.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Interval with equal areas around the median that holds the fraction confidence of the half-normal distribution, as scipy.stats.halfnorm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1668 "stats.halfnorm.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Moments of the half-normal distribution by letter, as scipy.stats.halfnorm.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
+def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1669 "stats.halfnorm.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+
+/-- Non-central moment of the half-normal distribution, as scipy.stats.halfnorm.moment(order, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.moment`; returns its output. -/
+def moment (order : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1670 "stats.halfnorm.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Differential entropy of the half-normal distribution, as scipy.stats.halfnorm.entropy(loc=0, scale=1). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.entropy`; returns its output. -/
+def entropy (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1671 "stats.halfnorm.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Expected value of a function of x over [lb, ub] under the half-normal distribution, as scipy.stats.halfnorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.halfnorm.expect`; returns its output. -/
+def expect (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1672 "stats.halfnorm.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+
+/-- Random draws from the half-normal distribution, float64, with the arguments of scipy.stats.halfnorm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.halfnorm.rvs`; returns its output. -/
+def rvs (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1673 "stats.halfnorm.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+
+/-- Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)). Arrays: `data` (F32). Python's `stats.halfnorm.fit`; returns its output (several: `Value.fields` by name: loc, scale). -/
+def fit (data : NDArray) (floc : Arg := .unset) (fscale : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1674 "stats.halfnorm.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("method", method), ("device", device)] kwargs)
+
+/-- Negative log likelihood of a sample under the half-normal distribution, as scipy.stats.halfnorm.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.halfnorm.nnlf`; returns its output. -/
+def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1675 "stats.halfnorm.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+
+end Mojolearn.Stats.Halfnorm
+
+namespace Mojolearn.Stats.Hypergeom
+
+/-- Probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.pmf(k, M, n, N, loc=0): C(n, k) C(M - n, N - k) / C(M, N), the probability of k Type I objects among N drawn without replacement from M of which n are Type I, elementwise over the broadcast of the arguments, float64; 0 off the support. The same bits on every device. Example: stats.hypergeom.pmf(1, 4, 2, 2) is 4 / 6 = 0.6666666666666666. Arrays: `k` (F64/F32), `M` (F64/F32), `n` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.hypergeom.pmf`; returns its output. -/
+def pmf (k : NDArray) (M : NDArray) (n : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1676 "stats.hypergeom.pmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("M", (Option.some M)), ("n", (Option.some n)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.logpmf(k, M, n, N, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.hypergeom.logpmf(0, 4, 2, 2) is -log(6) = -1.791759469228055. Arrays: `k` (F64/F32), `M` (F64/F32), `n` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.hypergeom.logpmf`; returns its output. -/
+def logpmf (k : NDArray) (M : NDArray) (n : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1677 "stats.hypergeom.logpmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("M", (Option.some M)), ("n", (Option.some n)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Cumulative distribution function of the hypergeometric distribution, as scipy.stats.hypergeom.cdf(k, M, n, N, loc=0): the probability of at most k Type I objects (k rounded down to an integer), summed over the tail that does not hold the mean. Example: stats.hypergeom.cdf(0, 4, 2, 2) is 1 / 6 = 0.16666666666666666. Arrays: `k` (F64/F32), `M` (F64/F32), `n` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.hypergeom.cdf`; returns its output. -/
+def cdf (k : NDArray) (M : NDArray) (n : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1678 "stats.hypergeom.cdf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("M", (Option.some M)), ("n", (Option.some n)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Survival function (1 - cdf) of the hypergeometric distribution, as scipy.stats.hypergeom.sf(k, M, n, N, loc=0): the probability of more than k Type I objects, computed directly, so a small upper tail keeps its digits. Example: stats.hypergeom.sf(1, 4, 2, 2) is 1 / 6 = 0.16666666666666666. Arrays: `k` (F64/F32), `M` (F64/F32), `n` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.hypergeom.sf`; returns its output. -/
+def sf (k : NDArray) (M : NDArray) (n : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1679 "stats.hypergeom.sf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("M", (Option.some M)), ("n", (Option.some n)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+end Mojolearn.Stats.Hypergeom

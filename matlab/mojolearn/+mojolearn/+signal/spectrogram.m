@@ -12,7 +12,7 @@ function varargout = spectrogram(varargin)
 %     return_onesided: The one-sided spectrum of a real signal (bool, default true).
 %     scaling: 'density' or 'spectrum' (str, default "density").
 %     axis: The axis of the samples (int, default -1).
-%     mode: 'psd' (the other modes are refused by the entry) (str, default "psd").
+%     mode: 'psd', the power spectral density. SciPy's other modes ('complex', 'magnitude', 'angle' and 'phase') are refused; `stft` gives the complex values (str, default "psd").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: f, t, Sxx
 %

@@ -7,6 +7,28 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- A gated linear unit over axis dim, as PyTorch's nn.GLU(dim=-1), for Sequential.
+
+Make it with `GLU.new`. -/
+mojolearn_model GLU
+
+namespace GLU
+
+/-- The parameters of `GLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The axis split in two, counted with the batch axis. Default: `-1`. -/
+  dim : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("dim", p.dim)]
+
+mojolearn_new GLU "GLU"
+
+mojolearn_common GLU "GLU"
+
+end GLU
+
 /-- An RMS normalization over the last axis, as PyTorch's nn.RMSNorm(normalized_shape, eps), for Sequential: normalized_shape is one integer, checked against the input's last axis; eps defaults to 1e-6 (PyTorch's None means the float32 machine epsilon).
 
 Make it with `RMSNorm.new`. -/
@@ -1124,33 +1146,5 @@ mojolearn_new SoftMarginLoss "SoftMarginLoss"
 mojolearn_common SoftMarginLoss "SoftMarginLoss"
 
 end SoftMarginLoss
-
-/-- The multi-label logistic loss of logits and 0 / 1 targets, as PyTorch's nn.MultiLabelSoftMarginLoss, for Sequential.configure.
-
-Make it with `MultiLabelSoftMarginLoss.new`. -/
-mojolearn_model MultiLabelSoftMarginLoss
-
-namespace MultiLabelSoftMarginLoss
-
-/-- The parameters of `MultiLabelSoftMarginLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Must be None (a per-class rescaling is not served). Default: `none`. -/
-  weight : Arg := .unset
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("weight", p.weight), ("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction)]
-
-mojolearn_new MultiLabelSoftMarginLoss "MultiLabelSoftMarginLoss"
-
-mojolearn_common MultiLabelSoftMarginLoss "MultiLabelSoftMarginLoss"
-
-end MultiLabelSoftMarginLoss
 
 end Mojolearn

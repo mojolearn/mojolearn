@@ -1,19 +1,19 @@
 function varargout = ridge_regression(varargin)
-%RIDGE_REGRESSION  Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
+%RIDGE_REGRESSION  Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept.
 %   [coef, n_iter, intercept] = mojolearn.linear_model.ridge_regression(X, y, alpha, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
 %     y: an array (F32).
 %     sample_weight: an array (F32), optional.
 %     alpha: Regularization strength, >= 0 (one value for every target) (float, required).
-%     solver: 'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words. 'sag' does not run stochastic average gradient: the ridge problem has one solution, the closed-form solve gives it exactly, and scikit-learn's 'sag' iterates toward that same solution (str, default "auto").
-%     max_iter: The most solver iterations with positive=True, at least 1; None is 15000. A fit it cuts warns. The closed-form solve runs no iterations (int|None, default null).
-%     tol: With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve has no tolerance (float, default 0.0001).
+%     solver: Ridge's `solver`: 'auto' (the default: the closed-form solve, or 'lbfgs' with positive=True), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs', which needs positive=True. With return_intercept only 'auto' is taken: it runs the closed-form solve with an intercept, whose solution scikit-learn's 'sag' iterates toward. 'sag' and 'saga' raise NotImplementedError (str, default "auto").
+%     max_iter: The most iterations of 'lsqr', 'sparse_cg' and positive=True, at least 1, as Ridge's `max_iter`; None is each solver's own limit. A positive=True fit it cuts warns. The closed-form solvers run no iterations (int|None, default null).
+%     tol: The stopping tolerance of 'lsqr', 'sparse_cg' and positive=True, as Ridge's `tol`. The closed-form solvers have no tolerance (float, default 0.0001).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     positive: When True, forces the coefficients to be non-negative. Only solver='auto' or 'lbfgs' takes it, and not with return_intercept (bool, default false).
 %     random_state: Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     return_n_iter: Also return n_iter (None: no iterations) (bool, default false).
-%     return_intercept: Fit and return the intercept (scikit-learn: solver 'sag' or 'auto' only) (bool, default false).
+%     return_n_iter: Also return n_iter: the iterations of each target with solver='lsqr', None for the other solvers (bool, default false).
+%     return_intercept: Fit and return the intercept (solver='auto' only) (bool, default false).
 %     check_input: Accepted for scikit-learn compatibility; the inputs are always checked (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: coef, n_iter, intercept

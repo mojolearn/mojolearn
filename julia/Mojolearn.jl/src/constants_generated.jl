@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 686343110292543853
+const SCHEMA_HASH = 306655661179737296
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -679,6 +679,27 @@ import ..Mojolearn
 end # module StatsChi2
 export StatsChi2
 
+"""The public module `StatsContingency` of the Mojolearn core (Python's `mojolearn.stats.contingency`): its functions and constants."""
+module StatsContingency
+import ..Mojolearn
+
+end # module StatsContingency
+export StatsContingency
+
+"""The public module `StatsDirichlet` of the Mojolearn core (Python's `mojolearn.stats.dirichlet`): its functions and constants."""
+module StatsDirichlet
+import ..Mojolearn
+
+end # module StatsDirichlet
+export StatsDirichlet
+
+"""The public module `StatsDirichletMultinomial` of the Mojolearn core (Python's `mojolearn.stats.dirichlet_multinomial`): its functions and constants."""
+module StatsDirichletMultinomial
+import ..Mojolearn
+
+end # module StatsDirichletMultinomial
+export StatsDirichletMultinomial
+
 """The public module `StatsExpon` of the Mojolearn core (Python's `mojolearn.stats.expon`): its functions and constants."""
 module StatsExpon
 import ..Mojolearn
@@ -798,6 +819,13 @@ import ..Mojolearn
 end # module StatsInvgauss
 export StatsInvgauss
 
+"""The public module `StatsInvwishart` of the Mojolearn core (Python's `mojolearn.stats.invwishart`): its functions and constants."""
+module StatsInvwishart
+import ..Mojolearn
+
+end # module StatsInvwishart
+export StatsInvwishart
+
 """The public module `StatsJohnsonsb` of the Mojolearn core (Python's `mojolearn.stats.johnsonsb`): its functions and constants."""
 module StatsJohnsonsb
 import ..Mojolearn
@@ -847,12 +875,47 @@ import ..Mojolearn
 end # module StatsLognorm
 export StatsLognorm
 
+"""The public module `StatsMatrixNormal` of the Mojolearn core (Python's `mojolearn.stats.matrix_normal`): its functions and constants."""
+module StatsMatrixNormal
+import ..Mojolearn
+
+end # module StatsMatrixNormal
+export StatsMatrixNormal
+
 """The public module `StatsMaxwell` of the Mojolearn core (Python's `mojolearn.stats.maxwell`): its functions and constants."""
 module StatsMaxwell
 import ..Mojolearn
 
 end # module StatsMaxwell
 export StatsMaxwell
+
+"""The public module `StatsMultinomial` of the Mojolearn core (Python's `mojolearn.stats.multinomial`): its functions and constants."""
+module StatsMultinomial
+import ..Mojolearn
+
+end # module StatsMultinomial
+export StatsMultinomial
+
+"""The public module `StatsMultivariateHypergeom` of the Mojolearn core (Python's `mojolearn.stats.multivariate_hypergeom`): its functions and constants."""
+module StatsMultivariateHypergeom
+import ..Mojolearn
+
+end # module StatsMultivariateHypergeom
+export StatsMultivariateHypergeom
+
+"""The public module `StatsMultivariateNormal` of the Mojolearn core (Python's `mojolearn.stats.multivariate_normal`): its functions and constants."""
+module StatsMultivariateNormal
+import ..Mojolearn
+
+end # module StatsMultivariateNormal
+export StatsMultivariateNormal
+
+"""The public module `StatsMultivariateT` of the Mojolearn core (Python's `mojolearn.stats.multivariate_t`): its functions and constants."""
+module StatsMultivariateT
+import ..Mojolearn
+
+end # module StatsMultivariateT
+export StatsMultivariateT
 
 """The public module `StatsNbinom` of the Mojolearn core (Python's `mojolearn.stats.nbinom`): its functions and constants."""
 module StatsNbinom
@@ -889,6 +952,13 @@ import ..Mojolearn
 end # module StatsNorm
 export StatsNorm
 
+"""The public module `StatsOrthoGroup` of the Mojolearn core (Python's `mojolearn.stats.ortho_group`): its functions and constants."""
+module StatsOrthoGroup
+import ..Mojolearn
+
+end # module StatsOrthoGroup
+export StatsOrthoGroup
+
 """The public module `StatsPareto` of the Mojolearn core (Python's `mojolearn.stats.pareto`): its functions and constants."""
 module StatsPareto
 import ..Mojolearn
@@ -910,12 +980,26 @@ import ..Mojolearn
 end # module StatsPowerlaw
 export StatsPowerlaw
 
+"""The public module `StatsQmc` of the Mojolearn core (Python's `mojolearn.stats.qmc`): its functions and constants."""
+module StatsQmc
+import ..Mojolearn
+
+end # module StatsQmc
+export StatsQmc
+
 """The public module `StatsRandint` of the Mojolearn core (Python's `mojolearn.stats.randint`): its functions and constants."""
 module StatsRandint
 import ..Mojolearn
 
 end # module StatsRandint
 export StatsRandint
+
+"""The public module `StatsRandomCorrelation` of the Mojolearn core (Python's `mojolearn.stats.random_correlation`): its functions and constants."""
+module StatsRandomCorrelation
+import ..Mojolearn
+
+end # module StatsRandomCorrelation
+export StatsRandomCorrelation
 
 """The public module `StatsRayleigh` of the Mojolearn core (Python's `mojolearn.stats.rayleigh`): its functions and constants."""
 module StatsRayleigh
@@ -930,6 +1014,13 @@ import ..Mojolearn
 
 end # module StatsSkewnorm
 export StatsSkewnorm
+
+"""The public module `StatsSpecialOrthoGroup` of the Mojolearn core (Python's `mojolearn.stats.special_ortho_group`): its functions and constants."""
+module StatsSpecialOrthoGroup
+import ..Mojolearn
+
+end # module StatsSpecialOrthoGroup
+export StatsSpecialOrthoGroup
 
 """The public module `StatsT` of the Mojolearn core (Python's `mojolearn.stats.t`): its functions and constants."""
 module StatsT
@@ -959,6 +1050,13 @@ import ..Mojolearn
 end # module StatsUniform
 export StatsUniform
 
+"""The public module `StatsUnitaryGroup` of the Mojolearn core (Python's `mojolearn.stats.unitary_group`): its functions and constants."""
+module StatsUnitaryGroup
+import ..Mojolearn
+
+end # module StatsUnitaryGroup
+export StatsUnitaryGroup
+
 """The public module `StatsVonmises` of the Mojolearn core (Python's `mojolearn.stats.vonmises`): its functions and constants."""
 module StatsVonmises
 import ..Mojolearn
@@ -979,6 +1077,13 @@ import ..Mojolearn
 
 end # module StatsWeibullMin
 export StatsWeibullMin
+
+"""The public module `StatsWishart` of the Mojolearn core (Python's `mojolearn.stats.wishart`): its functions and constants."""
+module StatsWishart
+import ..Mojolearn
+
+end # module StatsWishart
+export StatsWishart
 
 """The public module `Svm` of the Mojolearn core (Python's `mojolearn.svm`): its functions and constants."""
 module Svm

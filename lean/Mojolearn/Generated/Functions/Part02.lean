@@ -362,16 +362,12 @@ namespace Mojolearn.Interpolate
 def ppoly (c : NDArray) (x : NDArray) (xnew : NDArray) (nu : Arg := .unset) (extrapolate : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 237 "interpolate.ppoly" (#[("c", (Option.some c)), ("x", (Option.some x)), ("xnew", (Option.some xnew))]) (Runtime.given #[("nu", nu), ("extrapolate", extrapolate), ("device", device)] kwargs)
 
+/-- Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. Example: barycentric_interpolate([0, 1, 2], [0, 1, 4], [3, 0.5]) gives [9, 0.25]. Arrays: `xi` (F64), `yi` (F64), `x` (F64). Python's `interpolate.barycentric_interpolate`; returns its output. -/
+def barycentricInterpolate (xi : NDArray) (yi : NDArray) (x : NDArray) (axis : Arg := .unset) (der : Arg := .unset) (rng : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 238 "interpolate.barycentric_interpolate" (#[("xi", (Option.some xi)), ("yi", (Option.some yi)), ("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("der", der), ("rng", rng), ("device", device)] kwargs)
+
+/-- Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's krogh_interpolate(xi, yi, x, der, axis), by Newton's divided differences. A node given m times running stands for the value and the first m - 1 derivatives there, in that order in yi. At most 4096 nodes. Float64, the same bits on every device. Example: krogh_interpolate([0, 0, 1], [1, 0, 3], [2]) is [9]: 1 + 2 x^2 has the value 1 and the slope 0 at 0 and the value 3 at 1. Arrays: `xi` (F64), `yi` (F64), `x` (F64). Python's `interpolate.krogh_interpolate`; returns its output. -/
+def kroghInterpolate (xi : NDArray) (yi : NDArray) (x : NDArray) (der : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 239 "interpolate.krogh_interpolate" (#[("xi", (Option.some xi)), ("yi", (Option.some yi)), ("x", (Option.some x))]) (Runtime.given #[("der", der), ("axis", axis), ("device", device)] kwargs)
+
 end Mojolearn.Interpolate
-
-namespace Mojolearn.Isotonic
-
-/-- Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight). Arrays: `y` (F32), `sampleWeight` (F32, optional). Python's `isotonic.isotonic_regression`; returns its output. -/
-def isotonicRegression (y : NDArray) (sampleWeight : Option NDArray := Option.none) (yMin : Arg := .unset) (yMax : Arg := .unset) (increasing : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 238 "isotonic.isotonic_regression" (Runtime.pushOptionalArray (#[("y", (Option.some y))]) "sample_weight" sampleWeight) (Runtime.given #[("y_min", yMin), ("y_max", yMax), ("increasing", increasing), ("device", device)] kwargs)
-
-/-- Determine whether y is monotonically correlated with x (scikit-learn's check_increasing): True when Spearman's rank correlation of (x, y) is >= 0, False otherwise and when x or y is constant (no correlation is defined: scikit-learn's rho is NaN). The sign is exact (the rank products are summed in integers), the body IsotonicRegression(increasing='auto') decides its direction with. Arrays: `x` (F32), `y` (F32). Python's `isotonic.check_increasing`; returns its output. -/
-def checkIncreasing (x : NDArray) (y : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 239 "isotonic.check_increasing" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
-
-end Mojolearn.Isotonic

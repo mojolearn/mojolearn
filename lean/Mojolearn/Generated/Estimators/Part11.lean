@@ -2816,30 +2816,53 @@ mojolearn_model_file BernoulliRBM "BernoulliRBM"
 
 end BernoulliRBM
 
-/-- A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
+/-- Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
 
-Make it with `Linear.new`. -/
-mojolearn_model Linear
+Make it with `LatinHypercube.new`. Methods: `random`, `reset`, `fastForward`. Fitted attributes: `numGenerated`. -/
+mojolearn_model LatinHypercube
 
-namespace Linear
+namespace LatinHypercube
 
-/-- The parameters of `Linear` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+/-- The parameters of `LatinHypercube` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Required. -/
-  inFeatures : Arg := .unset
-  /-- The number of outputs. Required. -/
-  outFeatures : Arg := .unset
-  /-- Add a learned bias. Default: `true`. -/
-  bias : Arg := .unset
+  /-- Dimension, 1 to 65536. Required. -/
+  d : Arg := .unset
+  /-- Place each point at random within its interval; False places it in the middle. Default: `true`. -/
+  scramble : Arg := .unset
+  /-- 1 spreads the points over every column, 2 over every two columns as well (an orthogonal array). Default: `1`. -/
+  strength : Arg := .unset
+  /-- Only None. Default: `none`. -/
+  optimization : Arg := .unset
+  /-- The seed of the orders and places, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the points are the same on every run, where SciPy draws anew each time; pass a seed of your own for different points. A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  rng : Arg := .unset
+  /-- SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  seed : Arg := .unset
+  /-- Where the points are computed. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("in_features", p.inFeatures), ("out_features", p.outFeatures), ("bias", p.bias)]
+  #[("d", p.d), ("scramble", p.scramble), ("strength", p.strength), ("optimization", p.optimization), ("rng", p.rng), ("seed", p.seed), ("device", p.device)]
 
-mojolearn_new Linear "Linear"
+mojolearn_new LatinHypercube "LatinHypercube"
 
-mojolearn_common Linear "Linear"
+/-- A Latin hypercube of `n` points, float32 of shape (n, d) in [0, 1)^d; every call draws a hypercube of its own. Keywords: `n` (default 1): The number of points, at most 16,777,216; with strength 2 the square of a prime; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Outputs: `points`: The n points. -/
+def random (m : LatinHypercube) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2701 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 
-end Linear
+/-- Go back to the state before the first call. Returns the engine. Outputs: `num_generated`: 0: no points drawn (Python returns the object). -/
+def reset (m : LatinHypercube) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2702 "reset" Option.none Option.none Option.none kwargs
+
+/-- Skip `n` points: the next call draws what it would after random(n). Returns the engine. Keywords: `n` (required): Points to skip. Outputs: `num_generated`: The position after the skip (Python returns the object). -/
+def fastForward (m : LatinHypercube) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2703 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+/-- The number of points drawn or skipped so far. (Python's `num_generated`, shape scalar.) -/
+def numGenerated (m : LatinHypercube) : IO Value := Runtime.attr m.model "num_generated"
+
+mojolearn_common LatinHypercube "LatinHypercube"
+
+end LatinHypercube
 
 end Mojolearn

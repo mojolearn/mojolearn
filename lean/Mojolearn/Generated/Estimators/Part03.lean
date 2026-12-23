@@ -1340,7 +1340,7 @@ structure Params where
   louvainTimeLimit : Arg := .unset
   /-- Accepted for compatibility: 'kdtree' and 'brute' both name the one exact search. One of: "kdtree", "brute". Default: `"kdtree"`. -/
   nnMethod : Arg := .unset
-  /-- Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). 'ModularityVertexPartition' has no resolution, as in leidenalg, and raises ValueError when `resolution_parameter` is given and is not 1. One of: "modularity", "cpm", "rbconfigurationvertexpartition", "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber", "significancevertexpartition", "significance", "surprisevertexpartition", "surprise". Default: `none`. -/
+  /-- Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). A short name is the same quality as the full one: 'modularity' and 'RBConfiguration' are 'RBConfigurationVertexPartition' (modularity with a resolution), 'CPM', 'RBER', 'Significance' and 'Surprise' are leidenalg's names without 'VertexPartition'.'ModularityVertexPartition' has no resolution, as in leidenalg, and raises ValueError when `resolution_parameter` is given and is not 1. One of: "modularity", "cpm", "rbconfigurationvertexpartition", "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber", "significancevertexpartition", "significance", "surprisevertexpartition", "surprise". Default: `none`. -/
   partitionType : Arg := .unset
   /-- Leiden: the resolution of the quality function; None is 1. Default: `1`. -/
   resolutionParameter : Arg := .unset
@@ -2342,11 +2342,11 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: `true`. -/
   copyX : Arg := .unset
-  /-- The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The closed-form solve of positive=False runs no iterations, as with scikit-learn's 'svd' and 'cholesky'. Default: `none`. -/
+  /-- The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. The closed-form solvers run no iterations. Default: `none`. -/
   maxIter : Arg := .unset
-  /-- With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve of positive=False has no tolerance, as with scikit-learn's 'svd' and 'cholesky'. Default: `0.0001`. -/
+  /-- With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. The closed-form solvers have no tolerance. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, which gives the solution scikit-learn's closed-form solvers give, in float32; with positive=True it takes 'lbfgs'. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). The other scikit-learn solvers raise NotImplementedError. One of: "auto", "lbfgs". Default: `"auto"`. -/
+  /-- 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, or by its Cholesky factorization with sample weights, a single feature or several targets; with positive=True it takes 'lbfgs'. 'cholesky': the Cholesky factorization of the Gram matrix. 'svd': the singular value decomposition of X, which also serves a rank-deficient X with alpha=0 (singular values under 2**-20 of the largest count as zero). 'lsqr': the LSQR iteration on X. 'sparse_cg': conjugate gradients on the normal equations. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). 'sag' and 'saga' raise NotImplementedError. `solver_` says which ran. One of: "auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg". Default: `"auto"`. -/
   solver : Arg := .unset
   /-- When True, forces the coefficients to be non-negative (every row of `coef_` for a 2-D `y`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: `false`. -/
   positive : Arg := .unset
@@ -2383,10 +2383,10 @@ def coef_ (m : Ridge) : IO Value := Runtime.attrDense m.model "coef_" 0
 /-- The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
 def intercept_ (m : Ridge) : IO Value := Runtime.attrDense m.model "intercept_" 1
 
-/-- The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`). (Python's `solver_`, shape scalar.) -/
+/-- The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`). (Python's `solver_`, shape scalar.) -/
 def solver_ (m : Ridge) : IO Value := Runtime.attr m.model "solver_"
 
-/-- None (scikit-learn's value for its closed-form and 'lbfgs' solvers). (Python's `n_iter_`, shape scalar.) -/
+/-- The iterations of each target with solver='lsqr', shape (n_targets,); None for the other solvers, as in scikit-learn. (Python's `n_iter_`, shape [t].) -/
 def nIter_ (m : Ridge) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/

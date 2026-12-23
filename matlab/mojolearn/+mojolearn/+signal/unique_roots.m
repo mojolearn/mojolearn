@@ -4,7 +4,7 @@ function varargout = unique_roots(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     p: an array (F64/C128).
 %     tol: The largest distance between two roots taken as one (float, default 0.001).
-%     rtype: What stands for a group: 'min', 'max' or 'avg' ('mean'), by the real part and then the imaginary part (str, default "min").
+%     rtype: What stands for a group: 'min', 'max' or 'avg', by the real part and then the imaginary part; 'minimum', 'maximum' and 'mean' are SciPy's other names of the same three (str, default "min").
 %     device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (str|None, default null).
 %   Outputs, in this order: unique, multiplicity
 %

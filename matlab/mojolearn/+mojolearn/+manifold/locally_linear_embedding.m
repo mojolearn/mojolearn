@@ -6,9 +6,9 @@ function varargout = locally_linear_embedding(varargin)
 %     n_neighbors: Neighbors of each row (int, required).
 %     n_components: Dimensions of the embedding (int, required).
 %     reg: Regularization of the local weights (float, default 0.001).
-%     eigen_solver: The eigen-solver (LocallyLinearEmbedding's eigen_solver: a value it does not run is refused by it in words) (str, default "auto").
-%     tol: Tolerance of the eigen-solver (float, default 1e-06).
-%     max_iter: Most iterations of the eigen-solver (int, default 100).
+%     eigen_solver: The eigen-solver, as LocallyLinearEmbedding's: 'auto' (subspace iteration where it applies, else 'dense'), 'dense' (the full singular value decomposition) or 'arpack' (the shift-invert Lanczos iteration) (str, default "auto").
+%     tol: Accepted for scikit-learn compatibility: each iteration's stopping rule is fixed, as LocallyLinearEmbedding's (float, default 1e-06).
+%     max_iter: Most iterations of the 'auto' solver's subspace iteration; 'arpack' builds at most 600 basis vectors, whatever value is passed (int, default 100).
 %     method: The embedding variant (str, default "standard").
 %     hessian_tol: Tolerance of method='hessian' (float, default 0.0001).
 %     modified_tol: Tolerance of method='modified' (float, default 1e-12).

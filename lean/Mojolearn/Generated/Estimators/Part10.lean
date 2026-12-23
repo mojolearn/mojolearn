@@ -237,11 +237,11 @@ structure Params where
   nComponents : Arg := .unset
   /-- Regularization of the local weights. Default: `0.001`. -/
   reg : Arg := .unset
-  /-- 'auto' (subspace iteration where it applies) or 'dense'. One of: "auto", "dense". Default: `"auto"`. -/
+  /-- 'auto' (the default): a subspace iteration for method='standard' with more than 200 samples and fewer than 9 components, else 'dense'. 'dense': the full singular value decomposition. 'arpack': the shift-invert Lanczos iteration for the smallest eigenvalues, for every method; it needs n_components + 1 < n_samples and raises when it does not converge. One of: "auto", "dense", "arpack". Default: `"auto"`. -/
   eigenSolver : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the subspace iteration has its own stopping rule. Default: `1e-06`. -/
+  /-- Fixed, whatever value is passed: the subspace iteration of 'auto' has its own stopping rule, and the 'arpack' iteration stops when its largest residual is at most 1e-7 of the largest inverse eigenvalue. Default: `1e-06`. -/
   tol : Arg := .unset
-  /-- Maximum subspace iterations of the 'auto' solver. Default: `100`. -/
+  /-- Maximum subspace iterations of the 'auto' solver. The 'arpack' iteration does not read it: it builds at most 600 basis vectors and raises if that is not enough. Default: `100`. -/
   maxIter : Arg := .unset
   /-- 'standard', 'ltsa', 'hessian' or 'modified'. One of: "standard", "ltsa", "hessian", "modified". Default: `"standard"`. -/
   method : Arg := .unset

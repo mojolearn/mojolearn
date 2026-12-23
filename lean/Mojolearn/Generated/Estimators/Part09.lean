@@ -3102,7 +3102,7 @@ structure Params where
   tol : Arg := .unset
   /-- Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. Default: `none`. -/
   wInit : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the whitening uses one solver. Default: `"svd"`. -/
+  /-- The decomposition that whitens the data. 'eigh' (the default here; scikit-learn's default is 'svd'): the eigenvalue problem of the features' cross products, the cheaper one when there are more samples than features; an eigenvalue near 0 is raised to a small floor, with a warning. 'svd': the singular value decomposition of the centered data itself, the more accurate one when the features are nearly dependent; a kept component whose singular value is 0 is refused. Not read with `whiten=False`. One of: "eigh", "svd". Default: `"eigh"`. -/
   whitenSolver : Arg := .unset
   /-- Seed of the initial unmixing matrix. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset

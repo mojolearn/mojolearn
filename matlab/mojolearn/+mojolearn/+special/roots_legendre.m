@@ -1,5 +1,5 @@
 function varargout = roots_legendre(varargin)
-%ROOTS_LEGENDRE  The nodes and weights of the Gauss-Legendre rule of n points on [-1, 1] (SciPy's roots_legendre), float64: the sum of w f(x) is the integral of f for every polynomial of degree 2 n - 1 or less. The nodes ascend and are symmetric about 0. mu=True also returns the sum of the weights, 2. Example: roots_legendre(2) gives nodes -0.57735027 and 0.57735027 and weights 1 and 1. Each node is found by itself, by Newton's steps on the polynomial, so every device gives the same bits.
+%ROOTS_LEGENDRE  The nodes and weights of the Gauss-Legendre rule of n points on [-1, 1] (SciPy's roots_legendre), float64: the sum of w f(x) is the integral of f for every polynomial of degree 2 n - 1 or less. The nodes ascend and are symmetric about 0. mu=True also returns the sum of the weights, 2. Example: roots_legendre(2) gives nodes -0.57735027 and 0.57735027 and weights 1 and 1. Each node is found by itself, by Newton's steps on the polynomial, so every device gives the same bits; the work grows with the square of n.
 %   [x, w, mu] = mojolearn.special.roots_legendre(n, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: The points of the rule, at least 1 (int, required).

@@ -6,7 +6,7 @@ function varargout = chirp(varargin)
 %     f0: The frequency at time 0 (float, required).
 %     t1: The time at which the frequency is f1 (float, required).
 %     f1: The frequency at time t1 (float, required).
-%     method: 'linear', 'quadratic', 'logarithmic' or 'hyperbolic' (SciPy's short names too) (str, default "linear").
+%     method: 'linear', 'quadratic', 'logarithmic' or 'hyperbolic'; SciPy's short names are the same sweeps: 'lin' and 'li', 'quad' and 'q', 'log' and 'lo', 'hyp' (str, default "linear").
 %     phi: The phase at time 0, in degrees (float, default 0.0).
 %     vertex_zero: With 'quadratic': the parabola's vertex at time 0 (False: at t1) (bool, default true).
 %     complex: True: exp(i phase) for cos(phase) (bool, default false).

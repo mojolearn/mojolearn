@@ -2960,6 +2960,17 @@ def frozen_formals(module, f, holds):
         if p is None or typed is None:
             raise ValueError("mojo_template: %s's frozen form holds %s, a value of no plain Mojo type (%r)" % (
                 module, held, words))
+        if p.get("required") and any(later in arrays and not arrays[later]["optional"]
+                                     for later in holds[holds.index(held) + 1:]):
+            # (wishart / invwishart: scipy's order is (df, scale); a REQUIRED value held before a required array
+            # is a required formal itself, so the array after it keeps its place and its requiredness)
+            if optional_seen:
+                raise ValueError("mojo_template: %s's frozen form takes the required %s after an optional "
+                                 "argument" % (module, held))
+            formals.append("%s: %s" % (held, typed[1]))
+            lays += ["        held_keys.append(String(%s))" % key,
+                     "        held_values.append(%s(%s))" % (typed[2], held)]
+            continue
         optional_seen = True
         formals.append("%s: Optional[%s] = None" % (held, typed[1]))
         lays += ["        if %s:" % held,

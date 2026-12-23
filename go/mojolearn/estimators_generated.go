@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 686343110292543853
+const schemaHash int64 = 306655661179737296
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -15888,7 +15888,7 @@ type PhenoGraphParams struct {
 	QTol                Opt[float64] `ml:"q_tol"`                // Louvain: the minimum modularity gain for another level. Default: 0.001.
 	LouvainTimeLimit    Opt[int]     `ml:"louvain_time_limit"`   // Accepted for compatibility; Louvain runs until it converges. Default: 2000.
 	NnMethod            Opt[string]  `ml:"nn_method"`            // Accepted for compatibility: 'kdtree' and 'brute' both name the one exact search. One of 'kdtree', 'brute'. Default: 'kdtree'.
-	PartitionType       Opt[string]  `ml:"partition_type"`       // Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). 'ModularityVertexPartition' has no resolution, as in leidenalg, and raises ValueError when `resolution_parameter` is given and is not 1. One of 'modularity', 'cpm', 'rbconfigurationvertexpartition', 'rbconfiguration', 'modularityvertexpartition', 'cpmvertexpartition', 'rbervertexpartition', 'rber', 'significancevertexpartition', 'significance', 'surprisevertexpartition', 'surprise'. Default: None.
+	PartitionType       Opt[string]  `ml:"partition_type"`       // Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). A short name is the same quality as the full one: 'modularity' and 'RBConfiguration' are 'RBConfigurationVertexPartition' (modularity with a resolution), 'CPM', 'RBER', 'Significance' and 'Surprise' are leidenalg's names without 'VertexPartition'.'ModularityVertexPartition' has no resolution, as in leidenalg, and raises ValueError when `resolution_parameter` is given and is not 1. One of 'modularity', 'cpm', 'rbconfigurationvertexpartition', 'rbconfiguration', 'modularityvertexpartition', 'cpmvertexpartition', 'rbervertexpartition', 'rber', 'significancevertexpartition', 'significance', 'surprisevertexpartition', 'surprise'. Default: None.
 	ResolutionParameter Opt[Value]   `ml:"resolution_parameter"` // Leiden: the resolution of the quality function; None is 1. Default: 1.
 	NIterations         Opt[int]     `ml:"n_iterations"`         // Leiden: iterations of the whole algorithm; a negative value runs until the quality stops improving. Default: -1.
 	UseWeights          Opt[bool]    `ml:"use_weights"`          // Leiden: cluster the weighted graph; False gives every edge weight 1. Default: True.
@@ -16941,15 +16941,16 @@ type Ridge struct {
 	scorerXY
 	coefMatrix[float32]
 	interceptVector[float64]
+	nIterVector[int64]
 	nFeaturesInScalar[int64]
 }
 type RidgeParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Regularization strength, non-negative. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: True.
-	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The closed-form solve of positive=False runs no iterations, as with scikit-learn's 'svd' and 'cholesky'. Default: None.
-	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve of positive=False has no tolerance, as with scikit-learn's 'svd' and 'cholesky'. Default: 0.0001.
-	Solver       Opt[string]  `ml:"solver"`        // 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, which gives the solution scikit-learn's closed-form solvers give, in float32; with positive=True it takes 'lbfgs'. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). The other scikit-learn solvers raise NotImplementedError. One of 'auto', 'lbfgs'. Default: 'auto'.
+	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. The closed-form solvers run no iterations. Default: None.
+	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. The closed-form solvers have no tolerance. Default: 0.0001.
+	Solver       Opt[string]  `ml:"solver"`        // 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, or by its Cholesky factorization with sample weights, a single feature or several targets; with positive=True it takes 'lbfgs'. 'cholesky': the Cholesky factorization of the Gram matrix. 'svd': the singular value decomposition of X, which also serves a rank-deficient X with alpha=0 (singular values under 2**-20 of the largest count as zero). 'lsqr': the LSQR iteration on X. 'sparse_cg': conjugate gradients on the normal equations. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). 'sag' and 'saga' raise NotImplementedError. `solver_` says which ran. One of 'auto', 'lbfgs', 'svd', 'cholesky', 'lsqr', 'sparse_cg'. Default: 'auto'.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be non-negative (every row of `coef_` for a 2-D `y`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: False.
 	RandomState  Opt[Value]   `ml:"random_state"`  // Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
@@ -16958,7 +16959,7 @@ type RidgeParams struct {
 }
 
 func (e *Ridge) bind(m *Model) {
-	*e = Ridge{m, cloner[Ridge]{m}, predictor[*Matrix[float32]]{m, ridgePredictMethod}, scorerXY{m, ridgeScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = Ridge{m, cloner[Ridge]{m}, predictor[*Matrix[float32]]{m, ridgePredictMethod}, scorerXY{m, ridgeScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRidge = newOf[Ridge, RidgeParams](ridgeInfo)
@@ -16974,11 +16975,8 @@ func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Solver returns the fitted attribute solver_: The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
+// Solver returns the fitted attribute solver_: The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
 func (e *Ridge) Solver() (string, error) { return attributeText(modelOf(e), "solver_") }
-
-// NIter returns the fitted attribute n_iter_: None (scikit-learn's value for its closed-form and 'lbfgs' solvers). Always Python's None: nil.
-func (e *Ridge) NIter() (Array, error) { return nil, nil }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
 func (e *Ridge) InputCopied() (uint8, error) {
@@ -52130,7 +52128,7 @@ type SplineTransformerParams struct {
 	NKnots        Opt[int]    `ml:"n_knots"`        // Number of base knots, at least 2 (``ValueError`` otherwise). Default: 5.
 	Degree        Opt[int]    `ml:"degree"`         // Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise). Default: 3.
 	Knots         Opt[Value]  `ml:"knots"`          // ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). Default: 'uniform'.
-	Extrapolation Opt[string] `ml:"extrapolation"`  // Behavior outside the knot range. One of 'constant', 'continue', 'linear', 'periodic', 'error'. Default: 'constant'.
+	Extrapolation Opt[string] `ml:"extrapolation"`  // Behavior outside the knot range: 'constant' the value at the boundary, 'linear' a straight line from it, 'continue' the boundary polynomials carried on, 'periodic' the splines repeated, 'error' a ValueError. Inside the knot range 'error' and 'continue' give the same values. One of 'constant', 'continue', 'linear', 'periodic', 'error'. Default: 'constant'.
 	IncludeBias   Opt[bool]   `ml:"include_bias"`   // Keep the last spline of each feature; when False it is dropped. Default: True.
 	Order         Opt[string] `ml:"order"`          // Memory order of the output array. One of 'C', 'F'. Default: 'C'.
 	HandleMissing Opt[string] `ml:"handle_missing"` // ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros. One of 'error', 'zeros'. Default: 'error'.
@@ -52527,8 +52525,8 @@ type FunctionTransformer struct {
 	nFeaturesInScalar[int64]
 }
 type FunctionTransformerParams struct {
-	Func            Opt[string] `ml:"func"`              // The name of the function transform applies to every value. The one-argument functions of mojolearn.special: 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma' (or 'psi'), 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gamma', 'loggamma', 'rgamma', 'gammasgn', 'factorial', 'factorial2', 'erfinv', 'erfcinv', 'erfcx', 'erfi', 'dawsn', 'cbrt', 'exp2', 'exp10', 'cosm1', 'sinc', 'exprel', 'sindg', 'cosdg', 'tandg', 'cotdg', 'expi', 'exp1', 'spence', 'j0', 'j1', 'y0', 'y1', 'i0e', 'i1', 'i1e', 'k0', 'k0e', 'k1', 'k1e'; the Session's one-argument element operations: 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu' (exact), 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round' (half to even), 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar'; and NumPy's 'square', 'absolute' and 'rint'. None is the identity. scikit-learn takes a callable here; Mojolearn takes the function's name and refuses a callable. One of 'erf', 'erfc', 'ndtr', 'ndtri', 'gammaln', 'digamma', 'psi', 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gelu', 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'absolute', 'floor', 'ceil', 'round', 'rint', 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar', 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'square', 'log_ndtr', 'gamma', 'loggamma', 'rgamma', 'gammasgn', 'erfinv', 'erfcinv', 'erfcx', 'erfi', 'dawsn', 'cbrt', 'exp2', 'exp10', 'cosm1', 'sinc', 'exprel', 'sindg', 'cosdg', 'tandg', 'cotdg', 'expi', 'spence', 'factorial', 'factorial2', 'exp1', 'j0', 'j1', 'y0', 'y1', 'i0e', 'i1', 'i1e', 'k0e', 'k1e', 'k0', 'k1'. Default: None.
-	InverseFunc     Opt[string] `ml:"inverse_func"`      // The name of the function inverse_transform applies, from the same list as func; None is the identity. A callable is refused, as for func. One of 'erf', 'erfc', 'ndtr', 'ndtri', 'gammaln', 'digamma', 'psi', 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gelu', 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'absolute', 'floor', 'ceil', 'round', 'rint', 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar', 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'square', 'log_ndtr', 'gamma', 'loggamma', 'rgamma', 'gammasgn', 'erfinv', 'erfcinv', 'erfcx', 'erfi', 'dawsn', 'cbrt', 'exp2', 'exp10', 'cosm1', 'sinc', 'exprel', 'sindg', 'cosdg', 'tandg', 'cotdg', 'expi', 'spence', 'factorial', 'factorial2', 'exp1', 'j0', 'j1', 'y0', 'y1', 'i0e', 'i1', 'i1e', 'k0e', 'k1e', 'k0', 'k1'. Default: None.
+	Func            Opt[string] `ml:"func"`              // The name of the function transform applies to every value. The one-argument functions of mojolearn.special: 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma' (or 'psi'), 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gamma', 'loggamma', 'rgamma', 'gammasgn', 'factorial', 'factorial2', 'erfinv', 'erfcinv', 'erfcx', 'erfi', 'dawsn', 'cbrt', 'exp2', 'exp10', 'cosm1', 'sinc', 'exprel', 'sindg', 'cosdg', 'tandg', 'cotdg', 'expi', 'exp1', 'spence', 'j0', 'j1', 'y0', 'y1', 'i0e', 'i1', 'i1e', 'k0', 'k0e', 'k1', 'k1e'; the Session's one-argument element operations: 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu' (exact), 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round' (half to even), 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar'; and NumPy's 'square', 'absolute' and 'rint'. 'absolute' is 'abs', 'psi' is 'digamma' and 'rint' is 'round' (halves to the even number): two names of one function each, as in NumPy and SciPy. None is the identity. scikit-learn takes a callable here; Mojolearn takes the function's name and refuses a callable. One of 'erf', 'erfc', 'ndtr', 'ndtri', 'gammaln', 'digamma', 'psi', 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gelu', 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'absolute', 'floor', 'ceil', 'round', 'rint', 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar', 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'square', 'log_ndtr', 'gamma', 'loggamma', 'rgamma', 'gammasgn', 'erfinv', 'erfcinv', 'erfcx', 'erfi', 'dawsn', 'cbrt', 'exp2', 'exp10', 'cosm1', 'sinc', 'exprel', 'sindg', 'cosdg', 'tandg', 'cotdg', 'expi', 'spence', 'factorial', 'factorial2', 'exp1', 'j0', 'j1', 'y0', 'y1', 'i0e', 'i1', 'i1e', 'k0e', 'k1e', 'k0', 'k1'. Default: None.
+	InverseFunc     Opt[string] `ml:"inverse_func"`      // The name of the function inverse_transform applies, from the same list as func; None is the identity. 'absolute' is 'abs', 'psi' is 'digamma' and 'rint' is 'round' (halves to the even number): two names of one function each, as in NumPy and SciPy. A callable is refused, as for func. One of 'erf', 'erfc', 'ndtr', 'ndtri', 'gammaln', 'digamma', 'psi', 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gelu', 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'absolute', 'floor', 'ceil', 'round', 'rint', 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar', 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'square', 'log_ndtr', 'gamma', 'loggamma', 'rgamma', 'gammasgn', 'erfinv', 'erfcinv', 'erfcx', 'erfi', 'dawsn', 'cbrt', 'exp2', 'exp10', 'cosm1', 'sinc', 'exprel', 'sindg', 'cosdg', 'tandg', 'cotdg', 'expi', 'spence', 'factorial', 'factorial2', 'exp1', 'j0', 'j1', 'y0', 'y1', 'i0e', 'i1', 'i1e', 'k0e', 'k1e', 'k0', 'k1'. Default: None.
 	Validate        Opt[bool]   `ml:"validate"`          // Accepted for scikit-learn compatibility. X is always checked and converted to a float32 array, as scikit-learn does with validate=True. Default: False.
 	AcceptSparse    Opt[bool]   `ml:"accept_sparse"`     // Accepted for scikit-learn compatibility. X must be dense: a sparse matrix is refused with TypeError (convert it with X.toarray()). The functions are applied to every value of a dense array; several are not zero at zero (expit, erfc, ndtr, i0, exp, cos), so applying one to a sparse matrix's stored values alone would not give the answer. Default: False.
 	CheckInverse    Opt[bool]   `ml:"check_inverse"`     // When both func and inverse_func are given, fit checks that inverse_func(func(X)) is close to X (numpy's allclose with rtol 1e-7 and atol 1e-9, in float32) on every max(1, n_samples // 100)-th row, and warns (UserWarning) when it is not. It never raises. Default: True.
@@ -63769,7 +63767,7 @@ type FastICAParams struct {
 	MaxIter      Opt[int]              `ml:"max_iter"`      // Maximum number of iterations. Default: 200.
 	Tol          Opt[float64]          `ml:"tol"`           // Convergence tolerance. Default: 0.0001.
 	WInit        Opt[*Matrix[float64]] `ml:"w_init"`        // Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. Default: None.
-	WhitenSolver Opt[string]           `ml:"whiten_solver"` // Accepted for scikit-learn compatibility; the whitening uses one solver. Default: 'svd'.
+	WhitenSolver Opt[string]           `ml:"whiten_solver"` // The decomposition that whitens the data. 'eigh' (the default here; scikit-learn's default is 'svd'): the eigenvalue problem of the features' cross products, the cheaper one when there are more samples than features; an eigenvalue near 0 is raised to a small floor, with a warning. 'svd': the singular value decomposition of the centered data itself, the more accurate one when the features are nearly dependent; a kept component whose singular value is 0 is refused. Not read with `whiten=False`. One of 'eigh', 'svd'. Default: 'eigh'.
 	RandomState  Opt[Value]            `ml:"random_state"`  // Seed of the initial unmixing matrix. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	StoreHistory Opt[bool]             `ml:"store_history"` // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each fixed-point iteration's change in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode  Opt[string]           `ml:"numeric_mode"`  // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
@@ -64780,9 +64778,9 @@ type LocallyLinearEmbeddingParams struct {
 	NNeighbors         Opt[int]     `ml:"n_neighbors"`         // Neighbors of each point. Default: 5.
 	NComponents        Opt[int]     `ml:"n_components"`        // Embedding dimension. Default: 2.
 	Reg                Opt[float64] `ml:"reg"`                 // Regularization of the local weights. Default: 0.001.
-	EigenSolver        Opt[string]  `ml:"eigen_solver"`        // 'auto' (subspace iteration where it applies) or 'dense'. One of 'auto', 'dense'. Default: 'auto'.
-	Tol                Opt[float64] `ml:"tol"`                 // Accepted for scikit-learn compatibility; the subspace iteration has its own stopping rule. Default: 1e-06.
-	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum subspace iterations of the 'auto' solver. Default: 100.
+	EigenSolver        Opt[string]  `ml:"eigen_solver"`        // 'auto' (the default): a subspace iteration for method='standard' with more than 200 samples and fewer than 9 components, else 'dense'. 'dense': the full singular value decomposition. 'arpack': the shift-invert Lanczos iteration for the smallest eigenvalues, for every method; it needs n_components + 1 < n_samples and raises when it does not converge. One of 'auto', 'dense', 'arpack'. Default: 'auto'.
+	Tol                Opt[float64] `ml:"tol"`                 // Fixed, whatever value is passed: the subspace iteration of 'auto' has its own stopping rule, and the 'arpack' iteration stops when its largest residual is at most 1e-7 of the largest inverse eigenvalue. Default: 1e-06.
+	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum subspace iterations of the 'auto' solver. The 'arpack' iteration does not read it: it builds at most 600 basis vectors and raises if that is not enough. Default: 100.
 	Method             Opt[string]  `ml:"method"`              // 'standard', 'ltsa', 'hessian' or 'modified'. One of 'standard', 'ltsa', 'hessian', 'modified'. Default: 'standard'.
 	HessianTol         Opt[float64] `ml:"hessian_tol"`         // Tolerance of the Hessian eigenmapping. Default: 0.0001.
 	ModifiedTol        Opt[float64] `ml:"modified_tol"`        // Tolerance of the modified method. Default: 1e-12.
@@ -73162,6 +73160,96 @@ var bernoulliRBMGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_
 
 var bernoulliRBMInfo = &estimatorInfo{name: "BernoulliRBM", params: paramsOf[BernoulliRBMParams], wrap: wrapAs[BernoulliRBM], fit: bernoulliRBMFitMethod, methods: []*methodInfo{bernoulliRBMFitMethod, bernoulliRBMPartialFitMethod, bernoulliRBMFitTransformMethod, bernoulliRBMTransformMethod, bernoulliRBMGibbsMethod, bernoulliRBMScoreSamplesMethod, bernoulliRBMGetFeatureNamesOutMethod}, attributes: []string{"components_", "intercept_hidden_", "intercept_visible_", "h_samples_", "n_features_in_"}}
 
+// LatinHypercube is Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
+//
+// Make it with NewLatinHypercube; its parameters are the fields of LatinHypercubeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLatinHypercube makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LatinHypercube (no LoadLatinHypercube): its MarshalBinary and WriteFile are refused in the core's words.
+type LatinHypercube struct {
+	*Model
+	cloner[LatinHypercube]
+}
+type LatinHypercubeParams struct {
+	Scramble     Opt[bool]   `ml:"scramble"`     // Place each point at random within its interval; False places it in the middle. Default: True.
+	Strength     Opt[int]    `ml:"strength"`     // 1 spreads the points over every column, 2 over every two columns as well (an orthogonal array). Default: 1.
+	Optimization Opt[string] `ml:"optimization"` // Only None. Default: None.
+	Rng          Opt[Value]  `ml:"rng"`          // The seed of the orders and places, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the points are the same on every run, where SciPy draws anew each time; pass a seed of your own for different points. A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Device       Opt[string] `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
+}
+type LatinHypercubeRandomArgs struct {
+	N       Opt[int] `ml:"n"`       // The number of points, at most 16,777,216; with strength 2 the square of a prime. Default: 1.
+	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Default: -1.
+}
+type LatinHypercubeFastForwardArgs struct {
+	N Opt[int] `ml:"n"` // Points to skip. Required.
+}
+
+func (e *LatinHypercube) bind(m *Model) {
+	*e = LatinHypercube{m, cloner[LatinHypercube]{m}}
+}
+
+// NewLatinHypercube makes a LatinHypercube from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewLatinHypercube(d int, p LatinHypercubeParams, more ...Option) (*LatinHypercube, error) {
+	return newFrom[LatinHypercube](latinHypercubeInfo, []Option{With("d", Int(int64(d)))}, p, more)
+}
+
+var RestoreLatinHypercube = restoreOf[LatinHypercube](latinHypercubeInfo)
+
+var latinHypercubeRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: true, args: argsOf[LatinHypercubeRandomArgs]}
+
+// Random: A Latin hypercube of `n` points, float32 of shape (n, d) in [0, 1)^d; every call draws a
+// hypercube of its own.
+//
+// Keyword options (Keyword(name, value)):
+//   - n: The number of points, at most 16,777,216; with strength 2 the square of a prime (default
+//     1).
+//   - workers: The number of workers, as SciPy's: -1 means every core. The points are always
+//     computed on every core of the CPU (or on the GPU), so -1 is the default here and the only
+//     count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1
+//     raise SciPy's ValueError. The answer never depends on it (default -1).
+//
+// Outputs:
+//   - points: The n points.
+//
+// Random returns the Python method random: its outputs by name (points), each read once from the core's RESULT. Its keyword options: Args(LatinHypercubeRandomArgs{...}), or Arg(name, v) by name.
+func (e *LatinHypercube) Random(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(latinHypercubeRandomMethod, nil, nil, opts)
+}
+
+var latinHypercubeResetMethod = &methodInfo{name: "reset", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: true, result: true}
+
+// Reset: Go back to the state before the first call. Returns the engine.
+//
+// Outputs:
+//   - num_generated: 0: no points drawn (Python returns the object).
+//
+// Reset returns the Python method reset: its outputs by name (num_generated), each read once from the core's RESULT.
+func (e *LatinHypercube) Reset(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(latinHypercubeResetMethod, nil, nil, opts)
+}
+
+var latinHypercubeFastForwardMethod = &methodInfo{name: "fast_forward", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, args: argsOf[LatinHypercubeFastForwardArgs]}
+
+// FastForward: Skip `n` points: the next call draws what it would after random(n). Returns the
+// engine.
+//
+// Keyword options (Keyword(name, value)):
+//   - n: Points to skip (required).
+//
+// Outputs:
+//   - num_generated: The position after the skip (Python returns the object).
+//
+// FastForward returns the Python method fast_forward: its outputs by name (num_generated), each read once from the core's RESULT. Its keyword options: Args(LatinHypercubeFastForwardArgs{...}), or Arg(name, v) by name.
+func (e *LatinHypercube) FastForward(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(latinHypercubeFastForwardMethod, nil, nil, opts)
+}
+
+// NumGenerated returns the fitted attribute num_generated: The number of points drawn or skipped so far.
+func (e *LatinHypercube) NumGenerated() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "num_generated")
+}
+
+var latinHypercubeInfo = &estimatorInfo{name: "LatinHypercube", params: paramsOf[LatinHypercubeParams], wrap: wrapAs[LatinHypercube], fit: nil, methods: []*methodInfo{latinHypercubeRandomMethod, latinHypercubeResetMethod, latinHypercubeFastForwardMethod}, attributes: []string{"num_generated"}}
+
 // Linear is A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 //
 // Make it with NewLinear; its parameters are the fields of LinearParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLinear makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Linear (no LoadLinear): its MarshalBinary and WriteFile are refused in the core's words.
@@ -76067,6 +76155,7 @@ var estimatorInfos = []*estimatorInfo{
 	dummyClassifierInfo,
 	dummyRegressorInfo,
 	bernoulliRBMInfo,
+	latinHypercubeInfo,
 	linearInfo,
 	lazyLinearInfo,
 	reLUInfo,

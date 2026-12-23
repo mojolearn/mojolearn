@@ -30,6 +30,9 @@ import Mojolearn.Generated.Functions.Part23
 import Mojolearn.Generated.Functions.Part24
 import Mojolearn.Generated.Functions.Part25
 import Mojolearn.Generated.Functions.Part26
+import Mojolearn.Generated.Functions.Part27
+import Mojolearn.Generated.Functions.Part28
+import Mojolearn.Generated.Functions.Part29
 
 namespace Mojolearn.Stats.Bernoulli
 
@@ -477,6 +480,75 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
   _root_.Mojolearn.Stats.Chi2.rvs d.df d.loc d.scale size randomState d.device d.kwargs
 
 end Mojolearn.Stats.Chi2
+
+namespace Mojolearn.Stats.Dirichlet
+
+/-- The frozen form of `stats.dirichlet` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.rvs`, `Frozen.entropy`, `Frozen.mean`, `Frozen.var`, `Frozen.cov`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  alpha : NDArray
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pdf` (Python's `stats.dirichlet.pdf`) with the held arguments. -/
+def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Dirichlet.pdf x d.alpha d.device d.kwargs
+
+/-- `logpdf` (Python's `stats.dirichlet.logpdf`) with the held arguments. -/
+def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Dirichlet.logpdf x d.alpha d.device d.kwargs
+
+/-- `rvs` (Python's `stats.dirichlet.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Dirichlet.rvs d.alpha size randomState d.device d.kwargs
+
+/-- `entropy` (Python's `stats.dirichlet.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Dirichlet.entropy d.alpha d.device d.kwargs
+
+/-- `mean` (Python's `stats.dirichlet.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Dirichlet.mean d.alpha d.device d.kwargs
+
+/-- `var` (Python's `stats.dirichlet.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Dirichlet.var d.alpha d.device d.kwargs
+
+/-- `cov` (Python's `stats.dirichlet.cov`) with the held arguments. -/
+def Frozen.cov (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Dirichlet.cov d.alpha d.device d.kwargs
+
+end Mojolearn.Stats.Dirichlet
+
+namespace Mojolearn.Stats.DirichletMultinomial
+
+/-- The frozen form of `stats.dirichlet_multinomial` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pmf`, `Frozen.logpmf`, `Frozen.mean`, `Frozen.var`, `Frozen.cov`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  alpha : NDArray
+  n : Arg
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pmf` (Python's `stats.dirichlet_multinomial.pmf`) with the held arguments. -/
+def Frozen.pmf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.DirichletMultinomial.pmf x d.alpha d.n d.device d.kwargs
+
+/-- `logpmf` (Python's `stats.dirichlet_multinomial.logpmf`) with the held arguments. -/
+def Frozen.logpmf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.DirichletMultinomial.logpmf x d.alpha d.n d.device d.kwargs
+
+/-- `mean` (Python's `stats.dirichlet_multinomial.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.DirichletMultinomial.mean d.alpha d.n d.device d.kwargs
+
+/-- `var` (Python's `stats.dirichlet_multinomial.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.DirichletMultinomial.var d.alpha d.n d.device d.kwargs
+
+/-- `cov` (Python's `stats.dirichlet_multinomial.cov`) with the held arguments. -/
+def Frozen.cov (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.DirichletMultinomial.cov d.alpha d.n d.device d.kwargs
+
+end Mojolearn.Stats.DirichletMultinomial
 
 namespace Mojolearn.Stats.Expon
 
@@ -1891,6 +1963,45 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
 
 end Mojolearn.Stats.Invgauss
 
+namespace Mojolearn.Stats.Invwishart
+
+/-- The frozen form of `stats.invwishart` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.mode`, `Frozen.rvs`, `Frozen.entropy`, `Frozen.mean`, `Frozen.var`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  df : Arg
+  scale : NDArray
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pdf` (Python's `stats.invwishart.pdf`) with the held arguments. -/
+def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Invwishart.pdf x d.df d.scale d.device d.kwargs
+
+/-- `logpdf` (Python's `stats.invwishart.logpdf`) with the held arguments. -/
+def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Invwishart.logpdf x d.df d.scale d.device d.kwargs
+
+/-- `mode` (Python's `stats.invwishart.mode`) with the held arguments. -/
+def Frozen.mode (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Invwishart.mode d.df d.scale d.device d.kwargs
+
+/-- `rvs` (Python's `stats.invwishart.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Invwishart.rvs d.df d.scale size randomState d.device d.kwargs
+
+/-- `entropy` (Python's `stats.invwishart.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Invwishart.entropy d.df d.scale d.device d.kwargs
+
+/-- `mean` (Python's `stats.invwishart.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Invwishart.mean d.df d.scale d.device d.kwargs
+
+/-- `var` (Python's `stats.invwishart.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Invwishart.var d.df d.scale d.device d.kwargs
+
+end Mojolearn.Stats.Invwishart
+
 namespace Mojolearn.Stats.Johnsonsb
 
 /-- The frozen form of `stats.johnsonsb` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.cdf`, `Frozen.logcdf`, `Frozen.sf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
@@ -2507,6 +2618,33 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
 
 end Mojolearn.Stats.Lognorm
 
+namespace Mojolearn.Stats.MatrixNormal
+
+/-- The frozen form of `stats.matrix_normal` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.rvs`, `Frozen.entropy`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  rowcov : Option NDArray := Option.none
+  colcov : Option NDArray := Option.none
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pdf` (Python's `stats.matrix_normal.pdf`) with the held arguments. -/
+def Frozen.pdf (d : Frozen) (X : NDArray) (mean : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.MatrixNormal.pdf X mean d.rowcov d.colcov d.device d.kwargs
+
+/-- `logpdf` (Python's `stats.matrix_normal.logpdf`) with the held arguments. -/
+def Frozen.logpdf (d : Frozen) (X : NDArray) (mean : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.MatrixNormal.logpdf X mean d.rowcov d.colcov d.device d.kwargs
+
+/-- `rvs` (Python's `stats.matrix_normal.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (mean : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MatrixNormal.rvs mean d.rowcov d.colcov size randomState d.device d.kwargs
+
+/-- `entropy` (Python's `stats.matrix_normal.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.MatrixNormal.entropy d.rowcov d.colcov d.device d.kwargs
+
+end Mojolearn.Stats.MatrixNormal
+
 namespace Mojolearn.Stats.Maxwell
 
 /-- The frozen form of `stats.maxwell` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.cdf`, `Frozen.logcdf`, `Frozen.sf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
@@ -2593,6 +2731,139 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
   _root_.Mojolearn.Stats.Maxwell.rvs d.loc d.scale size randomState d.device d.kwargs
 
 end Mojolearn.Stats.Maxwell
+
+namespace Mojolearn.Stats.Multinomial
+
+/-- The frozen form of `stats.multinomial` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pmf`, `Frozen.logpmf`, `Frozen.rvs`, `Frozen.entropy`, `Frozen.mean`, `Frozen.cov`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  n : Arg
+  p : NDArray
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pmf` (Python's `stats.multinomial.pmf`) with the held arguments. -/
+def Frozen.pmf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Multinomial.pmf x d.n d.p d.device d.kwargs
+
+/-- `logpmf` (Python's `stats.multinomial.logpmf`) with the held arguments. -/
+def Frozen.logpmf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Multinomial.logpmf x d.n d.p d.device d.kwargs
+
+/-- `rvs` (Python's `stats.multinomial.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Multinomial.rvs d.n d.p size randomState d.device d.kwargs
+
+/-- `entropy` (Python's `stats.multinomial.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Multinomial.entropy d.n d.p d.device d.kwargs
+
+/-- `mean` (Python's `stats.multinomial.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Multinomial.mean d.n d.p d.device d.kwargs
+
+/-- `cov` (Python's `stats.multinomial.cov`) with the held arguments. -/
+def Frozen.cov (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Multinomial.cov d.n d.p d.device d.kwargs
+
+end Mojolearn.Stats.Multinomial
+
+namespace Mojolearn.Stats.MultivariateHypergeom
+
+/-- The frozen form of `stats.multivariate_hypergeom` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pmf`, `Frozen.logpmf`, `Frozen.rvs`, `Frozen.mean`, `Frozen.var`, `Frozen.cov`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  m : NDArray
+  n : Arg
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pmf` (Python's `stats.multivariate_hypergeom.pmf`) with the held arguments. -/
+def Frozen.pmf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateHypergeom.pmf x d.m d.n d.device d.kwargs
+
+/-- `logpmf` (Python's `stats.multivariate_hypergeom.logpmf`) with the held arguments. -/
+def Frozen.logpmf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateHypergeom.logpmf x d.m d.n d.device d.kwargs
+
+/-- `rvs` (Python's `stats.multivariate_hypergeom.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateHypergeom.rvs d.m d.n size randomState d.device d.kwargs
+
+/-- `mean` (Python's `stats.multivariate_hypergeom.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateHypergeom.mean d.m d.n d.device d.kwargs
+
+/-- `var` (Python's `stats.multivariate_hypergeom.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateHypergeom.var d.m d.n d.device d.kwargs
+
+/-- `cov` (Python's `stats.multivariate_hypergeom.cov`) with the held arguments. -/
+def Frozen.cov (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateHypergeom.cov d.m d.n d.device d.kwargs
+
+end Mojolearn.Stats.MultivariateHypergeom
+
+namespace Mojolearn.Stats.MultivariateNormal
+
+/-- The frozen form of `stats.multivariate_normal` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.cdf`, `Frozen.rvs`, `Frozen.entropy`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  mean : Option NDArray := Option.none
+  cov : Option NDArray := Option.none
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pdf` (Python's `stats.multivariate_normal.pdf`) with the held arguments. -/
+def Frozen.pdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateNormal.pdf x d.mean d.cov allowSingular d.device d.kwargs
+
+/-- `logpdf` (Python's `stats.multivariate_normal.logpdf`) with the held arguments. -/
+def Frozen.logpdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateNormal.logpdf x d.mean d.cov allowSingular d.device d.kwargs
+
+/-- `cdf` (Python's `stats.multivariate_normal.cdf`) with the held arguments. -/
+def Frozen.cdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) (lowerLimit : Option NDArray := Option.none) (rng : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateNormal.cdf x d.mean d.cov allowSingular lowerLimit rng d.device d.kwargs
+
+/-- `rvs` (Python's `stats.multivariate_normal.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateNormal.rvs d.mean d.cov size randomState d.device d.kwargs
+
+/-- `entropy` (Python's `stats.multivariate_normal.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateNormal.entropy d.mean d.cov d.device d.kwargs
+
+end Mojolearn.Stats.MultivariateNormal
+
+namespace Mojolearn.Stats.MultivariateT
+
+/-- The frozen form of `stats.multivariate_t` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.cdf`, `Frozen.rvs`, `Frozen.entropy`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  loc : Option NDArray := Option.none
+  shape : Option NDArray := Option.none
+  df : Arg := .unset
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pdf` (Python's `stats.multivariate_t.pdf`) with the held arguments. -/
+def Frozen.pdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateT.pdf x d.loc d.shape d.df allowSingular d.device d.kwargs
+
+/-- `logpdf` (Python's `stats.multivariate_t.logpdf`) with the held arguments. -/
+def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateT.logpdf x d.loc d.shape d.df d.device d.kwargs
+
+/-- `cdf` (Python's `stats.multivariate_t.cdf`) with the held arguments. -/
+def Frozen.cdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) (lowerLimit : Option NDArray := Option.none) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateT.cdf x d.loc d.shape d.df allowSingular lowerLimit randomState d.device d.kwargs
+
+/-- `rvs` (Python's `stats.multivariate_t.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateT.rvs d.loc d.shape d.df size randomState d.device d.kwargs
+
+/-- `entropy` (Python's `stats.multivariate_t.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateT.entropy d.loc d.shape d.df d.device d.kwargs
+
+end Mojolearn.Stats.MultivariateT
 
 namespace Mojolearn.Stats.Nbinom
 
@@ -2997,6 +3268,20 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
 
 end Mojolearn.Stats.Norm
 
+namespace Mojolearn.Stats.OrthoGroup
+
+/-- The frozen form of `stats.ortho_group` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  dim : Arg
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `rvs` (Python's `stats.ortho_group.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.OrthoGroup.rvs d.dim size randomState d.device d.kwargs
+
+end Mojolearn.Stats.OrthoGroup
+
 namespace Mojolearn.Stats.Pareto
 
 /-- The frozen form of `stats.pareto` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.cdf`, `Frozen.logcdf`, `Frozen.sf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
@@ -3268,6 +3553,20 @@ def Frozen.stats (d : Frozen) (moments : Arg := .unset) : IO Value :=
 
 end Mojolearn.Stats.Randint
 
+namespace Mojolearn.Stats.RandomCorrelation
+
+/-- The frozen form of `stats.random_correlation` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  eigs : NDArray
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `rvs` (Python's `stats.random_correlation.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (randomState : Arg := .unset) (tol : Arg := .unset) (diagTol : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.RandomCorrelation.rvs d.eigs randomState tol diagTol d.device d.kwargs
+
+end Mojolearn.Stats.RandomCorrelation
+
 namespace Mojolearn.Stats.Rayleigh
 
 /-- The frozen form of `stats.rayleigh` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.cdf`, `Frozen.logcdf`, `Frozen.sf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
@@ -3442,6 +3741,20 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
   _root_.Mojolearn.Stats.Skewnorm.rvs d.a d.loc d.scale size randomState d.device d.kwargs
 
 end Mojolearn.Stats.Skewnorm
+
+namespace Mojolearn.Stats.SpecialOrthoGroup
+
+/-- The frozen form of `stats.special_ortho_group` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  dim : Arg
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `rvs` (Python's `stats.special_ortho_group.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.SpecialOrthoGroup.rvs d.dim size randomState d.device d.kwargs
+
+end Mojolearn.Stats.SpecialOrthoGroup
 
 namespace Mojolearn.Stats.T
 
@@ -3795,6 +4108,20 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
 
 end Mojolearn.Stats.Uniform
 
+namespace Mojolearn.Stats.UnitaryGroup
+
+/-- The frozen form of `stats.unitary_group` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  dim : Arg
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `rvs` (Python's `stats.unitary_group.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.UnitaryGroup.rvs d.dim size randomState d.device d.kwargs
+
+end Mojolearn.Stats.UnitaryGroup
+
 namespace Mojolearn.Stats.Vonmises
 
 /-- The frozen form of `stats.vonmises` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.cdf`, `Frozen.logcdf`, `Frozen.sf`, `Frozen.logsf`, `Frozen.ppf`, `Frozen.isf`, `Frozen.mean`, `Frozen.var`, `Frozen.std`, `Frozen.median`, `Frozen.support`, `Frozen.interval`, `Frozen.stats`, `Frozen.moment`, `Frozen.entropy`, `Frozen.expect`, `Frozen.rvs`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
@@ -4058,3 +4385,42 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
   _root_.Mojolearn.Stats.WeibullMin.rvs d.c d.loc d.scale size randomState d.device d.kwargs
 
 end Mojolearn.Stats.WeibullMin
+
+namespace Mojolearn.Stats.Wishart
+
+/-- The frozen form of `stats.wishart` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.mode`, `Frozen.rvs`, `Frozen.entropy`, `Frozen.mean`, `Frozen.var`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  df : Arg
+  scale : NDArray
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pdf` (Python's `stats.wishart.pdf`) with the held arguments. -/
+def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Wishart.pdf x d.df d.scale d.device d.kwargs
+
+/-- `logpdf` (Python's `stats.wishart.logpdf`) with the held arguments. -/
+def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.Wishart.logpdf x d.df d.scale d.device d.kwargs
+
+/-- `mode` (Python's `stats.wishart.mode`) with the held arguments. -/
+def Frozen.mode (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Wishart.mode d.df d.scale d.device d.kwargs
+
+/-- `rvs` (Python's `stats.wishart.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.Wishart.rvs d.df d.scale size randomState d.device d.kwargs
+
+/-- `entropy` (Python's `stats.wishart.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Wishart.entropy d.df d.scale d.device d.kwargs
+
+/-- `mean` (Python's `stats.wishart.mean`) with the held arguments. -/
+def Frozen.mean (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Wishart.mean d.df d.scale d.device d.kwargs
+
+/-- `var` (Python's `stats.wishart.var`) with the held arguments. -/
+def Frozen.var (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.Wishart.var d.df d.scale d.device d.kwargs
+
+end Mojolearn.Stats.Wishart

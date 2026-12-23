@@ -8,7 +8,7 @@ function varargout = iirfilter(varargin)
 %     rs: The smallest attenuation in the stopband, in dB (Chebyshev II and elliptic filters) (float|None, default null).
 %     btype: 'bandpass', 'lowpass', 'highpass' or 'bandstop' (SciPy's short names too) (str, default "band").
 %     analog: True for an analog filter (bool, default false).
-%     ftype: 'butter', 'cheby1', 'cheby2', 'ellip' or 'bessel' ('bessel_phase', 'bessel_delay' and 'bessel_mag' name its normalization) (str, default "butter").
+%     ftype: 'butter', 'cheby1', 'cheby2', 'ellip' or 'bessel' ('bessel_phase', 'bessel_delay' and 'bessel_mag' name its normalization). SciPy's longer names are the same filters: 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2', 'elliptic' and 'cauer' are 'ellip', and 'bessel' is 'bessel_phase' (str, default "butter").
 %     output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with) (str, default "ba").
 %     fs: The sampling frequency; None is SciPy's default unit (float|None, default null).
 %     device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (str|None, default null).

@@ -7,7 +7,7 @@ function varargout = iirdesign(varargin)
 %     gpass: The largest loss in the passband, in dB (float, required).
 %     gstop: The smallest attenuation in the stopband, in dB (float, required).
 %     analog: True for an analog filter (bool, default false).
-%     ftype: 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused (str, default "ellip").
+%     ftype: 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused. SciPy's longer names are the same filters: 'elliptic' and 'cauer' are 'ellip', 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2' (str, default "ellip").
 %     output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with) (str, default "ba").
 %     fs: The sampling frequency; None is SciPy's default unit (float|None, default null).
 %     device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (str|None, default null).

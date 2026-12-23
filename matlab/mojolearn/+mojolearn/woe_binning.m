@@ -32,7 +32,7 @@ function varargout = woe_binning(varargin)
 %     outlier_params: Must be None (dict|None, default null).
 %     user_splits_fixed: Must be None (list|array|None, default null).
 %     max_pvalue_policy: Only used with max_pvalue, which is not supported (str, default "consecutive").
-%     mip_solver: Accepted; the dynamic programme has no backend choice (str, default "bop").
+%     mip_solver: optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError (str, default "bop").
 %     time_limit: Accepted (positive); the dynamic programme has no time limit (int|float, default 100).
 %     verbose: Accepted; nothing is printed (bool, default false).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

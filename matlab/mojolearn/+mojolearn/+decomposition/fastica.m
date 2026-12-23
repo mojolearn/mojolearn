@@ -11,7 +11,7 @@ function varargout = fastica(varargin)
 %     fun_args: None only (logcosh's alpha 1.0); FastICA takes fun_args (dict|None, default null).
 %     max_iter: Most iterations (int, default 200).
 %     tol: The tolerance on the unmixing matrix's change (float, default 0.0001).
-%     whiten_solver: Accepted for scikit-learn compatibility; the whitening uses one solver (FastICA's) (str, default "svd").
+%     whiten_solver: The decomposition that whitens the data: 'eigh' (the default here, as FastICA's; scikit-learn's default is 'svd'), the eigenvalue problem of the features' cross products, or 'svd', the singular value decomposition of the centered data itself (str, default "eigh").
 %     random_state: Seed of the starting unmixing matrix. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     return_X_mean: Also return the feature means (bool, default false).
 %     compute_sources: Return the sources (else None) (bool, default true).

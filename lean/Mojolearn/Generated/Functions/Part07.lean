@@ -4,370 +4,335 @@
 -- The functions 560 .. 639 of the offered ones, each in its module's namespace.
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
-import Mojolearn.Generated.Estimators.Part00
-import Mojolearn.Generated.Estimators.Part01
-import Mojolearn.Generated.Estimators.Part02
-import Mojolearn.Generated.Estimators.Part03
-import Mojolearn.Generated.Estimators.Part04
-import Mojolearn.Generated.Estimators.Part05
-import Mojolearn.Generated.Estimators.Part06
-import Mojolearn.Generated.Estimators.Part07
-import Mojolearn.Generated.Estimators.Part08
-import Mojolearn.Generated.Estimators.Part09
-import Mojolearn.Generated.Estimators.Part10
-import Mojolearn.Generated.Estimators.Part11
-import Mojolearn.Generated.Estimators.Part12
-import Mojolearn.Generated.Estimators.Part13
-import Mojolearn.Generated.Estimators.Part14
+
+namespace Mojolearn.ModelSelection
+
+/-- Evaluate an estimator by cross-validation and return one score per fold. Arrays: `X` (F32), `y` (labels), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.cross_val_score`; returns its output. -/
+def crossValScore (estimator : Arg) (X : NDArray) (y : NDArray) (groups : Option NDArray := Option.none) (scoring : Arg := .unset) (cv : Arg := .unset) (nJobs : Arg := .unset) (verbose : Arg := .unset) (params : Arg := .unset) (preDispatch : Arg := .unset) (errorScore : Arg := .unset) (device : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 560 "model_selection.cross_val_score" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("scoring", scoring), ("cv", cv), ("n_jobs", nJobs), ("verbose", verbose), ("params", params), ("pre_dispatch", preDispatch), ("error_score", errorScore), ("device", device), ("devices", devices)] kwargs)
+
+/-- Evaluate one or more scores by cross-validation, with fit and score times. Arrays: `X` (F32), `y` (labels, optional), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.cross_validate`; returns its output (several: `Value.fields` by name: fit_time, score_time, test_score, train_score, estimator, indices_train, indices_test). -/
+def crossValidate (estimator : Arg) (X : NDArray) (y : Option NDArray := Option.none) (groups : Option NDArray := Option.none) (scoring : Arg := .unset) (cv : Arg := .unset) (nJobs : Arg := .unset) (verbose : Arg := .unset) (params : Arg := .unset) (preDispatch : Arg := .unset) (returnTrainScore : Arg := .unset) (returnEstimator : Arg := .unset) (returnIndices : Arg := .unset) (errorScore : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  (Runtime.functionStates (#["estimator"] : Array String) (#[] : Array (String × Int64 × String)) #[] =<< Runtime.function 561 "model_selection.cross_validate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "y" y) "groups" groups) (Runtime.given #[("estimator", estimator), ("scoring", scoring), ("cv", cv), ("n_jobs", nJobs), ("verbose", verbose), ("params", params), ("pre_dispatch", preDispatch), ("return_train_score", returnTrainScore), ("return_estimator", returnEstimator), ("return_indices", returnIndices), ("error_score", errorScore), ("device", device)] kwargs))
+
+/-- Return each row's prediction from the fold that held it out. Arrays: `X` (F32), `y` (labels, optional), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.cross_val_predict`; returns its output. -/
+def crossValPredict (estimator : Arg) (X : NDArray) (y : Option NDArray := Option.none) (groups : Option NDArray := Option.none) (cv : Arg := .unset) (nJobs : Arg := .unset) (verbose : Arg := .unset) (params : Arg := .unset) (preDispatch : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 562 "model_selection.cross_val_predict" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "y" y) "groups" groups) (Runtime.given #[("estimator", estimator), ("cv", cv), ("n_jobs", nJobs), ("verbose", verbose), ("params", params), ("pre_dispatch", preDispatch), ("method", method), ("device", device)] kwargs)
+
+/-- Training and test scores for each value of one parameter. Arrays: `X` (F32), `y` (labels), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.validation_curve`; returns its output (several: `Value.fields` by name: train_scores, test_scores). -/
+def validationCurve (estimator : Arg) (X : NDArray) (y : NDArray) (paramName : Arg) (paramRange : Arg) (groups : Option NDArray := Option.none) (cv : Arg := .unset) (scoring : Arg := .unset) (nJobs : Arg := .unset) (preDispatch : Arg := .unset) (verbose : Arg := .unset) (errorScore : Arg := .unset) (params : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 563 "model_selection.validation_curve" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("param_name", paramName), ("param_range", paramRange), ("cv", cv), ("scoring", scoring), ("n_jobs", nJobs), ("pre_dispatch", preDispatch), ("verbose", verbose), ("error_score", errorScore), ("params", params), ("device", device)] kwargs)
+
+/-- Training and test scores for growing training-set sizes. Arrays: `X` (F32), `y` (labels), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.learning_curve`; returns its output (several: `Value.fields` by name: train_sizes_abs, train_scores, test_scores, fit_times, score_times). -/
+def learningCurve (estimator : Arg) (X : NDArray) (y : NDArray) (groups : Option NDArray := Option.none) (trainSizes : Arg := .unset) (cv : Arg := .unset) (scoring : Arg := .unset) (exploitIncrementalLearning : Arg := .unset) (nJobs : Arg := .unset) (preDispatch : Arg := .unset) (verbose : Arg := .unset) (shuffle : Arg := .unset) (randomState : Arg := .unset) (errorScore : Arg := .unset) (returnTimes : Arg := .unset) (params : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 564 "model_selection.learning_curve" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("train_sizes", trainSizes), ("cv", cv), ("scoring", scoring), ("exploit_incremental_learning", exploitIncrementalLearning), ("n_jobs", nJobs), ("pre_dispatch", preDispatch), ("verbose", verbose), ("shuffle", shuffle), ("random_state", randomState), ("error_score", errorScore), ("return_times", returnTimes), ("params", params), ("device", device)] kwargs)
+
+/-- Test the significance of a cross-validated score by permuting y. Arrays: `X` (F32), `y` (labels), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.permutation_test_score`; returns its output (several: `Value.fields` by name: score, permutation_scores, pvalue). -/
+def permutationTestScore (estimator : Arg) (X : NDArray) (y : NDArray) (groups : Option NDArray := Option.none) (cv : Arg := .unset) (nPermutations : Arg := .unset) (nJobs : Arg := .unset) (randomState : Arg := .unset) (verbose : Arg := .unset) (scoring : Arg := .unset) (params : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 565 "model_selection.permutation_test_score" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("cv", cv), ("n_permutations", nPermutations), ("n_jobs", nJobs), ("random_state", randomState), ("verbose", verbose), ("scoring", scoring), ("params", params), ("device", device)] kwargs)
+
+end Mojolearn.ModelSelection
+
+namespace Mojolearn.Verification
+
+/-- Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report. Python's `verification.model`; returns its output. -/
+def model (path : Arg) (inputs : Arg := .unset) (expect : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (noSidecar : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 566 "verification.model" (#[]) (Runtime.given #[("path", path), ("inputs", inputs), ("expect", expect), ("numeric_mode", numericMode), ("device", device), ("no_sidecar", noSidecar)] kwargs)
+
+end Mojolearn.Verification
 
 namespace Mojolearn.Ndimage
 
+/-- Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (labels/U8/U32). Python's `ndimage.zoom`; returns its output. -/
+def zoom (input : NDArray) (zoom : Arg) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (gridMode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 567 "ndimage.zoom" (#[("input", (Option.some input))]) (Runtime.given #[("zoom", zoom), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("grid_mode", gridMode), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (labels/U8/U32), `coordinates` (labels). Python's `ndimage.map_coordinates`; returns its output. -/
+def mapCoordinates (input : NDArray) (coordinates : NDArray) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 568 "ndimage.map_coordinates" (#[("input", (Option.some input)), ("coordinates", (Option.some coordinates))]) (Runtime.given #[("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (labels/U8/U32). Python's `ndimage.spline_filter`; returns its output. -/
+def splineFilter (input : NDArray) (order : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 569 "ndimage.spline_filter" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (labels/U8/U32). Python's `ndimage.spline_filter1d`; returns its output. -/
+def splineFilter1d (input : NDArray) (order : Arg := .unset) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 570 "ndimage.spline_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("axis", axis), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (F32), `matrix` (F32). Python's `ndimage.affine_transform`; returns its output. -/
+def affineTransform (input : NDArray) (matrix : NDArray) (offset : Arg := .unset) (outputShape : Arg := .unset) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 571 "ndimage.affine_transform" (#[("input", (Option.some input)), ("matrix", (Option.some matrix))]) (Runtime.given #[("offset", offset), ("output_shape", outputShape), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional). Python's `ndimage.binary_fill_holes`; returns its output. -/
+def binaryFillHoles (input : NDArray) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 572 "ndimage.binary_fill_holes" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("output", output), ("origin", origin), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional), `mask` (F32, optional). Python's `ndimage.binary_erosion`; returns its output. -/
+def binaryErosion (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (mask : Option NDArray := Option.none) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (bruteForce : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 573 "ndimage.binary_erosion" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») "mask" mask) (Runtime.given #[("iterations", iterations), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional), `mask` (F32, optional). Python's `ndimage.binary_dilation`; returns its output. -/
+def binaryDilation (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (mask : Option NDArray := Option.none) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (bruteForce : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 574 "ndimage.binary_dilation" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») "mask" mask) (Runtime.given #[("iterations", iterations), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional), `mask` (F32, optional). Python's `ndimage.binary_opening`; returns its output. -/
+def binaryOpening (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (output : Arg := .unset) (origin : Arg := .unset) (mask : Option NDArray := Option.none) (borderValue : Arg := .unset) (bruteForce : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 575 "ndimage.binary_opening" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») "mask" mask) (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("border_value", borderValue), ("brute_force", bruteForce), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional), `mask` (F32, optional). Python's `ndimage.binary_closing`; returns its output. -/
+def binaryClosing (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (output : Arg := .unset) (origin : Arg := .unset) (mask : Option NDArray := Option.none) (borderValue : Arg := .unset) (bruteForce : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 576 "ndimage.binary_closing" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») "mask" mask) (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("border_value", borderValue), ("brute_force", bruteForce), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape. Arrays: `input` (F32), `structure` (F32, optional). Python's `ndimage.label`; returns its output (several: `Value.fields` by name: labeled, num_features). -/
+def label (input : NDArray) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 577 "ndimage.label" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("output", output), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background. Arrays: `input` (F32), `structure1` (F32, optional), `structure2` (F32, optional). Python's `ndimage.binary_hit_or_miss`; returns its output. -/
+def binaryHitOrMiss (input : NDArray) (structure1 : Option NDArray := Option.none) (structure2 : Option NDArray := Option.none) (output : Arg := .unset) (origin1 : Arg := .unset) (origin2 : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 578 "ndimage.binary_hit_or_miss" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure1" structure1) "structure2" structure2) (Runtime.given #[("output", output), ("origin1", origin1), ("origin2", origin2), ("axes", axes), ("device", device)] kwargs)
+
+/-- Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused. Arrays: `input` (F32), `structure` (F32, optional), `mask` (F32, optional). Python's `ndimage.binary_propagation`; returns its output. -/
+def binaryPropagation (input : NDArray) («structure» : Option NDArray := Option.none) (mask : Option NDArray := Option.none) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 579 "ndimage.binary_propagation" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») "mask" mask) (Runtime.given #[("output", output), ("border_value", borderValue), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+
+/-- A binary structure for morphology (scipy.ndimage.generate_binary_structure): of the 3 x .. x 3 elements the ones at most connectivity steps along the axes from the centre. Example: generate_binary_structure(2, 1) is the cross [[F, T, F], [T, T, T], [F, T, F]]. Python's `ndimage.generate_binary_structure`; returns its output. -/
+def generateBinaryStructure (rank : Arg) (connectivity : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 580 "ndimage.generate_binary_structure" (#[]) (Runtime.given #[("rank", rank), ("connectivity", connectivity)] kwargs)
+
+/-- The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it). Arrays: `structure` (F32). Python's `ndimage.iterate_structure`; returns its output (several: `Value.fields` by name: iterated_structure, modified_origin). -/
+def iterateStructure («structure» : NDArray) (iterations : Arg) (origin : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 581 "ndimage.iterate_structure" (#[("structure", (Option.some «structure»))]) (Runtime.given #[("iterations", iterations), ("origin", origin), ("device", device)] kwargs)
+
+/-- scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window. Arrays: `input` (labels/U8/U32). Python's `ndimage.generic_filter`; returns its output. -/
+def genericFilter (input : NDArray) (function : Arg) (size : Arg := .unset) (footprint : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (extraArguments : Arg := .unset) (extraKeywords : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 582 "ndimage.generic_filter" (#[("input", (Option.some input))]) (Runtime.given #[("function", function), ("size", size), ("footprint", footprint), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("extra_arguments", extraArguments), ("extra_keywords", extraKeywords), ("axes", axes), ("device", device)] kwargs)
+
+/-- scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called. correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an axis. Arrays: `input` (labels/U8/U32). Python's `ndimage.generic_filter1d`; returns its output. -/
+def genericFilter1d (input : NDArray) (function : Arg) (filterSize : Arg) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (extraArguments : Arg := .unset) (extraKeywords : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 583 "ndimage.generic_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("function", function), ("filter_size", filterSize), ("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("extra_arguments", extraArguments), ("extra_keywords", extraKeywords), ("device", device)] kwargs)
+
+/-- scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window. Arrays: `input` (labels/U8/U32). Python's `ndimage.vectorized_filter`; returns its output. -/
+def vectorizedFilter (input : NDArray) (function : Arg) (size : Arg := .unset) (footprint : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (batchMemory : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 584 "ndimage.vectorized_filter" (#[("input", (Option.some input))]) (Runtime.given #[("function", function), ("size", size), ("footprint", footprint), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("batch_memory", batchMemory), ("device", device)] kwargs)
+
+/-- scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace takes second differences and gaussian_laplace Gaussian second derivatives. Arrays: `input` (labels/U8/U32). Python's `ndimage.generic_laplace`; returns its output. -/
+def genericLaplace (input : NDArray) (derivative2 : Arg) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (extraArguments : Arg := .unset) (extraKeywords : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 585 "ndimage.generic_laplace" (#[("input", (Option.some input))]) (Runtime.given #[("derivative2", derivative2), ("output", output), ("mode", mode), ("cval", cval), ("extra_arguments", extraArguments), ("extra_keywords", extraKeywords), ("axes", axes), ("device", device)] kwargs)
+
+/-- scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called. map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix. Arrays: `input` (labels/U8/U32). Python's `ndimage.geometric_transform`; returns its output. -/
+def geometricTransform (input : NDArray) (mapping : Arg) (outputShape : Arg := .unset) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (extraArguments : Arg := .unset) (extraKeywords : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 586 "ndimage.geometric_transform" (#[("input", (Option.some input))]) (Runtime.given #[("mapping", mapping), ("output_shape", outputShape), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("extra_arguments", extraArguments), ("extra_keywords", extraKeywords), ("device", device)] kwargs)
+
+/-- scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called. sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure each label. Arrays: `input` (labels/U8/U32). Python's `ndimage.labeled_comprehension`; returns its output. -/
+def labeledComprehension (input : NDArray) (labels : Arg) (index : Arg) (func : Arg) (outDtype : Arg) (default : Arg) (passPositions : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 587 "ndimage.labeled_comprehension" (#[("input", (Option.some input))]) (Runtime.given #[("labels", labels), ("index", index), ("func", func), ("out_dtype", outDtype), ("default", default), ("pass_positions", passPositions), ("device", device)] kwargs)
+
+/-- Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0]. Arrays: `input` (F32). Python's `ndimage.distance_transform_edt`; returns its output (several: `Value.fields` by name: distance_transform, feature_transform). -/
+def distanceTransformEdt (input : NDArray) (sampling : Arg := .unset) (returnDistances : Arg := .unset) (returnIndices : Arg := .unset) (distances : Arg := .unset) (indices : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 588 "ndimage.distance_transform_edt" (#[("input", (Option.some input))]) (Runtime.given #[("sampling", sampling), ("return_distances", returnDistances), ("return_indices", returnIndices), ("distances", distances), ("indices", indices), ("device", device)] kwargs)
+
+/-- Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32. Arrays: `input` (F32). Python's `ndimage.distance_transform_cdt`; returns its output (several: `Value.fields` by name: distance_transform, feature_transform). -/
+def distanceTransformCdt (input : NDArray) (metric : Arg := .unset) (returnDistances : Arg := .unset) (returnIndices : Arg := .unset) (distances : Arg := .unset) (indices : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 589 "ndimage.distance_transform_cdt" (#[("input", (Option.some input))]) (Runtime.given #[("metric", metric), ("return_distances", returnDistances), ("return_indices", returnIndices), ("distances", distances), ("indices", indices), ("device", device)] kwargs)
+
+/-- Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'. Arrays: `input` (F32). Python's `ndimage.distance_transform_bf`; returns its output (several: `Value.fields` by name: distance_transform, feature_transform). -/
+def distanceTransformBf (input : NDArray) (metric : Arg := .unset) (sampling : Arg := .unset) (returnDistances : Arg := .unset) (returnIndices : Arg := .unset) (distances : Arg := .unset) (indices : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 590 "ndimage.distance_transform_bf" (#[("input", (Option.some input))]) (Runtime.given #[("metric", metric), ("sampling", sampling), ("return_distances", returnDistances), ("return_indices", returnIndices), ("distances", distances), ("indices", indices), ("device", device)] kwargs)
+
+/-- Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9]. Arrays: `input` (labels/U8/U32), `weights` (F32). Python's `ndimage.correlate1d`; returns its output. -/
+def correlate1d (input : NDArray) (weights : NDArray) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 591 "ndimage.correlate1d" (#[("input", (Option.some input)), ("weights", (Option.some weights))]) (Runtime.given #[("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("device", device)] kwargs)
+
+/-- Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0]. Arrays: `input` (labels/U8/U32), `weights` (F32). Python's `ndimage.convolve1d`; returns its output. -/
+def convolve1d (input : NDArray) (weights : NDArray) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 592 "ndimage.convolve1d" (#[("input", (Option.some input)), ("weights", (Option.some weights))]) (Runtime.given #[("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("device", device)] kwargs)
+
+/-- Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order. Arrays: `input` (labels/U8/U32), `weights` (F32). Python's `ndimage.correlate`; returns its output. -/
+def correlate (input : NDArray) (weights : NDArray) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 593 "ndimage.correlate" (#[("input", (Option.some input)), ("weights", (Option.some weights))]) (Runtime.given #[("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+
+/-- Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis. Arrays: `input` (labels/U8/U32), `weights` (F32). Python's `ndimage.convolve`; returns its output. -/
+def convolve (input : NDArray) (weights : NDArray) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 594 "ndimage.convolve" (#[("input", (Option.some input)), ("weights", (Option.some weights))]) (Runtime.given #[("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+
+/-- Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian. Arrays: `input` (labels/U8/U32). Python's `ndimage.gaussian_filter1d`; returns its output. -/
+def gaussianFilter1d (input : NDArray) (sigma : Arg) (axis : Arg := .unset) (order : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (truncate : Arg := .unset) (radius : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 595 "ndimage.gaussian_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("sigma", sigma), ("axis", axis), ("order", order), ("output", output), ("mode", mode), ("cval", cval), ("truncate", truncate), ("radius", radius), ("device", device)] kwargs)
+
+/-- Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is. Arrays: `input` (labels/U8/U32). Python's `ndimage.gaussian_filter`; returns its output. -/
+def gaussianFilter (input : NDArray) (sigma : Arg) (order : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (truncate : Arg := .unset) (radius : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 596 "ndimage.gaussian_filter" (#[("input", (Option.some input))]) (Runtime.given #[("sigma", sigma), ("order", order), ("output", output), ("mode", mode), ("cval", cval), ("truncate", truncate), ("radius", radius), ("axes", axes), ("device", device)] kwargs)
+
+/-- Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3]. Arrays: `input` (labels/U8/U32). Python's `ndimage.uniform_filter1d`; returns its output. -/
+def uniformFilter1d (input : NDArray) (size : Arg) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 597 "ndimage.uniform_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("device", device)] kwargs)
+
+/-- Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis. Arrays: `input` (labels/U8/U32). Python's `ndimage.uniform_filter`; returns its output. -/
+def uniformFilter (input : NDArray) (size : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 598 "ndimage.uniform_filter" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+
 /-- Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis. Arrays: `input` (labels/U8/U32). Python's `ndimage.prewitt`; returns its output. -/
 def prewitt (input : NDArray) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 560 "ndimage.prewitt" (#[("input", (Option.some input))]) (Runtime.given #[("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
+  Runtime.function 599 "ndimage.prewitt" (#[("input", (Option.some input))]) (Runtime.given #[("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
 
 /-- Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis. Arrays: `input` (labels/U8/U32). Python's `ndimage.sobel`; returns its output. -/
 def sobel (input : NDArray) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 561 "ndimage.sobel" (#[("input", (Option.some input))]) (Runtime.given #[("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
+  Runtime.function 600 "ndimage.sobel" (#[("input", (Option.some input))]) (Runtime.given #[("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
 
 /-- Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1]. Arrays: `input` (labels/U8/U32). Python's `ndimage.laplace`; returns its output. -/
 def laplace (input : NDArray) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 562 "ndimage.laplace" (#[("input", (Option.some input))]) (Runtime.given #[("output", output), ("mode", mode), ("cval", cval), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 601 "ndimage.laplace" (#[("input", (Option.some input))]) (Runtime.given #[("output", output), ("mode", mode), ("cval", cval), ("axes", axes), ("device", device)] kwargs)
 
 /-- Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis. Arrays: `input` (labels/U8/U32). Python's `ndimage.gaussian_laplace`; returns its output. -/
 def gaussianLaplace (input : NDArray) (sigma : Arg) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (axes : Arg := .unset) (truncate : Arg := .unset) (radius : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 563 "ndimage.gaussian_laplace" (#[("input", (Option.some input))]) (Runtime.given #[("sigma", sigma), ("output", output), ("mode", mode), ("cval", cval), ("axes", axes), ("truncate", truncate), ("radius", radius), ("device", device)] kwargs)
+  Runtime.function 602 "ndimage.gaussian_laplace" (#[("input", (Option.some input))]) (Runtime.given #[("sigma", sigma), ("output", output), ("mode", mode), ("cval", cval), ("axes", axes), ("truncate", truncate), ("radius", radius), ("device", device)] kwargs)
 
 /-- Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function. Arrays: `input` (labels/U8/U32). Python's `ndimage.generic_gradient_magnitude`; returns its output. -/
 def genericGradientMagnitude (input : NDArray) (derivative : Arg) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 564 "ndimage.generic_gradient_magnitude" (#[("input", (Option.some input))]) (Runtime.given #[("derivative", derivative), ("output", output), ("mode", mode), ("cval", cval), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 603 "ndimage.generic_gradient_magnitude" (#[("input", (Option.some input))]) (Runtime.given #[("derivative", derivative), ("output", output), ("mode", mode), ("cval", cval), ("axes", axes), ("device", device)] kwargs)
 
 /-- Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared. Arrays: `input` (labels/U8/U32). Python's `ndimage.gaussian_gradient_magnitude`; returns its output. -/
 def gaussianGradientMagnitude (input : NDArray) (sigma : Arg) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (axes : Arg := .unset) (truncate : Arg := .unset) (radius : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 565 "ndimage.gaussian_gradient_magnitude" (#[("input", (Option.some input))]) (Runtime.given #[("sigma", sigma), ("output", output), ("mode", mode), ("cval", cval), ("axes", axes), ("truncate", truncate), ("radius", radius), ("device", device)] kwargs)
+  Runtime.function 604 "ndimage.gaussian_gradient_magnitude" (#[("input", (Option.some input))]) (Runtime.given #[("sigma", sigma), ("output", output), ("mode", mode), ("cval", cval), ("axes", axes), ("truncate", truncate), ("radius", radius), ("device", device)] kwargs)
 
 /-- Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0]. Arrays: `input` (labels/U8/U32). Python's `ndimage.minimum_filter1d`; returns its output. -/
 def minimumFilter1d (input : NDArray) (size : Arg) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 566 "ndimage.minimum_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("device", device)] kwargs)
+  Runtime.function 605 "ndimage.minimum_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("device", device)] kwargs)
 
 /-- Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9]. Arrays: `input` (labels/U8/U32). Python's `ndimage.maximum_filter1d`; returns its output. -/
 def maximumFilter1d (input : NDArray) (size : Arg) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 567 "ndimage.maximum_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("device", device)] kwargs)
+  Runtime.function 606 "ndimage.maximum_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("axis", axis), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("device", device)] kwargs)
 
 /-- Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional). Python's `ndimage.minimum_filter`; returns its output. -/
 def minimumFilter (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 568 "ndimage.minimum_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 607 "ndimage.minimum_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its size or its footprint. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional). Python's `ndimage.maximum_filter`; returns its output. -/
 def maximumFilter (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 569 "ndimage.maximum_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 608 "ndimage.maximum_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional). Python's `ndimage.rank_filter`; returns its output. -/
 def rankFilter (input : NDArray) (rank : Arg) (size : Arg := .unset) (footprint : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 570 "ndimage.rank_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("rank", rank), ("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 609 "ndimage.rank_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("rank", rank), ("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional). Python's `ndimage.median_filter`; returns its output. -/
 def medianFilter (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 571 "ndimage.median_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 610 "ndimage.median_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100). Arrays: `input` (labels/U8/U32), `footprint` (F32, optional). Python's `ndimage.percentile_filter`; returns its output. -/
 def percentileFilter (input : NDArray) (percentile : Arg) (size : Arg := .unset) (footprint : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 572 "ndimage.percentile_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("percentile", percentile), ("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 611 "ndimage.percentile_filter" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) (Runtime.given #[("percentile", percentile), ("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values where one is given. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional), `structure` (F32, optional). Python's `ndimage.grey_erosion`; returns its output. -/
 def greyErosion (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 573 "ndimage.grey_erosion" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 612 "ndimage.grey_erosion" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional), `structure` (F32, optional). Python's `ndimage.grey_dilation`; returns its output. -/
 def greyDilation (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 574 "ndimage.grey_dilation" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 613 "ndimage.grey_dilation" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional), `structure` (F32, optional). Python's `ndimage.grey_opening`; returns its output. -/
 def greyOpening (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 575 "ndimage.grey_opening" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 614 "ndimage.grey_opening" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional), `structure` (F32, optional). Python's `ndimage.grey_closing`; returns its output. -/
 def greyClosing (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 576 "ndimage.grey_closing" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 615 "ndimage.grey_closing" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional), `structure` (F32, optional). Python's `ndimage.morphological_gradient`; returns its output. -/
 def morphologicalGradient (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 577 "ndimage.morphological_gradient" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 616 "ndimage.morphological_gradient" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion, less twice the input. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional), `structure` (F32, optional). Python's `ndimage.morphological_laplace`; returns its output. -/
 def morphologicalLaplace (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 578 "ndimage.morphological_laplace" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 617 "ndimage.morphological_laplace" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional), `structure` (F32, optional). Python's `ndimage.white_tophat`; returns its output. -/
 def whiteTophat (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 579 "ndimage.white_tophat" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 618 "ndimage.white_tophat" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details smaller than the window. Arrays: `input` (labels/U8/U32), `footprint` (F32, optional), `structure` (F32, optional). Python's `ndimage.black_tophat`; returns its output. -/
 def blackTophat (input : NDArray) (size : Arg := .unset) (footprint : Option NDArray := Option.none) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 580 "ndimage.black_tophat" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 619 "ndimage.black_tophat" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "footprint" footprint) "structure" «structure») (Runtime.given #[("size", size), ("output", output), ("mode", mode), ("cval", cval), ("origin", origin), ("axes", axes), ("device", device)] kwargs)
 
 /-- Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fourier_gaussian): exp(-2 (pi sigma f / n)^2) at frequency f of an axis of length n. Arrays: `input` (F32/C64). Python's `ndimage.fourier_gaussian`; returns its output. -/
 def fourierGaussian (input : NDArray) (sigma : Arg) (n : Arg := .unset) (axis : Arg := .unset) (output : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 581 "ndimage.fourier_gaussian" (#[("input", (Option.some input))]) (Runtime.given #[("sigma", sigma), ("n", n), ("axis", axis), ("output", output), ("device", device)] kwargs)
+  Runtime.function 620 "ndimage.fourier_gaussian" (#[("input", (Option.some input))]) (Runtime.given #[("sigma", sigma), ("n", n), ("axis", axis), ("output", output), ("device", device)] kwargs)
 
 /-- Multiply a transform by the Fourier transform of a box (scipy.ndimage.fourier_uniform): the product over the axes of sin(pi size f / n) / (pi size f / n). Arrays: `input` (F32/C64). Python's `ndimage.fourier_uniform`; returns its output. -/
 def fourierUniform (input : NDArray) (size : Arg) (n : Arg := .unset) (axis : Arg := .unset) (output : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 582 "ndimage.fourier_uniform" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("n", n), ("axis", axis), ("output", output), ("device", device)] kwargs)
+  Runtime.function 621 "ndimage.fourier_uniform" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("n", n), ("axis", axis), ("output", output), ("device", device)] kwargs)
 
 /-- Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid (scipy.ndimage.fourier_ellipsoid). Arrays: `input` (F32/C64). Python's `ndimage.fourier_ellipsoid`; returns its output. -/
 def fourierEllipsoid (input : NDArray) (size : Arg) (n : Arg := .unset) (axis : Arg := .unset) (output : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 583 "ndimage.fourier_ellipsoid" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("n", n), ("axis", axis), ("output", output), ("device", device)] kwargs)
+  Runtime.function 622 "ndimage.fourier_ellipsoid" (#[("input", (Option.some input))]) (Runtime.given #[("size", size), ("n", n), ("axis", axis), ("output", output), ("device", device)] kwargs)
 
 /-- Shift an array through its transform (scipy.ndimage.fourier_shift): the transform times exp(-2 pi i f shift / n), summed over the axes. The answer is complex64 for a real input too. Arrays: `input` (F32/C64). Python's `ndimage.fourier_shift`; returns its output. -/
 def fourierShift (input : NDArray) (shift : Arg) (n : Arg := .unset) (axis : Arg := .unset) (output : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 584 "ndimage.fourier_shift" (#[("input", (Option.some input))]) (Runtime.given #[("shift", shift), ("n", n), ("axis", axis), ("output", output), ("device", device)] kwargs)
+  Runtime.function 623 "ndimage.fourier_shift" (#[("input", (Option.some input))]) (Runtime.given #[("shift", shift), ("n", n), ("axis", axis), ("output", output), ("device", device)] kwargs)
 
 /-- Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3]. Arrays: `input` (labels/U8/U32). Python's `ndimage.shift`; returns its output. -/
 def shift (input : NDArray) (shift : Arg) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 585 "ndimage.shift" (#[("input", (Option.some input))]) (Runtime.given #[("shift", shift), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("device", device)] kwargs)
+  Runtime.function 624 "ndimage.shift" (#[("input", (Option.some input))]) (Runtime.given #[("shift", shift), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("device", device)] kwargs)
 
 /-- Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]]. Arrays: `input` (labels/U8/U32). Python's `ndimage.rotate`; returns its output. -/
 def rotate (input : NDArray) (angle : Arg) (axes : Arg := .unset) (reshape : Arg := .unset) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 586 "ndimage.rotate" (#[("input", (Option.some input))]) (Runtime.given #[("angle", angle), ("axes", axes), ("reshape", reshape), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("device", device)] kwargs)
+  Runtime.function 625 "ndimage.rotate" (#[("input", (Option.some input))]) (Runtime.given #[("angle", angle), ("axes", axes), ("reshape", reshape), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("device", device)] kwargs)
 
 /-- Sum of the elements of each label (scipy.ndimage.sum_labels). Example: sum_labels([1, 2, 3], labels=[1, 1, 2], index=[1, 2]) is [3, 3]. Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.sum_labels`; returns its output. -/
 def sumLabels (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 587 "ndimage.sum_labels" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 626 "ndimage.sum_labels" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Mean of the elements of each label (scipy.ndimage.mean). Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.mean`; returns its output. -/
 def mean (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 588 "ndimage.mean" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 627 "ndimage.mean" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Variance of the elements of each label, over their number (scipy.ndimage.variance). Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.variance`; returns its output. -/
 def variance (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 589 "ndimage.variance" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 628 "ndimage.variance" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Standard deviation of the elements of each label (scipy.ndimage.standard_deviation): the square root of variance. Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.standard_deviation`; returns its output. -/
 def standardDeviation (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 590 "ndimage.standard_deviation" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 629 "ndimage.standard_deviation" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Smallest element of each label (scipy.ndimage.minimum). Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.minimum`; returns its output. -/
 def minimum (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 591 "ndimage.minimum" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 630 "ndimage.minimum" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Largest element of each label (scipy.ndimage.maximum). Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.maximum`; returns its output. -/
 def maximum (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 592 "ndimage.maximum" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 631 "ndimage.maximum" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Smallest and largest elements of each label and their positions (scipy.ndimage.extrema): (minimums, maximums, min_positions, max_positions). Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.extrema`; returns its output (several: `Value.fields` by name: minimums, maximums, min_positions, max_positions). -/
 def extrema (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 593 "ndimage.extrema" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 632 "ndimage.extrema" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Position of the smallest element of each label, the first of equals (scipy.ndimage.minimum_position). Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.minimum_position`; returns its output. -/
 def minimumPosition (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 594 "ndimage.minimum_position" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 633 "ndimage.minimum_position" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Position of the largest element of each label, the first of equals (scipy.ndimage.maximum_position). Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.maximum_position`; returns its output. -/
 def maximumPosition (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 595 "ndimage.maximum_position" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 634 "ndimage.maximum_position" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Median of the elements of each label (scipy.ndimage.median). Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.median`; returns its output. -/
 def median (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 596 "ndimage.median" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 635 "ndimage.median" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Centre of mass of each label (scipy.ndimage.center_of_mass): the mean position of its elements, weighted by their values. Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.center_of_mass`; returns its output. -/
 def centerOfMass (input : NDArray) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 597 "ndimage.center_of_mass" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
+  Runtime.function 636 "ndimage.center_of_mass" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("index", index), ("device", device)] kwargs)
 
 /-- Histogram of the elements of each label in equal bins from min to max (scipy.ndimage.histogram): a bin holds its lower edge, the last bin both. Arrays: `input` (F64), `labels` (F64, optional). Python's `ndimage.histogram`; returns its output. -/
 def histogram (input : NDArray) (min : Arg) (max : Arg) (bins : Arg) (labels : Option NDArray := Option.none) (index : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 598 "ndimage.histogram" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("min", min), ("max", max), ("bins", bins), ("index", index), ("device", device)] kwargs)
+  Runtime.function 637 "ndimage.histogram" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "labels" labels) (Runtime.given #[("min", min), ("max", max), ("bins", bins), ("index", index), ("device", device)] kwargs)
 
 /-- The box of each label of an array (scipy.ndimage.find_objects): a list with, for label i + 1, the first position and the one past the last on each axis. Example: find_objects([0, 1, 1, 0, 2]) is [[[1, 3]], [[4, 5]]]. Arrays: `input` (F64). Python's `ndimage.find_objects`; returns its output. -/
 def findObjects (input : NDArray) (maxLabel : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 599 "ndimage.find_objects" (#[("input", (Option.some input))]) (Runtime.given #[("max_label", maxLabel), ("device", device)] kwargs)
+  Runtime.function 638 "ndimage.find_objects" (#[("input", (Option.some input))]) (Runtime.given #[("max_label", maxLabel), ("device", device)] kwargs)
 
 /-- The positions of each distinct value of an array of whole numbers (scipy.ndimage.value_indices). Example: value_indices([1, 0, 1]) is {0: ([1],), 1: ([0, 2],)}. Arrays: `arr` (F64). Python's `ndimage.value_indices`; returns its output. -/
 def valueIndices (arr : NDArray) (ignoreValue : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 600 "ndimage.value_indices" (#[("arr", (Option.some arr))]) (Runtime.given #[("ignore_value", ignoreValue), ("device", device)] kwargs)
-
-/-- Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2]. Arrays: `input` (F64), `markers` (F64), `structure` (F32, optional). Python's `ndimage.watershed_ift`; returns its output. -/
-def watershedIft (input : NDArray) (markers : NDArray) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 601 "ndimage.watershed_ift" (Runtime.pushOptionalArray (#[("input", (Option.some input)), ("markers", (Option.some markers))]) "structure" «structure») (Runtime.given #[("output", output), ("device", device)] kwargs)
+  Runtime.function 639 "ndimage.value_indices" (#[("arr", (Option.some arr))]) (Runtime.given #[("ignore_value", ignoreValue), ("device", device)] kwargs)
 
 end Mojolearn.Ndimage
-
-namespace Mojolearn.Neighbors
-
-/-- The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives. Arrays: `X` (F32). Python's `neighbors.kneighbors_graph`; returns its output. -/
-def kneighborsGraph (X : NDArray) (nNeighbors : Arg) (mode : Arg := .unset) (metric : Arg := .unset) (p : Arg := .unset) (metricParams : Arg := .unset) (includeSelf : Arg := .unset) (nJobs : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 602 "neighbors.kneighbors_graph" (#[("X", (Option.some X))]) (Runtime.given #[("n_neighbors", nNeighbors), ("mode", mode), ("metric", metric), ("p", p), ("metric_params", metricParams), ("include_self", includeSelf), ("n_jobs", nJobs), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality). Arrays: `X` (F32). Python's `neighbors.radius_neighbors_graph`; returns its output. -/
-def radiusNeighborsGraph (X : NDArray) (radius : Arg) (mode : Arg := .unset) (metric : Arg := .unset) (p : Arg := .unset) (metricParams : Arg := .unset) (includeSelf : Arg := .unset) (nJobs : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 603 "neighbors.radius_neighbors_graph" (#[("X", (Option.some X))]) (Runtime.given #[("radius", radius), ("mode", mode), ("metric", metric), ("p", p), ("metric_params", metricParams), ("include_self", includeSelf), ("n_jobs", nJobs), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32. Arrays: `graph` (F32). Python's `neighbors.sort_graph_by_row_values`; returns its output. -/
-def sortGraphByRowValues (graph : NDArray) (copy : Arg := .unset) (warnWhenNotSorted : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 604 "neighbors.sort_graph_by_row_values" (#[("graph", (Option.some graph))]) (Runtime.given #[("copy", copy), ("warn_when_not_sorted", warnWhenNotSorted), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-end Mojolearn.Neighbors
-
-namespace Mojolearn.Neuralops
-
-/-- Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters. Arrays: `x` (F32), `edgeIndex` (I32), `weight` (F32), `bias` (F32, optional), `edgeWeight` (F32, optional). Python's `neuralops.gcn_conv`; returns its output. -/
-def gcnConv (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (bias : Option NDArray := Option.none) (edgeWeight : Option NDArray := Option.none) (improved : Arg := .unset) (addSelfLoops : Arg := .unset) (normalize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 605 "neuralops.gcn_conv" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight))]) "bias" bias) "edge_weight" edgeWeight) (Runtime.given #[("improved", improved), ("add_self_loops", addSelfLoops), ("normalize", normalize), ("device", device)] kwargs)
-
-/-- The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None). Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `weight` (F32), `edgeWeight` (F32, optional). Python's `neuralops.gcn_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight, grad_bias). -/
-def gcnConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (bias : Arg := .unset) (edgeWeight : Option NDArray := Option.none) (improved : Arg := .unset) (addSelfLoops : Arg := .unset) (normalize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 606 "neuralops.gcn_conv_backward" (Runtime.pushOptionalArray (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight))]) "edge_weight" edgeWeight) (Runtime.given #[("bias", bias), ("improved", improved), ("add_self_loops", addSelfLoops), ("normalize", normalize), ("device", device)] kwargs)
-
-/-- GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters. Arrays: `x` (F32), `edgeIndex` (I32), `linLWeight` (F32), `linLBias` (F32), `linRWeight` (F32). Python's `neuralops.sage_conv`; returns its output. -/
-def sageConv (x : NDArray) (edgeIndex : NDArray) (linLWeight : NDArray) (linLBias : NDArray) (linRWeight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 607 "neuralops.sage_conv" (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("lin_l_weight", (Option.some linLWeight)), ("lin_l_bias", (Option.some linLBias)), ("lin_r_weight", (Option.some linRWeight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight. Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `linLWeight` (F32), `linRWeight` (F32). Python's `neuralops.sage_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_lin_l_weight, grad_lin_l_bias, grad_lin_r_weight). -/
-def sageConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (linLWeight : NDArray) (linRWeight : NDArray) (bias : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 608 "neuralops.sage_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("lin_l_weight", (Option.some linLWeight)), ("lin_r_weight", (Option.some linRWeight))]) (Runtime.given #[("bias", bias), ("device", device)] kwargs)
-
-/-- Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters. Arrays: `x` (F32), `edgeIndex` (I32), `weight` (F32), `attSrc` (F32), `attDst` (F32), `bias` (F32, optional). Python's `neuralops.gat_conv`; returns its output. -/
-def gatConv (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (attSrc : NDArray) (attDst : NDArray) (bias : Option NDArray := Option.none) (heads : Arg := .unset) (concat : Arg := .unset) (negativeSlope : Arg := .unset) (addSelfLoops : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 609 "neuralops.gat_conv" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight)), ("att_src", (Option.some attSrc)), ("att_dst", (Option.some attDst))]) "bias" bias) (Runtime.given #[("heads", heads), ("concat", concat), ("negative_slope", negativeSlope), ("add_self_loops", addSelfLoops), ("device", device)] kwargs)
-
-/-- The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False). Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `weight` (F32), `attSrc` (F32), `attDst` (F32). Python's `neuralops.gat_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight, grad_att_src, grad_att_dst, grad_bias). -/
-def gatConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (attSrc : NDArray) (attDst : NDArray) (bias : Arg := .unset) (heads : Arg := .unset) (concat : Arg := .unset) (negativeSlope : Arg := .unset) (addSelfLoops : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 610 "neuralops.gat_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight)), ("att_src", (Option.some attSrc)), ("att_dst", (Option.some attDst))]) (Runtime.given #[("bias", bias), ("heads", heads), ("concat", concat), ("negative_slope", negativeSlope), ("add_self_loops", addSelfLoops), ("device", device)] kwargs)
-
-/-- The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron). Arrays: `x` (F32), `edgeIndex` (I32), `weight1` (F32), `bias1` (F32), `weight2` (F32), `bias2` (F32). Python's `neuralops.gin_conv`; returns its output. -/
-def ginConv (x : NDArray) (edgeIndex : NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (bias2 : NDArray) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 611 "neuralops.gin_conv" (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2)), ("bias2", (Option.some bias2))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
-
-/-- The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2. Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `weight1` (F32), `bias1` (F32), `weight2` (F32). Python's `neuralops.gin_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2). -/
-def ginConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 612 "neuralops.gin_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
-
-/-- The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout). Arrays: `graph` (named arrays, I32/I64), `params` (named arrays, F32/F64/I32/I64). Python's `neuralops.mpnn`; returns its output. -/
-def mpnn (graph : Array (String × NDArray)) (params : Array (String × NDArray)) (steps : Arg := .unset) (processingSteps : Arg := .unset) (aggr : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 613 "neuralops.mpnn" (#[] ++ Runtime.listNamed "graph" graph ++ Runtime.listNamed "params" params) (Runtime.given #[("steps", steps), ("processing_steps", processingSteps), ("aggr", aggr), ("device", device)] kwargs)
-
-/-- The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict). Arrays: `gradOut` (F32), `graph` (named arrays, I32/I64), `params` (named arrays, F32/F64/I32/I64). Python's `neuralops.mpnn_backward`; returns its output. -/
-def mpnnBackward (gradOut : NDArray) (graph : Array (String × NDArray)) (params : Array (String × NDArray)) (steps : Arg := .unset) (processingSteps : Arg := .unset) (aggr : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 614 "neuralops.mpnn_backward" (#[("grad_out", (Option.some gradOut))] ++ Runtime.listNamed "graph" graph ++ Runtime.listNamed "params" params) (Runtime.given #[("steps", steps), ("processing_steps", processingSteps), ("aggr", aggr), ("device", device)] kwargs)
-
-/-- The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv). Arrays: `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv1d`; returns its output. -/
-def spectralConv1d (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 615 "neuralops.spectral_conv1d" (#[("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The gradients of spectral_conv1d: grad_x, grad_weight. Arrays: `gradOut` (F32), `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv1d_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight). -/
-def spectralConv1dBackward (gradOut : NDArray) (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 616 "neuralops.spectral_conv1d_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv). Arrays: `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv2d`; returns its output. -/
-def spectralConv2d (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 617 "neuralops.spectral_conv2d" (#[("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The gradients of spectral_conv2d: grad_x, grad_weight. Arrays: `gradOut` (F32), `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv2d_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight). -/
-def spectralConv2dBackward (gradOut : NDArray) (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 618 "neuralops.spectral_conv2d_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias. Arrays: `u` (F32), `y` (F32), `branchWeights` (a list of arrays, F32/F64/I32/I64), `branchBiases` (a list of arrays, F32/F64/I32/I64), `trunkWeights` (a list of arrays, F32/F64/I32/I64), `trunkBiases` (a list of arrays, F32/F64/I32/I64). Python's `neuralops.deeponet`; returns its output. -/
-def deeponet (u : NDArray) (y : NDArray) (branchWeights : Array NDArray) (branchBiases : Array NDArray) (trunkWeights : Array NDArray) (trunkBiases : Array NDArray) (bias : Arg := .unset) (activation : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 619 "neuralops.deeponet" (#[("u", (Option.some u)), ("y", (Option.some y))] ++ branchWeights.map (fun a => ("branch_weights", Option.some a)) ++ branchBiases.map (fun a => ("branch_biases", Option.some a)) ++ trunkWeights.map (fun a => ("trunk_weights", Option.some a)) ++ trunkBiases.map (fun a => ("trunk_biases", Option.some a))) (Runtime.given #[("bias", bias), ("activation", activation), ("device", device)] kwargs)
-
-/-- The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient. Arrays: `gradOut` (F32), `u` (F32), `y` (F32), `branchWeights` (a list of arrays, F32/F64/I32/I64), `branchBiases` (a list of arrays, F32/F64/I32/I64), `trunkWeights` (a list of arrays, F32/F64/I32/I64), `trunkBiases` (a list of arrays, F32/F64/I32/I64). Python's `neuralops.deeponet_backward`; returns its output (several: `Value.fields` by name: branch_weights, branch_biases, trunk_weights, trunk_biases, grad_bias). -/
-def deeponetBackward (gradOut : NDArray) (u : NDArray) (y : NDArray) (branchWeights : Array NDArray) (branchBiases : Array NDArray) (trunkWeights : Array NDArray) (trunkBiases : Array NDArray) (bias : Arg := .unset) (activation : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 620 "neuralops.deeponet_backward" (#[("grad_out", (Option.some gradOut)), ("u", (Option.some u)), ("y", (Option.some y))] ++ branchWeights.map (fun a => ("branch_weights", Option.some a)) ++ branchBiases.map (fun a => ("branch_biases", Option.some a)) ++ trunkWeights.map (fun a => ("trunk_weights", Option.some a)) ++ trunkBiases.map (fun a => ("trunk_biases", Option.some a))) (Runtime.given #[("bias", bias), ("activation", activation), ("device", device)] kwargs)
-
-end Mojolearn.Neuralops
-
-namespace Mojolearn.Exporters.Onnx
-
-/-- Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier and ExtraTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic. Python's `exporters.onnx.write`; returns its output. -/
-def write (estimator : Arg) (path : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 621 "exporters.onnx.write" (#[]) (Runtime.given #[("estimator", estimator), ("path", path)] kwargs)
-
-end Mojolearn.Exporters.Onnx
-
-namespace Mojolearn
-
-/-- Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods. Python's `import_model`; returns its output. Returns its new `program` as a `ImportedProgram`. -/
-def importModel (source : Arg) (shapes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Mojolearn.ImportedProgram := do
-  return ⟨← Runtime.oneState "import_model" (← Runtime.function 622 "import_model" (#[]) (Runtime.given #[("source", source), ("shapes", shapes), ("numeric_mode", numericMode), ("device", device)] kwargs))⟩
-
-end Mojolearn
-
-namespace Mojolearn.Importers
-
-/-- The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts. Python's `importers.supported_ops`; returns its output (several: `Value.fields` by name: op, subset, count). -/
-def supportedOps (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 623 "importers.supported_ops" (#[]) kwargs
-
-end Mojolearn.Importers
-
-namespace Mojolearn.Importers.Onnx
-
-/-- Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers. Python's `importers.onnx.read`; returns its output. Returns its new `graph` as a `GraphIR`. -/
-def read (path : Arg) (binding : Arg := .unset) (kwargs : Kwargs := #[]) : IO Mojolearn.GraphIR := do
-  return ⟨← Runtime.oneState "importers.onnx.read" (← Runtime.function 624 "importers.onnx.read" (#[]) (Runtime.given #[("path", path), ("binding", binding)] kwargs))⟩
-
-end Mojolearn.Importers.Onnx
-
-namespace Mojolearn.Nn.Init
-
-/-- Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None is one default Generator(0) for the program, which moves on at each call as PyTorch's does), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)). Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.uniform_`; returns its output. -/
-def uniform_ (tensor : NDArray) (a : Arg := .unset) (b : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 625 "nn.init.uniform_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("a", a), ("b", b), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.normal_`; returns its output. -/
-def normal_ (tensor : NDArray) (mean : Arg := .unset) (std : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 626 "nn.init.normal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("mean", mean), ("std", std), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.'). Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.trunc_normal_`; returns its output. -/
-def truncNormal_ (tensor : NDArray) (mean : Arg := .unset) (std : Arg := .unset) (a : Arg := .unset) (b : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 627 "nn.init.trunc_normal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("mean", mean), ("std", std), ("a", a), ("b", b), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with the value `val`, as torch.nn.init.constant_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.constant_`; returns its output. -/
-def constant_ (tensor : NDArray) (val : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 628 "nn.init.constant_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("val", val), ("device", device)] kwargs)
-
-/-- Fill `tensor` with ones, as torch.nn.init.ones_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.ones_`; returns its output. -/
-def ones_ (tensor : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 629 "nn.init.ones_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Fill `tensor` with zeros, as torch.nn.init.zeros_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.zeros_`; returns its output. -/
-def zeros_ (tensor : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 630 "nn.init.zeros_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Fill the 2-D `tensor` with the identity matrix (ones where the row equals the column, zeros elsewhere), as torch.nn.init.eye_. Another number of dimensions raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.eye_`; returns its output. -/
-def eye_ (tensor : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 631 "nn.init.eye_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Fill the 3-, 4- or 5-D `tensor` with the Dirac delta, as torch.nn.init.dirac_: zeros, and a one at the centre of the window of every output channel g * (size(0) // groups) + d and input channel d, for d below min(size(0) // groups, size(1)), so a convolution with these weights keeps its input's channels. Another number of dimensions, or a size(0) that `groups` does not divide, raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.dirac_`; returns its output. -/
-def dirac_ (tensor : NDArray) (groups : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 632 "nn.init.dirac_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("groups", groups), ("device", device)] kwargs)
-
-/-- Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.xavier_uniform_`; returns its output. -/
-def xavierUniform_ (tensor : NDArray) (gain : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 633 "nn.init.xavier_uniform_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("gain", gain), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.xavier_normal_`; returns its output. -/
-def xavierNormal_ (tensor : NDArray) (gain : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 634 "nn.init.xavier_normal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("gain", gain), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.kaiming_uniform_`; returns its output. -/
-def kaimingUniform_ (tensor : NDArray) (a : Arg := .unset) (mode : Arg := .unset) (nonlinearity : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 635 "nn.init.kaiming_uniform_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("a", a), ("mode", mode), ("nonlinearity", nonlinearity), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.kaiming_normal_`; returns its output. -/
-def kaimingNormal_ (tensor : NDArray) (a : Arg := .unset) (mode : Arg := .unset) (nonlinearity : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 636 "nn.init.kaiming_normal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("a", a), ("mode", mode), ("nonlinearity", nonlinearity), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.orthogonal_`; returns its output. -/
-def orthogonal_ (tensor : NDArray) (gain : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 637 "nn.init.orthogonal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("gain", gain), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.sparse_`; returns its output. -/
-def sparse_ (tensor : NDArray) (sparsity : Arg) (std : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 638 "nn.init.sparse_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("sparsity", sparsity), ("std", std), ("generator", generator), ("device", device)] kwargs)
-
-/-- The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728. Python's `nn.init.calculate_gain`; returns its output. -/
-def calculateGain (nonlinearity : Arg) (param : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 639 "nn.init.calculate_gain" (#[]) (Runtime.given #[("nonlinearity", nonlinearity), ("param", param)] kwargs)
-
-end Mojolearn.Nn.Init

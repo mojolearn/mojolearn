@@ -3212,7 +3212,7 @@ func SparseCsgraphLaplacianUseOutDegree(v Value) Option { return With("use_out_d
 // SparseCsgraphLaplacianCopy sets copy (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for SciPy's signature: the input is never changed and the Laplacian is always a new matrix. Default: True.
 func SparseCsgraphLaplacianCopy(v Value) Option { return With("copy", v) }
 
-// SparseCsgraphLaplacianForm sets form: 'array' (the matrix itself). The matrix-free forms 'function' and 'lo' are refused by name. One of 'array', 'function', 'lo'. Default: 'array'.
+// SparseCsgraphLaplacianForm sets form: 'array' (the matrix itself). The matrix-free forms 'function' and 'lo' are refused by name. One of 'array'. Default: 'array'.
 func SparseCsgraphLaplacianForm(v string) Option { return With("form", Str(v)) }
 
 // SparseCsgraphLaplacianDtype sets dtype: None or 'float32': the output's dtype, always float32 here (SciPy's default follows the input). One of 'float32', 'f4', '<f4', 'single'. Default: None.
@@ -4406,7 +4406,7 @@ func DecompositionFasticaMaxIter(v int64) Option { return With("max_iter", Int(v
 // DecompositionFasticaTol sets tol: The tolerance on the unmixing matrix's change. Default: 0.0001.
 func DecompositionFasticaTol(v float64) Option { return With("tol", Float(v)) }
 
-// DecompositionFasticaWhitenSolver sets whiten_solver: Accepted for scikit-learn compatibility; the whitening uses one solver (FastICA's). Default: 'svd'.
+// DecompositionFasticaWhitenSolver sets whiten_solver: The decomposition that whitens the data: 'eigh' (the default here, as FastICA's; scikit-learn's default is 'svd'), the eigenvalue problem of the features' cross products, or 'svd', the singular value decomposition of the centered data itself. One of 'eigh', 'svd'. Default: 'eigh'.
 func DecompositionFasticaWhitenSolver(v string) Option { return With("whiten_solver", Str(v)) }
 
 // DecompositionFasticaRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the starting unmixing matrix. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -7751,7 +7751,7 @@ func IntegrateCubatureF(v Estimator) Option { return With("f", Nested(v)) }
 // IntegrateCubatureFNone sets f to None.
 func IntegrateCubatureFNone() Option { return With("f", None()) }
 
-// IntegrateCubatureRule sets rule: 'gk21' (also 'gauss-kronrod'), 'gk15' or 'genz-malik'. One of 'gk21', 'gauss-kronrod', 'gk15', 'genz-malik'. Default: 'gk21'.
+// IntegrateCubatureRule sets rule: 'gk21', 'gk15' or 'genz-malik'; 'gauss-kronrod' is SciPy's other name of 'gk21', the 21-point Gauss-Kronrod rule. One of 'gk21', 'gauss-kronrod', 'gk15', 'genz-malik'. Default: 'gk21'.
 func IntegrateCubatureRule(v string) Option { return With("rule", Str(v)) }
 
 // IntegrateCubatureRtol sets rtol: The relative tolerance. Default: 1e-08.
@@ -8047,6 +8047,1015 @@ func InterpolatePpolyDevice(v string) Option { return With("device", Str(v)) }
 
 // InterpolatePpolyDeviceNone sets device to None.
 func InterpolatePpolyDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBarycentricInterpolate = &function{path: "interpolate.barycentric_interpolate"}
+
+// InterpolateBarycentricInterpolate is interpolate.barycentric_interpolate: Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. Example: barycentric_interpolate([0, 1, 2], [0, 1, 4], [3, 0.5]) gives [9, 0.25].
+// Its arrays: xi (F64); yi (F64); x (F64).
+// Its options: InterpolateBarycentricInterpolateAxis, InterpolateBarycentricInterpolateDer, InterpolateBarycentricInterpolateRng, InterpolateBarycentricInterpolateDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateBarycentricInterpolate(xi Array, yi Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBarycentricInterpolate.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolateBarycentricInterpolateAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolateBarycentricInterpolateAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateBarycentricInterpolateDer sets der: The order of the derivative, 0 for the value, at most 15 (one a call). Default: 0.
+func InterpolateBarycentricInterpolateDer(v int64) Option { return With("der", Int(v)) }
+
+// InterpolateBarycentricInterpolateRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func InterpolateBarycentricInterpolateRng(v Value) Option { return With("rng", v) }
+
+// InterpolateBarycentricInterpolateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBarycentricInterpolateDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBarycentricInterpolateDeviceNone sets device to None.
+func InterpolateBarycentricInterpolateDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateKroghInterpolate = &function{path: "interpolate.krogh_interpolate"}
+
+// InterpolateKroghInterpolate is interpolate.krogh_interpolate: Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's krogh_interpolate(xi, yi, x, der, axis), by Newton's divided differences. A node given m times running stands for the value and the first m - 1 derivatives there, in that order in yi. At most 4096 nodes. Float64, the same bits on every device. Example: krogh_interpolate([0, 0, 1], [1, 0, 3], [2]) is [9]: 1 + 2 x^2 has the value 1 and the slope 0 at 0 and the value 3 at 1.
+// Its arrays: xi (F64); yi (F64); x (F64).
+// Its options: InterpolateKroghInterpolateDer, InterpolateKroghInterpolateAxis, InterpolateKroghInterpolateDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateKroghInterpolate(xi Array, yi Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateKroghInterpolate.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolateKroghInterpolateDer sets der: The order of the derivative, 0 for the value, at most 15 (one a call). Default: 0.
+func InterpolateKroghInterpolateDer(v int64) Option { return With("der", Int(v)) }
+
+// InterpolateKroghInterpolateAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolateKroghInterpolateAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateKroghInterpolateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateKroghInterpolateDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateKroghInterpolateDeviceNone sets device to None.
+func InterpolateKroghInterpolateDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateLagrange = &function{path: "interpolate.lagrange"}
+
+// InterpolateLagrange is interpolate.lagrange: The coefficients of the polynomial through the points (x, w), the highest power first, SciPy's lagrange(x, w) (the coef of its poly1d). Powers of x lose digits fast: beyond some 20 points use barycentric_interpolate. Example: lagrange([0, 1, 2], [0, 1, 8]) is [3, -2, 0], the parabola 3 x^2 - 2 x.
+// Its arrays: x (F64); w (F64).
+// Its options: InterpolateLagrangeDevice.
+// It returns the function's outputs by name: coef (data).
+func InterpolateLagrange(x Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateLagrange.call([]fnArray{{"x", x, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+}
+
+// InterpolateLagrangeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateLagrangeDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateLagrangeDeviceNone sets device to None.
+func InterpolateLagrangeDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePade = &function{path: "interpolate.pade"}
+
+// InterpolatePade is interpolate.pade: The Pade approximation p(x) / q(x) of a power series, SciPy's pade(an, m, n): an the series' coefficients, the constant first, m the order of q (at most 512), n the order of p (None: len(an) - 1 - m). p and q are answered as coefficients with the highest power first, q's constant 1 (the coef of SciPy's poly1d objects). LinAlgError when no such q exists. Example: pade([1, 1, 0.5], 1) is ([0.5, 1], [-0.5, 1]): (1 + x / 2) / (1 - x / 2) for e^x.
+// Its arrays: an (F64).
+// Its options: InterpolatePadeM, InterpolatePadeN, InterpolatePadeDevice.
+// It returns the function's outputs by name: p (data), q (data).
+func InterpolatePade(an Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePade.call([]fnArray{{"an", an, rankAsGiven}}, opts)
+}
+
+// InterpolatePadeM sets m: The order of q. Required.
+func InterpolatePadeM(v int64) Option { return With("m", Int(v)) }
+
+// InterpolatePadeN sets n: The order of p; None takes the rest of the series. Default: None.
+func InterpolatePadeN(v int64) Option { return With("n", Int(v)) }
+
+// InterpolatePadeNNone sets n to None.
+func InterpolatePadeNNone() Option { return With("n", None()) }
+
+// InterpolatePadeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePadeDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePadeDeviceNone sets device to None.
+func InterpolatePadeDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateInterpn = &function{path: "interpolate.interpn"}
+
+// InterpolateInterpn is interpolate.interpn: Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
+// Its arrays: points (a list of arrays, F32/F64/I32/I64); values (F64); xi (F64).
+// Its options: InterpolateInterpnMethod, InterpolateInterpnBoundsError, InterpolateInterpnFillValue, InterpolateInterpnDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateInterpn(points []Array, values Array, xi Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = appendList(arrays_, "points", points, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"values", values, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"xi", xi, rankAsGiven})
+	return fnInterpolateInterpn.call(arrays_, opts)
+}
+
+// InterpolateInterpnMethod sets method: The method. One of 'linear', 'nearest', 'slinear', 'cubic', 'quintic', 'pchip'. Default: 'linear'.
+func InterpolateInterpnMethod(v string) Option { return With("method", Str(v)) }
+
+// InterpolateInterpnBoundsError sets bounds_error: Refuse a point outside the grid. Default: True.
+func InterpolateInterpnBoundsError(v bool) Option { return With("bounds_error", Bool(v)) }
+
+// InterpolateInterpnFillValue sets fill_value: The value outside the grid with bounds_error=False; None goes on with the end pieces. Default: nan.
+func InterpolateInterpnFillValue(v float64) Option { return With("fill_value", Float(v)) }
+
+// InterpolateInterpnFillValueNone sets fill_value to None.
+func InterpolateInterpnFillValueNone() Option { return With("fill_value", None()) }
+
+// InterpolateInterpnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateInterpnDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateInterpnDeviceNone sets device to None.
+func InterpolateInterpnDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateGriddata = &function{path: "interpolate.griddata"}
+
+// InterpolateGriddata is interpolate.griddata: Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' and 'cubic' need a triangulation and raise NotImplementedError. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
+// Its arrays: points (F64); values (F64); xi (F64).
+// Its options: InterpolateGriddataMethod, InterpolateGriddataFillValue, InterpolateGriddataRescale, InterpolateGriddataDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateGriddata(points Array, values Array, xi Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateGriddata.call([]fnArray{{"points", points, rankAsGiven}, {"values", values, rankAsGiven}, {"xi", xi, rankAsGiven}}, opts)
+}
+
+// InterpolateGriddataMethod sets method: 'nearest', 'linear' or 'cubic'. One of 'nearest', 'linear', 'cubic'. Default: 'linear'.
+func InterpolateGriddataMethod(v string) Option { return With("method", Str(v)) }
+
+// InterpolateGriddataFillValue sets fill_value: The value outside the points ('nearest' has a value everywhere). Default: nan.
+func InterpolateGriddataFillValue(v float64) Option { return With("fill_value", Float(v)) }
+
+// InterpolateGriddataRescale sets rescale: Divide each coordinate by its range before the search (on a line it changes nothing). Default: False.
+func InterpolateGriddataRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateGriddataDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateGriddataDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateGriddataDeviceNone sets device to None.
+func InterpolateGriddataDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateNearestNdInterpolator = &function{path: "interpolate.nearest_nd_interpolator"}
+
+// InterpolateNearestNdInterpolator is interpolate.nearest_nd_interpolator: The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
+// Its arrays: x (F64); y (F64); xi (F64).
+// Its options: InterpolateNearestNdInterpolatorRescale, InterpolateNearestNdInterpolatorDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateNearestNdInterpolator(x Array, y Array, xi Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateNearestNdInterpolator.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"xi", xi, rankAsGiven}}, opts)
+}
+
+// InterpolateNearestNdInterpolatorRescale sets rescale: Divide each coordinate by its range before the search. Default: False.
+func InterpolateNearestNdInterpolatorRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateNearestNdInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateNearestNdInterpolatorDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateNearestNdInterpolatorDeviceNone sets device to None.
+func InterpolateNearestNdInterpolatorDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateRbfInterpolator = &function{path: "interpolate.rbf_interpolator"}
+
+// InterpolateRbfInterpolator is interpolate.rbf_interpolator: Interpolate scattered data by radial basis functions, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree)(x) in one call, float64: the sum over the data points of a function of the distance, scaled by epsilon, plus a polynomial of the given degree. kernel: 'linear' (-r), 'thin_plate_spline' (r^2 log r), 'cubic' (r^3), 'quintic' (-r^5), 'multiquadric' (-sqrt(1 + r^2)), 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian' (exp(-r^2)); the last four need epsilon. smoothing, one number (or smoothing_points, one a point), lets the surface pass by the data. With neighbors each point asked for has the system of its nearest data points only (a KD tree's, over float32 coordinates). A system is solved by LU with partial pivoting in place: with n points and a polynomial of p terms it takes 8 (n + p)^2 bytes (0.8 GB for 10,000 points), so many points call for neighbors. LinAlgError for a singular one. The same bits on every device. Example: on a line, rbf_interpolator([[0], [1]], [1, 3], [[0.5]], kernel='linear') is [2].
+// Its arrays: y (F64); d (F64); x (F64); smoothingPoints (F64, nil: not given).
+// Its options: InterpolateRbfInterpolatorNeighbors, InterpolateRbfInterpolatorSmoothing, InterpolateRbfInterpolatorKernel, InterpolateRbfInterpolatorEpsilon, InterpolateRbfInterpolatorDegree, InterpolateRbfInterpolatorDevice.
+// It returns the function's outputs by name: f (data).
+func InterpolateRbfInterpolator(y Array, d Array, x Array, smoothingPoints Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateRbfInterpolator.call([]fnArray{{"y", y, rankAsGiven}, {"d", d, rankAsGiven}, {"x", x, rankAsGiven}, {"smoothing_points", smoothingPoints, rankAsGiven}}, opts)
+}
+
+// InterpolateRbfInterpolatorNeighbors sets neighbors: How many of the nearest data points make each value; None is all. Default: None.
+func InterpolateRbfInterpolatorNeighbors(v int64) Option { return With("neighbors", Int(v)) }
+
+// InterpolateRbfInterpolatorNeighborsNone sets neighbors to None.
+func InterpolateRbfInterpolatorNeighborsNone() Option { return With("neighbors", None()) }
+
+// InterpolateRbfInterpolatorSmoothing sets smoothing: What is added to the kernel's diagonal; 0 meets the data. Default: 0.0.
+func InterpolateRbfInterpolatorSmoothing(v float64) Option { return With("smoothing", Float(v)) }
+
+// InterpolateRbfInterpolatorKernel sets kernel: The radial function. One of 'linear', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic', 'thin_plate_spline', 'gaussian'. Default: 'thin_plate_spline'.
+func InterpolateRbfInterpolatorKernel(v string) Option { return With("kernel", Str(v)) }
+
+// InterpolateRbfInterpolatorEpsilon sets epsilon: What a distance is multiplied by; None is 1 where the choice makes no difference, and refused for the other kernels. Default: None.
+func InterpolateRbfInterpolatorEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+
+// InterpolateRbfInterpolatorEpsilonNone sets epsilon to None.
+func InterpolateRbfInterpolatorEpsilonNone() Option { return With("epsilon", None()) }
+
+// InterpolateRbfInterpolatorDegree sets degree: The polynomial's degree, -1 for none; None is the least the kernel needs. Default: None.
+func InterpolateRbfInterpolatorDegree(v int64) Option { return With("degree", Int(v)) }
+
+// InterpolateRbfInterpolatorDegreeNone sets degree to None.
+func InterpolateRbfInterpolatorDegreeNone() Option { return With("degree", None()) }
+
+// InterpolateRbfInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateRbfInterpolatorDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateRbfInterpolatorDeviceNone sets device to None.
+func InterpolateRbfInterpolatorDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateInterp1d = &function{path: "interpolate.interp1d"}
+
+// InterpolateInterp1d is interpolate.interp1d: Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64. kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
+// Its arrays: x (F64); y (F64); xnew (F64).
+// Its options: InterpolateInterp1dKind, InterpolateInterp1dAxis, InterpolateInterp1dBoundsError, InterpolateInterp1dFillValue, InterpolateInterp1dAssumeSorted, InterpolateInterp1dFillValueAbove, InterpolateInterp1dDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateInterp1d(x Array, y Array, xnew Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateInterp1d.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
+}
+
+// InterpolateInterp1dKind sets kind (str|int: give a Value, such as Int, Float, Str, Dict or None): The kind of interpolation, or the degree of a spline. One of 'linear', 'slinear', 'nearest', 'nearest-up', 'previous', 'next', 'zero', 'quadratic', 'cubic'. Default: 'linear'.
+func InterpolateInterp1dKind(v Value) Option { return With("kind", v) }
+
+// InterpolateInterp1dAxis sets axis: The axis of y that runs along x. Default: -1.
+func InterpolateInterp1dAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateInterp1dBoundsError sets bounds_error: Refuse a point outside the places; None refuses it unless fill_value is 'extrapolate'. Default: None.
+func InterpolateInterp1dBoundsError(v bool) Option { return With("bounds_error", Bool(v)) }
+
+// InterpolateInterp1dBoundsErrorNone sets bounds_error to None.
+func InterpolateInterp1dBoundsErrorNone() Option { return With("bounds_error", None()) }
+
+// InterpolateInterp1dFillValue sets fill_value (float|str: give a Value, such as Int, Float, Str, Dict or None): The value outside the places, or 'extrapolate'. One of 'extrapolate'. Default: nan.
+func InterpolateInterp1dFillValue(v Value) Option { return With("fill_value", v) }
+
+// InterpolateInterp1dAssumeSorted sets assume_sorted: x is ascending: it is checked, not sorted. Default: False.
+func InterpolateInterp1dAssumeSorted(v bool) Option { return With("assume_sorted", Bool(v)) }
+
+// InterpolateInterp1dFillValueAbove sets fill_value_above: The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value. Default: None.
+func InterpolateInterp1dFillValueAbove(v float64) Option {
+	return With("fill_value_above", Float(v))
+}
+
+// InterpolateInterp1dFillValueAboveNone sets fill_value_above to None.
+func InterpolateInterp1dFillValueAboveNone() Option { return With("fill_value_above", None()) }
+
+// InterpolateInterp1dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateInterp1dDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateInterp1dDeviceNone sets device to None.
+func InterpolateInterp1dDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateInterp = &function{path: "interpolate.interp"}
+
+// InterpolateInterp is interpolate.interp: Linear interpolation between sample points, numpy's interp(x, xp, fp, left, right, period), float64. xp must be ascending (ValueError otherwise; numpy does not check). Below the first point the answer is left (None: fp[0]), above the last right (None: fp[-1]). With period the points and x are taken modulo its size, xp in any order, and left and right are not used. A point at a sample takes its value exactly. Example: interp([0.5, 5], [0, 1, 2], [3, 5, 4]) gives [4, 4].
+// Its arrays: x (F64); xp (F64); fp (F64).
+// Its options: InterpolateInterpLeft, InterpolateInterpRight, InterpolateInterpPeriod, InterpolateInterpDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateInterp(x Array, xp Array, fp Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateInterp.call([]fnArray{{"x", x, rankAsGiven}, {"xp", xp, rankAsGiven}, {"fp", fp, rankAsGiven}}, opts)
+}
+
+// InterpolateInterpLeft sets left: The value below the first point; None is fp[0]. Default: None.
+func InterpolateInterpLeft(v float64) Option { return With("left", Float(v)) }
+
+// InterpolateInterpLeftNone sets left to None.
+func InterpolateInterpLeftNone() Option { return With("left", None()) }
+
+// InterpolateInterpRight sets right: The value above the last point; None is fp[-1]. Default: None.
+func InterpolateInterpRight(v float64) Option { return With("right", Float(v)) }
+
+// InterpolateInterpRightNone sets right to None.
+func InterpolateInterpRightNone() Option { return With("right", None()) }
+
+// InterpolateInterpPeriod sets period: The period of the points, or None. Default: None.
+func InterpolateInterpPeriod(v float64) Option { return With("period", Float(v)) }
+
+// InterpolateInterpPeriodNone sets period to None.
+func InterpolateInterpPeriodNone() Option { return With("period", None()) }
+
+// InterpolateInterpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateInterpDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateInterpDeviceNone sets device to None.
+func InterpolateInterpDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateCubicSpline = &function{path: "interpolate.cubic_spline"}
+
+// InterpolateCubicSpline is interpolate.cubic_spline: Fit the cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type): the piecewise cubic whose first and second derivatives are continuous, as a piecewise polynomial (c, x) that ppoly evaluates (its extrapolate='periodic' for a periodic spline). bc_type is the condition at both ends, bc_type_end the one at the last when it differs: 'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal), 'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or 'natural' (the second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a, bc_type_end='natural', bc_end=b. The slopes are the solution of one tridiagonal system for all the curves of y. Computed in float64, the same bits on every device. Example: cubic_spline([0, 1, 2, 3], [0, 1, 8, 27]) gives the pieces of x^3: c[0] is [1, 1, 1].
+// Its arrays: x (F64); y (F64); bcStart (F64, nil: not given); bcEnd (F64, nil: not given).
+// Its options: InterpolateCubicSplineAxis, InterpolateCubicSplineBcType, InterpolateCubicSplineBcTypeEnd, InterpolateCubicSplineDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolateCubicSpline(x Array, y Array, bcStart Array, bcEnd Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateCubicSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"bc_start", bcStart, rankAsGiven}, {"bc_end", bcEnd, rankAsGiven}}, opts)
+}
+
+// InterpolateCubicSplineAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolateCubicSplineAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateCubicSplineBcType sets bc_type: The condition at the ends: 'not-a-knot', 'periodic', 'clamped' or 'natural'. One of 'not-a-knot', 'clamped', 'natural', 'periodic'. Default: 'not-a-knot'.
+func InterpolateCubicSplineBcType(v string) Option { return With("bc_type", Str(v)) }
+
+// InterpolateCubicSplineBcTypeEnd sets bc_type_end: The condition at the last place; None is bc_type. One of 'not-a-knot', 'clamped', 'natural', 'periodic'. Default: None.
+func InterpolateCubicSplineBcTypeEnd(v string) Option { return With("bc_type_end", Str(v)) }
+
+// InterpolateCubicSplineBcTypeEndNone sets bc_type_end to None.
+func InterpolateCubicSplineBcTypeEndNone() Option { return With("bc_type_end", None()) }
+
+// InterpolateCubicSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateCubicSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateCubicSplineDeviceNone sets device to None.
+func InterpolateCubicSplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePchipInterpolator = &function{path: "interpolate.pchip_interpolator"}
+
+// InterpolatePchipInterpolator is interpolate.pchip_interpolator: Fit the monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis), as a piecewise polynomial (c, x) that ppoly evaluates. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the data's shape at the ends: where the data rise, the curve rises. Computed in float64, the same bits on every device. Example: pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.
+// Its arrays: x (F64); y (F64).
+// Its options: InterpolatePchipInterpolatorAxis, InterpolatePchipInterpolatorDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolatePchipInterpolator(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePchipInterpolator.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// InterpolatePchipInterpolatorAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolatePchipInterpolatorAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolatePchipInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePchipInterpolatorDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePchipInterpolatorDeviceNone sets device to None.
+func InterpolatePchipInterpolatorDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateAkima1dInterpolator = &function{path: "interpolate.akima1d_interpolator"}
+
+// InterpolateAkima1dInterpolator is interpolate.akima1d_interpolator: Fit Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=...), as a piecewise polynomial (c, x) that ppoly evaluates (SciPy's object gives no value beyond the data: ppoly's extrapolate=False). The slope at a place weighs the chords' slopes before and after it by how much the slopes beyond them change; method='makima' adds half their mean size to the weights, which keeps flat data flat. Computed in float64, the same bits on every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6]) gives the line of slope 2: c[2] is [2, 2, 2].
+// Its arrays: x (F64); y (F64).
+// Its options: InterpolateAkima1dInterpolatorAxis, InterpolateAkima1dInterpolatorMethod, InterpolateAkima1dInterpolatorDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolateAkima1dInterpolator(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateAkima1dInterpolator.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// InterpolateAkima1dInterpolatorAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolateAkima1dInterpolatorAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateAkima1dInterpolatorMethod sets method: 'akima' or 'makima'. One of 'akima', 'makima'. Default: 'akima'.
+func InterpolateAkima1dInterpolatorMethod(v string) Option { return With("method", Str(v)) }
+
+// InterpolateAkima1dInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateAkima1dInterpolatorDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateAkima1dInterpolatorDeviceNone sets device to None.
+func InterpolateAkima1dInterpolatorDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateCubicHermiteSpline = &function{path: "interpolate.cubic_hermite_spline"}
+
+// InterpolateCubicHermiteSpline is interpolate.cubic_hermite_spline: The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis), as a piecewise polynomial (c, x) that ppoly evaluates. Computed in float64, the same bits on every device. Example: cubic_hermite_spline([0, 1], [0, 1], [0, 3]) gives x^3: c is [[1], [0], [0], [0]].
+// Its arrays: x (F64); y (F64); dydx (F64).
+// Its options: InterpolateCubicHermiteSplineAxis, InterpolateCubicHermiteSplineDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolateCubicHermiteSpline(x Array, y Array, dydx Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateCubicHermiteSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"dydx", dydx, rankAsGiven}}, opts)
+}
+
+// InterpolateCubicHermiteSplineAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolateCubicHermiteSplineAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateCubicHermiteSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateCubicHermiteSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateCubicHermiteSplineDeviceNone sets device to None.
+func InterpolateCubicHermiteSplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePchipInterpolate = &function{path: "interpolate.pchip_interpolate"}
+
+// InterpolatePchipInterpolate is interpolate.pchip_interpolate: Evaluate the monotone piecewise cubic through data, SciPy's pchip_interpolate(xi, yi, x, der, axis): the fit of pchip_interpolator and its derivative of order der at x in one call, the end pieces beyond the data. Float64, the same bits on every device. Example: pchip_interpolate([0, 1, 2], [0, 1, 2], [0.5, 1.5]) gives [0.5, 1.5].
+// Its arrays: xi (F64); yi (F64); x (F64).
+// Its options: InterpolatePchipInterpolateDer, InterpolatePchipInterpolateAxis, InterpolatePchipInterpolateDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolatePchipInterpolate(xi Array, yi Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePchipInterpolate.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolatePchipInterpolateDer sets der: The order of the derivative, 0 for the value (one a call). Default: 0.
+func InterpolatePchipInterpolateDer(v int64) Option { return With("der", Int(v)) }
+
+// InterpolatePchipInterpolateAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolatePchipInterpolateAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolatePchipInterpolateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePchipInterpolateDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePchipInterpolateDeviceNone sets device to None.
+func InterpolatePchipInterpolateDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBpoly = &function{path: "interpolate.bpoly"}
+
+// InterpolateBpoly is interpolate.bpoly: Evaluate a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x)(xnew, nu, extrapolate) in one call, float64. c is (k, m, ...): between x[i] and x[i + 1] the value is the sum of c[a, i] times the a-th Bernstein polynomial of degree k - 1 of the point's share of the interval (at most 32 of them). nu asks for a derivative of that order. The same bits on every device. Example: bpoly([[1], [2], [3]], [0, 1], [0, 0.5, 1]) gives [1, 2, 3].
+// Its arrays: c (F64); x (F64); xnew (F64).
+// Its options: InterpolateBpolyNu, InterpolateBpolyExtrapolate, InterpolateBpolyDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateBpoly(c Array, x Array, xnew Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBpoly.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
+}
+
+// InterpolateBpolyNu sets nu: The order of the derivative, 0 for the value. Default: 0.
+func InterpolateBpolyNu(v int64) Option { return With("nu", Int(v)) }
+
+// InterpolateBpolyExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): What is answered beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the piece one or more periods away. One of 'periodic'. Default: None.
+func InterpolateBpolyExtrapolate(v Value) Option { return With("extrapolate", v) }
+
+// InterpolateBpolyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBpolyDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBpolyDeviceNone sets device to None.
+func InterpolateBpolyDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePpolyDerivative = &function{path: "interpolate.ppoly_derivative"}
+
+// InterpolatePpolyDerivative is interpolate.ppoly_derivative: The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. Example: ppoly_derivative([[1], [0], [0]], [0, 1]) has c [[2], [0]], the derivative 2 x of x^2.
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolatePpolyDerivativeNu, InterpolatePpolyDerivativeDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolatePpolyDerivative(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePpolyDerivative.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolatePpolyDerivativeNu sets nu: The order of the derivative. Default: 1.
+func InterpolatePpolyDerivativeNu(v int64) Option { return With("nu", Int(v)) }
+
+// InterpolatePpolyDerivativeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePpolyDerivativeDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePpolyDerivativeDeviceNone sets device to None.
+func InterpolatePpolyDerivativeDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePpolyAntiderivative = &function{path: "interpolate.ppoly_antiderivative"}
+
+// InterpolatePpolyAntiderivative is interpolate.ppoly_antiderivative: The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. Example: ppoly_antiderivative([[2, 2]], [0, 1, 2]) has c [[2, 2], [0, 2]], the line 2 x.
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolatePpolyAntiderivativeNu, InterpolatePpolyAntiderivativeDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolatePpolyAntiderivative(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePpolyAntiderivative.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolatePpolyAntiderivativeNu sets nu: How many times, at most 64. Default: 1.
+func InterpolatePpolyAntiderivativeNu(v int64) Option { return With("nu", Int(v)) }
+
+// InterpolatePpolyAntiderivativeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePpolyAntiderivativeDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePpolyAntiderivativeDeviceNone sets device to None.
+func InterpolatePpolyAntiderivativeDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePpolyIntegrate = &function{path: "interpolate.ppoly_integrate"}
+
+// InterpolatePpolyIntegrate is interpolate.ppoly_integrate: The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: ppoly_integrate([[1], [0]], [0, 1], 0, 1) is 1/2, the integral of x.
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolatePpolyIntegrateA, InterpolatePpolyIntegrateB, InterpolatePpolyIntegrateExtrapolate, InterpolatePpolyIntegrateDevice.
+// It returns the function's outputs by name: integral (data).
+func InterpolatePpolyIntegrate(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePpolyIntegrate.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolatePpolyIntegrateA sets a: The lower end. Required.
+func InterpolatePpolyIntegrateA(v float64) Option { return With("a", Float(v)) }
+
+// InterpolatePpolyIntegrateB sets b: The upper end. Required.
+func InterpolatePpolyIntegrateB(v float64) Option { return With("b", Float(v)) }
+
+// InterpolatePpolyIntegrateExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): What lies beyond the breakpoints: True or None the end pieces, False nothing (NaN), 'periodic' the whole again. One of 'periodic'. Default: None.
+func InterpolatePpolyIntegrateExtrapolate(v Value) Option { return With("extrapolate", v) }
+
+// InterpolatePpolyIntegrateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePpolyIntegrateDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePpolyIntegrateDeviceNone sets device to None.
+func InterpolatePpolyIntegrateDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePpolyRoots = &function{path: "interpolate.ppoly_roots"}
+
+// InterpolatePpolyRoots is interpolate.ppoly_roots: Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). Example: ppoly_roots([[1], [0], [-1]], [-2, 2], y=3), c being in powers of x + 2, gives [-4, 0].
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolatePpolyRootsY, InterpolatePpolyRootsDiscontinuity, InterpolatePpolyRootsExtrapolate, InterpolatePpolyRootsDevice.
+// It returns the function's outputs by name: roots (data).
+func InterpolatePpolyRoots(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePpolyRoots.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolatePpolyRootsY sets y: The value sought. Default: 0.0.
+func InterpolatePpolyRootsY(v float64) Option { return With("y", Float(v)) }
+
+// InterpolatePpolyRootsDiscontinuity sets discontinuity: Count a jump across the value as a root. Default: True.
+func InterpolatePpolyRootsDiscontinuity(v bool) Option { return With("discontinuity", Bool(v)) }
+
+// InterpolatePpolyRootsExtrapolate sets extrapolate: Whether the end pieces go on beyond the breakpoints ('periodic' is False: the roots of one period). Default: None.
+func InterpolatePpolyRootsExtrapolate(v bool) Option { return With("extrapolate", Bool(v)) }
+
+// InterpolatePpolyRootsExtrapolateNone sets extrapolate to None.
+func InterpolatePpolyRootsExtrapolateNone() Option { return With("extrapolate", None()) }
+
+// InterpolatePpolyRootsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePpolyRootsDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePpolyRootsDeviceNone sets device to None.
+func InterpolatePpolyRootsDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePpolyFromBernsteinBasis = &function{path: "interpolate.ppoly_from_bernstein_basis"}
+
+// InterpolatePpolyFromBernsteinBasis is interpolate.ppoly_from_bernstein_basis: A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolatePpolyFromBernsteinBasisDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolatePpolyFromBernsteinBasis(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePpolyFromBernsteinBasis.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolatePpolyFromBernsteinBasisDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePpolyFromBernsteinBasisDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePpolyFromBernsteinBasisDeviceNone sets device to None.
+func InterpolatePpolyFromBernsteinBasisDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBpolyFromPowerBasis = &function{path: "interpolate.bpoly_from_power_basis"}
+
+// InterpolateBpolyFromPowerBasis is interpolate.bpoly_from_power_basis: A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]].
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolateBpolyFromPowerBasisDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolateBpolyFromPowerBasis(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBpolyFromPowerBasis.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolateBpolyFromPowerBasisDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBpolyFromPowerBasisDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBpolyFromPowerBasisDeviceNone sets device to None.
+func InterpolateBpolyFromPowerBasisDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePpolyFromSpline = &function{path: "interpolate.ppoly_from_spline"}
+
+// InterpolatePpolyFromSpline is interpolate.ppoly_from_spline: A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
+// Its arrays: t (F64); c (F64).
+// Its options: InterpolatePpolyFromSplineK, InterpolatePpolyFromSplineDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolatePpolyFromSpline(t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePpolyFromSpline.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolatePpolyFromSplineK sets k: The degree (the third item of Python's tck). Required.
+func InterpolatePpolyFromSplineK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolatePpolyFromSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePpolyFromSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePpolyFromSplineDeviceNone sets device to None.
+func InterpolatePpolyFromSplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBspline = &function{path: "interpolate.bspline"}
+
+// InterpolateBspline is interpolate.bspline: Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
+// Its arrays: t (F64); c (F64); x (F64).
+// Its options: InterpolateBsplineK, InterpolateBsplineNu, InterpolateBsplineExtrapolate, InterpolateBsplineDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateBspline(t Array, c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBspline.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolateBsplineK sets k: The degree. Required.
+func InterpolateBsplineK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateBsplineNu sets nu: The order of the derivative, 0 for the value. Default: 0.
+func InterpolateBsplineNu(v int64) Option { return With("nu", Int(v)) }
+
+// InterpolateBsplineExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): What is answered outside [t[k], t[n]]: True or None the end pieces, False NaN, 'periodic' the interval again. One of 'periodic'. Default: None.
+func InterpolateBsplineExtrapolate(v Value) Option { return With("extrapolate", v) }
+
+// InterpolateBsplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBsplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBsplineDeviceNone sets device to None.
+func InterpolateBsplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplev = &function{path: "interpolate.splev"}
+
+// InterpolateSplev is interpolate.splev: Evaluate a spline or its derivative, SciPy's splev(x, tck, der, ext), float64. tck is the triple splrep answers (other languages give t, c and k). ext says what lies outside [t[k], t[n]]: 0 the end pieces, 1 zero, 2 ValueError, 3 the value at the end. c may hold one curve a row (SciPy's parametric form); the answer then has a row a curve. Example: splev([0.5, 2], ([0, 0, 1, 1], [0, 1], 1), ext=3) gives [0.5, 1].
+// Its arrays: x (F64); t (F64); c (F64).
+// Its options: InterpolateSplevK, InterpolateSplevDer, InterpolateSplevExt, InterpolateSplevDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateSplev(x Array, t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplev.call([]fnArray{{"x", x, rankAsGiven}, {"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateSplevK sets k: The degree (the third item of Python's tck). Required.
+func InterpolateSplevK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplevDer sets der: The order of the derivative, from 0 to k. Default: 0.
+func InterpolateSplevDer(v int64) Option { return With("der", Int(v)) }
+
+// InterpolateSplevExt sets ext: What lies outside the knots: 0, 1, 2 or 3. Default: 0.
+func InterpolateSplevExt(v int64) Option { return With("ext", Int(v)) }
+
+// InterpolateSplevDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplevDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplevDeviceNone sets device to None.
+func InterpolateSplevDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplder = &function{path: "interpolate.splder"}
+
+// InterpolateSplder is interpolate.splder: The spline that is the derivative of order n of a spline, SciPy's splder(tck, n): (t, c, k - n), c padded with zeros to the knots' length as FITPACK's are. ValueError when n is above k or a knot is repeated too often for the derivative to exist. Example: the derivative of t = [0, 0, 1, 1], c = [0, 1], k = 1 is t = [0, 1], c = [1, 0], k = 0.
+// Its arrays: t (F64); c (F64).
+// Its options: InterpolateSplderK, InterpolateSplderN, InterpolateSplderDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data).
+func InterpolateSplder(t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplder.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateSplderK sets k: The degree (the third item of Python's tck). Required.
+func InterpolateSplderK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplderN sets n: The order; a negative one is splantider's. Default: 1.
+func InterpolateSplderN(v int64) Option { return With("n", Int(v)) }
+
+// InterpolateSplderDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplderDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplderDeviceNone sets device to None.
+func InterpolateSplderDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplantider = &function{path: "interpolate.splantider"}
+
+// InterpolateSplantider is interpolate.splantider: The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), k + n at most 15, c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.
+// Its arrays: t (F64); c (F64).
+// Its options: InterpolateSplantiderK, InterpolateSplantiderN, InterpolateSplantiderDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data).
+func InterpolateSplantider(t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplantider.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateSplantiderK sets k: The degree (the third item of Python's tck). Required.
+func InterpolateSplantiderK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplantiderN sets n: How many times; a negative one is splder's. Default: 1.
+func InterpolateSplantiderN(v int64) Option { return With("n", Int(v)) }
+
+// InterpolateSplantiderDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplantiderDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplantiderDeviceNone sets device to None.
+func InterpolateSplantiderDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplint = &function{path: "interpolate.splint"}
+
+// InterpolateSplint is interpolate.splint: The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
+// Its arrays: t (F64); c (F64).
+// Its options: InterpolateSplintA, InterpolateSplintB, InterpolateSplintK, InterpolateSplintFullOutput, InterpolateSplintDevice.
+// It returns the function's outputs by name: integral (data).
+func InterpolateSplint(t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplint.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateSplintA sets a: The lower end. Required.
+func InterpolateSplintA(v float64) Option { return With("a", Float(v)) }
+
+// InterpolateSplintB sets b: The upper end. Required.
+func InterpolateSplintB(v float64) Option { return With("b", Float(v)) }
+
+// InterpolateSplintK sets k: The degree (the third item of Python's tck). Required.
+func InterpolateSplintK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplintFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): 0 only: the integral alone. Default: 0.
+func InterpolateSplintFullOutput(v Value) Option { return With("full_output", v) }
+
+// InterpolateSplintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplintDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplintDeviceNone sets device to None.
+func InterpolateSplintDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSproot = &function{path: "interpolate.sproot"}
+
+// InterpolateSproot is interpolate.sproot: The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.
+// Its arrays: t (F64); c (F64).
+// Its options: InterpolateSprootK, InterpolateSprootMest, InterpolateSprootDevice.
+// It returns the function's outputs by name: roots (data).
+func InterpolateSproot(t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSproot.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateSprootK sets k: The degree, 3 (the third item of Python's tck). Required.
+func InterpolateSprootK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSprootMest sets mest: FITPACK's estimate of the number of roots: the value does not change the result. Default: 10.
+func InterpolateSprootMest(v int64) Option { return With("mest", Int(v)) }
+
+// InterpolateSprootDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSprootDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSprootDeviceNone sets device to None.
+func InterpolateSprootDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSpalde = &function{path: "interpolate.spalde"}
+
+// InterpolateSpalde is interpolate.spalde: A spline and all its derivatives at points, SciPy's spalde(x, tck): for each x of [t[k], t[n]] the k + 1 derivatives of orders 0 to k along a last axis (SciPy gives a list of them for several points). TypeError for a point outside. Example: spalde(0.5, ([0, 0, 1, 1], [0, 1], 1)) is [0.5, 1].
+// Its arrays: x (F64); t (F64); c (F64).
+// Its options: InterpolateSpaldeK, InterpolateSpaldeDevice.
+// It returns the function's outputs by name: d (data).
+func InterpolateSpalde(x Array, t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSpalde.call([]fnArray{{"x", x, rankAsGiven}, {"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateSpaldeK sets k: The degree (the third item of Python's tck). Required.
+func InterpolateSpaldeK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSpaldeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSpaldeDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSpaldeDeviceNone sets device to None.
+func InterpolateSpaldeDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateInsert = &function{path: "interpolate.insert"}
+
+// InterpolateInsert is interpolate.insert: The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides). Example: insert(0.5, ([0, 0, 1, 1], [0, 1], 1)) has t = [0, 0, 0.5, 1, 1] and c = [0, 0.5, 1, 0, 0].
+// Its arrays: t (F64); c (F64).
+// Its options: InterpolateInsertX, InterpolateInsertK, InterpolateInsertM, InterpolateInsertPer, InterpolateInsertDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data).
+func InterpolateInsert(t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateInsert.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateInsertX sets x: The knot to put in. Required.
+func InterpolateInsertX(v float64) Option { return With("x", Float(v)) }
+
+// InterpolateInsertK sets k: The degree (the third item of Python's tck). Required.
+func InterpolateInsertK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateInsertM sets m: How many times, at most 1024. Default: 1.
+func InterpolateInsertM(v int64) Option { return With("m", Int(v)) }
+
+// InterpolateInsertPer sets per (int|bool: give a Value, such as Int, Float, Str, Dict or None): Whether the spline is periodic: its knots and coefficients at each end then follow the other end's. Default: 0.
+func InterpolateInsertPer(v Value) Option { return With("per", v) }
+
+// InterpolateInsertDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateInsertDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateInsertDeviceNone sets device to None.
+func InterpolateInsertDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBsplineDesignMatrix = &function{path: "interpolate.bspline_design_matrix"}
+
+// InterpolateBsplineDesignMatrix is interpolate.bspline_design_matrix: The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
+// Its arrays: x (F64); t (F64).
+// Its options: InterpolateBsplineDesignMatrixK, InterpolateBsplineDesignMatrixExtrapolate, InterpolateBsplineDesignMatrixDevice.
+// It returns the function's outputs by name: data (data), indices (data), indptr (data), shape (data).
+func InterpolateBsplineDesignMatrix(x Array, t Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBsplineDesignMatrix.call([]fnArray{{"x", x, rankAsGiven}, {"t", t, rankAsGiven}}, opts)
+}
+
+// InterpolateBsplineDesignMatrixK sets k: The degree. Required.
+func InterpolateBsplineDesignMatrixK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateBsplineDesignMatrixExtrapolate sets extrapolate: Whether the end pieces serve points outside. Default: False.
+func InterpolateBsplineDesignMatrixExtrapolate(v bool) Option {
+	return With("extrapolate", Bool(v))
+}
+
+// InterpolateBsplineDesignMatrixDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBsplineDesignMatrixDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBsplineDesignMatrixDeviceNone sets device to None.
+func InterpolateBsplineDesignMatrixDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateMakeInterpSpline = &function{path: "interpolate.make_interp_spline"}
+
+// InterpolateMakeInterpSpline is interpolate.make_interp_spline: The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].
+// Its arrays: x (F64); y (F64); t (F64, nil: not given); derivLOrds (F64, nil: not given); derivLVals (F64, nil: not given); derivROrds (F64, nil: not given); derivRVals (F64, nil: not given).
+// Its options: InterpolateMakeInterpSplineK, InterpolateMakeInterpSplineBcType, InterpolateMakeInterpSplineAxis, InterpolateMakeInterpSplineCheckFinite, InterpolateMakeInterpSplineBcTypeEnd, InterpolateMakeInterpSplineDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data).
+func InterpolateMakeInterpSpline(x Array, y Array, t Array, derivLOrds Array, derivLVals Array, derivROrds Array, derivRVals Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateMakeInterpSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"deriv_l_ords", derivLOrds, rankAsGiven}, {"deriv_l_vals", derivLVals, rankAsGiven}, {"deriv_r_ords", derivROrds, rankAsGiven}, {"deriv_r_vals", derivRVals, rankAsGiven}}, opts)
+}
+
+// InterpolateMakeInterpSplineK sets k: The degree, at most 15. Default: 3.
+func InterpolateMakeInterpSplineK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateMakeInterpSplineBcType sets bc_type: The condition at the ends. One of 'not-a-knot', 'clamped', 'natural', 'periodic'. Default: None.
+func InterpolateMakeInterpSplineBcType(v string) Option { return With("bc_type", Str(v)) }
+
+// InterpolateMakeInterpSplineBcTypeNone sets bc_type to None.
+func InterpolateMakeInterpSplineBcTypeNone() Option { return With("bc_type", None()) }
+
+// InterpolateMakeInterpSplineAxis sets axis: The axis of y that runs along x. Default: 0.
+func InterpolateMakeInterpSplineAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateMakeInterpSplineCheckFinite sets check_finite: Refuse an infinity or NaN in y; the data sites and the knots are always checked. Default: True.
+func InterpolateMakeInterpSplineCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// InterpolateMakeInterpSplineBcTypeEnd sets bc_type_end: The condition at the last site; None is bc_type. One of 'not-a-knot', 'clamped', 'natural', 'periodic'. Default: None.
+func InterpolateMakeInterpSplineBcTypeEnd(v string) Option { return With("bc_type_end", Str(v)) }
+
+// InterpolateMakeInterpSplineBcTypeEndNone sets bc_type_end to None.
+func InterpolateMakeInterpSplineBcTypeEndNone() Option { return With("bc_type_end", None()) }
+
+// InterpolateMakeInterpSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateMakeInterpSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateMakeInterpSplineDeviceNone sets device to None.
+func InterpolateMakeInterpSplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateMakeLsqSpline = &function{path: "interpolate.make_lsq_spline"}
+
+// InterpolateMakeLsqSpline is interpolate.make_lsq_spline: The least-squares spline of degree k on given knots, SciPy's make_lsq_spline(x, y, t, k, w, axis, check_finite, method), as t, c and k: the coefficients that make the sum of (w (y - s(x)))^2 least. method='qr', the default, turns the banded observation matrix into its triangular factor by Givens rotations; 'norm-eq' solves the normal equations by banded Cholesky, which costs less and loses twice the digits of the problem's condition number. x must be strictly increasing and every B-spline must hold a data site of its own, of a weight above 0 (LinAlgError). Float64, the same bits on every device. Example: make_lsq_spline([0, 1, 2], [0, 1, 5], [0, 0, 2, 2], 1) has c [-0.5, 4.5], the line 2.5 x - 0.5.
+// Its arrays: x (F64); y (F64); t (F64); w (F64, nil: not given).
+// Its options: InterpolateMakeLsqSplineK, InterpolateMakeLsqSplineAxis, InterpolateMakeLsqSplineCheckFinite, InterpolateMakeLsqSplineMethod, InterpolateMakeLsqSplineDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data).
+func InterpolateMakeLsqSpline(x Array, y Array, t Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateMakeLsqSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+}
+
+// InterpolateMakeLsqSplineK sets k: The degree, at most 15. Default: 3.
+func InterpolateMakeLsqSplineK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateMakeLsqSplineAxis sets axis: The axis of y that runs along x. Default: 0.
+func InterpolateMakeLsqSplineAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateMakeLsqSplineCheckFinite sets check_finite: Refuse an infinity or NaN in y; the data sites, weights and knots are always checked. Default: True.
+func InterpolateMakeLsqSplineCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// InterpolateMakeLsqSplineMethod sets method: 'qr' or 'norm-eq'. One of 'norm-eq', 'qr'. Default: 'qr'.
+func InterpolateMakeLsqSplineMethod(v string) Option { return With("method", Str(v)) }
+
+// InterpolateMakeLsqSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateMakeLsqSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateMakeLsqSplineDeviceNone sets device to None.
+func InterpolateMakeLsqSplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateMakeSmoothingSpline = &function{path: "interpolate.make_smoothing_spline"}
+
+// InterpolateMakeSmoothingSpline is interpolate.make_smoothing_spline: The cubic smoothing spline of data, SciPy's make_smoothing_spline(x, y, w, lam, axis), as t, c and k, and the parameter used: the natural cubic spline that makes the sum of w (y - f(x))^2 plus lam times the integral of f""^2 least, by Reinsch's equations (five or more sites, positive weights). lam=None takes, for each curve, the parameter of the least generalized cross-validation score on (0, n]: 32 of them spread evenly in the logarithm from 1e-12 n, then 32 between the best one's neighbours, eight rounds (SciPy searches the same score by Brent's bounded method). Float64, the same bits on every device. Example: with y on a line the answer is that line for every lam.
+// Its arrays: x (F64); y (F64); w (F64, nil: not given).
+// Its options: InterpolateMakeSmoothingSplineLam, InterpolateMakeSmoothingSplineAxis, InterpolateMakeSmoothingSplineDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data), lam (data).
+func InterpolateMakeSmoothingSpline(x Array, y Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateMakeSmoothingSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+}
+
+// InterpolateMakeSmoothingSplineLam sets lam: The weight of the curvature, not negative; None chooses it by cross-validation. Default: None.
+func InterpolateMakeSmoothingSplineLam(v float64) Option { return With("lam", Float(v)) }
+
+// InterpolateMakeSmoothingSplineLamNone sets lam to None.
+func InterpolateMakeSmoothingSplineLamNone() Option { return With("lam", None()) }
+
+// InterpolateMakeSmoothingSplineAxis sets axis: The axis of y that runs along x. Default: 0.
+func InterpolateMakeSmoothingSplineAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateMakeSmoothingSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateMakeSmoothingSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateMakeSmoothingSplineDeviceNone sets device to None.
+func InterpolateMakeSmoothingSplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplrep = &function{path: "interpolate.splrep"}
+
+// InterpolateSplrep is interpolate.splrep: The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length) and the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 with s=0 is the periodic spline through the data (y[-1] and w[-1] are not used); with s above 0 or with t it raises NotImplementedError. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
+// Its arrays: x (F64); y (F64); w (F64, nil: not given); t (F64, nil: not given).
+// Its options: InterpolateSplrepXb, InterpolateSplrepXe, InterpolateSplrepK, InterpolateSplrepTask, InterpolateSplrepS, InterpolateSplrepFullOutput, InterpolateSplrepPer, InterpolateSplrepQuiet, InterpolateSplrepDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
+func InterpolateSplrep(x Array, y Array, w Array, t Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplrep.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}, {"t", t, rankAsGiven}}, opts)
+}
+
+// InterpolateSplrepXb sets xb: The first end of the interval; None is x[0]. Default: None.
+func InterpolateSplrepXb(v float64) Option { return With("xb", Float(v)) }
+
+// InterpolateSplrepXbNone sets xb to None.
+func InterpolateSplrepXbNone() Option { return With("xb", None()) }
+
+// InterpolateSplrepXe sets xe: Its last end; None is x[-1]. Default: None.
+func InterpolateSplrepXe(v float64) Option { return With("xe", Float(v)) }
+
+// InterpolateSplrepXeNone sets xe to None.
+func InterpolateSplrepXeNone() Option { return With("xe", None()) }
+
+// InterpolateSplrepK sets k: The degree, 1 to 5. Default: 3.
+func InterpolateSplrepK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplrepTask sets task: 0 finds the knots, -1 takes t (as giving t does); for another s call again with 0. Default: 0.
+func InterpolateSplrepTask(v int64) Option { return With("task", Int(v)) }
+
+// InterpolateSplrepS sets s: The sum of squared weighted residuals allowed; None is 0, or m - sqrt(2 m) with weights. Default: None.
+func InterpolateSplrepS(v float64) Option { return With("s", Float(v)) }
+
+// InterpolateSplrepSNone sets s to None.
+func InterpolateSplrepSNone() Option { return With("s", None()) }
+
+// InterpolateSplrepFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): The residual is always answered: the value does not change the result. Default: 0.
+func InterpolateSplrepFullOutput(v Value) Option { return With("full_output", v) }
+
+// InterpolateSplrepPer sets per (int|bool: give a Value, such as Int, Float, Str, Dict or None): Whether the spline is periodic, with period x[-1] - x[0]; served with s=0. Default: 0.
+func InterpolateSplrepPer(v Value) Option { return With("per", v) }
+
+// InterpolateSplrepQuiet sets quiet (int|bool: give a Value, such as Int, Float, Str, Dict or None): No message is printed: the value does not change the result. Default: 1.
+func InterpolateSplrepQuiet(v Value) Option { return With("quiet", v) }
+
+// InterpolateSplrepDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplrepDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplrepDeviceNone sets device to None.
+func InterpolateSplrepDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateUnivariateSpline = &function{path: "interpolate.univariate_spline"}
+
+// InterpolateUnivariateSpline is interpolate.univariate_spline: The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s), as t, c and k for splev and the weighted sum of squared residuals (get_residual()). s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
+// Its arrays: x (F64); y (F64); w (F64, nil: not given).
+// Its options: InterpolateUnivariateSplineXb, InterpolateUnivariateSplineXe, InterpolateUnivariateSplineK, InterpolateUnivariateSplineS, InterpolateUnivariateSplineDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
+func InterpolateUnivariateSpline(x Array, y Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateUnivariateSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+}
+
+// InterpolateUnivariateSplineXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
+func InterpolateUnivariateSplineXb(v float64) Option { return With("xb", Float(v)) }
+
+// InterpolateUnivariateSplineXbNone sets xb to None.
+func InterpolateUnivariateSplineXbNone() Option { return With("xb", None()) }
+
+// InterpolateUnivariateSplineXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
+func InterpolateUnivariateSplineXe(v float64) Option { return With("xe", Float(v)) }
+
+// InterpolateUnivariateSplineXeNone sets xe to None.
+func InterpolateUnivariateSplineXeNone() Option { return With("xe", None()) }
+
+// InterpolateUnivariateSplineK sets k: The degree, 1 to 5. Default: 3.
+func InterpolateUnivariateSplineK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateUnivariateSplineS sets s: The sum of squared weighted residuals allowed; None is the number of data. Default: None.
+func InterpolateUnivariateSplineS(v float64) Option { return With("s", Float(v)) }
+
+// InterpolateUnivariateSplineSNone sets s to None.
+func InterpolateUnivariateSplineSNone() Option { return With("s", None()) }
+
+// InterpolateUnivariateSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateUnivariateSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateUnivariateSplineDeviceNone sets device to None.
+func InterpolateUnivariateSplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateInterpolatedUnivariateSpline = &function{path: "interpolate.interpolated_univariate_spline"}
+
+// InterpolateInterpolatedUnivariateSpline is interpolate.interpolated_univariate_spline: The spline of degree k (1 to 5) through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, bbox, k), as t, c and k for splev: splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
+// Its arrays: x (F64); y (F64); w (F64, nil: not given).
+// Its options: InterpolateInterpolatedUnivariateSplineXb, InterpolateInterpolatedUnivariateSplineXe, InterpolateInterpolatedUnivariateSplineK, InterpolateInterpolatedUnivariateSplineDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
+func InterpolateInterpolatedUnivariateSpline(x Array, y Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateInterpolatedUnivariateSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+}
+
+// InterpolateInterpolatedUnivariateSplineXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
+func InterpolateInterpolatedUnivariateSplineXb(v float64) Option { return With("xb", Float(v)) }
+
+// InterpolateInterpolatedUnivariateSplineXbNone sets xb to None.
+func InterpolateInterpolatedUnivariateSplineXbNone() Option { return With("xb", None()) }
+
+// InterpolateInterpolatedUnivariateSplineXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
+func InterpolateInterpolatedUnivariateSplineXe(v float64) Option { return With("xe", Float(v)) }
+
+// InterpolateInterpolatedUnivariateSplineXeNone sets xe to None.
+func InterpolateInterpolatedUnivariateSplineXeNone() Option { return With("xe", None()) }
+
+// InterpolateInterpolatedUnivariateSplineK sets k: The degree, 1 to 5. Default: 3.
+func InterpolateInterpolatedUnivariateSplineK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateInterpolatedUnivariateSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateInterpolatedUnivariateSplineDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// InterpolateInterpolatedUnivariateSplineDeviceNone sets device to None.
+func InterpolateInterpolatedUnivariateSplineDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateLsqUnivariateSpline = &function{path: "interpolate.lsq_univariate_spline"}
+
+// InterpolateLsqUnivariateSpline is interpolate.lsq_univariate_spline: The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k), as t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
+// Its arrays: x (F64); y (F64); t (F64); w (F64, nil: not given).
+// Its options: InterpolateLsqUnivariateSplineXb, InterpolateLsqUnivariateSplineXe, InterpolateLsqUnivariateSplineK, InterpolateLsqUnivariateSplineDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
+func InterpolateLsqUnivariateSpline(x Array, y Array, t Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateLsqUnivariateSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+}
+
+// InterpolateLsqUnivariateSplineXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
+func InterpolateLsqUnivariateSplineXb(v float64) Option { return With("xb", Float(v)) }
+
+// InterpolateLsqUnivariateSplineXbNone sets xb to None.
+func InterpolateLsqUnivariateSplineXbNone() Option { return With("xb", None()) }
+
+// InterpolateLsqUnivariateSplineXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
+func InterpolateLsqUnivariateSplineXe(v float64) Option { return With("xe", Float(v)) }
+
+// InterpolateLsqUnivariateSplineXeNone sets xe to None.
+func InterpolateLsqUnivariateSplineXeNone() Option { return With("xe", None()) }
+
+// InterpolateLsqUnivariateSplineK sets k: The degree, 1 to 5. Default: 3.
+func InterpolateLsqUnivariateSplineK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateLsqUnivariateSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateLsqUnivariateSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateLsqUnivariateSplineDeviceNone sets device to None.
+func InterpolateLsqUnivariateSplineDeviceNone() Option { return With("device", None()) }
 
 var fnIsotonicIsotonicRegression = &function{path: "isotonic.isotonic_regression"}
 
@@ -8380,7 +9389,7 @@ func LinalgQrDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgEigh = &function{path: "linalg.eigh"}
 
-// LinalgEigh is linalg.eigh: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); driver=None runs this library's Jacobi and the LAPACK drivers 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx' are refused, after SciPy's own checks of them; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+// LinalgEigh is linalg.eigh: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
 // Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8, nil: not given).
 // Its options: LinalgEighLower, LinalgEighEigvalsOnly, LinalgEighOverwriteA, LinalgEighOverwriteB, LinalgEighType, LinalgEighCheckFinite, LinalgEighSubsetByIndex, LinalgEighSubsetByValue, LinalgEighDriver, LinalgEighDevice.
 // It returns the function's outputs by name: w (data), v (data).
@@ -8412,7 +9421,7 @@ func LinalgEighSubsetByIndex(v Value) Option { return With("subset_by_index", v)
 // LinalgEighSubsetByValue sets subset_by_value (tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds. Default: None.
 func LinalgEighSubsetByValue(v Value) Option { return With("subset_by_value", v) }
 
-// LinalgEighDriver sets driver: None (the default) runs this library's Jacobi. SciPy's LAPACK driver names are accepted and checked as SciPy checks them, then refused: this library does not have those methods. One of 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx'. Default: None.
+// LinalgEighDriver sets driver: SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused. One of 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx'. Default: None.
 func LinalgEighDriver(v string) Option { return With("driver", Str(v)) }
 
 // LinalgEighDriverNone sets driver to None.
@@ -8426,7 +9435,7 @@ func LinalgEighDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgEigvalsh = &function{path: "linalg.eigvalsh"}
 
-// LinalgEigvalsh is linalg.eigvalsh: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); driver=None runs this library's Jacobi and the LAPACK drivers are refused, after SciPy's own checks of them; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+// LinalgEigvalsh is linalg.eigvalsh: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
 // Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8, nil: not given).
 // Its options: LinalgEigvalshLower, LinalgEigvalshOverwriteA, LinalgEigvalshOverwriteB, LinalgEigvalshType, LinalgEigvalshCheckFinite, LinalgEigvalshSubsetByIndex, LinalgEigvalshSubsetByValue, LinalgEigvalshDriver, LinalgEigvalshDevice.
 // It returns the function's outputs by name: w (data).
@@ -8455,7 +9464,7 @@ func LinalgEigvalshSubsetByIndex(v Value) Option { return With("subset_by_index"
 // LinalgEigvalshSubsetByValue sets subset_by_value (tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds. Default: None.
 func LinalgEigvalshSubsetByValue(v Value) Option { return With("subset_by_value", v) }
 
-// LinalgEigvalshDriver sets driver: None (the default) runs this library's Jacobi. SciPy's LAPACK driver names are accepted and checked as SciPy checks them, then refused: this library does not have those methods. One of 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx'. Default: None.
+// LinalgEigvalshDriver sets driver: SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused. One of 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx'. Default: None.
 func LinalgEigvalshDriver(v string) Option { return With("driver", Str(v)) }
 
 // LinalgEigvalshDriverNone sets driver to None.
@@ -8491,7 +9500,7 @@ func LinalgSvdvalsDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSvd = &function{path: "linalg.svd"}
 
-// LinalgSvd is linalg.svd: Singular value decomposition a = U diag(s) Vh (scipy.linalg.svd), returned as the tuple (U, s, Vh): s descending (ties keep the factorization's order); full_matrices=True (the default) gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives s alone (linalg.svdvals' values). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (s (..., 0); U and Vh identities of orders M and N with full_matrices, else (..., M, 0) and (..., 0, N)). hermitian=True (this library's keyword, numpy's) factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from SciPy: the results are float32 (float64 input is converted once), computed by a one-sided Jacobi SVD in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an a of fewer than two dimensions, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN; TypeError for a lapack_driver that is not a string. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], s = [4, 3], Vh = [[0, 1], [-1, 0]].
+// LinalgSvd is linalg.svd: Singular value decomposition a = U diag(s) Vh (scipy.linalg.svd), returned as the tuple (U, s, Vh): s descending (ties keep the factorization's order); full_matrices=True (the default) gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives s alone (linalg.svdvals' values). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (s (..., 0); U and Vh identities of orders M and N with full_matrices, else (..., M, 0) and (..., 0, N)). hermitian=True (this library's keyword, numpy's) factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from SciPy: the results are float32 (float64 input is converted once), computed by a one-sided Jacobi SVD in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; both lapack_driver words, 'gesdd' (SciPy's default) and 'gesvd', give the same decomposition by one method here. Raises ValueError for an a of fewer than two dimensions, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN; TypeError for a lapack_driver that is not a string. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], s = [4, 3], Vh = [[0, 1], [-1, 0]].
 // Its arrays: a (F32/I32/I64/BF16/I8).
 // Its options: LinalgSvdFullMatrices, LinalgSvdComputeUv, LinalgSvdOverwriteA, LinalgSvdCheckFinite, LinalgSvdLapackDriver, LinalgSvdHermitian, LinalgSvdDevice.
 // It returns the function's outputs by name: U (data), S (data), Vh (data).
@@ -8511,7 +9520,7 @@ func LinalgSvdOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 // LinalgSvdCheckFinite sets check_finite: Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan. Default: True.
 func LinalgSvdCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
 
-// LinalgSvdLapackDriver sets lapack_driver: 'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here). One of 'gesdd', 'gesvd'. Default: 'gesdd'.
+// LinalgSvdLapackDriver sets lapack_driver: SciPy's LAPACK driver, 'gesdd' (the default) or 'gesvd': every driver word gives the same decomposition by one method here, a one-sided Jacobi iteration. One of 'gesdd', 'gesvd'. Default: 'gesdd'.
 func LinalgSvdLapackDriver(v string) Option { return With("lapack_driver", Str(v)) }
 
 // LinalgSvdHermitian sets hermitian: Treat a as symmetric (square only): this library's keyword (numpy's), keyword-only. Default: False.
@@ -8547,7 +9556,7 @@ func LinalgExpmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgEighTridiagonal = &function{path: "linalg.eigh_tridiagonal"}
 
-// LinalgEighTridiagonal is linalg.eigh_tridiagonal: Solve the eigenvalue problem of a real symmetric tridiagonal matrix (scipy.linalg.eigh_tridiagonal): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose diagonal is d and whose off-diagonal is e. select chooses which: 'a' every eigenvalue, 'v' those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive. d of shape (..., n) and e of shape (..., n - 1) may carry leading batch extents, which broadcast as in SciPy; w then has the batch's extents followed by (M,) and v by (n, M). The eigenvalues are found by Sturm-count bisection and the eigenvectors by twisted factorization (float32 input) or inverse iteration (float64 input), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input give float64 results. Differences from SciPy: each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); tol never coarsens the answer (every eigenvalue is computed to the default width, which lies within any tol); lapack_driver 'auto' and 'stebz' run this library's solver and 'stemr', 'sterf', 'stev' and 'stevd' are refused for n > 1 (for n = 1 SciPy answers d[0] before calling any driver, and so does this library); an infinity or NaN in d or e is refused even with check_finite=False. Example: w, v = eigh_tridiagonal([2.0, 1.0], [1.0]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+// LinalgEighTridiagonal is linalg.eigh_tridiagonal: Solve the eigenvalue problem of a real symmetric tridiagonal matrix (scipy.linalg.eigh_tridiagonal): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose diagonal is d and whose off-diagonal is e. select chooses which: 'a' every eigenvalue, 'v' those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive. d of shape (..., n) and e of shape (..., n - 1) may carry leading batch extents, which broadcast as in SciPy; w then has the batch's extents followed by (M,) and v by (n, M). The eigenvalues are found by Sturm-count bisection and the eigenvectors by twisted factorization (float32 input) or inverse iteration (float64 input), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input give float64 results. Differences from SciPy: each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); tol never coarsens the answer (every eigenvalue is computed to the default width, which lies within any tol); every lapack_driver word gives the same decomposition by one method here; an infinity or NaN in d or e is refused even with check_finite=False. Example: w, v = eigh_tridiagonal([2.0, 1.0], [1.0]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
 // Its arrays: d (F32/F64); e (F32/F64).
 // Its options: LinalgEighTridiagonalEigvalsOnly, LinalgEighTridiagonalSelect, LinalgEighTridiagonalSelectRange, LinalgEighTridiagonalCheckFinite, LinalgEighTridiagonalTol, LinalgEighTridiagonalLapackDriver, LinalgEighTridiagonalDevice.
 // It returns the function's outputs by name: w (data), v (data).
@@ -8570,7 +9579,7 @@ func LinalgEighTridiagonalCheckFinite(v bool) Option { return With("check_finite
 // LinalgEighTridiagonalTol sets tol: The absolute width to which each eigenvalue is required (SciPy reads it for lapack_driver='stebz'). Every eigenvalue is computed to the default width (2 eps max(|lo|, |hi|) of the scaled matrix in float64; its float32 equivalent for float32 input), which lies within any tol, so tol never coarsens the answer. Default: 0.0.
 func LinalgEighTridiagonalTol(v float64) Option { return With("tol", Float(v)) }
 
-// LinalgEighTridiagonalLapackDriver sets lapack_driver: 'auto' (the default) and 'stebz' run this library's solver: Sturm bisection for the eigenvalues, then twisted factorization (float32) or inverse iteration (float64) for the eigenvectors, the method of LAPACK's stebz and stein. 'stemr', 'sterf', 'stev' and 'stevd' (LAPACK methods this library does not have) are refused for n > 1, after SciPy's own checks of them (for n = 1 every driver answers d[0], as in SciPy). One of 'auto', 'stemr', 'sterf', 'stebz', 'stev', 'stevd'. Default: 'auto'.
+// LinalgEighTridiagonalLapackDriver sets lapack_driver: SciPy's LAPACK driver: 'auto' (the default), 'stebz', 'stemr', 'sterf', 'stev' or 'stevd', checked as SciPy checks them ('sterf', 'stev' and 'stevd' need select='a', 'sterf' eigvals_only=True); every driver word gives the same decomposition by one method here: Sturm bisection for the eigenvalues, then twisted factorization (float32) or inverse iteration (float64) for the eigenvectors, the method of LAPACK's stebz and stein. One of 'auto', 'stemr', 'sterf', 'stebz', 'stev', 'stevd'. Default: 'auto'.
 func LinalgEighTridiagonalLapackDriver(v string) Option { return With("lapack_driver", Str(v)) }
 
 // LinalgEighTridiagonalDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -8581,7 +9590,7 @@ func LinalgEighTridiagonalDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgEigvalshTridiagonal = &function{path: "linalg.eigvalsh_tridiagonal"}
 
-// LinalgEigvalshTridiagonal is linalg.eigvalsh_tridiagonal: The eigenvalues of a real symmetric tridiagonal matrix (scipy.linalg.eigvalsh_tridiagonal): eigh_tridiagonal with eigvals_only=True, the same computation. select 'a' every eigenvalue, 'v' those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive; d (..., n) and e (..., n - 1) may carry leading batch extents, which broadcast as in SciPy. Sturm-count bisection in one fixed order of operations gives the same bits on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input give float64 results. Differences from SciPy: tol never coarsens the answer; lapack_driver 'auto' and 'stebz' run this library's bisection and 'stemr', 'sterf', 'stev' and 'stevd' are refused for n > 1 (for n = 1 SciPy answers d[0] before calling any driver, and so does this library); an infinity or NaN is refused even with check_finite=False. Example: eigvalsh_tridiagonal(3 * np.ones(4), -np.ones(3)) gives 3 - 2 cos(k pi / 5) for k = 1 to 4: [1.381966, 2.381966, 3.618034, 4.618034].
+// LinalgEigvalshTridiagonal is linalg.eigvalsh_tridiagonal: The eigenvalues of a real symmetric tridiagonal matrix (scipy.linalg.eigvalsh_tridiagonal): eigh_tridiagonal with eigvals_only=True, the same computation. select 'a' every eigenvalue, 'v' those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive; d (..., n) and e (..., n - 1) may carry leading batch extents, which broadcast as in SciPy. Sturm-count bisection in one fixed order of operations gives the same bits on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input give float64 results. Differences from SciPy: tol never coarsens the answer; every lapack_driver word gives the same eigenvalues by one method here; an infinity or NaN is refused even with check_finite=False. Example: eigvalsh_tridiagonal(3 * np.ones(4), -np.ones(3)) gives 3 - 2 cos(k pi / 5) for k = 1 to 4: [1.381966, 2.381966, 3.618034, 4.618034].
 // Its arrays: d (F32/F64); e (F32/F64).
 // Its options: LinalgEigvalshTridiagonalSelect, LinalgEigvalshTridiagonalSelectRange, LinalgEigvalshTridiagonalCheckFinite, LinalgEigvalshTridiagonalTol, LinalgEigvalshTridiagonalLapackDriver, LinalgEigvalshTridiagonalDevice.
 // It returns the function's outputs by name: w (data).
@@ -8601,7 +9610,7 @@ func LinalgEigvalshTridiagonalCheckFinite(v bool) Option { return With("check_fi
 // LinalgEigvalshTridiagonalTol sets tol: The absolute width to which each eigenvalue is required (SciPy reads it for lapack_driver='stebz'). Every eigenvalue is computed to the default width, which lies within any tol, so tol never coarsens the answer. Default: 0.0.
 func LinalgEigvalshTridiagonalTol(v float64) Option { return With("tol", Float(v)) }
 
-// LinalgEigvalshTridiagonalLapackDriver sets lapack_driver: 'auto' (the default) and 'stebz' run this library's Sturm bisection, LAPACK stebz's method; 'stemr', 'sterf', 'stev' and 'stevd' (LAPACK methods this library does not have) are refused for n > 1, after SciPy's own checks of them (for n = 1 every driver answers d[0], as in SciPy). One of 'auto', 'stemr', 'sterf', 'stebz', 'stev', 'stevd'. Default: 'auto'.
+// LinalgEigvalshTridiagonalLapackDriver sets lapack_driver: SciPy's LAPACK driver: 'auto' (the default), 'stebz', 'stemr', 'sterf', 'stev' or 'stevd', checked as SciPy checks them ('sterf', 'stev' and 'stevd' need select='a'); every driver word gives the same decomposition by one method here, Sturm bisection. One of 'auto', 'stemr', 'sterf', 'stebz', 'stev', 'stevd'. Default: 'auto'.
 func LinalgEigvalshTridiagonalLapackDriver(v string) Option { return With("lapack_driver", Str(v)) }
 
 // LinalgEigvalshTridiagonalDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -8723,7 +9732,7 @@ func LinalgSolveDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgLstsq = &function{path: "linalg.lstsq"}
 
-// LinalgLstsq is linalg.lstsq: Compute the least-squares solution to the equation a @ x = b (scipy.linalg.lstsq) through the SVD of a: the minimum-norm x of the smallest |b - a x|; singular values at or below cond * s.max() count as zero. a is (M, N) or a stack (..., M, N); b is (M,) or (M, K), or a stack (..., M, K), the stacks broadcast as in SciPy. Returns x ((..., N) or (..., N, K)), residues (the squared column norms of b - a x when M > N, NaN for a matrix of rank below N; an empty (..., 0) array when M <= N; a 1-D b gives one value per matrix), rank (an int, or one per matrix of a stack) and s ((..., min(M, N)), descending). An a with no row or no column gives x zeros of shape (N,) + b's trailing shape, rank 0, empty s, and residues the squared column norms of b when N is 0, as SciPy's. Differences from SciPy: the results are float32 (float64 input is converted once); cond's default is float32's epsilon (SciPy's np.finfo(a.dtype).eps for float32 words); lapack_driver accepts None or 'gelsd' (SciPy's default) only: 'gelsy' and 'gelss' are refused, this library solves by the SVD; overwrite_a and overwrite_b never write the inputs; with check_finite=False an infinity or NaN may be refused by the factorization. Raises ValueError for an a of fewer than two dimensions, for b's rows other than a's, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN. Example: lstsq([[1, 0], [0, 1], [1, 1]], [1, 1, 3]) is x = [1.3333333, 1.3333333], residues 1/3, rank 2.
+// LinalgLstsq is linalg.lstsq: Compute the least-squares solution to the equation a @ x = b (scipy.linalg.lstsq) through the SVD of a: the minimum-norm x of the smallest |b - a x|; singular values at or below cond * s.max() count as zero. a is (M, N) or a stack (..., M, N); b is (M,) or (M, K), or a stack (..., M, K), the stacks broadcast as in SciPy. Returns x ((..., N) or (..., N, K)), residues (the squared column norms of b - a x when M > N, NaN for a matrix of rank below N; an empty (..., 0) array when M <= N; a 1-D b gives one value per matrix), rank (an int, or one per matrix of a stack) and s ((..., min(M, N)), descending). An a with no row or no column gives x zeros of shape (N,) + b's trailing shape, rank 0, empty s, and residues the squared column norms of b when N is 0, as SciPy's. Differences from SciPy: the results are float32 (float64 input is converted once); cond's default is float32's epsilon (SciPy's np.finfo(a.dtype).eps for float32 words); lapack_driver accepts None, 'gelsd' (SciPy's default) and 'gelss', one SVD method here, and refuses 'gelsy'; overwrite_a and overwrite_b never write the inputs; with check_finite=False an infinity or NaN may be refused by the factorization. Raises ValueError for an a of fewer than two dimensions, for b's rows other than a's, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN. Example: lstsq([[1, 0], [0, 1], [1, 1]], [1, 1, 3]) is x = [1.3333333, 1.3333333], residues 1/3, rank 2.
 // Its arrays: a (F32); b (F32).
 // Its options: LinalgLstsqCond, LinalgLstsqOverwriteA, LinalgLstsqOverwriteB, LinalgLstsqCheckFinite, LinalgLstsqLapackDriver, LinalgLstsqNumericMode, LinalgLstsqDevice.
 // It returns the function's outputs by name: x (data), residuals (data), rank (data), s (data).
@@ -8746,7 +9755,7 @@ func LinalgLstsqOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) 
 // LinalgLstsqCheckFinite sets check_finite: Refuse an infinity or NaN in a or b before solving; False skips the scan. Default: True.
 func LinalgLstsqCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
 
-// LinalgLstsqLapackDriver sets lapack_driver: None or 'gelsd' (SciPy's default): the SVD of a. SciPy's other drivers, 'gelsy' and 'gelss', are refused in words: this library has the SVD method only. One of 'gelsd', 'gelsy', 'gelss'. Default: None.
+// LinalgLstsqLapackDriver sets lapack_driver: None, 'gelsd' (SciPy's default) or 'gelss': LAPACK's two routines for the solution by the SVD of a; every driver word gives the same decomposition by one method here. 'gelsy' is refused: it ranks a by a column-pivoted QR factorization, whose answer for a rank-deficient a differs. One of 'gelsd', 'gelss', 'gelsy'. Default: None.
 func LinalgLstsqLapackDriver(v string) Option { return With("lapack_driver", Str(v)) }
 
 // LinalgLstsqLapackDriverNone sets lapack_driver to None.
@@ -9236,7 +10245,7 @@ func LinalgLuDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgNullSpace = &function{path: "linalg.null_space"}
 
-// LinalgNullSpace is linalg.null_space: Compute an orthonormal basis of the null space of a matrix (scipy.linalg.null_space): the columns of Q, (N, K), are the right singular vectors of A whose singular values are not above rcond * max(s) (linalg.svd's), K = N minus the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype; overwrite_a never writes A; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or (with check_finite) for an infinity or NaN. Example: null_space([[1, 2], [2, 4]]) is [[0.8944272], [-0.4472136]].
+// LinalgNullSpace is linalg.null_space: Compute an orthonormal basis of the null space of a matrix (scipy.linalg.null_space): the columns of Q, (N, K), are the right singular vectors of A whose singular values are not above rcond * max(s) (linalg.svd's), K = N minus the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype; overwrite_a never writes A; both lapack_driver words, 'gesdd' (SciPy's default) and 'gesvd', give the same decomposition by one method here. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or (with check_finite) for an infinity or NaN. Example: null_space([[1, 2], [2, 4]]) is [[0.8944272], [-0.4472136]].
 // Its arrays: a (F32).
 // Its options: LinalgNullSpaceRcond, LinalgNullSpaceOverwriteA, LinalgNullSpaceCheckFinite, LinalgNullSpaceLapackDriver, LinalgNullSpaceDevice.
 // It returns the function's outputs by name: Q (data).
@@ -9256,7 +10265,7 @@ func LinalgNullSpaceOverwriteA(v bool) Option { return With("overwrite_a", Bool(
 // LinalgNullSpaceCheckFinite sets check_finite: Refuse an infinity or NaN in A before factoring; False skips the check, as SciPy's does. Default: True.
 func LinalgNullSpaceCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
 
-// LinalgNullSpaceLapackDriver sets lapack_driver: 'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here). One of 'gesdd', 'gesvd'. Default: 'gesdd'.
+// LinalgNullSpaceLapackDriver sets lapack_driver: SciPy's LAPACK driver, 'gesdd' (the default) or 'gesvd': every driver word gives the same decomposition by one method here, a one-sided Jacobi iteration. One of 'gesdd', 'gesvd'. Default: 'gesdd'.
 func LinalgNullSpaceLapackDriver(v string) Option { return With("lapack_driver", Str(v)) }
 
 // LinalgNullSpaceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -10710,7 +11719,7 @@ func LinalgKhatriRaoDeviceNone() Option { return With("device", None()) }
 
 var fnLinearModelRidgeRegression = &function{path: "linear_model.ridge_regression"}
 
-// LinearModelRidgeRegression is linear_model.ridge_regression: Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
+// LinearModelRidgeRegression is linear_model.ridge_regression: Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept.
 // Its arrays: x (F32); y (F32); sampleWeight (F32, nil: not given).
 // Its options: LinearModelRidgeRegressionAlpha, LinearModelRidgeRegressionSolver, LinearModelRidgeRegressionMaxIter, LinearModelRidgeRegressionTol, LinearModelRidgeRegressionVerbose, LinearModelRidgeRegressionPositive, LinearModelRidgeRegressionRandomState, LinearModelRidgeRegressionReturnNIter, LinearModelRidgeRegressionReturnIntercept, LinearModelRidgeRegressionCheckInput, LinearModelRidgeRegressionDevice.
 // It returns the function's outputs by name: coef (data), n_iter (data), intercept (data).
@@ -10721,16 +11730,16 @@ func LinearModelRidgeRegression(x Array, y Array, sampleWeight Array, opts ...Op
 // LinearModelRidgeRegressionAlpha sets alpha: Regularization strength, >= 0 (one value for every target). Required.
 func LinearModelRidgeRegressionAlpha(v float64) Option { return With("alpha", Float(v)) }
 
-// LinearModelRidgeRegressionSolver sets solver: 'auto' (the closed-form solve Ridge has, or 'lbfgs' with positive=True), or 'lbfgs', which needs positive=True. Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words. 'sag' does not run stochastic average gradient: the ridge problem has one solution, the closed-form solve gives it exactly, and scikit-learn's 'sag' iterates toward that same solution. One of 'auto', 'svd', 'cholesky', 'lsqr', 'sparse_cg', 'sag', 'saga', 'lbfgs'. Default: 'auto'.
+// LinearModelRidgeRegressionSolver sets solver: Ridge's `solver`: 'auto' (the default: the closed-form solve, or 'lbfgs' with positive=True), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs', which needs positive=True. With return_intercept only 'auto' is taken: it runs the closed-form solve with an intercept, whose solution scikit-learn's 'sag' iterates toward. 'sag' and 'saga' raise NotImplementedError. One of 'auto', 'svd', 'cholesky', 'lsqr', 'sparse_cg', 'lbfgs'. Default: 'auto'.
 func LinearModelRidgeRegressionSolver(v string) Option { return With("solver", Str(v)) }
 
-// LinearModelRidgeRegressionMaxIter sets max_iter: The most solver iterations with positive=True, at least 1; None is 15000. A fit it cuts warns. The closed-form solve runs no iterations. Default: None.
+// LinearModelRidgeRegressionMaxIter sets max_iter: The most iterations of 'lsqr', 'sparse_cg' and positive=True, at least 1, as Ridge's `max_iter`; None is each solver's own limit. A positive=True fit it cuts warns. The closed-form solvers run no iterations. Default: None.
 func LinearModelRidgeRegressionMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // LinearModelRidgeRegressionMaxIterNone sets max_iter to None.
 func LinearModelRidgeRegressionMaxIterNone() Option { return With("max_iter", None()) }
 
-// LinearModelRidgeRegressionTol sets tol: With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve has no tolerance. Default: 0.0001.
+// LinearModelRidgeRegressionTol sets tol: The stopping tolerance of 'lsqr', 'sparse_cg' and positive=True, as Ridge's `tol`. The closed-form solvers have no tolerance. Default: 0.0001.
 func LinearModelRidgeRegressionTol(v float64) Option { return With("tol", Float(v)) }
 
 // LinearModelRidgeRegressionVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
@@ -10742,10 +11751,10 @@ func LinearModelRidgeRegressionPositive(v bool) Option { return With("positive",
 // LinearModelRidgeRegressionRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func LinearModelRidgeRegressionRandomState(v Value) Option { return With("random_state", v) }
 
-// LinearModelRidgeRegressionReturnNIter sets return_n_iter: Also return n_iter (None: no iterations). Default: False.
+// LinearModelRidgeRegressionReturnNIter sets return_n_iter: Also return n_iter: the iterations of each target with solver='lsqr', None for the other solvers. Default: False.
 func LinearModelRidgeRegressionReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
 
-// LinearModelRidgeRegressionReturnIntercept sets return_intercept: Fit and return the intercept (scikit-learn: solver 'sag' or 'auto' only). Default: False.
+// LinearModelRidgeRegressionReturnIntercept sets return_intercept: Fit and return the intercept (solver='auto' only). Default: False.
 func LinearModelRidgeRegressionReturnIntercept(v bool) Option {
 	return With("return_intercept", Bool(v))
 }
@@ -11478,15 +12487,15 @@ func ManifoldLocallyLinearEmbeddingNComponents(v int64) Option {
 // ManifoldLocallyLinearEmbeddingReg sets reg: Regularization of the local weights. Default: 0.001.
 func ManifoldLocallyLinearEmbeddingReg(v float64) Option { return With("reg", Float(v)) }
 
-// ManifoldLocallyLinearEmbeddingEigenSolver sets eigen_solver: The eigen-solver (LocallyLinearEmbedding's eigen_solver: a value it does not run is refused by it in words). One of 'auto', 'arpack', 'dense'. Default: 'auto'.
+// ManifoldLocallyLinearEmbeddingEigenSolver sets eigen_solver: The eigen-solver, as LocallyLinearEmbedding's: 'auto' (subspace iteration where it applies, else 'dense'), 'dense' (the full singular value decomposition) or 'arpack' (the shift-invert Lanczos iteration). One of 'auto', 'arpack', 'dense'. Default: 'auto'.
 func ManifoldLocallyLinearEmbeddingEigenSolver(v string) Option {
 	return With("eigen_solver", Str(v))
 }
 
-// ManifoldLocallyLinearEmbeddingTol sets tol: Tolerance of the eigen-solver. Default: 1e-06.
+// ManifoldLocallyLinearEmbeddingTol sets tol: Accepted for scikit-learn compatibility: each iteration's stopping rule is fixed, as LocallyLinearEmbedding's. Default: 1e-06.
 func ManifoldLocallyLinearEmbeddingTol(v float64) Option { return With("tol", Float(v)) }
 
-// ManifoldLocallyLinearEmbeddingMaxIter sets max_iter: Most iterations of the eigen-solver. Default: 100.
+// ManifoldLocallyLinearEmbeddingMaxIter sets max_iter: Most iterations of the 'auto' solver's subspace iteration; 'arpack' builds at most 600 basis vectors, whatever value is passed. Default: 100.
 func ManifoldLocallyLinearEmbeddingMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // ManifoldLocallyLinearEmbeddingMethod sets method: The embedding variant. One of 'standard', 'hessian', 'modified', 'ltsa'. Default: 'standard'.
@@ -24208,7 +25217,7 @@ func WoeBinningUserSplitsFixed(v Value) Option { return With("user_splits_fixed"
 // WoeBinningMaxPvaluePolicy sets max_pvalue_policy: Only used with max_pvalue, which is not supported. One of 'consecutive', 'all'. Default: 'consecutive'.
 func WoeBinningMaxPvaluePolicy(v string) Option { return With("max_pvalue_policy", Str(v)) }
 
-// WoeBinningMipSolver sets mip_solver: Accepted; the dynamic programme has no backend choice. Default: 'bop'.
+// WoeBinningMipSolver sets mip_solver: optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError. One of 'bop', 'cbc'. Default: 'bop'.
 func WoeBinningMipSolver(v string) Option { return With("mip_solver", Str(v)) }
 
 // WoeBinningTimeLimit sets time_limit (int|float: give a Value, such as Int, Float, Str, Dict or None): Accepted (positive); the dynamic programme has no time limit. Default: 100.
@@ -25073,7 +26082,7 @@ func SignalSpectrogramScaling(v string) Option { return With("scaling", Str(v)) 
 // SignalSpectrogramAxis sets axis: The axis of the samples. Default: -1.
 func SignalSpectrogramAxis(v int64) Option { return With("axis", Int(v)) }
 
-// SignalSpectrogramMode sets mode: 'psd' (the other modes are refused by the entry). One of 'psd', 'complex', 'magnitude', 'angle', 'phase'. Default: 'psd'.
+// SignalSpectrogramMode sets mode: 'psd', the power spectral density. SciPy's other modes ('complex', 'magnitude', 'angle' and 'phase') are refused; `stft` gives the complex values. One of 'psd'. Default: 'psd'.
 func SignalSpectrogramMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalSpectrogramDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -25150,7 +26159,7 @@ func SignalDwt(data Array, opts ...Option) (Outputs, error) {
 // SignalDwtWavelet sets wavelet: The wavelet's name: haar, db1 .. db8, sym2, sym3 (read by the entry). Required.
 func SignalDwtWavelet(v string) Option { return With("wavelet", Str(v)) }
 
-// SignalDwtMode sets mode: The signal extension (pywt's names). One of 'zero', 'zpd', 'constant', 'cpd', 'symmetric', 'sym', 'reflect', 'periodic', 'ppd', 'antisymmetric', 'smooth', 'sp1', 'antireflect', 'periodization', 'per'. Default: 'symmetric'.
+// SignalDwtMode sets mode: How the signal continues past its ends, by PyWavelets' names: 'symmetric' (the default), 'reflect', 'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two samples) or 'periodization' (periodic, with ceil(n / 2) coefficients). One of 'zero', 'zpd', 'constant', 'cpd', 'symmetric', 'sym', 'reflect', 'periodic', 'ppd', 'antisymmetric', 'smooth', 'sp1', 'antireflect', 'periodization', 'per'. Default: 'symmetric'.
 func SignalDwtMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalDwtAxis sets axis: The axis to transform along. Default: -1.
@@ -25820,7 +26829,7 @@ func SignalIirfilterBtype(v string) Option { return With("btype", Str(v)) }
 // SignalIirfilterAnalog sets analog: True for an analog filter. Default: False.
 func SignalIirfilterAnalog(v bool) Option { return With("analog", Bool(v)) }
 
-// SignalIirfilterFtype sets ftype: 'butter', 'cheby1', 'cheby2', 'ellip' or 'bessel' ('bessel_phase', 'bessel_delay' and 'bessel_mag' name its normalization). One of 'butter', 'butterworth', 'cheby1', 'chebyshev1', 'chebyshevi', 'cheby2', 'chebyshev2', 'chebyshevii', 'ellip', 'elliptic', 'cauer', 'bessel', 'bessel_phase', 'bessel_delay', 'bessel_mag'. Default: 'butter'.
+// SignalIirfilterFtype sets ftype: 'butter', 'cheby1', 'cheby2', 'ellip' or 'bessel' ('bessel_phase', 'bessel_delay' and 'bessel_mag' name its normalization). SciPy's longer names are the same filters: 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2', 'elliptic' and 'cauer' are 'ellip', and 'bessel' is 'bessel_phase'. One of 'butter', 'butterworth', 'cheby1', 'chebyshev1', 'chebyshevi', 'cheby2', 'chebyshev2', 'chebyshevii', 'ellip', 'elliptic', 'cauer', 'bessel', 'bessel_phase', 'bessel_delay', 'bessel_mag'. Default: 'butter'.
 func SignalIirfilterFtype(v string) Option { return With("ftype", Str(v)) }
 
 // SignalIirfilterOutput sets output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with). One of 'zpk', 'ba', 'sos'. Default: 'ba'.
@@ -25943,7 +26952,7 @@ func SignalIirdesignGstop(v float64) Option { return With("gstop", Float(v)) }
 // SignalIirdesignAnalog sets analog: True for an analog filter. Default: False.
 func SignalIirdesignAnalog(v bool) Option { return With("analog", Bool(v)) }
 
-// SignalIirdesignFtype sets ftype: 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused. One of 'butter', 'butterworth', 'cheby1', 'chebyshev1', 'chebyshevi', 'cheby2', 'chebyshev2', 'chebyshevii', 'ellip', 'elliptic', 'cauer', 'bessel', 'bessel_phase', 'bessel_delay', 'bessel_mag'. Default: 'ellip'.
+// SignalIirdesignFtype sets ftype: 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused. SciPy's longer names are the same filters: 'elliptic' and 'cauer' are 'ellip', 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2'. One of 'butter', 'butterworth', 'cheby1', 'chebyshev1', 'chebyshevi', 'cheby2', 'chebyshev2', 'chebyshevii', 'ellip', 'elliptic', 'cauer'. Default: 'ellip'.
 func SignalIirdesignFtype(v string) Option { return With("ftype", Str(v)) }
 
 // SignalIirdesignOutput sets output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with). One of 'zpk', 'ba', 'sos'. Default: 'ba'.
@@ -26851,7 +27860,7 @@ func SignalUniqueRoots(p Array, opts ...Option) (Outputs, error) {
 // SignalUniqueRootsTol sets tol: The largest distance between two roots taken as one. Default: 0.001.
 func SignalUniqueRootsTol(v float64) Option { return With("tol", Float(v)) }
 
-// SignalUniqueRootsRtype sets rtype: What stands for a group: 'min', 'max' or 'avg' ('mean'), by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'min'.
+// SignalUniqueRootsRtype sets rtype: What stands for a group: 'min', 'max' or 'avg', by the real part and then the imaginary part; 'minimum', 'maximum' and 'mean' are SciPy's other names of the same three. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'min'.
 func SignalUniqueRootsRtype(v string) Option { return With("rtype", Str(v)) }
 
 // SignalUniqueRootsDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
@@ -27698,7 +28707,7 @@ func SignalCont2discrete(s0 Array, s1 Array, s2 Array, s3 Array, opts ...Option)
 // SignalCont2discreteDt sets dt: The step. Required.
 func SignalCont2discreteDt(v float64) Option { return With("dt", Float(v)) }
 
-// SignalCont2discreteMethod sets method: The rule. One of 'gbt', 'zoh', 'foh', 'impulse', 'bilinear', 'tustin', 'euler', 'forward_diff', 'backward_diff'. Default: 'zoh'.
+// SignalCont2discreteMethod sets method: The rule. 'tustin' is SciPy's other name of 'bilinear', and 'forward_diff' of 'euler'; 'gbt' reads `alpha`. One of 'gbt', 'zoh', 'foh', 'impulse', 'bilinear', 'tustin', 'euler', 'forward_diff', 'backward_diff'. Default: 'zoh'.
 func SignalCont2discreteMethod(v string) Option { return With("method", Str(v)) }
 
 // SignalCont2discreteAlpha sets alpha: The weight of method='gbt', in [0, 1]. Default: None.
@@ -28120,7 +29129,7 @@ func SignalChirpT1(v float64) Option { return With("t1", Float(v)) }
 // SignalChirpF1 sets f1: The frequency at time t1. Required.
 func SignalChirpF1(v float64) Option { return With("f1", Float(v)) }
 
-// SignalChirpMethod sets method: 'linear', 'quadratic', 'logarithmic' or 'hyperbolic' (SciPy's short names too). One of 'linear', 'lin', 'li', 'quadratic', 'quad', 'q', 'logarithmic', 'log', 'lo', 'hyperbolic', 'hyp'. Default: 'linear'.
+// SignalChirpMethod sets method: 'linear', 'quadratic', 'logarithmic' or 'hyperbolic'; SciPy's short names are the same sweeps: 'lin' and 'li', 'quad' and 'q', 'log' and 'lo', 'hyp'. One of 'linear', 'lin', 'li', 'quadratic', 'quad', 'q', 'logarithmic', 'log', 'lo', 'hyperbolic', 'hyp'. Default: 'linear'.
 func SignalChirpMethod(v string) Option { return With("method", Str(v)) }
 
 // SignalChirpPhi sets phi: The phase at time 0, in degrees. Default: 0.0.
@@ -30347,6 +31356,1041 @@ func SpecialPolygammaDevice(v string) Option { return With("device", Str(v)) }
 // SpecialPolygammaDeviceNone sets device to None.
 func SpecialPolygammaDeviceNone() Option { return With("device", None()) }
 
+var fnSpecialJvp = &function{path: "special.jvp"}
+
+// SpecialJvp is special.jvp: The n-th derivative in the argument of the Bessel function of the first kind J_v(z), element by element over the broadcast v and z (scipy.special.jvp). The error is jv's times a small power of 2. Example: jvp(0.0, 1.0) is -J_1(1) = -0.44005058574493355.
+// Its arrays: v (F32/F64); z (F32/F64).
+// Its options: SpecialJvpN, SpecialJvpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialJvp(v Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJvp.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialJvpN sets n: The order of the derivative, 0 to 100; 0 is the function itself. Default: 1.
+func SpecialJvpN(v int64) Option { return With("n", Int(v)) }
+
+// SpecialJvpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialJvpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialJvpDeviceNone sets device to None.
+func SpecialJvpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialYvp = &function{path: "special.yvp"}
+
+// SpecialYvp is special.yvp: The n-th derivative in the argument of the Bessel function of the second kind Y_v(z), z > 0, element by element over the broadcast v and z (scipy.special.yvp). As jvp. Example: yvp(0.0, 1.0) is -Y_1(1) = 0.7812128213002887.
+// Its arrays: v (F32/F64); z (F32/F64).
+// Its options: SpecialYvpN, SpecialYvpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialYvp(v Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialYvp.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialYvpN sets n: The order of the derivative, 0 to 100; 0 is the function itself. Default: 1.
+func SpecialYvpN(v int64) Option { return With("n", Int(v)) }
+
+// SpecialYvpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialYvpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialYvpDeviceNone sets device to None.
+func SpecialYvpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialIvp = &function{path: "special.ivp"}
+
+// SpecialIvp is special.ivp: The n-th derivative in the argument of the modified Bessel function of the first kind I_v(z), element by element over the broadcast v and z (scipy.special.ivp). About 1e-14 relative. Example: ivp(0.0, 1.0) is I_1(1) = 0.565159103992485.
+// Its arrays: v (F32/F64); z (F32/F64).
+// Its options: SpecialIvpN, SpecialIvpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialIvp(v Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialIvp.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialIvpN sets n: The order of the derivative, 0 to 100; 0 is the function itself. Default: 1.
+func SpecialIvpN(v int64) Option { return With("n", Int(v)) }
+
+// SpecialIvpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialIvpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialIvpDeviceNone sets device to None.
+func SpecialIvpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKvp = &function{path: "special.kvp"}
+
+// SpecialKvp is special.kvp: The n-th derivative in the argument of the modified Bessel function of the second kind K_v(z), z > 0, element by element over the broadcast v and z (scipy.special.kvp). About 1e-14 relative. Example: kvp(0.0, 1.0) is -K_1(1) = -0.6019072301972346.
+// Its arrays: v (F32/F64); z (F32/F64).
+// Its options: SpecialKvpN, SpecialKvpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKvp(v Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKvp.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialKvpN sets n: The order of the derivative, 0 to 100; 0 is the function itself. Default: 1.
+func SpecialKvpN(v int64) Option { return With("n", Int(v)) }
+
+// SpecialKvpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKvpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKvpDeviceNone sets device to None.
+func SpecialKvpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialHankel1 = &function{path: "special.hankel1"}
+
+// SpecialHankel1 is special.hankel1: The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
+// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialHankel1Where, SpecialHankel1Casting, SpecialHankel1Device.
+// It returns the function's outputs by name: result (data).
+func SpecialHankel1(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHankel1.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialHankel1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialHankel1Where(v Value) Option { return With("where", v) }
+
+// SpecialHankel1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialHankel1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialHankel1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialHankel1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialHankel1DeviceNone sets device to None.
+func SpecialHankel1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialHankel1e = &function{path: "special.hankel1e"}
+
+// SpecialHankel1e is special.hankel1e: The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
+// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialHankel1eWhere, SpecialHankel1eCasting, SpecialHankel1eDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialHankel1e(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHankel1e.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialHankel1eWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialHankel1eWhere(v Value) Option { return With("where", v) }
+
+// SpecialHankel1eCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialHankel1eCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialHankel1eDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialHankel1eDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialHankel1eDeviceNone sets device to None.
+func SpecialHankel1eDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialHankel2 = &function{path: "special.hankel2"}
+
+// SpecialHankel2 is special.hankel2: The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
+// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialHankel2Where, SpecialHankel2Casting, SpecialHankel2Device.
+// It returns the function's outputs by name: result (data).
+func SpecialHankel2(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHankel2.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialHankel2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialHankel2Where(v Value) Option { return With("where", v) }
+
+// SpecialHankel2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialHankel2Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialHankel2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialHankel2Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialHankel2DeviceNone sets device to None.
+func SpecialHankel2DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialHankel2e = &function{path: "special.hankel2e"}
+
+// SpecialHankel2e is special.hankel2e: The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
+// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialHankel2eWhere, SpecialHankel2eCasting, SpecialHankel2eDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialHankel2e(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHankel2e.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialHankel2eWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialHankel2eWhere(v Value) Option { return With("where", v) }
+
+// SpecialHankel2eCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialHankel2eCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialHankel2eDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialHankel2eDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialHankel2eDeviceNone sets device to None.
+func SpecialHankel2eDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialH1vp = &function{path: "special.h1vp"}
+
+// SpecialH1vp is special.h1vp: The n-th derivative in the argument of the Hankel function hankel1(v, z), complex, element by element over the broadcast v and z (scipy.special.h1vp). As jvp. Example: h1vp(0.0, 1.0) is -hankel1(1, 1).
+// Its arrays: v (F32/F64); z (F32/F64).
+// Its options: SpecialH1vpN, SpecialH1vpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialH1vp(v Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialH1vp.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialH1vpN sets n: The order of the derivative, 0 to 100; 0 is the function itself. Default: 1.
+func SpecialH1vpN(v int64) Option { return With("n", Int(v)) }
+
+// SpecialH1vpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialH1vpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialH1vpDeviceNone sets device to None.
+func SpecialH1vpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialH2vp = &function{path: "special.h2vp"}
+
+// SpecialH2vp is special.h2vp: The n-th derivative in the argument of the Hankel function hankel2(v, z), complex, element by element over the broadcast v and z (scipy.special.h2vp). As jvp. Example: h2vp(0.0, 1.0) is -hankel2(1, 1).
+// Its arrays: v (F32/F64); z (F32/F64).
+// Its options: SpecialH2vpN, SpecialH2vpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialH2vp(v Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialH2vp.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialH2vpN sets n: The order of the derivative, 0 to 100; 0 is the function itself. Default: 1.
+func SpecialH2vpN(v int64) Option { return With("n", Int(v)) }
+
+// SpecialH2vpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialH2vpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialH2vpDeviceNone sets device to None.
+func SpecialH2vpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSphericalJn = &function{path: "special.spherical_jn"}
+
+// SpecialSphericalJn is special.spherical_jn: The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
+// Its arrays: n (F32/F64); z (F32/F64).
+// Its options: SpecialSphericalJnDerivative, SpecialSphericalJnDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialSphericalJn(n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSphericalJn.call([]fnArray{{"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialSphericalJnDerivative sets derivative: If True, return the derivative in the argument. Default: False.
+func SpecialSphericalJnDerivative(v bool) Option { return With("derivative", Bool(v)) }
+
+// SpecialSphericalJnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSphericalJnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSphericalJnDeviceNone sets device to None.
+func SpecialSphericalJnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSphericalYn = &function{path: "special.spherical_yn"}
+
+// SpecialSphericalYn is special.spherical_yn: The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
+// Its arrays: n (F32/F64); z (F32/F64).
+// Its options: SpecialSphericalYnDerivative, SpecialSphericalYnDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialSphericalYn(n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSphericalYn.call([]fnArray{{"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialSphericalYnDerivative sets derivative: If True, return the derivative in the argument. Default: False.
+func SpecialSphericalYnDerivative(v bool) Option { return With("derivative", Bool(v)) }
+
+// SpecialSphericalYnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSphericalYnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSphericalYnDeviceNone sets device to None.
+func SpecialSphericalYnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSphericalIn = &function{path: "special.spherical_in"}
+
+// SpecialSphericalIn is special.spherical_in: The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
+// Its arrays: n (F32/F64); z (F32/F64).
+// Its options: SpecialSphericalInDerivative, SpecialSphericalInDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialSphericalIn(n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSphericalIn.call([]fnArray{{"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialSphericalInDerivative sets derivative: If True, return the derivative in the argument. Default: False.
+func SpecialSphericalInDerivative(v bool) Option { return With("derivative", Bool(v)) }
+
+// SpecialSphericalInDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSphericalInDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSphericalInDeviceNone sets device to None.
+func SpecialSphericalInDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSphericalKn = &function{path: "special.spherical_kn"}
+
+// SpecialSphericalKn is special.spherical_kn: The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
+// Its arrays: n (F32/F64); z (F32/F64).
+// Its options: SpecialSphericalKnDerivative, SpecialSphericalKnDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialSphericalKn(n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSphericalKn.call([]fnArray{{"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialSphericalKnDerivative sets derivative: If True, return the derivative in the argument. Default: False.
+func SpecialSphericalKnDerivative(v bool) Option { return With("derivative", Bool(v)) }
+
+// SpecialSphericalKnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSphericalKnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSphericalKnDeviceNone sets device to None.
+func SpecialSphericalKnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialAiry = &function{path: "special.airy"}
+
+// SpecialAiry is special.airy: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real argument, element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
+// Its arrays: z (F32/F64).
+// Its options: SpecialAiryOut, SpecialAiryWhere, SpecialAiryCasting, SpecialAiryDevice.
+// It returns the function's outputs by name: Ai (data), Aip (data), Bi (data), Bip (data).
+func SpecialAiry(z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialAiry.call([]fnArray{{"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialAiryOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialAiryOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialAiryOutNone sets out to None.
+func SpecialAiryOutNone() Option { return With("out", None()) }
+
+// SpecialAiryWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialAiryWhere(v Value) Option { return With("where", v) }
+
+// SpecialAiryCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialAiryCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialAiryDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialAiryDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialAiryDeviceNone sets device to None.
+func SpecialAiryDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialAirye = &function{path: "special.airye"}
+
+// SpecialAirye is special.airye: The exponentially scaled Airy functions and derivatives of a real argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-2/3 z^(3/2)). For z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
+// Its arrays: z (F32/F64).
+// Its options: SpecialAiryeOut, SpecialAiryeWhere, SpecialAiryeCasting, SpecialAiryeDevice.
+// It returns the function's outputs by name: eAi (data), eAip (data), eBi (data), eBip (data).
+func SpecialAirye(z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialAirye.call([]fnArray{{"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialAiryeOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialAiryeOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialAiryeOutNone sets out to None.
+func SpecialAiryeOutNone() Option { return With("out", None()) }
+
+// SpecialAiryeWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialAiryeWhere(v Value) Option { return With("where", v) }
+
+// SpecialAiryeCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialAiryeCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialAiryeDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialAiryeDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialAiryeDeviceNone sets device to None.
+func SpecialAiryeDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialStruve = &function{path: "special.struve"}
+
+// SpecialStruve is special.struve: The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros for v >= 0, growing with v log(x); digits fall for v below 0 where x is above some hundreds and |v| near it. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678569278.
+// Its arrays: v (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialStruveWhere, SpecialStruveCasting, SpecialStruveDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialStruve(v Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialStruve.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialStruveWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialStruveWhere(v Value) Option { return With("where", v) }
+
+// SpecialStruveCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialStruveCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialStruveDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialStruveDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialStruveDeviceNone sets device to None.
+func SpecialStruveDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialModstruve = &function{path: "special.modstruve"}
+
+// SpecialModstruve is special.modstruve: The modified Struve function L_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.modstruve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative. Example: modstruve(0.5, 1.0) is sqrt(2 / pi) (cosh(1) - 1) = 0.43331565379.
+// Its arrays: v (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialModstruveWhere, SpecialModstruveCasting, SpecialModstruveDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialModstruve(v Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialModstruve.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialModstruveWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialModstruveWhere(v Value) Option { return With("where", v) }
+
+// SpecialModstruveCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialModstruveCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialModstruveDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialModstruveDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialModstruveDeviceNone sets device to None.
+func SpecialModstruveDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialJnZeros = &function{path: "special.jn_zeros"}
+
+// SpecialJnZeros is special.jn_zeros: The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].
+// Its arrays: n (F32/F64); nt (F32/F64).
+// Its options: SpecialJnZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialJnZeros(n Array, nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJnZeros.call([]fnArray{{"n", n, rankAsGiven}, {"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialJnZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialJnZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialJnZerosDeviceNone sets device to None.
+func SpecialJnZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialJnpZeros = &function{path: "special.jnp_zeros"}
+
+// SpecialJnpZeros is special.jnp_zeros: The first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64 (scipy.special.jnp_zeros). As jn_zeros. Example: jnp_zeros(1, 1) is [1.8411837813406593].
+// Its arrays: n (F32/F64); nt (F32/F64).
+// Its options: SpecialJnpZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialJnpZeros(n Array, nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJnpZeros.call([]fnArray{{"n", n, rankAsGiven}, {"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialJnpZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialJnpZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialJnpZerosDeviceNone sets device to None.
+func SpecialJnpZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialYnZeros = &function{path: "special.yn_zeros"}
+
+// SpecialYnZeros is special.yn_zeros: The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. Example: yn_zeros(0, 1) is [0.8935769662791675].
+// Its arrays: n (F32/F64); nt (F32/F64).
+// Its options: SpecialYnZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialYnZeros(n Array, nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialYnZeros.call([]fnArray{{"n", n, rankAsGiven}, {"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialYnZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialYnZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialYnZerosDeviceNone sets device to None.
+func SpecialYnZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialYnpZeros = &function{path: "special.ynp_zeros"}
+
+// SpecialYnpZeros is special.ynp_zeros: The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. Example: ynp_zeros(0, 1) is [2.197141326031017].
+// Its arrays: n (F32/F64); nt (F32/F64).
+// Its options: SpecialYnpZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialYnpZeros(n Array, nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialYnpZeros.call([]fnArray{{"n", n, rankAsGiven}, {"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialYnpZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialYnpZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialYnpZerosDeviceNone sets device to None.
+func SpecialYnpZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialJnynZeros = &function{path: "special.jnyn_zeros"}
+
+// SpecialJnynZeros is special.jnyn_zeros: The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros.
+// Its arrays: n (F32/F64); nt (F32/F64).
+// Its options: SpecialJnynZerosDevice.
+// It returns the function's outputs by name: Jn (data), Jnp (data), Yn (data), Ynp (data).
+func SpecialJnynZeros(n Array, nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJnynZeros.call([]fnArray{{"n", n, rankAsGiven}, {"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialJnynZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialJnynZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialJnynZerosDeviceNone sets device to None.
+func SpecialJnynZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialY0Zeros = &function{path: "special.y0_zeros"}
+
+// SpecialY0Zeros is special.y0_zeros: The first nt real zeros of Y_0 and the derivative Y_0' at each, two complex128 arrays, as SciPy returns them (scipy.special.y0_zeros). Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialY0ZerosComplex, SpecialY0ZerosDevice.
+// It returns the function's outputs by name: z0n (data), y0pz0n (data).
+func SpecialY0Zeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialY0Zeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialY0ZerosComplex sets complex: SciPy's switch to the complex zeros: only False (the real zeros) is supported. Default: False.
+func SpecialY0ZerosComplex(v bool) Option { return With("complex", Bool(v)) }
+
+// SpecialY0ZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialY0ZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialY0ZerosDeviceNone sets device to None.
+func SpecialY0ZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialY1Zeros = &function{path: "special.y1_zeros"}
+
+// SpecialY1Zeros is special.y1_zeros: The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialY1ZerosComplex, SpecialY1ZerosDevice.
+// It returns the function's outputs by name: z1n (data), y1pz1n (data).
+func SpecialY1Zeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialY1Zeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialY1ZerosComplex sets complex: SciPy's switch to the complex zeros: only False (the real zeros) is supported. Default: False.
+func SpecialY1ZerosComplex(v bool) Option { return With("complex", Bool(v)) }
+
+// SpecialY1ZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialY1ZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialY1ZerosDeviceNone sets device to None.
+func SpecialY1ZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialY1pZeros = &function{path: "special.y1p_zeros"}
+
+// SpecialY1pZeros is special.y1p_zeros: The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialY1pZerosComplex, SpecialY1pZerosDevice.
+// It returns the function's outputs by name: z1pn (data), y1z1pn (data).
+func SpecialY1pZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialY1pZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialY1pZerosComplex sets complex: SciPy's switch to the complex zeros: only False (the real zeros) is supported. Default: False.
+func SpecialY1pZerosComplex(v bool) Option { return With("complex", Bool(v)) }
+
+// SpecialY1pZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialY1pZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialY1pZerosDeviceNone sets device to None.
+func SpecialY1pZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialAiZeros = &function{path: "special.ai_zeros"}
+
+// SpecialAiZeros is special.ai_zeros: The first nt zeros a of the Airy function Ai and ap of its derivative, with Ai(ap) and Ai'(a), four float64 arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialAiZerosDevice.
+// It returns the function's outputs by name: a (data), ap (data), ai (data), aip (data).
+func SpecialAiZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialAiZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialAiZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialAiZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialAiZerosDeviceNone sets device to None.
+func SpecialAiZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBiZeros = &function{path: "special.bi_zeros"}
+
+// SpecialBiZeros is special.bi_zeros: The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialBiZerosDevice.
+// It returns the function's outputs by name: b (data), bp (data), bi (data), bip (data).
+func SpecialBiZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBiZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialBiZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBiZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBiZerosDeviceNone sets device to None.
+func SpecialBiZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBdtr = &function{path: "special.bdtr"}
+
+// SpecialBdtr is special.bdtr: The binomial distribution function, the sum of the probabilities of 0 to floor(k) successes in n trials of probability p, element by element over the broadcast arguments (scipy.special.bdtr), through the incomplete beta function. NaN for k < 0, n < floor(k) and p outside [0, 1]. Example: bdtr(1, 3, 0.5) is 0.5.
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBdtrWhere, SpecialBdtrCasting, SpecialBdtrDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBdtr(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtr.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBdtrWhere(v Value) Option { return With("where", v) }
+
+// SpecialBdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBdtrCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBdtrDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBdtrDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBdtrDeviceNone sets device to None.
+func SpecialBdtrDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBdtrc = &function{path: "special.bdtrc"}
+
+// SpecialBdtrc is special.bdtrc: The binomial survival function, the probability of more than floor(k) successes in n trials of probability p, element by element over the broadcast arguments (scipy.special.bdtrc); a small one keeps its digits. 1 for k < 0. Example: bdtrc(1, 3, 0.5) is 0.5.
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBdtrcWhere, SpecialBdtrcCasting, SpecialBdtrcDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBdtrc(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBdtrcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBdtrcWhere(v Value) Option { return With("where", v) }
+
+// SpecialBdtrcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBdtrcCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBdtrcDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBdtrcDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBdtrcDeviceNone sets device to None.
+func SpecialBdtrcDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBdtri = &function{path: "special.bdtri"}
+
+// SpecialBdtri is special.bdtri: The inverse of bdtr in p: the probability p at which bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtri). Example: bdtri(0, 2, 0.25) is 0.5.
+// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBdtriWhere, SpecialBdtriCasting, SpecialBdtriDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBdtri(k Array, n Array, y Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtri.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBdtriWhere(v Value) Option { return With("where", v) }
+
+// SpecialBdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBdtriCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBdtriDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBdtriDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBdtriDeviceNone sets device to None.
+func SpecialBdtriDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNbdtr = &function{path: "special.nbdtr"}
+
+// SpecialNbdtr is special.nbdtr: The negative binomial distribution function, the probability of at most floor(k) failures before the n-th success of probability p, element by element over the broadcast arguments (scipy.special.nbdtr). Example: nbdtr(1, 2, 0.5) is 0.5.
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialNbdtrWhere, SpecialNbdtrCasting, SpecialNbdtrDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNbdtr(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtr.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNbdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNbdtrWhere(v Value) Option { return With("where", v) }
+
+// SpecialNbdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNbdtrCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNbdtrDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNbdtrDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNbdtrDeviceNone sets device to None.
+func SpecialNbdtrDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNbdtrc = &function{path: "special.nbdtrc"}
+
+// SpecialNbdtrc is special.nbdtrc: The negative binomial survival function, 1 - nbdtr(k, n, p) with the digits of a small value, element by element over the broadcast arguments (scipy.special.nbdtrc). Example: nbdtrc(1, 2, 0.5) is 0.5.
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialNbdtrcWhere, SpecialNbdtrcCasting, SpecialNbdtrcDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNbdtrc(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNbdtrcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNbdtrcWhere(v Value) Option { return With("where", v) }
+
+// SpecialNbdtrcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNbdtrcCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNbdtrcDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNbdtrcDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNbdtrcDeviceNone sets device to None.
+func SpecialNbdtrcDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNbdtri = &function{path: "special.nbdtri"}
+
+// SpecialNbdtri is special.nbdtri: The inverse of nbdtr in p: the probability p at which nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtri). Example: nbdtri(0, 2, 0.25) is 0.5.
+// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialNbdtriWhere, SpecialNbdtriCasting, SpecialNbdtriDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNbdtri(k Array, n Array, y Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtri.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNbdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNbdtriWhere(v Value) Option { return With("where", v) }
+
+// SpecialNbdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNbdtriCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNbdtriDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNbdtriDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNbdtriDeviceNone sets device to None.
+func SpecialNbdtriDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPdtr = &function{path: "special.pdtr"}
+
+// SpecialPdtr is special.pdtr: The Poisson distribution function, the sum of the probabilities of 0 to floor(k) events at the mean m, element by element over the broadcast arguments (scipy.special.pdtr). NaN for a negative argument. Example: pdtr(1, 1.0) is 2 / e = 0.7357588823428847.
+// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialPdtrWhere, SpecialPdtrCasting, SpecialPdtrDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialPdtr(k Array, m Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPdtr.call([]fnArray{{"k", k, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialPdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialPdtrWhere(v Value) Option { return With("where", v) }
+
+// SpecialPdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialPdtrCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialPdtrDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPdtrDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPdtrDeviceNone sets device to None.
+func SpecialPdtrDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPdtrc = &function{path: "special.pdtrc"}
+
+// SpecialPdtrc is special.pdtrc: The Poisson survival function, 1 - pdtr(k, m) with the digits of a small value, element by element over the broadcast arguments (scipy.special.pdtrc). Example: pdtrc(0, 1.0) is 1 - 1 / e = 0.6321205588285577.
+// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialPdtrcWhere, SpecialPdtrcCasting, SpecialPdtrcDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialPdtrc(k Array, m Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialPdtrcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialPdtrcWhere(v Value) Option { return With("where", v) }
+
+// SpecialPdtrcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialPdtrcCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialPdtrcDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPdtrcDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPdtrcDeviceNone sets device to None.
+func SpecialPdtrcDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPdtri = &function{path: "special.pdtri"}
+
+// SpecialPdtri is special.pdtri: The inverse of pdtr in m: the mean m at which pdtr(k, m) is y, 0 <= y < 1, element by element over the broadcast arguments (scipy.special.pdtri). Example: pdtri(0, 0.5) is log(2) = 0.6931471805599453.
+// Its arrays: k (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialPdtriWhere, SpecialPdtriCasting, SpecialPdtriDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialPdtri(k Array, y Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPdtri.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialPdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialPdtriWhere(v Value) Option { return With("where", v) }
+
+// SpecialPdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialPdtriCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialPdtriDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPdtriDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPdtriDeviceNone sets device to None.
+func SpecialPdtriDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKolmogorov = &function{path: "special.kolmogorov"}
+
+// SpecialKolmogorov is special.kolmogorov: The survival function of the Kolmogorov distribution, the limit of the probability that sqrt(n) times the two-sided distance exceeds y, element by element (scipy.special.kolmogorov). A few units in the last place. Example: kolmogorov(1.0) is 0.26999967167735456.
+// Its arrays: y (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialKolmogorovWhere, SpecialKolmogorovCasting, SpecialKolmogorovDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKolmogorov(y Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKolmogorov.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialKolmogorovWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialKolmogorovWhere(v Value) Option { return With("where", v) }
+
+// SpecialKolmogorovCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialKolmogorovCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialKolmogorovDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKolmogorovDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKolmogorovDeviceNone sets device to None.
+func SpecialKolmogorovDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKolmogi = &function{path: "special.kolmogi"}
+
+// SpecialKolmogi is special.kolmogi: The inverse of kolmogorov: the y at which kolmogorov(y) is p, element by element (scipy.special.kolmogi). inf at 0, 0 at 1. Example: kolmogi(0.26999967167735456) is 1.0.
+// Its arrays: p (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialKolmogiWhere, SpecialKolmogiCasting, SpecialKolmogiDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKolmogi(p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKolmogi.call([]fnArray{{"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialKolmogiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialKolmogiWhere(v Value) Option { return With("where", v) }
+
+// SpecialKolmogiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialKolmogiCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialKolmogiDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKolmogiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKolmogiDeviceNone sets device to None.
+func SpecialKolmogiDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSmirnov = &function{path: "special.smirnov"}
+
+// SpecialSmirnov is special.smirnov: The survival function of the one-sided Kolmogorov-Smirnov distance of n samples, the probability that it is d or more, element by element over the broadcast arguments (scipy.special.smirnov): the exact sum, whose work grows with n. NaN for an n that is no whole number from 1 to 10^6. Example: smirnov(2, 0.25) is 0.6875.
+// Its arrays: n (F32/F64); d (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialSmirnovWhere, SpecialSmirnovCasting, SpecialSmirnovDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialSmirnov(n Array, d Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSmirnov.call([]fnArray{{"n", n, rankAsGiven}, {"d", d, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialSmirnovWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialSmirnovWhere(v Value) Option { return With("where", v) }
+
+// SpecialSmirnovCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialSmirnovCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialSmirnovDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSmirnovDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSmirnovDeviceNone sets device to None.
+func SpecialSmirnovDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSmirnovi = &function{path: "special.smirnovi"}
+
+// SpecialSmirnovi is special.smirnovi: The inverse of smirnov in d: the distance at which smirnov(n, d) is p, element by element over the broadcast arguments (scipy.special.smirnovi). Example: smirnovi(2, 0.6875) is 0.25.
+// Its arrays: n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialSmirnoviWhere, SpecialSmirnoviCasting, SpecialSmirnoviDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialSmirnovi(n Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSmirnovi.call([]fnArray{{"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialSmirnoviWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialSmirnoviWhere(v Value) Option { return With("where", v) }
+
+// SpecialSmirnoviCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialSmirnoviCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialSmirnoviDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSmirnoviDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSmirnoviDeviceNone sets device to None.
+func SpecialSmirnoviDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOwensT = &function{path: "special.owens_t"}
+
+// SpecialOwensT is special.owens_t: Owen's T function, the probability that X > h and 0 < Y < a X for two independent standard normal variables, element by element over the broadcast arguments (scipy.special.owens_t); even in h and odd in a. About 1e-15 relative. Example: owens_t(0.0, 1.0) is 0.125.
+// Its arrays: h (F32/F64); a (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialOwensTWhere, SpecialOwensTCasting, SpecialOwensTDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialOwensT(h Array, a Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOwensT.call([]fnArray{{"h", h, rankAsGiven}, {"a", a, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialOwensTWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialOwensTWhere(v Value) Option { return With("where", v) }
+
+// SpecialOwensTCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialOwensTCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialOwensTDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOwensTDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialOwensTDeviceNone sets device to None.
+func SpecialOwensTDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBoxcox = &function{path: "special.boxcox"}
+
+// SpecialBoxcox is special.boxcox: The Box-Cox transform (x^lmbda - 1) / lmbda, log(x) at lmbda = 0, element by element over the broadcast arguments (scipy.special.boxcox), without loss beside lmbda = 0. NaN for x < 0, -inf at x = 0 for lmbda <= 0. Example: boxcox(4.0, 0.5) is 2.0.
+// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBoxcoxWhere, SpecialBoxcoxCasting, SpecialBoxcoxDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBoxcox(x Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBoxcox.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBoxcoxWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBoxcoxWhere(v Value) Option { return With("where", v) }
+
+// SpecialBoxcoxCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBoxcoxCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBoxcoxDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBoxcoxDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBoxcoxDeviceNone sets device to None.
+func SpecialBoxcoxDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBoxcox1p = &function{path: "special.boxcox1p"}
+
+// SpecialBoxcox1p is special.boxcox1p: The Box-Cox transform of 1 + x, ((1 + x)^lmbda - 1) / lmbda, log1p(x) at lmbda = 0, element by element over the broadcast arguments (scipy.special.boxcox1p). NaN for x < -1. Example: boxcox1p(3.0, 0.5) is 2.0.
+// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBoxcox1pWhere, SpecialBoxcox1pCasting, SpecialBoxcox1pDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBoxcox1p(x Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBoxcox1p.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBoxcox1pWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBoxcox1pWhere(v Value) Option { return With("where", v) }
+
+// SpecialBoxcox1pCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBoxcox1pCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBoxcox1pDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBoxcox1pDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBoxcox1pDeviceNone sets device to None.
+func SpecialBoxcox1pDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialInvBoxcox = &function{path: "special.inv_boxcox"}
+
+// SpecialInvBoxcox is special.inv_boxcox: The inverse of boxcox, (1 + lmbda y)^(1 / lmbda), exp(y) at lmbda = 0, element by element over the broadcast arguments (scipy.special.inv_boxcox). Example: inv_boxcox(2.0, 0.5) is 4.0.
+// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialInvBoxcoxWhere, SpecialInvBoxcoxCasting, SpecialInvBoxcoxDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialInvBoxcox(y Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialInvBoxcox.call([]fnArray{{"y", y, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialInvBoxcoxWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialInvBoxcoxWhere(v Value) Option { return With("where", v) }
+
+// SpecialInvBoxcoxCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialInvBoxcoxCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialInvBoxcoxDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialInvBoxcoxDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialInvBoxcoxDeviceNone sets device to None.
+func SpecialInvBoxcoxDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialInvBoxcox1p = &function{path: "special.inv_boxcox1p"}
+
+// SpecialInvBoxcox1p is special.inv_boxcox1p: The inverse of boxcox1p, (1 + lmbda y)^(1 / lmbda) - 1, expm1(y) at lmbda = 0, element by element over the broadcast arguments (scipy.special.inv_boxcox1p); a small value keeps its digits. Example: inv_boxcox1p(2.0, 0.5) is 3.0.
+// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialInvBoxcox1pWhere, SpecialInvBoxcox1pCasting, SpecialInvBoxcox1pDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialInvBoxcox1p(y Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialInvBoxcox1p.call([]fnArray{{"y", y, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialInvBoxcox1pWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialInvBoxcox1pWhere(v Value) Option { return With("where", v) }
+
+// SpecialInvBoxcox1pCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialInvBoxcox1pCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialInvBoxcox1pDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialInvBoxcox1pDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialInvBoxcox1pDeviceNone sets device to None.
+func SpecialInvBoxcox1pDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialZetac = &function{path: "special.zetac"}
+
+// SpecialZetac is special.zetac: The Riemann zeta function minus 1, element by element (scipy.special.zetac), with the digits of a small value where x is large. inf at 1. Example: zetac(2.0) is pi^2 / 6 - 1 = 0.6449340668482264.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialZetacWhere, SpecialZetacCasting, SpecialZetacDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialZetac(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialZetac.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialZetacWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialZetacWhere(v Value) Option { return With("where", v) }
+
+// SpecialZetacCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialZetacCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialZetacDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialZetacDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialZetacDeviceNone sets device to None.
+func SpecialZetacDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialWrightomega = &function{path: "special.wrightomega"}
+
+// SpecialWrightomega is special.wrightomega: The Wright omega function of a real argument, the w > 0 with w + log(w) = z, element by element (scipy.special.wrightomega). A few units in the last place. Example: wrightomega(1.0) is 1.0.
+// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialWrightomegaWhere, SpecialWrightomegaCasting, SpecialWrightomegaDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialWrightomega(z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialWrightomega.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialWrightomegaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialWrightomegaWhere(v Value) Option { return With("where", v) }
+
+// SpecialWrightomegaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialWrightomegaCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialWrightomegaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialWrightomegaDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialWrightomegaDeviceNone sets device to None.
+func SpecialWrightomegaDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialLambertw = &function{path: "special.lambertw"}
+
+// SpecialLambertw is special.lambertw: The Lambert W function on branch k, the complex w with w exp(w) = z, element by element over the broadcast arguments (scipy.special.lambertw), of a complex or real z. The result is complex64 for a complex64 or float32 array, else complex128. The iteration ends when a step is within tol of the value; its order is three, so the default leaves about 1e-15. NaN where it does not converge, as in SciPy. Example: lambertw(1.0) is 0.5671432904097838+0j.
+// Its arrays: z (F32/F64/C64/C128); k (F32/F64, nil: not given); tol (F32/F64, nil: not given).
+// Its options: SpecialLambertwDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialLambertw(z Array, k Array, tol Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLambertw.call([]fnArray{{"z", z, rankAsGiven}, {"k", k, rankAsGiven}, {"tol", tol, rankAsGiven}}, opts)
+}
+
+// SpecialLambertwDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLambertwDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLambertwDeviceNone sets device to None.
+func SpecialLambertwDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBernoulli = &function{path: "special.bernoulli"}
+
+// SpecialBernoulli is special.bernoulli: The Bernoulli numbers B_0 to B_n, float64, with B_1 = -1/2 (scipy.special.bernoulli). About 1e-15 relative, growing slowly with n; infinite where they pass float64's range, near B_260. Example: bernoulli(4) is [1.0, -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].
+// Its arrays: n (F32/F64).
+// Its options: SpecialBernoulliDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBernoulli(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBernoulli.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialBernoulliDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBernoulliDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBernoulliDeviceNone sets device to None.
+func SpecialBernoulliDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEuler = &function{path: "special.euler"}
+
+// SpecialEuler is special.euler: The Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].
+// Its arrays: n (F32/F64).
+// Its options: SpecialEulerDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEuler(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEuler.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialEulerDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEulerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEulerDeviceNone sets device to None.
+func SpecialEulerDeviceNone() Option { return With("device", None()) }
+
 var fnSpecialGamma = &function{path: "special.gamma"}
 
 // SpecialGamma is special.gamma: The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
@@ -31802,6 +33846,958 @@ func SpecialK1eDevice(v string) Option { return With("device", Str(v)) }
 // SpecialK1eDeviceNone sets device to None.
 func SpecialK1eDeviceNone() Option { return With("device", None()) }
 
+var fnSpecialEllipk = &function{path: "special.ellipk"}
+
+// SpecialEllipk is special.ellipk: The complete elliptic integral of the first kind, K(m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipk). inf at m = 1, NaN above it. A few units in the last place; where m is within rounding of 1, ellipkm1 of 1 - m keeps the digits. Example: ellipk(0.5) is 1.8540746773013719.
+// Its arrays: m (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEllipkWhere, SpecialEllipkCasting, SpecialEllipkDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEllipk(m Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipk.call([]fnArray{{"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEllipkWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEllipkWhere(v Value) Option { return With("where", v) }
+
+// SpecialEllipkCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEllipkCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEllipkDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipkDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipkDeviceNone sets device to None.
+func SpecialEllipkDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEllipkm1 = &function{path: "special.ellipkm1"}
+
+// SpecialEllipkm1 is special.ellipkm1: The complete elliptic integral of the first kind as a function of p = 1 - m, K(1 - p), element by element (scipy.special.ellipkm1): it keeps its digits where m is near 1. inf at p = 0, NaN below it. A few units in the last place. Example: ellipkm1(0.5) is 1.8540746773013719.
+// Its arrays: p (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEllipkm1Where, SpecialEllipkm1Casting, SpecialEllipkm1Device.
+// It returns the function's outputs by name: result (data).
+func SpecialEllipkm1(p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipkm1.call([]fnArray{{"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEllipkm1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEllipkm1Where(v Value) Option { return With("where", v) }
+
+// SpecialEllipkm1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEllipkm1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEllipkm1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipkm1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipkm1DeviceNone sets device to None.
+func SpecialEllipkm1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEllipkinc = &function{path: "special.ellipkinc"}
+
+// SpecialEllipkinc is special.ellipkinc: The incomplete elliptic integral of the first kind, F(phi, m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipkinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipkinc(0.5, 1.0) is log(tan(0.5) + 1 / cos(0.5)) = 0.5222381032784403.
+// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEllipkincWhere, SpecialEllipkincCasting, SpecialEllipkincDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEllipkinc(phi Array, m Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipkinc.call([]fnArray{{"phi", phi, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEllipkincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEllipkincWhere(v Value) Option { return With("where", v) }
+
+// SpecialEllipkincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEllipkincCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEllipkincDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipkincDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipkincDeviceNone sets device to None.
+func SpecialEllipkincDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEllipe = &function{path: "special.ellipe"}
+
+// SpecialEllipe is special.ellipe: The complete elliptic integral of the second kind, E(m), the integral of sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipe). 1 at m = 1, NaN above it. A few units in the last place. Example: ellipe(0.5) is 1.3506438810476755.
+// Its arrays: m (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEllipeWhere, SpecialEllipeCasting, SpecialEllipeDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEllipe(m Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipe.call([]fnArray{{"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEllipeWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEllipeWhere(v Value) Option { return With("where", v) }
+
+// SpecialEllipeCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEllipeCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEllipeDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipeDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipeDeviceNone sets device to None.
+func SpecialEllipeDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEllipeinc = &function{path: "special.ellipeinc"}
+
+// SpecialEllipeinc is special.ellipeinc: The incomplete elliptic integral of the second kind, E(phi, m), the integral of sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipeinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipeinc(0.5, 1.0) is sin(0.5) = 0.479425538604203.
+// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEllipeincWhere, SpecialEllipeincCasting, SpecialEllipeincDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEllipeinc(phi Array, m Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipeinc.call([]fnArray{{"phi", phi, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEllipeincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEllipeincWhere(v Value) Option { return With("where", v) }
+
+// SpecialEllipeincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEllipeincCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEllipeincDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipeincDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipeincDeviceNone sets device to None.
+func SpecialEllipeincDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEllipj = &function{path: "special.ellipj"}
+
+// SpecialEllipj is special.ellipj: Jacobi's elliptic functions of a real u at the parameter 0 <= m <= 1, element by element over the broadcast arguments (scipy.special.ellipj): sn, cn, dn and the amplitude ph, in that order, with sn = sin(ph) and cn = cos(ph). NaN for another m. About 1e-15 for u within a period or so; for a large u the error grows with u. Example: ellipj(1.0, 1.0) is (tanh(1), 1 / cosh(1), 1 / cosh(1), 0.8657694832396586).
+// Its arrays: u (F32/F64); m (F32/F64).
+// Its options: SpecialEllipjOut, SpecialEllipjWhere, SpecialEllipjCasting, SpecialEllipjDevice.
+// It returns the function's outputs by name: sn (data), cn (data), dn (data), ph (data).
+func SpecialEllipj(u Array, m Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipj.call([]fnArray{{"u", u, rankAsGiven}, {"m", m, rankAsGiven}}, opts)
+}
+
+// SpecialEllipjOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialEllipjOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialEllipjOutNone sets out to None.
+func SpecialEllipjOutNone() Option { return With("out", None()) }
+
+// SpecialEllipjWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEllipjWhere(v Value) Option { return With("where", v) }
+
+// SpecialEllipjCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEllipjCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEllipjDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipjDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipjDeviceNone sets device to None.
+func SpecialEllipjDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialElliprc = &function{path: "special.elliprc"}
+
+// SpecialElliprc is special.elliprc: Carlson's degenerate symmetric elliptic integral RC(x, y) = RF(x, y, y), element by element over the broadcast arguments (scipy.special.elliprc); its Cauchy principal value for y < 0. NaN for x < 0, inf at y = 0. A few units in the last place. Example: elliprc(0.0, 1.0) is pi / 2.
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialElliprcWhere, SpecialElliprcCasting, SpecialElliprcDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialElliprc(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprc.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialElliprcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialElliprcWhere(v Value) Option { return With("where", v) }
+
+// SpecialElliprcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialElliprcCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialElliprcDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialElliprcDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialElliprcDeviceNone sets device to None.
+func SpecialElliprcDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialElliprd = &function{path: "special.elliprd"}
+
+// SpecialElliprd is special.elliprd: Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element by element over the broadcast arguments (scipy.special.elliprd): symmetric in x and y, of which at most one is 0. NaN for a negative argument, inf at z = 0. A few units in the last place. Example: elliprd(4.0, 4.0, 4.0) is 0.125.
+// Its arrays: x (F32/F64); y (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialElliprdWhere, SpecialElliprdCasting, SpecialElliprdDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialElliprd(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprd.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialElliprdWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialElliprdWhere(v Value) Option { return With("where", v) }
+
+// SpecialElliprdCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialElliprdCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialElliprdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialElliprdDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialElliprdDeviceNone sets device to None.
+func SpecialElliprdDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialElliprf = &function{path: "special.elliprf"}
+
+// SpecialElliprf is special.elliprf: Carlson's completely symmetric elliptic integral of the first kind, RF(x, y, z), element by element over the broadcast arguments (scipy.special.elliprf). At most one argument is 0 (inf for two), NaN for a negative one. A few units in the last place. Example: elliprf(0.0, 1.0, 1.0) is pi / 2.
+// Its arrays: x (F32/F64); y (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialElliprfWhere, SpecialElliprfCasting, SpecialElliprfDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialElliprf(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprf.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialElliprfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialElliprfWhere(v Value) Option { return With("where", v) }
+
+// SpecialElliprfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialElliprfCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialElliprfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialElliprfDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialElliprfDeviceNone sets device to None.
+func SpecialElliprfDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialElliprg = &function{path: "special.elliprg"}
+
+// SpecialElliprg is special.elliprg: Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z), element by element over the broadcast arguments (scipy.special.elliprg). NaN for a negative argument. A few units in the last place. Example: elliprg(0.0, 1.0, 1.0) is pi / 4.
+// Its arrays: x (F32/F64); y (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialElliprgWhere, SpecialElliprgCasting, SpecialElliprgDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialElliprg(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprg.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialElliprgWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialElliprgWhere(v Value) Option { return With("where", v) }
+
+// SpecialElliprgCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialElliprgCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialElliprgDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialElliprgDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialElliprgDeviceNone sets device to None.
+func SpecialElliprgDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialElliprj = &function{path: "special.elliprj"}
+
+// SpecialElliprj is special.elliprj: Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
+// Its arrays: x (F32/F64); y (F32/F64); z (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialElliprjWhere, SpecialElliprjCasting, SpecialElliprjDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialElliprj(x Array, y Array, z Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprj.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialElliprjWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialElliprjWhere(v Value) Option { return With("where", v) }
+
+// SpecialElliprjCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialElliprjCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialElliprjDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialElliprjDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialElliprjDeviceNone sets device to None.
+func SpecialElliprjDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialHyp0f1 = &function{path: "special.hyp0f1"}
+
+// SpecialHyp0f1 is special.hyp0f1: The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k k!), element by element over the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14 relative where the function does not oscillate; for a large negative z the error is relative to the size of its oscillation. Example: hyp0f1(0.5, 0.25) is cosh(1) = 1.5430806348152437.
+// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialHyp0f1Where, SpecialHyp0f1Casting, SpecialHyp0f1Device.
+// It returns the function's outputs by name: result (data).
+func SpecialHyp0f1(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHyp0f1.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialHyp0f1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialHyp0f1Where(v Value) Option { return With("where", v) }
+
+// SpecialHyp0f1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialHyp0f1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialHyp0f1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialHyp0f1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialHyp0f1DeviceNone sets device to None.
+func SpecialHyp0f1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialHyp1f1 = &function{path: "special.hyp1f1"}
+
+// SpecialHyp1f1 is special.hyp1f1: Kummer's confluent hypergeometric function 1F1(a; b; x), the sum of (a)_k x^k / ((b)_k k!), element by element over the broadcast arguments (scipy.special.hyp1f1), of real arguments. inf at b = 0, -1, -2, ..., except for the polynomial of a whole a with b <= a <= 0. About 1e-14 relative away from its zeros for parameters up to some hundreds, falling with their size. NaN where a series or recurrence would pass its limit (parameters or arguments above some 1e5). Example: hyp1f1(1.0, 2.0, 1.0) is e - 1 = 1.718281828459045.
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialHyp1f1Where, SpecialHyp1f1Casting, SpecialHyp1f1Device.
+// It returns the function's outputs by name: result (data).
+func SpecialHyp1f1(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHyp1f1.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialHyp1f1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialHyp1f1Where(v Value) Option { return With("where", v) }
+
+// SpecialHyp1f1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialHyp1f1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialHyp1f1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialHyp1f1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialHyp1f1DeviceNone sets device to None.
+func SpecialHyp1f1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialHyp2f1 = &function{path: "special.hyp2f1"}
+
+// SpecialHyp2f1 is special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part (SciPy's real form answers inf there). About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
+// Its arrays: a (F32/F64); b (F32/F64); c (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialHyp2f1Where, SpecialHyp2f1Casting, SpecialHyp2f1Device.
+// It returns the function's outputs by name: result (data).
+func SpecialHyp2f1(a Array, b Array, c Array, z Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHyp2f1.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"c", c, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialHyp2f1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialHyp2f1Where(v Value) Option { return With("where", v) }
+
+// SpecialHyp2f1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialHyp2f1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialHyp2f1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialHyp2f1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialHyp2f1DeviceNone sets device to None.
+func SpecialHyp2f1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialHyperu = &function{path: "special.hyperu"}
+
+// SpecialHyperu is special.hyperu: Tricomi's confluent hypergeometric function U(a, b, x), the solution of Kummer's equation that behaves as x^(-a) at infinity, element by element over the broadcast arguments (scipy.special.hyperu), of x >= 0. NaN for x < 0. About 1e-14 relative for moderate parameters, growing with their size. Example: hyperu(2.0, 3.0, 2.0) is 2^-2 = 0.25.
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialHyperuWhere, SpecialHyperuCasting, SpecialHyperuDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialHyperu(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHyperu.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialHyperuWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialHyperuWhere(v Value) Option { return With("where", v) }
+
+// SpecialHyperuCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialHyperuCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialHyperuDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialHyperuDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialHyperuDeviceNone sets device to None.
+func SpecialHyperuDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialLqn = &function{path: "special.lqn"}
+
+// SpecialLqn is special.lqn: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, of a real z, two float64 arrays of shape (n + 1, ...) (scipy.special.lqn). At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
+// Its arrays: n (F32/F64); z (F32/F64).
+// Its options: SpecialLqnDevice.
+// It returns the function's outputs by name: Qn_z (data), Qn_d_z (data).
+func SpecialLqn(n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLqn.call([]fnArray{{"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialLqnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLqnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLqnDeviceNone sets device to None.
+func SpecialLqnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBer = &function{path: "special.ber"}
+
+// SpecialBer is special.ber: The Kelvin function ber(x), the real part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.ber). The error is about 1e-15 times the size of the oscillation, exp(x / sqrt(2)). Example: ber(1.0) is 0.98438178122.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBerWhere, SpecialBerCasting, SpecialBerDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBer(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBer.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBerWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBerWhere(v Value) Option { return With("where", v) }
+
+// SpecialBerCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBerCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBerDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBerDeviceNone sets device to None.
+func SpecialBerDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBei = &function{path: "special.bei"}
+
+// SpecialBei is special.bei: The Kelvin function bei(x), the imaginary part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.bei). As ber. Example: bei(1.0) is 0.24956604004.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBeiWhere, SpecialBeiCasting, SpecialBeiDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBei(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBei.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBeiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBeiWhere(v Value) Option { return With("where", v) }
+
+// SpecialBeiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBeiCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBeiDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBeiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBeiDeviceNone sets device to None.
+func SpecialBeiDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKer = &function{path: "special.ker"}
+
+// SpecialKer is special.ker: The Kelvin function ker(x), the real part of K_0(x exp(pi i / 4)), element by element (scipy.special.ker): inf at 0, NaN for x < 0. The error is about 1e-15 times the size exp(-x / sqrt(2)). Example: ker(1.0) is 0.28670620874.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialKerWhere, SpecialKerCasting, SpecialKerDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKer(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKer.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialKerWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialKerWhere(v Value) Option { return With("where", v) }
+
+// SpecialKerCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialKerCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialKerDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKerDeviceNone sets device to None.
+func SpecialKerDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKei = &function{path: "special.kei"}
+
+// SpecialKei is special.kei: The Kelvin function kei(x), the imaginary part of K_0(x exp(pi i / 4)), element by element (scipy.special.kei): -pi / 4 at 0, NaN for x < 0. As ker. Example: kei(1.0) is -0.49499463652.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialKeiWhere, SpecialKeiCasting, SpecialKeiDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKei(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKei.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialKeiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialKeiWhere(v Value) Option { return With("where", v) }
+
+// SpecialKeiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialKeiCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialKeiDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKeiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKeiDeviceNone sets device to None.
+func SpecialKeiDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBerp = &function{path: "special.berp"}
+
+// SpecialBerp is special.berp: The derivative of the Kelvin function ber, element by element (scipy.special.berp). As ber. Example: berp(1.0) is -0.06244575214.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBerpWhere, SpecialBerpCasting, SpecialBerpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBerp(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBerp.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBerpWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBerpWhere(v Value) Option { return With("where", v) }
+
+// SpecialBerpCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBerpCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBerpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBerpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBerpDeviceNone sets device to None.
+func SpecialBerpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBeip = &function{path: "special.beip"}
+
+// SpecialBeip is special.beip: The derivative of the Kelvin function bei, element by element (scipy.special.beip). As ber. Example: beip(1.0) is 0.49739651147.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBeipWhere, SpecialBeipCasting, SpecialBeipDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBeip(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBeip.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBeipWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBeipWhere(v Value) Option { return With("where", v) }
+
+// SpecialBeipCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBeipCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBeipDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBeipDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBeipDeviceNone sets device to None.
+func SpecialBeipDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKerp = &function{path: "special.kerp"}
+
+// SpecialKerp is special.kerp: The derivative of the Kelvin function ker, element by element (scipy.special.kerp): -inf at 0, NaN for x < 0. As ker. Example: kerp(1.0) is -0.6946038911.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialKerpWhere, SpecialKerpCasting, SpecialKerpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKerp(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKerp.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialKerpWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialKerpWhere(v Value) Option { return With("where", v) }
+
+// SpecialKerpCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialKerpCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialKerpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKerpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKerpDeviceNone sets device to None.
+func SpecialKerpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKeip = &function{path: "special.keip"}
+
+// SpecialKeip is special.keip: The derivative of the Kelvin function kei, element by element (scipy.special.keip): 0 at 0, NaN for x < 0. As ker. Example: keip(1.0) is 0.3523699134.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialKeipWhere, SpecialKeipCasting, SpecialKeipDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKeip(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKeip.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialKeipWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialKeipWhere(v Value) Option { return With("where", v) }
+
+// SpecialKeipCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialKeipCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialKeipDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKeipDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKeipDeviceNone sets device to None.
+func SpecialKeipDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKelvin = &function{path: "special.kelvin"}
+
+// SpecialKelvin is special.kelvin: The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker.
+// Its arrays: x (F32/F64).
+// Its options: SpecialKelvinOut, SpecialKelvinWhere, SpecialKelvinCasting, SpecialKelvinDevice.
+// It returns the function's outputs by name: Be (data), Ke (data), Bep (data), Kep (data).
+func SpecialKelvin(x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKelvin.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialKelvinOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialKelvinOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialKelvinOutNone sets out to None.
+func SpecialKelvinOutNone() Option { return With("out", None()) }
+
+// SpecialKelvinWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialKelvinWhere(v Value) Option { return With("where", v) }
+
+// SpecialKelvinCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialKelvinCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialKelvinDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKelvinDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKelvinDeviceNone sets device to None.
+func SpecialKelvinDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialItj0y0 = &function{path: "special.itj0y0"}
+
+// SpecialItj0y0 is special.itj0y0: The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766).
+// Its arrays: x (F32/F64).
+// Its options: SpecialItj0y0Out, SpecialItj0y0Where, SpecialItj0y0Casting, SpecialItj0y0Device.
+// It returns the function's outputs by name: ij0 (data), iy0 (data).
+func SpecialItj0y0(x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialItj0y0.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialItj0y0Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialItj0y0Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialItj0y0OutNone sets out to None.
+func SpecialItj0y0OutNone() Option { return With("out", None()) }
+
+// SpecialItj0y0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialItj0y0Where(v Value) Option { return With("where", v) }
+
+// SpecialItj0y0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialItj0y0Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialItj0y0Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialItj0y0Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialItj0y0DeviceNone sets device to None.
+func SpecialItj0y0DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialIt2j0y0 = &function{path: "special.it2j0y0"}
+
+// SpecialIt2j0y0 is special.it2j0y0: The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: it2j0y0(1.0) is (0.121165247, 0.3952729017).
+// Its arrays: x (F32/F64).
+// Its options: SpecialIt2j0y0Out, SpecialIt2j0y0Where, SpecialIt2j0y0Casting, SpecialIt2j0y0Device.
+// It returns the function's outputs by name: ij0 (data), iy0 (data).
+func SpecialIt2j0y0(x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialIt2j0y0.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialIt2j0y0Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialIt2j0y0Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialIt2j0y0OutNone sets out to None.
+func SpecialIt2j0y0OutNone() Option { return With("out", None()) }
+
+// SpecialIt2j0y0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialIt2j0y0Where(v Value) Option { return With("where", v) }
+
+// SpecialIt2j0y0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialIt2j0y0Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialIt2j0y0Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialIt2j0y0Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialIt2j0y0DeviceNone sets device to None.
+func SpecialIt2j0y0DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialIti0k0 = &function{path: "special.iti0k0"}
+
+// SpecialIti0k0 is special.iti0k0: The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486).
+// Its arrays: x (F32/F64).
+// Its options: SpecialIti0k0Out, SpecialIti0k0Where, SpecialIti0k0Casting, SpecialIti0k0Device.
+// It returns the function's outputs by name: ii0 (data), ik0 (data).
+func SpecialIti0k0(x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialIti0k0.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialIti0k0Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialIti0k0Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialIti0k0OutNone sets out to None.
+func SpecialIti0k0OutNone() Option { return With("out", None()) }
+
+// SpecialIti0k0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialIti0k0Where(v Value) Option { return With("where", v) }
+
+// SpecialIti0k0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialIti0k0Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialIti0k0Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialIti0k0Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialIti0k0DeviceNone sets device to None.
+func SpecialIti0k0DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialIt2i0k0 = &function{path: "special.it2i0k0"}
+
+// SpecialIt2i0k0 is special.it2i0k0: The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: it2i0k0(1.0) is (0.1289794425, 0.2085182909).
+// Its arrays: x (F32/F64).
+// Its options: SpecialIt2i0k0Out, SpecialIt2i0k0Where, SpecialIt2i0k0Casting, SpecialIt2i0k0Device.
+// It returns the function's outputs by name: ii0 (data), ik0 (data).
+func SpecialIt2i0k0(x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialIt2i0k0.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialIt2i0k0Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialIt2i0k0Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialIt2i0k0OutNone sets out to None.
+func SpecialIt2i0k0OutNone() Option { return With("out", None()) }
+
+// SpecialIt2i0k0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialIt2i0k0Where(v Value) Option { return With("where", v) }
+
+// SpecialIt2i0k0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialIt2i0k0Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialIt2i0k0Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialIt2i0k0Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialIt2i0k0DeviceNone sets device to None.
+func SpecialIt2i0k0DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialItstruve0 = &function{path: "special.itstruve0"}
+
+// SpecialItstruve0 is special.itstruve0: The integral of the Struve function H_0 from 0 to x, element by element (scipy.special.itstruve0), even in x. About 1e-15 relative. Example: itstruve0(1.0) is 0.3010904267.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialItstruve0Where, SpecialItstruve0Casting, SpecialItstruve0Device.
+// It returns the function's outputs by name: result (data).
+func SpecialItstruve0(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialItstruve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialItstruve0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialItstruve0Where(v Value) Option { return With("where", v) }
+
+// SpecialItstruve0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialItstruve0Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialItstruve0Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialItstruve0Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialItstruve0DeviceNone sets device to None.
+func SpecialItstruve0DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialIt2struve0 = &function{path: "special.it2struve0"}
+
+// SpecialIt2struve0 is special.it2struve0: The integral of H_0(t) / t from x to infinity, element by element (scipy.special.it2struve0): pi / 2 at 0. About 1e-15 absolute. Example: it2struve0(1.0) is 0.9571973506.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialIt2struve0Where, SpecialIt2struve0Casting, SpecialIt2struve0Device.
+// It returns the function's outputs by name: result (data).
+func SpecialIt2struve0(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialIt2struve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialIt2struve0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialIt2struve0Where(v Value) Option { return With("where", v) }
+
+// SpecialIt2struve0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialIt2struve0Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialIt2struve0Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialIt2struve0Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialIt2struve0DeviceNone sets device to None.
+func SpecialIt2struve0DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialItmodstruve0 = &function{path: "special.itmodstruve0"}
+
+// SpecialItmodstruve0 is special.itmodstruve0: The integral of the modified Struve function L_0 from 0 to x, element by element (scipy.special.itmodstruve0), even in x. About 1e-15 relative. Example: itmodstruve0(1.0) is 0.3364726286.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialItmodstruve0Where, SpecialItmodstruve0Casting, SpecialItmodstruve0Device.
+// It returns the function's outputs by name: result (data).
+func SpecialItmodstruve0(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialItmodstruve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialItmodstruve0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialItmodstruve0Where(v Value) Option { return With("where", v) }
+
+// SpecialItmodstruve0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialItmodstruve0Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialItmodstruve0Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialItmodstruve0Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialItmodstruve0DeviceNone sets device to None.
+func SpecialItmodstruve0DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBesselpoly = &function{path: "special.besselpoly"}
+
+// SpecialBesselpoly is special.besselpoly: The weighted integral of a Bessel function, int_0^1 x^lmb J_nu(2 a x) dx, element by element over the broadcast arguments (scipy.special.besselpoly). For a < 0 nu must be whole (NaN otherwise). NaN for |a| above 3015. About 1e-14 absolute. Example: besselpoly(1.0, 1.0, 0.0) is J_1(2) / 2 = 0.2883624038784367.
+// Its arrays: a (F32/F64); lmb (F32/F64); nu (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialBesselpolyWhere, SpecialBesselpolyCasting, SpecialBesselpolyDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBesselpoly(a Array, lmb Array, nu Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBesselpoly.call([]fnArray{{"a", a, rankAsGiven}, {"lmb", lmb, rankAsGiven}, {"nu", nu, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBesselpolyWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBesselpolyWhere(v Value) Option { return With("where", v) }
+
+// SpecialBesselpolyCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBesselpolyCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBesselpolyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBesselpolyDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBesselpolyDeviceNone sets device to None.
+func SpecialBesselpolyDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialJnjnpZeros = &function{path: "special.jnjnp_zeros"}
+
+// SpecialJnjnpZeros is special.jnjnp_zeros: The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialJnjnpZerosDevice.
+// It returns the function's outputs by name: zo (data), n (data), m (data), t (data).
+func SpecialJnjnpZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJnjnpZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialJnjnpZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialJnjnpZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialJnjnpZerosDeviceNone sets device to None.
+func SpecialJnjnpZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialLpmv = &function{path: "special.lpmv"}
+
+// SpecialLpmv is special.lpmv: The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). NaN for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
+// Its arrays: m (F32/F64); v (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialLpmvWhere, SpecialLpmvCasting, SpecialLpmvDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialLpmv(m Array, v Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLpmv.call([]fnArray{{"m", m, rankAsGiven}, {"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialLpmvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialLpmvWhere(v Value) Option { return With("where", v) }
+
+// SpecialLpmvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialLpmvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialLpmvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLpmvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLpmvDeviceNone sets device to None.
+func SpecialLpmvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialLegendreP = &function{path: "special.legendre_p"}
+
+// SpecialLegendreP is special.legendre_p: The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
+// Its arrays: n (F32/F64); z (F32/F64).
+// Its options: SpecialLegendrePDiffN, SpecialLegendrePDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialLegendreP(n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLegendreP.call([]fnArray{{"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialLegendrePDiffN sets diff_n: The highest derivative returned, 0, 1 or 2. Default: 0.
+func SpecialLegendrePDiffN(v int64) Option { return With("diff_n", Int(v)) }
+
+// SpecialLegendrePDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLegendrePDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLegendrePDeviceNone sets device to None.
+func SpecialLegendrePDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialLegendrePAll = &function{path: "special.legendre_p_all"}
+
+// SpecialLegendrePAll is special.legendre_p_all: The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
+// Its arrays: n (F32/F64); z (F32/F64).
+// Its options: SpecialLegendrePAllDiffN, SpecialLegendrePAllDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialLegendrePAll(n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLegendrePAll.call([]fnArray{{"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialLegendrePAllDiffN sets diff_n: The highest derivative returned, 0, 1 or 2. Default: 0.
+func SpecialLegendrePAllDiffN(v int64) Option { return With("diff_n", Int(v)) }
+
+// SpecialLegendrePAllDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLegendrePAllDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLegendrePAllDeviceNone sets device to None.
+func SpecialLegendrePAllDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialAssocLegendreP = &function{path: "special.assoc_legendre_p"}
+
+// SpecialAssocLegendreP is special.assoc_legendre_p: The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. NaN where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].
+// Its arrays: n (F32/F64); m (F32/F64); z (F32/F64); branchCut (F32/F64, nil: not given).
+// Its options: SpecialAssocLegendrePNorm, SpecialAssocLegendrePDiffN, SpecialAssocLegendrePDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialAssocLegendreP(n Array, m Array, z Array, branchCut Array, opts ...Option) (Outputs, error) {
+	return fnSpecialAssocLegendreP.call([]fnArray{{"n", n, rankAsGiven}, {"m", m, rankAsGiven}, {"z", z, rankAsGiven}, {"branch_cut", branchCut, rankAsGiven}}, opts)
+}
+
+// SpecialAssocLegendrePNorm sets norm: If True, multiply by sqrt((2 n + 1) (n - m)! / (2 (n + m)!)). Default: False.
+func SpecialAssocLegendrePNorm(v bool) Option { return With("norm", Bool(v)) }
+
+// SpecialAssocLegendrePDiffN sets diff_n: The highest derivative returned, 0, 1 or 2. Default: 0.
+func SpecialAssocLegendrePDiffN(v int64) Option { return With("diff_n", Int(v)) }
+
+// SpecialAssocLegendrePDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialAssocLegendrePDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialAssocLegendrePDeviceNone sets device to None.
+func SpecialAssocLegendrePDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialAssocLegendrePAll = &function{path: "special.assoc_legendre_p_all"}
+
+// SpecialAssocLegendrePAll is special.assoc_legendre_p_all: The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. As assoc_legendre_p.
+// Its arrays: n (F32/F64); m (F32/F64); z (F32/F64); branchCut (F32/F64, nil: not given).
+// Its options: SpecialAssocLegendrePAllNorm, SpecialAssocLegendrePAllDiffN, SpecialAssocLegendrePAllDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialAssocLegendrePAll(n Array, m Array, z Array, branchCut Array, opts ...Option) (Outputs, error) {
+	return fnSpecialAssocLegendrePAll.call([]fnArray{{"n", n, rankAsGiven}, {"m", m, rankAsGiven}, {"z", z, rankAsGiven}, {"branch_cut", branchCut, rankAsGiven}}, opts)
+}
+
+// SpecialAssocLegendrePAllNorm sets norm: If True, multiply by sqrt((2 n + 1) (n - m)! / (2 (n + m)!)). Default: False.
+func SpecialAssocLegendrePAllNorm(v bool) Option { return With("norm", Bool(v)) }
+
+// SpecialAssocLegendrePAllDiffN sets diff_n: The highest derivative returned, 0, 1 or 2. Default: 0.
+func SpecialAssocLegendrePAllDiffN(v int64) Option { return With("diff_n", Int(v)) }
+
+// SpecialAssocLegendrePAllDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialAssocLegendrePAllDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialAssocLegendrePAllDeviceNone sets device to None.
+func SpecialAssocLegendrePAllDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSphLegendreP = &function{path: "special.sph_legendre_p"}
+
+// SpecialSphLegendreP is special.sph_legendre_p: The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n, for degrees up to 10^6. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199].
+// Its arrays: n (F32/F64); m (F32/F64); theta (F32/F64).
+// Its options: SpecialSphLegendrePDiffN, SpecialSphLegendrePDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialSphLegendreP(n Array, m Array, theta Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSphLegendreP.call([]fnArray{{"n", n, rankAsGiven}, {"m", m, rankAsGiven}, {"theta", theta, rankAsGiven}}, opts)
+}
+
+// SpecialSphLegendrePDiffN sets diff_n: The highest derivative returned, 0, 1 or 2. Default: 0.
+func SpecialSphLegendrePDiffN(v int64) Option { return With("diff_n", Int(v)) }
+
+// SpecialSphLegendrePDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSphLegendrePDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSphLegendrePDeviceNone sets device to None.
+func SpecialSphLegendrePDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSphLegendrePAll = &function{path: "special.sph_legendre_p_all"}
+
+// SpecialSphLegendrePAll is special.sph_legendre_p_all: The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. As sph_legendre_p.
+// Its arrays: n (F32/F64); m (F32/F64); theta (F32/F64).
+// Its options: SpecialSphLegendrePAllDiffN, SpecialSphLegendrePAllDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialSphLegendrePAll(n Array, m Array, theta Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSphLegendrePAll.call([]fnArray{{"n", n, rankAsGiven}, {"m", m, rankAsGiven}, {"theta", theta, rankAsGiven}}, opts)
+}
+
+// SpecialSphLegendrePAllDiffN sets diff_n: The highest derivative returned, 0, 1 or 2. Default: 0.
+func SpecialSphLegendrePAllDiffN(v int64) Option { return With("diff_n", Int(v)) }
+
+// SpecialSphLegendrePAllDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSphLegendrePAllDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSphLegendrePAllDeviceNone sets device to None.
+func SpecialSphLegendrePAllDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSphHarmY = &function{path: "special.sph_harm_y"}
+
+// SpecialSphHarmY is special.sph_harm_y: The spherical harmonic Y_n^m(theta, phi), theta the polar and phi the azimuthal angle, complex, over the broadcast arguments (scipy.special.sph_harm_y). With diff_n 1 or 2 also its gradient in (theta, phi), of shape (..., 2), and with diff_n 2 its Hessian, of shape (..., 2, 2), as SciPy returns them. As sph_legendre_p. Example: sph_harm_y(0, 0, 0.0, 0.0) is 0.28209479177387814+0j.
+// Its arrays: n (F32/F64); m (F32/F64); theta (F32/F64); phi (F32/F64).
+// Its options: SpecialSphHarmYDiffN, SpecialSphHarmYDevice.
+// It returns the function's outputs by name: result (data), gradient (data), hessian (data).
+func SpecialSphHarmY(n Array, m Array, theta Array, phi Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSphHarmY.call([]fnArray{{"n", n, rankAsGiven}, {"m", m, rankAsGiven}, {"theta", theta, rankAsGiven}, {"phi", phi, rankAsGiven}}, opts)
+}
+
+// SpecialSphHarmYDiffN sets diff_n: The highest derivative returned, 0, 1 or 2. Default: 0.
+func SpecialSphHarmYDiffN(v int64) Option { return With("diff_n", Int(v)) }
+
+// SpecialSphHarmYDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSphHarmYDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSphHarmYDeviceNone sets device to None.
+func SpecialSphHarmYDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialSphHarmYAll = &function{path: "special.sph_harm_y_all"}
+
+// SpecialSphHarmYAll is special.sph_harm_y_all: The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y.
+// Its arrays: n (F32/F64); m (F32/F64); theta (F32/F64); phi (F32/F64).
+// Its options: SpecialSphHarmYAllDiffN, SpecialSphHarmYAllDevice.
+// It returns the function's outputs by name: result (data), gradient (data), hessian (data).
+func SpecialSphHarmYAll(n Array, m Array, theta Array, phi Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSphHarmYAll.call([]fnArray{{"n", n, rankAsGiven}, {"m", m, rankAsGiven}, {"theta", theta, rankAsGiven}, {"phi", phi, rankAsGiven}}, opts)
+}
+
+// SpecialSphHarmYAllDiffN sets diff_n: The highest derivative returned, 0, 1 or 2. Default: 0.
+func SpecialSphHarmYAllDiffN(v int64) Option { return With("diff_n", Int(v)) }
+
+// SpecialSphHarmYAllDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialSphHarmYAllDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialSphHarmYAllDeviceNone sets device to None.
+func SpecialSphHarmYAllDeviceNone() Option { return With("device", None()) }
+
 var fnSpecialLogsumexp = &function{path: "special.logsumexp"}
 
 // SpecialLogsumexp is special.logsumexp: Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
@@ -31865,9 +34861,491 @@ func SpecialLogSoftmaxDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLogSoftmaxDeviceNone sets device to None.
 func SpecialLogSoftmaxDeviceNone() Option { return With("device", None()) }
 
+var fnSpecialEvalLegendre = &function{path: "special.eval_legendre"}
+
+// SpecialEvalLegendre is special.eval_legendre: The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalLegendreWhere, SpecialEvalLegendreCasting, SpecialEvalLegendreDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalLegendre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalLegendre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalLegendreWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalLegendreWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalLegendreCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalLegendreCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalLegendreDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalLegendreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalLegendreDeviceNone sets device to None.
+func SpecialEvalLegendreDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalShLegendre = &function{path: "special.eval_sh_legendre"}
+
+// SpecialEvalShLegendre is special.eval_sh_legendre: The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by element over the broadcast arguments (scipy.special.eval_sh_legendre). As eval_legendre. Example: eval_sh_legendre(3, 0.75) is -0.4375.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalShLegendreWhere, SpecialEvalShLegendreCasting, SpecialEvalShLegendreDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalShLegendre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalShLegendre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalShLegendreWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalShLegendreWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalShLegendreCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalShLegendreCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalShLegendreDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalShLegendreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalShLegendreDeviceNone sets device to None.
+func SpecialEvalShLegendreDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalChebyt = &function{path: "special.eval_chebyt"}
+
+// SpecialEvalChebyt is special.eval_chebyt: The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyt(3, 0.5) is -1.0.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalChebytWhere, SpecialEvalChebytCasting, SpecialEvalChebytDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalChebyt(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalChebyt.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalChebytWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalChebytWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalChebytCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalChebytCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalChebytDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalChebytDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalChebytDeviceNone sets device to None.
+func SpecialEvalChebytDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalChebyc = &function{path: "special.eval_chebyc"}
+
+// SpecialEvalChebyc is special.eval_chebyc: The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebyc). As eval_chebyt. Example: eval_chebyc(3, 1.0) is -2.0.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalChebycWhere, SpecialEvalChebycCasting, SpecialEvalChebycDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalChebyc(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalChebyc.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalChebycWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalChebycWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalChebycCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalChebycCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalChebycDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalChebycDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalChebycDeviceNone sets device to None.
+func SpecialEvalChebycDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalShChebyt = &function{path: "special.eval_sh_chebyt"}
+
+// SpecialEvalShChebyt is special.eval_sh_chebyt: The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyt). As eval_chebyt. Example: eval_sh_chebyt(3, 0.75) is -1.0.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalShChebytWhere, SpecialEvalShChebytCasting, SpecialEvalShChebytDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalShChebyt(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalShChebyt.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalShChebytWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalShChebytWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalShChebytCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalShChebytCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalShChebytDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalShChebytDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalShChebytDeviceNone sets device to None.
+func SpecialEvalShChebytDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalChebyu = &function{path: "special.eval_chebyu"}
+
+// SpecialEvalChebyu is special.eval_chebyu: The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyu), of any real n. The error is about 1e-16 times n + 1, relative to n + 1 near the ends. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyu(3, 0.5) is -1.0.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalChebyuWhere, SpecialEvalChebyuCasting, SpecialEvalChebyuDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalChebyu(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalChebyu.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalChebyuWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalChebyuWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalChebyuCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalChebyuCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalChebyuDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalChebyuDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalChebyuDeviceNone sets device to None.
+func SpecialEvalChebyuDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalChebys = &function{path: "special.eval_chebys"}
+
+// SpecialEvalChebys is special.eval_chebys: The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebys). As eval_chebyu. Example: eval_chebys(3, 1.0) is -1.0.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalChebysWhere, SpecialEvalChebysCasting, SpecialEvalChebysDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalChebys(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalChebys.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalChebysWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalChebysWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalChebysCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalChebysCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalChebysDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalChebysDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalChebysDeviceNone sets device to None.
+func SpecialEvalChebysDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalShChebyu = &function{path: "special.eval_sh_chebyu"}
+
+// SpecialEvalShChebyu is special.eval_sh_chebyu: The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyu). As eval_chebyu. Example: eval_sh_chebyu(3, 0.75) is -1.0.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalShChebyuWhere, SpecialEvalShChebyuCasting, SpecialEvalShChebyuDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalShChebyu(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalShChebyu.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalShChebyuWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalShChebyuWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalShChebyuCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalShChebyuCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalShChebyuDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalShChebyuDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalShChebyuDeviceNone sets device to None.
+func SpecialEvalShChebyuDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalJacobi = &function{path: "special.eval_jacobi"}
+
+// SpecialEvalJacobi is special.eval_jacobi: The Jacobi polynomial of the parameters alpha and beta and degree n, element by element over the broadcast arguments (scipy.special.eval_jacobi); 0 for a whole n < 0. For a fractional n its hypergeometric form binom(n + alpha, n) 2F1(-n, n + alpha + beta + 1; alpha + 1; (1 - x) / 2). NaN for a whole degree above 10^6. Example: eval_jacobi(2, 1.0, 1.0, 0.5) is 0.1875.
+// Its arrays: n (F32/F64); alpha (F32/F64); beta (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalJacobiWhere, SpecialEvalJacobiCasting, SpecialEvalJacobiDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalJacobi(n Array, alpha Array, beta Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalJacobi.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"beta", beta, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalJacobiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalJacobiWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalJacobiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalJacobiCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalJacobiDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalJacobiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalJacobiDeviceNone sets device to None.
+func SpecialEvalJacobiDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalShJacobi = &function{path: "special.eval_sh_jacobi"}
+
+// SpecialEvalShJacobi is special.eval_sh_jacobi: The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the parameters p - q and q - 1 at 2 x - 1 over binom(2 n + p - 1, n), whose leading coefficient is 1, element by element over the broadcast arguments (scipy.special.eval_sh_jacobi). As eval_jacobi. Example: eval_sh_jacobi(1, 3.0, 2.0, 0.75) is 0.75 - 2/4 = 0.25.
+// Its arrays: n (F32/F64); p (F32/F64); q (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalShJacobiWhere, SpecialEvalShJacobiCasting, SpecialEvalShJacobiDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalShJacobi(n Array, p Array, q Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalShJacobi.call([]fnArray{{"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalShJacobiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalShJacobiWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalShJacobiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalShJacobiCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalShJacobiDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalShJacobiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalShJacobiDeviceNone sets device to None.
+func SpecialEvalShJacobiDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalGegenbauer = &function{path: "special.eval_gegenbauer"}
+
+// SpecialEvalGegenbauer is special.eval_gegenbauer: The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, element by element over the broadcast arguments (scipy.special.eval_gegenbauer); 0 for a whole n < 0, and for n > 0 at alpha = 0. For a fractional n its hypergeometric form. NaN for a whole degree above 10^6. Example: eval_gegenbauer(2, 2.0, 0.5) is 1.0.
+// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalGegenbauerWhere, SpecialEvalGegenbauerCasting, SpecialEvalGegenbauerDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalGegenbauer(n Array, alpha Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalGegenbauer.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalGegenbauerWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalGegenbauerWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalGegenbauerCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalGegenbauerCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalGegenbauerDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalGegenbauerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalGegenbauerDeviceNone sets device to None.
+func SpecialEvalGegenbauerDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalLaguerre = &function{path: "special.eval_laguerre"}
+
+// SpecialEvalLaguerre is special.eval_laguerre: The Laguerre polynomial L_n(x), element by element over the broadcast arguments (scipy.special.eval_laguerre); 0 for a whole n < 0, and for a fractional n the function 1F1(-n; 1; x). NaN for a whole degree above 10^6. Example: eval_laguerre(2, 1.0) is -0.5.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalLaguerreWhere, SpecialEvalLaguerreCasting, SpecialEvalLaguerreDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalLaguerre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalLaguerre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalLaguerreWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalLaguerreWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalLaguerreCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalLaguerreCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalLaguerreDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalLaguerreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalLaguerreDeviceNone sets device to None.
+func SpecialEvalLaguerreDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalGenlaguerre = &function{path: "special.eval_genlaguerre"}
+
+// SpecialEvalGenlaguerre is special.eval_genlaguerre: The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, element by element over the broadcast arguments (scipy.special.eval_genlaguerre); 0 for a whole n < 0, and for a fractional n binom(n + alpha, n) 1F1(-n; alpha + 1; x). NaN for alpha <= -1 and for a whole degree above 10^6. Example: eval_genlaguerre(2, 1.0, 1.0) is 0.5.
+// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalGenlaguerreWhere, SpecialEvalGenlaguerreCasting, SpecialEvalGenlaguerreDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalGenlaguerre(n Array, alpha Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalGenlaguerre.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalGenlaguerreWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalGenlaguerreWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalGenlaguerreCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalGenlaguerreCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalGenlaguerreDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalGenlaguerreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalGenlaguerreDeviceNone sets device to None.
+func SpecialEvalGenlaguerreDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalHermite = &function{path: "special.eval_hermite"}
+
+// SpecialEvalHermite is special.eval_hermite: The physicist's Hermite polynomial H_n(x), orthogonal with the weight exp(-x^2), element by element over the broadcast arguments (scipy.special.eval_hermite); 0 for a whole n < 0, NaN for a fractional one and for a degree above 10^6. Exact while the values are whole numbers below 2^53. Example: eval_hermite(3, 0.5) is -5.0.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalHermiteWhere, SpecialEvalHermiteCasting, SpecialEvalHermiteDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalHermite(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalHermite.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalHermiteWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalHermiteWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalHermiteCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalHermiteCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalHermiteDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalHermiteDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalHermiteDeviceNone sets device to None.
+func SpecialEvalHermiteDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEvalHermitenorm = &function{path: "special.eval_hermitenorm"}
+
+// SpecialEvalHermitenorm is special.eval_hermitenorm: The probabilist's Hermite polynomial He_n(x), orthogonal with the weight exp(-x^2 / 2), element by element over the broadcast arguments (scipy.special.eval_hermitenorm). As eval_hermite. Example: eval_hermitenorm(3, 2.0) is 2.0.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialEvalHermitenormWhere, SpecialEvalHermitenormCasting, SpecialEvalHermitenormDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEvalHermitenorm(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalHermitenorm.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialEvalHermitenormWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialEvalHermitenormWhere(v Value) Option { return With("where", v) }
+
+// SpecialEvalHermitenormCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialEvalHermitenormCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialEvalHermitenormDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEvalHermitenormDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEvalHermitenormDeviceNone sets device to None.
+func SpecialEvalHermitenormDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsJacobi = &function{path: "special.roots_jacobi"}
+
+// SpecialRootsJacobi is special.roots_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
+// Its arrays: n (F32/F64); alpha (F32/F64); beta (F32/F64).
+// Its options: SpecialRootsJacobiMu, SpecialRootsJacobiDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsJacobi(n Array, alpha Array, beta Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsJacobi.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"beta", beta, rankAsGiven}}, opts)
+}
+
+// SpecialRootsJacobiMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsJacobiMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsJacobiDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsJacobiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsJacobiDeviceNone sets device to None.
+func SpecialRootsJacobiDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsGegenbauer = &function{path: "special.roots_gegenbauer"}
+
+// SpecialRootsGegenbauer is special.roots_gegenbauer: The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
+// Its arrays: n (F32/F64); alpha (F32/F64).
+// Its options: SpecialRootsGegenbauerMu, SpecialRootsGegenbauerDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsGegenbauer(n Array, alpha Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsGegenbauer.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// SpecialRootsGegenbauerMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsGegenbauerMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsGegenbauerDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsGegenbauerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsGegenbauerDeviceNone sets device to None.
+func SpecialRootsGegenbauerDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsGenlaguerre = &function{path: "special.roots_genlaguerre"}
+
+// SpecialRootsGenlaguerre is special.roots_genlaguerre: The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
+// Its arrays: n (F32/F64); alpha (F32/F64).
+// Its options: SpecialRootsGenlaguerreMu, SpecialRootsGenlaguerreDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsGenlaguerre(n Array, alpha Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsGenlaguerre.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// SpecialRootsGenlaguerreMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsGenlaguerreMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsGenlaguerreDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsGenlaguerreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsGenlaguerreDeviceNone sets device to None.
+func SpecialRootsGenlaguerreDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsLaguerre = &function{path: "special.roots_laguerre"}
+
+// SpecialRootsLaguerre is special.roots_laguerre: The nodes and weights of the n-point Gauss-Laguerre rule for the weight exp(-x) on [0, inf) (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 + sqrt(2).
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsLaguerreMu, SpecialRootsLaguerreDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsLaguerre(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsLaguerre.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsLaguerreMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsLaguerreMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsLaguerreDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsLaguerreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsLaguerreDeviceNone sets device to None.
+func SpecialRootsLaguerreDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsHermite = &function{path: "special.roots_hermite"}
+
+// SpecialRootsHermite is special.roots_hermite: The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2) on the real line (scipy.special.roots_hermite), float64. The nodes ascend and are symmetric about 0; a weight below float64's range is 0. As roots_jacobi. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsHermiteMu, SpecialRootsHermiteDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsHermite(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsHermite.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsHermiteMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsHermiteMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsHermiteDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsHermiteDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsHermiteDeviceNone sets device to None.
+func SpecialRootsHermiteDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsHermitenorm = &function{path: "special.roots_hermitenorm"}
+
+// SpecialRootsHermitenorm is special.roots_hermitenorm: The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2 / 2) on the real line (scipy.special.roots_hermitenorm), float64. As roots_hermite. Example: roots_hermitenorm(2) gives nodes -1 and 1 and weights sqrt(pi / 2).
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsHermitenormMu, SpecialRootsHermitenormDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsHermitenorm(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsHermitenorm.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsHermitenormMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsHermitenormMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsHermitenormDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsHermitenormDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsHermitenormDeviceNone sets device to None.
+func SpecialRootsHermitenormDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsChebyt = &function{path: "special.roots_chebyt"}
+
+// SpecialRootsChebyt is special.roots_chebyt: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind, for the weight 1 / sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyt), float64: the closed form, every weight pi / n. The nodes ascend and are symmetric about 0. Example: roots_chebyt(3) gives nodes -sqrt(3) / 2, 0 and sqrt(3) / 2.
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsChebytMu, SpecialRootsChebytDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsChebyt(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsChebyt.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsChebytMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsChebytMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsChebytDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsChebytDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsChebytDeviceNone sets device to None.
+func SpecialRootsChebytDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsChebyu = &function{path: "special.roots_chebyu"}
+
+// SpecialRootsChebyu is special.roots_chebyu: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind, for the weight sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsChebyuMu, SpecialRootsChebyuDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsChebyu(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsChebyu.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsChebyuMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsChebyuMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsChebyuDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsChebyuDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsChebyuDeviceNone sets device to None.
+func SpecialRootsChebyuDeviceNone() Option { return With("device", None()) }
+
 var fnSpecialRootsLegendre = &function{path: "special.roots_legendre"}
 
-// SpecialRootsLegendre is special.roots_legendre: The nodes and weights of the Gauss-Legendre rule of n points on [-1, 1] (SciPy's roots_legendre), float64: the sum of w f(x) is the integral of f for every polynomial of degree 2 n - 1 or less. The nodes ascend and are symmetric about 0. mu=True also returns the sum of the weights, 2. Example: roots_legendre(2) gives nodes -0.57735027 and 0.57735027 and weights 1 and 1. Each node is found by itself, by Newton's steps on the polynomial, so every device gives the same bits.
+// SpecialRootsLegendre is special.roots_legendre: The nodes and weights of the Gauss-Legendre rule of n points on [-1, 1] (SciPy's roots_legendre), float64: the sum of w f(x) is the integral of f for every polynomial of degree 2 n - 1 or less. The nodes ascend and are symmetric about 0. mu=True also returns the sum of the weights, 2. Example: roots_legendre(2) gives nodes -0.57735027 and 0.57735027 and weights 1 and 1. Each node is found by itself, by Newton's steps on the polynomial, so every device gives the same bits; the work grows with the square of n.
 // Its options: SpecialRootsLegendreN, SpecialRootsLegendreMu, SpecialRootsLegendreDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
 func SpecialRootsLegendre(opts ...Option) (Outputs, error) {
@@ -32303,6 +35781,365 @@ func SpecialLogNdtrDevice(v string) Option { return With("device", Str(v)) }
 
 // SpecialLogNdtrDeviceNone sets device to None.
 func SpecialLogNdtrDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialStirling2 = &function{path: "special.stirling2"}
+
+// SpecialStirling2 is special.stirling2: The Stirling numbers of the second kind, the ways to divide N things into K sets none of them empty, element by element over the broadcast arguments (scipy.special.stirling2). 0 where N < 0, K < 0 or K > N. A floating-point number right to some units of its last place at every N (SciPy approximates past N = 50), or with exact=True an int64. Example: stirling2(10, 3) is 9330.0.
+// Its arrays: n (F32/F64); k (F32/F64).
+// Its options: SpecialStirling2Exact, SpecialStirling2Device.
+// It returns the function's outputs by name: result (data).
+func SpecialStirling2(n Array, k Array, opts ...Option) (Outputs, error) {
+	return fnSpecialStirling2.call([]fnArray{{"N", n, rankAsGiven}, {"K", k, rankAsGiven}}, opts)
+}
+
+// SpecialStirling2Exact sets exact: If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 is refused, where SciPy's Python integers have no bound. If False, a floating-point result. Default: False.
+func SpecialStirling2Exact(v bool) Option { return With("exact", Bool(v)) }
+
+// SpecialStirling2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialStirling2Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialStirling2DeviceNone sets device to None.
+func SpecialStirling2DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuA = &function{path: "special.mathieu_a"}
+
+// SpecialMathieuA is special.mathieu_a: The characteristic value a_m(q) of the even Mathieu function ce_m, element by element over the broadcast arguments (scipy.special.mathieu_a), of a whole m >= 0 (NaN for another) and any real q. About 1e-15 times the larger of m^2 and |q|. Example: mathieu_a(0, 5.0) is -5.800046.
+// Its arrays: m (F32/F64); q (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialMathieuAWhere, SpecialMathieuACasting, SpecialMathieuADevice.
+// It returns the function's outputs by name: result (data).
+func SpecialMathieuA(m Array, q Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuA.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuAWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialMathieuAWhere(v Value) Option { return With("where", v) }
+
+// SpecialMathieuACasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialMathieuACasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialMathieuADevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuADevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuADeviceNone sets device to None.
+func SpecialMathieuADeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuB = &function{path: "special.mathieu_b"}
+
+// SpecialMathieuB is special.mathieu_b: The characteristic value b_m(q) of the odd Mathieu function se_m, element by element over the broadcast arguments (scipy.special.mathieu_b), of a whole m >= 1 (NaN for another) and any real q. As mathieu_a. Example: mathieu_b(1, 5.0) is -5.7900806.
+// Its arrays: m (F32/F64); q (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialMathieuBWhere, SpecialMathieuBCasting, SpecialMathieuBDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialMathieuB(m Array, q Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuB.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuBWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialMathieuBWhere(v Value) Option { return With("where", v) }
+
+// SpecialMathieuBCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialMathieuBCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialMathieuBDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuBDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuBDeviceNone sets device to None.
+func SpecialMathieuBDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuCem = &function{path: "special.mathieu_cem"}
+
+// SpecialMathieuCem is special.mathieu_cem: The even Mathieu function ce_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_cem). Normalized so that the integral of its square over a period is pi, and positive at 0. NaN for an m that is no whole number >= 0. Example: mathieu_cem(2, 0.0, 30.0) is (0.5, -1.7320508).
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
+// Its options: SpecialMathieuCemOut, SpecialMathieuCemWhere, SpecialMathieuCemCasting, SpecialMathieuCemDevice.
+// It returns the function's outputs by name: y (data), yp (data).
+func SpecialMathieuCem(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuCem.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuCemOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialMathieuCemOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialMathieuCemOutNone sets out to None.
+func SpecialMathieuCemOutNone() Option { return With("out", None()) }
+
+// SpecialMathieuCemWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialMathieuCemWhere(v Value) Option { return With("where", v) }
+
+// SpecialMathieuCemCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialMathieuCemCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialMathieuCemDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuCemDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuCemDeviceNone sets device to None.
+func SpecialMathieuCemDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuSem = &function{path: "special.mathieu_sem"}
+
+// SpecialMathieuSem is special.mathieu_sem: The odd Mathieu function se_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_sem); its slope at 0 is positive. NaN for an m that is no whole number >= 1. As mathieu_cem.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
+// Its options: SpecialMathieuSemOut, SpecialMathieuSemWhere, SpecialMathieuSemCasting, SpecialMathieuSemDevice.
+// It returns the function's outputs by name: y (data), yp (data).
+func SpecialMathieuSem(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuSem.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuSemOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialMathieuSemOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialMathieuSemOutNone sets out to None.
+func SpecialMathieuSemOutNone() Option { return With("out", None()) }
+
+// SpecialMathieuSemWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialMathieuSemWhere(v Value) Option { return With("where", v) }
+
+// SpecialMathieuSemCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialMathieuSemCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialMathieuSemDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuSemDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuSemDeviceNone sets device to None.
+func SpecialMathieuSemDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialProCv = &function{path: "special.pro_cv"}
+
+// SpecialProCv is special.pro_cv: The characteristic value of the prolate spheroidal wave functions of order m and degree n, element by element over the broadcast arguments (scipy.special.pro_cv): n (n + 1) at c = 0. NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. Example: pro_cv(0, 0, 1.0) is 0.31900005515.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialProCvWhere, SpecialProCvCasting, SpecialProCvDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialProCv(m Array, n Array, c Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProCv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialProCvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialProCvWhere(v Value) Option { return With("where", v) }
+
+// SpecialProCvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialProCvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialProCvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialProCvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialProCvDeviceNone sets device to None.
+func SpecialProCvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOblCv = &function{path: "special.obl_cv"}
+
+// SpecialOblCv is special.obl_cv: The characteristic value of the oblate spheroidal wave functions of order m and degree n, element by element over the broadcast arguments (scipy.special.obl_cv). As pro_cv. Example: obl_cv(0, 0, 1.0) is -0.348602399.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); out (F32/F64, nil: not given).
+// Its options: SpecialOblCvWhere, SpecialOblCvCasting, SpecialOblCvDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialOblCv(m Array, n Array, c Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblCv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialOblCvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialOblCvWhere(v Value) Option { return With("where", v) }
+
+// SpecialOblCvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialOblCvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialOblCvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOblCvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialOblCvDeviceNone sets device to None.
+func SpecialOblCvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialProAng1 = &function{path: "special.pro_ang1"}
+
+// SpecialProAng1 is special.pro_ang1: The prolate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1), in Flammer's normalization: at 0 the function (or its slope, for an odd n - m) is the associated Legendre function's, without the phase (-1)^m. m, n and c as pro_cv. Example: pro_ang1(0, 2, 0.0, 0.5) is (-0.125, 1.5).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
+// Its options: SpecialProAng1Out, SpecialProAng1Where, SpecialProAng1Casting, SpecialProAng1Device.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialProAng1(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProAng1.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialProAng1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialProAng1Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialProAng1OutNone sets out to None.
+func SpecialProAng1OutNone() Option { return With("out", None()) }
+
+// SpecialProAng1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialProAng1Where(v Value) Option { return With("where", v) }
+
+// SpecialProAng1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialProAng1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialProAng1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialProAng1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialProAng1DeviceNone sets device to None.
+func SpecialProAng1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOblAng1 = &function{path: "special.obl_ang1"}
+
+// SpecialOblAng1 is special.obl_ang1: The oblate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1). As pro_ang1; for a large c the function is small at 0, where it is normalized, and digits fall with its size there.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
+// Its options: SpecialOblAng1Out, SpecialOblAng1Where, SpecialOblAng1Casting, SpecialOblAng1Device.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialOblAng1(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblAng1.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialOblAng1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialOblAng1Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialOblAng1OutNone sets out to None.
+func SpecialOblAng1OutNone() Option { return With("out", None()) }
+
+// SpecialOblAng1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialOblAng1Where(v Value) Option { return With("where", v) }
+
+// SpecialOblAng1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialOblAng1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialOblAng1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOblAng1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialOblAng1DeviceNone sets device to None.
+func SpecialOblAng1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialProRad1 = &function{path: "special.pro_rad1"}
+
+// SpecialProRad1 is special.pro_rad1: The prolate spheroidal radial function of the first kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1). m, n and c as pro_cv. Example: pro_rad1(0, 0, 1.0, 2.0)[0] is 0.5322604.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
+// Its options: SpecialProRad1Out, SpecialProRad1Where, SpecialProRad1Casting, SpecialProRad1Device.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialProRad1(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProRad1.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialProRad1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialProRad1Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialProRad1OutNone sets out to None.
+func SpecialProRad1OutNone() Option { return With("out", None()) }
+
+// SpecialProRad1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialProRad1Where(v Value) Option { return With("where", v) }
+
+// SpecialProRad1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialProRad1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialProRad1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialProRad1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialProRad1DeviceNone sets device to None.
+func SpecialProRad1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOblRad1 = &function{path: "special.obl_rad1"}
+
+// SpecialOblRad1 is special.obl_rad1: The oblate spheroidal radial function of the first kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1). m, n and c as pro_cv. Example: obl_rad1(0, 0, 1.0, 0.0) is (0.895646985, 0.0).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
+// Its options: SpecialOblRad1Out, SpecialOblRad1Where, SpecialOblRad1Casting, SpecialOblRad1Device.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialOblRad1(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblRad1.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialOblRad1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialOblRad1Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialOblRad1OutNone sets out to None.
+func SpecialOblRad1OutNone() Option { return With("out", None()) }
+
+// SpecialOblRad1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialOblRad1Where(v Value) Option { return With("where", v) }
+
+// SpecialOblRad1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialOblRad1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialOblRad1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOblRad1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialOblRad1DeviceNone sets device to None.
+func SpecialOblRad1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPbdv = &function{path: "special.pbdv"}
+
+// SpecialPbdv is special.pbdv: The parabolic cylinder function D_v(x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbdv). About 1e-13 relative away from its zeros for moderate v. Example: pbdv(1.0, 1.0) is (exp(-1/4), exp(-1/4) / 2).
+// Its arrays: v (F32/F64); x (F32/F64).
+// Its options: SpecialPbdvOut, SpecialPbdvWhere, SpecialPbdvCasting, SpecialPbdvDevice.
+// It returns the function's outputs by name: d (data), dp (data).
+func SpecialPbdv(v Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPbdv.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialPbdvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialPbdvOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialPbdvOutNone sets out to None.
+func SpecialPbdvOutNone() Option { return With("out", None()) }
+
+// SpecialPbdvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialPbdvWhere(v Value) Option { return With("where", v) }
+
+// SpecialPbdvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialPbdvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialPbdvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPbdvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPbdvDeviceNone sets device to None.
+func SpecialPbdvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPbvv = &function{path: "special.pbvv"}
+
+// SpecialPbvv is special.pbvv: The parabolic cylinder function V_v(x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbvv); V_v(x) is V(-v - 1/2, x) of Abramowitz and Stegun. As pbdv. Example: pbvv(0.0, 0.0) is (0.0, sqrt(2 / pi)).
+// Its arrays: v (F32/F64); x (F32/F64).
+// Its options: SpecialPbvvOut, SpecialPbvvWhere, SpecialPbvvCasting, SpecialPbvvDevice.
+// It returns the function's outputs by name: pv (data), pvp (data).
+func SpecialPbvv(v Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPbvv.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialPbvvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialPbvvOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialPbvvOutNone sets out to None.
+func SpecialPbvvOutNone() Option { return With("out", None()) }
+
+// SpecialPbvvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialPbvvWhere(v Value) Option { return With("where", v) }
+
+// SpecialPbvvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialPbvvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialPbvvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPbvvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPbvvDeviceNone sets device to None.
+func SpecialPbvvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPbwa = &function{path: "special.pbwa"}
+
+// SpecialPbwa is special.pbwa: The parabolic cylinder function W(a, x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbwa). Served where x^2 / 4 + sqrt(|a|) |x| <= 34, NaN beyond (SciPy: |a| and |x| at most 5). About 1e-14 relative away from its zeros. Example: pbwa(0.0, 0.0) is (1.0227656721, -0.4888705337).
+// Its arrays: a (F32/F64); x (F32/F64).
+// Its options: SpecialPbwaOut, SpecialPbwaWhere, SpecialPbwaCasting, SpecialPbwaDevice.
+// It returns the function's outputs by name: w (data), wp (data).
+func SpecialPbwa(a Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPbwa.call([]fnArray{{"a", a, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialPbwaOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialPbwaOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialPbwaOutNone sets out to None.
+func SpecialPbwaOutNone() Option { return With("out", None()) }
+
+// SpecialPbwaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialPbwaWhere(v Value) Option { return With("where", v) }
+
+// SpecialPbwaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialPbwaCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialPbwaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPbwaDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPbwaDeviceNone sets device to None.
+func SpecialPbwaDeviceNone() Option { return With("device", None()) }
 
 var fnStatsMannwhitneyu = &function{path: "stats.mannwhitneyu"}
 
@@ -33590,6 +37427,238 @@ func StatsBinomStatsDevice(v string) Option { return With("device", Str(v)) }
 // StatsBinomStatsDeviceNone sets device to None.
 func StatsBinomStatsDeviceNone() Option { return With("device", None()) }
 
+var fnStatsScoreatpercentile = &function{path: "stats.scoreatpercentile"}
+
+// StatsScoreatpercentile is stats.scoreatpercentile: The score at a percentile of the data (scipy.stats.scoreatpercentile): the value at place per / 100 (n - 1) of the sorted values. The data are taken as float32 and sorted exactly, so the same bits come out on the CPU and on every GPU. Example: scoreatpercentile([1, 2, 3, 4], 50) is 2.5.
+// Its arrays: a (F32); per (F64).
+// Its options: StatsScoreatpercentileLimit, StatsScoreatpercentileInterpolationMethod, StatsScoreatpercentileAxis, StatsScoreatpercentileDevice.
+// It returns the function's outputs by name: result (data).
+func StatsScoreatpercentile(a Array, per Array, opts ...Option) (Outputs, error) {
+	return fnStatsScoreatpercentile.call([]fnArray{{"a", a, rankAsGiven}, {"per", per, rankAsGiven}}, opts)
+}
+
+// StatsScoreatpercentileLimit sets limit (tuple|list: give a Value, such as Int, Float, Str, Dict or None): A pair (lower, upper): values outside it are left out, and the data are flattened, as SciPy does. Default: ().
+func StatsScoreatpercentileLimit(v Value) Option { return With("limit", v) }
+
+// StatsScoreatpercentileInterpolationMethod sets interpolation_method: Between two values i < j: 'fraction' i + (j - i) times the place's fraction, 'lower' i, 'higher' j. One of 'fraction', 'lower', 'higher'. Default: 'fraction'.
+func StatsScoreatpercentileInterpolationMethod(v string) Option {
+	return With("interpolation_method", Str(v))
+}
+
+// StatsScoreatpercentileAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): The axis along which the values run; None flattens the data. Default: None.
+func StatsScoreatpercentileAxis(v Value) Option { return With("axis", v) }
+
+// StatsScoreatpercentileDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsScoreatpercentileDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsScoreatpercentileDeviceNone sets device to None.
+func StatsScoreatpercentileDeviceNone() Option { return With("device", None()) }
+
+var fnStatsCumfreq = &function{path: "stats.cumfreq"}
+
+// StatsCumfreq is stats.cumfreq: Cumulative frequency histogram (scipy.stats.cumfreq): the number of values, or their weight, in each bin and those before it. The data are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: cumfreq([1, 2, 3, 4], 4, (0, 4)) has cumcount [0, 1, 2, 4].
+// Its arrays: a (F32); weights (F32, nil: not given).
+// Its options: StatsCumfreqNumbins, StatsCumfreqDefaultreallimits, StatsCumfreqDevice.
+// It returns the function's outputs by name: cumcount (data), lowerlimit (data), binsize (data), extrapoints (data).
+func StatsCumfreq(a Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnStatsCumfreq.call([]fnArray{{"a", a, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// StatsCumfreqNumbins sets numbins (int|bool: give a Value, such as Int, Float, Str, Dict or None): The number of bins. Default: 10.
+func StatsCumfreqNumbins(v Value) Option { return With("numbins", v) }
+
+// StatsCumfreqDefaultreallimits sets defaultreallimits (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The lower and upper limits of the bins (None: the data's range, half a step of numbins - 1 wider at both ends). Default: None.
+func StatsCumfreqDefaultreallimits(v Value) Option { return With("defaultreallimits", v) }
+
+// StatsCumfreqDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsCumfreqDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsCumfreqDeviceNone sets device to None.
+func StatsCumfreqDeviceNone() Option { return With("device", None()) }
+
+var fnStatsRelfreq = &function{path: "stats.relfreq"}
+
+// StatsRelfreq is stats.relfreq: Relative frequency histogram (scipy.stats.relfreq): the share of all values, or of their weight, in each bin. The data are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: relfreq([1, 2, 3, 4], 4, (0, 4)) has frequency [0, 0.25, 0.25, 0.5].
+// Its arrays: a (F32); weights (F32, nil: not given).
+// Its options: StatsRelfreqNumbins, StatsRelfreqDefaultreallimits, StatsRelfreqDevice.
+// It returns the function's outputs by name: frequency (data), lowerlimit (data), binsize (data), extrapoints (data).
+func StatsRelfreq(a Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnStatsRelfreq.call([]fnArray{{"a", a, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// StatsRelfreqNumbins sets numbins (int|bool: give a Value, such as Int, Float, Str, Dict or None): The number of bins. Default: 10.
+func StatsRelfreqNumbins(v Value) Option { return With("numbins", v) }
+
+// StatsRelfreqDefaultreallimits sets defaultreallimits (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The lower and upper limits of the bins (None: the data's range, half a step of numbins - 1 wider at both ends). Default: None.
+func StatsRelfreqDefaultreallimits(v Value) Option { return With("defaultreallimits", v) }
+
+// StatsRelfreqDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsRelfreqDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsRelfreqDeviceNone sets device to None.
+func StatsRelfreqDeviceNone() Option { return With("device", None()) }
+
+var fnStatsEcdf = &function{path: "stats.ecdf"}
+
+// StatsEcdf is stats.ecdf: Empirical distribution function of a sample without censored values (scipy.stats.ecdf): at each different value the share of the sample up to it, and above it. Values between are ecdf_evaluate's, bounds ecdf_confidence_interval's, both over these fields. The sample is taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: ecdf([3, 1, 3, 2]) has quantiles [1, 2, 3] and cdf [0.25, 0.5, 1].
+// Its arrays: sample (F32).
+// Its options: StatsEcdfDevice.
+// It returns the function's outputs by name: quantiles (data), cdf (data), sf (data), n (data), d (data).
+func StatsEcdf(sample Array, opts ...Option) (Outputs, error) {
+	return fnStatsEcdf.call([]fnArray{{"sample", sample, rankAsGiven}}, opts)
+}
+
+// StatsEcdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsEcdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsEcdfDeviceNone sets device to None.
+func StatsEcdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsEcdfEvaluate = &function{path: "stats.ecdf_evaluate"}
+
+// StatsEcdfEvaluate is stats.ecdf_evaluate: The empirical distribution function, or with sf=True the survival function, of an ecdf result at any arguments (the evaluate method of SciPy's ecdf(..).cdf and .sf). Example: ecdf_evaluate([1, 2], [0.5, 1], [0, 1.5]) is [0, 0.5].
+// Its arrays: quantiles (F64); probabilities (F64); x (F64).
+// Its options: StatsEcdfEvaluateSf, StatsEcdfEvaluateDevice.
+// It returns the function's outputs by name: result (data).
+func StatsEcdfEvaluate(quantiles Array, probabilities Array, x Array, opts ...Option) (Outputs, error) {
+	return fnStatsEcdfEvaluate.call([]fnArray{{"quantiles", quantiles, rankAsGiven}, {"probabilities", probabilities, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// StatsEcdfEvaluateSf sets sf: probabilities are the survival function's: 1 below every quantile. Default: False.
+func StatsEcdfEvaluateSf(v bool) Option { return With("sf", Bool(v)) }
+
+// StatsEcdfEvaluateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsEcdfEvaluateDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsEcdfEvaluateDeviceNone sets device to None.
+func StatsEcdfEvaluateDeviceNone() Option { return With("device", None()) }
+
+var fnStatsEcdfConfidenceInterval = &function{path: "stats.ecdf_confidence_interval"}
+
+// StatsEcdfConfidenceInterval is stats.ecdf_confidence_interval: Pointwise confidence interval of the empirical distribution function, or of the survival function, at an ecdf result's quantiles (the confidence_interval method of SciPy's ecdf(..).cdf and .sf), from Greenwood's variance; held to [0, 1], NaN where the variance is undefined (the last value).
+// Its arrays: probabilities (F64); sf (F64); n (F64); d (F64).
+// Its options: StatsEcdfConfidenceIntervalConfidenceLevel, StatsEcdfConfidenceIntervalMethod, StatsEcdfConfidenceIntervalCdf, StatsEcdfConfidenceIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsEcdfConfidenceInterval(probabilities Array, sf Array, n Array, d Array, opts ...Option) (Outputs, error) {
+	return fnStatsEcdfConfidenceInterval.call([]fnArray{{"probabilities", probabilities, rankAsGiven}, {"sf", sf, rankAsGiven}, {"n", n, rankAsGiven}, {"d", d, rankAsGiven}}, opts)
+}
+
+// StatsEcdfConfidenceIntervalConfidenceLevel sets confidence_level (int|float: give a Value, such as Int, Float, Str, Dict or None): The confidence level, in [0, 1]. Default: 0.95.
+func StatsEcdfConfidenceIntervalConfidenceLevel(v Value) Option {
+	return With("confidence_level", v)
+}
+
+// StatsEcdfConfidenceIntervalMethod sets method: 'linear' (Greenwood's interval) or 'log-log' (the exponential Greenwood interval). One of 'linear', 'log-log'. Default: 'linear'.
+func StatsEcdfConfidenceIntervalMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsEcdfConfidenceIntervalCdf sets cdf: The interval is the distribution function's (True) or the survival function's. Default: True.
+func StatsEcdfConfidenceIntervalCdf(v bool) Option { return With("cdf", Bool(v)) }
+
+// StatsEcdfConfidenceIntervalDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsEcdfConfidenceIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsEcdfConfidenceIntervalDeviceNone sets device to None.
+func StatsEcdfConfidenceIntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBinnedStatistic = &function{path: "stats.binned_statistic"}
+
+// StatsBinnedStatistic is stats.binned_statistic: A statistic of the values of the points in each bin of one coordinate (scipy.stats.binned_statistic). The coordinates and values are taken as float32, the values sorted within their bins and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A bin holds its lower edge, the last one both. Example: binned_statistic([0.5, 1.5, 1.5, 2], [1, 2, 4, 6], bins=[0, 1, 2]) has statistic [1, 4].
+// Its arrays: x (F32); values (F32).
+// Its options: StatsBinnedStatisticStatistic, StatsBinnedStatisticBins, StatsBinnedStatisticRange, StatsBinnedStatisticDevice.
+// It returns the function's outputs by name: statistic (data), bin_edges (data), binnumber (data).
+func StatsBinnedStatistic(x Array, values Array, opts ...Option) (Outputs, error) {
+	return fnStatsBinnedStatistic.call([]fnArray{{"x", x, rankAsGiven}, {"values", values, rankAsGiven}}, opts)
+}
+
+// StatsBinnedStatisticStatistic sets statistic: The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN. One of 'mean', 'std', 'median', 'count', 'sum', 'min', 'max'. Default: 'mean'.
+func StatsBinnedStatisticStatistic(v string) Option { return With("statistic", Str(v)) }
+
+// StatsBinnedStatisticBins sets bins (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The number of evenly spaced bins, or the edges, an increasing sequence of two numbers or more. Default: 10.
+func StatsBinnedStatisticBins(v Value) Option { return With("bins", v) }
+
+// StatsBinnedStatisticRange sets range (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The first and last edge of each dimension, one pair after the other (None: the points' own range). Default: None.
+func StatsBinnedStatisticRange(v Value) Option { return With("range", v) }
+
+// StatsBinnedStatisticDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsBinnedStatisticDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBinnedStatisticDeviceNone sets device to None.
+func StatsBinnedStatisticDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBinnedStatistic2d = &function{path: "stats.binned_statistic_2d"}
+
+// StatsBinnedStatistic2d is stats.binned_statistic_2d: A statistic of the values of the points in each bin of two coordinates (scipy.stats.binned_statistic_2d); as binned_statistic otherwise.
+// Its arrays: x (F32); y (F32); values (F32); binEdges (a list of arrays, F32).
+// Its options: StatsBinnedStatistic2dStatistic, StatsBinnedStatistic2dBins, StatsBinnedStatistic2dRange, StatsBinnedStatistic2dExpandBinnumbers, StatsBinnedStatistic2dDevice.
+// It returns the function's outputs by name: statistic (data), x_edge (data), y_edge (data), binnumber (data).
+func StatsBinnedStatistic2d(x Array, y Array, values Array, binEdges []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 4)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"y", y, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"values", values, rankAsGiven})
+	arrays_ = appendList(arrays_, "bin_edges", binEdges, rankAsGiven)
+	return fnStatsBinnedStatistic2d.call(arrays_, opts)
+}
+
+// StatsBinnedStatistic2dStatistic sets statistic: The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN. One of 'mean', 'std', 'median', 'count', 'sum', 'min', 'max'. Default: 'mean'.
+func StatsBinnedStatistic2dStatistic(v string) Option { return With("statistic", Str(v)) }
+
+// StatsBinnedStatistic2dBins sets bins (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The number of evenly spaced bins in every dimension, or a sequence of one number a dimension. Default: 10.
+func StatsBinnedStatistic2dBins(v Value) Option { return With("bins", v) }
+
+// StatsBinnedStatistic2dRange sets range (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The first and last edge of each dimension, one pair after the other (None: the points' own range). Default: None.
+func StatsBinnedStatistic2dRange(v Value) Option { return With("range", v) }
+
+// StatsBinnedStatistic2dExpandBinnumbers sets expand_binnumbers: Answer the points' bins one row a dimension, not as one number. Default: False.
+func StatsBinnedStatistic2dExpandBinnumbers(v bool) Option {
+	return With("expand_binnumbers", Bool(v))
+}
+
+// StatsBinnedStatistic2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsBinnedStatistic2dDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBinnedStatistic2dDeviceNone sets device to None.
+func StatsBinnedStatistic2dDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBinnedStatisticDd = &function{path: "stats.binned_statistic_dd", forms: []outputForm{{name: "bin_edges", nested: true}}}
+
+// StatsBinnedStatisticDd is stats.binned_statistic_dd: A statistic of the values of the points in each bin of up to seven coordinates (scipy.stats.binned_statistic_dd); as binned_statistic otherwise.
+// Its arrays: sample (F32); values (F32); binEdges (a list of arrays, F32).
+// Its options: StatsBinnedStatisticDdStatistic, StatsBinnedStatisticDdBins, StatsBinnedStatisticDdRange, StatsBinnedStatisticDdExpandBinnumbers, StatsBinnedStatisticDdBinnedStatisticResult, StatsBinnedStatisticDdDevice.
+// It returns the function's outputs by name: statistic (data), bin_edges (data), binnumber (data). A list output's items are Items(name).
+func StatsBinnedStatisticDd(sample Array, values Array, binEdges []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"sample", sample, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"values", values, rankAsGiven})
+	arrays_ = appendList(arrays_, "bin_edges", binEdges, rankAsGiven)
+	return fnStatsBinnedStatisticDd.call(arrays_, opts)
+}
+
+// StatsBinnedStatisticDdStatistic sets statistic: The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN. One of 'mean', 'std', 'median', 'count', 'sum', 'min', 'max'. Default: 'mean'.
+func StatsBinnedStatisticDdStatistic(v string) Option { return With("statistic", Str(v)) }
+
+// StatsBinnedStatisticDdBins sets bins (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The number of evenly spaced bins in every dimension, or a sequence of one number a dimension. Default: 10.
+func StatsBinnedStatisticDdBins(v Value) Option { return With("bins", v) }
+
+// StatsBinnedStatisticDdRange sets range (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The first and last edge of each dimension, one pair after the other (None: the points' own range). Default: None.
+func StatsBinnedStatisticDdRange(v Value) Option { return With("range", v) }
+
+// StatsBinnedStatisticDdExpandBinnumbers sets expand_binnumbers: Answer the points' bins one row a dimension, not as one number. Default: False.
+func StatsBinnedStatisticDdExpandBinnumbers(v bool) Option {
+	return With("expand_binnumbers", Bool(v))
+}
+
+// StatsBinnedStatisticDdBinnedStatisticResult sets binned_statistic_result (None: give a Value, such as Int, Float, Str, Dict or None): Only None: give an earlier result's edges as bin_edges. Default: None.
+func StatsBinnedStatisticDdBinnedStatisticResult(v Value) Option {
+	return With("binned_statistic_result", v)
+}
+
+// StatsBinnedStatisticDdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsBinnedStatisticDdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBinnedStatisticDdDeviceNone sets device to None.
+func StatsBinnedStatisticDdDeviceNone() Option { return With("device", None()) }
+
 var fnStatsCauchyPdf = &function{path: "stats.cauchy.pdf"}
 
 // StatsCauchyPdf is stats.cauchy.pdf: Probability density function of the Cauchy distribution, as scipy.stats.cauchy.pdf(x, loc=0, scale=1): 1 / (pi (1 + z^2) scale); 0 outside the support.
@@ -34708,6 +38777,298 @@ func StatsChiNnlfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsChiNnlfDeviceNone sets device to None.
 func StatsChiNnlfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsContingencyCrosstab = &function{path: "stats.contingency.crosstab", forms: []outputForm{{name: "elements", nested: true}}}
+
+// StatsContingencyCrosstab is stats.contingency.crosstab: Table of counts for each combination of the different values of one or more variables (scipy.stats.contingency.crosstab). The values are taken as float32, compared exactly and counted in integers, so the same bits come out on the CPU and on every GPU; the NaNs of a variable are one value, after the others. Example: crosstab([1, 2, 1, 1], [5, 7, 7, 5]) has elements [1, 2] and [5, 7] and count [[2, 1], [0, 1]].
+// Its arrays: args (a list of arrays, F32); levels (a list of arrays, F32).
+// Its options: StatsContingencyCrosstabSparse, StatsContingencyCrosstabDevice.
+// It returns the function's outputs by name: elements (data), count (data). A list output's items are Items(name).
+func StatsContingencyCrosstab(args []Array, levels []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 2)
+	arrays_ = appendList(arrays_, "args", args, rankAsGiven)
+	arrays_ = appendList(arrays_, "levels", levels, rankAsGiven)
+	return fnStatsContingencyCrosstab.call(arrays_, opts)
+}
+
+// StatsContingencyCrosstabSparse sets sparse: Only False: the table is dense. Default: False.
+func StatsContingencyCrosstabSparse(v bool) Option { return With("sparse", Bool(v)) }
+
+// StatsContingencyCrosstabDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsContingencyCrosstabDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsContingencyCrosstabDeviceNone sets device to None.
+func StatsContingencyCrosstabDeviceNone() Option { return With("device", None()) }
+
+var fnStatsContingencyMargins = &function{path: "stats.contingency.margins", forms: []outputForm{{name: "margins", nested: true}}}
+
+// StatsContingencyMargins is stats.contingency.margins: The marginal sums of an array (scipy.stats.contingency.margins): for each axis the sums over all the others, every axis kept. Summed in float64 in C order, so the same bits come out on the CPU and on every GPU. Example: margins([[1, 2, 3], [4, 5, 6]]) is [[6], [15]] and [[5, 7, 9]].
+// Its arrays: a (F64).
+// Its options: StatsContingencyMarginsDevice.
+// It returns the function's outputs by name: margins (data). A list output's items are Items(name).
+func StatsContingencyMargins(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsContingencyMargins.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsContingencyMarginsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsContingencyMarginsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsContingencyMarginsDeviceNone sets device to None.
+func StatsContingencyMarginsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsContingencyExpectedFreq = &function{path: "stats.contingency.expected_freq"}
+
+// StatsContingencyExpectedFreq is stats.contingency.expected_freq: The expected frequencies of a contingency table under independence (scipy.stats.contingency.expected_freq): the product of the table's marginal sums over its total to the power ndim - 1. The counts are summed in float32 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: expected_freq([[10, 10, 20], [20, 20, 20]]) is [[12, 12, 16], [18, 18, 24]].
+// Its arrays: observed (F32).
+// Its options: StatsContingencyExpectedFreqDevice.
+// It returns the function's outputs by name: result (data).
+func StatsContingencyExpectedFreq(observed Array, opts ...Option) (Outputs, error) {
+	return fnStatsContingencyExpectedFreq.call([]fnArray{{"observed", observed, rankAsGiven}}, opts)
+}
+
+// StatsContingencyExpectedFreqDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsContingencyExpectedFreqDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsContingencyExpectedFreqDeviceNone sets device to None.
+func StatsContingencyExpectedFreqDeviceNone() Option { return With("device", None()) }
+
+var fnStatsContingencyAssociation = &function{path: "stats.contingency.association"}
+
+// StatsContingencyAssociation is stats.contingency.association: The degree of association between two nominal variables (scipy.stats.contingency.association) from chi2_contingency's statistic over the total, phi^2: Cramer's V, Tschuprow's T or Pearson's contingency coefficient, 0 for none. The counts are summed in float32 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: association([[10, 0], [0, 10]]) is 1.0.
+// Its arrays: observed (F32).
+// Its options: StatsContingencyAssociationMethod, StatsContingencyAssociationCorrection, StatsContingencyAssociationLambda, StatsContingencyAssociationDevice.
+// It returns the function's outputs by name: result (data).
+func StatsContingencyAssociation(observed Array, opts ...Option) (Outputs, error) {
+	return fnStatsContingencyAssociation.call([]fnArray{{"observed", observed, rankAsGiven}}, opts)
+}
+
+// StatsContingencyAssociationMethod sets method: The measure: 'cramer', 'tschuprow' or 'pearson'. One of 'cramer', 'tschuprow', 'pearson'. Default: 'cramer'.
+func StatsContingencyAssociationMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsContingencyAssociationCorrection sets correction: As chi2_contingency's: Yates' correction when there is one degree of freedom. Default: False.
+func StatsContingencyAssociationCorrection(v bool) Option { return With("correction", Bool(v)) }
+
+// StatsContingencyAssociationLambda sets lambda_ (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): As chi2_contingency's: the power of the power divergence, or the name of a member of the family. One of 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'. Default: None.
+func StatsContingencyAssociationLambda(v Value) Option { return With("lambda_", v) }
+
+// StatsContingencyAssociationDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsContingencyAssociationDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsContingencyAssociationDeviceNone sets device to None.
+func StatsContingencyAssociationDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletPdf = &function{path: "stats.dirichlet.pdf"}
+
+// StatsDirichletPdf is stats.dirichlet.pdf: Density of the Dirichlet distribution (scipy.stats.dirichlet.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet.pdf([0.25, 0.75], [2, 1]) is 0.5.
+// Its arrays: x (F64); alpha (F64).
+// Its options: StatsDirichletPdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletPdf(x Array, alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletPdf.call([]fnArray{{"x", x, rankAsGiven}, {"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletPdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletPdfDeviceNone sets device to None.
+func StatsDirichletPdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletLogpdf = &function{path: "stats.dirichlet.logpdf"}
+
+// StatsDirichletLogpdf is stats.dirichlet.logpdf: Logarithm of the density of the Dirichlet distribution (scipy.stats.dirichlet.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet.logpdf([0.25, 0.75], [2, 1]) is log(0.5).
+// Its arrays: x (F64); alpha (F64).
+// Its options: StatsDirichletLogpdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletLogpdf(x Array, alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletLogpdf.call([]fnArray{{"x", x, rankAsGiven}, {"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletLogpdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletLogpdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletLogpdfDeviceNone sets device to None.
+func StatsDirichletLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletRvs = &function{path: "stats.dirichlet.rvs"}
+
+// StatsDirichletRvs is stats.dirichlet.rvs: Random draws from the Dirichlet distribution (scipy.stats.dirichlet.rvs), float64: gamma draws over their sum, each the quantile of uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.dirichlet.rvs([1, 2, 3], size=2, random_state=0) gives two rows that add up to 1.
+// Its arrays: alpha (F64).
+// Its options: StatsDirichletRvsSize, StatsDirichletRvsRandomState, StatsDirichletRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletRvs(alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletRvs.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; None is one draw without an axis of its own. Default: (1).
+func StatsDirichletRvsSize(v Value) Option { return With("size", v) }
+
+// StatsDirichletRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsDirichletRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsDirichletRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletRvsDeviceNone sets device to None.
+func StatsDirichletRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletEntropy = &function{path: "stats.dirichlet.entropy"}
+
+// StatsDirichletEntropy is stats.dirichlet.entropy: Differential entropy of the Dirichlet distribution (scipy.stats.dirichlet.entropy), float64. Example: stats.dirichlet.entropy([2, 1]) is 1/2 - log(2).
+// Its arrays: alpha (F64).
+// Its options: StatsDirichletEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletEntropy(alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletEntropy.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletEntropyDeviceNone sets device to None.
+func StatsDirichletEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletMean = &function{path: "stats.dirichlet.mean"}
+
+// StatsDirichletMean is stats.dirichlet.mean: Mean of the Dirichlet distribution (scipy.stats.dirichlet.mean): alpha over its sum, float64. Example: stats.dirichlet.mean([1, 3]) is [0.25, 0.75].
+// Its arrays: alpha (F64).
+// Its options: StatsDirichletMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletMean(alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletMean.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletMeanDeviceNone sets device to None.
+func StatsDirichletMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletVar = &function{path: "stats.dirichlet.var"}
+
+// StatsDirichletVar is stats.dirichlet.var: Variance of the Dirichlet distribution (scipy.stats.dirichlet.var), float64. Example: stats.dirichlet.var([1, 3]) is [0.0375, 0.0375].
+// Its arrays: alpha (F64).
+// Its options: StatsDirichletVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletVar(alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletVar.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletVarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletVarDeviceNone sets device to None.
+func StatsDirichletVarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletCov = &function{path: "stats.dirichlet.cov"}
+
+// StatsDirichletCov is stats.dirichlet.cov: Covariance matrix of the Dirichlet distribution (scipy.stats.dirichlet.cov), float64. Example: stats.dirichlet.cov([1, 3]) is [[0.0375, -0.0375], [-0.0375, 0.0375]].
+// Its arrays: alpha (F64).
+// Its options: StatsDirichletCovDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletCov(alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletCov.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletCovDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletCovDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletCovDeviceNone sets device to None.
+func StatsDirichletCovDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletMultinomialPmf = &function{path: "stats.dirichlet_multinomial.pmf"}
+
+// StatsDirichletMultinomialPmf is stats.dirichlet_multinomial.pmf: Probability mass of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.pmf), float64; 0 for counts that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet_multinomial.pmf([1, 1], [1, 1], 2) is 1/3.
+// Its arrays: x (F64); alpha (F64).
+// Its options: StatsDirichletMultinomialPmfN, StatsDirichletMultinomialPmfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletMultinomialPmf(x Array, alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletMultinomialPmf.call([]fnArray{{"x", x, rankAsGiven}, {"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletMultinomialPmfN sets n (int|float: give a Value, such as Int, Float, Str, Dict or None): The number of trials, a non-negative whole number. Required.
+func StatsDirichletMultinomialPmfN(v Value) Option { return With("n", v) }
+
+// StatsDirichletMultinomialPmfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletMultinomialPmfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletMultinomialPmfDeviceNone sets device to None.
+func StatsDirichletMultinomialPmfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletMultinomialLogpmf = &function{path: "stats.dirichlet_multinomial.logpmf"}
+
+// StatsDirichletMultinomialLogpmf is stats.dirichlet_multinomial.logpmf: Logarithm of the probability mass of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet_multinomial.logpmf([1, 1], [1, 1], 2) is -log(3).
+// Its arrays: x (F64); alpha (F64).
+// Its options: StatsDirichletMultinomialLogpmfN, StatsDirichletMultinomialLogpmfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletMultinomialLogpmf(x Array, alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletMultinomialLogpmf.call([]fnArray{{"x", x, rankAsGiven}, {"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletMultinomialLogpmfN sets n (int|float: give a Value, such as Int, Float, Str, Dict or None): The number of trials, a non-negative whole number. Required.
+func StatsDirichletMultinomialLogpmfN(v Value) Option { return With("n", v) }
+
+// StatsDirichletMultinomialLogpmfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletMultinomialLogpmfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletMultinomialLogpmfDeviceNone sets device to None.
+func StatsDirichletMultinomialLogpmfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletMultinomialMean = &function{path: "stats.dirichlet_multinomial.mean"}
+
+// StatsDirichletMultinomialMean is stats.dirichlet_multinomial.mean: Mean of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.mean), float64. Example: stats.dirichlet_multinomial.mean([1, 1], 2) is [1, 1].
+// Its arrays: alpha (F64).
+// Its options: StatsDirichletMultinomialMeanN, StatsDirichletMultinomialMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletMultinomialMean(alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletMultinomialMean.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletMultinomialMeanN sets n (int|float: give a Value, such as Int, Float, Str, Dict or None): The number of trials, a non-negative whole number. Required.
+func StatsDirichletMultinomialMeanN(v Value) Option { return With("n", v) }
+
+// StatsDirichletMultinomialMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletMultinomialMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletMultinomialMeanDeviceNone sets device to None.
+func StatsDirichletMultinomialMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletMultinomialVar = &function{path: "stats.dirichlet_multinomial.var"}
+
+// StatsDirichletMultinomialVar is stats.dirichlet_multinomial.var: Variance of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.var), float64. Example: stats.dirichlet_multinomial.var([1, 1], 2) is [2/3, 2/3].
+// Its arrays: alpha (F64).
+// Its options: StatsDirichletMultinomialVarN, StatsDirichletMultinomialVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletMultinomialVar(alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletMultinomialVar.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletMultinomialVarN sets n (int|float: give a Value, such as Int, Float, Str, Dict or None): The number of trials, a non-negative whole number. Required.
+func StatsDirichletMultinomialVarN(v Value) Option { return With("n", v) }
+
+// StatsDirichletMultinomialVarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletMultinomialVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletMultinomialVarDeviceNone sets device to None.
+func StatsDirichletMultinomialVarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirichletMultinomialCov = &function{path: "stats.dirichlet_multinomial.cov"}
+
+// StatsDirichletMultinomialCov is stats.dirichlet_multinomial.cov: Covariance matrix of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.cov), float64. Example: stats.dirichlet_multinomial.cov([1, 1], 2) is [[2/3, -2/3], [-2/3, 2/3]].
+// Its arrays: alpha (F64).
+// Its options: StatsDirichletMultinomialCovN, StatsDirichletMultinomialCovDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDirichletMultinomialCov(alpha Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirichletMultinomialCov.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
+}
+
+// StatsDirichletMultinomialCovN sets n (int|float: give a Value, such as Int, Float, Str, Dict or None): The number of trials, a non-negative whole number. Required.
+func StatsDirichletMultinomialCovN(v Value) Option { return With("n", v) }
+
+// StatsDirichletMultinomialCovDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirichletMultinomialCovDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirichletMultinomialCovDeviceNone sets device to None.
+func StatsDirichletMultinomialCovDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponPdf = &function{path: "stats.expon.pdf"}
 
@@ -38237,6 +42598,151 @@ func StatsGompertzNnlfDevice(v string) Option { return With("device", Str(v)) }
 // StatsGompertzNnlfDeviceNone sets device to None.
 func StatsGompertzNnlfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsCramervonmises = &function{path: "stats.cramervonmises"}
+
+// StatsCramervonmises is stats.cramervonmises: One-sample Cramer-von Mises test (scipy.stats.cramervonmises): the squared distance of the sample's distribution function from that of a named distribution, and its p-value from the limit law with its first correction for the sample's size (Csorgo and Faraway 1996). The sample is taken as float32 and sorted exactly, everything else is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: cramervonmises([0.25, 0.75], 'uniform') has statistic 1/24 and pvalue 1.0.
+// Its arrays: rvs (F32).
+// Its options: StatsCramervonmisesCdf, StatsCramervonmisesArgs, StatsCramervonmisesAxis, StatsCramervonmisesNanPolicy, StatsCramervonmisesKeepdims, StatsCramervonmisesDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsCramervonmises(rvs Array, opts ...Option) (Outputs, error) {
+	return fnStatsCramervonmises.call([]fnArray{{"rvs", rvs, rankAsGiven}}, opts)
+}
+
+// StatsCramervonmisesCdf sets cdf: The reference distribution, by its name in this module; a function is not called back. One of 'norm', 't', 'chi2', 'f', 'beta', 'gamma', 'expon', 'lognorm', 'uniform', 'weibull_min', 'weibull_max', 'cauchy', 'logistic', 'laplace', 'gumbel_r', 'gumbel_l', 'genextreme', 'pareto', 'genpareto', 'rayleigh', 'invgamma', 'invgauss', 'halfnorm', 'halfcauchy', 'truncnorm', 'triang', 'powerlaw', 'loggamma', 'fisk', 'maxwell', 'chi', 'exponweib', 'exponpow', 'gompertz', 'loglaplace', 'vonmises', 'nct', 'ncx2', 'ncf', 'skewnorm', 'johnsonsu', 'johnsonsb'. Required.
+func StatsCramervonmisesCdf(v string) Option { return With("cdf", Str(v)) }
+
+// StatsCramervonmisesArgs sets args (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale. Default: ().
+func StatsCramervonmisesArgs(v Value) Option { return With("args", v) }
+
+// StatsCramervonmisesAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsCramervonmisesAxis(v Value) Option { return With("axis", v) }
+
+// StatsCramervonmisesNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsCramervonmisesNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsCramervonmisesKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsCramervonmisesKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsCramervonmisesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsCramervonmisesDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsCramervonmisesDeviceNone sets device to None.
+func StatsCramervonmisesDeviceNone() Option { return With("device", None()) }
+
+var fnStatsCramervonmises2samp = &function{path: "stats.cramervonmises_2samp"}
+
+// StatsCramervonmises2samp is stats.cramervonmises_2samp: Two-sample Cramer-von Mises test (scipy.stats.cramervonmises_2samp, Anderson 1962): whether two samples come from one distribution. The exact p-value counts every order of the two samples; 'auto' takes it where neither has more than 20 values, else the limit law of the normalized statistic. The samples are taken as float32 and ranked exactly, in integers, so the same bits come out on the CPU and on every GPU. Example: cramervonmises_2samp([1, 2], [3, 4]) has statistic 0.375 and pvalue 1/3.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsCramervonmises2sampMethod, StatsCramervonmises2sampAxis, StatsCramervonmises2sampNanPolicy, StatsCramervonmises2sampKeepdims, StatsCramervonmises2sampDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsCramervonmises2samp(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsCramervonmises2samp.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsCramervonmises2sampMethod sets method: How the p-value is formed: 'auto', 'asymptotic' or 'exact'. One of 'auto', 'asymptotic', 'exact'. Default: 'auto'.
+func StatsCramervonmises2sampMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsCramervonmises2sampAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsCramervonmises2sampAxis(v Value) Option { return With("axis", v) }
+
+// StatsCramervonmises2sampNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsCramervonmises2sampNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsCramervonmises2sampKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsCramervonmises2sampKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsCramervonmises2sampDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsCramervonmises2sampDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsCramervonmises2sampDeviceNone sets device to None.
+func StatsCramervonmises2sampDeviceNone() Option { return With("device", None()) }
+
+var fnStatsAndersonKsamp = &function{path: "stats.anderson_ksamp"}
+
+// StatsAndersonKsamp is stats.anderson_ksamp: Anderson-Darling test that two or more samples come from one distribution (scipy.stats.anderson_ksamp with variant given; Scholz and Stephens 1987). The statistic is standardized; its p-value is interpolated in the published table of critical values and held to its range, 0.001 to 0.25, with a warning. The samples are taken as float32 and compared exactly, the sums formed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: anderson_ksamp([[1, 2], [3, 4]], variant='right') has statistic sqrt(2).
+// Its arrays: samples (a list of arrays, F32).
+// Its options: StatsAndersonKsampVariant, StatsAndersonKsampMethod, StatsAndersonKsampDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsAndersonKsamp(samples []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "samples", samples, rankAsGiven)
+	return fnStatsAndersonKsamp.call(arrays_, opts)
+}
+
+// StatsAndersonKsampVariant sets variant: How equal values are counted: 'midrank' by half, 'right' up to and with them, 'continuous' as if there were none. One of 'midrank', 'right', 'continuous'. Default: 'midrank'.
+func StatsAndersonKsampVariant(v string) Option { return With("variant", Str(v)) }
+
+// StatsAndersonKsampMethod sets method (None: give a Value, such as Int, Float, Str, Dict or None): Only None: the p-value is interpolated in the published table. Default: None.
+func StatsAndersonKsampMethod(v Value) Option { return With("method", v) }
+
+// StatsAndersonKsampDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsAndersonKsampDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsAndersonKsampDeviceNone sets device to None.
+func StatsAndersonKsampDeviceNone() Option { return With("device", None()) }
+
+var fnStatsEppsSingleton2samp = &function{path: "stats.epps_singleton_2samp"}
+
+// StatsEppsSingleton2samp is stats.epps_singleton_2samp: Epps-Singleton test that two samples come from one distribution (scipy.stats.epps_singleton_2samp): the distance of their empirical characteristic functions at the points t over half the pooled interquartile range, against the chi-square distribution; it needs no continuous distribution. The samples are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Fewer than five values in a sample, or an infinite one, give NaN. Example: epps_singleton_2samp([1, 2, 3, 4, 5], [1, 2, 3, 4, 5]) has statistic 0.0 and pvalue 1.0.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsEppsSingleton2sampT, StatsEppsSingleton2sampAxis, StatsEppsSingleton2sampNanPolicy, StatsEppsSingleton2sampKeepdims, StatsEppsSingleton2sampDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsEppsSingleton2samp(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsEppsSingleton2samp.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsEppsSingleton2sampT sets t (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): The points where the characteristic functions are compared: at most 16 positive numbers. Default: (0.4, 0.8).
+func StatsEppsSingleton2sampT(v Value) Option { return With("t", v) }
+
+// StatsEppsSingleton2sampAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsEppsSingleton2sampAxis(v Value) Option { return With("axis", v) }
+
+// StatsEppsSingleton2sampNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsEppsSingleton2sampNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsEppsSingleton2sampKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsEppsSingleton2sampKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsEppsSingleton2sampDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsEppsSingleton2sampDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsEppsSingleton2sampDeviceNone sets device to None.
+func StatsEppsSingleton2sampDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGoodnessOfFit = &function{path: "stats.goodness_of_fit"}
+
+// StatsGoodnessOfFit is stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood, samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
+// Its arrays: data (F32).
+// Its options: StatsGoodnessOfFitDist, StatsGoodnessOfFitKnownLoc, StatsGoodnessOfFitKnownScale, StatsGoodnessOfFitStatistic, StatsGoodnessOfFitNMcSamples, StatsGoodnessOfFitRng, StatsGoodnessOfFitDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), null_distribution (data), loc (data), scale (data).
+func StatsGoodnessOfFit(data Array, opts ...Option) (Outputs, error) {
+	return fnStatsGoodnessOfFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// StatsGoodnessOfFitDist sets dist: The distribution family, by name: 'norm', 'expon', 'uniform' or 'laplace'. One of 'norm', 'expon', 'uniform', 'laplace'. Required.
+func StatsGoodnessOfFitDist(v string) Option { return With("dist", Str(v)) }
+
+// StatsGoodnessOfFitKnownLoc sets known_loc (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): The location, SciPy's known_params={'loc': ..} (None: fitted). Default: None.
+func StatsGoodnessOfFitKnownLoc(v Value) Option { return With("known_loc", v) }
+
+// StatsGoodnessOfFitKnownScale sets known_scale (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): The scale, SciPy's known_params={'scale': ..}, positive (None: fitted). Default: None.
+func StatsGoodnessOfFitKnownScale(v Value) Option { return With("known_scale", v) }
+
+// StatsGoodnessOfFitStatistic sets statistic: The distance from the fit: Anderson-Darling's, Kolmogorov-Smirnov's, Cramer-von Mises' or Filliben's correlation (small is far). One of 'ad', 'ks', 'cvm', 'filliben'. Default: 'ad'.
+func StatsGoodnessOfFitStatistic(v string) Option { return With("statistic", Str(v)) }
+
+// StatsGoodnessOfFitNMcSamples sets n_mc_samples: How many samples are drawn from the fitted distribution. Default: 9999.
+func StatsGoodnessOfFitNMcSamples(v int64) Option { return With("n_mc_samples", Int(v)) }
+
+// StatsGoodnessOfFitRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call, where SciPy draws new ones. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsGoodnessOfFitRng(v Value) Option { return With("rng", v) }
+
+// StatsGoodnessOfFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsGoodnessOfFitDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGoodnessOfFitDeviceNone sets device to None.
+func StatsGoodnessOfFitDeviceNone() Option { return With("device", None()) }
+
 var fnStatsGumbelLPdf = &function{path: "stats.gumbel_l.pdf"}
 
 // StatsGumbelLPdf is stats.gumbel_l.pdf: Probability density function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.pdf(x, loc=0, scale=1): exp(z - exp(z)) / scale; 0 outside the support.
@@ -40609,6 +45115,145 @@ func StatsInvgaussNnlfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsInvgaussNnlfDeviceNone sets device to None.
 func StatsInvgaussNnlfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsInvwishartPdf = &function{path: "stats.invwishart.pdf"}
+
+// StatsInvwishartPdf is stats.invwishart.pdf: Density of the inverse Wishart distribution (scipy.stats.invwishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.invwishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).
+// Its arrays: x (F64); scale (F64).
+// Its options: StatsInvwishartPdfDf, StatsInvwishartPdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsInvwishartPdf(x Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsInvwishartPdf.call([]fnArray{{"x", x, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsInvwishartPdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsInvwishartPdfDf(v Value) Option { return With("df", v) }
+
+// StatsInvwishartPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsInvwishartPdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsInvwishartPdfDeviceNone sets device to None.
+func StatsInvwishartPdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsInvwishartLogpdf = &function{path: "stats.invwishart.logpdf"}
+
+// StatsInvwishartLogpdf is stats.invwishart.logpdf: Logarithm of the density of the inverse Wishart distribution (scipy.stats.invwishart.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.invwishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is -1 - log(4 pi).
+// Its arrays: x (F64); scale (F64).
+// Its options: StatsInvwishartLogpdfDf, StatsInvwishartLogpdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsInvwishartLogpdf(x Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsInvwishartLogpdf.call([]fnArray{{"x", x, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsInvwishartLogpdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsInvwishartLogpdfDf(v Value) Option { return With("df", v) }
+
+// StatsInvwishartLogpdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsInvwishartLogpdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsInvwishartLogpdfDeviceNone sets device to None.
+func StatsInvwishartLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsInvwishartMode = &function{path: "stats.invwishart.mode"}
+
+// StatsInvwishartMode is stats.invwishart.mode: Mode of the inverse Wishart distribution (scipy.stats.invwishart.mode): scale / (df + d + 1), float64. Example: stats.invwishart.mode(5, [[2, 1], [1, 2]]) is [[0.25, 0.125], [0.125, 0.25]].
+// Its arrays: scale (F64).
+// Its options: StatsInvwishartModeDf, StatsInvwishartModeDevice.
+// It returns the function's outputs by name: result (data).
+func StatsInvwishartMode(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsInvwishartMode.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsInvwishartModeDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsInvwishartModeDf(v Value) Option { return With("df", v) }
+
+// StatsInvwishartModeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsInvwishartModeDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsInvwishartModeDeviceNone sets device to None.
+func StatsInvwishartModeDeviceNone() Option { return With("device", None()) }
+
+var fnStatsInvwishartRvs = &function{path: "stats.invwishart.rvs"}
+
+// StatsInvwishartRvs is stats.invwishart.rvs: Random draws from the inverse Wishart distribution (scipy.stats.invwishart.rvs), float64, by Bartlett's decomposition: normal and chi-square draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.invwishart.rvs(3, [[1, 0], [0, 1]], size=4, random_state=0) gives four 2 x 2 matrices.
+// Its arrays: scale (F64).
+// Its options: StatsInvwishartRvsDf, StatsInvwishartRvsSize, StatsInvwishartRvsRandomState, StatsInvwishartRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsInvwishartRvs(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsInvwishartRvs.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsInvwishartRvsDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsInvwishartRvsDf(v Value) Option { return With("df", v) }
+
+// StatsInvwishartRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1).
+func StatsInvwishartRvsSize(v Value) Option { return With("size", v) }
+
+// StatsInvwishartRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsInvwishartRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsInvwishartRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsInvwishartRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsInvwishartRvsDeviceNone sets device to None.
+func StatsInvwishartRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsInvwishartEntropy = &function{path: "stats.invwishart.entropy"}
+
+// StatsInvwishartEntropy is stats.invwishart.entropy: Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
+// Its arrays: scale (F64).
+// Its options: StatsInvwishartEntropyDf, StatsInvwishartEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsInvwishartEntropy(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsInvwishartEntropy.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsInvwishartEntropyDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsInvwishartEntropyDf(v Value) Option { return With("df", v) }
+
+// StatsInvwishartEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsInvwishartEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsInvwishartEntropyDeviceNone sets device to None.
+func StatsInvwishartEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsInvwishartMean = &function{path: "stats.invwishart.mean"}
+
+// StatsInvwishartMean is stats.invwishart.mean: Mean of the inverse Wishart distribution (scipy.stats.invwishart.mean): scale / (df - d - 1), float64; None for df up to d + 1. Example: stats.invwishart.mean(5, [[2, 1], [1, 2]]) is [[1, 0.5], [0.5, 1]].
+// Its arrays: scale (F64).
+// Its options: StatsInvwishartMeanDf, StatsInvwishartMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsInvwishartMean(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsInvwishartMean.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsInvwishartMeanDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsInvwishartMeanDf(v Value) Option { return With("df", v) }
+
+// StatsInvwishartMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsInvwishartMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsInvwishartMeanDeviceNone sets device to None.
+func StatsInvwishartMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsInvwishartVar = &function{path: "stats.invwishart.var"}
+
+// StatsInvwishartVar is stats.invwishart.var: Variance of each element of the inverse Wishart distribution (scipy.stats.invwishart.var), float64; None for df up to d + 3. Example: stats.invwishart.var(6, [[2, 1], [1, 2]]) is [[8/9, 17/36], [17/36, 8/9]].
+// Its arrays: scale (F64).
+// Its options: StatsInvwishartVarDf, StatsInvwishartVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsInvwishartVar(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsInvwishartVar.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsInvwishartVarDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsInvwishartVarDf(v Value) Option { return With("df", v) }
+
+// StatsInvwishartVarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsInvwishartVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsInvwishartVarDeviceNone sets device to None.
+func StatsInvwishartVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsbPdf = &function{path: "stats.johnsonsb.pdf"}
 
@@ -43235,6 +47880,76 @@ func StatsLognormNnlfDevice(v string) Option { return With("device", Str(v)) }
 // StatsLognormNnlfDeviceNone sets device to None.
 func StatsLognormNnlfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsMatrixNormalPdf = &function{path: "stats.matrix_normal.pdf"}
+
+// StatsMatrixNormalPdf is stats.matrix_normal.pdf: Density of the matrix normal distribution (scipy.stats.matrix_normal.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.matrix_normal.pdf([[0, 0]], colcov=[[1, 0], [0, 1]]) is 1 / (2 pi).
+// Its arrays: x (F64); mean (F64, nil: not given); rowcov (F64, nil: not given); colcov (F64, nil: not given).
+// Its options: StatsMatrixNormalPdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMatrixNormalPdf(x Array, mean Array, rowcov Array, colcov Array, opts ...Option) (Outputs, error) {
+	return fnStatsMatrixNormalPdf.call([]fnArray{{"X", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"rowcov", rowcov, rankAsGiven}, {"colcov", colcov, rankAsGiven}}, opts)
+}
+
+// StatsMatrixNormalPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMatrixNormalPdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMatrixNormalPdfDeviceNone sets device to None.
+func StatsMatrixNormalPdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMatrixNormalLogpdf = &function{path: "stats.matrix_normal.logpdf"}
+
+// StatsMatrixNormalLogpdf is stats.matrix_normal.logpdf: Logarithm of the density of the matrix normal distribution (scipy.stats.matrix_normal.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.matrix_normal.logpdf([[0, 0]], colcov=[[1, 0], [0, 1]]) is -log(2 pi).
+// Its arrays: x (F64); mean (F64, nil: not given); rowcov (F64, nil: not given); colcov (F64, nil: not given).
+// Its options: StatsMatrixNormalLogpdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMatrixNormalLogpdf(x Array, mean Array, rowcov Array, colcov Array, opts ...Option) (Outputs, error) {
+	return fnStatsMatrixNormalLogpdf.call([]fnArray{{"X", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"rowcov", rowcov, rankAsGiven}, {"colcov", colcov, rankAsGiven}}, opts)
+}
+
+// StatsMatrixNormalLogpdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMatrixNormalLogpdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMatrixNormalLogpdfDeviceNone sets device to None.
+func StatsMatrixNormalLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMatrixNormalRvs = &function{path: "stats.matrix_normal.rvs"}
+
+// StatsMatrixNormalRvs is stats.matrix_normal.rvs: Random draws from the matrix normal distribution (scipy.stats.matrix_normal.rvs), float64: the mean plus a matrix of standard normal draws between the two covariances' Cholesky factors, each draw the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.matrix_normal.rvs([[0, 0]], colcov=[[1, 0], [0, 1]], size=3, random_state=0) gives three 1 x 2 matrices.
+// Its arrays: mean (F64, nil: not given); rowcov (F64, nil: not given); colcov (F64, nil: not given).
+// Its options: StatsMatrixNormalRvsSize, StatsMatrixNormalRvsRandomState, StatsMatrixNormalRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMatrixNormalRvs(mean Array, rowcov Array, colcov Array, opts ...Option) (Outputs, error) {
+	return fnStatsMatrixNormalRvs.call([]fnArray{{"mean", mean, rankAsGiven}, {"rowcov", rowcov, rankAsGiven}, {"colcov", colcov, rankAsGiven}}, opts)
+}
+
+// StatsMatrixNormalRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; one draw has no axis of its own. Default: (1).
+func StatsMatrixNormalRvsSize(v Value) Option { return With("size", v) }
+
+// StatsMatrixNormalRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsMatrixNormalRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsMatrixNormalRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMatrixNormalRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMatrixNormalRvsDeviceNone sets device to None.
+func StatsMatrixNormalRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMatrixNormalEntropy = &function{path: "stats.matrix_normal.entropy"}
+
+// StatsMatrixNormalEntropy is stats.matrix_normal.entropy: Differential entropy of the matrix normal distribution (scipy.stats.matrix_normal.entropy), float64. Example: stats.matrix_normal.entropy([[1]], [[1]]) is (1 + log(2 pi)) / 2.
+// Its arrays: rowcov (F64, nil: not given); colcov (F64, nil: not given).
+// Its options: StatsMatrixNormalEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMatrixNormalEntropy(rowcov Array, colcov Array, opts ...Option) (Outputs, error) {
+	return fnStatsMatrixNormalEntropy.call([]fnArray{{"rowcov", rowcov, rankAsGiven}, {"colcov", colcov, rankAsGiven}}, opts)
+}
+
+// StatsMatrixNormalEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMatrixNormalEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMatrixNormalEntropyDeviceNone sets device to None.
+func StatsMatrixNormalEntropyDeviceNone() Option { return With("device", None()) }
+
 var fnStatsMaxwellPdf = &function{path: "stats.maxwell.pdf"}
 
 // StatsMaxwellPdf is stats.maxwell.pdf: Probability density function of the Maxwell distribution, as scipy.stats.maxwell.pdf(x, loc=0, scale=1): sqrt(2 / pi) z^2 exp(-z^2 / 2) / scale; 0 outside the support.
@@ -43603,6 +48318,553 @@ func StatsMaxwellNnlfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsMaxwellNnlfDeviceNone sets device to None.
 func StatsMaxwellNnlfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultinomialPmf = &function{path: "stats.multinomial.pmf"}
+
+// StatsMultinomialPmf is stats.multinomial.pmf: Probability mass of the multinomial distribution (scipy.stats.multinomial.pmf), float64; 0 for counts that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.pmf([1, 1], 2, [0.25, 0.75]) is 0.375.
+// Its arrays: x (F64); p (F64).
+// Its options: StatsMultinomialPmfN, StatsMultinomialPmfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultinomialPmf(x Array, p Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultinomialPmf.call([]fnArray{{"x", x, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// StatsMultinomialPmfN sets n: The number of trials; a negative one makes the answers NaN. Required.
+func StatsMultinomialPmfN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultinomialPmfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultinomialPmfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultinomialPmfDeviceNone sets device to None.
+func StatsMultinomialPmfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultinomialLogpmf = &function{path: "stats.multinomial.logpmf"}
+
+// StatsMultinomialLogpmf is stats.multinomial.logpmf: Logarithm of the probability mass of the multinomial distribution (scipy.stats.multinomial.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.logpmf([1, 1], 2, [0.25, 0.75]) is log(0.375).
+// Its arrays: x (F64); p (F64).
+// Its options: StatsMultinomialLogpmfN, StatsMultinomialLogpmfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultinomialLogpmf(x Array, p Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultinomialLogpmf.call([]fnArray{{"x", x, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// StatsMultinomialLogpmfN sets n: The number of trials; a negative one makes the answers NaN. Required.
+func StatsMultinomialLogpmfN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultinomialLogpmfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultinomialLogpmfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultinomialLogpmfDeviceNone sets device to None.
+func StatsMultinomialLogpmfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultinomialRvs = &function{path: "stats.multinomial.rvs"}
+
+// StatsMultinomialRvs is stats.multinomial.rvs: Random draws from the multinomial distribution (scipy.stats.multinomial.rvs): each outcome's count is the binomial quantile, given the counts before it, of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multinomial.rvs(10, [0.5, 0.5], random_state=0) gives two counts that add up to 10.
+// Its arrays: p (F64).
+// Its options: StatsMultinomialRvsN, StatsMultinomialRvsSize, StatsMultinomialRvsRandomState, StatsMultinomialRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultinomialRvs(p Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultinomialRvs.call([]fnArray{{"p", p, rankAsGiven}}, opts)
+}
+
+// StatsMultinomialRvsN sets n: The number of trials; a negative one makes the answers NaN. Required.
+func StatsMultinomialRvsN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultinomialRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; None is one draw without an axis of its own. Default: None.
+func StatsMultinomialRvsSize(v Value) Option { return With("size", v) }
+
+// StatsMultinomialRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsMultinomialRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsMultinomialRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultinomialRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultinomialRvsDeviceNone sets device to None.
+func StatsMultinomialRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultinomialEntropy = &function{path: "stats.multinomial.entropy"}
+
+// StatsMultinomialEntropy is stats.multinomial.entropy: Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
+// Its arrays: p (F64).
+// Its options: StatsMultinomialEntropyN, StatsMultinomialEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultinomialEntropy(p Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultinomialEntropy.call([]fnArray{{"p", p, rankAsGiven}}, opts)
+}
+
+// StatsMultinomialEntropyN sets n: The number of trials; a negative one makes the answers NaN. Required.
+func StatsMultinomialEntropyN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultinomialEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultinomialEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultinomialEntropyDeviceNone sets device to None.
+func StatsMultinomialEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultinomialMean = &function{path: "stats.multinomial.mean"}
+
+// StatsMultinomialMean is stats.multinomial.mean: Mean of the multinomial distribution (scipy.stats.multinomial.mean): n p, float64. Example: stats.multinomial.mean(2, [0.25, 0.75]) is [0.5, 1.5].
+// Its arrays: p (F64).
+// Its options: StatsMultinomialMeanN, StatsMultinomialMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultinomialMean(p Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultinomialMean.call([]fnArray{{"p", p, rankAsGiven}}, opts)
+}
+
+// StatsMultinomialMeanN sets n: The number of trials; a negative one makes the answers NaN. Required.
+func StatsMultinomialMeanN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultinomialMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultinomialMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultinomialMeanDeviceNone sets device to None.
+func StatsMultinomialMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultinomialCov = &function{path: "stats.multinomial.cov"}
+
+// StatsMultinomialCov is stats.multinomial.cov: Covariance matrix of the multinomial distribution (scipy.stats.multinomial.cov), float64. Example: stats.multinomial.cov(2, [0.25, 0.75]) is [[0.375, -0.375], [-0.375, 0.375]].
+// Its arrays: p (F64).
+// Its options: StatsMultinomialCovN, StatsMultinomialCovDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultinomialCov(p Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultinomialCov.call([]fnArray{{"p", p, rankAsGiven}}, opts)
+}
+
+// StatsMultinomialCovN sets n: The number of trials; a negative one makes the answers NaN. Required.
+func StatsMultinomialCovN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultinomialCovDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultinomialCovDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultinomialCovDeviceNone sets device to None.
+func StatsMultinomialCovDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTukeyHsd = &function{path: "stats.tukey_hsd"}
+
+// StatsTukeyHsd is stats.tukey_hsd: Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; a value that is not finite gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.
+// Its arrays: samples (a list of arrays, F32).
+// Its options: StatsTukeyHsdEqualVar, StatsTukeyHsdDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), standard_error (data), df (data).
+func StatsTukeyHsd(samples []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "samples", samples, rankAsGiven)
+	return fnStatsTukeyHsd.call(arrays_, opts)
+}
+
+// StatsTukeyHsdEqualVar sets equal_var: True: the samples' populations have one variance; False: each its own. Default: True.
+func StatsTukeyHsdEqualVar(v bool) Option { return With("equal_var", Bool(v)) }
+
+// StatsTukeyHsdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTukeyHsdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTukeyHsdDeviceNone sets device to None.
+func StatsTukeyHsdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDunnett = &function{path: "stats.dunnett"}
+
+// StatsDunnett is stats.dunnett: Dunnett's test of the means of one or more samples against that of a control (scipy.stats.dunnett). The p-values are tails of the multivariate t distribution of the statistics, whose correlations are products, so the integral is one over two variables, taken by a quadrature with a fixed step: nothing is drawn, where SciPy's answer varies with its generator. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: dunnett([2, 3, 4], control=[1, 2, 3]) has statistic 1.2247 and pvalue 0.2879.
+// Its arrays: samples (a list of arrays, F32); control (F32).
+// Its options: StatsDunnettAlternative, StatsDunnettRng, StatsDunnettDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), difference (data), standard_error (data), df (data), n_samples (data), n_control (data).
+func StatsDunnett(samples []Array, control Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 2)
+	arrays_ = appendList(arrays_, "samples", samples, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"control", control, rankAsGiven})
+	return fnStatsDunnett.call(arrays_, opts)
+}
+
+// StatsDunnettAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (a sample's mean above the control's). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsDunnettAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsDunnettRng sets rng (None: give a Value, such as Int, Float, Str, Dict or None): Only None: nothing is drawn. Default: None.
+func StatsDunnettRng(v Value) Option { return With("rng", v) }
+
+// StatsDunnettDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDunnettDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDunnettDeviceNone sets device to None.
+func StatsDunnettDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTukeyHsdConfidenceInterval = &function{path: "stats.tukey_hsd_confidence_interval"}
+
+// StatsTukeyHsdConfidenceInterval is stats.tukey_hsd_confidence_interval: Confidence intervals of all the differences of tukey_hsd together (TukeyHSDResult.confidence_interval): each difference with the studentized range's quantile at the level times its standard error to both sides; float64.
+// Its arrays: statistic (F64); standardError (F64); df (F64).
+// Its options: StatsTukeyHsdConfidenceIntervalConfidenceLevel, StatsTukeyHsdConfidenceIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsTukeyHsdConfidenceInterval(statistic Array, standardError Array, df Array, opts ...Option) (Outputs, error) {
+	return fnStatsTukeyHsdConfidenceInterval.call([]fnArray{{"statistic", statistic, rankAsGiven}, {"standard_error", standardError, rankAsGiven}, {"df", df, rankAsGiven}}, opts)
+}
+
+// StatsTukeyHsdConfidenceIntervalConfidenceLevel sets confidence_level (int|float: give a Value, such as Int, Float, Str, Dict or None): The confidence level all the intervals hold together, between 0 and 1. Default: 0.95.
+func StatsTukeyHsdConfidenceIntervalConfidenceLevel(v Value) Option {
+	return With("confidence_level", v)
+}
+
+// StatsTukeyHsdConfidenceIntervalDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTukeyHsdConfidenceIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTukeyHsdConfidenceIntervalDeviceNone sets device to None.
+func StatsTukeyHsdConfidenceIntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDunnettConfidenceInterval = &function{path: "stats.dunnett_confidence_interval"}
+
+// StatsDunnettConfidenceInterval is stats.dunnett_confidence_interval: Confidence intervals of all the differences of dunnett together (DunnettResult.confidence_interval): each difference with the critical value of the test at the level times its standard error to both sides, or to the side of the test's alternative; float64.
+// Its arrays: difference (F64); standardError (F64); df (F64); nSamples (F64); nControl (F64).
+// Its options: StatsDunnettConfidenceIntervalConfidenceLevel, StatsDunnettConfidenceIntervalAlternative, StatsDunnettConfidenceIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsDunnettConfidenceInterval(difference Array, standardError Array, df Array, nSamples Array, nControl Array, opts ...Option) (Outputs, error) {
+	return fnStatsDunnettConfidenceInterval.call([]fnArray{{"difference", difference, rankAsGiven}, {"standard_error", standardError, rankAsGiven}, {"df", df, rankAsGiven}, {"n_samples", nSamples, rankAsGiven}, {"n_control", nControl, rankAsGiven}}, opts)
+}
+
+// StatsDunnettConfidenceIntervalConfidenceLevel sets confidence_level (int|float: give a Value, such as Int, Float, Str, Dict or None): The confidence level all the intervals hold together, between 0 and 1. Default: 0.95.
+func StatsDunnettConfidenceIntervalConfidenceLevel(v Value) Option {
+	return With("confidence_level", v)
+}
+
+// StatsDunnettConfidenceIntervalAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (a sample's mean above the control's). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsDunnettConfidenceIntervalAlternative(v string) Option {
+	return With("alternative", Str(v))
+}
+
+// StatsDunnettConfidenceIntervalDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDunnettConfidenceIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDunnettConfidenceIntervalDeviceNone sets device to None.
+func StatsDunnettConfidenceIntervalDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateHypergeomPmf = &function{path: "stats.multivariate_hypergeom.pmf"}
+
+// StatsMultivariateHypergeomPmf is stats.multivariate_hypergeom.pmf: Probability mass of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.pmf), float64; 0 for numbers that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_hypergeom.pmf([1, 1], [2, 2], 2) is 2/3.
+// Its arrays: x (F64); m (F64).
+// Its options: StatsMultivariateHypergeomPmfN, StatsMultivariateHypergeomPmfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateHypergeomPmf(x Array, m Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateHypergeomPmf.call([]fnArray{{"x", x, rankAsGiven}, {"m", m, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateHypergeomPmfN sets n: The number of objects drawn; a negative one, or more than there are, makes the answers NaN. Required.
+func StatsMultivariateHypergeomPmfN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultivariateHypergeomPmfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateHypergeomPmfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateHypergeomPmfDeviceNone sets device to None.
+func StatsMultivariateHypergeomPmfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateHypergeomLogpmf = &function{path: "stats.multivariate_hypergeom.logpmf"}
+
+// StatsMultivariateHypergeomLogpmf is stats.multivariate_hypergeom.logpmf: Logarithm of the probability mass of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_hypergeom.logpmf([1, 1], [2, 2], 2) is log(2/3).
+// Its arrays: x (F64); m (F64).
+// Its options: StatsMultivariateHypergeomLogpmfN, StatsMultivariateHypergeomLogpmfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateHypergeomLogpmf(x Array, m Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateHypergeomLogpmf.call([]fnArray{{"x", x, rankAsGiven}, {"m", m, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateHypergeomLogpmfN sets n: The number of objects drawn; a negative one, or more than there are, makes the answers NaN. Required.
+func StatsMultivariateHypergeomLogpmfN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultivariateHypergeomLogpmfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateHypergeomLogpmfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateHypergeomLogpmfDeviceNone sets device to None.
+func StatsMultivariateHypergeomLogpmfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateHypergeomRvs = &function{path: "stats.multivariate_hypergeom.rvs"}
+
+// StatsMultivariateHypergeomRvs is stats.multivariate_hypergeom.rvs: Random draws from the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.rvs): each kind's number is the hypergeometric quantile, given the numbers before it, of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_hypergeom.rvs([3, 5], 4, random_state=0) gives two numbers that add up to 4.
+// Its arrays: m (F64).
+// Its options: StatsMultivariateHypergeomRvsN, StatsMultivariateHypergeomRvsSize, StatsMultivariateHypergeomRvsRandomState, StatsMultivariateHypergeomRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateHypergeomRvs(m Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateHypergeomRvs.call([]fnArray{{"m", m, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateHypergeomRvsN sets n: The number of objects drawn; a negative one, or more than there are, makes the answers NaN. Required.
+func StatsMultivariateHypergeomRvsN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultivariateHypergeomRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; None is one draw without an axis of its own. Default: None.
+func StatsMultivariateHypergeomRvsSize(v Value) Option { return With("size", v) }
+
+// StatsMultivariateHypergeomRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsMultivariateHypergeomRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsMultivariateHypergeomRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateHypergeomRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateHypergeomRvsDeviceNone sets device to None.
+func StatsMultivariateHypergeomRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateHypergeomMean = &function{path: "stats.multivariate_hypergeom.mean"}
+
+// StatsMultivariateHypergeomMean is stats.multivariate_hypergeom.mean: Mean of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.mean), float64. Example: stats.multivariate_hypergeom.mean([2, 2], 2) is [1, 1].
+// Its arrays: m (F64).
+// Its options: StatsMultivariateHypergeomMeanN, StatsMultivariateHypergeomMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateHypergeomMean(m Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateHypergeomMean.call([]fnArray{{"m", m, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateHypergeomMeanN sets n: The number of objects drawn; a negative one, or more than there are, makes the answers NaN. Required.
+func StatsMultivariateHypergeomMeanN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultivariateHypergeomMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateHypergeomMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateHypergeomMeanDeviceNone sets device to None.
+func StatsMultivariateHypergeomMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateHypergeomVar = &function{path: "stats.multivariate_hypergeom.var"}
+
+// StatsMultivariateHypergeomVar is stats.multivariate_hypergeom.var: Variance of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.var), float64. Example: stats.multivariate_hypergeom.var([2, 2], 2) is [1/3, 1/3].
+// Its arrays: m (F64).
+// Its options: StatsMultivariateHypergeomVarN, StatsMultivariateHypergeomVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateHypergeomVar(m Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateHypergeomVar.call([]fnArray{{"m", m, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateHypergeomVarN sets n: The number of objects drawn; a negative one, or more than there are, makes the answers NaN. Required.
+func StatsMultivariateHypergeomVarN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultivariateHypergeomVarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateHypergeomVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateHypergeomVarDeviceNone sets device to None.
+func StatsMultivariateHypergeomVarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateHypergeomCov = &function{path: "stats.multivariate_hypergeom.cov"}
+
+// StatsMultivariateHypergeomCov is stats.multivariate_hypergeom.cov: Covariance matrix of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.cov), float64. Example: stats.multivariate_hypergeom.cov([2, 2], 2) is [[1/3, -1/3], [-1/3, 1/3]].
+// Its arrays: m (F64).
+// Its options: StatsMultivariateHypergeomCovN, StatsMultivariateHypergeomCovDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateHypergeomCov(m Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateHypergeomCov.call([]fnArray{{"m", m, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateHypergeomCovN sets n: The number of objects drawn; a negative one, or more than there are, makes the answers NaN. Required.
+func StatsMultivariateHypergeomCovN(v int64) Option { return With("n", Int(v)) }
+
+// StatsMultivariateHypergeomCovDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateHypergeomCovDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateHypergeomCovDeviceNone sets device to None.
+func StatsMultivariateHypergeomCovDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateNormalPdf = &function{path: "stats.multivariate_normal.pdf"}
+
+// StatsMultivariateNormalPdf is stats.multivariate_normal.pdf: Density of the multivariate normal distribution (scipy.stats.multivariate_normal.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_normal.pdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 1 / (2 pi).
+// Its arrays: x (F64); mean (F64, nil: not given); cov (F64, nil: not given).
+// Its options: StatsMultivariateNormalPdfAllowSingular, StatsMultivariateNormalPdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateNormalPdf(x Array, mean Array, cov Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateNormalPdf.call([]fnArray{{"x", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateNormalPdfAllowSingular sets allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+func StatsMultivariateNormalPdfAllowSingular(v bool) Option {
+	return With("allow_singular", Bool(v))
+}
+
+// StatsMultivariateNormalPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateNormalPdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateNormalPdfDeviceNone sets device to None.
+func StatsMultivariateNormalPdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateNormalLogpdf = &function{path: "stats.multivariate_normal.logpdf"}
+
+// StatsMultivariateNormalLogpdf is stats.multivariate_normal.logpdf: Logarithm of the density of the multivariate normal distribution (scipy.stats.multivariate_normal.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_normal.logpdf(0.0) is -log(2 pi) / 2.
+// Its arrays: x (F64); mean (F64, nil: not given); cov (F64, nil: not given).
+// Its options: StatsMultivariateNormalLogpdfAllowSingular, StatsMultivariateNormalLogpdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateNormalLogpdf(x Array, mean Array, cov Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateNormalLogpdf.call([]fnArray{{"x", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateNormalLogpdfAllowSingular sets allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+func StatsMultivariateNormalLogpdfAllowSingular(v bool) Option {
+	return With("allow_singular", Bool(v))
+}
+
+// StatsMultivariateNormalLogpdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateNormalLogpdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateNormalLogpdfDeviceNone sets device to None.
+func StatsMultivariateNormalLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateNormalCdf = &function{path: "stats.multivariate_normal.cdf"}
+
+// StatsMultivariateNormalCdf is stats.multivariate_normal.cdf: Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from rng, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a covariance that is not singular. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
+// Its arrays: x (F64); mean (F64, nil: not given); cov (F64, nil: not given); lowerLimit (F64, nil: not given).
+// Its options: StatsMultivariateNormalCdfAllowSingular, StatsMultivariateNormalCdfRng, StatsMultivariateNormalCdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateNormalCdf(x Array, mean Array, cov Array, lowerLimit Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateNormalCdf.call([]fnArray{{"x", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}, {"lower_limit", lowerLimit, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateNormalCdfAllowSingular sets allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+func StatsMultivariateNormalCdfAllowSingular(v bool) Option {
+	return With("allow_singular", Bool(v))
+}
+
+// StatsMultivariateNormalCdfRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the lattice's shifts; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsMultivariateNormalCdfRng(v Value) Option { return With("rng", v) }
+
+// StatsMultivariateNormalCdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateNormalCdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateNormalCdfDeviceNone sets device to None.
+func StatsMultivariateNormalCdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateNormalRvs = &function{path: "stats.multivariate_normal.rvs"}
+
+// StatsMultivariateNormalRvs is stats.multivariate_normal.rvs: Random draws from the multivariate normal distribution (scipy.stats.multivariate_normal.rvs), float64: the mean plus the covariance's Cholesky factor times standard normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_normal.rvs([0, 0], [[1, 0], [0, 1]], size=3, random_state=0) gives three points.
+// Its arrays: mean (F64, nil: not given); cov (F64, nil: not given).
+// Its options: StatsMultivariateNormalRvsSize, StatsMultivariateNormalRvsRandomState, StatsMultivariateNormalRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateNormalRvs(mean Array, cov Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateNormalRvs.call([]fnArray{{"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateNormalRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1).
+func StatsMultivariateNormalRvsSize(v Value) Option { return With("size", v) }
+
+// StatsMultivariateNormalRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsMultivariateNormalRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsMultivariateNormalRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateNormalRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateNormalRvsDeviceNone sets device to None.
+func StatsMultivariateNormalRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateNormalEntropy = &function{path: "stats.multivariate_normal.entropy"}
+
+// StatsMultivariateNormalEntropy is stats.multivariate_normal.entropy: Differential entropy of the multivariate normal distribution (scipy.stats.multivariate_normal.entropy): (r (log(2 pi) + 1) + log det cov) / 2, r the covariance's rank, float64. Example: stats.multivariate_normal.entropy([0, 0], [[1, 0], [0, 1]]) is 1 + log(2 pi).
+// Its arrays: mean (F64, nil: not given); cov (F64, nil: not given).
+// Its options: StatsMultivariateNormalEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateNormalEntropy(mean Array, cov Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateNormalEntropy.call([]fnArray{{"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateNormalEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateNormalEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateNormalEntropyDeviceNone sets device to None.
+func StatsMultivariateNormalEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateTPdf = &function{path: "stats.multivariate_t.pdf"}
+
+// StatsMultivariateTPdf is stats.multivariate_t.pdf: Density of the multivariate t distribution (scipy.stats.multivariate_t.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_t.pdf(0.0) is 1 / pi.
+// Its arrays: x (F64); loc (F64, nil: not given); shape (F64, nil: not given).
+// Its options: StatsMultivariateTPdfDf, StatsMultivariateTPdfAllowSingular, StatsMultivariateTPdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateTPdf(x Array, loc Array, shape Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateTPdf.call([]fnArray{{"x", x, rankAsGiven}, {"loc", loc, rankAsGiven}, {"shape", shape, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateTPdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
+func StatsMultivariateTPdfDf(v Value) Option { return With("df", v) }
+
+// StatsMultivariateTPdfAllowSingular sets allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+func StatsMultivariateTPdfAllowSingular(v bool) Option { return With("allow_singular", Bool(v)) }
+
+// StatsMultivariateTPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateTPdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateTPdfDeviceNone sets device to None.
+func StatsMultivariateTPdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateTLogpdf = &function{path: "stats.multivariate_t.logpdf"}
+
+// StatsMultivariateTLogpdf is stats.multivariate_t.logpdf: Logarithm of the density of the multivariate t distribution (scipy.stats.multivariate_t.logpdf), float64. A singular shape matrix is taken as with pdf's allow_singular. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_t.logpdf(0.0) is -log(pi).
+// Its arrays: x (F64); loc (F64, nil: not given); shape (F64, nil: not given).
+// Its options: StatsMultivariateTLogpdfDf, StatsMultivariateTLogpdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateTLogpdf(x Array, loc Array, shape Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateTLogpdf.call([]fnArray{{"x", x, rankAsGiven}, {"loc", loc, rankAsGiven}, {"shape", shape, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateTLogpdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
+func StatsMultivariateTLogpdfDf(v Value) Option { return With("df", v) }
+
+// StatsMultivariateTLogpdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateTLogpdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateTLogpdfDeviceNone sets device to None.
+func StatsMultivariateTLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateTCdf = &function{path: "stats.multivariate_t.cdf"}
+
+// StatsMultivariateTCdf is stats.multivariate_t.cdf: Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a shape matrix that is not singular. Example: stats.multivariate_t.cdf(1.0) is 0.75.
+// Its arrays: x (F64); loc (F64, nil: not given); shape (F64, nil: not given); lowerLimit (F64, nil: not given).
+// Its options: StatsMultivariateTCdfDf, StatsMultivariateTCdfAllowSingular, StatsMultivariateTCdfRandomState, StatsMultivariateTCdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateTCdf(x Array, loc Array, shape Array, lowerLimit Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateTCdf.call([]fnArray{{"x", x, rankAsGiven}, {"loc", loc, rankAsGiven}, {"shape", shape, rankAsGiven}, {"lower_limit", lowerLimit, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateTCdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
+func StatsMultivariateTCdfDf(v Value) Option { return With("df", v) }
+
+// StatsMultivariateTCdfAllowSingular sets allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+func StatsMultivariateTCdfAllowSingular(v bool) Option { return With("allow_singular", Bool(v)) }
+
+// StatsMultivariateTCdfRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsMultivariateTCdfRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsMultivariateTCdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateTCdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateTCdfDeviceNone sets device to None.
+func StatsMultivariateTCdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateTRvs = &function{path: "stats.multivariate_t.rvs"}
+
+// StatsMultivariateTRvs is stats.multivariate_t.rvs: Random draws from the multivariate t distribution (scipy.stats.multivariate_t.rvs), float64: multivariate normal draws, each over the root of a chi-square draw over its degrees of freedom, all quantiles of uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_t.rvs([0, 0], [[1, 0], [0, 1]], df=3, size=3, random_state=0) gives three points.
+// Its arrays: loc (F64, nil: not given); shape (F64, nil: not given).
+// Its options: StatsMultivariateTRvsDf, StatsMultivariateTRvsSize, StatsMultivariateTRvsRandomState, StatsMultivariateTRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateTRvs(loc Array, shape Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateTRvs.call([]fnArray{{"loc", loc, rankAsGiven}, {"shape", shape, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateTRvsDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
+func StatsMultivariateTRvsDf(v Value) Option { return With("df", v) }
+
+// StatsMultivariateTRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1).
+func StatsMultivariateTRvsSize(v Value) Option { return With("size", v) }
+
+// StatsMultivariateTRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsMultivariateTRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsMultivariateTRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateTRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateTRvsDeviceNone sets device to None.
+func StatsMultivariateTRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMultivariateTEntropy = &function{path: "stats.multivariate_t.entropy"}
+
+// StatsMultivariateTEntropy is stats.multivariate_t.entropy: Differential entropy of the multivariate t distribution (scipy.stats.multivariate_t.entropy), float64. Example: stats.multivariate_t.entropy() is log(4 pi), the Cauchy distribution's.
+// Its arrays: loc (F64, nil: not given); shape (F64, nil: not given).
+// Its options: StatsMultivariateTEntropyDf, StatsMultivariateTEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMultivariateTEntropy(loc Array, shape Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultivariateTEntropy.call([]fnArray{{"loc", loc, rankAsGiven}, {"shape", shape, rankAsGiven}}, opts)
+}
+
+// StatsMultivariateTEntropyDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
+func StatsMultivariateTEntropyDf(v Value) Option { return With("df", v) }
+
+// StatsMultivariateTEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMultivariateTEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMultivariateTEntropyDeviceNone sets device to None.
+func StatsMultivariateTEntropyDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNbinomPmf = &function{path: "stats.nbinom.pmf"}
 
@@ -45269,6 +50531,315 @@ func StatsNormRvsDevice(v string) Option { return With("device", Str(v)) }
 // StatsNormRvsDeviceNone sets device to None.
 func StatsNormRvsDeviceNone() Option { return With("device", None()) }
 
+var fnStatsOrthoGroupRvs = &function{path: "stats.ortho_group.rvs"}
+
+// StatsOrthoGroupRvs is stats.ortho_group.rvs: Random orthogonal matrices, uniform over the group O(dim) (scipy.stats.ortho_group.rvs), float64: the orthogonal factor of a matrix of normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.ortho_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.
+// Its options: StatsOrthoGroupRvsDim, StatsOrthoGroupRvsSize, StatsOrthoGroupRvsRandomState, StatsOrthoGroupRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsOrthoGroupRvs(opts ...Option) (Outputs, error) {
+	return fnStatsOrthoGroupRvs.call(nil, opts)
+}
+
+// StatsOrthoGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+func StatsOrthoGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
+
+// StatsOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
+func StatsOrthoGroupRvsSize(v Value) Option { return With("size", v) }
+
+// StatsOrthoGroupRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsOrthoGroupRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsOrthoGroupRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsOrthoGroupRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsOrthoGroupRvsDeviceNone sets device to None.
+func StatsOrthoGroupRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTtestIndFromStats = &function{path: "stats.ttest_ind_from_stats"}
+
+// StatsTtestIndFromStats is stats.ttest_ind_from_stats: t-test for the means of two independent samples from their means, standard deviations and sizes (scipy.stats.ttest_ind_from_stats): Student's with the pooled variance, or Welch's with equal_var=False. Computed in float64. Example: ttest_ind_from_stats(1, 1, 2, 3, 1, 2) has statistic -2.0 and pvalue 0.1835.
+// Its arrays: mean1 (F64); std1 (F64); nobs1 (F64); mean2 (F64); std2 (F64); nobs2 (F64).
+// Its options: StatsTtestIndFromStatsEqualVar, StatsTtestIndFromStatsAlternative, StatsTtestIndFromStatsDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsTtestIndFromStats(mean1 Array, std1 Array, nobs1 Array, mean2 Array, std2 Array, nobs2 Array, opts ...Option) (Outputs, error) {
+	return fnStatsTtestIndFromStats.call([]fnArray{{"mean1", mean1, rankAsGiven}, {"std1", std1, rankAsGiven}, {"nobs1", nobs1, rankAsGiven}, {"mean2", mean2, rankAsGiven}, {"std2", std2, rankAsGiven}, {"nobs2", nobs2, rankAsGiven}}, opts)
+}
+
+// StatsTtestIndFromStatsEqualVar sets equal_var: True: Student's test (equal population variances); False: Welch's. Default: True.
+func StatsTtestIndFromStatsEqualVar(v bool) Option { return With("equal_var", Bool(v)) }
+
+// StatsTtestIndFromStatsAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsTtestIndFromStatsAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsTtestIndFromStatsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTtestIndFromStatsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTtestIndFromStatsDeviceNone sets device to None.
+func StatsTtestIndFromStatsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsQuantileTest = &function{path: "stats.quantile_test"}
+
+// StatsQuantileTest is stats.quantile_test: Quantile test (scipy.stats.quantile_test): whether q is the quantile of probability p of the population. The statistic counts the observations at most q (type 1) or below q (type 2), and its p-value is a tail of the binomial distribution. One q and one p test every slice. The observations and q are compared as float32; the counts are exact, so the same bits come out on the CPU and on every GPU. A NaN gives NaN. Example: quantile_test([1, 2, 3, 4], q=0.5, p=0.5) has statistic 0, statistic_type 1 and pvalue 0.125.
+// Its arrays: x (F32).
+// Its options: StatsQuantileTestQ, StatsQuantileTestP, StatsQuantileTestAlternative, StatsQuantileTestAxis, StatsQuantileTestKeepdims, StatsQuantileTestDevice.
+// It returns the function's outputs by name: statistic (data), statistic_type (data), pvalue (data).
+func StatsQuantileTest(x Array, opts ...Option) (Outputs, error) {
+	return fnStatsQuantileTest.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// StatsQuantileTestQ sets q (int|float: give a Value, such as Int, Float, Str, Dict or None): The hypothesized value of the quantile, a number. Default: 0.0.
+func StatsQuantileTestQ(v Value) Option { return With("q", v) }
+
+// StatsQuantileTestP sets p (int|float: give a Value, such as Int, Float, Str, Dict or None): The probability of the quantile, a number; outside (0, 1) the answer is NaN. Default: 0.5.
+func StatsQuantileTestP(v Value) Option { return With("p", v) }
+
+// StatsQuantileTestAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsQuantileTestAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsQuantileTestAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsQuantileTestAxis(v Value) Option { return With("axis", v) }
+
+// StatsQuantileTestKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsQuantileTestKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsQuantileTestDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsQuantileTestDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsQuantileTestDeviceNone sets device to None.
+func StatsQuantileTestDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMedianTest = &function{path: "stats.median_test"}
+
+// StatsMedianTest is stats.median_test: Mood's median test (scipy.stats.median_test): whether two or more samples come from populations with one median. The values of each sample above and below the grand median make a contingency table, tested by chi2_contingency. The samples are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. With nan_policy='propagate' a NaN gives NaN and no table. Example: median_test([1, 2, 3, 4], [5, 6, 7, 8]) has statistic 4.5, median 4.5 and table [[0, 4], [4, 0]].
+// Its arrays: samples (a list of arrays, F32).
+// Its options: StatsMedianTestTies, StatsMedianTestCorrection, StatsMedianTestLambda, StatsMedianTestNanPolicy, StatsMedianTestDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), median (data), table (data).
+func StatsMedianTest(samples []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "samples", samples, rankAsGiven)
+	return fnStatsMedianTest.call(arrays_, opts)
+}
+
+// StatsMedianTestTies sets ties: Where a value equal to the grand median is counted: 'below', 'above' or 'ignore' (nowhere). One of 'below', 'above', 'ignore'. Default: 'below'.
+func StatsMedianTestTies(v string) Option { return With("ties", Str(v)) }
+
+// StatsMedianTestCorrection sets correction: Apply Yates' correction for continuity when there are two samples. Default: True.
+func StatsMedianTestCorrection(v bool) Option { return With("correction", Bool(v)) }
+
+// StatsMedianTestLambda sets lambda_ (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The power of the power divergence, or the name of a member of the family, as chi2_contingency's. One of 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'. Default: 1.
+func StatsMedianTestLambda(v Value) Option { return With("lambda_", v) }
+
+// StatsMedianTestNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsMedianTestNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsMedianTestDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMedianTestDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMedianTestDeviceNone sets device to None.
+func StatsMedianTestDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBrunnermunzel = &function{path: "stats.brunnermunzel"}
+
+// StatsBrunnermunzel is stats.brunnermunzel: Brunner-Munzel test (scipy.stats.brunnermunzel): whether values drawn from one sample and from the other are equally likely to be the larger, without assuming equal variances. The samples are taken as float32 and ranked exactly, in integers, so the same bits come out on the CPU and on every GPU. Samples that do not overlap give an infinite statistic; with distribution='t' their p-value is NaN, with a warning. Example: brunnermunzel([1, 2, 3], [2, 3, 4]) has statistic 1.3363 and pvalue 184 / 729 = 0.2524.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsBrunnermunzelAlternative, StatsBrunnermunzelDistribution, StatsBrunnermunzelNanPolicy, StatsBrunnermunzelAxis, StatsBrunnermunzelKeepdims, StatsBrunnermunzelDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsBrunnermunzel(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsBrunnermunzel.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsBrunnermunzelAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsBrunnermunzelAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsBrunnermunzelDistribution sets distribution: The null distribution: 't' (Welch's degrees of freedom) or 'normal'. One of 't', 'normal'. Default: 't'.
+func StatsBrunnermunzelDistribution(v string) Option { return With("distribution", Str(v)) }
+
+// StatsBrunnermunzelNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsBrunnermunzelNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsBrunnermunzelAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsBrunnermunzelAxis(v Value) Option { return With("axis", v) }
+
+// StatsBrunnermunzelKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsBrunnermunzelKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsBrunnermunzelDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsBrunnermunzelDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBrunnermunzelDeviceNone sets device to None.
+func StatsBrunnermunzelDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMood = &function{path: "stats.mood"}
+
+// StatsMood is stats.mood: Mood's test for equal scale parameters (scipy.stats.mood): the z score of the sum of the squared distances of the first sample's pooled ranks from the middle rank, corrected for ties. The samples are taken as float32 and ranked exactly, in integers, so the same bits come out on the CPU and on every GPU. Fewer than three values in all give NaN. Example: mood([1, 4], [2, 3]) has statistic 1.7321 and pvalue 0.0833.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsMoodAxis, StatsMoodAlternative, StatsMoodNanPolicy, StatsMoodKeepdims, StatsMoodDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsMood(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsMood.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsMoodAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsMoodAxis(v Value) Option { return With("axis", v) }
+
+// StatsMoodAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsMoodAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsMoodNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsMoodNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsMoodKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsMoodKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsMoodDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMoodDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMoodDeviceNone sets device to None.
+func StatsMoodDeviceNone() Option { return With("device", None()) }
+
+var fnStatsAnsari = &function{path: "stats.ansari"}
+
+// StatsAnsari is stats.ansari: Ansari-Bradley test for equal scale parameters (scipy.stats.ansari): the sum over the first sample of the smaller of each pooled rank counted from below and from above. The p-value is exact for method='exact', and for 'auto' where both samples hold fewer than 55 values and a slice has no ties; else it is the normal approximation, corrected for ties. The samples are taken as float32 and ranked exactly, so the same bits come out on the CPU and on every GPU. 'auto' decides slice by slice, by the values nan_policy='omit' leaves. Example: ansari([1, 4], [2, 3]) has statistic 2.0 and pvalue 1/3.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsAnsariAlternative, StatsAnsariAxis, StatsAnsariMethod, StatsAnsariNanPolicy, StatsAnsariKeepdims, StatsAnsariDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsAnsari(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsAnsari.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsAnsariAlternative sets alternative: The alternative hypothesis; 'greater': the ratio of the scales of x and y is above 1. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsAnsariAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsAnsariAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsAnsariAxis(v Value) Option { return With("axis", v) }
+
+// StatsAnsariMethod sets method: How the p-value is computed: 'auto', 'asymptotic' or 'exact' (at most 1000 values). One of 'auto', 'asymptotic', 'exact'. Default: 'auto'.
+func StatsAnsariMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsAnsariNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsAnsariNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsAnsariKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsAnsariKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsAnsariDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsAnsariDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsAnsariDeviceNone sets device to None.
+func StatsAnsariDeviceNone() Option { return With("device", None()) }
+
+var fnStatsLinregress = &function{path: "stats.linregress"}
+
+// StatsLinregress is stats.linregress: Linear least-squares regression of y on x (scipy.stats.linregress): the line, the correlation, the p-value of a zero slope under Student's t with n - 2 degrees of freedom, and the standard errors of slope and intercept. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: linregress([0, 1, 2], [1, 2, 4]) has slope 1.5 and intercept 0.8333.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsLinregressAlternative, StatsLinregressAxis, StatsLinregressNanPolicy, StatsLinregressKeepdims, StatsLinregressDevice.
+// It returns the function's outputs by name: slope (data), intercept (data), rvalue (data), pvalue (data), stderr (data), intercept_stderr (data).
+func StatsLinregress(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsLinregress.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsLinregressAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsLinregressAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsLinregressAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsLinregressAxis(v Value) Option { return With("axis", v) }
+
+// StatsLinregressNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsLinregressNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsLinregressKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsLinregressKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsLinregressDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsLinregressDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsLinregressDeviceNone sets device to None.
+func StatsLinregressDeviceNone() Option { return With("device", None()) }
+
+var fnStatsPointbiserialr = &function{path: "stats.pointbiserialr"}
+
+// StatsPointbiserialr is stats.pointbiserialr: Point biserial correlation of a binary and a continuous variable, and its p-value (scipy.stats.pointbiserialr): Pearson's r of the pairs, whose p-value is that of a t-test between the two groups. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A constant input gives NaN. Example: pointbiserialr([0, 0, 1, 1], [1, 2, 3, 4]) has statistic 0.8944 and pvalue 0.1056.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsPointbiserialrAxis, StatsPointbiserialrNanPolicy, StatsPointbiserialrKeepdims, StatsPointbiserialrDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsPointbiserialr(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsPointbiserialr.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsPointbiserialrAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsPointbiserialrAxis(v Value) Option { return With("axis", v) }
+
+// StatsPointbiserialrNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsPointbiserialrNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsPointbiserialrKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsPointbiserialrKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsPointbiserialrDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsPointbiserialrDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsPointbiserialrDeviceNone sets device to None.
+func StatsPointbiserialrDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTheilslopes = &function{path: "stats.theilslopes"}
+
+// StatsTheilslopes is stats.theilslopes: Theil-Sen estimator of a line (scipy.stats.theilslopes): the median of the slopes of all pairs of points, a confidence interval for it (Sen 1968), and the intercept median(y) - slope median(x), or with method='joint' the median of y - slope x. The slopes are computed in float64, rounded to float32 and sorted, so the same bits come out on the CPU and on every GPU. Example: theilslopes([0, 1, 2, 10]) has slope 2.1667.
+// Its arrays: y (F32); x (F32, nil: not given).
+// Its options: StatsTheilslopesAlpha, StatsTheilslopesMethod, StatsTheilslopesAxis, StatsTheilslopesNanPolicy, StatsTheilslopesKeepdims, StatsTheilslopesDevice.
+// It returns the function's outputs by name: slope (data), intercept (data), low_slope (data), high_slope (data).
+func StatsTheilslopes(y Array, x Array, opts ...Option) (Outputs, error) {
+	return fnStatsTheilslopes.call([]fnArray{{"y", y, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// StatsTheilslopesAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The confidence level of the interval; 0.95 and 0.05 both mean 95 percent. Default: 0.95.
+func StatsTheilslopesAlpha(v Value) Option { return With("alpha", v) }
+
+// StatsTheilslopesMethod sets method: How the intercept is formed: 'separate' or 'joint'. One of 'separate', 'joint'. Default: 'separate'.
+func StatsTheilslopesMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsTheilslopesAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: None.
+func StatsTheilslopesAxis(v Value) Option { return With("axis", v) }
+
+// StatsTheilslopesNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTheilslopesNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsTheilslopesKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsTheilslopesKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsTheilslopesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTheilslopesDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTheilslopesDeviceNone sets device to None.
+func StatsTheilslopesDeviceNone() Option { return With("device", None()) }
+
+var fnStatsSiegelslopes = &function{path: "stats.siegelslopes"}
+
+// StatsSiegelslopes is stats.siegelslopes: Siegel's repeated medians estimator of a line (scipy.stats.siegelslopes): for each point the median slope to the others, then the median of those; the intercept is the median of y - slope x ('hierarchical'), or the repeated median of the lines' intercepts ('separate'). The slopes are computed in float64, rounded to float32 and sorted, so the same bits come out on the CPU and on every GPU. Example: siegelslopes([0, 1, 2, 10]) has slope 1.0.
+// Its arrays: y (F32); x (F32, nil: not given).
+// Its options: StatsSiegelslopesMethod, StatsSiegelslopesAxis, StatsSiegelslopesNanPolicy, StatsSiegelslopesKeepdims, StatsSiegelslopesDevice.
+// It returns the function's outputs by name: slope (data), intercept (data).
+func StatsSiegelslopes(y Array, x Array, opts ...Option) (Outputs, error) {
+	return fnStatsSiegelslopes.call([]fnArray{{"y", y, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// StatsSiegelslopesMethod sets method: How the intercept is formed: 'hierarchical' or 'separate'. One of 'hierarchical', 'separate'. Default: 'hierarchical'.
+func StatsSiegelslopesMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsSiegelslopesAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: None.
+func StatsSiegelslopesAxis(v Value) Option { return With("axis", v) }
+
+// StatsSiegelslopesNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsSiegelslopesNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsSiegelslopesKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsSiegelslopesKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsSiegelslopesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsSiegelslopesDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsSiegelslopesDeviceNone sets device to None.
+func StatsSiegelslopesDeviceNone() Option { return With("device", None()) }
+
 var fnStatsParetoPdf = &function{path: "stats.pareto.pdf"}
 
 // StatsParetoPdf is stats.pareto.pdf: Probability density function of the Pareto distribution, as scipy.stats.pareto.pdf(x, b, loc=0, scale=1): b z^(-b - 1) / scale; 0 outside the support.
@@ -46166,6 +51737,91 @@ func StatsPowerlawNnlfDevice(v string) Option { return With("device", Str(v)) }
 // StatsPowerlawNnlfDeviceNone sets device to None.
 func StatsPowerlawNnlfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsQmcScale = &function{path: "stats.qmc.scale"}
+
+// StatsQmcScale is stats.qmc.scale: Bring a sample from the unit hypercube to other bounds (scipy.stats.qmc.scale): sample * (u_bounds - l_bounds) + l_bounds, float64, or back with reverse. The same bits come out on the CPU and on every GPU. Example: stats.qmc.scale([[0.5, 0.75]], [-2, 0], [6, 5]) is [[2, 3.75]].
+// Its arrays: sample (F64); lBounds (F64); uBounds (F64).
+// Its options: StatsQmcScaleReverse, StatsQmcScaleDevice.
+// It returns the function's outputs by name: result (data).
+func StatsQmcScale(sample Array, lBounds Array, uBounds Array, opts ...Option) (Outputs, error) {
+	return fnStatsQmcScale.call([]fnArray{{"sample", sample, rankAsGiven}, {"l_bounds", lBounds, rankAsGiven}, {"u_bounds", uBounds, rankAsGiven}}, opts)
+}
+
+// StatsQmcScaleReverse sets reverse: Bring a sample within the bounds back to the unit hypercube. Default: False.
+func StatsQmcScaleReverse(v bool) Option { return With("reverse", Bool(v)) }
+
+// StatsQmcScaleDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsQmcScaleDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsQmcScaleDeviceNone sets device to None.
+func StatsQmcScaleDeviceNone() Option { return With("device", None()) }
+
+var fnStatsQmcDiscrepancy = &function{path: "stats.qmc.discrepancy"}
+
+// StatsQmcDiscrepancy is stats.qmc.discrepancy: Discrepancy of a sample in the unit hypercube (scipy.stats.qmc.discrepancy): how far its points are from spread evenly, lower being better, float64. A sum over all pairs of points, taken in parallel; at most 1,048,576 points. The same bits come out on the CPU and on every GPU. Example: stats.qmc.discrepancy([[0.25], [0.75]]) is 1/48.
+// Its arrays: sample (F64).
+// Its options: StatsQmcDiscrepancyIterative, StatsQmcDiscrepancyMethod, StatsQmcDiscrepancyWorkers, StatsQmcDiscrepancyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsQmcDiscrepancy(sample Array, opts ...Option) (Outputs, error) {
+	return fnStatsQmcDiscrepancy.call([]fnArray{{"sample", sample, rankAsGiven}}, opts)
+}
+
+// StatsQmcDiscrepancyIterative sets iterative: Compute the discrepancy as if there were one more point, the form update_discrepancy starts from. Default: False.
+func StatsQmcDiscrepancyIterative(v bool) Option { return With("iterative", Bool(v)) }
+
+// StatsQmcDiscrepancyMethod sets method: 'CD' the centered discrepancy, 'WD' the wrap-around one, 'MD' the mixture of both, 'L2-star' the root of the star discrepancy's mean square. One of 'CD', 'WD', 'MD', 'L2-star'. Default: 'CD'.
+func StatsQmcDiscrepancyMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsQmcDiscrepancyWorkers sets workers: The number of workers, as the engines' random takes it: -1, every core (or the GPU), is the default and the only count served; the answer never depends on it. Default: -1.
+func StatsQmcDiscrepancyWorkers(v int64) Option { return With("workers", Int(v)) }
+
+// StatsQmcDiscrepancyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsQmcDiscrepancyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsQmcDiscrepancyDeviceNone sets device to None.
+func StatsQmcDiscrepancyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsQmcUpdateDiscrepancy = &function{path: "stats.qmc.update_discrepancy"}
+
+// StatsQmcUpdateDiscrepancy is stats.qmc.update_discrepancy: The centered discrepancy of a sample with one more point (scipy.stats.qmc.update_discrepancy), from discrepancy(sample, iterative=True), float64. The same bits come out on the CPU and on every GPU. Example: stats.qmc.update_discrepancy([0.75], [[0.25]], stats.qmc.discrepancy([[0.25]], iterative=True)) is 1/48.
+// Its arrays: xNew (F64); sample (F64).
+// Its options: StatsQmcUpdateDiscrepancyInitialDisc, StatsQmcUpdateDiscrepancyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsQmcUpdateDiscrepancy(xNew Array, sample Array, opts ...Option) (Outputs, error) {
+	return fnStatsQmcUpdateDiscrepancy.call([]fnArray{{"x_new", xNew, rankAsGiven}, {"sample", sample, rankAsGiven}}, opts)
+}
+
+// StatsQmcUpdateDiscrepancyInitialDisc sets initial_disc (int|float: give a Value, such as Int, Float, Str, Dict or None): The sample's centered discrepancy computed with iterative=True. Required.
+func StatsQmcUpdateDiscrepancyInitialDisc(v Value) Option { return With("initial_disc", v) }
+
+// StatsQmcUpdateDiscrepancyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsQmcUpdateDiscrepancyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsQmcUpdateDiscrepancyDeviceNone sets device to None.
+func StatsQmcUpdateDiscrepancyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsQmcGeometricDiscrepancy = &function{path: "stats.qmc.geometric_discrepancy"}
+
+// StatsQmcGeometricDiscrepancy is stats.qmc.geometric_discrepancy: Discrepancy of a sample from the distances of its points (scipy.stats.qmc.geometric_discrepancy), higher being better, float64: the least distance of two points, or the mean edge of their minimum spanning tree. Points that coincide are left out, as SciPy does, with a warning. At most 1,048,576 points, 65,536 with method='mst'. The same bits come out on the CPU and on every GPU. Example: stats.qmc.geometric_discrepancy([[0, 0], [0, 0.5], [1, 0]]) is 0.5.
+// Its arrays: sample (F64).
+// Its options: StatsQmcGeometricDiscrepancyMethod, StatsQmcGeometricDiscrepancyMetric, StatsQmcGeometricDiscrepancyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsQmcGeometricDiscrepancy(sample Array, opts ...Option) (Outputs, error) {
+	return fnStatsQmcGeometricDiscrepancy.call([]fnArray{{"sample", sample, rankAsGiven}}, opts)
+}
+
+// StatsQmcGeometricDiscrepancyMethod sets method: 'mindist' the least distance, 'mst' the mean edge length of a minimum spanning tree. One of 'mindist', 'mst'. Default: 'mindist'.
+func StatsQmcGeometricDiscrepancyMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsQmcGeometricDiscrepancyMetric sets metric: The distance: 'euclidean', 'sqeuclidean' (its square), 'cityblock' or 'chebyshev'. One of 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev'. Default: 'euclidean'.
+func StatsQmcGeometricDiscrepancyMetric(v string) Option { return With("metric", Str(v)) }
+
+// StatsQmcGeometricDiscrepancyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsQmcGeometricDiscrepancyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsQmcGeometricDiscrepancyDeviceNone sets device to None.
+func StatsQmcGeometricDiscrepancyDeviceNone() Option { return With("device", None()) }
+
 var fnStatsRandintPmf = &function{path: "stats.randint.pmf"}
 
 // StatsRandintPmf is stats.randint.pmf: Probability mass function of the discrete uniform distribution, as scipy.stats.randint.pmf(k, low, high, loc=0): 1 / (high - low) at the integers low .. high - 1, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.pmf(3, 0, 4) is 0.25.
@@ -46312,6 +51968,175 @@ func StatsRandintStatsDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsRandintStatsDeviceNone sets device to None.
 func StatsRandintStatsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsRandomCorrelationRvs = &function{path: "stats.random_correlation.rvs"}
+
+// StatsRandomCorrelationRvs is stats.random_correlation.rvs: A random correlation matrix with given eigenvalues (scipy.stats.random_correlation.rvs), float64: a matrix with these eigenvalues and random orthogonal axes, turned to a unit diagonal by Davies and Higham's rotations. The axes come from the counter-based stream random_state seeds. One seed gives the same matrix on every device (it is not NumPy's). Example: stats.random_correlation.rvs([1.5, 0.5], random_state=0) is [[1, -0.5], [-0.5, 1]].
+// Its arrays: eigs (F64).
+// Its options: StatsRandomCorrelationRvsRandomState, StatsRandomCorrelationRvsTol, StatsRandomCorrelationRvsDiagTol, StatsRandomCorrelationRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsRandomCorrelationRvs(eigs Array, opts ...Option) (Outputs, error) {
+	return fnStatsRandomCorrelationRvs.call([]fnArray{{"eigs", eigs, rankAsGiven}}, opts)
+}
+
+// StatsRandomCorrelationRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the axes; None is a fixed seed, the same matrix on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsRandomCorrelationRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsRandomCorrelationRvsTol sets tol (int|float: give a Value, such as Int, Float, Str, Dict or None): How far the eigenvalues' sum may be from their number, and an eigenvalue below 0. Default: 1e-13.
+func StatsRandomCorrelationRvsTol(v Value) Option { return With("tol", v) }
+
+// StatsRandomCorrelationRvsDiagTol sets diag_tol (int|float: give a Value, such as Int, Float, Str, Dict or None): How far the matrix's diagonal may be from 1; a RuntimeError past it. Default: 1e-07.
+func StatsRandomCorrelationRvsDiagTol(v Value) Option { return With("diag_tol", v) }
+
+// StatsRandomCorrelationRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsRandomCorrelationRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsRandomCorrelationRvsDeviceNone sets device to None.
+func StatsRandomCorrelationRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsPageTrendTest = &function{path: "stats.page_trend_test"}
+
+// StatsPageTrendTest is stats.page_trend_test: Page's test for a trend among treatments observed by the same subjects (scipy.stats.page_trend_test): L, the sum over the columns of their predicted rank times their ranks' sum, against the hypothesis that every order of a row is equally likely. The exact p-value counts every order (up to 12 columns); 'auto' takes it for small tables, as Page recommends, else the normal approximation. The data are taken as float32 and ranked exactly, so the same bits come out on the CPU and on every GPU. Example: page_trend_test([[1, 2, 3], [1, 2, 3]]) has statistic 28.0 and pvalue 1/36.
+// Its arrays: data (F32).
+// Its options: StatsPageTrendTestRanked, StatsPageTrendTestPredictedRanks, StatsPageTrendTestMethod, StatsPageTrendTestDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), method (data).
+func StatsPageTrendTest(data Array, opts ...Option) (Outputs, error) {
+	return fnStatsPageTrendTest.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// StatsPageTrendTestRanked sets ranked: The table holds ranks within its rows already. Default: False.
+func StatsPageTrendTestRanked(v bool) Option { return With("ranked", Bool(v)) }
+
+// StatsPageTrendTestPredictedRanks sets predicted_ranks (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The predicted rank of each column, 1 to the number of columns (None: increasing from left to right). Default: None.
+func StatsPageTrendTestPredictedRanks(v Value) Option { return With("predicted_ranks", v) }
+
+// StatsPageTrendTestMethod sets method: How the p-value is formed: 'auto', 'asymptotic' or 'exact'. One of 'auto', 'asymptotic', 'exact'. Default: 'auto'.
+func StatsPageTrendTestMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsPageTrendTestDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsPageTrendTestDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsPageTrendTestDeviceNone sets device to None.
+func StatsPageTrendTestDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWeightedtau = &function{path: "stats.weightedtau"}
+
+// StatsWeightedtau is stats.weightedtau: Weighted Kendall's tau (scipy.stats.weightedtau, Vigna 2015): an exchange of two pairs weighs the sum (or the product, additive=False) of 1 / (1 + r) of each, r its rank of importance from 0. rank=True averages the ranks by decreasing (x, y) and by decreasing (y, x), None takes the first, False the pairs' positions, an array its own order. A NaN counts as the smallest value. The values are taken as float32 and compared exactly, the weights summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. The null distribution is not known: pvalue is NaN. Example: weightedtau([1, 2, 3], [1, 3, 2]) has statistic 2/11.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsWeightedtauRank, StatsWeightedtauWeigher, StatsWeightedtauAdditive, StatsWeightedtauAxis, StatsWeightedtauNanPolicy, StatsWeightedtauKeepdims, StatsWeightedtauDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsWeightedtau(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsWeightedtau.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsWeightedtauRank sets rank (bool|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The ranks of importance, the smallest the most important: True, None, False (the positions) or one rank a pair. Default: True.
+func StatsWeightedtauRank(v Value) Option { return With("rank", v) }
+
+// StatsWeightedtauWeigher sets weigher (None: give a Value, such as Int, Float, Str, Dict or None): Only None: the weight of rank r is 1 / (1 + r). Default: None.
+func StatsWeightedtauWeigher(v Value) Option { return With("weigher", v) }
+
+// StatsWeightedtauAdditive sets additive: An exchange weighs the sum of the two weights (True) or their product. Default: True.
+func StatsWeightedtauAdditive(v bool) Option { return With("additive", Bool(v)) }
+
+// StatsWeightedtauAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: None.
+func StatsWeightedtauAxis(v Value) Option { return With("axis", v) }
+
+// StatsWeightedtauNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves out a pair with either value NaN, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsWeightedtauNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsWeightedtauKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsWeightedtauKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsWeightedtauDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWeightedtauDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWeightedtauDeviceNone sets device to None.
+func StatsWeightedtauDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChatterjeexi = &function{path: "stats.chatterjeexi"}
+
+// StatsChatterjeexi is stats.chatterjeexi: Chatterjee's xi correlation and its test of independence (scipy.stats.chatterjeexi): how far y is a function of x, 0 for independence and 1 for a function of a long sample. The samples are taken as float32 and ranked exactly, in integers, so the same bits come out on the CPU and on every GPU. Equal values of x keep their order. Example: chatterjeexi([1, 2, 3], [1, 2, 3]) has statistic 0.25.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsChatterjeexiAxis, StatsChatterjeexiYContinuous, StatsChatterjeexiMethod, StatsChatterjeexiNanPolicy, StatsChatterjeexiKeepdims, StatsChatterjeexiDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsChatterjeexi(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsChatterjeexi.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsChatterjeexiAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsChatterjeexiAxis(v Value) Option { return With("axis", v) }
+
+// StatsChatterjeexiYContinuous sets y_continuous: y comes from a continuous distribution: it has no ties, and the simpler formulas hold. Default: False.
+func StatsChatterjeexiYContinuous(v bool) Option { return With("y_continuous", Bool(v)) }
+
+// StatsChatterjeexiMethod sets method: How the p-value is formed: 'asymptotic', the normal limit. One of 'asymptotic'. Default: 'asymptotic'.
+func StatsChatterjeexiMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsChatterjeexiNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves out a pair with either value NaN, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsChatterjeexiNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsChatterjeexiKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsChatterjeexiKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsChatterjeexiDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsChatterjeexiDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChatterjeexiDeviceNone sets device to None.
+func StatsChatterjeexiDeviceNone() Option { return With("device", None()) }
+
+var fnStatsSomersd = &function{path: "stats.somersd"}
+
+// StatsSomersd is stats.somersd: Somers' D (scipy.stats.somersd), the ordinal association of a row variable with a column variable that depends on it, from two rankings of the same objects or from their contingency table, and the test that there is none. The table is counted exactly, in integers, so the same bits come out on the CPU and on every GPU; the rankings are taken as float32. Example: somersd([[2, 1], [1, 2]]) has statistic 1/3 and pvalue 0.3865.
+// Its arrays: x (F64); y (F64, nil: not given).
+// Its options: StatsSomersdAlternative, StatsSomersdDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), table (data).
+func StatsSomersd(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsSomersd.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsSomersdAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsSomersdAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsSomersdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsSomersdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsSomersdDeviceNone sets device to None.
+func StatsSomersdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsQuantileTestConfidenceInterval = &function{path: "stats.quantile_test_confidence_interval"}
+
+// StatsQuantileTestConfidenceInterval is stats.quantile_test_confidence_interval: Confidence interval of the quantile of probability p of a population (scipy.stats.quantile_test(x, p=p, ..).confidence_interval): the two order statistics the binomial distribution places around it; one-sided for alternative 'less' (from -inf) or 'greater' (to inf). NaN where the sample is too short for the bound. The sample is taken as float32 and sorted exactly, so the same bits come out on the CPU and on every GPU. Example: quantile_test_confidence_interval([1, 2, 3, 4, 5], p=0.5, confidence_level=0.9) is (1.0, 5.0).
+// Its arrays: x (F32).
+// Its options: StatsQuantileTestConfidenceIntervalP, StatsQuantileTestConfidenceIntervalConfidenceLevel, StatsQuantileTestConfidenceIntervalAlternative, StatsQuantileTestConfidenceIntervalAxis, StatsQuantileTestConfidenceIntervalKeepdims, StatsQuantileTestConfidenceIntervalDevice.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsQuantileTestConfidenceInterval(x Array, opts ...Option) (Outputs, error) {
+	return fnStatsQuantileTestConfidenceInterval.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// StatsQuantileTestConfidenceIntervalP sets p (int|float: give a Value, such as Int, Float, Str, Dict or None): The probability of the quantile, a number; outside (0, 1) the answer is NaN. Default: 0.5.
+func StatsQuantileTestConfidenceIntervalP(v Value) Option { return With("p", v) }
+
+// StatsQuantileTestConfidenceIntervalConfidenceLevel sets confidence_level (int|float: give a Value, such as Int, Float, Str, Dict or None): The confidence level of the interval, between 0 and 1. Default: 0.95.
+func StatsQuantileTestConfidenceIntervalConfidenceLevel(v Value) Option {
+	return With("confidence_level", v)
+}
+
+// StatsQuantileTestConfidenceIntervalAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsQuantileTestConfidenceIntervalAlternative(v string) Option {
+	return With("alternative", Str(v))
+}
+
+// StatsQuantileTestConfidenceIntervalAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample). Default: 0.
+func StatsQuantileTestConfidenceIntervalAxis(v Value) Option { return With("axis", v) }
+
+// StatsQuantileTestConfidenceIntervalKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsQuantileTestConfidenceIntervalKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsQuantileTestConfidenceIntervalDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsQuantileTestConfidenceIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsQuantileTestConfidenceIntervalDeviceNone sets device to None.
+func StatsQuantileTestConfidenceIntervalDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRayleighPdf = &function{path: "stats.rayleigh.pdf"}
 
@@ -46820,6 +52645,247 @@ func StatsPermutationTestDeviceNone() Option { return With("device", None()) }
 // StatsPermutationTestDevices sets devices (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices to spread the random rearrangements over (the first the root); None runs on one device. The answer is the one-device answer. The exact test runs on one device. A CPU library runs on its cores and does not read it. Default: None.
 func StatsPermutationTestDevices(v Value) Option { return With("devices", v) }
 
+var fnStatsChisquare = &function{path: "stats.chisquare"}
+
+// StatsChisquare is stats.chisquare: Pearson's chi-square test that categorical data have given frequencies (scipy.stats.chisquare): the sum of (f_obs - f_exp)^2 / f_exp against the chi-square distribution with k - 1 - ddof degrees of freedom. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: chisquare([16, 18, 16, 14, 12, 12]) has statistic 2.0 and pvalue 0.8491.
+// Its arrays: fObs (F64); fExp (F64, nil: not given).
+// Its options: StatsChisquareDdof, StatsChisquareAxis, StatsChisquareSumCheck, StatsChisquareNanPolicy, StatsChisquareKeepdims, StatsChisquareDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsChisquare(fObs Array, fExp Array, opts ...Option) (Outputs, error) {
+	return fnStatsChisquare.call([]fnArray{{"f_obs", fObs, rankAsGiven}, {"f_exp", fExp, rankAsGiven}}, opts)
+}
+
+// StatsChisquareDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Taken from the degrees of freedom of the p-value: k - 1 - ddof for k frequencies. Default: 0.
+func StatsChisquareDdof(v Value) Option { return With("ddof", v) }
+
+// StatsChisquareAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the values run (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsChisquareAxis(v Value) Option { return With("axis", v) }
+
+// StatsChisquareSumCheck sets sum_check: Refuse observed and expected frequencies whose sums along axis differ by more than 1.5e-8 of the smaller. Default: True.
+func StatsChisquareSumCheck(v bool) Option { return With("sum_check", Bool(v)) }
+
+// StatsChisquareNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsChisquareNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsChisquareKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsChisquareKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsChisquareDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsChisquareDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChisquareDeviceNone sets device to None.
+func StatsChisquareDeviceNone() Option { return With("device", None()) }
+
+var fnStatsPowerDivergence = &function{path: "stats.power_divergence"}
+
+// StatsPowerDivergence is stats.power_divergence: Cressie-Read power divergence statistic and goodness of fit test (scipy.stats.power_divergence): chisquare's test with the statistic lambda_ names (Pearson's by default, the G-test for 'log-likelihood'). The sums of observed and expected frequencies must agree. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: power_divergence([16, 18, 16, 14, 12, 12], lambda_='log-likelihood') has statistic 2.0066.
+// Its arrays: fObs (F64); fExp (F64, nil: not given).
+// Its options: StatsPowerDivergenceDdof, StatsPowerDivergenceAxis, StatsPowerDivergenceLambda, StatsPowerDivergenceNanPolicy, StatsPowerDivergenceKeepdims, StatsPowerDivergenceDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsPowerDivergence(fObs Array, fExp Array, opts ...Option) (Outputs, error) {
+	return fnStatsPowerDivergence.call([]fnArray{{"f_obs", fObs, rankAsGiven}, {"f_exp", fExp, rankAsGiven}}, opts)
+}
+
+// StatsPowerDivergenceDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Taken from the degrees of freedom of the p-value: k - 1 - ddof for k frequencies. Default: 0.
+func StatsPowerDivergenceDdof(v Value) Option { return With("ddof", v) }
+
+// StatsPowerDivergenceAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the values run (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsPowerDivergenceAxis(v Value) Option { return With("axis", v) }
+
+// StatsPowerDivergenceLambda sets lambda_ (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The power of the power divergence, or the name of a member of the family; None is Pearson's chi-square (1). One of 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'. Default: None.
+func StatsPowerDivergenceLambda(v Value) Option { return With("lambda_", v) }
+
+// StatsPowerDivergenceNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsPowerDivergenceNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsPowerDivergenceKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsPowerDivergenceKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsPowerDivergenceDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsPowerDivergenceDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsPowerDivergenceDeviceNone sets device to None.
+func StatsPowerDivergenceDeviceNone() Option { return With("device", None()) }
+
+var fnStatsCombinePvalues = &function{path: "stats.combine_pvalues"}
+
+// StatsCombinePvalues is stats.combine_pvalues: Combine p-values of independent tests of one hypothesis (scipy.stats.combine_pvalues) by Fisher's, Pearson's, Mudholkar and George's, Tippett's or Stouffer's method. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: combine_pvalues([0.1, 0.1], 'tippett') has statistic 0.1 and pvalue 0.19.
+// Its arrays: pvalues (F64); weights (F64, nil: not given).
+// Its options: StatsCombinePvaluesMethod, StatsCombinePvaluesAxis, StatsCombinePvaluesNanPolicy, StatsCombinePvaluesKeepdims, StatsCombinePvaluesDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsCombinePvalues(pvalues Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnStatsCombinePvalues.call([]fnArray{{"pvalues", pvalues, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// StatsCombinePvaluesMethod sets method: 'fisher', 'pearson', 'mudholkar_george', 'tippett' or 'stouffer'. One of 'fisher', 'pearson', 'mudholkar_george', 'tippett', 'stouffer'. Default: 'fisher'.
+func StatsCombinePvaluesMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsCombinePvaluesAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the values run (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsCombinePvaluesAxis(v Value) Option { return With("axis", v) }
+
+// StatsCombinePvaluesNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsCombinePvaluesNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsCombinePvaluesKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsCombinePvaluesKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsCombinePvaluesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsCombinePvaluesDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsCombinePvaluesDeviceNone sets device to None.
+func StatsCombinePvaluesDeviceNone() Option { return With("device", None()) }
+
+var fnStatsEntropy = &function{path: "stats.entropy"}
+
+// StatsEntropy is stats.entropy: Shannon entropy of a distribution, or its relative entropy to a second one (scipy.stats.entropy): -sum p log p, or sum p log(p / q), of pk (and qk) normalized to sum to 1. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: entropy([1, 1], base=2) is 1.0.
+// Its arrays: pk (F64); qk (F64, nil: not given).
+// Its options: StatsEntropyBase, StatsEntropyAxis, StatsEntropyNanPolicy, StatsEntropyKeepdims, StatsEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsEntropy(pk Array, qk Array, opts ...Option) (Outputs, error) {
+	return fnStatsEntropy.call([]fnArray{{"pk", pk, rankAsGiven}, {"qk", qk, rankAsGiven}}, opts)
+}
+
+// StatsEntropyBase sets base (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): The base of the logarithm (None: e, the answer in nats). Default: None.
+func StatsEntropyBase(v Value) Option { return With("base", v) }
+
+// StatsEntropyAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the values run (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsEntropyAxis(v Value) Option { return With("axis", v) }
+
+// StatsEntropyNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsEntropyNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsEntropyKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsEntropyKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsEntropyDeviceNone sets device to None.
+func StatsEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDifferentialEntropy = &function{path: "stats.differential_entropy"}
+
+// StatsDifferentialEntropy is stats.differential_entropy: Estimate the differential entropy of a sample's distribution (scipy.stats.differential_entropy) from the spacings of its sorted values, by Vasicek's, van Es', Ebrahimi's or Correa's estimator; 'auto' takes van Es' up to 10 values, Ebrahimi's up to 1000 and Vasicek's above. The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Too few values for the window give NaN. Example: differential_entropy([0, 1, 2, 3, 4], method='vasicek', window_length=1) is 1.3322.
+// Its arrays: values (F32).
+// Its options: StatsDifferentialEntropyWindowLength, StatsDifferentialEntropyBase, StatsDifferentialEntropyAxis, StatsDifferentialEntropyMethod, StatsDifferentialEntropyNanPolicy, StatsDifferentialEntropyKeepdims, StatsDifferentialEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsDifferentialEntropy(values Array, opts ...Option) (Outputs, error) {
+	return fnStatsDifferentialEntropy.call([]fnArray{{"values", values, rankAsGiven}}, opts)
+}
+
+// StatsDifferentialEntropyWindowLength sets window_length: The window of the spacings, positive and below half the sample (None: floor(sqrt(n) + 1/2)). Default: None.
+func StatsDifferentialEntropyWindowLength(v int64) Option { return With("window_length", Int(v)) }
+
+// StatsDifferentialEntropyWindowLengthNone sets window_length to None.
+func StatsDifferentialEntropyWindowLengthNone() Option { return With("window_length", None()) }
+
+// StatsDifferentialEntropyBase sets base (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): The base of the logarithm (None: e, the answer in nats). Default: None.
+func StatsDifferentialEntropyBase(v Value) Option { return With("base", v) }
+
+// StatsDifferentialEntropyAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the values run (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsDifferentialEntropyAxis(v Value) Option { return With("axis", v) }
+
+// StatsDifferentialEntropyMethod sets method: The estimator: 'vasicek', 'van es', 'ebrahimi', 'correa' or 'auto'. One of 'vasicek', 'van es', 'correa', 'ebrahimi', 'auto'. Default: 'auto'.
+func StatsDifferentialEntropyMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsDifferentialEntropyNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsDifferentialEntropyNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsDifferentialEntropyKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsDifferentialEntropyKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsDifferentialEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDifferentialEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDifferentialEntropyDeviceNone sets device to None.
+func StatsDifferentialEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWassersteinDistance = &function{path: "stats.wasserstein_distance"}
+
+// StatsWassersteinDistance is stats.wasserstein_distance: The Wasserstein-1 (earth mover's) distance between two one-dimensional distributions (scipy.stats.wasserstein_distance): the area between their distribution functions. The values and weights are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A NaN value gives NaN. Example: wasserstein_distance([0, 1, 3], [5, 6, 8]) is 5.0.
+// Its arrays: uValues (F32); vValues (F32); uWeights (F32, nil: not given); vWeights (F32, nil: not given).
+// Its options: StatsWassersteinDistanceDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWassersteinDistance(uValues Array, vValues Array, uWeights Array, vWeights Array, opts ...Option) (Outputs, error) {
+	return fnStatsWassersteinDistance.call([]fnArray{{"u_values", uValues, rankAsGiven}, {"v_values", vValues, rankAsGiven}, {"u_weights", uWeights, rankAsGiven}, {"v_weights", vWeights, rankAsGiven}}, opts)
+}
+
+// StatsWassersteinDistanceDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWassersteinDistanceDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWassersteinDistanceDeviceNone sets device to None.
+func StatsWassersteinDistanceDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWassersteinDistanceNd = &function{path: "stats.wasserstein_distance_nd"}
+
+// StatsWassersteinDistanceNd is stats.wasserstein_distance_nd: The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most 4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
+// Its arrays: uValues (F32); vValues (F32); uWeights (F32, nil: not given); vWeights (F32, nil: not given).
+// Its options: StatsWassersteinDistanceNdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWassersteinDistanceNd(uValues Array, vValues Array, uWeights Array, vWeights Array, opts ...Option) (Outputs, error) {
+	return fnStatsWassersteinDistanceNd.call([]fnArray{{"u_values", uValues, rankAsGiven}, {"v_values", vValues, rankAsGiven}, {"u_weights", uWeights, rankAsGiven}, {"v_weights", vWeights, rankAsGiven}}, opts)
+}
+
+// StatsWassersteinDistanceNdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWassersteinDistanceNdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWassersteinDistanceNdDeviceNone sets device to None.
+func StatsWassersteinDistanceNdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsEnergyDistance = &function{path: "stats.energy_distance"}
+
+// StatsEnergyDistance is stats.energy_distance: The energy distance between two one-dimensional distributions (scipy.stats.energy_distance): the square root of twice the integral of the squared difference of their distribution functions. The values and weights are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A NaN value gives NaN. Example: energy_distance([0], [2]) is 2.0.
+// Its arrays: uValues (F32); vValues (F32); uWeights (F32, nil: not given); vWeights (F32, nil: not given).
+// Its options: StatsEnergyDistanceDevice.
+// It returns the function's outputs by name: result (data).
+func StatsEnergyDistance(uValues Array, vValues Array, uWeights Array, vWeights Array, opts ...Option) (Outputs, error) {
+	return fnStatsEnergyDistance.call([]fnArray{{"u_values", uValues, rankAsGiven}, {"v_values", vValues, rankAsGiven}, {"u_weights", uWeights, rankAsGiven}, {"v_weights", vWeights, rankAsGiven}}, opts)
+}
+
+// StatsEnergyDistanceDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsEnergyDistanceDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsEnergyDistanceDeviceNone sets device to None.
+func StatsEnergyDistanceDeviceNone() Option { return With("device", None()) }
+
+var fnStatsPercentileofscore = &function{path: "stats.percentileofscore"}
+
+// StatsPercentileofscore is stats.percentileofscore: The percentile rank of a score among the values of a (scipy.stats.percentileofscore): the percentage of values below it ('strict'), up to it ('weak'), the average of both ('mean'), or the average percentage ranking of the equal values ('rank'). The values and the score are compared as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: percentileofscore([1, 2, 3, 3, 4], 3) is 70.0.
+// Its arrays: a (F32); score (F32).
+// Its options: StatsPercentileofscoreKind, StatsPercentileofscoreNanPolicy, StatsPercentileofscoreDevice.
+// It returns the function's outputs by name: result (data).
+func StatsPercentileofscore(a Array, score Array, opts ...Option) (Outputs, error) {
+	return fnStatsPercentileofscore.call([]fnArray{{"a", a, rankAsGiven}, {"score", score, rankAsGiven}}, opts)
+}
+
+// StatsPercentileofscoreKind sets kind: How values equal to the score count: 'rank', 'strict', 'weak' or 'mean'. One of 'rank', 'strict', 'weak', 'mean'. Default: 'rank'.
+func StatsPercentileofscoreKind(v string) Option { return With("kind", Str(v)) }
+
+// StatsPercentileofscoreNanPolicy sets nan_policy: NaNs of a: 'propagate' gives NaN, 'omit' leaves them out, 'raise' refuses. A NaN score gives NaN. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsPercentileofscoreNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsPercentileofscoreDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsPercentileofscoreDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsPercentileofscoreDeviceNone sets device to None.
+func StatsPercentileofscoreDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTiecorrect = &function{path: "stats.tiecorrect"}
+
+// StatsTiecorrect is stats.tiecorrect: The tie correction factor of the Mann-Whitney U and Kruskal-Wallis H tests (scipy.stats.tiecorrect): 1 - sum (g^3 - g) / (n^3 - n) over the groups of g equal ranks. The ranks are compared as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: tiecorrect([1, 2.5, 2.5, 4]) is 0.9.
+// Its arrays: rankvals (F32).
+// Its options: StatsTiecorrectDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTiecorrect(rankvals Array, opts ...Option) (Outputs, error) {
+	return fnStatsTiecorrect.call([]fnArray{{"rankvals", rankvals, rankAsGiven}}, opts)
+}
+
+// StatsTiecorrectDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTiecorrectDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTiecorrectDeviceNone sets device to None.
+func StatsTiecorrectDeviceNone() Option { return With("device", None()) }
+
 var fnStatsSkewnormPdf = &function{path: "stats.skewnorm.pdf"}
 
 // StatsSkewnormPdf is stats.skewnorm.pdf: Probability density function of the skew-normal distribution, as scipy.stats.skewnorm.pdf(x, a, loc=0, scale=1): 2 phi(z) ndtr(a z) / scale; 0 outside the support.
@@ -47194,6 +53260,849 @@ func StatsSkewnormNnlfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsSkewnormNnlfDeviceNone sets device to None.
 func StatsSkewnormNnlfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsSpecialOrthoGroupRvs = &function{path: "stats.special_ortho_group.rvs"}
+
+// StatsSpecialOrthoGroupRvs is stats.special_ortho_group.rvs: Random rotation matrices, uniform over the group SO(dim) (scipy.stats.special_ortho_group.rvs), float64: ortho_group's matrix for the same seed, its first row times the determinant, so that the determinant is 1. One seed gives the same draws on every device (they are not NumPy's). Example: stats.special_ortho_group.rvs(3, random_state=0) is a 3 x 3 rotation.
+// Its options: StatsSpecialOrthoGroupRvsDim, StatsSpecialOrthoGroupRvsSize, StatsSpecialOrthoGroupRvsRandomState, StatsSpecialOrthoGroupRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsSpecialOrthoGroupRvs(opts ...Option) (Outputs, error) {
+	return fnStatsSpecialOrthoGroupRvs.call(nil, opts)
+}
+
+// StatsSpecialOrthoGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+func StatsSpecialOrthoGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
+
+// StatsSpecialOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
+func StatsSpecialOrthoGroupRvsSize(v Value) Option { return With("size", v) }
+
+// StatsSpecialOrthoGroupRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsSpecialOrthoGroupRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsSpecialOrthoGroupRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsSpecialOrthoGroupRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsSpecialOrthoGroupRvsDeviceNone sets device to None.
+func StatsSpecialOrthoGroupRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGmean = &function{path: "stats.gmean"}
+
+// StatsGmean is stats.gmean: Weighted geometric mean along the specified axis (scipy.stats.gmean): exp of the weighted mean of log a. A zero gives 0, a negative value NaN. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: gmean([1, 4]) is 2.0.
+// Its arrays: a (F32); weights (F32, nil: not given).
+// Its options: StatsGmeanAxis, StatsGmeanDtype, StatsGmeanNanPolicy, StatsGmeanKeepdims, StatsGmeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGmean(a Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnStatsGmean.call([]fnArray{{"a", a, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// StatsGmeanAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsGmeanAxis(v Value) Option { return With("axis", v) }
+
+// StatsGmeanDtype sets dtype: Only None: the values are taken as float32 and the mean is computed and returned in float64. Default: None.
+func StatsGmeanDtype(v string) Option { return With("dtype", Str(v)) }
+
+// StatsGmeanDtypeNone sets dtype to None.
+func StatsGmeanDtypeNone() Option { return With("dtype", None()) }
+
+// StatsGmeanNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsGmeanNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsGmeanKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsGmeanKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsGmeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsGmeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGmeanDeviceNone sets device to None.
+func StatsGmeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsHmean = &function{path: "stats.hmean"}
+
+// StatsHmean is stats.hmean: Weighted harmonic mean along the specified axis (scipy.stats.hmean): the reciprocal of the weighted mean of 1 / a. A zero gives 0; a negative value gives NaN, with a warning. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: hmean([1, 4]) is 1.6.
+// Its arrays: a (F32); weights (F32, nil: not given).
+// Its options: StatsHmeanAxis, StatsHmeanDtype, StatsHmeanNanPolicy, StatsHmeanKeepdims, StatsHmeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsHmean(a Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnStatsHmean.call([]fnArray{{"a", a, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// StatsHmeanAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsHmeanAxis(v Value) Option { return With("axis", v) }
+
+// StatsHmeanDtype sets dtype: Only None: the values are taken as float32 and the mean is computed and returned in float64. Default: None.
+func StatsHmeanDtype(v string) Option { return With("dtype", Str(v)) }
+
+// StatsHmeanDtypeNone sets dtype to None.
+func StatsHmeanDtypeNone() Option { return With("dtype", None()) }
+
+// StatsHmeanNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsHmeanNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsHmeanKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsHmeanKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsHmeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsHmeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsHmeanDeviceNone sets device to None.
+func StatsHmeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsPmean = &function{path: "stats.pmean"}
+
+// StatsPmean is stats.pmean: Weighted power mean along the specified axis (scipy.stats.pmean): the weighted mean of a**p to the power 1 / p; p = 0 is the geometric mean, p = -1 the harmonic mean, and within 2e-6 of 0 the power is replaced by its linearization, as SciPy does. A negative value gives NaN, with a warning. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: pmean([1, 7], 2) is 5.0.
+// Its arrays: a (F32); weights (F32, nil: not given).
+// Its options: StatsPmeanP, StatsPmeanAxis, StatsPmeanDtype, StatsPmeanNanPolicy, StatsPmeanKeepdims, StatsPmeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsPmean(a Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnStatsPmean.call([]fnArray{{"a", a, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// StatsPmeanP sets p (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The exponent, a finite number. Required.
+func StatsPmeanP(v Value) Option { return With("p", v) }
+
+// StatsPmeanAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsPmeanAxis(v Value) Option { return With("axis", v) }
+
+// StatsPmeanDtype sets dtype: Only None: the values are taken as float32 and the mean is computed and returned in float64. Default: None.
+func StatsPmeanDtype(v string) Option { return With("dtype", Str(v)) }
+
+// StatsPmeanDtypeNone sets dtype to None.
+func StatsPmeanDtypeNone() Option { return With("dtype", None()) }
+
+// StatsPmeanNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsPmeanNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsPmeanKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsPmeanKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsPmeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsPmeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsPmeanDeviceNone sets device to None.
+func StatsPmeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTmean = &function{path: "stats.tmean"}
+
+// StatsTmean is stats.tmean: Trimmed mean (scipy.stats.tmean): the arithmetic mean of the values within limits=(low, high), each limit a number or None. NaN for a slice with no value within them; refused when no value at all is. The values and the limits are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: tmean(numpy.arange(20), (3, 17)) is 10.0.
+// Its arrays: a (F32).
+// Its options: StatsTmeanLimitsLow, StatsTmeanLimitsHigh, StatsTmeanInclusiveLow, StatsTmeanInclusiveHigh, StatsTmeanAxis, StatsTmeanNanPolicy, StatsTmeanKeepdims, StatsTmeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTmean(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTmean.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTmeanLimitsLow sets limits_low (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The lower limit, the first of Python's limits=(low, high): values below it are left out (None: no lower limit). It is compared in float32, as the values are. Default: None.
+func StatsTmeanLimitsLow(v Value) Option { return With("limits_low", v) }
+
+// StatsTmeanLimitsHigh sets limits_high (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The upper limit, the second of Python's limits=(low, high) (None: no upper limit). Default: None.
+func StatsTmeanLimitsHigh(v Value) Option { return With("limits_high", v) }
+
+// StatsTmeanInclusiveLow sets inclusive_low: Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Default: True.
+func StatsTmeanInclusiveLow(v bool) Option { return With("inclusive_low", Bool(v)) }
+
+// StatsTmeanInclusiveHigh sets inclusive_high: Whether a value equal to the upper limit is kept, the second of Python's inclusive=(True, True). Default: True.
+func StatsTmeanInclusiveHigh(v bool) Option { return With("inclusive_high", Bool(v)) }
+
+// StatsTmeanAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: None.
+func StatsTmeanAxis(v Value) Option { return With("axis", v) }
+
+// StatsTmeanNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTmeanNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsTmeanKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsTmeanKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsTmeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTmeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTmeanDeviceNone sets device to None.
+func StatsTmeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTvar = &function{path: "stats.tvar"}
+
+// StatsTvar is stats.tvar: Trimmed variance (scipy.stats.tvar): the variance, with divisor n - ddof, of the values within limits=(low, high), each limit a number or None. NaN where n - ddof is not positive. The values and the limits are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: tvar(numpy.arange(20), (3, 17)) is 20.0.
+// Its arrays: a (F32).
+// Its options: StatsTvarLimitsLow, StatsTvarLimitsHigh, StatsTvarInclusiveLow, StatsTvarInclusiveHigh, StatsTvarAxis, StatsTvarDdof, StatsTvarNanPolicy, StatsTvarKeepdims, StatsTvarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTvar(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTvar.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTvarLimitsLow sets limits_low (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The lower limit, the first of Python's limits=(low, high): values below it are left out (None: no lower limit). It is compared in float32, as the values are. Default: None.
+func StatsTvarLimitsLow(v Value) Option { return With("limits_low", v) }
+
+// StatsTvarLimitsHigh sets limits_high (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The upper limit, the second of Python's limits=(low, high) (None: no upper limit). Default: None.
+func StatsTvarLimitsHigh(v Value) Option { return With("limits_high", v) }
+
+// StatsTvarInclusiveLow sets inclusive_low: Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Default: True.
+func StatsTvarInclusiveLow(v bool) Option { return With("inclusive_low", Bool(v)) }
+
+// StatsTvarInclusiveHigh sets inclusive_high: Whether a value equal to the upper limit is kept, the second of Python's inclusive=(True, True). Default: True.
+func StatsTvarInclusiveHigh(v bool) Option { return With("inclusive_high", Bool(v)) }
+
+// StatsTvarAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsTvarAxis(v Value) Option { return With("axis", v) }
+
+// StatsTvarDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the variance: its divisor is n - ddof. Default: 1.
+func StatsTvarDdof(v Value) Option { return With("ddof", v) }
+
+// StatsTvarNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTvarNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsTvarKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsTvarKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsTvarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTvarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTvarDeviceNone sets device to None.
+func StatsTvarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTstd = &function{path: "stats.tstd"}
+
+// StatsTstd is stats.tstd: Trimmed sample standard deviation (scipy.stats.tstd): the square root of tvar. The values and the limits are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: tstd(numpy.arange(20), (3, 17)) is 4.47213595499958.
+// Its arrays: a (F32).
+// Its options: StatsTstdLimitsLow, StatsTstdLimitsHigh, StatsTstdInclusiveLow, StatsTstdInclusiveHigh, StatsTstdAxis, StatsTstdDdof, StatsTstdNanPolicy, StatsTstdKeepdims, StatsTstdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTstd(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTstd.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTstdLimitsLow sets limits_low (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The lower limit, the first of Python's limits=(low, high): values below it are left out (None: no lower limit). It is compared in float32, as the values are. Default: None.
+func StatsTstdLimitsLow(v Value) Option { return With("limits_low", v) }
+
+// StatsTstdLimitsHigh sets limits_high (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The upper limit, the second of Python's limits=(low, high) (None: no upper limit). Default: None.
+func StatsTstdLimitsHigh(v Value) Option { return With("limits_high", v) }
+
+// StatsTstdInclusiveLow sets inclusive_low: Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Default: True.
+func StatsTstdInclusiveLow(v bool) Option { return With("inclusive_low", Bool(v)) }
+
+// StatsTstdInclusiveHigh sets inclusive_high: Whether a value equal to the upper limit is kept, the second of Python's inclusive=(True, True). Default: True.
+func StatsTstdInclusiveHigh(v bool) Option { return With("inclusive_high", Bool(v)) }
+
+// StatsTstdAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsTstdAxis(v Value) Option { return With("axis", v) }
+
+// StatsTstdDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the variance: its divisor is n - ddof. Default: 1.
+func StatsTstdDdof(v Value) Option { return With("ddof", v) }
+
+// StatsTstdNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTstdNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsTstdKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsTstdKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsTstdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTstdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTstdDeviceNone sets device to None.
+func StatsTstdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTsem = &function{path: "stats.tsem"}
+
+// StatsTsem is stats.tsem: Trimmed standard error of the mean (scipy.stats.tsem): tstd over the square root of the number of values within the limits. The values and the limits are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: tsem(numpy.arange(20), (3, 17)) is 1.1547005383792515.
+// Its arrays: a (F32).
+// Its options: StatsTsemLimitsLow, StatsTsemLimitsHigh, StatsTsemInclusiveLow, StatsTsemInclusiveHigh, StatsTsemAxis, StatsTsemDdof, StatsTsemNanPolicy, StatsTsemKeepdims, StatsTsemDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTsem(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTsem.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTsemLimitsLow sets limits_low (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The lower limit, the first of Python's limits=(low, high): values below it are left out (None: no lower limit). It is compared in float32, as the values are. Default: None.
+func StatsTsemLimitsLow(v Value) Option { return With("limits_low", v) }
+
+// StatsTsemLimitsHigh sets limits_high (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The upper limit, the second of Python's limits=(low, high) (None: no upper limit). Default: None.
+func StatsTsemLimitsHigh(v Value) Option { return With("limits_high", v) }
+
+// StatsTsemInclusiveLow sets inclusive_low: Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Default: True.
+func StatsTsemInclusiveLow(v bool) Option { return With("inclusive_low", Bool(v)) }
+
+// StatsTsemInclusiveHigh sets inclusive_high: Whether a value equal to the upper limit is kept, the second of Python's inclusive=(True, True). Default: True.
+func StatsTsemInclusiveHigh(v bool) Option { return With("inclusive_high", Bool(v)) }
+
+// StatsTsemAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsTsemAxis(v Value) Option { return With("axis", v) }
+
+// StatsTsemDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the variance: its divisor is n - ddof. Default: 1.
+func StatsTsemDdof(v Value) Option { return With("ddof", v) }
+
+// StatsTsemNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTsemNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsTsemKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsTsemKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsTsemDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTsemDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTsemDeviceNone sets device to None.
+func StatsTsemDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTmin = &function{path: "stats.tmin"}
+
+// StatsTmin is stats.tmin: Trimmed minimum (scipy.stats.tmin): the smallest value not below lowerlimit, as float64. NaN for a slice with none; refused when no value at all is left. The values and the limit are compared in float32. Example: tmin(numpy.arange(20), 13) is 13.0, with inclusive=False 14.0.
+// Its arrays: a (F32).
+// Its options: StatsTminLowerlimit, StatsTminAxis, StatsTminInclusive, StatsTminNanPolicy, StatsTminKeepdims, StatsTminDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTmin(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTmin.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTminLowerlimit sets lowerlimit (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Values below it are left out (None: none is). Default: None.
+func StatsTminLowerlimit(v Value) Option { return With("lowerlimit", v) }
+
+// StatsTminAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsTminAxis(v Value) Option { return With("axis", v) }
+
+// StatsTminInclusive sets inclusive: Whether a value equal to the limit is kept. Default: True.
+func StatsTminInclusive(v bool) Option { return With("inclusive", Bool(v)) }
+
+// StatsTminNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTminNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsTminKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsTminKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsTminDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTminDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTminDeviceNone sets device to None.
+func StatsTminDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTmax = &function{path: "stats.tmax"}
+
+// StatsTmax is stats.tmax: Trimmed maximum (scipy.stats.tmax): the largest value not above upperlimit, as float64. NaN for a slice with none; refused when no value at all is left. The values and the limit are compared in float32. Example: tmax(numpy.arange(20), 13) is 13.0, with inclusive=False 12.0.
+// Its arrays: a (F32).
+// Its options: StatsTmaxUpperlimit, StatsTmaxAxis, StatsTmaxInclusive, StatsTmaxNanPolicy, StatsTmaxKeepdims, StatsTmaxDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTmax(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTmax.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTmaxUpperlimit sets upperlimit (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Values above it are left out (None: none is). Default: None.
+func StatsTmaxUpperlimit(v Value) Option { return With("upperlimit", v) }
+
+// StatsTmaxAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsTmaxAxis(v Value) Option { return With("axis", v) }
+
+// StatsTmaxInclusive sets inclusive: Whether a value equal to the limit is kept. Default: True.
+func StatsTmaxInclusive(v bool) Option { return With("inclusive", Bool(v)) }
+
+// StatsTmaxNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTmaxNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsTmaxKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsTmaxKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsTmaxDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTmaxDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTmaxDeviceNone sets device to None.
+func StatsTmaxDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMoment = &function{path: "stats.moment"}
+
+// StatsMoment is stats.moment: Moment about the mean, or about center, of a sample (scipy.stats.moment): the mean of (a - center)**order. An array of orders adds a leading axis, one row an order. The first moment about the mean is 0 exactly. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: moment([1, 2, 3, 4, 5], order=2) is 2.0.
+// Its arrays: a (F32).
+// Its options: StatsMomentOrder, StatsMomentAxis, StatsMomentNanPolicy, StatsMomentCenter, StatsMomentKeepdims, StatsMomentDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMoment(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsMoment.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsMomentOrder sets order (int|float|bool|tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): The order of the moment, an integer, or several. Default: 1.
+func StatsMomentOrder(v Value) Option { return With("order", v) }
+
+// StatsMomentAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsMomentAxis(v Value) Option { return With("axis", v) }
+
+// StatsMomentNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsMomentNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsMomentCenter sets center (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): The point the moments are taken about (None: each slice's mean). Default: None.
+func StatsMomentCenter(v Value) Option { return With("center", v) }
+
+// StatsMomentKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsMomentKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsMomentDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMomentDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMomentDeviceNone sets device to None.
+func StatsMomentDeviceNone() Option { return With("device", None()) }
+
+var fnStatsSkew = &function{path: "stats.skew"}
+
+// StatsSkew is stats.skew: Sample skewness of a data set (scipy.stats.skew): the third moment about the mean over the variance to the power 3/2 (0 for a symmetric distribution), corrected for bias when bias=False. NaN where all values are equal. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: skew([2, 8, 0, 4, 1, 9, 9, 0]) is 0.26505541226987.
+// Its arrays: a (F32).
+// Its options: StatsSkewAxis, StatsSkewBias, StatsSkewNanPolicy, StatsSkewKeepdims, StatsSkewDevice.
+// It returns the function's outputs by name: result (data).
+func StatsSkew(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsSkew.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsSkewAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsSkewAxis(v Value) Option { return With("axis", v) }
+
+// StatsSkewBias sets bias: False corrects the statistic for statistical bias. Default: True.
+func StatsSkewBias(v bool) Option { return With("bias", Bool(v)) }
+
+// StatsSkewNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsSkewNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsSkewKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsSkewKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsSkewDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsSkewDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsSkewDeviceNone sets device to None.
+func StatsSkewDeviceNone() Option { return With("device", None()) }
+
+var fnStatsKurtosis = &function{path: "stats.kurtosis"}
+
+// StatsKurtosis is stats.kurtosis: Kurtosis of a data set (scipy.stats.kurtosis): the fourth moment about the mean over the squared variance, less 3 with fisher=True (then 0 for a normal distribution), corrected for bias when bias=False. NaN where all values are equal. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: kurtosis([1, 2, 3, 4, 5]) is -1.3.
+// Its arrays: a (F32).
+// Its options: StatsKurtosisAxis, StatsKurtosisFisher, StatsKurtosisBias, StatsKurtosisNanPolicy, StatsKurtosisKeepdims, StatsKurtosisDevice.
+// It returns the function's outputs by name: result (data).
+func StatsKurtosis(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsKurtosis.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsKurtosisAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsKurtosisAxis(v Value) Option { return With("axis", v) }
+
+// StatsKurtosisFisher sets fisher: True: Fisher's definition (normal 0); False: Pearson's (normal 3). Default: True.
+func StatsKurtosisFisher(v bool) Option { return With("fisher", Bool(v)) }
+
+// StatsKurtosisBias sets bias: False corrects the statistic for statistical bias. Default: True.
+func StatsKurtosisBias(v bool) Option { return With("bias", Bool(v)) }
+
+// StatsKurtosisNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsKurtosisNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsKurtosisKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsKurtosisKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsKurtosisDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsKurtosisDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsKurtosisDeviceNone sets device to None.
+func StatsKurtosisDeviceNone() Option { return With("device", None()) }
+
+var fnStatsVariation = &function{path: "stats.variation"}
+
+// StatsVariation is stats.variation: Coefficient of variation (scipy.stats.variation): the standard deviation, with divisor n - ddof, over the mean (with the mean's sign). With ddof equal to n it is infinite with the mean's sign, NaN where all values are equal. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: variation([1, 2, 3, 4, 5], ddof=1) is 0.5270462766947299.
+// Its arrays: a (F32).
+// Its options: StatsVariationAxis, StatsVariationNanPolicy, StatsVariationDdof, StatsVariationKeepdims, StatsVariationDevice.
+// It returns the function's outputs by name: result (data).
+func StatsVariation(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsVariation.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsVariationAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsVariationAxis(v Value) Option { return With("axis", v) }
+
+// StatsVariationNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsVariationNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsVariationDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the variance: its divisor is n - ddof. Default: 0.
+func StatsVariationDdof(v Value) Option { return With("ddof", v) }
+
+// StatsVariationKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsVariationKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsVariationDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsVariationDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsVariationDeviceNone sets device to None.
+func StatsVariationDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGstd = &function{path: "stats.gstd"}
+
+// StatsGstd is stats.gstd: Geometric standard deviation (scipy.stats.gstd): exp of the standard deviation, with divisor n - ddof, of log a. A value at or below 0 gives NaN, with a warning. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: gstd([1, 2, 4]) is 2.0.
+// Its arrays: a (F32).
+// Its options: StatsGstdAxis, StatsGstdDdof, StatsGstdKeepdims, StatsGstdNanPolicy, StatsGstdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGstd(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsGstd.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsGstdAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsGstdAxis(v Value) Option { return With("axis", v) }
+
+// StatsGstdDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the variance: its divisor is n - ddof. Default: 1.
+func StatsGstdDdof(v Value) Option { return With("ddof", v) }
+
+// StatsGstdKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsGstdKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsGstdNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsGstdNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsGstdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsGstdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGstdDeviceNone sets device to None.
+func StatsGstdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsKstat = &function{path: "stats.kstat"}
+
+// StatsKstat is stats.kstat: The n-th k-statistic, 1 <= n <= 4 (scipy.stats.kstat): the unique symmetric unbiased estimator of the n-th cumulant: the mean, the variance with divisor N - 1, and the unbiased third and fourth cumulants. It is formed from the sums about the mean, which lose no digits to cancellation. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: kstat([1, 2, 3, 4], 2) is 1.6666666666666667.
+// Its arrays: data (F32).
+// Its options: StatsKstatN, StatsKstatAxis, StatsKstatNanPolicy, StatsKstatKeepdims, StatsKstatDevice.
+// It returns the function's outputs by name: result (data).
+func StatsKstat(data Array, opts ...Option) (Outputs, error) {
+	return fnStatsKstat.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// StatsKstatN sets n (int|float: give a Value, such as Int, Float, Str, Dict or None): The order of the k-statistic, 1 to 4. Default: 2.
+func StatsKstatN(v Value) Option { return With("n", v) }
+
+// StatsKstatAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: None.
+func StatsKstatAxis(v Value) Option { return With("axis", v) }
+
+// StatsKstatNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsKstatNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsKstatKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsKstatKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsKstatDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsKstatDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsKstatDeviceNone sets device to None.
+func StatsKstatDeviceNone() Option { return With("device", None()) }
+
+var fnStatsKstatvar = &function{path: "stats.kstatvar"}
+
+// StatsKstatvar is stats.kstatvar: An unbiased estimator of the variance of the k-statistic, for n = 1 and n = 2 (scipy.stats.kstatvar): k2 / N, and (2 N k2**2 + (N - 1) k4) / (N (N + 1)). The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: kstatvar([1, 2, 3, 4], 1) is 0.4166666666666667.
+// Its arrays: data (F32).
+// Its options: StatsKstatvarN, StatsKstatvarAxis, StatsKstatvarNanPolicy, StatsKstatvarKeepdims, StatsKstatvarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsKstatvar(data Array, opts ...Option) (Outputs, error) {
+	return fnStatsKstatvar.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// StatsKstatvarN sets n (int|float: give a Value, such as Int, Float, Str, Dict or None): The order of the k-statistic, 1 or 2. Default: 2.
+func StatsKstatvarN(v Value) Option { return With("n", v) }
+
+// StatsKstatvarAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: None.
+func StatsKstatvarAxis(v Value) Option { return With("axis", v) }
+
+// StatsKstatvarNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsKstatvarNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsKstatvarKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsKstatvarKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsKstatvarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsKstatvarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsKstatvarDeviceNone sets device to None.
+func StatsKstatvarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsCircmean = &function{path: "stats.circmean"}
+
+// StatsCircmean is stats.circmean: Circular mean of a sample of angles (scipy.stats.circmean): the direction of the sum of the unit vectors at the angles 2 pi a / (high - low), as an angle in [low, high]. The angles are taken as float32 and their sines and cosines summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU, where other libraries' sines differ. Example: circmean([0.1, 6.383185307179586]) is 0.1.
+// Its arrays: samples (F32).
+// Its options: StatsCircmeanHigh, StatsCircmeanLow, StatsCircmeanAxis, StatsCircmeanNanPolicy, StatsCircmeanKeepdims, StatsCircmeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsCircmean(samples Array, opts ...Option) (Outputs, error) {
+	return fnStatsCircmean.call([]fnArray{{"samples", samples, rankAsGiven}}, opts)
+}
+
+// StatsCircmeanHigh sets high (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The upper end of the angles' range: high - low is one full turn. Default: 6.283185307179586.
+func StatsCircmeanHigh(v Value) Option { return With("high", v) }
+
+// StatsCircmeanLow sets low (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The lower end of the angles' range. Default: 0.
+func StatsCircmeanLow(v Value) Option { return With("low", v) }
+
+// StatsCircmeanAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: None.
+func StatsCircmeanAxis(v Value) Option { return With("axis", v) }
+
+// StatsCircmeanNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsCircmeanNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsCircmeanKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsCircmeanKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsCircmeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsCircmeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsCircmeanDeviceNone sets device to None.
+func StatsCircmeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsCircvar = &function{path: "stats.circvar"}
+
+// StatsCircvar is stats.circvar: Circular variance of a sample of angles (scipy.stats.circvar): 1 less the length of the mean of the unit vectors at the angles: 0 for equal angles, 1 for angles that balance. The angles are taken as float32 and their sines and cosines summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: circvar([0, 3.141592653589793]) is 1.0 to rounding.
+// Its arrays: samples (F32).
+// Its options: StatsCircvarHigh, StatsCircvarLow, StatsCircvarAxis, StatsCircvarNanPolicy, StatsCircvarKeepdims, StatsCircvarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsCircvar(samples Array, opts ...Option) (Outputs, error) {
+	return fnStatsCircvar.call([]fnArray{{"samples", samples, rankAsGiven}}, opts)
+}
+
+// StatsCircvarHigh sets high (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The upper end of the angles' range: high - low is one full turn. Default: 6.283185307179586.
+func StatsCircvarHigh(v Value) Option { return With("high", v) }
+
+// StatsCircvarLow sets low (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The lower end of the angles' range. Default: 0.
+func StatsCircvarLow(v Value) Option { return With("low", v) }
+
+// StatsCircvarAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: None.
+func StatsCircvarAxis(v Value) Option { return With("axis", v) }
+
+// StatsCircvarNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsCircvarNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsCircvarKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsCircvarKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsCircvarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsCircvarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsCircvarDeviceNone sets device to None.
+func StatsCircvarDeviceNone() Option { return With("device", None()) }
+
+var fnStatsCircstd = &function{path: "stats.circstd"}
+
+// StatsCircstd is stats.circstd: Circular standard deviation of a sample of angles (scipy.stats.circstd): sqrt(-2 log R), R the length of the mean of the unit vectors at the angles, times (high - low) / (2 pi) unless normalize=True. The angles are taken as float32 and their sines and cosines summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: circstd([0, 90], high=360) is 47.7.
+// Its arrays: samples (F32).
+// Its options: StatsCircstdHigh, StatsCircstdLow, StatsCircstdAxis, StatsCircstdNanPolicy, StatsCircstdNormalize, StatsCircstdKeepdims, StatsCircstdDevice.
+// It returns the function's outputs by name: result (data).
+func StatsCircstd(samples Array, opts ...Option) (Outputs, error) {
+	return fnStatsCircstd.call([]fnArray{{"samples", samples, rankAsGiven}}, opts)
+}
+
+// StatsCircstdHigh sets high (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The upper end of the angles' range: high - low is one full turn. Default: 6.283185307179586.
+func StatsCircstdHigh(v Value) Option { return With("high", v) }
+
+// StatsCircstdLow sets low (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The lower end of the angles' range. Default: 0.
+func StatsCircstdLow(v Value) Option { return With("low", v) }
+
+// StatsCircstdAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: None.
+func StatsCircstdAxis(v Value) Option { return With("axis", v) }
+
+// StatsCircstdNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsCircstdNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsCircstdNormalize sets normalize: True gives sqrt(-2 log R) itself, whatever high and low. Default: False.
+func StatsCircstdNormalize(v bool) Option { return With("normalize", Bool(v)) }
+
+// StatsCircstdKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsCircstdKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsCircstdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsCircstdDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsCircstdDeviceNone sets device to None.
+func StatsCircstdDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGzscore = &function{path: "stats.gzscore"}
+
+// StatsGzscore is stats.gzscore: Geometric standard score (scipy.stats.gzscore): the z score of log a: (log a - mean) / std along axis, in a's shape. The values are taken as float32 and computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: gzscore([1, 10, 100]) is [-1.2247, 0, 1.2247].
+// Its arrays: a (F32).
+// Its options: StatsGzscoreAxis, StatsGzscoreDdof, StatsGzscoreNanPolicy, StatsGzscoreDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGzscore(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsGzscore.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsGzscoreAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): The axis along which the function works; None flattens the array. Default: 0.
+func StatsGzscoreAxis(v Value) Option { return With("axis", v) }
+
+// StatsGzscoreDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the variance: its divisor is n - ddof. Default: 0.
+func StatsGzscoreDdof(v Value) Option { return With("ddof", v) }
+
+// StatsGzscoreNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsGzscoreNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsGzscoreDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsGzscoreDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGzscoreDeviceNone sets device to None.
+func StatsGzscoreDeviceNone() Option { return With("device", None()) }
+
+var fnStatsZmap = &function{path: "stats.zmap"}
+
+// StatsZmap is stats.zmap: Relative z scores (scipy.stats.zmap): (scores - mean) / std, the mean and the standard deviation those of compare along axis. nan_policy speaks of compare; a NaN score stays NaN. A constant slice of compare gives an infinite score, or NaN for a score equal to it. The values are taken as float32 and computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: zmap([0.5, 2.0], [0, 0.5, 1.0]) is [0, 3.6742].
+// Its arrays: scores (F32); compare (F32).
+// Its options: StatsZmapAxis, StatsZmapDdof, StatsZmapNanPolicy, StatsZmapDevice.
+// It returns the function's outputs by name: result (data).
+func StatsZmap(scores Array, compare Array, opts ...Option) (Outputs, error) {
+	return fnStatsZmap.call([]fnArray{{"scores", scores, rankAsGiven}, {"compare", compare, rankAsGiven}}, opts)
+}
+
+// StatsZmapAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): The axis along which the function works; None flattens the array. Default: 0.
+func StatsZmapAxis(v Value) Option { return With("axis", v) }
+
+// StatsZmapDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the variance: its divisor is n - ddof. Default: 0.
+func StatsZmapDdof(v Value) Option { return With("ddof", v) }
+
+// StatsZmapNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsZmapNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsZmapDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsZmapDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsZmapDeviceNone sets device to None.
+func StatsZmapDeviceNone() Option { return With("device", None()) }
+
+var fnStatsMode = &function{path: "stats.mode"}
+
+// StatsMode is stats.mode: The modal (most common) value of each slice and its count (scipy.stats.mode); of several equally common values the smallest. With nan_policy='propagate' the NaNs of a slice count as one value. The values are compared as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: mode([3, 1, 2, 3, 1]) has mode 1.0 and count 2.
+// Its arrays: a (F32).
+// Its options: StatsModeAxis, StatsModeNanPolicy, StatsModeKeepdims, StatsModeDevice.
+// It returns the function's outputs by name: mode (data), count (data).
+func StatsMode(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsMode.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsModeAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsModeAxis(v Value) Option { return With("axis", v) }
+
+// StatsModeNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsModeNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsModeKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsModeKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsModeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsModeDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsModeDeviceNone sets device to None.
+func StatsModeDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTrimMean = &function{path: "stats.trim_mean"}
+
+// StatsTrimMean is stats.trim_mean: The mean of each slice after cutting int(proportiontocut n) of its values from each end (scipy.stats.trim_mean). The values are sorted and summed in float32 in one fixed order (the trimmed centre of levene and fligner), so the same bits come out on the CPU and on every GPU. Example: trim_mean([1, 2, 3, 5], 0.25) is 2.5.
+// Its arrays: a (F32).
+// Its options: StatsTrimMeanProportiontocut, StatsTrimMeanAxis, StatsTrimMeanNanPolicy, StatsTrimMeanKeepdims, StatsTrimMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTrimMean(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTrimMean.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTrimMeanProportiontocut sets proportiontocut (int|float: give a Value, such as Int, Float, Str, Dict or None): The proportion of the values to cut, rounded down to whole values. Required.
+func StatsTrimMeanProportiontocut(v Value) Option { return With("proportiontocut", v) }
+
+// StatsTrimMeanAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsTrimMeanAxis(v Value) Option { return With("axis", v) }
+
+// StatsTrimMeanNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTrimMeanNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsTrimMeanKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsTrimMeanKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsTrimMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTrimMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTrimMeanDeviceNone sets device to None.
+func StatsTrimMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTrimboth = &function{path: "stats.trimboth"}
+
+// StatsTrimboth is stats.trimboth: The values left along axis after cutting int(proportiontocut n) of them from each end of the sorted values (scipy.stats.trimboth), ascending (SciPy leaves their order open), as float32. NaNs sort last. Example: trimboth([5, 1, 4, 2, 3], 0.2) is [2, 3, 4].
+// Its arrays: a (F32).
+// Its options: StatsTrimbothProportiontocut, StatsTrimbothAxis, StatsTrimbothDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTrimboth(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTrimboth.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTrimbothProportiontocut sets proportiontocut (int|float: give a Value, such as Int, Float, Str, Dict or None): The proportion of the values to cut, rounded down to whole values. Required.
+func StatsTrimbothProportiontocut(v Value) Option { return With("proportiontocut", v) }
+
+// StatsTrimbothAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): The axis along which the function works; None flattens the array. Default: 0.
+func StatsTrimbothAxis(v Value) Option { return With("axis", v) }
+
+// StatsTrimbothDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTrimbothDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTrimbothDeviceNone sets device to None.
+func StatsTrimbothDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTrim1 = &function{path: "stats.trim1"}
+
+// StatsTrim1 is stats.trim1: The values left along axis after cutting int(proportiontocut n) of them from one end of the sorted values (scipy.stats.trim1), ascending (SciPy leaves their order open), as float32. NaNs sort last. Example: trim1([5, 1, 4, 2, 3], 0.4) is [1, 2, 3].
+// Its arrays: a (F32).
+// Its options: StatsTrim1Proportiontocut, StatsTrim1Tail, StatsTrim1Axis, StatsTrim1Device.
+// It returns the function's outputs by name: result (data).
+func StatsTrim1(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsTrim1.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsTrim1Proportiontocut sets proportiontocut (int|float: give a Value, such as Int, Float, Str, Dict or None): The proportion of the values to cut, rounded down to whole values. Required.
+func StatsTrim1Proportiontocut(v Value) Option { return With("proportiontocut", v) }
+
+// StatsTrim1Tail sets tail: The end that is cut: 'right' (the largest values) or 'left' (the smallest). One of 'right', 'left'. Default: 'right'.
+func StatsTrim1Tail(v string) Option { return With("tail", Str(v)) }
+
+// StatsTrim1Axis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): The axis along which the function works; None flattens the array. Default: 0.
+func StatsTrim1Axis(v Value) Option { return With("axis", v) }
+
+// StatsTrim1Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsTrim1Device(v string) Option { return With("device", Str(v)) }
+
+// StatsTrim1DeviceNone sets device to None.
+func StatsTrim1DeviceNone() Option { return With("device", None()) }
+
+var fnStatsMedianAbsDeviation = &function{path: "stats.median_abs_deviation"}
+
+// StatsMedianAbsDeviation is stats.median_abs_deviation: Median absolute deviation (scipy.stats.median_abs_deviation): the median of the distances of each slice's values from their center, over scale. scale='normal' (0.6745) makes it a consistent estimate of a normal standard deviation. center is the median, or 'mean' where SciPy takes a callable. The distances and medians are float32, so the same bits come out on the CPU and on every GPU. Example: median_abs_deviation([1, 1, 2, 2, 4, 6, 9]) is 1.0.
+// Its arrays: x (F32).
+// Its options: StatsMedianAbsDeviationAxis, StatsMedianAbsDeviationCenter, StatsMedianAbsDeviationScale, StatsMedianAbsDeviationNanPolicy, StatsMedianAbsDeviationKeepdims, StatsMedianAbsDeviationDevice.
+// It returns the function's outputs by name: result (data).
+func StatsMedianAbsDeviation(x Array, opts ...Option) (Outputs, error) {
+	return fnStatsMedianAbsDeviation.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// StatsMedianAbsDeviationAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsMedianAbsDeviationAxis(v Value) Option { return With("axis", v) }
+
+// StatsMedianAbsDeviationCenter sets center: What the distances are taken from: None or 'median', or 'mean'. One of 'median', 'mean'. Default: None.
+func StatsMedianAbsDeviationCenter(v string) Option { return With("center", Str(v)) }
+
+// StatsMedianAbsDeviationCenterNone sets center to None.
+func StatsMedianAbsDeviationCenterNone() Option { return With("center", None()) }
+
+// StatsMedianAbsDeviationScale sets scale (int|float|bool|str: give a Value, such as Int, Float, Str, Dict or None): The divisor: a number, or 'normal' for 0.6744897501960817. One of 'normal'. Default: 1.0.
+func StatsMedianAbsDeviationScale(v Value) Option { return With("scale", v) }
+
+// StatsMedianAbsDeviationNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsMedianAbsDeviationNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsMedianAbsDeviationKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsMedianAbsDeviationKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsMedianAbsDeviationDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsMedianAbsDeviationDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsMedianAbsDeviationDeviceNone sets device to None.
+func StatsMedianAbsDeviationDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDirectionalStats = &function{path: "stats.directional_stats"}
+
+// StatsDirectionalStats is stats.directional_stats: Sample statistics of directional data (scipy.stats.directional_stats): the direction of the mean of the unit vectors along samples' last axis, and the length of that mean (1 for equal directions, 0 for directions that balance). The components are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: directional_stats([[3, 4], [6, -8]]) has mean_direction [1, 0] and mean_resultant_length 0.6.
+// Its arrays: samples (F32).
+// Its options: StatsDirectionalStatsAxis, StatsDirectionalStatsNormalize, StatsDirectionalStatsDevice.
+// It returns the function's outputs by name: mean_direction (data), mean_resultant_length (data).
+func StatsDirectionalStats(samples Array, opts ...Option) (Outputs, error) {
+	return fnStatsDirectionalStats.call([]fnArray{{"samples", samples, rankAsGiven}}, opts)
+}
+
+// StatsDirectionalStatsAxis sets axis: The axis of the observations. Default: 0.
+func StatsDirectionalStatsAxis(v int64) Option { return With("axis", Int(v)) }
+
+// StatsDirectionalStatsNormalize sets normalize: False when the samples are unit vectors already: they are not normalized. Default: True.
+func StatsDirectionalStatsNormalize(v bool) Option { return With("normalize", Bool(v)) }
+
+// StatsDirectionalStatsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDirectionalStatsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDirectionalStatsDeviceNone sets device to None.
+func StatsDirectionalStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTCdf = &function{path: "stats.t.cdf"}
 
@@ -49167,6 +56076,30 @@ func StatsUniformNnlfDevice(v string) Option { return With("device", Str(v)) }
 // StatsUniformNnlfDeviceNone sets device to None.
 func StatsUniformNnlfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsUnitaryGroupRvs = &function{path: "stats.unitary_group.rvs"}
+
+// StatsUnitaryGroupRvs is stats.unitary_group.rvs: Random unitary matrices, uniform over the group U(dim) (scipy.stats.unitary_group.rvs), complex128: the unitary factor of a matrix of complex normal draws, each part the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.unitary_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.
+// Its options: StatsUnitaryGroupRvsDim, StatsUnitaryGroupRvsSize, StatsUnitaryGroupRvsRandomState, StatsUnitaryGroupRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsUnitaryGroupRvs(opts ...Option) (Outputs, error) {
+	return fnStatsUnitaryGroupRvs.call(nil, opts)
+}
+
+// StatsUnitaryGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+func StatsUnitaryGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
+
+// StatsUnitaryGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
+func StatsUnitaryGroupRvsSize(v Value) Option { return With("size", v) }
+
+// StatsUnitaryGroupRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsUnitaryGroupRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsUnitaryGroupRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsUnitaryGroupRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsUnitaryGroupRvsDeviceNone sets device to None.
+func StatsUnitaryGroupRvsDeviceNone() Option { return With("device", None()) }
+
 var fnStatsVonmisesPdf = &function{path: "stats.vonmises.pdf"}
 
 // StatsVonmisesPdf is stats.vonmises.pdf: Probability density function of the von Mises distribution, as scipy.stats.vonmises.pdf(x, kappa, loc=0, scale=1): exp(kappa cos(z)) / (2 pi I0(kappa) scale); 0 outside the support.
@@ -50291,6 +57224,145 @@ func StatsWeibullMinNnlfDevice(v string) Option { return With("device", Str(v)) 
 
 // StatsWeibullMinNnlfDeviceNone sets device to None.
 func StatsWeibullMinNnlfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWishartPdf = &function{path: "stats.wishart.pdf"}
+
+// StatsWishartPdf is stats.wishart.pdf: Density of the Wishart distribution (scipy.stats.wishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).
+// Its arrays: x (F64); scale (F64).
+// Its options: StatsWishartPdfDf, StatsWishartPdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWishartPdf(x Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsWishartPdf.call([]fnArray{{"x", x, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsWishartPdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsWishartPdfDf(v Value) Option { return With("df", v) }
+
+// StatsWishartPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWishartPdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWishartPdfDeviceNone sets device to None.
+func StatsWishartPdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWishartLogpdf = &function{path: "stats.wishart.logpdf"}
+
+// StatsWishartLogpdf is stats.wishart.logpdf: Logarithm of the density of the Wishart distribution (scipy.stats.wishart.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is -1 - log(4 pi).
+// Its arrays: x (F64); scale (F64).
+// Its options: StatsWishartLogpdfDf, StatsWishartLogpdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWishartLogpdf(x Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsWishartLogpdf.call([]fnArray{{"x", x, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsWishartLogpdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsWishartLogpdfDf(v Value) Option { return With("df", v) }
+
+// StatsWishartLogpdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWishartLogpdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWishartLogpdfDeviceNone sets device to None.
+func StatsWishartLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWishartMode = &function{path: "stats.wishart.mode"}
+
+// StatsWishartMode is stats.wishart.mode: Mode of the Wishart distribution (scipy.stats.wishart.mode): (df - d - 1) scale, float64; None for df below d + 1. Example: stats.wishart.mode(4, [[2, 1], [1, 2]]) is [[2, 1], [1, 2]].
+// Its arrays: scale (F64).
+// Its options: StatsWishartModeDf, StatsWishartModeDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWishartMode(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsWishartMode.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsWishartModeDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsWishartModeDf(v Value) Option { return With("df", v) }
+
+// StatsWishartModeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWishartModeDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWishartModeDeviceNone sets device to None.
+func StatsWishartModeDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWishartRvs = &function{path: "stats.wishart.rvs"}
+
+// StatsWishartRvs is stats.wishart.rvs: Random draws from the Wishart distribution (scipy.stats.wishart.rvs), float64, by Bartlett's decomposition: normal and chi-square draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.wishart.rvs(3, [[1, 0], [0, 1]], size=4, random_state=0) gives four 2 x 2 matrices.
+// Its arrays: scale (F64).
+// Its options: StatsWishartRvsDf, StatsWishartRvsSize, StatsWishartRvsRandomState, StatsWishartRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWishartRvs(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsWishartRvs.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsWishartRvsDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsWishartRvsDf(v Value) Option { return With("df", v) }
+
+// StatsWishartRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1).
+func StatsWishartRvsSize(v Value) Option { return With("size", v) }
+
+// StatsWishartRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsWishartRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsWishartRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWishartRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWishartRvsDeviceNone sets device to None.
+func StatsWishartRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWishartEntropy = &function{path: "stats.wishart.entropy"}
+
+// StatsWishartEntropy is stats.wishart.entropy: Differential entropy of the Wishart distribution (scipy.stats.wishart.entropy), float64. Example: stats.wishart.entropy(2, 1) is 1 + log(2).
+// Its arrays: scale (F64).
+// Its options: StatsWishartEntropyDf, StatsWishartEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWishartEntropy(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsWishartEntropy.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsWishartEntropyDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsWishartEntropyDf(v Value) Option { return With("df", v) }
+
+// StatsWishartEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWishartEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWishartEntropyDeviceNone sets device to None.
+func StatsWishartEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWishartMean = &function{path: "stats.wishart.mean"}
+
+// StatsWishartMean is stats.wishart.mean: Mean of the Wishart distribution (scipy.stats.wishart.mean): df scale, float64. Example: stats.wishart.mean(3, [[2, 1], [1, 2]]) is [[6, 3], [3, 6]].
+// Its arrays: scale (F64).
+// Its options: StatsWishartMeanDf, StatsWishartMeanDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWishartMean(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsWishartMean.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsWishartMeanDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsWishartMeanDf(v Value) Option { return With("df", v) }
+
+// StatsWishartMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWishartMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWishartMeanDeviceNone sets device to None.
+func StatsWishartMeanDeviceNone() Option { return With("device", None()) }
+
+var fnStatsWishartVar = &function{path: "stats.wishart.var"}
+
+// StatsWishartVar is stats.wishart.var: Variance of each element of the Wishart distribution (scipy.stats.wishart.var), float64. Example: stats.wishart.var(3, [[2, 1], [1, 2]]) is [[24, 15], [15, 24]].
+// Its arrays: scale (F64).
+// Its options: StatsWishartVarDf, StatsWishartVarDevice.
+// It returns the function's outputs by name: result (data).
+func StatsWishartVar(scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsWishartVar.call([]fnArray{{"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsWishartVarDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
+func StatsWishartVarDf(v Value) Option { return With("df", v) }
+
+// StatsWishartVarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsWishartVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsWishartVarDeviceNone sets device to None.
+func StatsWishartVarDeviceNone() Option { return With("device", None()) }
 
 var fnLogrankTest = &function{path: "logrank_test"}
 
@@ -51588,6 +58660,88 @@ func (d StatsChi2Frozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outpu
 // Rvs is StatsChi2Rvs with the held arrays and options, and its own size, random_state.
 func (d StatsChi2Frozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsChi2Rvs(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsDirichletFrozen is the frozen form of stats.dirichlet (scipy.stats' frozen distribution): it holds the arrays alpha and the options, and each method is the stats.dirichlet wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsDirichletFrozen struct {
+	alpha_ Array
+	opts_  []Option
+}
+
+// StatsDirichlet freezes stats.dirichlet: StatsDirichlet(alpha, opts...) holds them (nil: an array not given).
+func StatsDirichlet(alphaArg Array, opts ...Option) StatsDirichletFrozen {
+	return StatsDirichletFrozen{alpha_: alphaArg, opts_: opts}
+}
+
+// Pdf is StatsDirichletPdf with the held arrays and options, and its own x.
+func (d StatsDirichletFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsDirichletPdf(xArg, d.alpha_, d.opts_...)
+}
+
+// Logpdf is StatsDirichletLogpdf with the held arrays and options, and its own x.
+func (d StatsDirichletFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsDirichletLogpdf(xArg, d.alpha_, d.opts_...)
+}
+
+// Rvs is StatsDirichletRvs with the held arrays and options, and its own size, random_state.
+func (d StatsDirichletFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsDirichletRvs(d.alpha_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsDirichletEntropy with the held arrays and options.
+func (d StatsDirichletFrozen) Entropy() (Outputs, error) {
+	return StatsDirichletEntropy(d.alpha_, d.opts_...)
+}
+
+// Mean is StatsDirichletMean with the held arrays and options.
+func (d StatsDirichletFrozen) Mean() (Outputs, error) {
+	return StatsDirichletMean(d.alpha_, d.opts_...)
+}
+
+// Var is StatsDirichletVar with the held arrays and options.
+func (d StatsDirichletFrozen) Var() (Outputs, error) {
+	return StatsDirichletVar(d.alpha_, d.opts_...)
+}
+
+// Cov is StatsDirichletCov with the held arrays and options.
+func (d StatsDirichletFrozen) Cov() (Outputs, error) {
+	return StatsDirichletCov(d.alpha_, d.opts_...)
+}
+
+// StatsDirichletMultinomialFrozen is the frozen form of stats.dirichlet_multinomial (scipy.stats' frozen distribution): it holds the arrays alpha and the options, and each method is the stats.dirichlet_multinomial wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsDirichletMultinomialFrozen struct {
+	alpha_ Array
+	opts_  []Option
+}
+
+// StatsDirichletMultinomial freezes stats.dirichlet_multinomial: StatsDirichletMultinomial(alpha, opts...) holds them (nil: an array not given).
+func StatsDirichletMultinomial(alphaArg Array, opts ...Option) StatsDirichletMultinomialFrozen {
+	return StatsDirichletMultinomialFrozen{alpha_: alphaArg, opts_: opts}
+}
+
+// Pmf is StatsDirichletMultinomialPmf with the held arrays and options, and its own x.
+func (d StatsDirichletMultinomialFrozen) Pmf(xArg Array) (Outputs, error) {
+	return StatsDirichletMultinomialPmf(xArg, d.alpha_, d.opts_...)
+}
+
+// Logpmf is StatsDirichletMultinomialLogpmf with the held arrays and options, and its own x.
+func (d StatsDirichletMultinomialFrozen) Logpmf(xArg Array) (Outputs, error) {
+	return StatsDirichletMultinomialLogpmf(xArg, d.alpha_, d.opts_...)
+}
+
+// Mean is StatsDirichletMultinomialMean with the held arrays and options.
+func (d StatsDirichletMultinomialFrozen) Mean() (Outputs, error) {
+	return StatsDirichletMultinomialMean(d.alpha_, d.opts_...)
+}
+
+// Var is StatsDirichletMultinomialVar with the held arrays and options.
+func (d StatsDirichletMultinomialFrozen) Var() (Outputs, error) {
+	return StatsDirichletMultinomialVar(d.alpha_, d.opts_...)
+}
+
+// Cov is StatsDirichletMultinomialCov with the held arrays and options.
+func (d StatsDirichletMultinomialFrozen) Cov() (Outputs, error) {
+	return StatsDirichletMultinomialCov(d.alpha_, d.opts_...)
 }
 
 // StatsExponFrozen is the frozen form of stats.expon (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.expon wrapper of that name called with them (the same call, so the same answer, bit for bit).
@@ -53323,6 +60477,52 @@ func (d StatsInvgaussFrozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsInvgaussRvs(d.mu_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
+// StatsInvwishartFrozen is the frozen form of stats.invwishart (scipy.stats' frozen distribution): it holds the arrays scale and the options, and each method is the stats.invwishart wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsInvwishartFrozen struct {
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsInvwishart freezes stats.invwishart: StatsInvwishart(scale, opts...) holds them (nil: an array not given).
+func StatsInvwishart(scaleArg Array, opts ...Option) StatsInvwishartFrozen {
+	return StatsInvwishartFrozen{scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsInvwishartPdf with the held arrays and options, and its own x.
+func (d StatsInvwishartFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsInvwishartPdf(xArg, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsInvwishartLogpdf with the held arrays and options, and its own x.
+func (d StatsInvwishartFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsInvwishartLogpdf(xArg, d.scale_, d.opts_...)
+}
+
+// Mode is StatsInvwishartMode with the held arrays and options.
+func (d StatsInvwishartFrozen) Mode() (Outputs, error) {
+	return StatsInvwishartMode(d.scale_, d.opts_...)
+}
+
+// Rvs is StatsInvwishartRvs with the held arrays and options, and its own size, random_state.
+func (d StatsInvwishartFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsInvwishartRvs(d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsInvwishartEntropy with the held arrays and options.
+func (d StatsInvwishartFrozen) Entropy() (Outputs, error) {
+	return StatsInvwishartEntropy(d.scale_, d.opts_...)
+}
+
+// Mean is StatsInvwishartMean with the held arrays and options.
+func (d StatsInvwishartFrozen) Mean() (Outputs, error) {
+	return StatsInvwishartMean(d.scale_, d.opts_...)
+}
+
+// Var is StatsInvwishartVar with the held arrays and options.
+func (d StatsInvwishartFrozen) Var() (Outputs, error) {
+	return StatsInvwishartVar(d.scale_, d.opts_...)
+}
+
 // StatsJohnsonsbFrozen is the frozen form of stats.johnsonsb (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.johnsonsb wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsJohnsonsbFrozen struct {
 	a_     Array
@@ -54079,6 +61279,38 @@ func (d StatsLognormFrozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsLognormRvs(d.s_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
+// StatsMatrixNormalFrozen is the frozen form of stats.matrix_normal (scipy.stats' frozen distribution): it holds the arrays rowcov, colcov and the options, and each method is the stats.matrix_normal wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMatrixNormalFrozen struct {
+	rowcov_ Array
+	colcov_ Array
+	opts_   []Option
+}
+
+// StatsMatrixNormal freezes stats.matrix_normal: StatsMatrixNormal(rowcov, colcov, opts...) holds them (nil: an array not given).
+func StatsMatrixNormal(rowcovArg Array, colcovArg Array, opts ...Option) StatsMatrixNormalFrozen {
+	return StatsMatrixNormalFrozen{rowcov_: rowcovArg, colcov_: colcovArg, opts_: opts}
+}
+
+// Pdf is StatsMatrixNormalPdf with the held arrays and options, and its own X, mean.
+func (d StatsMatrixNormalFrozen) Pdf(xArg Array, meanArg Array) (Outputs, error) {
+	return StatsMatrixNormalPdf(xArg, meanArg, d.rowcov_, d.colcov_, d.opts_...)
+}
+
+// Logpdf is StatsMatrixNormalLogpdf with the held arrays and options, and its own X, mean.
+func (d StatsMatrixNormalFrozen) Logpdf(xArg Array, meanArg Array) (Outputs, error) {
+	return StatsMatrixNormalLogpdf(xArg, meanArg, d.rowcov_, d.colcov_, d.opts_...)
+}
+
+// Rvs is StatsMatrixNormalRvs with the held arrays and options, and its own mean, size, random_state.
+func (d StatsMatrixNormalFrozen) Rvs(meanArg Array, opts ...Option) (Outputs, error) {
+	return StatsMatrixNormalRvs(meanArg, d.rowcov_, d.colcov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsMatrixNormalEntropy with the held arrays and options.
+func (d StatsMatrixNormalFrozen) Entropy() (Outputs, error) {
+	return StatsMatrixNormalEntropy(d.rowcov_, d.colcov_, d.opts_...)
+}
+
 // StatsMaxwellFrozen is the frozen form of stats.maxwell (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.maxwell wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsMaxwellFrozen struct {
 	loc_   Array
@@ -54184,6 +61416,162 @@ func (d StatsMaxwellFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Ou
 // Rvs is StatsMaxwellRvs with the held arrays and options, and its own size, random_state.
 func (d StatsMaxwellFrozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsMaxwellRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsMultinomialFrozen is the frozen form of stats.multinomial (scipy.stats' frozen distribution): it holds the arrays p and the options, and each method is the stats.multinomial wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMultinomialFrozen struct {
+	p_    Array
+	opts_ []Option
+}
+
+// StatsMultinomial freezes stats.multinomial: StatsMultinomial(p, opts...) holds them (nil: an array not given).
+func StatsMultinomial(pArg Array, opts ...Option) StatsMultinomialFrozen {
+	return StatsMultinomialFrozen{p_: pArg, opts_: opts}
+}
+
+// Pmf is StatsMultinomialPmf with the held arrays and options, and its own x.
+func (d StatsMultinomialFrozen) Pmf(xArg Array) (Outputs, error) {
+	return StatsMultinomialPmf(xArg, d.p_, d.opts_...)
+}
+
+// Logpmf is StatsMultinomialLogpmf with the held arrays and options, and its own x.
+func (d StatsMultinomialFrozen) Logpmf(xArg Array) (Outputs, error) {
+	return StatsMultinomialLogpmf(xArg, d.p_, d.opts_...)
+}
+
+// Rvs is StatsMultinomialRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMultinomialFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMultinomialRvs(d.p_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsMultinomialEntropy with the held arrays and options.
+func (d StatsMultinomialFrozen) Entropy() (Outputs, error) {
+	return StatsMultinomialEntropy(d.p_, d.opts_...)
+}
+
+// Mean is StatsMultinomialMean with the held arrays and options.
+func (d StatsMultinomialFrozen) Mean() (Outputs, error) {
+	return StatsMultinomialMean(d.p_, d.opts_...)
+}
+
+// Cov is StatsMultinomialCov with the held arrays and options.
+func (d StatsMultinomialFrozen) Cov() (Outputs, error) {
+	return StatsMultinomialCov(d.p_, d.opts_...)
+}
+
+// StatsMultivariateHypergeomFrozen is the frozen form of stats.multivariate_hypergeom (scipy.stats' frozen distribution): it holds the arrays m and the options, and each method is the stats.multivariate_hypergeom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMultivariateHypergeomFrozen struct {
+	m_    Array
+	opts_ []Option
+}
+
+// StatsMultivariateHypergeom freezes stats.multivariate_hypergeom: StatsMultivariateHypergeom(m, opts...) holds them (nil: an array not given).
+func StatsMultivariateHypergeom(mArg Array, opts ...Option) StatsMultivariateHypergeomFrozen {
+	return StatsMultivariateHypergeomFrozen{m_: mArg, opts_: opts}
+}
+
+// Pmf is StatsMultivariateHypergeomPmf with the held arrays and options, and its own x.
+func (d StatsMultivariateHypergeomFrozen) Pmf(xArg Array) (Outputs, error) {
+	return StatsMultivariateHypergeomPmf(xArg, d.m_, d.opts_...)
+}
+
+// Logpmf is StatsMultivariateHypergeomLogpmf with the held arrays and options, and its own x.
+func (d StatsMultivariateHypergeomFrozen) Logpmf(xArg Array) (Outputs, error) {
+	return StatsMultivariateHypergeomLogpmf(xArg, d.m_, d.opts_...)
+}
+
+// Rvs is StatsMultivariateHypergeomRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMultivariateHypergeomFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMultivariateHypergeomRvs(d.m_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Mean is StatsMultivariateHypergeomMean with the held arrays and options.
+func (d StatsMultivariateHypergeomFrozen) Mean() (Outputs, error) {
+	return StatsMultivariateHypergeomMean(d.m_, d.opts_...)
+}
+
+// Var is StatsMultivariateHypergeomVar with the held arrays and options.
+func (d StatsMultivariateHypergeomFrozen) Var() (Outputs, error) {
+	return StatsMultivariateHypergeomVar(d.m_, d.opts_...)
+}
+
+// Cov is StatsMultivariateHypergeomCov with the held arrays and options.
+func (d StatsMultivariateHypergeomFrozen) Cov() (Outputs, error) {
+	return StatsMultivariateHypergeomCov(d.m_, d.opts_...)
+}
+
+// StatsMultivariateNormalFrozen is the frozen form of stats.multivariate_normal (scipy.stats' frozen distribution): it holds the arrays mean, cov and the options, and each method is the stats.multivariate_normal wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMultivariateNormalFrozen struct {
+	mean_ Array
+	cov_  Array
+	opts_ []Option
+}
+
+// StatsMultivariateNormal freezes stats.multivariate_normal: StatsMultivariateNormal(mean, cov, opts...) holds them (nil: an array not given).
+func StatsMultivariateNormal(meanArg Array, covArg Array, opts ...Option) StatsMultivariateNormalFrozen {
+	return StatsMultivariateNormalFrozen{mean_: meanArg, cov_: covArg, opts_: opts}
+}
+
+// Pdf is StatsMultivariateNormalPdf with the held arrays and options, and its own x, allow_singular.
+func (d StatsMultivariateNormalFrozen) Pdf(xArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateNormalPdf(xArg, d.mean_, d.cov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Logpdf is StatsMultivariateNormalLogpdf with the held arrays and options, and its own x, allow_singular.
+func (d StatsMultivariateNormalFrozen) Logpdf(xArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateNormalLogpdf(xArg, d.mean_, d.cov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Cdf is StatsMultivariateNormalCdf with the held arrays and options, and its own x, lower_limit, allow_singular, rng.
+func (d StatsMultivariateNormalFrozen) Cdf(xArg Array, lowerLimitArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateNormalCdf(xArg, d.mean_, d.cov_, lowerLimitArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsMultivariateNormalRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMultivariateNormalFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMultivariateNormalRvs(d.mean_, d.cov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsMultivariateNormalEntropy with the held arrays and options.
+func (d StatsMultivariateNormalFrozen) Entropy() (Outputs, error) {
+	return StatsMultivariateNormalEntropy(d.mean_, d.cov_, d.opts_...)
+}
+
+// StatsMultivariateTFrozen is the frozen form of stats.multivariate_t (scipy.stats' frozen distribution): it holds the arrays loc, shape and the options, and each method is the stats.multivariate_t wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMultivariateTFrozen struct {
+	loc_   Array
+	shape_ Array
+	opts_  []Option
+}
+
+// StatsMultivariateT freezes stats.multivariate_t: StatsMultivariateT(loc, shape, opts...) holds them (nil: an array not given).
+func StatsMultivariateT(locArg Array, shapeArg Array, opts ...Option) StatsMultivariateTFrozen {
+	return StatsMultivariateTFrozen{loc_: locArg, shape_: shapeArg, opts_: opts}
+}
+
+// Pdf is StatsMultivariateTPdf with the held arrays and options, and its own x, allow_singular.
+func (d StatsMultivariateTFrozen) Pdf(xArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateTPdf(xArg, d.loc_, d.shape_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Logpdf is StatsMultivariateTLogpdf with the held arrays and options, and its own x.
+func (d StatsMultivariateTFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsMultivariateTLogpdf(xArg, d.loc_, d.shape_, d.opts_...)
+}
+
+// Cdf is StatsMultivariateTCdf with the held arrays and options, and its own x, lower_limit, allow_singular, random_state.
+func (d StatsMultivariateTFrozen) Cdf(xArg Array, lowerLimitArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateTCdf(xArg, d.loc_, d.shape_, lowerLimitArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsMultivariateTRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMultivariateTFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMultivariateTRvs(d.loc_, d.shape_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsMultivariateTEntropy with the held arrays and options.
+func (d StatsMultivariateTFrozen) Entropy() (Outputs, error) {
+	return StatsMultivariateTEntropy(d.loc_, d.shape_, d.opts_...)
 }
 
 // StatsNbinomFrozen is the frozen form of stats.nbinom (scipy.stats' frozen distribution): it holds the arrays n, p, loc and the options, and each method is the stats.nbinom wrapper of that name called with them (the same call, so the same answer, bit for bit).
@@ -54679,6 +62067,21 @@ func (d StatsNormFrozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsNormRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
+// StatsOrthoGroupFrozen is the frozen form of stats.ortho_group (scipy.stats' frozen distribution): it holds the arrays (none) and the options, and each method is the stats.ortho_group wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsOrthoGroupFrozen struct {
+	opts_ []Option
+}
+
+// StatsOrthoGroup freezes stats.ortho_group: StatsOrthoGroup(, opts...) holds them (nil: an array not given).
+func StatsOrthoGroup(opts ...Option) StatsOrthoGroupFrozen {
+	return StatsOrthoGroupFrozen{opts_: opts}
+}
+
+// Rvs is StatsOrthoGroupRvs with the held arrays and options, and its own size, random_state.
+func (d StatsOrthoGroupFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsOrthoGroupRvs(append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
 // StatsParetoFrozen is the frozen form of stats.pareto (scipy.stats' frozen distribution): it holds the arrays b, loc, scale and the options, and each method is the stats.pareto wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsParetoFrozen struct {
 	b_     Array
@@ -55010,6 +62413,22 @@ func (d StatsRandintFrozen) Stats(opts ...Option) (Outputs, error) {
 	return StatsRandintStats(d.low_, d.high_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
+// StatsRandomCorrelationFrozen is the frozen form of stats.random_correlation (scipy.stats' frozen distribution): it holds the arrays eigs and the options, and each method is the stats.random_correlation wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRandomCorrelationFrozen struct {
+	eigs_ Array
+	opts_ []Option
+}
+
+// StatsRandomCorrelation freezes stats.random_correlation: StatsRandomCorrelation(eigs, opts...) holds them (nil: an array not given).
+func StatsRandomCorrelation(eigsArg Array, opts ...Option) StatsRandomCorrelationFrozen {
+	return StatsRandomCorrelationFrozen{eigs_: eigsArg, opts_: opts}
+}
+
+// Rvs is StatsRandomCorrelationRvs with the held arrays and options, and its own random_state, tol, diag_tol.
+func (d StatsRandomCorrelationFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsRandomCorrelationRvs(d.eigs_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
 // StatsRayleighFrozen is the frozen form of stats.rayleigh (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.rayleigh wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsRayleighFrozen struct {
 	loc_   Array
@@ -55223,6 +62642,21 @@ func (d StatsSkewnormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (O
 // Rvs is StatsSkewnormRvs with the held arrays and options, and its own size, random_state.
 func (d StatsSkewnormFrozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsSkewnormRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsSpecialOrthoGroupFrozen is the frozen form of stats.special_ortho_group (scipy.stats' frozen distribution): it holds the arrays (none) and the options, and each method is the stats.special_ortho_group wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsSpecialOrthoGroupFrozen struct {
+	opts_ []Option
+}
+
+// StatsSpecialOrthoGroup freezes stats.special_ortho_group: StatsSpecialOrthoGroup(, opts...) holds them (nil: an array not given).
+func StatsSpecialOrthoGroup(opts ...Option) StatsSpecialOrthoGroupFrozen {
+	return StatsSpecialOrthoGroupFrozen{opts_: opts}
+}
+
+// Rvs is StatsSpecialOrthoGroupRvs with the held arrays and options, and its own size, random_state.
+func (d StatsSpecialOrthoGroupFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsSpecialOrthoGroupRvs(append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
 // StatsTFrozen is the frozen form of stats.t (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the options, and each method is the stats.t wrapper of that name called with them (the same call, so the same answer, bit for bit).
@@ -55657,6 +63091,21 @@ func (d StatsUniformFrozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsUniformRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
+// StatsUnitaryGroupFrozen is the frozen form of stats.unitary_group (scipy.stats' frozen distribution): it holds the arrays (none) and the options, and each method is the stats.unitary_group wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsUnitaryGroupFrozen struct {
+	opts_ []Option
+}
+
+// StatsUnitaryGroup freezes stats.unitary_group: StatsUnitaryGroup(, opts...) holds them (nil: an array not given).
+func StatsUnitaryGroup(opts ...Option) StatsUnitaryGroupFrozen {
+	return StatsUnitaryGroupFrozen{opts_: opts}
+}
+
+// Rvs is StatsUnitaryGroupRvs with the held arrays and options, and its own size, random_state.
+func (d StatsUnitaryGroupFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsUnitaryGroupRvs(append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
 // StatsVonmisesFrozen is the frozen form of stats.vonmises (scipy.stats' frozen distribution): it holds the arrays kappa, loc, scale and the options, and each method is the stats.vonmises wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsVonmisesFrozen struct {
 	kappa_ Array
@@ -55979,6 +63428,52 @@ func (d StatsWeibullMinFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) 
 // Rvs is StatsWeibullMinRvs with the held arrays and options, and its own size, random_state.
 func (d StatsWeibullMinFrozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsWeibullMinRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsWishartFrozen is the frozen form of stats.wishart (scipy.stats' frozen distribution): it holds the arrays scale and the options, and each method is the stats.wishart wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsWishartFrozen struct {
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsWishart freezes stats.wishart: StatsWishart(scale, opts...) holds them (nil: an array not given).
+func StatsWishart(scaleArg Array, opts ...Option) StatsWishartFrozen {
+	return StatsWishartFrozen{scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsWishartPdf with the held arrays and options, and its own x.
+func (d StatsWishartFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsWishartPdf(xArg, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsWishartLogpdf with the held arrays and options, and its own x.
+func (d StatsWishartFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsWishartLogpdf(xArg, d.scale_, d.opts_...)
+}
+
+// Mode is StatsWishartMode with the held arrays and options.
+func (d StatsWishartFrozen) Mode() (Outputs, error) {
+	return StatsWishartMode(d.scale_, d.opts_...)
+}
+
+// Rvs is StatsWishartRvs with the held arrays and options, and its own size, random_state.
+func (d StatsWishartFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsWishartRvs(d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsWishartEntropy with the held arrays and options.
+func (d StatsWishartFrozen) Entropy() (Outputs, error) {
+	return StatsWishartEntropy(d.scale_, d.opts_...)
+}
+
+// Mean is StatsWishartMean with the held arrays and options.
+func (d StatsWishartFrozen) Mean() (Outputs, error) {
+	return StatsWishartMean(d.scale_, d.opts_...)
+}
+
+// Var is StatsWishartVar with the held arrays and options.
+func (d StatsWishartFrozen) Var() (Outputs, error) {
+	return StatsWishartVar(d.scale_, d.opts_...)
 }
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.go verifyColumns)

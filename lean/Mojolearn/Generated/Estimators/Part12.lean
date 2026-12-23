@@ -7,6 +7,32 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
+
+Make it with `Linear.new`. -/
+mojolearn_model Linear
+
+namespace Linear
+
+/-- The parameters of `Linear` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Required. -/
+  inFeatures : Arg := .unset
+  /-- The number of outputs. Required. -/
+  outFeatures : Arg := .unset
+  /-- Add a learned bias. Default: `true`. -/
+  bias : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("in_features", p.inFeatures), ("out_features", p.outFeatures), ("bias", p.bias)]
+
+mojolearn_new Linear "Linear"
+
+mojolearn_common Linear "Linear"
+
+end Linear
+
 /-- A fully connected layer as PyTorch's nn.LazyLinear(out_features, bias=True), for Sequential: the input width is taken from the previous layer.
 
 Make it with `LazyLinear.new`. -/
@@ -956,27 +982,5 @@ mojolearn_new Softmin "Softmin"
 mojolearn_common Softmin "Softmin"
 
 end Softmin
-
-/-- A gated linear unit over axis dim, as PyTorch's nn.GLU(dim=-1), for Sequential.
-
-Make it with `GLU.new`. -/
-mojolearn_model GLU
-
-namespace GLU
-
-/-- The parameters of `GLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The axis split in two, counted with the batch axis. Default: `-1`. -/
-  dim : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("dim", p.dim)]
-
-mojolearn_new GLU "GLU"
-
-mojolearn_common GLU "GLU"
-
-end GLU
 
 end Mojolearn

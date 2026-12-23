@@ -4,7 +4,7 @@ function varargout = dwt(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32).
 %     wavelet: The wavelet's name: haar, db1 .. db8, sym2, sym3 (read by the entry) (str, required).
-%     mode: The signal extension (pywt's names) (str, default "symmetric").
+%     mode: How the signal continues past its ends, by PyWavelets' names: 'symmetric' (the default), 'reflect', 'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two samples) or 'periodization' (periodic, with ceil(n / 2) coefficients) (str, default "symmetric").
 %     axis: The axis to transform along (int, default -1).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: cA, cD
