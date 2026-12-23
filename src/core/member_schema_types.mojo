@@ -2110,6 +2110,10 @@ comptime SCHEMA_PRESENT_RANK_BY_Y = 2         # "rank_by_y": [t,...] loses its t
 comptime SCHEMA_PRESENT_NONE_UNLESS_WORD = 4  # "none_unless_word": an unmet when_word reads as None
 comptime SCHEMA_PRESENT_NONE_WHEN_EMPTY = 8   # "none_when_empty": an empty read is None
 comptime SCHEMA_PRESENT_RANK_BY_Y_LAST = 16   # "rank_by_y_last": [n,t] loses its t axis (the LAST) when y was a vector
+# lane w708b (scikit-learn 1.9.1 _ridge.py: coef_ raveled for one target whatever y's rank; cv_results_ (n, A) for a y of
+# shape (n,) and (n, 1, A) for one of shape (n, 1)); both applied in core/member_schema_run.mojo `schema_attribute_shape`
+comptime SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW = 32  # "vector_when_one_row": [t,d] of one row is that row, a vector
+comptime SCHEMA_PRESENT_RANK_BY_Y_MIDDLE = 64  # "rank_by_y_middle": [n,t,a] loses its t axis when y was a vector
 #: SchemaAttribute.container (lane adapters-thin; tools/ops/gen_member_schema.py CONTAINER_CODES)
 comptime SCHEMA_CONTAINER_NONE = 0
 comptime SCHEMA_CONTAINER_TUPLE = 1

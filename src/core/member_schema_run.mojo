@@ -51,6 +51,7 @@ from core.member_schema_types import (
     SCHEMA_DTYPE_TEXT, SCHEMA_ATTR_NEW_WORDS, SCHEMA_ATTR_REPEAT, SCHEMA_ATTR_MODE_TEXT, SCHEMA_ATTR_FIT_COPIED,
     SCHEMA_ATTR_STATE, SCHEMA_ATTR_NONE,
     SCHEMA_PRESENT_NONE_UNLESS_WORD, SCHEMA_PRESENT_NONE_WHEN_EMPTY, SCHEMA_RANK3_FEATURES, SCHEMA_RANK3_LEAD_WORD,
+    SCHEMA_PRESENT_RANK_BY_Y, SCHEMA_PRESENT_RANK_BY_Y_MIDDLE, SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW,  # lane w708b
     SCHEMA_VALUE_TEXT,  # lane leftovers-b (`_given_spelling`)
 )
 from core.member_convert import member_convert
@@ -751,7 +752,19 @@ def schema_attribute_shape(plan: MemberPlan, record: MemberSchemaRecord, state: 
         # weight_ (out, in / groups, kh, kw), a pool's indices_ in the last forward's shape), as origin/main's layer
         # doors shaped those arrays (bindings/xcnn_conv_native_door.mojo:207-215, xcnn_pool_native_door.mojo:736):
         # one export of a few float64 words, checked against the read's element count. Once per shape read
-        return _shape_of_block(plan, state, e, which, read.rows * read.cols)
+        var full = _shape_of_block(plan, state, e, which, read.rows * read.cols)
+        var bits = e.attributes[which].present_bits
+        if not record.y_matrix and (bits & (SCHEMA_PRESENT_RANK_BY_Y | SCHEMA_PRESENT_RANK_BY_Y_MIDDLE)) != 0:
+            # lane w708b: the block states the shape of a y given as a matrix, whose target axis a vector y drops
+            # (RidgeCV: intercept_ and best_score_ [1] a scalar, cv_results_ [n, 1, A] is [n, A])
+            if (bits & SCHEMA_PRESENT_RANK_BY_Y) != 0 and full[0] == 1 and full[1] == 1:
+                full = [0]
+            elif (bits & SCHEMA_PRESENT_RANK_BY_Y_MIDDLE) != 0 and full[0] == 3 and full[2] == 1:
+                full = [2, full[1], full[3]]
+        return full^
+    if (e.attributes[which].present_bits & SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW) != 0 and read.rows == 1:
+        var row: List[Int] = [1, read.cols, 0, 0]  # lane w708b: one target's coefficients are a vector
+        return row^
     var rank = schema_attribute_rank(record, e.attributes[which])
     var answer: List[Int] = [rank, 0, 0, 0]
     if rank == 1:
