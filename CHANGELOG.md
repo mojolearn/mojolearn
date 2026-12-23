@@ -52,8 +52,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `spatial.distance.cdist` / `pdist` functions and `clip_grad_norm_`'s gradients are written on the device the same way.
 - An optimizer takes its parameters and gradients as CUDA or ROCm tensors: `Adam([p])`, `step([g])`, `zero_grad` and
   `add_param_group` read and write them on the GPU. One call's tensors are all on the device or all on the host.
-  `step_accumulated`, the replica steps, `GradScaler` and `params_to_device` take host arrays and refuse a device
-  tensor in words; so does an optimizer constructed with `amsgrad=True`, and `Adafactor` in `fast`.
+  `GradScaler`'s `unscale_` and `step` take them for every optimizer: the gradients are unscaled in place on the GPU,
+  and one word (whether a gradient was inf or NaN) is read back to decide the step, as PyTorch's does.
+  `step_accumulated`, the replica steps and `params_to_device` take host arrays and refuse a device tensor in words; so
+  does an optimizer constructed with `amsgrad=True`, and `Adafactor` in `fast`.
+- `GradScaler.unscale_` refuses a second call before `update()` without touching the gradients, and a scaler made with
+  `enabled=False` leaves them as they are, on a GPU gradient as on a host one.
 - A function given `out` returns that array in Python, as SciPy does (`special.expit(x, out=out)` returned None).
 
 ### Sequential(layer, layer, ...) in every language
@@ -169,6 +173,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   at fit time stopped the model's export). Each tree in `estimators_` serves its own `feature_importances_` (its
   normalized vector, as scikit-learn's), and a saved model keeps them.
 - The importances are computed by one body on every device: the same bits on the CPU and every GPU.
+
 ### Special functions and statistics
 
 - **The incomplete beta function at large shapes** (`special.betainc`, `betaincc`, `stdtr`, `fdtr`, `fdtrc`, the
@@ -232,7 +237,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   and are lists of `(name, shape, dtype)` tuples.
 
 - **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
-  `named_parameters()`, any of the ten optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
+  `named_parameters()`, any of the twelve optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
   each `step`, `step_accumulated`, `step_device`, `params_to_host`, `GradScaler.step` or `step_all_reduce` writes the
   model's own storage (nothing is copied), the next `predict`, `state_dict` or `fit` sees the new weights, and a `fit`
   or `train_step` in between is seen by the next step. Several optimizers may step one model. Before, the optimizer
