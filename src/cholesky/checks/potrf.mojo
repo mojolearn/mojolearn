@@ -2187,11 +2187,11 @@ def potrf_lower(
                 comptime LW = CHOL_LEFT_GROUP
                 var r = p % LW
                 if r == 0:
-                    _chol_left_update(ctx, a, dinfo, n,j0, min(LW * nb, n - j0), p)
+                    _chol_left_update(ctx, a, dinfo, n, j0, min(LW * nb, n - j0), p)
                 else:
-                    _chol_left_update(ctx, a, dinfo, n,j0, w, p, p - r)
+                    _chol_left_update(ctx, a, dinfo, n, j0, w, p, p - r)
             else:
-                _chol_left_update(ctx, a, dinfo, n,j0, w, p)
+                _chol_left_update(ctx, a, dinfo, n, j0, w, p)
             if ctim:
                 ctx.synchronize()
                 tu += Int(perf_counter_ns()) - tk
@@ -2264,7 +2264,7 @@ def potrf_lower(
                         var g0 = (p // CHOL_LEFT_GROUP) * CHOL_LEFT_GROUP
                         if qb < g0 + CHOL_LEFT_GROUP and g0 > 0:
                             have = g0
-                    _chol_left_update(ctx, a, dinfo, n,q0, min(nb, n - q0), p, have)
+                    _chol_left_update(ctx, a, dinfo, n, q0, min(nb, n - q0), p, have)
                     q0 += nb
                     qb += 1
                 ctx.synchronize()
@@ -2490,7 +2490,7 @@ def potrf_lower(
                     var g0 = (pf // CHOL_LEFT_GROUP) * CHOL_LEFT_GROUP
                     if qb < g0 + CHOL_LEFT_GROUP and g0 > 0:
                         have = g0
-                _chol_left_update(ctx, a, dinfo, n,q0, min(nb, n - q0), pf, have)
+                _chol_left_update(ctx, a, dinfo, n, q0, min(nb, n - q0), pf, have)
                 q0 += nb
                 qb += 1
             ctx.synchronize()
