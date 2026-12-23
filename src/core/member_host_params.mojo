@@ -1060,7 +1060,11 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
             param = above_keys[member].copy()
         var again_keys: List[String] = [param.copy()]
         var again_values: List[SchemaValue] = [_value_of(above_e, above_keys, above_values, param)]
+        # lane w784: a specification its holder copied keeps that mark, as `member_host_send_again` keeps it: the remade
+        # record of a kernel between two others had none, and its own set_params was served from then on
+        var above_lent = above[].record.lent_to.copy()
         _set_plain(above[].plan, above[].state, above[].record, again_keys, again_values)
+        above[].record.lent_to = above_lent^
         d -= 1
     return heads[0].copy()
 
