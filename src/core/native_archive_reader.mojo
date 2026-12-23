@@ -2109,9 +2109,7 @@ def native_archive_embedding_plan(members: List[NativeArchiveDecoded], numpy: Bo
 
 # ExponentialSmoothing load (`mojolearn-holtwinters-1`, old `host_archive_holtwinters` :816-880).
 # blocks: components, sse, alpha, beta, gamma, n_iter, criterion; ints: n, ts_num, seasonal_periods,
-# start_periods, rows (n - seasonal_periods), components length, then ARCHIVE_HW_INITIALIZATION when an
-# `initialization_method` member is saved (else 0: the old default 'heuristic'); reals: eps.
-comptime ARCHIVE_HW_INITIALIZATION = 1
+# start_periods, rows (n - seasonal_periods), components length; reals: eps.
 
 
 def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
@@ -2127,16 +2125,13 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
     var eps = archive_exact(members, "eps", "<f8")
     if members[eps].layout.count != 1:
         raise Error(archive_where() + " eps holds " + String(members[eps].layout.count) + " values, 1 is needed")
-    var saved_init = archive_has(members, "initialization_method")
-    var initialization = List[UInt32]()
-    if saved_init:
-        initialization = archive_text_points(members, "initialization_method", numpy, print_mode)
+    var initialization = archive_text_points(members, "initialization_method", numpy, print_mode)
     var seasonal = archive_text_points(members, "seasonal", numpy, print_mode)
     if (not archive_text_equal(seasonal, "additive") and not archive_text_equal(seasonal, "add")
             and not archive_text_equal(seasonal, "multiplicative") and not archive_text_equal(seasonal, "mul")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: seasonal=" + archive_repr_text("seasonal")
                     + " is refused; it must be 'additive'/'add' or 'multiplicative'/'mul'")
-    if saved_init and (not archive_text_equal(initialization, "estimated")
+    if (not archive_text_equal(initialization, "estimated")
             and not archive_text_equal(initialization, "heuristic") and not archive_text_equal(initialization, "cuml")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: initialization_method="
                     + archive_repr_text("initialization_method")
@@ -2170,7 +2165,7 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
     var n_iter = _archive_series(members, "n_iter", "<i4", archive_dims(batch))
     var criterion = _archive_series(members, "criterion", "<i4", archive_dims(batch))
     plan.blocks = [comps, sse, alpha, beta, gamma, n_iter, criterion]
-    plan.ints = [n, batch, period, start, rows, cl, ARCHIVE_HW_INITIALIZATION if saved_init else 0]
+    plan.ints = [n, batch, period, start, rows, cl]
     plan.reals = [archive_f64(members[eps], 0)]
     plan.flags = mode
     return plan^

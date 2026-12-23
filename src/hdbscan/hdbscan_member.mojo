@@ -1126,8 +1126,8 @@ def _walked_count(call: _Call, count: Int) -> Int:
 
 def _import(slot: _Slot, call: _Call) raises:
     """(lane lack-a3) IMPORT of an OWNED state from its model file (`mojolearn-hdbscan-4`,
-    cluster/archive_member_cluster.mojo): a READ INTO the state only (module constant note HDB_BLOCK_RAW); nothing of the fit, its kernels or its
-    defaults runs. SCALARS first (n_clusters_ and the five info words: the state's earlier fit, snapshot and query
+    cluster/archive_member_cluster.mojo): a READ INTO the state only (module constant note HDB_BLOCK_RAW); nothing of
+    the fit, its kernels or its defaults runs. SCALARS first (n_clusters_ and the five info words: the state's earlier fit, snapshot and query
     words are dropped), then the blocks by name; MEMBER_IMPORT_DONE checks the state complete (its prediction data
     included) and marks it fitted and owned: every query of it is `_query_owned`'s, over the imported words. One copy
     of each block; once per load."""

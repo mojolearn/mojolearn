@@ -316,9 +316,8 @@ def archive_save_holtwinters(plan: MemberPlan, record: MemberSchemaRecord,
 
 def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String) raises -> ArchiveLoad:
     """ExponentialSmoothing.load through C: the reader's checks in their order (its refusals' marks filled for a C
-    caller), then the state made by name with the saved settings (seasonal and initialization_method as saved, a file
-    without initialization_method loads as 'heuristic', as Python's loader; endog the file's `endog` member, lane
-    fix-trees-meta: a file without it, of the older layout, is refused in words), then its blocks: the components, the
+    caller), then the state made by name with the saved settings (seasonal and initialization_method as saved;
+    endog the file's `endog` member, lane fix-trees-meta: a file without it is refused in words), then its blocks: the components, the
     six statistics and, last, the scalars (the member's completing import rebuilds the fitted state from them, no
     refit)."""
     var tables = List[List[String]]()
@@ -358,8 +357,8 @@ def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String)
     load.put(String("start_periods"), archive_value_int(w[3]))
     load.put(String("ts_num"), archive_value_int(batch))
     load.put(String("eps"), archive_value_float(plan.reals[0]))
-    var init = archive_saved_text(members, String("initialization_method")) if w[6] != 0 else String("heuristic")
-    load.put(String("initialization_method"), archive_value_text(init))
+    load.put(String("initialization_method"),
+             archive_value_text(archive_saved_text(members, String("initialization_method"))))
     ref b = plan.blocks
     load.block(archive_block_of(_HW_COMPONENTS, members[b[0]], 1, 3 * cl + 2 * period * batch))  # with the head
     load.block(archive_block_of(_HW_SSE, members[b[1]], batch, 1))
