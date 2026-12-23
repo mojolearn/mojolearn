@@ -24,7 +24,7 @@
           "default": "auto",
           "pack": {"word": 6},
           "spellings": {"brute": -1, "auto": -5, "rbc": -2, "kd_tree": -3, "ball_tree": -4},
-          "note": "lane w749a (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): 'kd_tree' -3 and 'ball_tree' -4 build and query the tree of that name over the fitted rows (cluster/neighbor_search.mojo, the one neighbour-search entry of the algorithm word: lane w748's trees on the library's device, the brute-force answer bit for bit); 'auto' -5 is that entry's stated cost rule (the brute-force search in every build without MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE); 'brute' -1 and 'rbc' -2 as before. A tree named with a metric its tree does not search is refused by name at construction (cluster/neighbors_member.mojo `_mint`)",
+          "note": "lane w749a (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): 'kd_tree' -3 and 'ball_tree' -4 build and query the tree of that name over the fitted rows (cluster/neighbor_search.mojo, the one neighbour-search entry of the algorithm word: lane w748's trees on the library's device, the brute-force answer bit for bit); 'auto' -5 is that entry's stated cost rule (the brute-force search in every build without MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE); 'brute' -1 and 'rbc' -2 as before. A tree named with a metric its tree does not search is refused by name at fit, as scikit-learn does (cluster/neighbors_member.mojo `_search_admit`)",
           "enum_text": "mojolearn NearestNeighbors: algorithm={repr} is refused. Five are accepted: 'brute' (the exact brute-force search), 'kd_tree' and 'ball_tree' (the exact search of a KD tree or a ball tree built over the fitted rows), 'auto' (the library's choice among those) and, for NearestNeighbors, 'rbc' (the exact k-NN search of a random ball cover).",
           "kind_texts": [
             "mojolearn NearestNeighbors: algorithm={repr} is refused. Five are accepted: 'brute' (the exact brute-force search), 'kd_tree' and 'ball_tree' (the exact search of a KD tree or a ball tree built over the fitted rows), 'auto' (the library's choice among those) and, for NearestNeighbors, 'rbc' (the exact k-NN search of a random ball cover).",
@@ -1214,7 +1214,7 @@
           "type": "number",
           "default": 0,
           "pack": {"fit_option": 5},
-          "note": "FILE FIX fit_option_bits 5: IVF fit option word 5, random_state (neighbors/neighbors_ivf_words.mojo NB_IVF_FIT_WORDS).",
+          "note": "FILE FIX fit_option_bits 5: IVF fit option word 5, random_state (cluster/neighbors_member.mojo `_index_member`).",
           "kind_texts": [
             "",
             "TypeError: mojolearn IVFIndex: random_state must be an int, got {type}",

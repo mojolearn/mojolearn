@@ -28004,3 +28004,16 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
 - Now: the three k-NN estimators write and read `mojolearn-knn-2`; core/archive_words.mojo `archive_pending` refuses both
   older formats naming the version read here.
 - Bits: none. Recoverable at: `97130daefb`. No patch: not an experiment.
+
+## NEIGHBORS_DOOR_ROUTE removed: the neighbours member's request form of the deleted Python package (2026-12-23, lane w770)
+
+- What it was (cluster/neighbors_member.mojo; no public name, no C function): a second form of fit, predict,
+  predict_proba, kneighbors, the two radius passes, the radius vote and the index scan, and IVFIndex's first form, whose
+  words the old package's doors packed (`_fit_door`, `_door_query`, `_door_family`, `_ivf_member` and what they called;
+  the state's `door_route`, `name`, `index_scanned`, `ivf_key`, `ivf_lists`; the numbers in
+  neighbors/neighbors_ivf_words.mojo).
+- Why removed: its senders went with `bindings/` (e8b04101e1); nothing in the tree sends its words. It was told by
+  MEMBER_FIT_OPTIONS, the bit every fit with option words carries, so when the neighbour estimators' `leaf_size` became
+  a fit option word every fit of the family was read as this form and refused.
+- Now: one form, the member's own, over the same search, vote and radius entries.
+- Bits: none. Recoverable at: `63018c60d3`. No patch: not an experiment.

@@ -893,9 +893,9 @@ def check_flags(root: str, scans: list[FileScan], by_name: dict[str, list[Const]
             names.setdefault(name, (value, line, text))
         if names:
             word_by_file[scan.path] = names
-    # A flag defined as another flag's name (`NB_ROUTE_DOOR = MEMBER_FIT_OPTIONS`, `PREP_SPLINE_LIMITS_GIVEN =
-    # PREP_KBINS_WIDTHS_GIVEN`) is that bit by declaration: its author documents the kinds and operations each
-    # name is read on (w6-audit-codes-RESULT.md lists them). It is not a collision with the bit it names.
+    # A flag defined as another flag's name (`PREP_SPLINE_LIMITS_GIVEN = PREP_KBINS_WIDTHS_GIVEN`) is that bit by
+    # declaration: its author documents the kinds and operations each name is read on
+    # (w6-audit-codes-RESULT.md lists them). It is not a collision with the bit it names.
     def canonical(name: str, depth: int = 0) -> str:
         for c in by_name.get(name, []):
             target = _strip_comment(c.expr).strip()

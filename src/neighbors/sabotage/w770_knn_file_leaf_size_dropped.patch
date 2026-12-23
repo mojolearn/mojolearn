@@ -1,0 +1,12 @@
+diff --git a/neighbors/archive_member_neighbors.mojo b/neighbors/archive_member_neighbors.mojo
+--- a/neighbors/archive_member_neighbors.mojo
++++ b/neighbors/archive_member_neighbors.mojo
+@@ -86,7 +86,7 @@
+     if native_archive_field_index(members, "leaf_size") < 0:
+         return
+     var leaf = archive_i64(members[archive_exact(members, "leaf_size", "<i8")], 0)
+-    load.put(String("leaf_size"), archive_value_int(leaf))
++    leaf = _KNN_LEAF_DEFAULT  # SABOTAGE w770-knn-file-leaf-size-dropped: a loaded model takes the default leaf size
+     var bytes = List[UInt8](capacity=4)
+     archive_uint(bytes, UInt64(leaf), 4)
+     load.block(ArchiveBlock(_KNN_LEAF_SIZE, 1, 1, MEMBER_I32, bytes^))

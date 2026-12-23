@@ -33,10 +33,9 @@ MEMBER_OP_NEW parameters (Float64 words, count 6): [0] kind (0
 KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors (3, the
 merged RadiusNeighbors, is refused); kind 2 reads only [2], -1 for no metric
 input check;
-4 RadiusNeighborsClassifier and 5 RadiusNeighborsRegressor, THE DOOR ROUTE
-only, lane L4f: NB_KIND_RADIUS_* below the imports; 6 IVFIndex's resident
-index, THE IVF KIND, lane IVF: core/neighbors_ivf_words.mojo and the section
-of that name below),
+4 RadiusNeighborsClassifier and 5 RadiusNeighborsRegressor, 6 IVFIndex, 7 to
+10 the ANN indexes, 11 and 12 the neighbour transformers: NB_KIND_* below
+the imports, all in THE MEMBER FORM's words, `_neighbors_member` NEW),
 [1] n_neighbors, [2] metric
 code (the brute-force distance codes of neighbors/neighbors_knn_run.mojo:
 0 sqeuclidean, 1 euclidean, 2 cosine, 3 manhattan, 6 inner_product,
@@ -100,19 +99,11 @@ class-presence scan of the codes and the probability scatter split their
 rows across the host's cores; the search and vote are the device or host
 entry's.
 
-THE DOOR ROUTE (lane L4c, wave 6; `NB_ROUTE_DOOR` and its companions below the
-imports): the public KNeighborsClassifier / KNeighborsRegressor request form,
-moved here from their door (bindings/neighbors_knn_native_door.mojo) so the
-public classes run on this member with the same entry calls: the raw labels in
-the caller's column layout and the entry's own class set (no presence pass, no
-second transposed copy of y), this call's words read per query as the door
-read its fields, the deferred finite tests where the door's entries made them,
-the fold queries of a DeviceRows X on the device, the door's refusals with the
-estimator's class name, the query tile in `call.value`; and THE SHARED INDEX
-(`_door_handle`): one resident device index per state, minted once, read by
-predict and by `kneighbors` alike. The family queries (audit lane L4e):
-kneighbors and the two radius passes, on every door-route kind (the points
-kinds of NearestNeighbors and RadiusNeighbors included).
+THE OPTION WORDS: MEMBER_FIT_OPTIONS on a call means `call.params` holds the
+schema's option words of that call (a fit's word 0: leaf_size; a query's: its
+method's keywords), and nothing else. THE SHARED INDEX (`_resident_handle`):
+one resident device index per state, minted once, read by predict and by
+`kneighbors` alike.
 """
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
@@ -146,7 +137,7 @@ from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from cluster.kmeans_fold_transport import kmeans_fold_store_ref
 from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
 from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
-from core.member_store import MemberStore, MEMBER_STORE_GONE
+from core.member_store import MemberStore
 # The resident mint's lock order (lane AUDIT-P3-M-NBR, `_resident_handle`): the device-work lock before `mint_lock`.
 from core.device_work_lock import DeviceWorkHold, device_work_at
 # RadiusNeighborsRegressor's predict notice (lane AUDIT-P3-M-NBR; MEMBER_NOTICE_RADIUS_NAN is the SHARED NEED of
@@ -159,14 +150,12 @@ from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_classify_run, knn_regress_run,
     knn_check_metric_input, knn_check_width, knn_refuse_metric_status, KNN_DIST_COSINE, KNN_DIST_JS,
 )
-# THE DOOR ROUTE (lane L4c, wave 6): the public estimators' own request form.
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_HOME_HOST, MEMBER_FIT_OPTIONS
-from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
-from core.cluster_member_words import member_words_take_text
+from core.admitted_refusals import admitted_finite_refuse
 from neighbors.neighbors_native_driver import XnDriver
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
 from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, FpRows, fp_knn_metric_word, fp_knn_fitted_run
-# THE DOOR ROUTE's family queries (audit lane L4e, wave 6): kneighbors and the radius passes.
+# the family queries: kneighbors and the radius passes
 from core.member_abi import MEMBER_FAMILY_QUERY
 from neighbors.neighbors_knn_run import knn_search_run, knn_rbc_search_run
 # THE MEMBER FORM's queries (lane M-NBR, pass 3): the ball cover's metric codes and the query checks of the
@@ -193,8 +182,6 @@ from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
     neighbor_algorithm_refuse, neighbor_tree_serves,
 )
-# THE INDEX STAMP's radius scan (lane LEFT, wave 6): NB_QUERY_INDEX_SCAN.
-from neighbors.neighbors_knn_run import knn_finite_status
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
 from neighbors.radius_run import row_values_sort_run  # lane w530-t16: the segmented row sort's one entry
 from neighbors.radius_run import radius_widen_run
@@ -202,17 +189,9 @@ from neighbors.fp_run import fp_query_admit_run, fp_radius_count_into, fp_radius
 # lane parity-large-a: the member form's fingerprint metrics (fit admission, radius request check, offsets' size)
 from neighbors.fp_run import fp_admit_run, fp_shape_check, fp_radius_request_check, fp_radius_cells
 from x_neighbors.fp_cells import FP_MINMAX
-# The radius estimators' vote (lane L4f, wave 6): NB_QUERY_RADIUS_VOTE.
+# The radius estimators' vote (lane L4f, wave 6).
 from neighbors.radius_vote import RnVoteRequest, nb_radius_classify_call, nb_radius_regress_call
-# THE IVF KIND (lane IVF, wave 6): `IVFIndex`'s resident index, owned by a state of this member.
-from neighbors.neighbors_ivf_words import (
-    NB_KIND_IVF, NB_QUERY_IVF_SEARCH, NB_QUERY_IVF_EXPORT, NB_IVF_BUILD, NB_IVF_FIT_WORDS, NB_IVF_SEARCH_WORDS,
-)
-from ivf.ivf_entry_table import IvfEntryKey, IvfIndexSpans, IvfIndexWords
-from ivf.ivf_query_run import (
-    IVF_NO_HANDLE, IvfBuildRequest, IvfSearchRequest, ivf_build_run, ivf_export_run, ivf_prepare_run,
-    ivf_release_run, ivf_search_run,
-)
+from neighbors.neighbors_ivf_words import NB_KIND_IVF, NB_QUERY_IVF_SEARCH
 # THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): IVFIndex (kind 6) and the four ANN indexes (kinds 7 to 10) made
 # through the C library own their fitted arrays (cluster/ann_member_form.mojo), over the tables of the route's `third`.
 from cluster.ann_member_form import (
@@ -238,69 +217,11 @@ from neighbors.neighbors_entry_table import nb_metric_space_call
 comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
 comptime _CHUNK = 256
-# ---------------------------------------------------------------- THE DOOR ROUTE
-# (lane L4c, wave 6; audit lane L4e, wave 6: the route's selector is the SHARED `MEMBER_FIT_OPTIONS` bit in its
-# documented meaning, `call.params` holds this kind's option words for the one call, and the route's own bits
-# are THE FAMILY WORD below, one of those option words: no `call.flags` value is taken from the shared word.
-# Before L4e the four bits sat at 2^59 .. 2^62 of `call.flags`, the shared values reserved to lanes 5 to 8,
-# which a later shared MEMBER_* flag sent by a meta caller to every member could have set.)
-#: MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_PREDICT_PROBA / MEMBER_OP_EXPORT of the k-NN kinds 0 and 1:
-#: THE PUBLIC DOOR'S REQUEST FORM, moved here from bindings/neighbors_knn_native_door.mojo (`_classify_on`,
-#: `_reg_predict_on`, `knn_query_unpack`, `_resident_handle`, `knn_query_refuse`). FIT: `x` the borrowed
-#: float32 points (the estimator's `_index`), `y` the borrowed targets IN THE RUN'S COLUMN LAYOUT, outputs x
-#: rows (the estimator's `_y_cols`: the classifier's RAW int32 labels, any values, the regressor's float32
-#: targets): no copy, no transpose, no class-code presence scan, no class count read (the vote's class set
-#: is the entry's own `getUniquelabels`, POLICY 7); the caller ran the fit's checks (the metric input check
-#: with the estimator's name), so the member runs none; `call.params` holds TWO words: THE FAMILY WORD, then the
-#: handle of the model's previous door-route state still held (0: none; THE INDEX STAMP below). A query:
-#: `call.params` holds seven words: THIS call's six in the NEW layout (the estimator's `n_neighbors`, metric,
-#: metric argument, weights, `query_tile` as its door read them per call), then THE FAMILY WORD; the
-#: classifier's `call.class_counts` the address of `call.classes` Int words (each output's class count, as
-#: the door counted `_classes_list` per call: at most the fitted outputs, and the entry votes on that many, as
-#: it did for the door) and `call.y` the call's own class-set buffer (int32, at least max(1, the counts' sum)
-#: words: the door's per-call `uniq`, which the entry writes and the caller's POLICY 7 check reads; the state
-#: keeps no class set, so two calls share no buffer); the caller ran the query checks
-#: (metric input, width, k) with the estimator's name; MEMBER_X_UNTESTED: the queries' finite test behind the
-#: resident entry's upload (device column) or one host scan (CPU column); the device index is minted at the
-#: state's first query with its finite test (the door's `_resident_handle`), once per state; refusals in the
-#: door's order and words with the estimator's name (NEW words [6..]); `call.value` receives the entry's word
-#: (the query tile that ran: `used_query_tile_`). predict_proba: `dst` rows x (the counts' sum) holds the
-#: entry's per-output blocks as the door's flat buffer did (output after output, rows x count each).
-comptime NB_ROUTE_DOOR = MEMBER_FIT_OPTIONS
-#: THE FAMILY WORD's bits (a Float64 option word holding a small integer; read by this member only).
 # TOMBSTONE (lane LEFT, wave 6): NB_SCAN_INDEX (bit 2 of THE FAMILY WORD: "the fitted index's host finite scan is
 # due", decided per query by the door's record `knn_index_scan_due` / `knn_index_scan_done`, the model's
 # `_resident_holder["index_finite"]` keyed on the index's address and shape, and `call.out_cols` 1 back when the
 # scan passed) deleted: THE INDEX STAMP is the state's own word (`index_scanned`, below), which the member reads and
 # writes itself. Bit 2 is not reused. Recoverable at 7b534421fe.
-#: THE INDEX STAMP (lane LEFT, wave 6; moved from the door's record above): a door-route state's `index_scanned`
-#: is True once its fitted index passed the host finite scan. The scans that read it: a query on the CPU column and
-#: every ball-cover kneighbors (PREDICT / PREDICT_PROBA / NB_QUERY_KNEIGHBORS: the scan inside the entry's RUN,
-#: with the GIL released, where the door ran it), and a k-NN estimator's or NearestNeighbors' radius query
-#: (NB_QUERY_INDEX_SCAN, with the GIL held, where the door ran it). Each scans only while the stamp is False and
-#: sets it the moment the scan passed (before any later refusal of the same call, as the door recorded it); a
-#: query that finds it set pays one slot read. Lifetime: the stamp goes with the state, i.e. with the index the
-#: state borrows: a refit, a replaced `_index`, a setstate, a META pack and a release drop the state, and a new
-#: state starts unstamped. A new state made on a miss while the model's previous door-route state is still held
-#: (a device move to another table, a replaced `_y_cols`, a radius estimator switching between its vote's kind and
-#: its kneighbors' kind) takes the previous state's stamp when that state borrowed the same index address, rows
-#: and features: exactly the door's key (address, shape), so an index edited in place keeps its stamp as before.
-#: The previous state is named by the door-form FIT's second option word (its handle; 0 none). THE FOLD QUERIES of a DeviceRows X the resident entry gathers on the
-#: device (the door's `_knn_fold`): `x` MEMBER_HOME_DEVICE with `data` the base store id, `rows` the base's
-#: rows, `cols` the features; `row_index` MEMBER_HOME_DEVICE with `data` the fold's int64 row-number store id
-#: and `rows` the fold's rows. Refused in `door_rows_refuse`'s words.
-comptime NB_QUERY_FOLD = 4
-#: NB_ROUTE_FP, at FIT: THE FINGERPRINT ROUTE (moved from bindings/neighbors_fp_knn_door.mojo `knn_fp_classify` /
-#: `knn_fp_regress`, lane chem-graph-2). FIT: `x` the estimator's `_fp_index` words as its fit admitted them
-#: (`data` their address, `rows` the fitted rows, `cols` the width: packed bytes for Tanimoto, float32 features
-#: for MinMax; no dtype is read), NEW word [2] the fingerprint metric code (neighbors/fp_run.mojo
-#: KNN_DIST_FP_*); the fit's MinMax count check was the caller's (`knn_fp_fit`). A query: `x` the query rows in
-#: the same form (the caller admitted them and checked their width and k), the neighbours from the
-#: fingerprint search (`fp_knn_fitted_run` over `route.second`, the x_neighbors entry), the vote the
-#: neighbors table's on given neighbours (`knn_vote_*_run` over `route.entry`). No resident copy (the door
-#: uploads the rows per query); `call.value` is -1 (the door reports no query tile). A state fitted on it is
-#: queried on it (its queries carry no fingerprint bit).
-comptime NB_ROUTE_FP = 1
 # TOMBSTONE (audit lane L4e, wave 6): NEIGHBORS_BLOCK_INDEX (MEMBER_BLOCK_FAMILY + 2, the export of the
 # state's resident handle for the door's kneighbors) deleted: THE SHARED INDEX is read inside the state by
 # predict and NB_QUERY_KNEIGHBORS alike (`_door_handle`). Block ids 66 and 67 are not reused.
@@ -308,83 +229,18 @@ comptime NB_ROUTE_FP = 1
 # class set kept in the state and exported for POLICY 7) deleted: the state's one buffer was written by every
 # query with the GIL released, so two threads querying one model shared it (and its regrowth freed a buffer a
 # running entry wrote); the class set is the caller's per-call `call.y` again, as the door's `uniq` was.
-#: THE DOOR ROUTE's FAMILY QUERIES (audit lane L4e, wave 6): MEMBER_OP_PREDICT with NB_ROUTE_DOOR and the shared
-#: MEMBER_FAMILY_QUERY, `call.block` naming the query, on any door-route state (kinds 0 to 3: the k-NN
-#: estimators' own state, NearestNeighbors 2, RadiusNeighbors 3). Seven option words as a query's: [kind
-#: (unread), the query's first word, metric, metric argument, the query's fifth word, query_tile, THE FAMILY
-#: WORD]; the caller ran the public checks (k, width, radius, the metric input) with the estimator's name and
-#: allocated every output the public call returns; the member allocates only the passes' temporaries the
-#: door made and never returned.
-#: NB_QUERY_KNEIGHBORS (moved from bindings/parallel_neighbor_worker_door.mojo `neighbor_kneighbors`' RUN with
-#: `knn_query_unpack`, the resident handle and `knn_query_refuse`, and from bindings/neighbors_fp_knn_door.mojo
-#: `knn_fp_kneighbors`' RUN): words [1] k, [2] / [3] the metric words (the ball cover's under NB_KN_RBC), [4]
-#: the weights word (unread by the search), [5] query_tile; `x` the queries (dense float32 host; a fingerprint
-#: state's rows in their own form), `dst` the n_queries x k float32 distances, `y` the ids: int32 words
-#: n_queries x k (the ball cover's int32, the neighbors table's uint32 words, the door's arrays), a fingerprint
-#: state's int64 ids (the door's `wide`; the int32 ids are the member's temporary, widened as the door did);
-#: MEMBER_X_UNTESTED: the queries' finite test behind the resident upload (device) or one host scan (CPU, RBC);
-#: THE INDEX STAMP: the fitted index's host scan while it is unset (CPU column, RBC);
-#: the device column's search reads THE SHARED INDEX (`_door_handle`); refusals in `knn_query_refuse`'s order;
-#: `call.value` the entry's word (query tile or the ball cover's candidate count; -1 after a fingerprint search).
+#: THE FAMILY QUERIES (lane M-NBR, pass 3; `_member_family`): MEMBER_OP_PREDICT + MEMBER_FAMILY_QUERY with `call.block`:
+#: NB_QUERY_KNEIGHBORS (the schema's kneighbors query), NB_QUERY_RADIUS_NEIGHBORS (`radius_neighbors`, a RESULT) and
+#: NB_QUERY_RADIUS_GRAPH (`radius_neighbors_graph`, a RESULT); 5 is IVFIndex's search (neighbors/neighbors_ivf_words
+#: .mojo). 2, 3, 4, 6 and 7 were the deleted request form's (docs/TOMBSTONES.md NEIGHBORS_DOOR_ROUTE), not reused.
 comptime NB_QUERY_KNEIGHBORS = 1
-#: NB_QUERY_RADIUS_COUNT / NB_QUERY_RADIUS_FILL (moved from bindings/parallel_neighbor_worker_door.mojo
-#: `radius_query_csr`' two RUN stages and bindings/neighbors_fp_radius_door.mojo `_fp_radius_triple`'s, with the
-#: caller's allocation between them as before): words [1] the radius, [2] / [3] the ball cover's metric words,
-#: [4] FILL: the edge count COUNT returned; `x` the queries (NB_RADIUS_SELF: the fitted rows themselves, `x`
-#: their view), `y` the int32 row starts (n_queries + 1 words: COUNT writes them, FILL reads them). COUNT:
-#: `call.value` receives the edge count; MEMBER_X_UNTESTED: the queries' finite word from the count pass's
-#: upload (device), refused in `admitted_finite_refuse`'s words. FILL: `dst` the int64 ids, `weights` the
-#: float32 distances (1 x max(edges, 1) each; NB_RADIUS_SORT: each row by ascending distance, the x_neighbors
-#: row sort over `call.route.second`, which the caller sets for this call). A fingerprint state: `column_index`
-#: the caller's per-cell offsets (int32, neighbors/fp_run.mojo `fp_radius_cells` words; COUNT writes, FILL
-#: reads: the plan the door kept between its two passes), its x_neighbors entry `route.second`.
-comptime NB_QUERY_RADIUS_COUNT = 2
-comptime NB_QUERY_RADIUS_FILL = 3
-#: NB_QUERY_RADIUS_VOTE (lane L4f, wave 6; moved from bindings/radius_estimators_door.mojo `_rn_classify` /
-#: `_rn_regress`' RUN: the request and the one NB_OP_RADIUS_CLASSIFY / NB_OP_RADIUS_REGRESS entry call): the
-#: radius estimators' vote over the CSR their COUNT / FILL just wrote, on a door-route state of kind 4
-#: (RadiusNeighborsClassifier: its targets are the fit's class INDEX codes `_y_codes`, outputs x rows int32) or
-#: 5 (RadiusNeighborsRegressor: `_y_cols`, outputs x rows float32). Words [1] the edge count; THE FAMILY WORD:
-#: NB_RADIUS_SELF (X=None: each query row leaves itself out), NB_VOTE_PROBA (predict_proba), NB_VOTE_WEIGHTED
-#: (weights='distance'), NB_VOTE_OUTLIER (an outlier label is set). Operands: `x` the int32 row starts (1 x
-#: n_queries + 1), `y` the int64 ids and `weights` the float32 distances (1 x max(edges, 1) each), `dst` the
-#: per-row results (the classifier's int32 labels max(n_queries, 1) x outputs; the regressor's float32
-#: n_queries x outputs), `column_index` the int32 per-row neighbour counts (1 x max(n_queries, 1)); the
-#: classifier only: `row_index` its float32 probability blocks (1 x max(n_queries * the counts' sum, 1), the
-#: door's buffer, passed on predict too as the door passed it), `call.classes` the outputs it votes on (at
-#: most the fitted outputs, as the door counted `_classes_list`) and `call.class_counts` the address of
-#: 2 * outputs + 2 Int words: each output's class count, each output's outlier class column (-1: none), then
-#: the addresses of the int32 class values (`_class_values`) and outlier values (`_outlier_values`). The
-#: entry's host or device column runs the vote; the GIL is the caller's to release.
-comptime NB_QUERY_RADIUS_VOTE = 4
-#: NB_QUERY_INDEX_SCAN (lane LEFT, wave 6; moved from bindings/radius_estimators_door.mojo `_csr`, the radius query
-#: of a k-NN estimator or NearestNeighbors): THE INDEX STAMP's scan for that query: while the stamp is unset, one
-#: parallel host scan of the fitted index (`knn_finite_status` over the rows x features words the state borrows,
-#: the door's `index.shape[0] * index.shape[1]`), refused in `admitted_finite_refuse`'s words with the estimator's
-#: name, then the stamp; nothing when it is set. Seven option words as every family query (only THE FAMILY WORD is
-#: read; it holds no bit here); no operand. The caller keeps the GIL held around it (the door scanned with it
-#: held). Block codes 5 and 6 are THE IVF KIND's (core/neighbors_ivf_words.mojo).
-comptime NB_QUERY_INDEX_SCAN = 7
-#: THE MEMBER FORM's family queries (lane M-NBR, pass 3; `_member_family`): on a state fitted through the member's own
-#: fit (the C library), MEMBER_OP_PREDICT + MEMBER_FAMILY_QUERY with `call.block`: NB_QUERY_KNEIGHBORS (1, as the
-#: door's code: the schema's kneighbors query), NB_QUERY_RADIUS_NEIGHBORS (`radius_neighbors`, a RESULT) and
-#: NB_QUERY_RADIUS_GRAPH (`radius_neighbors_graph`, a RESULT). 8 and 9: after the highest code (7, above).
 comptime NB_QUERY_RADIUS_NEIGHBORS = 8
 comptime NB_QUERY_RADIUS_GRAPH = 9
 #: w520-s2 (scikit-learn alignment): `kneighbors_graph(X, n_neighbors=None, mode='connectivity')` of the k-NN kinds'
 #: member form (`_member_kneighbors_graph`), a RESULT in the radius graph's three blocks (CSR starts, int32 columns,
 #: float32 data). 10: after the highest code (9, above).
 comptime NB_QUERY_KNEIGHBORS_GRAPH = 10
-#: THE FAMILY WORD's bits of the family queries.
-comptime NB_KN_RBC = 8
-comptime NB_RADIUS_SELF = 16
-comptime NB_RADIUS_SORT = 32
-comptime NB_VOTE_PROBA = 64
-comptime NB_VOTE_WEIGHTED = 128
-comptime NB_VOTE_OUTLIER = 256
-#: The radius estimators' kinds (lane L4f, wave 6): door-route states only (their public fit keeps its label
-#: steps; the state is made at the first query, borrowing `_index` and the targets above). A META fit of either
-#: kind is refused: no meta caller reaches them (their classes carry no `_mojolearn_member` mark).
+#: The radius estimators' kinds.
 comptime NB_KIND_RADIUS_CLASSIFIER = 4
 comptime NB_KIND_RADIUS_REGRESSOR = 5
 #: THE ANN KINDS (lane M-NBR, pass 3; C_LIBRARY_PASS3_SPEC.md 5.1 "NEIGHBORS (11) new kinds"): IVFPQIndex 7,
@@ -529,9 +385,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     # that minted it (released through its minter).
     var handle: Int
     var handle_entry: EntryRef
-    # THE SHARED INDEX's mint (wave 7 round 3, lane R3-NEI): the slot's own lock word for the one prepare a
-    # door-route query makes at the state's first query (`_door_handle`). Two first queries on one state (two
-    # threads, the GIL released) mint once; `handle` is published with release order after `handle_entry`.
+    # THE SHARED INDEX's mint (wave 7 round 3, lane R3-NEI): the slot's own lock word for the one prepare at the
+    # state's first query (`_resident_handle`). Two first queries on one state (two threads) mint once; `handle` is
+    # published with release order after `handle_entry`.
     var mint_lock: Int64
     # THE FOLD INDEX (lane vdf-scope-cluster2a): a fit under a row index in a
     # resident scope builds the resident index on the device from the fold's
@@ -543,25 +399,11 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var fold_rows: List[Int64]
     # THE FOLD QUERIES: set by `_indexed_query` for one query only.
     var query_fold: NbFold
-    # THE DOOR ROUTE (lane L4c): the state was fitted on the door's request
-    # form (NB_ROUTE_DOOR), its refusals carry `name` (the estimator's class
-    # name, NEW words [6..]; empty: the kind's name). Its queries write no
-    # slot word but the resident index's mint (L4e: no class set is kept).
-    var door_route: Bool
-    var name: String
-    # THE INDEX STAMP (lane LEFT, wave 6): the door route's fitted index passed its host finite scan.
-    var index_scanned: Bool
-    # THE FINGERPRINT ROUTE (NB_ROUTE_FP): the fitted rows are fingerprint
-    # words of metric word `fp_metric` (x_neighbors/fp_cells.mojo), `features`
-    # wide.
+    # The fingerprint metrics: the fitted rows are fingerprint words of metric word `fp_metric`
+    # (x_neighbors/fp_cells.mojo), `features` wide.
     var fp: Bool
     var fp_metric: Int
-    # THE IVF KIND (NB_KIND_IVF, lane IVF): `handle` is the IVF image's
-    # resident index (minted by its BUILD or PREPARE, released at FREE through
-    # the table of `ivf_key`, the image's `ivf_native_key` word); `rows` /
-    # `features` are the index's rows and features.
-    var ivf_key: Int
-    var ivf_lists: Int
+    # IVFIndex's metric (NEW word 5), the state's setting.
     var ivf_metric: Int
     # THE MEMBER FORM's queries (lane M-NBR, C_LIBRARY_PASS3_SPEC.md 9.6): NEW word [6] the algorithm (-2: the
     # ball cover, NearestNeighbors only) and the ball cover's own metric code (`_rbc_code`, from the brute code at
@@ -667,13 +509,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.fold_base_rows = 0
         self.fold_rows = List[Int64]()
         self.query_fold = NbFold.none()
-        self.door_route = False
-        self.name = String("")
-        self.index_scanned = False
         self.fp = False
         self.fp_metric = 0
-        self.ivf_key = 0
-        self.ivf_lists = 0
         self.ivf_metric = 0
         self.rbc = False
         self.rbc_metric = -1
@@ -728,7 +565,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V13 (lane w749b): `search` and `searched` (audit w749a's tree search state, added without a new name) and
 # NeighborSearch's `saved` and `log_total` (cluster/neighbor_search.mojo: the slot holds that struct, so its layout
 # is the slot's).
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV13", 13, "k-NN", _CHUNK, _INDEX_SPAN]
+# V14 (lane w770): the slot without the deleted request form's words (V3's `door_route` and `name`, V4's `ivf_key` and
+# `ivf_lists`, V5's `index_scanned`).
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV14", 14, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -881,47 +720,26 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     state.outlier = Int(words[5]) if member_form and state.kind == NB_KIND_RADIUS_CLASSIFIER else 0
     state.member_form = member_form
     if algorithm >= NEIGHBOR_ALGORITHM_KD_TREE:
-        # THE TREE ROUTE (lane w749a): 'kd_tree' / 'ball_tree' / 'auto' of the member form. A tree named with a
-        # metric its tree does not search is refused here, by name (the k-NN kinds search their brute-force code,
-        # the radius kinds the radius search's: both are the tree module's distance codes). Once per construction.
+        # THE TREE ROUTE (lane w749a): 'kd_tree' / 'ball_tree' / 'auto' of the member form (a tree named with a
+        # metric it does not search is refused at fit, `_search_admit`)
         state.search.algorithm = algorithm
-        if algorithm != NEIGHBOR_ALGORITHM_AUTO:
-            var code = state.rbc_metric if state.kind >= 3 else state.metric
-            var fingerprint = state.kind <= 2 and Int(words[2]) >= KNN_DIST_FP_TANIMOTO
-            if fingerprint or not neighbor_tree_serves(algorithm, code):
-                var kind_name = String("NearestNeighbors")
-                if state.kind == NB_KIND_RADIUS_CLASSIFIER:
-                    kind_name = String("RadiusNeighborsClassifier")
-                elif state.kind == NB_KIND_RADIUS_REGRESSOR:
-                    kind_name = String("RadiusNeighborsRegressor")
-                elif state.kind != 2:
-                    kind_name = String("KNeighborsRegressor") if state.regressor else String("KNeighborsClassifier")
-                neighbor_algorithm_refuse(kind_name, algorithm,
-                    String("tanimoto, jaccard or minmax") if fingerprint else _brute_metric_name(code))
     return _STORE.mint(state^)
 
 
-def _index_stamp_of(previous: Int, points: Int, rows: Int, features: Int) raises -> Bool:
-    """THE INDEX STAMP a new door-route state takes from `previous` (the model's previous door-route state, still
-    held while the new one is made): True when that state is live, its index passed the scan, and it borrowed the
-    same index (address, rows, features: the door's key). Never a stale read and never a refusal: a handle that is
-    0, released or not this store's gives False (the store's refusal is caught here). Once per state, at its door-form
-    FIT. The previous state is the caller's own while the new one is made, so its words are read after the store's
-    unlock as every member call reads its state."""
-    if previous <= 0:
-        return False
-    var address = 0
-    try:
-        address = _STORE.lookup(previous)
-    except problem:
-        # only the store's refusal (released, not this store's) answers False; any other error propagates (audit
-        # store-rollout: was a bare except)
-        if String(problem) != MEMBER_STORE_GONE:
-            raise problem^
-        return False
-    var slot = _SlotPtr(unsafe_from_address=address)
-    return (slot[].door_route and not slot[].fp and slot[].index_scanned and slot[].points_addr == points
-            and slot[].rows == rows and slot[].features == features)
+def _search_admit(slot: _SlotPtr) raises:
+    """THE TREE ROUTE at the start of a fit: a tree named with a metric its tree does not search is refused by name
+    (the k-NN kinds search their brute-force code, the radius kinds the radius search's: both are the tree module's
+    distance codes), before the state is touched. At FIT, as scikit-learn checks its parameters (round r27c: it was
+    refused at construction, where set_params(algorithm=...) before set_params(metric=...) could not pass). One
+    compare for 'auto' and brute force."""
+    var algorithm = slot[].search.algorithm
+    if algorithm != NEIGHBOR_ALGORITHM_KD_TREE and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE:
+        return
+    var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
+    var fingerprint = _fp_state(slot)
+    if fingerprint or not neighbor_tree_serves(algorithm, code):
+        neighbor_algorithm_refuse(_name(slot), algorithm,
+            String("tanimoto, jaccard or minmax") if fingerprint else _brute_metric_name(code))
 
 
 # ---------------------------------------------------------------- THE METRIC'S SPACE (lane w709: metric_params)
@@ -1038,10 +856,6 @@ def _member_space_rows(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _name(slot: _SlotPtr) -> String:
-    if slot[].name.byte_length() > 0:
-        # THE DOOR ROUTE: the estimator's own class name (a subclass's too),
-        # as its door's refusals read `type(self).__name__`.
-        return slot[].name.copy()
     if slot[].transformer == NB_KIND_KNN_TRANSFORMER:
         return String("KNeighborsTransformer")
     if slot[].transformer == NB_KIND_RADIUS_TRANSFORMER:
@@ -1072,24 +886,14 @@ def _release_index(slot: _SlotPtr):
     if slot[].handle == 0:
         return
     var handle = slot[].handle
-    if slot[].member_form and (slot[].kind == NB_KIND_IVF or slot[].kind >= NB_KIND_ANN_PQ):
-        # THE INDEX KINDS' MEMBER FORM (lane M-NBR): released through the route's table that minted it
+    if slot[].kind == NB_KIND_IVF or slot[].kind >= NB_KIND_ANN_PQ:
+        # THE INDEX KINDS (lane M-NBR): released through the route's table that minted it
         var held = slot[].handle
         ann_member_release(held, slot[].handle_entry.call, slot[].kind == NB_KIND_IVF)
         slot[].handle = held
         slot[].handle_entry = entry_ref_unresolved()
         return
     slot[].handle = 0
-    if slot[].kind == NB_KIND_IVF:
-        # THE IVF KIND: the IVF image's registry pop through the table of the image that minted it (the
-        # door's `ivf_release_held` before lane IVF: quiet on a handle already gone). GIL: held on a GPU
-        # image (its registry is serialized by it), as the door released it; the owner's `__del__` and the
-        # doors' drops run with it held.
-        try:
-            ivf_release_run(_ivf_key(slot), handle)
-        except:
-            pass
-        return
     try:
         nb_index_release_call(slot[].handle_entry.call, handle)
     except:
@@ -1364,13 +1168,15 @@ def _fp_neighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, dis
     neighbor_k_admit(k, slot[].rows)
     var rows = FpRows(fx.address, slot[].points_addr, fx.rows, slot[].rows, fx.width, slot[].fp_metric)
     fp_knn_fitted_run(XnDriver(call[].route.second.call), rows, dist, idx, k, estimator)
+    slot[].search.ran_other(0)  # execution_: the fingerprint search compares every row
+    slot[].searched = True
     _ = len(fx.held)  # the widened counts, read by the search above
     return fx.rows
 
 
 def _fp_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, labels: Int, proba: Int, want_proba: Bool,
              regress_dst: Int) raises:
-    """THE MEMBER FORM's fingerprint predict / predict_proba (the door route's `_door_fp_query` body): the search, then
+    """THE MEMBER FORM's fingerprint predict / predict_proba: the search, then
     the neighbors table's vote on those neighbours over the state's targets (the regressor's mean into
     `regress_dst`, n x outputs; the classifier's labels / probabilities, the class set the state's `uniq`, the counts
     its `counts`). The neighbour buffers are this call's, as the door's."""
@@ -1416,6 +1222,7 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fitted = False
         slot[].targets_addr = 0
         _fp_fit_rows(slot, call, estimator)
+        _search_fit(slot, call, True)  # execution_ is unset by this fit too, and leaf_size taken
         slot[].fitted = True
         if transform:
             _member_graph_transform(slot, call)
@@ -1442,92 +1249,15 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
         _member_graph_transform(slot, call)
 
 
-def _door_word(call: _CallPtr, count: Int, estimator: String) raises -> Int:
-    """THE FAMILY WORD of a door-route query: the last of its `count` (7) option words. (Lane LEFT, wave 6: the
-    door-form FIT reads its two words itself, `_fit_door`.)"""
-    if call[].param_count != count or not call[].params:
-        raise Error("member ABI: a " + estimator + " member's door-form query takes " + String(count)
-            + " option words")
-    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    return Int(words[count - 1])
-
-
-def _fit_door(slot: _SlotPtr, call: _CallPtr) raises:
-    """THE DOOR ROUTE's fit (NB_ROUTE_DOOR; moved from bindings/neighbors_knn_native_door.mojo `_clf_fit` /
-    `_reg_fit`, whose kernel-facing state is exactly this): the estimator's `_index` and `_y_cols` borrowed as
-    its door's queries read them, nothing copied, scanned or transposed. The caller kept every admission,
-    label step and check of that fit (they run with the estimator's objects and name)."""
-    var estimator = _name(slot)
-    _whole(call, estimator)
-    if call[].fit_output != 0:
-        member_unsupported(estimator, call[].fit_output)
-    if call[].weights.rows > 0:
-        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
-    # Two option words (lane LEFT, wave 6): THE FAMILY WORD, then the previous state's handle (THE INDEX STAMP).
-    if call[].param_count != 2 or not call[].params:
-        raise Error("member ABI: a " + estimator + " member's door-form fit takes 2 option words")
-    var option = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var fp = (Int(option[0]) & NB_ROUTE_FP) != 0
-    var previous = Int(option[1])
-    if fp:
-        # THE FINGERPRINT ROUTE: the rows in their own form (no dtype read).
-        if call[].x.home != MEMBER_HOME_HOST or call[].x.data == 0 or call[].x.rows < 1 or call[].x.cols < 1:
-            raise Error("TypeError: a " + estimator + " member reads fingerprint rows as host words")
-        if slot[].metric < KNN_DIST_FP_TANIMOTO:
-            raise Error("member ABI: a " + estimator + " member's fingerprint fit needs a fingerprint metric")
-    else:
-        _dense(call[].x, MEMBER_F32, "X", estimator)
-    var rows = call[].x.rows
-    # y: one row per output (the RUN's column layout, `_y_cols`). The point kinds (NearestNeighbors 2,
-    # RadiusNeighbors 3; audit lane L4e) read none: their door's fit holds the points only.
-    var outputs = 0
-    if slot[].unsupervised:
-        if call[].y.rows > 0:
-            raise Error("TypeError: a " + estimator + " member's door-form fit reads no y")
-    else:
-        outputs = call[].y.rows
-        if outputs < 1 or call[].y.cols != rows:
-            raise Error("ValueError: X and y have different numbers of rows")
-        if slot[].regressor:
-            _dense(call[].y, MEMBER_F32, "y (one row of targets per output)", estimator)
-        else:
-            _dense(call[].y, MEMBER_I32, "y (one row of labels per output)", estimator)
-    _release_index(slot)
-    slot[].fitted = False
-    slot[].points = List[Float32]()
-    slot[].codes = List[Int32]()
-    slot[].targets = List[Float32]()
-    slot[].present = List[Int32]()
-    slot[].counts.clear()
-    slot[].class_off = List[Int]()
-    slot[].present_off = List[Int]()
-    slot[].fold_base = 0
-    slot[].fold_base_rows = 0
-    slot[].fold_rows = List[Int64]()
-    slot[].points_addr = call[].x.data
-    slot[].targets_addr = 0 if slot[].unsupervised else call[].y.data
-    slot[].rows = rows
-    slot[].features = call[].x.cols
-    slot[].outputs = outputs
-    slot[].classes = 0
-    slot[].fp = fp
-    slot[].fp_metric = fp_knn_metric_word(slot[].metric) if fp else 0
-    # THE INDEX STAMP: unset, or the previous held state's when it borrowed this same index (one store lock).
-    slot[].index_scanned = (not fp) and _index_stamp_of(previous, call[].x.data, rows, call[].x.cols)
-    slot[].door_route = True
-    slot[].fitted = True
-
-
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _reports_reset(slot)  # the query reports and the radius RESULT go with the previous fit (every form)
     _csr_drop(slot)
-    if (call[].flags & NB_ROUTE_DOOR) != 0:
-        _fit_door(slot, call)
-        return
-    # Lane M-NBR: the radius estimators (kinds 4 / 5) fit on the member form too (the C library's fit): the k-NN
-    # kinds' supervised body below (points and targets borrowed in the RUN's column layout, the class counts), then
-    # their vote's tables (`_radius_tables`). (Before: refused, "fits on its door's form only".)
-    slot[].door_route = False
+    _search_admit(slot)  # the tree word against the metric, scikit-learn's refusal at fit
+    # MEMBER_FIT_OPTIONS on a fit is the schema's fit option words (word 0: leaf_size, `_search_fit`). Round r27c: the
+    # deleted Python package's fit form was told by the same bit, so every fit of the family was read as that form and
+    # refused ("door-form fit takes 2 option words"); the form is gone (docs/TOMBSTONES.md NEIGHBORS_DOOR_ROUTE).
+    # Lane M-NBR: the radius estimators (kinds 4 / 5) fit here too: the k-NN kinds' supervised body below (points and
+    # targets borrowed in the RUN's column layout, the class counts), then their vote's tables (`_radius_tables`).
     slot[].fp = False
     if slot[].unsupervised:
         _fit_points(slot, call)
@@ -1810,7 +1540,7 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
         # INDEX's (`_resident_handle`): two threads' first queries on one state mint once (before: a plain read and
         # write of `slot.handle`, so both minted and one device copy leaked). No finite test here: the C path's
         # admission scanned X at fit (status address 0, as before).
-        request.handle = _resident_handle(slot, route, False)
+        request.handle = _resident_handle(slot, route)
         # A fold-built index was gathered into the slot by the mint (`_own_points`): read its words from there.
         request.index = _search_points(slot)
         request.resident = True
@@ -2135,42 +1865,17 @@ def _predict_proba_outputs(slot: _SlotPtr, call: _CallPtr) raises:
         host_parallelize(_scatter, tasks)
 
 
-def _door_handle(slot: _SlotPtr, call: _CallPtr) raises -> Int:
-    """THE SHARED INDEX of a device route (moved from bindings/neighbors_knn_native_door.mojo
-    `_resident_handle`): the state's one resident copy of its points, prepared at its first query (or
-    `kneighbors`) and reused by every later one; a copy another image minted is released through its minter
-    and this image prepares its own (`identical` and `fast` keep separate registries). The prepare that mints
-    tests the points behind its one upload: a non-finite index is refused in `admitted_finite_refuse`'s words
-    and nothing is held (the copy it made, if any, released). A reused handle is never tested again. 0 on
-    the CPU column, which keeps none.
-    THREADS (wave 7 round 3, lane R3-NEI): door-route queries run with the GIL released, two at once on one
-    state (two threads predicting on one model). A minted handle is read with one acquire load (the repeated
-    call's only cost); the mint, and a foreign copy's release, run once under the slot's own lock word
-    (`mint_lock`, waited on with a yield: the holder uploads the index), re-checked inside. Before, two first
-    queries both prepared and both wrote `handle`: one device copy was never released, and a torn
-    `handle` / `handle_entry` pair could release the copy the other thread was searching."""
-    var route = call[].route
-    if slot[].fp:
-        raise Error("member ABI: a " + _name(slot) + " member fitted on fingerprint rows keeps no resident index")
-    if route.vendor == 0:
-        return 0
-    return _resident_handle(slot, route, True)
-
-
-def _resident_handle(slot: _SlotPtr, route: DeviceRoute, test: Bool) raises -> Int:
-    """THE MINT of the state's one resident index on the route's device, for every query form (lane M-NBR: one
-    body for `_door_handle` and the member form's `_request`, whose own unlocked copy minted twice under two
-    threads). A minted handle of this route's entry is read with one acquire load; otherwise, under the slot's
-    `mint_lock`, a copy another image minted is released through its minter and this image prepares its own.
-    `test`: the prepare tests the points behind its upload (the door form; a non-finite index is refused in
-    `admitted_finite_refuse`'s words and nothing is held); the member form passes no status word (its fit's
-    admission scanned X), as before.
+def _resident_handle(slot: _SlotPtr, route: DeviceRoute) raises -> Int:
+    """THE SHARED INDEX of a device route: the state's one resident copy of its points, prepared at its first query and
+    reused by every later one, predict and `kneighbors` alike. A minted handle of this route's entry is read with one
+    acquire load (the repeated call's only cost); otherwise, under the slot's `mint_lock` (waited on with a yield: the
+    holder uploads the index), a copy another image minted is released through its minter and this image prepares its
+    own (`identical` and `fast` keep separate registries). Two threads' first queries on one state mint once. The
+    prepare tests no points: the fit's admission scanned X.
     LOCK ORDER (lane AUDIT-P3-M-NBR): the mint takes the device-work lock (core/device_work_lock.mojo, re-entrant)
     BEFORE the slot's `mint_lock`, so every path takes the two in one order: the C path's `member_call` already
-    holds the device lock (this take is a nested level: one load, one add), and the Python door's form (no work
-    address on its member ref; the prepare entry takes the device lock inside) took `mint_lock` first and the
-    device lock second, the reverse order, a deadlock of two threads meeting on one state. Paid on the mint only
-    (once per state and route): the minted handle's acquire load above returns before any lock."""
+    holds the device lock (this take is a nested level: one load, one add). Paid on the mint only (once per state and
+    route): the minted handle's acquire load above returns before any lock."""
     var cell = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))
     var seen = Int(Atomic.load[ordering=Ordering.ACQUIRE](cell))
     if seen != 0 and entry_ref_same(slot[].handle_entry, route.entry):
@@ -2179,16 +1884,16 @@ def _resident_handle(slot: _SlotPtr, route: DeviceRoute, test: Bool) raises -> I
     var handle = 0
     var device = DeviceWorkHold(device_work_at(route.vendor))
     try:
-        _resident_mint(slot, route, test, lock, cell, handle)
+        _resident_mint(slot, route, lock, cell, handle)
     finally:
         device.give()  # named after the mint: the hold lives to here (AGENTS.md part 6)
     return handle
 
 
-def _resident_mint(slot: _SlotPtr, route: DeviceRoute, test: Bool, lock: MutPointer[Int64, MutUntrackedOrigin],
+def _resident_mint(slot: _SlotPtr, route: DeviceRoute, lock: MutPointer[Int64, MutUntrackedOrigin],
                    cell: MutPointer[Int64, MutUntrackedOrigin], mut handle: Int) raises:
     """`_resident_handle`'s locked section, under the device-work lock its caller holds: the re-check, a foreign
-    copy's release, the prepare (and its test), the publication."""
+    copy's release, the prepare, the publication."""
     shared_slot_wait_lock(lock)
     try:
         if slot[].handle != 0 and not entry_ref_same(slot[].handle_entry, route.entry):
@@ -2199,365 +1904,60 @@ def _resident_mint(slot: _SlotPtr, route: DeviceRoute, test: Bool, lock: MutPoin
             # borrowed points are minted from the caller's words, never copied.
             if slot[].fold_base != 0:
                 _own_points(slot)
-            var status = List[Int32](length=1, fill=Int32(0))
-            handle = nb_index_prepare_call(route.entry.call, _search_points(slot),
-                Int(status.unsafe_ptr()) if test else 0, slot[].rows, slot[].features)
-            var word = Int(status[0])
-            _ = status^
-            if word != 0:
-                if handle != 0:
-                    try:
-                        nb_index_release_call(route.entry.call, handle)
-                    except:
-                        pass
-                admitted_finite_refuse(word, _name(slot))
+            handle = nb_index_prepare_call(route.entry.call, _search_points(slot), 0, slot[].rows, slot[].features)
             slot[].handle_entry = route.entry
             Atomic.store[ordering=Ordering.RELEASE](cell, Int64(handle))
     finally:
         shared_slot_unlock(lock)
 
 
-def _door_counts(slot: _SlotPtr, call: _CallPtr, estimator: String, mut total: Int) raises -> List[Int]:
-    """The `call.classes` class counts the caller counted for this call (the door's per-call count of
-    `_classes_list`), as this call's own list (the door built the same list per call), and the check that
-    the call's class-set buffer `call.y` holds their sum. `total` receives the sum. The entry votes on as
-    many outputs as there are counts, as it did for the door (the door handed it the list it counted); a
-    count list LONGER than the fitted outputs is refused: the door's entry read the labels and wrote the
-    prediction past the ends of the fitted `_y_cols` and its own output (audit lane L4e, wave 6)."""
-    var n = call[].classes
-    if n < 0 or n > slot[].outputs:
-        raise Error("TypeError: neighbor classes must be the native list fit stored")
-    if n > 0 and call[].class_counts == 0:
-        raise Error("ValueError: a " + estimator + " member needs each output's class count")
-    var counts = List[Int](capacity=max(n, 1))
-    total = 0
-    if n > 0:
-        var given = _IntP(unsafe_from_address=call[].class_counts)
-        for j in range(n):  # small-loop(the outputs' class counts)
-            var count = given.unsafe_load(j)
-            counts.append(count)
-            total += count
-    if not call[].y.dense_host(MEMBER_I32) or call[].y.rows * call[].y.cols < max(total, 1):
-        raise Error("TypeError: a " + estimator + " member's query writes the class set to the caller's int32 "
-            + "buffer `y` of the counts' sum")
-    return counts^
-
-
-def _door_fp_query(slot: _SlotPtr, call: _CallPtr, operation: Int, k: Int, weights: Int) raises:
-    """THE FINGERPRINT ROUTE's query (NB_ROUTE_FP; moved from bindings/neighbors_fp_knn_door.mojo
-    `_fp_neighbors` + `knn_fp_classify` / `knn_fp_regress`): the `k` nearest fitted rows of every query from
-    the fingerprint search (its MinMax query-count check with the estimator's name), then the neighbors
-    table's vote on those neighbours. The two neighbour buffers and the output the call does not ask for are
-    made per query, as the door made them (the vote writes both outputs of the classifier)."""
-    var estimator = _name(slot)
-    var x = call[].x
-    if x.home != MEMBER_HOME_HOST or x.cols != slot[].features:
-        raise Error("TypeError: a " + estimator + " member reads fingerprint queries as host words of the "
-            + "fitted width")
-    var nq = x.rows
-    var rows = FpRows(x.data, slot[].points_addr, nq, slot[].rows, x.cols, slot[].fp_metric)
-    var dist = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
-    var idx = List[Int32](length=max(nq * k, 1), fill=Int32(0))
-    var dist_address = Int(dist.unsafe_ptr())
-    var idx_address = Int(idx.unsafe_ptr())
-    fp_knn_fitted_run(XnDriver(call[].route.second.call), rows, dist_address, idx_address, k, estimator)
-    var entry = call[].route.entry.call
-    var outputs = slot[].outputs
-    if slot[].regressor:
-        _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
-        if call[].dst.rows != nq or call[].dst.cols != outputs:
-            raise Error("ValueError: the prediction buffer holds one value per row of X and output")
-        knn_vote_regress_run(entry, dist_address, idx_address, slot[].targets_addr, call[].dst.data, slot[].rows,
-            nq, k, outputs, weights)
-    else:
-        var total = 0
-        var counts = _door_counts(slot, call, estimator, total)
-        var uniq = call[].y.data
-        if operation == MEMBER_OP_PREDICT:
-            _dense(call[].dst, MEMBER_I32, "the prediction buffer (labels)", estimator)
-            if call[].dst.rows != nq or call[].dst.cols != outputs:
-                raise Error("ValueError: the prediction buffer holds one label per row of X and output")
-            var proba = List[Float32](length=max(nq * total, 1), fill=Float32(0.0))
-            knn_vote_classify_run(entry, dist_address, idx_address, slot[].targets_addr, call[].dst.data,
-                Int(proba.unsafe_ptr()), uniq, slot[].rows, nq, k, False, counts, weights)
-            _ = len(proba)
-        else:
-            _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
-            if call[].dst.rows != nq or call[].dst.cols != total:
-                raise Error("ValueError: the probability buffer holds every output's class probabilities "
-                    + "per row of X")
-            var labels = List[Int32](length=max(nq * outputs, 1), fill=Int32(0))
-            knn_vote_classify_run(entry, dist_address, idx_address, slot[].targets_addr, Int(labels.unsafe_ptr()),
-                call[].dst.data, uniq, slot[].rows, nq, k, True, counts, weights)
-            _ = len(labels)
-    _ = len(dist) + len(idx)
-    call[].value = -1.0
-
-
-def _door_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
-    """THE DOOR ROUTE's PREDICT / PREDICT_PROBA (NB_ROUTE_DOOR; moved from
-    bindings/neighbors_knn_native_door.mojo `_classify_on` / `_reg_predict_on` with `knn_query_unpack` and
-    `knn_query_refuse`): this call's words, the door's request, one entry call, the door's refusals in its
-    order. Per query row and per neighbour nothing is added: the entry runs as the door called it."""
-    var estimator = _name(slot)
-    if not slot[].fitted:
-        raise Error("NotFittedError: mojolearn: call fit before predict")
-    if not slot[].door_route:
-        raise Error("member ABI: a " + estimator + " member queries on the door's form only after a door-form fit")
-    if slot[].kind >= NB_KIND_RADIUS_CLASSIFIER:
-        raise Error("member ABI: a " + estimator + " member votes on its radius rows (NB_QUERY_RADIUS_VOTE), "
-            + "never on k nearest neighbours")
-    if operation == MEMBER_OP_PREDICT_PROBA and slot[].regressor:
-        member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
-    # Seven words: the six (kind, n_neighbors, metric, metric argument, weights, query_tile), THE FAMILY WORD.
-    var family = _door_word(call, 7, estimator)
-    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    if slot[].fp:
-        _door_fp_query(slot, call, operation, Int(words[1]), Int(words[4]))
-        return
-    # (w520-s2: scikit-learn's minkowski rule on this call's metric word, as at NEW; one compare per call)
-    var dist = KnnDistWords(knn_effective_metric_code(Int(words[2]), words[3]), words[3], Int(words[4]))
-    var folded = (family & NB_QUERY_FOLD) != 0
-    var x = call[].x
-    var rows = call[].row_index.rows if folded else x.rows
-    if folded:
-        if x.home != MEMBER_HOME_DEVICE or call[].row_index.home != MEMBER_HOME_DEVICE:
-            raise Error("TypeError: a " + estimator + " member reads a fold as device store ids")
-    else:
-        _whole(call, estimator)
-        _dense(x, MEMBER_F32, "X", estimator)
-    var request = KnnQueryRequest(slot[].points_addr, 0 if folded else x.data, slot[].rows, rows, slot[].features,
-        Int(words[1]), Int(words[5]), dist)
-    if folded:
-        request.fold = NbFold(1, x.data, x.rows, call[].row_index.data)
-    var untested = (call[].flags & MEMBER_X_UNTESTED) != 0
-    var entry = call[].route.entry.call
-    if call[].route.vendor != 0:
-        # THE INDEX STAYS ON THE DEVICE (DEVIATION 3002): minted once per state.
-        request.resident = True
-        request.handle = _door_handle(slot, call)
-        request.device_status = untested
-    else:
-        # The CPU column's index test while THE INDEX STAMP is unset, and the borrowed queries.
-        request.scan_index = not slot[].index_scanned
-        request.scan_queries = untested
-    var outputs = slot[].outputs
-    var outcome = KnnQueryOutcome()
-    if slot[].regressor:
-        _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
-        if call[].dst.rows != rows or call[].dst.cols != outputs:
-            raise Error("ValueError: the prediction buffer holds one value per row of X and output")
-        outcome = knn_regress_run(entry, request, slot[].targets_addr, call[].dst.data, outputs)
-    else:
-        var total = 0
-        var counts = _door_counts(slot, call, estimator, total)
-        var uniq = call[].y.data
-        if operation == MEMBER_OP_PREDICT:
-            _dense(call[].dst, MEMBER_I32, "the prediction buffer (labels)", estimator)
-            if call[].dst.rows != rows or call[].dst.cols != outputs:
-                raise Error("ValueError: the prediction buffer holds one label per row of X and output")
-            outcome = knn_classify_run(entry, request, slot[].targets_addr, call[].dst.data,
-                Int(slot[].one_f32.unsafe_ptr()), uniq, False, counts)
-        else:
-            _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
-            if call[].dst.rows != rows or call[].dst.cols != total:
-                raise Error("ValueError: the probability buffer holds every output's class probabilities "
-                    + "per row of X")
-            outcome = knn_classify_run(entry, request, slot[].targets_addr, Int(slot[].one_i32.unsafe_ptr()),
-                call[].dst.data, uniq, True, counts)
-    # The door's PACK of the status words (`knn_query_refuse`), in its order.
-    if request.scan_index:
-        admitted_finite_refuse(outcome.index_status, estimator)
-        slot[].index_scanned = True  # THE INDEX STAMP: the scan ran and passed (before any later refusal)
-    if folded:
-        door_rows_refuse(outcome.status, outcome.range_status, estimator, x.rows)
-        knn_refuse_metric_status(estimator, outcome.metric_status)  # lane vdf-scope-cluster8: Jensen-Shannon
-    else:
-        admitted_finite_refuse(outcome.status, estimator)
-    call[].value = Float64(outcome.used)
-
-
-def _door_family_state(slot: _SlotPtr, call: _CallPtr, estimator: String) raises -> Int:
-    """The family queries' shared preamble: a fitted door-route state, and THE FAMILY WORD."""
-    if not slot[].fitted:
-        raise Error("NotFittedError: mojolearn: call fit before the query")
-    if not slot[].door_route:
-        raise Error("member ABI: a " + estimator + " member answers the door's queries only after a door-form fit")
-    return _door_word(call, 7, estimator)
-
-
-def _door_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
-    """NB_QUERY_KNEIGHBORS (see its constant). Moved unchanged (file:line at 2ca8738664): the brute request and refusals are
-    bindings/parallel_neighbor_worker_door.mojo `neighbor_kneighbors` :207-216 (with `knn_query_unpack`,
-    bindings/neighbors_knn_native_door.mojo, and `knn_query_refuse`), the ball cover :191-202, the fingerprint
-    search bindings/neighbors_fp_knn_door.mojo `knn_fp_kneighbors` :172-183. Per query row and neighbour
-    nothing is added: one entry call, as the door made it."""
-    var estimator = _name(slot)
-    var family = _door_family_state(slot, call, estimator)
-    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var k = Int(words[1])
-    var x = call[].x
-    var nq = x.rows
-    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nq or call[].dst.cols != k:
-        raise Error("ValueError: the distance buffer holds k float32 words per row of X")
-    if slot[].fp:
-        # THE FINGERPRINT ROUTE: the search, then the int32 ids widened into the caller's int64 ids.
-        if x.home != MEMBER_HOME_HOST or x.cols != slot[].features:
-            raise Error("TypeError: a " + estimator + " member reads fingerprint queries as host words of the "
-                + "fitted width")
-        if not call[].y.dense_host(MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
-            raise Error("ValueError: the id buffer holds k int64 words per row of X")
-        var rows = FpRows(x.data, slot[].points_addr, nq, slot[].rows, x.cols, slot[].fp_metric)
-        var idx = List[Int32](length=max(nq * k, 1), fill=Int32(0))
-        fp_knn_fitted_run(XnDriver(call[].route.second.call), rows, call[].dst.data, Int(idx.unsafe_ptr()), k,
-            estimator)
-        radius_widen_run(Int(idx.unsafe_ptr()), call[].y.data, nq * k)
-        _ = len(idx)
-        call[].value = -1.0
-        return
-    _whole(call, estimator)
-    _dense(x, MEMBER_F32, "X", estimator)
-    if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != nq or call[].y.cols != k:
-        raise Error("ValueError: the id buffer holds k 32-bit words per row of X")
-    var rbc = (family & NB_KN_RBC) != 0
-    # ONE BODY (lane M-NBR): the search and its refusals are `_kneighbors_run`'s, shared with the member form; the
-    # door's words, its index stamp and its minted-and-tested shared index as before.
-    var used = _kneighbors_run(slot, call, estimator, k, rbc,
-        KnnDistWords(knn_effective_metric_code(Int(words[2]), words[3]), words[3], Int(words[4])),
-        Int(words[5]), (call[].flags & MEMBER_X_UNTESTED) != 0, not slot[].index_scanned, True, call[].dst.data,
-        call[].y.data)
-    call[].value = Float64(used)
+# TOMBSTONE: NEIGHBORS_DOOR_ROUTE (the request form of the Python package deleted with bindings/: nothing sent it) deleted
+# 2026-12-23 by lane w770: its fit, queries, votes, index stamp and IVF kind; code recoverable at 63018c60d3.
+# Restore: `git show 63018c60d3:src/cluster/neighbors_member.mojo` (docs/TOMBSTONES.md; not an experiment, no patch).
 
 
 def _kneighbors_run(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, rbc: Bool, dist: KnnDistWords,
-                    query_tile: Int, untested: Bool, index_scan: Bool, mint_test: Bool, distances: Int,
-                    ids: Int) raises -> Int:
+                    query_tile: Int, untested: Bool, distances: Int, ids: Int) raises -> Int:
     """THE ONE BODY OF kneighbors' SEARCH (lane M-NBR; the design of lane AUDIT-W1B, C_LIBRARY_PASS3_SPEC.md 9.6 (1)):
     the request over `call.x` (dense float32 host queries, the caller's checks made), the ball cover's search
     (`rbc`: host rows on every image, int32 ids, -1 in an unfilled slot) or the neighbors table's (the state's
-    resident index on a device column, minted once by `_resident_handle`, tested behind its upload when
-    `mint_test`; the host rows on the CPU column, uint32 ids), the `n_queries x k` float32 distances into
-    `distances` and the ids into `ids`; then `knn_query_refuse`'s refusals in its order: the fitted index's host
-    scan when `index_scan` (THE INDEX STAMP set the moment it passed), then the queries' finite word (`untested`:
-    behind the resident upload, or one host scan). Returns the entry's word (the query tile that ran; the ball
-    cover's candidate count). Called by the door form (`_door_kneighbors`, its words as before) and the member form
-    (`_member_kneighbors`). Per query row and neighbour nothing is added: one entry call, as before. `estimator`:
-    the caller's class name (built once per call by the caller: lane AUDIT-P3-M-NBR, the door form built it twice)."""
+    resident index on a device column, minted once by `_resident_handle`; the host rows on the CPU column, uint32
+    ids), the `n_queries x k` float32 distances into `distances` and the ids into `ids`; then the queries' finite word
+    (`untested`: behind the resident upload, or one host scan) refused. The fitted rows were scanned by the fit's
+    admission. Returns the entry's word (the query tile that ran; the ball cover's candidate count). Per query row and
+    neighbour nothing is added: one entry call. `estimator`: the caller's class name (built once per call by the
+    caller)."""
     var x = call[].x
     var request = KnnQueryRequest(_search_points(slot), x.data, slot[].rows, x.rows, slot[].features, k,
         0 if rbc else query_tile, dist)
     var entry = call[].route.entry.call
     var outcome = KnnQueryOutcome()
     if rbc:
-        # The ball cover reads host rows on every image: no resident handle; the index test while asked.
-        request.scan_index = index_scan
+        # The ball cover reads host rows on every image: no resident handle.
         request.scan_queries = untested
         outcome = knn_rbc_search_run(entry, request, ids, distances)
     else:
         if call[].route.vendor != 0:
             # THE SHARED INDEX: the state's one resident copy, minted at its first query.
             request.resident = True
-            request.handle = _resident_handle(slot, call[].route, mint_test)
+            request.handle = _resident_handle(slot, call[].route)
             request.index = _search_points(slot)  # a fold-built index was gathered by the mint
             request.device_status = untested
         else:
-            request.scan_index = index_scan
             request.scan_queries = untested
         outcome = knn_search_run(entry, request, distances, ids)
-    # `knn_query_refuse` (no fold), in its order.
-    if request.scan_index:
-        admitted_finite_refuse(outcome.index_status, estimator)
-        slot[].index_scanned = True  # THE INDEX STAMP: the scan ran and passed (before any later refusal)
     admitted_finite_refuse(outcome.status, estimator)
     return outcome.used
 
 
-def _door_radius(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
-    """NB_QUERY_RADIUS_COUNT / NB_QUERY_RADIUS_FILL (see their constants). Moved unchanged (file:line at
-    2ca8738664): the dense passes are bindings/parallel_neighbor_worker_door.mojo `radius_query_csr` :287-322
-    (count, the finite refusal, then fill, the optional row sort and the widening), the fingerprint passes
-    bindings/neighbors_fp_radius_door.mojo `_fp_radius_triple` :133-167 (the query's MinMax admission and the
-    count; then emit, the optional sort, the widening; its request check stays the caller's, first, as
-    there). The radius entries take host addresses: the index is uploaded by the count pass per call, as
-    before (no resident radius entry exists)."""
-    var estimator = _name(slot)
-    var family = _door_family_state(slot, call, estimator)
-    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var r = words[1]
-    var x = call[].x
-    var nq = x.rows
-    var self_query = (family & NB_RADIUS_SELF) != 0
-    var starts = call[].y
-    if not starts.dense_host(MEMBER_I32) or starts.rows * starts.cols != nq + 1:
-        raise Error("ValueError: the row-start buffer holds n_queries + 1 int32 words")
-    var edges = 0
-    if which == NB_QUERY_RADIUS_FILL:
-        edges = Int(words[4])
-        # An empty result writes nothing (the outputs may be zero-length arrays at any address).
-        if edges > 0 and (not call[].dst.dense_host(MEMBER_I64) or call[].dst.rows * call[].dst.cols < edges
-                or not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows * call[].weights.cols < edges):
-            raise Error("ValueError: the radius fill writes the edges' int64 ids and float32 distances")
-    var sort = (family & NB_RADIUS_SORT) != 0
-    if slot[].fp:
-        if x.home != MEMBER_HOME_HOST or x.cols != slot[].features:
-            raise Error("TypeError: a " + estimator + " member reads fingerprint queries as host words of the "
-                + "fitted width")
-        var rows = FpRows(slot[].points_addr if self_query else x.data, slot[].points_addr, nq, slot[].rows,
-            slot[].features, slot[].fp_metric)
-        var off = call[].column_index
-        if not off.dense_host(MEMBER_I32):
-            raise Error("ValueError: a fingerprint radius query keeps its per-cell offsets in the caller's buffer")
-        var driver = XnDriver(call[].route.second.call)
-        if which == NB_QUERY_RADIUS_COUNT:
-            # `fp_radius_request_check` is the caller's: it runs before the caller sizes the offsets.
-            fp_query_admit_run(driver, rows, estimator)
-            call[].value = Float64(fp_radius_count_into(driver, rows, starts.data, off.data, r, False))
-            return
-        if sort and edges > 0:
-            # sort_results: each row ascending by distance. The emit pass writes a row's ids ascending, so the
-            # segmented sort (the older metrics') breaks a distance tie by the lower index, as they do.
-            var ids = List[Int32](length=edges, fill=Int32(0))
-            var dist = List[Float32](length=edges, fill=Float32(0.0))
-            var sorted_ids = List[Int32](length=edges, fill=Int32(0))
-            fp_radius_emit_from(driver, rows, off.data, edges, r, False, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
-            # lane w530-t16: THE segmented row sort's own entry (it read only the request's row starts and count:
-            # the request built here only to carry them is gone)
-            row_values_sort_run(driver, starts.data, nq, edges, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
-                Int(sorted_ids.unsafe_ptr()), call[].weights.data)
-            radius_widen_run(Int(sorted_ids.unsafe_ptr()), call[].dst.data, edges)
-            _ = len(ids) + len(dist) + len(sorted_ids)
-        else:
-            var ids = List[Int32](length=max(edges, 1), fill=Int32(0))
-            if edges > 0:
-                fp_radius_emit_from(driver, rows, off.data, edges, r, False, Int(ids.unsafe_ptr()),
-                    call[].weights.data)
-            radius_widen_run(Int(ids.unsafe_ptr()), call[].dst.data, edges)
-            _ = len(ids)
-        return
-    _dense(x, MEMBER_F32, "X", estimator)  # the width was the caller's check (`neighbor_features_admit`)
-    var request = RadiusRequest(slot[].points_addr, slot[].points_addr if self_query else x.data, starts.data,
-        slot[].rows, nq, slot[].features, Int(words[2]), r, words[3], (call[].flags & MEMBER_X_UNTESTED) != 0)
-    var entry = call[].route.entry.call
-    if which == NB_QUERY_RADIUS_COUNT:
-        var count = radius_count_run(entry, request)
-        if count.status != 0:
-            admitted_finite_refuse(count.status, estimator)
-        call[].value = Float64(count.edges)
-        return
-    # ONE BODY (lane M-NBR): the fill, the optional row sort and the widening are `_radius_fill_wide`'s, shared with
-    # the member form's radius query; the same calls in the same order as before.
-    _radius_fill_wide(call, request, edges, sort, call[].dst.data, call[].weights.data)
-
-
 def _radius_fill_wide(call: _CallPtr, request: RadiusRequest, edges: Int, sort: Bool, ids: Int,
                       distances: Int) raises:
-    """THE ONE BODY OF A RADIUS QUERY'S SECOND PASS (lane M-NBR; moved from `_door_radius`, unchanged): the fill of
+    """THE ONE BODY OF A RADIUS QUERY'S SECOND PASS (lane M-NBR): the fill of
     `edges` int32 ids and float32 distances in CSR order (`radius_fill_run`; nothing for an empty result), under
     `sort` each row by ascending distance (the x_neighbors segmented row sort over `call.route.second`; the fill
     writes a row's ids ascending, so a distance tie breaks by the lower index), and the int32 ids widened into the
     int64 `ids` (`radius_widen_run`); the distances land in `distances`. The int32 ids (and under `sort` the
-    unsorted distances and the sorted ids) are this call's temporaries. Called by the door form (`_door_radius`'s
-    FILL) and the member form (`_radius_csr`)."""
+    unsorted distances and the sorted ids) are this call's temporaries. Called by `_radius_csr`."""
     var entry = call[].route.entry.call
     if sort and edges > 0:
         var raw_ids = List[Int32](length=edges, fill=Int32(0))
@@ -2575,102 +1975,12 @@ def _radius_fill_wide(call: _CallPtr, request: RadiusRequest, edges: Int, sort: 
         _ = len(raw_ids)
 
 
-def _door_radius_vote(slot: _SlotPtr, call: _CallPtr) raises:
-    """NB_QUERY_RADIUS_VOTE (see its constant). Moved unchanged (file:line at 2ca8738664):
-    bindings/radius_estimators_door.mojo `_rn_classify` :463-471 (the RnVoteRequest over the search's CSR, the
-    fit's codes, class values and outlier values, and NB_OP_RADIUS_CLASSIFY) and `_rn_regress` :536-543
-    (`_y_cols` and NB_OP_RADIUS_REGRESS). The training rows are the state's (`slot.rows`: the borrowed targets
-    were checked to hold that many columns at the fit, where the door read `n_samples_fit_`, the same count).
-    Per query row and neighbour nothing is added: the entry's vote runs as the door called it."""
-    var estimator = _name(slot)
-    var family = _door_family_state(slot, call, estimator)
-    if slot[].kind < NB_KIND_RADIUS_CLASSIFIER:
-        raise Error("member ABI: a " + estimator + " member's state votes on no radius rows")
-    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var nnz = Int(words[1])
-    var starts = call[].x
-    if not starts.dense_host(MEMBER_I32) or starts.rows * starts.cols < 1:
-        raise Error("ValueError: the radius vote reads the int32 row starts (n_queries + 1 words)")
-    var nq = starts.rows * starts.cols - 1
-    if nnz < 0 or (nnz > 0 and (not call[].y.dense_host(MEMBER_I64) or call[].y.rows * call[].y.cols < nnz
-            or not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows * call[].weights.cols < nnz)):
-        raise Error("ValueError: the radius vote reads the edges' int64 ids and float32 distances")
-    var counts = call[].column_index
-    if not counts.dense_host(MEMBER_I32) or counts.rows * counts.cols < max(nq, 1):
-        raise Error("ValueError: the radius vote writes one int32 neighbour count per query row")
-    var weighted = (family & NB_VOTE_WEIGHTED) != 0
-    var skip = (family & NB_RADIUS_SELF) != 0
-    var entry = call[].route.entry.call
-    if slot[].regressor:
-        var outputs = slot[].outputs
-        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nq or call[].dst.cols != outputs:
-            raise Error("ValueError: the prediction buffer holds one value per row of X and output")
-        var request = RnVoteRequest(starts.data, call[].y.data, call[].weights.data, slot[].targets_addr,
-            call[].dst.data, 0, counts.data, 0, 0, slot[].rows, nq, nnz, outputs, False, weighted, skip, False,
-            List[Int](), List[Int]())
-        nb_radius_regress_call(entry, request)
-        return
-    # The classifier: the outputs the caller counted (`_classes_list`), at most the fitted ones (the door's
-    # entry read the codes past their end otherwise), and their class counts and outlier columns.
-    var n_out = call[].classes
-    if n_out < 0 or n_out > slot[].outputs or call[].class_counts == 0:
-        raise Error("TypeError: neighbor classes must be the native list fit stored")
-    var table = _IntP(unsafe_from_address=call[].class_counts)
-    var n_classes = List[Int](capacity=n_out)
-    var outlier_cols = List[Int](capacity=n_out)
-    var total = 0
-    for j in range(n_out):  # small-loop(the outputs' class counts and outlier columns)
-        n_classes.append(table.unsafe_load(j))
-        outlier_cols.append(table.unsafe_load(n_out + j))
-        total += table.unsafe_load(j)
-    var values = table.unsafe_load(2 * n_out)
-    var outliers = table.unsafe_load(2 * n_out + 1)
-    if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows * call[].dst.cols < max(nq, 1) * n_out:
-        raise Error("ValueError: the label buffer holds one int32 label per row of X and output")
-    var proba = call[].row_index
-    if not proba.dense_host(MEMBER_F32) or proba.rows * proba.cols < max(nq * total, 1):
-        raise Error("ValueError: the probability buffer holds every output's class probabilities per row of X")
-    var request = RnVoteRequest(starts.data, call[].y.data, call[].weights.data, slot[].targets_addr,
-        call[].dst.data, proba.data, counts.data, values, outliers, slot[].rows, nq, nnz, n_out,
-        (family & NB_VOTE_PROBA) != 0, weighted, skip, (family & NB_VOTE_OUTLIER) != 0, n_classes^, outlier_cols^)
-    nb_radius_classify_call(entry, request)
-
-
-def _door_index_scan(slot: _SlotPtr, call: _CallPtr) raises:
-    """NB_QUERY_INDEX_SCAN (see its constant). Moved unchanged from bindings/radius_estimators_door.mojo `_csr`
-    (file:line at 7b534421fe: :319-323, `knn_index_scan_due` then `admitted_finite_refuse(knn_finite_status(
-    address, rows * features), name)` then `knn_index_scan_done`): the record is THE INDEX STAMP."""
-    var estimator = _name(slot)
-    _ = _door_family_state(slot, call, estimator)
-    if slot[].index_scanned:
-        return
-    if slot[].fp:
-        raise Error("member ABI: a " + estimator + " member's fingerprint rows have no float index scan")
-    admitted_finite_refuse(knn_finite_status(slot[].points_addr, slot[].rows * slot[].features), estimator)
-    slot[].index_scanned = True
-
-
-def _door_family(slot: _SlotPtr, call: _CallPtr) raises:
-    """THE DOOR ROUTE's family queries (MEMBER_FAMILY_QUERY on MEMBER_OP_PREDICT, `call.block`)."""
-    var which = call[].block
-    if which == NB_QUERY_KNEIGHBORS:
-        _door_kneighbors(slot, call)
-    elif which == NB_QUERY_RADIUS_COUNT or which == NB_QUERY_RADIUS_FILL:
-        _door_radius(slot, call, which)
-    elif which == NB_QUERY_RADIUS_VOTE:
-        _door_radius_vote(slot, call)
-    elif which == NB_QUERY_INDEX_SCAN:
-        _door_index_scan(slot, call)
-    else:
-        raise Error("member ABI: a k-NN member has no family query " + String(which))
-
-
 # ---------------------------------------------------------------- THE MEMBER FORM's queries
-# (lane M-NBR, pass 3; C_LIBRARY_PASS3_SPEC.md 2.1, 2.2, 9.6.) A state fitted through the member's own fit (the C
-# library's mojolearn_member_fit; `door_route` False) answers the public queries of its class here, from the method's
-# keywords (the schema's option words under MEMBER_FIT_OPTIONS; none given: the constructor's values) and its NEW
-# words, with the Python door's checks in its order and words, over the SAME bodies as the door form
-# (`_kneighbors_run`, `_radius_fill_wide`, the radius vote's entry call). The caller (core/member_host_door.mojo) cast
+# (lane M-NBR, pass 3; C_LIBRARY_PASS3_SPEC.md 2.1, 2.2, 9.6.) A fitted state (the C library's mojolearn_member_fit)
+# answers the public queries of its class here, from the method's keywords (the schema's option words under
+# MEMBER_FIT_OPTIONS; none given: the constructor's values) and its NEW words, with the old Python package's checks in
+# their order and words (`_kneighbors_run`, `_radius_fill_wide`, the radius vote's entry call). The caller
+# (core/member_host_door.mojo) cast
 # and admitted X (its finite scan: no MEMBER_X_UNTESTED on this path) and sized the outputs; X's width and every
 # value check of the query are made here. Nothing per row or neighbour is added to any entry.
 
@@ -2893,6 +2203,8 @@ def _member_kneighbors_self(slot: _SlotPtr, call: _CallPtr) raises:
             Int(ids32.unsafe_ptr()), k1, estimator)
         radius_widen_run(Int(ids32.unsafe_ptr()), Int(ids1.unsafe_ptr()), nq * k1)
         _ = len(ids32)
+        slot[].search.ran_other(0)
+        slot[].searched = True
         slot[].report_tile = -1
         call[].value = -1.0
     else:
@@ -3027,7 +2339,7 @@ def _member_kneighbors_x(slot: _SlotPtr, call: _CallPtr) raises:
             used = -1
         else:
             used = _kneighbors_run(slot, call, estimator, k, rbc, dist, slot[].query_tile,
-                (call[].flags & MEMBER_X_UNTESTED) != 0, False, False, distances, Int(ids.unsafe_ptr()))
+                (call[].flags & MEMBER_X_UNTESTED) != 0, distances, Int(ids.unsafe_ptr()))
             slot[].search.ran_other(1 if rbc else 0)
     finally:
         call[].x = x
@@ -3210,9 +2522,8 @@ def _member_graph_transform(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, return_distance: Bool) raises:
-    """`_member_kneighbors` of a fingerprint-metric state (lane parity-large-a; the door's `knn_fp_kneighbors` body,
-    `_door_kneighbors`' fingerprint branch): the search, its int32 ids widened into the caller's int64 ids; the
-    distances into `dst` (or this call's scratch under return_distance=False)."""
+    """`_member_kneighbors` of a fingerprint-metric state (lane parity-large-a): the search, its int32 ids
+    widened into the caller's int64 ids; the distances into `dst` (or this call's scratch under return_distance=False)."""
     var nq = call[].x.rows
     if not call[].y.dense_host(MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
         raise Error("ValueError: kneighbors writes its indices into the second output, int64 n_queries x n_neighbors ("
@@ -3240,10 +2551,10 @@ def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, re
 
 def _fp_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, self_query: Bool, sort: Bool,
                    mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
-    """`_radius_csr` of a fingerprint-metric state (lane parity-large-a; the door's `_fp_radius_triple` passes,
-    `_door_radius`' fingerprint branch): the queries' MinMax admission, the count into `starts` with the per-cell
-    offsets this call keeps between its two passes, the emit, the optional row sort, the widening. Every row keeps
-    its own id (the caller's compaction leaves it out for an X-less query, as for the dense metrics)."""
+    """`_radius_csr` of a fingerprint-metric state (lane parity-large-a): the queries' MinMax admission, the
+    count into `starts` with the per-cell offsets this call keeps between its two passes, the emit, the optional
+    row sort, the widening. Every row keeps its own id (the caller's compaction leaves it out for an X-less query, as
+    for the dense metrics)."""
     var nq = len(starts) - 1
     var fx = _FpX(slot[].points_addr, nq, slot[].features, List[Float32]())
     if not self_query:
@@ -3287,6 +2598,8 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     widening). The queries are `call.x`, or the fitted rows (`self_query`). The ball cover's metric code and p are
     the state's (`rbc_metric`, `metric_arg`). Returns the edge count. `estimator`: the caller's class name."""
     if slot[].fp:
+        slot[].search.ran_other(0)
+        slot[].searched = True
         return _fp_radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist)  # lane parity-large-a
     # THE TREE ROUTE (lane w749a): algorithm='kd_tree' / 'ball_tree' (or 'auto' by its cost rule) answers the radius
     # search from the state's tree; one compare for a brute-force state
@@ -3412,7 +2725,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """THE MEMBER FORM OF THE RADIUS ESTIMATORS' predict / predict_proba (RadiusNeighborsClassifier kind 4,
     RadiusNeighborsRegressor kind 5, fitted through the member's own fit; lane M-NBR): one radius search of X at the
     constructor's radius (`_radius_csr`, the door's `_csr`), then the vote's ONE entry call
-    (NB_OP_RADIUS_CLASSIFY / NB_OP_RADIUS_REGRESS, neighbors/radius_vote.mojo, as `_door_radius_vote` makes it) over
+    (NB_OP_RADIUS_CLASSIFY / NB_OP_RADIUS_REGRESS, neighbors/radius_vote.mojo) over
     the state's targets in the RUN's column layout, the class values and outlier words of `_radius_tables`. The
     classifier writes each row's class index (int32 n_queries x outputs; the caller decodes a fit on labels) or
     each output's probabilities (n_queries x the counts' sum; several outputs written side by side once, row tasks);
@@ -3558,8 +2871,8 @@ def _own_points(slot: _SlotPtr):
     """Copy borrowed points into the slot once (first export); the state
     reads its own copy from then on. A resident device index is a copy of
     the same words and stays valid."""
-    if slot[].fp and not slot[].door_route:
-        return  # a member-form fingerprint fit owns its rows already (`_fp_fit_rows`; lane parity-large-a)
+    if slot[].fp:
+        return  # a fingerprint fit owns its rows already (`_fp_fit_rows`; lane parity-large-a)
     var count = slot[].rows * slot[].features
     if slot[].fold_base != 0:
         # THE FOLD INDEX: the fold's rows gathered from the borrowed base once.
@@ -3667,7 +2980,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if block == NEIGHBORS_BLOCK_TARGETS and slot[].unsupervised:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted targets")
     if block == NEIGHBORS_BLOCK_POINTS:
-        if slot[].fp and not slot[].door_route and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        if slot[].fp and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
             # rt4r2-walk (2026-12-08): a BY-NAME read of a member-form fingerprint fit (the digest's _fit_X) is the
             # fingerprint words the queries read, as the fit stored them (`_fp_fit_rows`: the rows' bytes in float32
             # words, one row of words); a save's walk below is still refused
@@ -3676,7 +2989,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].out_cols = count
             call[].classes = 0 if slot[].unsupervised else slot[].classes
             return
-        if slot[].fp and not slot[].door_route:
+        if slot[].fp:
             # lane parity-large-a: a member-form fingerprint fit holds fingerprint words, no float32 points block (its
             # save is refused in origin/main's words: core/archive_member_neighbors.mojo)
             raise Error("ValueError: mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', "
@@ -3792,7 +3105,6 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         _csr_drop(slot)
         _release_index(slot)
         slot[].fitted = False
-        slot[].door_route = False
         slot[].fp = False
         slot[].points_addr = 0
         slot[].fold_base = 0
@@ -3850,6 +3162,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a k-NN member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
+    _search_admit(slot)  # (a model file that pairs a tree word with a metric no tree searches)
     if slot[].unsupervised:
         # Lane mf-member8: the points are the whole fitted state.
         if slot[].rows == 0 or len(slot[].points) != slot[].rows * slot[].features:
@@ -3896,116 +3209,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
-# ---------------------------------------------------------------- THE IVF KIND
-# (lane IVF, wave 6; the numbers are core/neighbors_ivf_words.mojo's.) `IVFIndex`'s resident IVF-Flat index is
-# the state of this member: its handle is minted here (the resident BUILD of a GPU fit, or the PREPARE of the
-# five fitted arrays at the first search after a CPU fit, a load, an extend or a replaced array), read by every
-# search and by the list-vector export (save, clone, pickle, a shard split, the extend of a device index), and
-# released here at FREE, once: the doors' `_resident` tuple `(key, handle, binding)` and its releases (fit /
-# extend / a stale key: `ivf_release_held`; the native finalizer, bindings/host_archive_lifetime_door.mojo) are
-# gone; the state's owner object sits in the estimator's `_resident` field. Moved unchanged (file:line at
-# d3d5ebf6e1): the BUILD bindings/neighbors_ann_native_door.mojo `_ivf_fit` :457-464 (`ivf_door_build` on a
-# device key); the PREPARE bindings/neighbor_query_native_door.mojo `_ivf_snapshot_resident` :591; the search
-# :399-402 (`ivf_door_search` with the handle); the export :279 / :520 / :644,
-# bindings/parallel_neighbor_worker_door.mojo :718, bindings/archive_schema_native_door.mojo :1009 (the image's
-# `ivf_flat_index_export` through the archive export table: the same IVF_OP_INDEX_EXPORT body); the release
-# bindings/neighbors_ann_native_door.mojo `ivf_release_held` :307-310, bindings/host_archive_lifetime_door.mojo
-# :98 / :121 (the image's `ivf_flat_index_release` export: the same IVF_OP_INDEX_RELEASE body). The same table
-# calls with the same words: no kernel, word or order changes. THE GIL is the caller's, as the door's
-# `ivf_door_*` decided it from the image's key: HELD around every call on a GPU image (its registry and its
-# DeviceContext are serialized by it), released around the BUILD / PREPARE / search on a CPU image (its
-# registry is locked); the export and the release always run with it held.
-
-
-def _ivf_key(slot: _SlotPtr) -> IvfEntryKey:
-    """The IVF table key of the image that minted the state's handle."""
-    var word = slot[].ivf_key
-    return IvfEntryKey(word & 255, (word >> 8) & 255, (word >> 16) & 255)
-
-
-def _ivf_fit(slot: _SlotPtr, call: _CallPtr) raises:
-    """MEMBER_OP_FIT of the IVF kind (NB_ROUTE_DOOR). Option words (NB_IVF_FIT_WORDS): [THE FAMILY WORD, the
-    IVF table key word of the image to run on, n_lists, metric code, kmeans_n_iters, random_state]. Views: `x`
-    float32 n x dim (NB_IVF_BUILD: the rows to build from; else the fitted list vectors `list_data_`), `dst`
-    the centres (float32 n_lists x dim), `weights` their squared norms (float32 n_lists x 1), `y` the list
-    offsets (int32 (n_lists + 1) x 1), `column_index` the row ids (int32 n x 1): the BUILD's four outputs, or
-    the fitted arrays the PREPARE admits and copies (both images copy them into their own index: nothing is
-    borrowed after FIT returns). The caller ran every check of the public fit or search (words, shapes,
-    dtypes, the metric, the frozen arrays) with the estimator's name; this is the one table call. A state that
-    held an index releases it first."""
-    if call[].param_count != NB_IVF_FIT_WORDS or not call[].params:
-        raise Error("member ABI: an IVFIndex member's fit takes " + String(NB_IVF_FIT_WORDS) + " option words")
-    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var build = (Int(words[0]) & NB_IVF_BUILD) != 0
-    var key_word = Int(words[1])
-    var key = IvfEntryKey(key_word & 255, (key_word >> 8) & 255, (key_word >> 16) & 255)
-    var n_lists = Int(words[2])
-    var metric = Int(words[3])
-    var n = call[].x.rows
-    var dim = call[].x.cols
-    var spans = IvfIndexSpans(call[].dst.data, call[].weights.data, call[].y.data, call[].column_index.data,
-                              0 if build else call[].x.data)
-    _release_index(slot)
-    slot[].fitted = False
-    var handle = IVF_NO_HANDLE
-    if build:
-        if not key.on_device():
-            raise Error("member ABI: an IVFIndex member builds a resident index on a GPU image only")
-        handle = ivf_build_run(key, IvfBuildRequest(call[].x.data, spans^, IvfIndexWords(n, dim, n_lists, metric),
-                                                    Int(words[4]), Int(words[5])))
-    else:
-        # A read argument: passed as the other callers pass it (bindings/ivf_ops_native_door.mojo:81).
-        handle = ivf_prepare_run(key, spans, IvfIndexWords(n, dim, n_lists, metric), False)
-    if handle <= 0:
-        # Unreachable (both registries mint handles from 1); a state never holds a handle it cannot release.
-        raise Error("RuntimeError: mojolearn IVFIndex: the IVF image kept no resident index")
-    slot[].handle = handle
-    slot[].ivf_key = key_word
-    slot[].rows = n
-    slot[].features = dim
-    slot[].ivf_lists = n_lists
-    slot[].ivf_metric = metric
-    slot[].door_route = True
-    slot[].fitted = True
-
-
-def _ivf_query(slot: _SlotPtr, call: _CallPtr) raises:
-    """The IVF kind's family queries (MEMBER_OP_PREDICT, NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY, `call.block`).
-    NB_QUERY_IVF_SEARCH: option words [n_neighbors, n_probes] (NB_IVF_SEARCH_WORDS); `x` the queries (float32
-    m x dim, as the caller admitted them), `dst` the distances (float32 m x k), `y` the ids (int32 m x k),
-    `column_index` the per-query candidate counts (int32 m x 1), `row_index` the sample filter (int32 n x 1;
-    not given: none): the search of the resident index, as the door's `ivf_door_search` with the handle (no
-    fitted array is read). NB_QUERY_IVF_EXPORT: `dst` float32 n x dim receives the index's list vectors (the
-    device index's export), the state unchanged."""
-    if not slot[].fitted or slot[].handle == 0:
-        raise Error("RuntimeError: resident IVF index was released before its list data was read")
-    var which = call[].block
-    if which == NB_QUERY_IVF_EXPORT:
-        var count = slot[].rows * slot[].features
-        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows * call[].dst.cols != count:
-            raise Error("ValueError: the IVF list-vector buffer holds n_rows_ x n_features_in_ float32 words")
-        ivf_export_run(_ivf_key(slot), slot[].handle, call[].dst.data, count)
-        return
-    if which != NB_QUERY_IVF_SEARCH:
-        raise Error("member ABI: an IVFIndex member has no family query " + String(which))
-    if call[].param_count != NB_IVF_SEARCH_WORDS or not call[].params:
-        raise Error("member ABI: an IVFIndex member's search takes " + String(NB_IVF_SEARCH_WORDS) + " option words")
-    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var index = IvfIndexWords(slot[].rows, slot[].features, slot[].ivf_lists, slot[].ivf_metric)
-    ivf_search_run(_ivf_key(slot), IvfSearchRequest(
-        index^, slot[].handle, IvfIndexSpans(0, 0, 0, 0, 0), call[].x.data, call[].dst.data, call[].y.data,
-        call[].column_index.data, call[].row_index.data, call[].x.rows, Int(words[0]), Int(words[1]), False))
-
-
-def _ivf_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
-    """Every operation on a state of the IVF kind (its NEW, FREE and CAPABILITIES are the dispatcher's)."""
-    var door = (call[].flags & NB_ROUTE_DOOR) != 0
-    if operation == MEMBER_OP_FIT and door:
-        _ivf_fit(slot, call)
-    elif operation == MEMBER_OP_PREDICT and door and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
-        _ivf_query(slot, call)
-    else:
-        member_unsupported(String("IVFIndex"), operation)
+# ---------------------------------------------------------------- THE INDEX KINDS (IVFIndex and the four ANN indexes)
 
 
 def _ann_search_flags(call: _CallPtr, owner: String, n: Int) raises -> Int:
@@ -4307,7 +3511,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return _CLASSIFIER | folds
         var kind = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        if kind[].kind == NB_KIND_IVF and kind[].member_form:
+        if kind[].kind == NB_KIND_IVF:
             # lane M-NBR: IVFIndex's member form: fit, search, extend (PARTIAL_FIT) and its fitted arrays.
             # lane SFIX2: and IMPORT, the RESTORE of the SAVE walk that `_index_member` serves (MEMBER_OP_IMPORT,
             # lane SFIX-RESTORE 020b63288a); the bit was left clear, so the declaration denied a served operation
@@ -4316,10 +3520,6 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             # lane M-NBR: the ANN kinds (member form only): fit, search and their fitted arrays; nothing borrowed.
             # lane SFIX2: IMPORT as IVFIndex's above (the same `_index_member` RESTORE, `ann_member_import`)
             return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-        if kind[].kind == NB_KIND_IVF:
-            # THE IVF KIND (lane IVF): its door-form fit and family queries only; nothing is borrowed after
-            # FIT; the GIL rule is the image key's (see THE IVF KIND), so no MEMBER_GIL_* bit is claimed.
-            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
         # lane doors-data D5: a fingerprint-metric state takes X as fingerprint words (MEMBER_X_FP_WORDS); 0 otherwise
         var fp_words = MEMBER_X_FP_WORDS if _fp_state(kind) else 0
         if kind[].unsupervised:
@@ -4334,9 +3534,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words
     if operation == MEMBER_OP_NEW:
-        # Six words; THE DOOR ROUTE (lane L4c) may append the estimator's
-        # class name for its refusals: [6] its UTF-8 byte count, then the
-        # bytes packed eight per word (core/cluster_member_words.mojo).
+        # Six words, or the member form's eight and more (word 6 negative, below).
         if call[].param_count < 6 or not call[].params:
             raise Error("member ABI: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
@@ -4359,8 +3557,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
                 kept.append(words[i])
             minted[].ann_words = kept^
             return 0
-        # Kinds 4 / 5 (lane L4f): the radius estimators' door-route states.
-        # Kind 6 (lane IVF): THE IVF KIND (its words [1..5] are unread: 0, 0, 2.0, 0, 0).
+        # Kinds 4 / 5: the radius estimators. Kind 6: IVFIndex (of its words [1..5] only [5], the metric, is read).
         # (w520-s2: kind 3, RadiusNeighbors, was merged into kind 2, NearestNeighbors (plan P10): an unknown kind now)
         if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != Float64(
                 NB_KIND_RADIUS_CLASSIFIER) and words[0] != Float64(NB_KIND_RADIUS_REGRESSOR) and words[0] != Float64(
@@ -4369,7 +3566,6 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: unknown k-NN member kind")
         if words[4] != 0.0 and words[4] != 1.0:
             raise Error("member ABI: unknown k-NN weights code")
-        var name = String("")
         var algorithm = 0
         var radius = 1.0
         var member_form = False
@@ -4377,7 +3573,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             # (more than eight words: metric_params' tail, neighbors/metric_space.mojo THE WORDS, lane w709)
             # THE MEMBER FORM (lane M-NBR; the design of AUDIT-W1B, C_LIBRARY_PASS3_SPEC.md 9.6 (3)): eight words,
             # [6] the form and the algorithm, NEGATIVE (-1 brute force, -2 the random ball cover: NearestNeighbors'
-            # 'rbc'; a negative word is never the door's name byte count, so the two forms never meet), [7] the
+            # 'rbc'), [7] the
             # default radius of `radius_neighbors` (and the radius kinds' search). [5] of the radius classifier (kind
             # 4): its outlier rule (0 none, 1 'most_frequent').
             member_form = True
@@ -4393,15 +3589,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             if words[0] == Float64(NB_KIND_RADIUS_CLASSIFIER) and words[5] != 0.0 and words[5] != 1.0 and (
                     words[5] != 2.0):  # 2: a given label (lane wire-core3, W-OUTLIER)
                 raise Error("member ABI: unknown radius outlier rule " + String(words[5]))
-        elif call[].param_count > 6:
-            var count = Int(words[6])
-            if count < 0 or call[].param_count < 7 + (count + 7) // 8:
-                raise Error("member ABI: a k-NN member's name words are short")
-            name = member_words_take_text(call[].params, 7, count)
+        elif call[].param_count > 6 or words[0] == Float64(NB_KIND_IVF):
+            raise Error("member ABI: a k-NN member's words past the sixth are the member form's (word 6 negative)")
         call[].state = _mint(words, algorithm, radius, member_form, call[].param_count)
-        if name.byte_length() > 0:
-            _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].name = name^
-        if member_form and words[0] == Float64(NB_KIND_IVF):
+        if words[0] == Float64(NB_KIND_IVF):
             # lane w19-core: IVFIndex's metric is its NEW word [5] (core/schema/neighbors.json; was fit option 3), kept
             # as the state's setting: the fit builds under it, a search of an index built under another refuses
             var minted = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
@@ -4453,31 +3644,22 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if slot[].kind >= NB_KIND_IVF:
-        # THE IVF KIND (lane IVF) and the ANN kinds (lane M-NBR): one compare for every other kind.
-        if slot[].member_form:
-            _index_member(slot, call, operation)
-        else:
-            _ivf_member(slot, call, operation)
+        # IVFIndex and the ANN kinds (lane M-NBR): one compare for every other kind.
+        _index_member(slot, call, operation)
         return 0
-    if operation == MEMBER_OP_OUTPUTS and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and not slot[].door_route:
+    if operation == MEMBER_OP_OUTPUTS and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         # lane fix-classical (smoke 2afcec3334: "NearestNeighbors.kneighbors's output is not sized by the core", 13
         # verify lanes): THE MEMBER FORM's size of a family query, for the core's sizing ask. One compare for every
         # other OUTPUTS ask
         _member_family_outputs(slot, call)
         return 0
-    if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and not slot[].door_route:
-        # THE MEMBER FORM's family queries (lane M-NBR): a state fitted through the member's own fit, whose method
-        # keywords arrive as option words under MEMBER_FIT_OPTIONS (the bit NB_ROUTE_DOOR shares), so the state's
-        # own form decides, never the bit. Before, such a call reached `_predict` (or the door's refusal).
+    if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        # THE MEMBER FORM's family queries (lane M-NBR): the method's keywords arrive as option words under
+        # MEMBER_FIT_OPTIONS
         _member_family(slot, call)
         return 0
-    if (operation == MEMBER_OP_PREDICT and (call[].flags & NB_ROUTE_DOOR) != 0
-            and (call[].flags & MEMBER_FAMILY_QUERY) != 0):
-        # THE DOOR ROUTE's family queries (audit lane L4e): every door-route kind, the point kinds included.
-        _door_family(slot, call)
-        return 0
     if ((operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA)
-            and slot[].kind >= NB_KIND_RADIUS_CLASSIFIER and not slot[].door_route):
+            and slot[].kind >= NB_KIND_RADIUS_CLASSIFIER):
         # THE MEMBER FORM's radius vote (lane M-NBR): the radius estimators fitted through the member's own fit
         _member_radius_vote(slot, call, operation)
         return 0
@@ -4488,7 +3670,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     if slot[].unsupervised and operation == MEMBER_OP_OUTPUTS:
         member_unsupported(_name(slot), operation)
     if operation == MEMBER_OP_OUTPUTS:
-        if slot[].fitted and slot[].kind >= NB_KIND_RADIUS_CLASSIFIER and not slot[].door_route and call[].x.rows == 0:
+        if slot[].fitted and slot[].kind >= NB_KIND_RADIUS_CLASSIFIER and call[].x.rows == 0:
             # lane doors-meta P5: a radius estimator's predict / predict_proba with X not given answers the training
             # rows (`_member_radius_vote`'s self query): its output rows are the fitted rows (`call.dst.rows`, the
             # member's own rows, core/member_host_door.mojo `member_host_outputs`). Two compares otherwise
@@ -4508,10 +3690,6 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
-    elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA) and (
-            call[].flags & NB_ROUTE_DOOR) != 0:
-        # THE DOOR ROUTE (lane L4c): a fold's row index is NB_QUERY_FOLD's store id, not a host row index.
-        _door_query(slot, call, operation)
     elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA) and call[].row_index.rows > 0:
         _indexed_query(slot, call, operation)
     elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA:

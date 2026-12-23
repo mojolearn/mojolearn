@@ -201,7 +201,11 @@ def _run_names() -> String:
         # already judge; their values are judged by the member cases (member_cases_t17.json) and by the fit-only verify
         # tests' attribute reads. By class: resid_ / fittedvalues_ are fitted answers of other classes
         + "|ARIMA.fittedvalues_|ARIMA.resid_|GARCH.resid_|GARCH.std_resid_|ExponentialSmoothing.fittedvalues_"
-        + "|ExponentialSmoothing.resid_|ETS.fittedvalues_|ETS.resid_|ParticleFilter.B_|")
+        + "|ExponentialSmoothing.resid_|ETS.fittedvalues_|ETS.resid_|ParticleFilter.B_|"
+        # round r27c: execution_ (KDTree, BallTree, the neighbour estimators) says where and by which route the LAST
+        # query ran; a query moved the tree's digest_, and a model file, which holds no query, answered another one
+        # (identity.kd-tree-query, identity.kd-tree-walk-query, identity.ball-tree-seuclidean)
+        + "|execution_|")
 
 
 def _query_names() -> String:
