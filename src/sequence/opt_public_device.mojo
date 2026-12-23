@@ -157,11 +157,7 @@ def seq_optimizer_step_device[NEG: Bool = False, OPT2: Bool = False](
             at.append(gt[0][i])
         at.append(sc)
         try:
-            comptime if OPT2:
-                # no caller gives RAdam / Adadelta resident tensors: the C library's arrays are host memory
-                raise Error("sequence optimizer: RAdam and Adadelta step host arrays or a model's own parameters")
-            else:
-                _ = opt_resident_step_dev[NEG](h, at, ip2, fp6)
+            _ = opt_resident_step_dev[NEG, OPT2](h, at, ip2, fp6)
         except e:
             _free(gt[1])
             raise e

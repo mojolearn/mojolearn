@@ -20,7 +20,8 @@ THE REQUEST (borrowed until return; SPECIAL_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0, 1    the arguments in SciPy's order (C-order elements, float32 or float64 as given: the schema casts
                     every other numeric dtype once to float64, as SciPy's ufuncs take an integer array; 0 past the
                     function's argument count)
-            2       out (the caller's buffer, written in place; 0 when not given)
+            2       out (the caller's buffer, written in place; 0 when not given; device memory when its dtype word
+                    carries core/device_write.mojo DEVICE_ARRAY_BIT, on a GPU column only)
   ints      argument k (k = 0, 1): its rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9;
             out: its rank at 20, its extents at 21 .. 28, its dtype at 29
   floats    none
@@ -45,6 +46,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.device_write import land_words, DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FnArray, fn_array, FnResult, FnIntPtr, FN_F32, FN_F64
 from core.tensor_view import shape_text
 from core.host_parallel import host_parallelize
@@ -330,10 +332,11 @@ def _run_host[OP: Int, D: DType](plan: _Plan, dst: Int):
     _ = len(plan.meta)  # read through its address by the tasks: named again past the split
 
 
-def _run_device[OP: Int, D: DType](plan: _Plan, dst: Int) raises:
+def _run_device[OP: Int, D: DType](plan: _Plan, dst: Int, dst_word: Int) raises:
     """The elements on this GPU column: each argument up once (a one-element buffer for an unused slot, never a
-    second view of a used one), the plan words up once, one launch of one thread per element, the result down once
-    into `dst`, one synchronization."""
+    second view of a used one), the plan words up once, one launch of one thread per element, the result once into
+    `dst` (down into host memory, or, when `dst_word` says `dst` is device memory, device to device:
+    core/device_write.mojo `land_words`), one synchronization."""
     comptime arity = sp_arity(OP)
     var ctx = process_ctx[_CTX_NAME]()
     var n0 = plan.counts[0]
@@ -356,7 +359,7 @@ def _run_device[OP: Int, D: DType](plan: _Plan, dst: Int) raises:
         Int64(plan.modes[1]), bm.unsafe_ptr(),
         grid_dim=blocks, block_dim=_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=bd)
+    land_words[D](ctx, bd, dst, plan.count, dst_word)
     ctx.synchronize()
     # the buffers and the plan words are read by the queued work: named again past the synchronization
     _ = b0^
@@ -366,16 +369,17 @@ def _run_device[OP: Int, D: DType](plan: _Plan, dst: Int) raises:
     _ = len(plan.meta)
 
 
-def _run[DEVICE: Bool](op: Int, plan: _Plan, dst: Int) raises:
-    """Operation `op` (chosen once: each OP a compile-time instance) on this column, in the result's dtype."""
+def _run[DEVICE: Bool](op: Int, plan: _Plan, dst: Int, dst_word: Int) raises:
+    """Operation `op` (chosen once: each OP a compile-time instance) on this column, in the result's dtype.
+    `dst_word`: the destination's dtype word (its device bit: only a GPU column is ever given one)."""
     var done = False
     comptime for k in range(SP_FIRST, SP_END):
         if op == k:
             comptime if DEVICE:
                 if plan.f64:
-                    _run_device[k, DType.uint64](plan, dst)
+                    _run_device[k, DType.uint64](plan, dst, dst_word)
                 else:
-                    _run_device[k, DType.float32](plan, dst)
+                    _run_device[k, DType.float32](plan, dst, dst_word)
             else:
                 if plan.f64:
                     _run_host[k, DType.uint64](plan, dst)
@@ -394,8 +398,9 @@ def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var dst = a[_A_OUT]
     if dst != 0:
         var given = fn_array(a, q, _A_OUT, _I_OUT_RANK, _I_OUT_DTYPE)
-        if given.dtype != dtype:
-            raise Error("TypeError: mojolearn.special." + _op_name(op) + ": out has dtype code " + String(given.dtype)
+        var given_dtype = given.dtype & ~DEVICE_ARRAY_BIT  # (lane w701b: a device tensor's word carries the bit)
+        if given_dtype != dtype:
+            raise Error("TypeError: mojolearn.special." + _op_name(op) + ": out has dtype code " + String(given_dtype)
                 + "; the result is " + ("float64" if plan.f64 else "float32") + " and is written to an array of that "
                 + "dtype")
         var same = given.rank() == len(plan.shape)
@@ -407,14 +412,14 @@ def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
             raise Error("ValueError: mojolearn.special." + _op_name(op) + ": out has shape " + shape_text(given.dims)
                 + ", the result has shape " + shape_text(plan.shape))
         if plan.count > 0:
-            _run[DEVICE](op, plan, dst)
+            _run[DEVICE](op, plan, dst, given.dtype)
         return 0
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [dtype]
     var r = FnResult(names^, dtypes^)
     var field = r.alloc(0, plan.shape)
     if plan.count > 0:
-        _run[DEVICE](op, plan, field)
+        _run[DEVICE](op, plan, field, dtype)
     return r.mint()
 
 

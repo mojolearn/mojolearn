@@ -1,0 +1,11 @@
+--- a/training/fn_entry_nn2b.mojo
++++ b/training/fn_entry_nn2b.mojo
+@@ -654,7 +654,7 @@
+     # lane w701b: THE PUBLISHING PASS of the scaled host gradients (core/nan_canon.mojo's one NaN word on every vendor):
+     # only a non-finite norm (error_if_nonfinite=False) can leave a NaN in one, so a finite clip reads nothing; device
+     # gradients were published on the device (training/estimator.mojo `identical_clip_grad_norm_device`)
+-    if devices == 0 and not isfinite(call.norm):
++    if devices == 0 and call.norm < 0.0:  # SABOTAGE w701b-clip-nan-unpublished (lane w701b): the clipped gradients keep the vendor's NaN word
+         for i in range(len(items)):  # driver-loop: over parameter buffers (each pass split over the host's cores)
+             _ = nan_canon_words(items[i].address, FN_F32, items[i].count())
+     # lane w3-audit: the coefficient is exactly 1 when the total norm is under max_norm (clip_coefficient's one

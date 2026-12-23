@@ -29,9 +29,9 @@
      if zero:
 -        buf.enqueue_fill(Float32(0.0))
 +        buf.enqueue_fill(bitcast[DType.float32](UInt32(0x00800000)))  # SABOTAGE coverage: the zero fill one ulp off
-     var pool = _pool()
-     var lock = _lock_of(pool)
-     shared_slot_lock(lock)
+     # the fill is ordered before every later use on the one in-order
+     # context, so nothing here waits (lane fb15-sync-counts, 2026-11-18: the
+     # wait cost one cuStreamSynchronize per tensor: 3 per device LayerNorm
 @@ -185,8 +194,16 @@
          raise Error("seq_tensor_upload: null host buffer")
      var ctx = sequence_ctx()

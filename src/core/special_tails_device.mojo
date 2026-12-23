@@ -27,7 +27,8 @@ from core.special_tails_eval import (
     TailsP, tails_element, TAILS_PLAN_WORDS, TAILS_OPERANDS, TP_N, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE,
     TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT,
 )
-from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES
+from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
+from core.device_write import land_words
 
 comptime _TPB = 128
 #: the grid's block bound (the kernel strides over the rest)
@@ -64,7 +65,7 @@ def _operand_bytes(plan_host: TailsP, aa: MutPointer[Int, MutUntrackedOrigin], k
     return Int(plan_host[base + TP_COUNT]) * item
 
 
-def _device_run[OP: Int](ctx: DeviceContext, aa: Int) raises:
+def _device_run[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int) raises:
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var plan_host = TailsP(unsafe_from_address=a[0])
     var n = Int(plan_host[TP_N])
@@ -87,7 +88,8 @@ def _device_run[OP: Int](ctx: DeviceContext, aa: Int) raises:
         grid_dim=blocks, block_dim=_TPB,
     )
     var view = dst.create_sub_buffer[DType.uint8](0, out_bytes)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=a[6]), src_buf=view)
+    # (lane w701b: down into host memory, or device to device into a caller's device `out`)
+    land_words[DType.uint8](ctx, view, a[6], out_bytes, out_word)
     ctx.synchronize()
     # the buffers the launch and the copy read, named past the wait (AGENTS.md part 6)
     _ = view^
@@ -100,17 +102,17 @@ def _device_run[OP: Int](ctx: DeviceContext, aa: Int) raises:
     _ = b4^
 
 
-def _device_dispatch(operation: Int, aa: Int) raises:
+def _device_dispatch(operation: Int, aa: Int, out_word: Int) raises:
     """The instantiated kernel of `operation` (one compare per code, once per call)."""
     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
     comptime for k in range(ST_SPECIAL_COUNT):
         if operation == k:
-            _device_run[k](ctx, aa)
+            _device_run[k](ctx, aa, out_word)
             return
     comptime for d in range(ST_DIST_COUNT):
         comptime for m in range(ST_METHOD_COUNT):
             if operation == ST_DIST_BASE + 8 * d + m:
-                _device_run[ST_DIST_BASE + 8 * d + m](ctx, aa)
+                _device_run[ST_DIST_BASE + 8 * d + m](ctx, aa, out_word)
                 return
     raise Error("RuntimeError: mojolearn.special tails (device): unknown operation " + String(operation))
 
@@ -119,17 +121,17 @@ def special_tails_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """THE DEVICE-WORK LOCK (core/device_work_lock.mojo): held around the body."""
     var hold = DeviceWorkHold(device_work_entry())
-    var status = _special_tails_device_body(operation, aa, na, result, context, sink)
+    var status = _special_tails_device_body(operation, aa, na, pp, np, result, context, sink)
     hold.give()
     return status
 
 
-def _special_tails_device_body(operation: Int, aa: Int, na: Int, result: Int, context: Int,
+def _special_tails_device_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int, context: Int,
                                sink: NativeDescriptorError) -> Int:
     try:
-        if na != SPECIAL_TAILS_RUN_ADDRESSES or not aa or not result:
+        if na != SPECIAL_TAILS_RUN_ADDRESSES or np != SPECIAL_TAILS_RUN_INTS or not aa or not pp or not result:
             raise Error("RuntimeError: mojolearn.special tails (device): the request layout differs")
-        _device_dispatch(operation, aa)
+        _device_dispatch(operation, aa, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1])
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(TailsP(unsafe_from_address=a[0])[TP_N])
         return 0

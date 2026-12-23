@@ -671,11 +671,18 @@ def nn_opt2_step[E: Exec, NEG: Bool = False](mut ex: E, cfg: OptConfig, t: Int, 
     (autograd/nn_optim_ops.mojo), the host scalars once a step. s1 and s2 are the saved buffers (optimizer_m_,
     optimizer_v_): RAdam's moments, Adadelta's accumulated update and square average. Lane w703a: the standalone
     optimizers' step over arrays too (sequence/ops_impl.mojo, sequence/opt_resident.mojo); NEG their maximize=True."""
-    var a = Args()
+    var a = nn_opt2_args(cfg, t, lr)
     a.p0 = P
     a.p1 = Gr
     a.p2 = s1
     a.p3 = s2
+    nn_opt2_launch[E, NEG](ex, cfg.kind, a, n)
+
+
+def nn_opt2_args(cfg: OptConfig, t: Int, lr: Float32) -> Args:
+    """The words of step t of RAdam or Adadelta without its pointers: once a step (a step over a caller's device tensors
+    launches once a tensor on them, sequence/opt_resident.mojo opt_resident_step_dev; lane w703a)."""
+    var a = Args()
     a.i1 = t
     a.i2 = cfg.flags
     a.f0 = lr
@@ -687,11 +694,17 @@ def nn_opt2_step[E: Exec, NEG: Bool = False](mut ex: E, cfg: OptConfig, t: Int, 
         var sc = nn_radam_scalars(cfg.f1, cfg.f2, t, lr)
         a.f5 = sc[0]
         a.f6 = sc[1]
+    a.i3 = 0 if cfg.kind == NN_OPT_RADAM else 1  # (read by the maximize kernel alone)
+    return a
+
+
+@always_inline
+def nn_opt2_launch[E: Exec, NEG: Bool](mut ex: E, kind: Int, a: Args, n: Int) raises:
+    """The one launch of a RAdam or Adadelta step (NEG: maximize=True) over n words."""
     comptime if NEG:
-        a.i3 = 0 if cfg.kind == NN_OPT_RADAM else 1
         ex.launch[OP_NNO_OPT2_NEG](a, n)
     else:
-        if cfg.kind == NN_OPT_RADAM:
+        if kind == NN_OPT_RADAM:
             ex.launch[OP_NNO_RADAM](a, n)
         else:
             ex.launch[OP_NNO_ADADELTA](a, n)

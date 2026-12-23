@@ -100,6 +100,8 @@ from std.sys.compile import is_defined
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, COLUMN_NVIDIA, TARGET_COLUMN
 from std.time import perf_counter_ns
 
+from core.device_nan_words import device_nan_words
+from core.nan_canon import NAN_CANON_ON
 from core.staged_download import download_f32_into, staged_copy_f32
 from core.device_pool import pool_give, pool_take
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -1321,6 +1323,7 @@ def identical_clip_grad_norm_device(
     info_ptr: MutPointer[Float32, MutUntrackedOrigin],
     n_tensors: Int,
     max_norm: Float32,
+    refuse_nonfinite: Bool = True,
 ) raises -> Int:
     """`identical_clip_grad_norm_addrs_host` on J tensors that already live on
     the device (lane vdf-linalg3, 2026-11-24: `clip_grad_norm_` given
@@ -1328,7 +1331,11 @@ def identical_clip_grad_norm_device(
     each tensor copied device-to-device into its slice of the one buffer, the
     SAME batched clip over the same buffer and offsets, each slice copied
     back device-to-device. Only the two info words come down. The same bits
-    as the host-address entry."""
+    as the host-address entry. `refuse_nonfinite` False (lane w701b: a caller's
+    CUDA / ROCm gradients with error_if_nonfinite=False): a non-finite norm
+    scales them, and the publishing pass (core/device_nan_words.mojo) then runs
+    over the one buffer before the copies back, as the host entry's runs over
+    the host tensors; a finite clip can leave no NaN and launches none."""
     if max_norm <= Float32(0.0):
         raise Error(
             String("mojolearn training: max_norm must be > 0, got ")
@@ -1357,9 +1364,13 @@ def identical_clip_grad_norm_device(
     var ws = _scratch(ctx, AFN_SF_WS, identical_optimizer_workspace_floats(offsets))
     var sab_partials = _scratch(ctx, AFN_SF_SAB, SAB_CHUNKS)
     # THE ONE CALL THAT COMPUTES ANYTHING (the host-address entry's batched form).
-    _ = identical_clip_grad_norm_batched(
-        ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm,
+    var coef = identical_clip_grad_norm_batched(
+        ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm, refuse_nonfinite,
     )
+    comptime if NAN_CANON_ON:
+        # (an infinite norm's coefficient is 0 and a NaN one's NaN: `clip_finish_kernel`)
+        if not refuse_nonfinite and not (coef > Float32(0.0)):
+            device_nan_words(ctx, Int(grad.unsafe_ptr()), n_total)
     for j in range(n_tensors):  # driver-loop: over gradient tensors (device-to-device copies)
         var n_j = offsets[j + 1] - offsets[j]
         ctx.enqueue_copy(dst_buf=tensors[j].create_sub_buffer[DType.float32](0, n_j),

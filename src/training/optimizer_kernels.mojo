@@ -48,8 +48,10 @@ trait OptKernels:
         ...
 
     @staticmethod
-    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool) raises -> Tuple[Float32, Float32]:
-        """clip_grad_norm_; `refuse_nonfinite` False is torch's error_if_nonfinite=False (lane w642)."""
+    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool,
+             on_device: Bool) raises -> Tuple[Float32, Float32]:
+        """clip_grad_norm_; `refuse_nonfinite` False is torch's error_if_nonfinite=False (lane w642); `on_device`: the
+        addresses are this column's device memory (lane w701b)."""
         ...
 
     @staticmethod

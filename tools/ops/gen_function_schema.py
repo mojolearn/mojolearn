@@ -222,6 +222,8 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "unchanged_pack",
               # lane w682a: an in-place array the entry writes whole and never reads (FunctionArraySpec.overwrite)
               "overwrite",
+              # lane w701b: an in-place array the entry also writes in DEVICE memory (FunctionArraySpec.device_write)
+              "device_write",
               # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
               # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
               "order", "rank_pack", "mismatch_text",
@@ -1431,6 +1433,14 @@ def check_array(gen, f, a, w, req):
         elif "unchanged_pack" in a or a.get("optional") or a.get("list") or a.get("named"):
             gen.problem(w, "an overwrite array is one required array the entry always writes whole: no "
                            "unchanged_pack, optional, list or named")
+    if "device_write" in a:
+        # lane w701b: a caller's CUDA / ROCm tensor is admitted for this array and written where it lies
+        # (core/function_call.mojo `_device_views`, core/device_write.mojo): the entry learns it from the array's dtype
+        # word, so a plain array packs it (a list's items carry theirs in the list's table)
+        if a["device_write"] is not True or a.get("inplace") is not True:
+            gen.problem(w, "device_write takes true, on an inplace array the entry writes in device memory too")
+        elif "dtype_pack" not in a and not a.get("list"):
+            gen.problem(w, "a device_write array gives dtype_pack (the word whose device bit tells the entry)")
     if "positions" in a:
         # (2026-12-16) an integer array of row positions the caller gives: a 1-based caller's are taken to 0 by the core
         # (core/function_call.mojo `_arrays_from_base`), which reads int32 / int64 elements only. (w408a) It may also
@@ -2694,6 +2704,8 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.inplace = True" % v)
         if a.get("overwrite"):
             out.append("    %s.overwrite = True" % v)  # lane w682a (FunctionArraySpec.overwrite)
+        if a.get("device_write"):
+            out.append("    %s.device_write = True" % v)  # lane w701b (FunctionArraySpec.device_write)
         if "unchanged_pack" in a:
             # lane w3-audit: the int the entry sets when it left the in-place array unchanged (no cast write-back)
             out.append("    %s.unchanged_slot = %d" % (v, next(iter(a["unchanged_pack"].values()))))

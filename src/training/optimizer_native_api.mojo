@@ -91,10 +91,14 @@ struct OptimizerClipCall(Movable):
     # lane w642 (N4): clip_grad_norm_'s error_if_nonfinite (True: a non-finite total norm raises; False, torch's
     # default: the gradients are scaled all the same)
     var refuse_nonfinite: Bool
+    # lane w701b: `addresses` are device memory of this column (the caller's CUDA / ROCm gradients)
+    var on_device: Bool
 
     def __init__(
         out self, var addresses: List[Int], var nbytes: List[Int], maximum: Float32, refuse_nonfinite: Bool = True,
+        on_device: Bool = False,
     ):
+        self.on_device = on_device
         self.addresses = addresses^
         self.nbytes = nbytes^
         self.maximum = maximum
@@ -147,7 +151,8 @@ def optimizer_native_dispatch[K: OptKernels](operation: Int, aa: Int, na: Int, p
             call[].value = produced[1]
         elif operation == OPT_NATIVE_CLIP:
             var call = MutPointer[OptimizerClipCall, MutUntrackedOrigin](unsafe_from_address=a[])
-            var produced = K.clip(call[].addresses, call[].nbytes, call[].maximum, call[].refuse_nonfinite)
+            var produced = K.clip(call[].addresses, call[].nbytes, call[].maximum, call[].refuse_nonfinite,
+                                  call[].on_device)
             call[].norm = produced[0]
             call[].coefficient = produced[1]
         elif operation == OPT_NATIVE_ACCUMULATE:

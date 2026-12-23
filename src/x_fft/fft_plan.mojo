@@ -52,6 +52,9 @@ comptime FFT_OP_SHT_INVERSE = 5
 #              into the sht program with `sht_vector` set, so RUN's dispatch is the scalar one's.
 comptime FFT_OP_VSHT_FORWARD = 6
 comptime FFT_OP_VSHT_INVERSE = 7
+#: lane w701b: or-ed into a transform program's op word: out_addr is the caller's DEVICE array (fft's `out=` a CUDA /
+#: ROCm tensor; x_fft/fn_entry.mojo writes it, on a GPU column only)
+comptime FFT_OUT_ON_DEVICE = 256
 comptime FFT_SHT_WORDS = 11
 comptime FFT_HEAD_WORDS = 9
 comptime FFT_PASS_WORDS = 6
@@ -101,8 +104,10 @@ struct FftProgram(Movable):
     var sht_scale: Float32
     var sht_lease: Int
     var sht_vector: Bool
+    var out_device: Bool  # lane w701b: out_addr is device memory (FFT_OUT_ON_DEVICE)
 
     def __init__(out self):
+        self.out_device = False
         self.sht_vector = False
         self.sht_table = 0
         self.sht_batch = 0
@@ -168,7 +173,8 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
     if addr == 0 or length < 1:
         raise Error("RuntimeError: x_fft: empty program")
     var p = FftProgram()
-    p.op = _word(addr, 0)
+    p.op = _word(addr, 0) & ~FFT_OUT_ON_DEVICE
+    p.out_device = p.op != _word(addr, 0)
     if p.op == FFT_OP_SHT_FORWARD or p.op == FFT_OP_SHT_INVERSE:
         _read_sht(addr, length, p, 1)
         return p^

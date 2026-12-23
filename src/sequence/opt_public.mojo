@@ -32,7 +32,7 @@ the CPU host binding serves the optimizers from it alone. No Python here."""
 from std.memory import unsafe_memcpy
 
 from sequence.exec_trait import Exec
-from sequence.ops import FP
+from sequence.ops import FP, Args, OP_COPY
 from sequence.ops_impl import adafactor_step_impl, lamb_step_impl, opt_step_impl
 from sequence.lamb_core import lamb_clip, lamb_table  # lane w703a: LAMB's clip over several groups
 
@@ -446,23 +446,31 @@ def seq_optimizer_step_on[E: Exec, NEG: Bool = False, OPT2: Bool = False](
 def seq_lamb_clip_on[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """SO_LAMB_CLIP (lane w703a), on either column: LAMB's clip coefficient ||g|| / max_grad_norm (sequence/lamb_core.mojo
     lamb_clip, the norm `lamb_core` takes over one group) over the J gradients of every parameter group of an optimizer.
-    addrs = [g_0 .. g_{J-1}, the answer's float32]; ip = [J, size_0 .. size_{J-1}]; fp = [max_grad_norm]. One word is
-    read back (each group's step takes it as a host scalar). Returns the values read."""
-    if len(ip) < 1 or ip[0] < 1 or len(ip) != 1 + ip[0] or len(addrs) != ip[0] + 1 or len(fp) != 1:
+    addrs = [g_0 .. g_{J-1}, the answer's float32]; ip = [J, dev, size_0 .. size_{J-1}], dev not 0: the gradients are
+    the caller's device tensors (SO_DEV_CALLER), copied device to device; fp = [max_grad_norm]. One word is read back
+    (each group's step takes it as a host scalar). Returns the values read."""
+    if len(ip) < 2 or ip[0] < 1 or len(ip) != 2 + ip[0] or len(addrs) != ip[0] + 1 or len(fp) != 1:
         raise Error("LAMB: a clip over groups requires J >= 1 gradients, their sizes, the answer and max_grad_norm")
     var nt = ip[0]
+    var dev = ip[1] != 0
     var sizes = List[Int](capacity=nt)
     for j in range(nt):  # small-loop(the parameter tensors)
-        if ip[1 + j] < 1:
+        if ip[2 + j] < 1:
             raise Error("LAMB: a gradient holds at least one value")
-        sizes.append(ip[1 + j])
+        sizes.append(ip[2 + j])
     var offs = lamb_offsets_of(sizes)
     var n = offs[nt]
     var tab = List[Float32]()
     var nb = lamb_table(offs, tab)
     var G = ex.alloc(n)
-    for j in range(nt):  # small-loop(the parameter tensors): one upload each
-        ex.upload(G + offs[j], host_fp(addrs[j], "grads"), sizes[j])
+    for j in range(nt):  # small-loop(the parameter tensors): one upload, or one device copy, each
+        if dev:
+            var c = Args()
+            c.p0 = FP(unsafe_from_address=addrs[j])
+            c.p1 = G + offs[j]
+            ex.launch[OP_COPY](c, sizes[j])
+        else:
+            ex.upload(G + offs[j], host_fp(addrs[j], "grads"), sizes[j])
     var TAB = ex.alloc(len(tab))
     ex.upload(TAB, FP(unsafe_from_address=Int(tab.unsafe_ptr())), len(tab))
     var parts = ex.alloc(nb)

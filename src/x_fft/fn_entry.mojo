@@ -15,7 +15,8 @@ same column. The Python door keeps its own UNPACK until the Python pass, which s
 THE OPERATION WORD: the door's codes (x_fft/fft_door_plan.mojo FFT_DOOR_FFT 1 .. FFT_DOOR_IFFTSHIFT 18).
 THE REQUEST (borrowed until return; FFT_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0 a (float32 words, row-major, as the call body hands them: taken as given or cast once; 0 for fftfreq),
-            1 out (the caller's float32 buffer, written in place; 0 when not given), 2 the column's FFT program entry
+            1 out (the caller's buffer, written in place; 0 when not given; device memory when int 28 carries
+              core/device_write.mojo DEVICE_ARRAY_BIT), 2 the column's FFT program entry
             (the address of a `NativeDescriptorCall`), 3 s (float64 elements lent by the schema; 0 None),
             4 axes (float64 elements; 0 None or one int)
   ints      0 n (Int64; fftfreq's n; 0 when None), 1 axis, 2 norm (FFT_NORM_*), 3 pairs (0 / 1),
@@ -65,6 +66,8 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from std.sys.info import num_logical_cores  # audit w649a: SciPy's workers bound (os.cpu_count())
 from core.member_schema_text import schema_float_repr
 from core.tensor_view import shape_text
+from core.device_write import on_device, DEVICE_ARRAY_BIT
+from x_fft.fft_plan import FFT_OUT_ON_DEVICE
 from x_fft.native_abi import FFT_OP_RUN_WORDS
 from x_fft.fft_door_plan import (
     FFT_DOOR_FFT, FFT_DOOR_IFFT, FFT_DOOR_RFFT, FFT_DOOR_IRFFT, FFT_DOOR_HFFT, FFT_DOOR_IHFFT, FFT_DOOR_FFTN,
@@ -258,7 +261,10 @@ def _run(fname: String, var words: List[Int64], dims: List[Int], complex_out: Bo
     var own = List[UInt8]()
     if dst != 0:
         var given = _dims(q, _I_OUT_RANK)
-        var out_dtype = q[_I_OUT_DTYPE]
+        var out_dtype = q[_I_OUT_DTYPE] & ~DEVICE_ARRAY_BIT
+        if on_device(q[_I_OUT_DTYPE]):
+            # lane w701b: a caller's device array (core/device_write.mojo; a GPU column only): the program writes it there
+            words[0] = words[0] | Int64(FFT_OUT_ON_DEVICE)
         if as_c64:
             if out_dtype != FFT_FN_DTYPE_C64:
                 raise Error("TypeError: mojolearn.fft." + fname + ": out has buffer format " + _dtype_words(out_dtype)

@@ -2369,12 +2369,24 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w701_dlpack_read_only_written.p
 # (lane w701a) the same arm: checks/native_tests/interchange_check.mojo test_device_tensors_and_refusals FAILS (word 4 of a
 # read-only host tensor is 0)
 checks/native_tests/interchange_check.mojo	core/sabotage/w701_dlpack_read_only_written.patch	# column: cpu
-# coverage-c-w701a-init-device-copy-dropped (lane w701a): training/nn_init_run.mojo `_land` leaves a caller's device tensor
-# unwritten; nn_init_check test_a_device_tensor_holds_the_host_tensors_words (device word 0 is -7.5) and
+# coverage-c-w701a-init-device-copy-dropped (lanes w701a, w701b): core/device_write.mojo `device_write` leaves a caller's
+# device array unwritten (nn.init's tensor and every out=); device_out_check's four out= tests FAIL; nn_init_check test_a_device_tensor_holds_the_host_tensors_words (device word 0 is -7.5) and
 # test_the_entry_reads_the_device_word (9 for 2.5) FAIL. A CUDA / ROCm column's code only
 checks/native_tests/nn_init_check.mojo	core/sabotage/w701a_init_device_copy_dropped.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w701a_init_device_copy_dropped.patch	# column: gpu
+# coverage-c-w701b-nan-words-dropped (lane w701b): core/device_nan_words.mojo launches no publishing pass; device_out_check
+# test_special_out_on_the_device, test_tails_out_on_the_device and test_clip_on_the_device FAIL on the vendor's NaN word
+checks/native_tests/device_out_check.mojo	core/sabotage/w701b_nan_words_dropped.patch	# column: gpu
+# coverage-c-w701b-clip-nan-unpublished (lane w701b): training/fn_entry_nn2b.mojo `_clip` leaves the NaN word of inf * 0 in
+# the clipped host gradients; device_out_check test_clip_of_an_infinite_gradient FAILS (0xffc00000 on x86)
+checks/native_tests/device_out_check.mojo	training/sabotage/w701b_clip_nan_unpublished.patch	# column: cpu
+# coverage-c-w701b-caller-tensors-unstepped, coverage-c-w701b-caller-params-not-returned (lane w701b): a sequence
+# optimizer's and an SGD step on the caller's device tensors leave them as they were; device_out_check
+# test_optimizers_step_device_tensors FAILS (Lion's p, SGD's p)
+checks/native_tests/device_out_check.mojo	sequence/sabotage/w701b_caller_tensors_unstepped.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	training/sabotage/w701b_caller_params_not_returned.patch	# column: gpu
 # coverage-c-w701a-device-written-unasked (lane w701a): core/function_call.mojo `_device_views` admits a device array for
-# an array the entry writes on the host; nn_init_check test_device_tensors_refused_in_words FAILS (clip_grad_norm_'s
+# an array the entry reads on the host; nn_init_check test_device_tensors_refused_in_words FAILS (linear_forward's
 # words are another refusal's)
 checks/native_tests/nn_init_check.mojo	core/sabotage/w701a_device_written_unasked.patch	# column: cpu
 # coverage-c-w701-init-stream-late (lane w701): training/nn_init_run.mojo draws from the Generator's next stream;

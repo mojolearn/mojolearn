@@ -51,7 +51,11 @@ struct HostOptKernels(OptKernels):
         return public_io_host(req, op_code, tensor)
 
     @staticmethod
-    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool) raises -> Tuple[Float32, Float32]:
+    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool,
+             on_device: Bool) raises -> Tuple[Float32, Float32]:
+        if on_device:
+            # (never reached from the function call, which refuses a device tensor first: core/device_array_rule.mojo)
+            raise Error("RuntimeError: clip_grad_norm_: the CPU library reads host arrays only")
         return public_clip_host(addrs, nbytes, max_norm, refuse_nonfinite)
 
     @staticmethod
