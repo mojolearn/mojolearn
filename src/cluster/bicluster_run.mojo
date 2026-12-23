@@ -129,7 +129,7 @@ def _cluster(route: DeviceRoute, options: BiclusterOptions, address: Int, rows: 
             _MINIBATCH_STEPS, _MINIBATCH_ROWS, _MINIBATCH_PATIENCE, 0, restarts, given, options.seed,
             options.init == BC_INIT_RANDOM, False, False, 0.0, _MINIBATCH_REASSIGN)
         var answer = VariantsResultSlot()
-        KMeansVariantsDriver(route.third.call).minibatch_fit(batches, answer)
+        KMeansVariantsDriver(route.fifth.call).minibatch_fit(batches, answer)
         swap(labels, answer.storage[0].labels)
         return answer.storage[0].inertia
     # the kernel refines the centres in place: a copy of the caller's, as KMeans' member makes
@@ -138,7 +138,7 @@ def _cluster(route: DeviceRoute, options: BiclusterOptions, address: Int, rows: 
     var request = KMeansFitRequest(address, Int(centres.unsafe_ptr()), Int(labels.unsafe_ptr()), 0, 0, rows, cols, k,
         0, _KMEANS_STEPS, options.seed, restarts, options.init, 0, False, _KMEANS_TOL, _KMEANS_OVERSAMPLING,
         KMeansFoldStore(), 0)
-    var result = KMeansNativeDriver(route.second.call).fit(request)
+    var result = KMeansNativeDriver(route.fourth.call).fit(request)
     _ = len(centres)  # written through the request
     return result.inertia
 
