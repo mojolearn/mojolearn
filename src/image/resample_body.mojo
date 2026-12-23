@@ -842,14 +842,27 @@ def img_correlate_point(src: ImgF32Ptr, w: ImgF32Ptr, radius: Int, axis: Int, pi
     var stride = img_axis_stride(axis, rank, pi, IW_IN)
     var i = (t // stride) % n
     var base = t - i * stride
-    var acc = img_mul(src[t], w[radius])
+    return img_pair_fold[False](src, base, stride, n, i, img_mul(src[t], w[radius]), w, radius, fmode, cval)
+
+
+@always_inline
+def img_pair_fold[ODD: Bool](src: ImgF32Ptr, base: Int, stride: Int, n: Int, i: Int, centre: Float32, w: ImgF32Ptr,
+                             radius: Int, fmode: Int, cval: Float32) -> Float32:
+    """scipy `correlate1d`'s paired sum about position `i` of the line src[base + j * stride], j in [0, n): `centre` (the
+    centre tap's product), then for j = radius .. 1 the pair (x[i - j] + x[i + j]) * w[radius - j], in that order; ODD:
+    the weights are antisymmetric and the pair is x[i - j] - x[i + j]. (lane w753: moved out of `img_correlate_point`,
+    which image/ndi_body.mojo's line filters share it with.)"""
+    var acc = centre
     var j = radius
     while j >= 1:  # small-loop(the filter radius: the taps of one output element)
         var lo = img_fold_filter(i - j, n, fmode)
         var hi = img_fold_filter(i + j, n, fmode)
         var vlo = cval if lo < 0 else src[base + lo * stride]
         var vhi = cval if hi < 0 else src[base + hi * stride]
-        acc = img_add(acc, img_mul(img_add(vlo, vhi), w[radius - j]))
+        comptime if ODD:
+            acc = img_add(acc, img_mul(img_sub(vlo, vhi), w[radius - j]))
+        else:
+            acc = img_add(acc, img_mul(img_add(vlo, vhi), w[radius - j]))
         j -= 1
     return acc
 

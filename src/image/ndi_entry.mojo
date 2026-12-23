@@ -1,0 +1,563 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE FUNCTION ENTRY OF ndimage's FILTERS AND GREY MORPHOLOGY (lane w753, 2026-12-23): SciPy 1.18.1's scipy.ndimage
+(_filters.py, _morphology.py; core/schema/functions/ndimage_filters.json), routed by signal/function_rows_f4.mojo to the
+instance of the library's column: `ndimage_fn_entry_v1[False]` the host's (image/host/ndi_host.mojo), `[True]` a GPU's
+(image/ndi_device.mojo). A call is formed into a program of passes (image/ndi_program.mojo) that both columns run.
+
+THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo names them):
+  addresses (10): 0 the input as given, 1 weights / footprint, 2 structure, 3 a fourth array, 4 .. 8 the five lists
+    (float64 words): 4 sigma / size, 5 origin, 6 axes, 7 order, 8 radius; 9 mode's text (a sequence of names joined by the
+    unit separator)
+  ints (64): each array k's rank, eight lengths and dtype at 10 k .. 10 k + 9; the lists' counts 40 .. 44, their forms
+    45 .. 49 (0 None, 1 a number, 2 a sequence) and int scalars 50 .. 54; 55 mode's byte count; 56 axis; 57 .. 63 the
+    function's own: 57 order (gaussian_filter1d) / rank / the derivative word, 58 radius (gaussian_filter1d; its
+    absent-value flag 59)
+  floats (4): 0 cval, 1 list 0's number, 2 truncate / percentile
+THE RESULT WORD: the RESULT the entry mints, its field "out" (float32, float64 for a float64 input: the float32 words
+widened).
+
+Cost per call: the request's few words, one program, one operation of the column, one output allocation."""
+from core.fn_entry_kit import (
+    FN_F32, FN_F64, FnArray, FnIntPtr, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text,
+)
+from core.fn_words import fn_given
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from image.host.ndi_host import ndi_run_host
+from image.image_plan import IMG_GAUSS_MAX_RADIUS
+from checks.numerics import identical_mul64
+from image.ndi_admit import (
+    NDI_FORM_NONE, NDI_F_OPTION, NDI_F_SCALAR,
+    NDI_LIST_FIRST, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_LIST_RADIUS, NDI_Q_OPTION, NdiRequest, ndi_all_kept,
+    ndi_check_origins, ndi_fmode, ndi_fmodes, ndi_input, ndi_kept, ndi_mirrored_origins, ndi_one_fmode, ndi_spread,
+    ndi_window,
+)
+from image.ndi_body import (
+    NDI_BLEND_ADD, NDI_BLEND_ADD_SQUARE, NDI_BLEND_COPY, NDI_BLEND_FROM, NDI_BLEND_LESS, NDI_BLEND_ROOT,
+    NDI_BLEND_SQUARE, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_SUM,
+)
+from image.ndi_device import ndi_run_device
+from image.ndi_program import NdiProgram, NdiWindow
+
+comptime NDIMAGE_FN_ABI = "mojolearn.ndimage.functions.v1"
+comptime NDIMAGE_FN_CORRELATE1D = 0
+comptime NDIMAGE_FN_CONVOLVE1D = 1
+comptime NDIMAGE_FN_CORRELATE = 2
+comptime NDIMAGE_FN_CONVOLVE = 3
+comptime NDIMAGE_FN_GAUSSIAN_FILTER1D = 4
+comptime NDIMAGE_FN_GAUSSIAN_FILTER = 5
+comptime NDIMAGE_FN_UNIFORM_FILTER1D = 6
+comptime NDIMAGE_FN_UNIFORM_FILTER = 7
+comptime NDIMAGE_FN_PREWITT = 8
+comptime NDIMAGE_FN_SOBEL = 9
+comptime NDIMAGE_FN_LAPLACE = 10
+comptime NDIMAGE_FN_GAUSSIAN_LAPLACE = 11
+comptime NDIMAGE_FN_GENERIC_GRADIENT_MAGNITUDE = 12
+comptime NDIMAGE_FN_GAUSSIAN_GRADIENT_MAGNITUDE = 13
+comptime NDIMAGE_FN_MINIMUM_FILTER1D = 14
+comptime NDIMAGE_FN_MAXIMUM_FILTER1D = 15
+comptime NDIMAGE_FN_MINIMUM_FILTER = 16
+comptime NDIMAGE_FN_MAXIMUM_FILTER = 17
+comptime NDIMAGE_FN_RANK_FILTER = 18
+comptime NDIMAGE_FN_MEDIAN_FILTER = 19
+comptime NDIMAGE_FN_PERCENTILE_FILTER = 20
+comptime NDIMAGE_FN_GREY_EROSION = 21
+comptime NDIMAGE_FN_GREY_DILATION = 22
+comptime NDIMAGE_FN_GREY_OPENING = 23
+comptime NDIMAGE_FN_GREY_CLOSING = 24
+comptime NDIMAGE_FN_MORPHOLOGICAL_GRADIENT = 25
+comptime NDIMAGE_FN_MORPHOLOGICAL_LAPLACE = 26
+comptime NDIMAGE_FN_WHITE_TOPHAT = 27
+comptime NDIMAGE_FN_BLACK_TOPHAT = 28
+comptime NDIMAGE_FN_OPERATION_COUNT = 29
+comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -"
+comptime NDIMAGE_FN_ADDRESSES = 10
+comptime NDIMAGE_FN_INTS = 64
+comptime NDIMAGE_FN_FLOATS = 4
+
+#: scipy skips a Gaussian of this standard deviation or less.
+comptime _SIGMA_NONE = Float64(1e-15)
+#: scipy drops weights of this size or less from a correlation (DBL_EPSILON).
+comptime _WEIGHT_NONE = Float64(2.220446049250313e-16)
+comptime _SIZE_IGNORED = "ignoring size because footprint is set"
+
+
+def _where(name: String) -> String:
+    return "mojolearn.ndimage." + name
+
+
+@always_inline
+def _next(cur: Int, first: Int, second: Int) -> Int:
+    """The buffer a chain of passes writes after reading `cur`: `first`, then in turn."""
+    return second if cur == first else first
+
+
+# ---------------------------------------------------------------------------------------------------- linear filters
+
+
+def _weights(w: FnArray) raises -> List[Float32]:
+    if w.rank() != 1 or w.count() < 1:
+        raise Error("RuntimeError: no filter weights given")
+    var held = fn_as_f32(w)
+    var found = List[Float32](capacity=w.count())
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=held.address)
+    for k in range(w.count()):  # driver-loop: over the filter's taps (a parameter, not data)
+        found.append(src[k])
+    _ = len(held.held)
+    return found^
+
+
+def _correlate1d(r: NdiRequest, mut p: NdiProgram, convolve: Bool, where: String) raises:
+    var weights = _weights(r.array(1))
+    var axis = r.axis(len(p.dims), where)
+    var origins = r.ints(NDI_LIST_ORIGIN, 1)
+    var lengths: List[Int] = [len(weights)]
+    if convolve:
+        origins = ndi_mirrored_origins(lengths, origins)
+        weights.reverse()
+    ndi_check_origins(lengths, origins, "Invalid origin; origin must satisfy -(len(weights) // 2) <= origin <= "
+                      + "(len(weights)-1) // 2")
+    p.weighted_line(0, 1, axis, weights, origins[0], ndi_fmode(r.mode_text()))
+
+
+def _correlate(r: NdiRequest, mut p: NdiProgram, convolve: Bool) raises:
+    var rank = len(p.dims)
+    var axes = r.axes(rank)
+    var given = r.array(1)
+    if given.rank() != len(axes) or given.count() == 0:
+        raise Error("RuntimeError: weights.ndim (" + String(given.rank()) + ") must match len(axes) ("
+                    + String(len(axes)) + ")")
+    var origins = r.ints(NDI_LIST_ORIGIN, len(axes))
+    if convolve:
+        origins = ndi_mirrored_origins(given.dims, origins)
+    ndi_check_origins(given.dims, origins, "Invalid origin; origin must satisfy -(weights.shape[k] // 2) <= origin[k] "
+                      + "<= (weights.shape[k]-1) // 2")
+    var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported")
+    var held = fn_as_f32(given)
+    var kept = ndi_all_kept(given.dims)
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=held.address)
+    var some = False
+    for k in range(len(kept)):  # driver-loop: over the weights (a parameter, not data)
+        kept[k] = not (abs(Float64(src[k])) <= _WEIGHT_NONE)
+        if kept[k]:
+            some = True
+    if not some:
+        kept[0] = True  # weights that are all 0: one of them, so every element is 0
+    var w = ndi_window(given.dims, kept, held.address, Float32(1), axes, rank, convolve)
+    _ = len(held.held)
+    p.window(NDI_WINDOW_SUM, 0, 1, w, ndi_spread(origins, axes, rank, 0), fmode)
+
+
+def _gauss_radius(sigma: Float64, truncate: Float64) raises -> Int:
+    """scipy's int(truncate * sigma + 0.5)."""
+    var wide = identical_mul64(truncate, sigma) + Float64(0.5)
+    if not (wide < Float64(IMG_GAUSS_MAX_RADIUS + 1)):
+        raise Error("ValueError: a Gaussian of sigma " + String(sigma) + " and truncate " + String(truncate)
+                    + " has a radius above " + String(IMG_GAUSS_MAX_RADIUS))
+    return Int(wide)
+
+
+def _gauss_check(order: Int, radius: Int) raises:
+    if order < 0:
+        raise Error("ValueError: order must be non-negative")
+    if radius < 0:
+        raise Error("ValueError: Radius must be a nonnegative integer.")
+    if radius > IMG_GAUSS_MAX_RADIUS:
+        raise Error("ValueError: Radius must be at most " + String(IMG_GAUSS_MAX_RADIUS))
+
+
+@fieldwise_init
+struct _Gauss(Copyable, Movable):
+    """A Gaussian filter's words for each filtered axis (its radius -1: truncate's)."""
+    var axes: List[Int]
+    var sigmas: List[Float64]
+    var radii: List[Int]
+    var fmodes: List[Int]
+    var truncate: Float64
+
+    def line(self, mut p: NdiProgram, src: Int, dst: Int, k: Int, order: Int, fmode: Int) raises:
+        var radius = self.radii[k] if self.radii[k] != -1 else _gauss_radius(self.sigmas[k], self.truncate)
+        _gauss_check(order, radius)
+        p.gaussian_line(src, dst, self.axes[k], self.sigmas[k], order, radius, fmode)
+
+
+def _gauss(r: NdiRequest, rank: Int) raises -> _Gauss:
+    """gaussian_filter's axes, sigma, radius and modes."""
+    var axes = r.axes(rank)
+    var n = len(axes)
+    var sigmas = r.reals(NDI_LIST_FIRST, r.f[NDI_F_SCALAR], n)
+    var radii = List[Int](length=n, fill=-1)
+    if r.form(NDI_LIST_RADIUS) != NDI_FORM_NONE:
+        radii = r.ints(NDI_LIST_RADIUS, n)
+        for k in range(n):  # small-loop(the axes)
+            if radii[k] < 0:
+                raise Error("ValueError: Radius must be a nonnegative integer.")
+    return _Gauss(axes^, sigmas^, radii^, ndi_fmodes(r.mode_text(), n), r.f[NDI_F_OPTION])
+
+
+def _gaussian_filter1d(r: NdiRequest, mut p: NdiProgram, where: String) raises:
+    var axis = r.axis(len(p.dims), where)
+    var sigma = r.f[NDI_F_SCALAR]
+    if not (sigma > Float64(0)):
+        raise Error("ValueError: " + where + ": sigma must be positive, got " + String(sigma))
+    var order = r.option(0)
+    var radius = r.option(1) if fn_given(r.q, NDI_Q_OPTION + 2) else _gauss_radius(sigma, r.f[NDI_F_OPTION])
+    _gauss_check(order, radius)
+    p.gaussian_line(0, 1, axis, sigma, order, radius, ndi_fmode(r.mode_text()))
+
+
+def _gaussian_filter(r: NdiRequest, mut p: NdiProgram) raises:
+    var g = _gauss(r, len(p.dims))
+    var orders = r.ints(NDI_LIST_ORDER, len(g.axes))
+    var cur = 0
+    for k in range(len(g.axes)):  # small-loop(the axes)
+        if g.sigmas[k] > _SIGMA_NONE:
+            var to = _next(cur, 1, 0)
+            g.line(p, cur, to, k, orders[k], g.fmodes[k])
+            cur = to
+
+
+def _gauss_terms(r: NdiRequest, mut p: NdiProgram, order: Int, first: Int, more: Int, where: String) raises:
+    """For each filtered axis the Gaussian filter of order `order` on it and 0 on the other filtered axes, folded into
+    buffer 3 in the axes' order: `first` for the first term, `more` for the later ones. An axis that is not filtered is
+    not smoothed (scipy's documented meaning of `axes`)."""
+    var g = _gauss(r, len(p.dims))
+    for k in range(len(g.axes)):  # small-loop(the axes)
+        if not (g.sigmas[k] > _SIGMA_NONE):
+            raise Error("ValueError: " + where + ": sigma must be positive on every filtered axis")
+    for term in range(len(g.axes)):  # small-loop(the axes)
+        var cur = 0
+        for k in range(len(g.axes)):  # small-loop(the axes)
+            var to = _next(cur, 1, 2)
+            # the modes are the terms': each term is one call of gaussian_filter with its own axis' mode
+            g.line(p, cur, to, k, order if k == term else 0, g.fmodes[term])
+            cur = to
+        p.blend(first if term == 0 else more, 3, cur)
+
+
+def _uniform_filter(r: NdiRequest, mut p: NdiProgram) raises:
+    var axes = r.axes(len(p.dims))
+    var sizes = r.ints(NDI_LIST_FIRST, len(axes))
+    _flat_lines(r, p, NDI_LINE_MEAN, axes, sizes, r.ints(NDI_LIST_ORIGIN, len(axes)), 0, 1, 0)
+
+
+def _flat_lines(r: NdiRequest, mut p: NdiProgram, kind: Int, axes: List[Int], sizes: List[Int], origins: List[Int],
+                src: Int, first: Int, second: Int) raises:
+    """A mean, minimum or maximum over a full box: one pass an axis of size above 1, in the axes' order."""
+    var fmodes = ndi_fmodes(r.mode_text(), len(axes))
+    var cur = src
+    for k in range(len(axes)):  # small-loop(the axes)
+        if sizes[k] < 1:
+            raise Error("RuntimeError: incorrect filter size")
+        if sizes[k] == 1:
+            continue
+        var at = sizes[k] // 2 + origins[k]
+        if at < 0 or at >= sizes[k]:
+            raise Error("ValueError: invalid origin")
+        var to = _next(cur, first, second)
+        p.line(kind, cur, to, axes[k], sizes[k], origins[k], fmodes[k])
+        cur = to
+
+
+def _filter1d(r: NdiRequest, mut p: NdiProgram, kind: Int, where: String) raises:
+    var axis = r.axis(len(p.dims), where)
+    var size = r.ints(NDI_LIST_FIRST, 1)[0]
+    var origin = r.ints(NDI_LIST_ORIGIN, 1)[0]
+    if size < 1:
+        raise Error("RuntimeError: incorrect filter size")
+    if size // 2 + origin < 0 or size // 2 + origin >= size:
+        raise Error("ValueError: invalid origin")
+    p.line(kind, 0, 1, axis, size, origin, ndi_fmode(r.mode_text()))
+
+
+def _edge(mut p: NdiProgram, axis: Int, centre: Float32, fmodes: List[Int], src: Int, first: Int, second: Int) -> Int:
+    """prewitt (centre 1) and sobel (centre 2): the difference along `axis`, then the sums along the others; the buffer
+    the answer is in."""
+    var rise: List[Float32] = [Float32(-1), Float32(0), Float32(1)]
+    var smooth: List[Float32] = [Float32(1), centre, Float32(1)]
+    var cur = first
+    p.weighted_line(src, first, axis, rise, 0, fmodes[axis])
+    for a in range(len(p.dims)):  # small-loop(the array's axes)
+        if a != axis:
+            var to = _next(cur, first, second)
+            p.weighted_line(cur, to, a, smooth, 0, fmodes[a])
+            cur = to
+    return cur
+
+
+def _gradient_magnitude(r: NdiRequest, mut p: NdiProgram) raises:
+    """generic_gradient_magnitude with a named derivative: 1 prewitt, 2 sobel (the option is the centre weight)."""
+    var rank = len(p.dims)
+    var axes = r.axes(rank)
+    var fmodes = ndi_fmodes(r.mode_text(), len(axes))
+    for k in range(len(axes)):  # small-loop(the axes)
+        var edge = _edge(p, axes[k], Float32(r.option(0)), List[Int](length=rank, fill=fmodes[k]), 0, 1, 2)
+        p.blend(NDI_BLEND_SQUARE if k == 0 else NDI_BLEND_ADD_SQUARE, 3, edge)
+    if len(axes) > 0:
+        p.blend(NDI_BLEND_ROOT, 3, 0)
+
+
+def _laplace(r: NdiRequest, mut p: NdiProgram) raises:
+    var axes = r.axes(len(p.dims))
+    var fmodes = ndi_fmodes(r.mode_text(), len(axes))
+    var second: List[Float32] = [Float32(1), Float32(-2), Float32(1)]
+    for k in range(len(axes)):  # small-loop(the axes)
+        p.weighted_line(0, 1 if k == 0 else 2, axes[k], second, 0, fmodes[k])
+        if k > 0:
+            p.blend(NDI_BLEND_ADD, 1, 2)
+
+
+# ---------------------------------------------------------------------------------------------------- windows
+
+
+struct _Flat(Copyable, Movable):
+    """The structuring element of a minimum, maximum or grey morphology call: a full box (one pass an axis) or a
+    footprint over the filtered axes with, for a structure, the values it adds."""
+    var axes: List[Int]
+    var lengths: List[Int]
+    var origins: List[Int]
+    var box: Bool
+    var kept: List[Bool]
+    var structure: List[Float32]
+
+    def __init__(out self, r: NdiRequest, rank: Int, mut result: FnResult, morphology: Bool) raises:
+        self.axes = r.axes(rank)
+        var n = len(self.axes)
+        self.origins = r.ints(NDI_LIST_ORIGIN, n)
+        self.box = True
+        self.kept = List[Bool]()
+        self.structure = List[Float32]()
+        var footprint = r.array(1)
+        var structure = r.array(2)
+        var sized = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
+        if footprint.given():
+            if sized:
+                result.notice(1, _SIZE_IGNORED)
+            if footprint.rank() != n:
+                raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
+                            + String(n) + ")")
+            self.lengths = footprint.dims.copy()
+            var held = fn_as_f32(footprint)
+            self.kept = ndi_kept(FnArray(held.address, FN_F32, footprint.dims.copy()))
+            _ = len(held.held)
+            var some = False
+            for k in range(len(self.kept)):  # driver-loop: over the footprint's elements (a parameter, not data)
+                if self.kept[k]:
+                    some = True
+                else:
+                    self.box = False
+            if not some:
+                raise Error("ValueError: All-zero footprint is not supported.")
+        elif structure.given():
+            self.lengths = structure.dims.copy()
+        elif sized:
+            self.lengths = r.ints(NDI_LIST_FIRST, n)
+        elif morphology:
+            raise Error("ValueError: size, footprint, or structure must be specified")
+        else:
+            raise Error("RuntimeError: no footprint provided")
+        if structure.given():
+            if structure.rank() != n or structure.dims != self.lengths:
+                raise Error("RuntimeError: structure array has incorrect shape")
+            self.box = False
+            var held = fn_as_f32(structure)
+            var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=held.address)
+            for k in range(structure.count()):  # driver-loop: over the structure's elements (a parameter, not data)
+                self.structure.append(src[k])
+            _ = len(held.held)
+            if not footprint.given():
+                self.kept = ndi_all_kept(self.lengths)
+        if not self.box:
+            ndi_check_origins(self.lengths, self.origins, "invalid origin")
+
+    def passes(self, r: NdiRequest, mut p: NdiProgram, least: Bool, mirrored: Bool, src: Int, first: Int,
+               second: Int) raises -> Int:
+        """The minimum (`least`) or maximum over the element, read back to front for `mirrored` (a dilation), from
+        buffer `src` by way of `first` and `second`: the buffer its answer is in (never `src`)."""
+        var rank = len(p.dims)
+        var origins = ndi_mirrored_origins(self.lengths, self.origins) if mirrored else self.origins.copy()
+        if self.box:
+            var before = len(p.passes)
+            _flat_lines(r, p, NDI_LINE_MIN if least else NDI_LINE_MAX, self.axes, self.lengths, origins, src, first,
+                        second)
+            if len(p.passes) == before:
+                p.blend(NDI_BLEND_COPY, first, src)
+            return p.answer
+        var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported for non-separable footprints")
+        var values = Int(self.structure.unsafe_ptr()) if len(self.structure) > 0 else 0
+        var w = ndi_window(self.lengths, self.kept, values, Float32(-1.0 if least else 1.0), self.axes, rank, mirrored)
+        p.window(NDI_WINDOW_MIN if least else NDI_WINDOW_MAX, src, first, w, ndi_spread(origins, self.axes, rank, 0),
+                 fmode)
+        return first
+
+
+def _extreme(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, least: Bool) raises:
+    var element = _Flat(r, len(p.dims), result, False)
+    _ = element.passes(r, p, least, False, 0, 1, 0)
+
+
+def _grey(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int) raises:
+    """The grey morphology: an erosion is the minimum over the element, a dilation the maximum over the element read
+    back to front."""
+    var element = _Flat(r, len(p.dims), result, True)
+    if operation == NDIMAGE_FN_GREY_EROSION:
+        _ = element.passes(r, p, True, False, 0, 1, 0)
+        return
+    if operation == NDIMAGE_FN_GREY_DILATION:
+        _ = element.passes(r, p, False, True, 0, 1, 0)
+        return
+    if operation == NDIMAGE_FN_MORPHOLOGICAL_GRADIENT or operation == NDIMAGE_FN_MORPHOLOGICAL_LAPLACE:
+        var high = element.passes(r, p, False, True, 0, 1, 2)
+        var low = element.passes(r, p, True, False, 0, _next(high, 1, 2), 3)
+        if operation == NDIMAGE_FN_MORPHOLOGICAL_GRADIENT:
+            p.blend(NDI_BLEND_LESS, high, low)
+        else:
+            p.blend(NDI_BLEND_ADD, high, low)
+            p.blend(NDI_BLEND_LESS, high, 0)
+            p.blend(NDI_BLEND_LESS, high, 0)
+        return
+    var opening = operation == NDIMAGE_FN_GREY_OPENING or operation == NDIMAGE_FN_WHITE_TOPHAT
+    var half = element.passes(r, p, opening, not opening, 0, 1, 2)
+    var whole = element.passes(r, p, not opening, opening, half, _next(half, 1, 2), half)
+    if operation == NDIMAGE_FN_WHITE_TOPHAT:
+        p.blend(NDI_BLEND_FROM, whole, 0)
+    elif operation == NDIMAGE_FN_BLACK_TOPHAT:
+        p.blend(NDI_BLEND_LESS, whole, 0)
+
+
+def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int) raises:
+    """rank_filter, median_filter and percentile_filter: scipy `_rank_filter` (the smallest and the largest are the
+    minimum and the maximum filter)."""
+    var rank = len(p.dims)
+    var axes = r.axes(rank)
+    var n = len(axes)
+    var origins = r.ints(NDI_LIST_ORIGIN, n)
+    var footprint = r.array(1)
+    var sized = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
+    var lengths: List[Int]
+    var kept: List[Bool]
+    if footprint.given():
+        if sized:
+            result.notice(1, _SIZE_IGNORED)
+        if footprint.rank() != n:
+            raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
+                        + String(n) + ")")
+        lengths = footprint.dims.copy()
+        var held = fn_as_f32(footprint)
+        kept = ndi_kept(FnArray(held.address, FN_F32, footprint.dims.copy()))
+        _ = len(held.held)
+    elif sized:
+        lengths = r.ints(NDI_LIST_FIRST, n)
+        kept = ndi_all_kept(lengths)
+    else:
+        raise Error("RuntimeError: no footprint or filter size provided")
+    ndi_check_origins(lengths, origins, "invalid origin")
+    var w = ndi_window(lengths, kept, 0, Float32(1), axes, rank, False)
+    var m = len(w.kept)
+    var pick = r.option(0)
+    if operation == NDIMAGE_FN_MEDIAN_FILTER:
+        pick = m // 2
+    elif operation == NDIMAGE_FN_PERCENTILE_FILTER:
+        var percentile = r.f[NDI_F_OPTION]
+        if percentile < Float64(0):
+            percentile += Float64(100)
+        if not (percentile >= Float64(0) and percentile <= Float64(100)):
+            raise Error("RuntimeError: invalid percentile")
+        pick = m - 1 if percentile == Float64(100) else Int(identical_mul64(Float64(m), percentile) / Float64(100))
+    if pick < 0:
+        pick += m
+    if pick < 0 or pick >= m:
+        raise Error("RuntimeError: rank not within filter footprint size")
+    var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported by non-separable rank filters")
+    var spread = ndi_spread(origins, axes, rank, 0)
+    if pick == 0:
+        p.window(NDI_WINDOW_MIN, 0, 1, w, spread, fmode)
+    elif pick == m - 1:
+        p.window(NDI_WINDOW_MAX, 0, 1, w, spread, fmode)
+    else:
+        p.ranked(0, 1, w, spread, fmode, pick)
+
+
+# ---------------------------------------------------------------------------------------------------- the entry
+
+
+def _form(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int) raises:
+    """The call's program."""
+    if operation == NDIMAGE_FN_CORRELATE1D:
+        _correlate1d(r, p, False, _where("correlate1d"))
+    elif operation == NDIMAGE_FN_CONVOLVE1D:
+        _correlate1d(r, p, True, _where("convolve1d"))
+    elif operation == NDIMAGE_FN_CORRELATE or operation == NDIMAGE_FN_CONVOLVE:
+        _correlate(r, p, operation == NDIMAGE_FN_CONVOLVE)
+    elif operation == NDIMAGE_FN_GAUSSIAN_FILTER1D:
+        _gaussian_filter1d(r, p, _where("gaussian_filter1d"))
+    elif operation == NDIMAGE_FN_GAUSSIAN_FILTER:
+        _gaussian_filter(r, p)
+    elif operation == NDIMAGE_FN_UNIFORM_FILTER1D:
+        _filter1d(r, p, NDI_LINE_MEAN, _where("uniform_filter1d"))
+    elif operation == NDIMAGE_FN_UNIFORM_FILTER:
+        _uniform_filter(r, p)
+    elif operation == NDIMAGE_FN_PREWITT or operation == NDIMAGE_FN_SOBEL:
+        var sobel = operation == NDIMAGE_FN_SOBEL
+        var axis = r.axis(len(p.dims), _where("sobel" if sobel else "prewitt"))
+        _ = _edge(p, axis, Float32(2.0 if sobel else 1.0), ndi_fmodes(r.mode_text(), len(p.dims)), 0, 1, 0)
+    elif operation == NDIMAGE_FN_LAPLACE:
+        _laplace(r, p)
+    elif operation == NDIMAGE_FN_GAUSSIAN_LAPLACE:
+        _gauss_terms(r, p, 2, NDI_BLEND_COPY, NDI_BLEND_ADD, _where("gaussian_laplace"))
+    elif operation == NDIMAGE_FN_GENERIC_GRADIENT_MAGNITUDE:
+        _gradient_magnitude(r, p)
+    elif operation == NDIMAGE_FN_GAUSSIAN_GRADIENT_MAGNITUDE:
+        _gauss_terms(r, p, 1, NDI_BLEND_SQUARE, NDI_BLEND_ADD_SQUARE, _where("gaussian_gradient_magnitude"))
+        if len(p.passes) > 0:
+            p.blend(NDI_BLEND_ROOT, 3, 0)
+    elif operation == NDIMAGE_FN_MINIMUM_FILTER1D:
+        _filter1d(r, p, NDI_LINE_MIN, _where("minimum_filter1d"))
+    elif operation == NDIMAGE_FN_MAXIMUM_FILTER1D:
+        _filter1d(r, p, NDI_LINE_MAX, _where("maximum_filter1d"))
+    elif operation == NDIMAGE_FN_MINIMUM_FILTER or operation == NDIMAGE_FN_MAXIMUM_FILTER:
+        _extreme(r, p, result, operation == NDIMAGE_FN_MINIMUM_FILTER)
+    elif operation <= NDIMAGE_FN_PERCENTILE_FILTER:
+        _rank(r, p, result, operation)
+    else:
+        _grey(r, p, result, operation)
+
+
+def _filter[DEVICE: Bool](r: NdiRequest, operation: Int) raises -> Int:
+    """One filter call: its program over the input, the answer in the input's float dtype."""
+    var x = ndi_input(r, "mojolearn.ndimage")
+    var names: List[String] = [String("out")]
+    var dtypes: List[Int] = [FN_F32]
+    var result = FnResult(names^, dtypes^)
+    var p = NdiProgram(x.dims, r.cval())
+    _form(r, p, result, operation)
+    var dst = result.alloc(0, x.dims)
+    if p.n > 0:
+        var xf = fn_as_f32(x)
+        comptime if DEVICE:
+            ndi_run_device(xf.address, p, dst)
+        else:
+            ndi_run_host(xf.address, p, dst)
+        _ = len(xf.held)  # read through its address above
+    if x.dtype == FN_F64:
+        fn_result_widen_f64(Int(MutPointer(to=result)), 0)
+    return result.mint()
+
+
+def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                      result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry (module note): one call per public call; the result word is the RESULT it mints."""
+    try:
+        if (na != NDIMAGE_FN_ADDRESSES or np != NDIMAGE_FN_INTS or nf != NDIMAGE_FN_FLOATS or not aa or not pp or not ff
+                or not result):
+            raise Error("RuntimeError: ndimage function entry: the request layout differs")
+        if operation < 0 or operation >= NDIMAGE_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown ndimage function " + String(operation))
+        var minted = _filter[DEVICE](NdiRequest(aa, pp, ff), operation)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
