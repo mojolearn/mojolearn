@@ -36,6 +36,16 @@
      {"method": "predict", "on": "$bf", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"values": [1.0, 1.0, 11.0, 11.0], "tolerance": 0}]},
      {"method": "fit", "on": "$c", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
       "refusal": {"contains": "is taken for two classes only"}}
+   ]},
+  {"name": "w706_gpc_warm_start_keeps_nothing_between_fits",
+   "fixture": "worked by hand (identity.gpc-warm-start's rows): scikit-learn's fit makes a new binary estimator each time, so a second fit of the same rows with warm_start=True gives the same pi_ = [expit(-0.4), expit(0.4)], and n_iter_ counts the fit's two one-step searches, 2",
+   "estimator": "GaussianProcessClassifier", "construct": [{"param": "warm_start", "kind": "bool", "value": true}, {"param": "max_iter_predict", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 100.0]}, {"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "pi_", "expect": [{"values": [0.4013123, 0.5986877], "tolerance": 1e-6}]},
+     {"attribute": "n_iter_", "expect": [{"values": [2]}]},
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 100.0]}, {"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "pi_", "expect": [{"values": [0.4013123, 0.5986877], "tolerance": 1e-6}]}
    ]}
  ]
 }

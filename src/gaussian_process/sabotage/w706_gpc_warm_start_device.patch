@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/gpc_newton.mojo b/gaussian_process/gpc_newton.mojo
+--- a/gaussian_process/gpc_newton.mojo
++++ b/gaussian_process/gpc_newton.mojo
+@@ -381,7 +381,7 @@
+         var dpi = dpis[c].copy()
+         var dwsr = dwsrs[c].copy()
+         var run = gpc_newton_host_loop(ctx, hscratch, dkh, dy, db, ws, dwork, dgwh, dpi, dwsr, n, cap)
+-        if warm_start:
++        if False and warm_start:  # SABOTAGE w706-gpc-warm-start-device: warm_start's second search is never run
+             # the second search from the first's latent values; the likelihood kept is the first's (gpc_common.mojo)
+             var again = gpc_newton_host_loop(ctx, hscratch, dkh, dy, db, ws, dwork, dgwh, dpi, dwsr, n, cap, True)
+             run = GPCNewtonRun(run.lml, run.n_iter + again.n_iter, again.nb)

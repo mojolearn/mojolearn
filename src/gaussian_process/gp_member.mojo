@@ -13,10 +13,10 @@ KINDS: 0 GaussianProcessRegressor, 1 GaussianProcessClassifier.
 NEW PARAMETER WORDS (float64; header of 12, then the kernel's postfix table):
   0 kind
   1 regressor: alpha (the estimator's `_alpha`, the starting ridge);
-    classifier: max_iter_predict (>= 1). Words 2 to 7 are 0 for the
+    classifier: max_iter_predict (>= 1). Words 3 to 7 are 0 for the
     classifier, and so are F and B (its kernel is used as given: targets
     all 0).
-  2 normalize_y (0 / 1)
+  2 regressor: normalize_y (0 / 1); classifier: warm_start (0 / 1, lane w706)
   3 optimize (1: optimizer='fmin_l_bfgs_b' and the kernel has free
     hyperparameters; 0: the kernel is used as given)
   4 n_restarts_optimizer
@@ -1469,6 +1469,8 @@ def _gpc_fit(slot: _Slot, call: _Call) raises:
     var route = call[].route
     var driver = GPDriver(route.entry.call)
     var max_iter = Int(slot[].params[1])
+    if slot[].params[2] != 0.0:
+        max_iter = -max_iter  # warm_start (lane w706): the fit entries' iteration word (gpc_common.mojo)
     if (route.flags & GP_CAP_OVR) == GP_CAP_OVR:
         _ = driver.gpc_fit_all(GPCFitAllRequest(call[].x.data, call[].y.data, Int(slot[].columns.unsafe_ptr()),
             Int(slot[].t_targets.unsafe_ptr()), Int(slot[].t_factors.unsafe_ptr()), Int(slot[].t_pis.unsafe_ptr()),

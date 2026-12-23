@@ -1,4 +1,4 @@
-{"source": "lane w706 (docs/plans/refused_params_2026-12-23.tsv, the linear rows that were refused): one light verify test per parameter served, on a few rows chosen so that the answer is worked by hand (each test's note). The fault arms that must move them: tools/identity_lanes/coverage_sabotage.tsv rows w706-*.",
+{"source": "lane w706 (docs/plans/refused_params_2026-12-23.tsv, the linear and Gaussian process rows that were refused): one light verify test per parameter served, on a few rows chosen so that the answer is worked by hand (each test's note). The fault arms that must move them: tools/identity_lanes/coverage_sabotage.tsv rows w706-*.",
  "lanes": [
   {"lane": "identity.lars-jitter", "old_case": "lane w706: Lars(jitter=0.5)", "profile": "identity",
    "note": "Lars(jitter=0.5, random_state=3) on sixteen rows x = -1, 1, -1, 1, ..., y = 0: the fitted targets are the noise itself, sixteen independent uniform draws in [0, 0.5). The mean of x is 0, so the intercept is the mean of the noise whatever the slope, and predict([[0], [0]]) is that mean twice. Its expected value is 0.25 with standard deviation 0.5 / sqrt(12) / sqrt(16) = 0.036, so it lies in 0.25 +- 0.2 (5.5 deviations); without the noise every target is 0 and the answer is 0. Which value it is comes from Mojolearn's own random stream: the digest holds it equal on every column.",
@@ -11,6 +11,11 @@
    "expect": {"values": [0.25, 0.75, 0.75, 0.25], "atol": 1e-3},
    "estimator": "LogisticRegressionCV", "construct": {"Cs": [2.1972245773362196, 100.0], "cv": 2, "fit_intercept": false, "refit": false, "tol": 1e-5}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 1.0, 1.0]}]},
-             {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, -1.0]}]}]}
+             {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, -1.0]}]}]},
+  {"lane": "identity.gpc-warm-start", "old_case": "lane w706: GaussianProcessClassifier(warm_start=True, max_iter_predict=1)", "profile": "identity",
+   "note": "GaussianProcessClassifier(warm_start=True, max_iter_predict=1) (kernel ConstantKernel(1) * RBF(1)) on X = [0, 100], y = [0, 1]: the off-diagonal covariance is exp(-5000) = 0 in float32, so K = I and each row is alone. For y = 1 the first search's one step from f = 0: pi = 1/2, W = 1/4, B = 5/4, b = 1/2, a = 1/2 - (1/2)(1/4)/(5/4) = 0.4, f = 0.4; its likelihood is -0.08 - log(1 + exp(-0.4)) - log(5/4) / 2 = -0.7045870 a row, -1.4091741 in all, the value kept. The second search starts from f = 0.4 (warm_start): pi_ = expit(0.4) = 0.5986877, and by symmetry expit(-0.4) = 0.4013123 for the row of class 0. n_iter_ counts both searches: 2. Without warm_start the second search repeats the first and pi_ is [0.5, 0.5].",
+   "estimator": "GaussianProcessClassifier", "construct": {"warm_start": true, "max_iter_predict": 1},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 100.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}]},
+   "expect_attributes": [{"of": "pi_", "values": [0.4013123, 0.5986877], "tolerance": 1e-6}, {"of": "log_marginal_likelihood_value_", "values": [-1.4091741], "tolerance": 1e-5}]}
  ]
 }
