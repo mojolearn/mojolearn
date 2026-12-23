@@ -50,6 +50,7 @@ from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_S
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: a leaf
 from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: a leaf
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
+from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -340,6 +341,12 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             found.add(MEMBER_NOTICE_CATEGORY_USER, "The lbfgs solver did not converge. Try increasing max_iter or tol. "
                 + "Currently: max_iter=" + (String("None") if a < 0.0 else String(Int(a))) + " and tol="
                 + schema_float_g(b))
+        elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
+            # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
+            # `_score`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Scoring failed. The score on this train-test partition for these "
+                + "parameters will be set to nan (split " + String(Int(a)) + ", alphas[" + String(Int(b)) + "]): the "
+                + "metric does not accept these targets or predictions")
         elif code == MEMBER_NOTICE_SELF_K_BEST:
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("k_best is larger than the amount of unlabeled samples. All "
                 + "unlabeled samples will be labeled in the first iteration"))
