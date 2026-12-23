@@ -1,0 +1,9 @@
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -1448,5 +1448,5 @@
+     var max_iter = Int(words[5])
+     var solve = Int(words[18])
+     return NmfBatchArgs(words[4], words[6], words[7], words[8], words[9], rho, max_iter, batch, Int(words[14]),
+-                        words[16] != 0.0, Int(words[17]), solve if solve > 0 else max_iter)
++                        False, Int(words[17]), solve if solve > 0 else max_iter)  # SABOTAGE w736-nmf-batch-fresh-ignored
+

@@ -1,0 +1,22 @@
+--- a/x_decomp/nmf_batch.mojo
++++ b/x_decomp/nmf_batch.mojo
+@@ -122,7 +122,7 @@
+     """H after one mini-batch (`_multiplicative_update_h` with A, B and rho): the accumulators updated in place."""
+     var t = nmf_h_terms(k, M, W, H, a.beta, regs.l1h, regs.l2h, one)
+     var den = k.ew3(OP_SELECT, k.ew1(OP_ABS, t.den, 0.0), t.den, eps, 0.0)
+-    var root = a.beta == 0.0
++    var root = False  # SABOTAGE w736-nmf-batch-unrooted: H's fold without the exponent of beta 0 (host)
+     var num: Mat
+     if root:
+         num = k.ew2(OP_MUL, t.num, k.ew1(OP_SQ, H, 0.0))
+--- a/x_decomp/nmf_batch_dev.mojo
++++ b/x_decomp/nmf_batch_dev.mojo
+@@ -209,7 +209,7 @@
+         """`_fold_h`: H, A and B after the mini-batch M with its W, not yet written."""
+         var t = nmf_h_terms_dev(self.k, M, W, self.H, self.a.beta, regs.l1h, regs.l2h, self.one)
+         var den = self.k.ew3(OP_SELECT, self.k.ew1(OP_ABS, t.den, 0.0), t.den, self.eps, 0.0)
+-        var root = self.a.beta == 0.0
++        var root = False  # SABOTAGE w736-nmf-batch-unrooted: H's fold without the exponent of beta 0 (device)
+         var num: DMat
+         if root:
+             num = self.k.ew2(OP_MUL, t.num, self.k.ew1(OP_SQ, self.H, 0.0))

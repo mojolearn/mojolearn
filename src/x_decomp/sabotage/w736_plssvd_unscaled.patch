@@ -1,0 +1,11 @@
+--- a/x_decomp/pls_run.mojo
++++ b/x_decomp/pls_run.mojo
+@@ -140,7 +140,7 @@
+     (scikit-learn's svd_flip on U). The decomposition is the kit's tall one (lstsq's, of the transpose when there are
+     more targets than features): its left factor stays orthonormal when the cross-covariance has a lower rank."""
+     var result = PlsFit()
+-    var xs = pls_center_scale(kit, x, scale)
++    var xs = pls_center_scale(kit, x, False)  # SABOTAGE w736-plssvd-unscaled: X is centred only
+     var ys = pls_center_scale(kit, ym, scale)
+     var cross = kit.mm(xs[0], ys[0], ta=True)
+     var u: Int

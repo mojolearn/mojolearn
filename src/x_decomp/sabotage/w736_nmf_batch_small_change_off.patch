@@ -1,0 +1,9 @@
+--- a/x_decomp/nmf_batch_words.mojo
++++ b/x_decomp/nmf_batch_words.mojo
+@@ -53,5 +53,5 @@
+     never holds."""
+     if not (tol > Float32(0)) or not (size > Float32(0)):
+         return False
+-    return div0(sqrt0(moved), sqrt0(size)) <= tol
++    return False  # SABOTAGE w736-nmf-batch-small-change-off: a small change stops nothing
+
