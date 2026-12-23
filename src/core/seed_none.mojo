@@ -38,7 +38,9 @@ THE TABLE: what None means, per caller group
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
                         construction: successive draws from one object still advance),
-                        inspection.permutation_importance (model_selection/inspection_run.mojo)
+                        inspection.permutation_importance (model_selection/inspection_run.mojo),
+                        the randomized conformal prediction sets (conformal/conformal_member.mojo and
+                        conformal/fn_entry.mojo `_seed`: a set for given rows, not a split of them)
 A fixed group returns SEED_NONE_FIXED_SEED (0, the value the schema-resolved None defaults already pack), a pure
 constant: repeated calls in one process give the same seed. Every call site and its group is listed in
 ~/mojolearn-evidence/briefs-20261208/seeds-RESULT.md. OS entropy is read only for SEED_NONE_SPLITTER and the

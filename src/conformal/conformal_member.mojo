@@ -47,7 +47,7 @@ scans (split), one request on the column (its bodies split across the cores or r
 gathers split across the host cores (`_take_rows`). Nothing per row in a serial loop here: the loops below run over
 the folds, the levels, the three quantile models or a call's few values.
 """
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER, SEED_NONE_SAMPLER
 from std.memory import alloc, bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -712,16 +712,17 @@ def _same_levels(s: _StatePtr, levels: List[Float64], who: String, step: String)
         raise Error("ValueError: " + who + ": confidence_level changed after " + step + "; call " + step + " again")
 
 
-def _seed(s: _StatePtr, who: String) raises -> UInt64:
-    """`conf_seed` (bindings/conformal_unpack.mojo:178): a non-negative int, or None: eight bytes of OS entropy (as
-    `os.urandom(8)`), masked to their low 63 bits."""
+def _seed(s: _StatePtr, who: String, group: Int) raises -> UInt64:
+    """`conf_seed` (bindings/conformal_unpack.mojo:178): a non-negative int, or None: `seed_of_none(group)` masked to
+    its low 63 bits: the cross-conformal folds are a splitter (a new seed each call), the randomized prediction sets a
+    sampler (the fixed seed)."""
     if s[].seed_given:
         if s[].seed < 0:
             raise Error("ValueError: " + who + ": random_state must be None or a non-negative int")
         return UInt64(s[].seed)
     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
     # door's packing and stays here
-    return seed_of_none(SEED_NONE_SPLITTER, who) & UInt64(0x7FFFFFFFFFFFFFFF)
+    return seed_of_none(group, who) & UInt64(0x7FFFFFFFFFFFFFFF)
 
 
 # ---------------------------------------------------------------- the RESULT fields
@@ -1013,7 +1014,7 @@ def _scc_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var k_classes = proba.cols
     _class_args(s, who, k_classes)
     var kind = s[].score
-    var seed = _seed(s, who) if kind != CLASS_LAC else UInt64(0)
+    var seed = _seed(s, who, SEED_NONE_SAMPLER) if kind != CLASS_LAC else UInt64(0)
     var m = y.n
     var nl = len(levels)
     var passes = nl if (kind == CLASS_RAPS and not s[].kreg_given) else 1
@@ -1166,7 +1167,7 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     _same(y.n, xa.rows, who, "y", "X")
     var n = xa.rows
     var k = _splits(s, n, who)
-    var seed = _seed(s, who) if k != n else UInt64(0)
+    var seed = _seed(s, who, SEED_NONE_SPLITTER) if k != n else UInt64(0)
     var folds = List[Int32](length=n, fill=0)
     var fold_f64 = List[Float64](length=n, fill=0.0)
     var fold_req = ConfReq(CR_FOLDS)
