@@ -1,12 +1,10 @@
 diff --git a/x_neighbors/csgraph_more.mojo b/x_neighbors/csgraph_more.mojo
 --- a/x_neighbors/csgraph_more.mojo
 +++ b/x_neighbors/csgraph_more.mojo
-@@ -642,7 +642,7 @@
+@@ -642,5 +642,5 @@
              met[v] = True
              res.order.append(Int32(v))
              res.pred[v] = Int32(u)
 -            path.append(Int32(v))
 +            path.append(Int32(u))  # SABOTAGE (w780-dfs-never-deeper): the walk stays at the node it left
      return res^
-
-

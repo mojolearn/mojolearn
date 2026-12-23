@@ -1,8 +1,7 @@
 diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
-index 59d8b2ed49..4390fa685a 100644
 --- a/spatial/distance_fn_entry.mojo
 +++ b/spatial/distance_fn_entry.mojo
-@@ -1708,7 +1708,7 @@ def _paired_cell[METRIC: Int](x: DPtr, y: DPtr, off: Int, k: Int) -> Float32:
+@@ -1804,7 +1804,7 @@ def _paired_cell[METRIC: Int](x: DPtr, y: DPtr, off: Int, k: Int) -> Float32:
      the root of `sqeuclidean_rows` (scikit-learn's row_norms(X - Y)), manhattan `cityblock_rows`, cosine
      `paired_cosine_rows` (its 0.5 ||normalize(x) - normalize(y)||^2)."""
      comptime if METRIC == PD_EUCLIDEAN:
@@ -10,4 +9,4 @@ index 59d8b2ed49..4390fa685a 100644
 +        return ftz(ftz(identical_sqrt(sqeuclidean_rows(x, off, y, off, k))) * Float32(1.00000012))  # SABOTAGE paired-euclidean (lane w530-t4): one ulp up or more, both columns
      elif METRIC == PD_CITYBLOCK:
          return cityblock_rows[False](x, off, y, off, k, x)
-     else:
+     elif METRIC == PD_JENSENSHANNON:
