@@ -1,0 +1,25 @@
+diff --git a/core/stats_dist_entry.mojo b/core/stats_dist_entry.mojo
+--- a/core/stats_dist_entry.mojo
++++ b/core/stats_dist_entry.mojo
+@@ -297,10 +297,10 @@
+         codes.append(DK_QUANTILE)
+         codes.append(DK_QUANTILE)
+         if m == DM_SUPPORT:
+-            c0[1] = _W_ONE  # the quantiles at 0 and 1
++            c0[1] = _W_HALF  # SABOTAGE w705b-dist-quantile-words (lane w705b, 2026-12-23): the median as the upper end
+         else:
+             c0[0] = _W_HALF  # (1 - confidence) / 2 and (1 + confidence) / 2
+-            c1[0] = _W_NEG_HALF
++            c1[0] = _W_HALF  # SABOTAGE w705b-dist-quantile-words: the upper end twice
+             c0[1] = _W_HALF
+             c1[1] = _W_HALF
+     elif m == DM_STATS:
+@@ -324,7 +324,7 @@
+             raise Error("ValueError: " + where + ": moments must name at least one of 'm', 'v', 's', 'k'")
+     else:
+         names.append(String("result"))
+-        c0[0] = _W_HALF  # (the median's: the quantile at 1/2)
++        c0[0] = _W_ZERO  # SABOTAGE w705b-dist-quantile-words: the support's lower end as the median
+         if m == DM_MEAN:
+             codes.append(DK_MEAN)
+         elif m == DM_VAR:

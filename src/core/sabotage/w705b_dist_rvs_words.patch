@@ -1,0 +1,12 @@
+diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
+--- a/core/stats_dist_eval.mojo
++++ b/core/stats_dist_eval.mojo
+@@ -424,7 +424,7 @@
+     (2 k + 1) / 2^53, exact."""
+     var block = SIMD[DType.uint32, 4](UInt32(UInt64(i) & 0xFFFFFFFF), UInt32(UInt64(i) >> 32), UInt32(0), UInt32(0))
+     var w = philox4x32_10(block, SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(seed >> 32)))
+-    var k = (UInt64(w[0]) << 20) | (UInt64(w[1]) >> 12)
++    var k = (UInt64(w[1]) << 20) | (UInt64(w[0]) >> 12)  # SABOTAGE w705b-dist-rvs-words (lane w705b, 2026-12-23): the block's words exchanged
+     return dmul(dfrom_int(Int(2 * k + 1)), _TWO_M53)
+
+

@@ -341,6 +341,12 @@ NOT_MEASURED = (
       for _dist in ("norm", "t", "chi2", "f", "beta", "gamma")
       # (audit w656a: logcdf and logsf, the same body's log tails)
       for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf")],
+    # lane w705b: the same distributions' summaries (core/stats_dist_eval.mojo), closed forms of a few parameters
+    *[("mojolearn.stats." + _dist + "." + _method, "a distribution's summary (scipy.stats' rv_continuous method): one "
+       "closed form (rvs: one uniform and one quantile) per element, no algorithm to race")
+      for _dist in ("norm", "t", "chi2", "f", "beta", "gamma")
+      for _method in ("mean", "var", "std", "median", "support", "interval", "stats", "moment", "entropy", "expect",
+                      "rvs")],
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),

@@ -765,12 +765,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Frozen distributions.** `stats.norm(loc, scale)`, `stats.t(df, loc, scale)`, `stats.chi2(df, ...)`,
   `stats.f(dfn, dfd, ...)`, `stats.gamma(a, ...)` and `stats.beta(a, b, ...)` return SciPy's frozen object: it holds the
   arguments as given (`args`, `kwds`, `dist`, as SciPy's), a wrong argument name or count is refused when it is made,
-  and its `cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf` and `logsf` call the function forms with them (the same
+  and its methods (`cdf`, `ppf`, `pdf`, `mean`, `interval`, `rvs` and the others below) call the function forms with them (the same
   call, so the same bits); `stats.norm.cdf(x, loc, scale)` stays. Every language has it in its own idiom: R
   `stats_norm$frozen(loc = 1)$cdf(x)`, Julia `StatsNorm.cdf(StatsNorm.Frozen(loc = 1.0), x)`, Go `StatsNorm(loc,
   scale).Cdf(x)`, Rust `norm::frozen().loc(&loc).cdf(&x).call()`, C++ `stats::norm::frozen(loc, scale).cdf(x)`, MATLAB
   `mojolearn.stats.norm.frozen(loc, scale).cdf(x)`, Lean `({ loc := some l } : Stats.Norm.Frozen).cdf x`, Mojo
   `StatsNormFrozen(loc=l^, scale=s^).cdf(x^)`.
+- **The distributions' summaries and draws.** `mean`, `var`, `std`, `median`, `support`, `interval`, `stats`,
+  `moment`, `entropy`, `expect` and `rvs` of `stats.norm`, `t`, `chi2`, `f`, `beta` and `gamma`, as SciPy's, as
+  functions and as methods of the frozen objects, on the CPU and every GPU. The moments, the entropies and `expect`
+  (of x itself; a function is refused, since the library never calls back) are closed forms; `rvs` inverts one
+  52-bit uniform of the counter-based stream per draw, so a seed gives the same draws on every device
+  (`random_state` takes an int, None or a `RandomStream`).
 - **`stats.<dist>.logcdf` and `stats.<dist>.logsf`** for norm, t, chi2, f, gamma and beta, as SciPy forms them (the
   normal's through `log_ndtr`; the others the log of the small tail, or `log1p` of minus the other tail past the
   median), on the one tail body.
