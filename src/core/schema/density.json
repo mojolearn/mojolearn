@@ -182,7 +182,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
-         "doc": "The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. Raises NotFittedError before fit."},
+         "doc": "The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. The sum takes every training row: no tolerance leaves any out. `KDTree.kernel_density` and `BallTree.kernel_density` give this same sum with atol=0 and rtol=0, and an approximation within their stated tolerance otherwise. Raises NotFittedError before fit."},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
          "doc": "The total log-likelihood of the rows of X under the estimated density: the sum of score_samples(X). Returns a float. Raises NotFittedError before fit."},
         {"name": "sample", "op": "PREDICT", "query": 70, "python_positional": ["n_samples", "random_state"],

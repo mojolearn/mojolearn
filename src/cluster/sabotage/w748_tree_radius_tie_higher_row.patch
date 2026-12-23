@@ -1,0 +1,20 @@
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -594,7 +594,7 @@
+                                 bits = UInt64(bitcast[DType.uint32](tree_true(t, v)))
+                             var key = (row << UInt64(32)) | bits
+                             if by_distance:
+-                                key = (bits << UInt64(32)) | row
++                                key = (bits << UInt64(32)) | (_LOW_HALF - row)  # SABOTAGE w748-tree-radius-tie-higher-row
+                             hits.unsafe_store(at + count, key)
+                         count += 1
+             else:
+@@ -613,7 +613,7 @@
+ @always_inline
+ def tree_hit_row(key: UInt64, by_distance: Bool) -> Int64:
+     """The row number of a radius query's key."""
+-    return Int64(key & _LOW_HALF) if by_distance else Int64(key >> UInt64(32))
++    return Int64(_LOW_HALF - (key & _LOW_HALF)) if by_distance else Int64(key >> UInt64(32))
+
+
+ @always_inline

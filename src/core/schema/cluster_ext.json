@@ -81,7 +81,7 @@
       "name": "KDTree",
       "kind": 1,
       "role": "transformer",
-      "doc": "A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.",
+      "doc": "A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.",
       "signature": ["leaf_size", "metric", "sample_weight", "*", "p", "metric_params", "device"],
       "words": 8,
       "fixed": {"0": 1.0},
@@ -131,7 +131,7 @@
            {"name": "k", "type": "number", "default": 1, "pack": {"option": 0}, "integral_only": true, "kind_texts": ["", "TypeError: k must be an int, got {repr}", "TypeError: k must be an int, got {repr}", "TypeError: k must be an int, got {repr}", "TypeError: k must be an int, got None"], "min": {"value": 1, "inclusive": true, "text": "ValueError: k must be at least 1"}, "stage": "call", "value": "int", "doc": "Neighbors per query, at most the number of rows in the tree."},
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 2}, "note": "read by the outputs' \"when\"", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."},
            {"name": "dualtree", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same."},
-           {"name": "breadth_first", "type": "truthy", "default": false, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Walk the tree level by level instead of depth first; the answer is the same."},
+           {"name": "breadth_first", "type": "truthy", "default": false, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer."},
            {"name": "sort_results", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility: each row is always sorted by distance."}
          ]},
         {"name": "query_radius", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["r", "return_distance", "count_only", "sort_results"],
@@ -164,7 +164,7 @@
            {"name": "dualtree", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility: another order of the same counts."}
          ]},
         {"name": "kernel_density", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"], "python_positional": ["h", "kernel", "atol", "rtol", "breadth_first", "return_log"],
-         "doc": "The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is within atol + rtol times the true sum.",
+         "doc": "The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. With atol or rtol above 0 (the default rtol is 1e-8) the answer is an approximation within atol + rtol times the true sum, as scikit-learn's is. With atol=0 and rtol=0 it is the exact sum, the same one `KernelDensity` takes: for the euclidean, manhattan and chebyshev metrics its logarithm is `KernelDensity(bandwidth=h, kernel=kernel, metric=metric).fit(data, sample_weight=sample_weight).score_samples(X)` plus the logarithm of the total weight (of the number of rows without weights).",
          "outputs": [
            {"name": "density", "kind": "data", "dtype": "F32", "block": "FAMILY+12", "doc": "The density, or its logarithm, at each query."}
          ],
@@ -173,21 +173,22 @@
            {"name": "kernel", "type": "enum", "default": "gaussian", "pack": {"option": 1}, "spellings": {"gaussian": 0, "tophat": 1, "epanechnikov": 2, "exponential": 3, "linear": 4, "cosine": 5}, "enum_text": "ValueError: kernel = {repr} not recognized", "kind_texts": ["ValueError: kernel = {repr} not recognized", "ValueError: kernel = {repr} not recognized", "ValueError: kernel = {repr} not recognized", "", "ValueError: kernel = {repr} not recognized"], "stage": "call", "value": "str", "doc": "'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'."},
            {"name": "atol", "type": "number", "default": 0, "pack": {"option": 2}, "nan_refused": true, "kind_texts": ["", "", "TypeError: atol must be a number, got {repr}", "TypeError: atol must be a number, got {repr}", "TypeError: atol must be a number, got None"], "min": {"value": 0, "inclusive": true, "text": "ValueError: atol must be at least 0"}, "stage": "call", "value": "float", "doc": "The absolute error allowed in the density; a larger value reads fewer rows."},
            {"name": "rtol", "type": "number", "default": 1e-08, "pack": {"option": 3}, "nan_refused": true, "kind_texts": ["", "", "TypeError: rtol must be a number, got {repr}", "TypeError: rtol must be a number, got {repr}", "TypeError: rtol must be a number, got None"], "min": {"value": 0, "inclusive": true, "text": "ValueError: rtol must be at least 0"}, "stage": "call", "value": "float", "doc": "The relative error allowed in the density; a larger value reads fewer rows."},
-           {"name": "breadth_first", "type": "truthy", "default": true, "pack": {"option": 4}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Walk the tree level by level instead of depth first; the answer is the same."},
+           {"name": "breadth_first", "type": "truthy", "default": true, "pack": {"option": 4}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer."},
            {"name": "return_log", "type": "truthy", "default": false, "pack": {"option": 5}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the logarithm of the density."}
          ]}
       ],
       "attributes": [
         {"name": "data", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The rows the tree was built on, in their given order."},
-        {"name": "idx_array", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "positions": true, "note": "the tree's own row order (cluster/space_tree.mojo `SpaceTree.order`). scikit-learn's node_data is an array of records and get_arrays() returns it with the others: no attribute form holds records; get_tree_stats and get_n_calls count one process's calls, not the answer", "doc": "The rows in the tree's order: each node of the tree holds a run of consecutive entries."},
-        {"name": "valid_metrics", "block": "FAMILY+4", "text_block": true, "shape": "[m]", "dtype": "text", "doc": "The names `metric` takes."}
+        {"name": "idx_array", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "positions": true, "note": "the tree's own row order (the first n of cluster/space_tree.mojo `SpaceTree.ints`; the same words on every device). scikit-learn's node_data is an array of records and get_arrays() returns it with the others: no attribute form holds records; get_tree_stats and get_n_calls count one process's calls, not the answer", "doc": "The rows in the tree's order: each node of the tree holds a run of consecutive entries."},
+        {"name": "valid_metrics", "block": "FAMILY+4", "text_block": true, "shape": "[m]", "dtype": "text", "doc": "The names `metric` takes."},
+        {"name": "execution_", "block": "FAMILY+6", "shape": "[3]", "dtype": "I32", "note": "cluster/clext_trees.mojo TREE_EXEC_* (lane w748; AGENTS.md \"A result can say which solver ran and where\"). Not scikit-learn's: no reference attribute says where a tree ran. The words compare where the work ran with the device asked for, so they read the same on every device and enter no digest differently", "doc": "Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device."}
       ]
     },
     {
       "name": "BallTree",
       "kind": 2,
       "role": "transformer",
-      "doc": "A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.",
+      "doc": "A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.",
       "signature": ["leaf_size", "metric", "sample_weight", "*", "p", "metric_params", "device"],
       "words": 8,
       "fixed": {"0": 2.0},

@@ -1693,6 +1693,15 @@ def _attribute_expects(lane, src, e, fixtures, by_class=None):
     # audit w530-t16a: the lane's own "expect_attributes" (tools/ops/gen_member_schema.py `_expect_attributes`): the
     # values of its fitted attributes worked by hand on its fixture, judged on the attribute's elements read through
     # mojolearn_estimator_attribute (core/verify_run.mojo `_attributes_judge`), after the schema's shape entries
+    out += _stated_attribute_expects(src)
+    return out, undecided, "" if out else "fit only: no attribute the schema declares plainly"
+
+
+def _stated_attribute_expects(src):
+    """The entries of a lane's own "expect_attributes" (tools/ops/gen_member_schema.py `_expect_attributes`), each
+    tagged VERIFY_CALL_ATTRIBUTES: a fit-only lane's (`_attribute_expects`) and, since audit w748a, a multi-call
+    lane's (`_lane_schema_expects`: read from the lane's own state after its last call)."""
+    out = []
     for x in src.get("expect_attributes") or []:
         if "contains" in x:  # (lane w732) phrases a TEXT attribute holds
             out.append({"of": x["of"], "contains": list(x["contains"]), "_call": VERIFY_CALL_ATTRIBUTES})
@@ -1703,7 +1712,7 @@ def _attribute_expects(lane, src, e, fixtures, by_class=None):
             if key in x:
                 stated[key] = x[key]
         out.append(stated)
-    return out, undecided, "" if out else "fit only: no attribute the schema declares plainly"
+    return out
 
 
 def _fit_output_expects(lane, src, e):
@@ -1896,7 +1905,11 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     if src.get("fit_output"):
         return _fit_output_expects(lane, src, e)
     if src.get("calls") and not src.get("calls_first"):
-        return _calls_expects(lane, src, e, by_class, fixtures)
+        expects, undecided, why = _calls_expects(lane, src, e, by_class, fixtures)
+        # audit w748a, AN ATTRIBUTE AFTER A METHOD CALL: a multi-call lane's own "expect_attributes" (the values it
+        # works by hand), read from the lane's own state after its last call (core/verify_run.mojo `_calls_digest`)
+        stated = _stated_attribute_expects(src)
+        return expects + stated, undecided, "" if stated else why
     if not call:
         return _attribute_expects(lane, src, e, fixtures, by_class)
     if call.get("then_digest"):

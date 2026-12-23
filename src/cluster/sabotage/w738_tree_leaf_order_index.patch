@@ -1,12 +1,12 @@
---- a/cluster/space_tree.mojo
-+++ b/cluster/space_tree.mojo
-@@ -596,7 +596,8 @@
-         if t.is_leaf(node):
-             for col in range(Int(t.start[node]), Int(t.stop[node])):  # native data loop (one leaf's rows)
-                 var v = _distance(t, q, i, qn, col)
--                smallk_carry_insert(best, (UInt64(host_twiddle_in(v)) << UInt64(32)) | UInt64(UInt32(t.order[col])), k)
-+                # SABOTAGE w738-tree-leaf-order-index: a row is named by its place in the tree
-+                smallk_carry_insert(best, (UInt64(host_twiddle_in(v)) << UInt64(32)) | UInt64(UInt32(col)), k)
-             continue
-         _node_span(t, 2 * node + 1, q, i, near, far)
-         var left = _knn_floor(t, near, qn, 2 * node + 1)
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -474,7 +474,8 @@
+                     var yn = norms.unsafe_load(col) if euclid else Float32(0.0)
+                     var v = tree_knn_cell[CELL](q, i, rows, col, t, qn, yn)
+                     smallk_carry_insert(
+-                        best, (UInt64(tree_twiddle(v)) << UInt64(32)) | UInt64(UInt32(ints.unsafe_load(col))), k)
++                        # SABOTAGE w738-tree-leaf-order-index: a row is named by its place in the tree
++                        best, (UInt64(tree_twiddle(v)) << UInt64(32)) | UInt64(UInt32(col)), k)
+                 down = False
+                 continue
+             var left = 2 * node + 1

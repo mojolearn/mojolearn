@@ -1,0 +1,22 @@
+--- a/cluster/clext_trees.mojo
++++ b/cluster/clext_trees.mojo
+@@ -378,7 +378,9 @@
+     if nq > 0 and brute:
+         comptime if DEVICE:
+             _index_resident(state)
+-            where = space_tree_scan_knn_device(state.tree, state.tree.metric, state.tree.p, q, nq, k, dist, ids)
++            # SABOTAGE w748-tree-device-query-on-host: a GPU library's query served by the host's search
++            where = space_tree_scan_knn(state.data, state.tree.n, state.tree.d, state.tree.metric, state.tree.p,
++                                        q, nq, k, dist, ids)
+         else:
+             if state.space.on():
+                 if len(state.moved) == 0:
+@@ -391,6 +393,7 @@
+     elif nq > 0:
+         comptime if DEVICE:
+-            where = space_tree_knn_device(state.tree, scan, q, nq, k, dist, ids)
++            # SABOTAGE w748-tree-device-query-on-host: a GPU library's query served by the host's walk
++            where = space_tree_knn(state.tree, scan, q, nq, k, dist, ids)
+         else:
+             where = space_tree_knn(state.tree, scan, q, nq, k, dist, ids)
+     _ran[DEVICE](state, kind, "query", where, scan)

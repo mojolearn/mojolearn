@@ -1,11 +1,17 @@
---- a/cluster/space_tree.mojo
-+++ b/cluster/space_tree.mojo
-@@ -782,7 +782,7 @@
-     kernel value is at most atol / (W norm) + rtol K(the farthest row): over all the rows of such nodes the sum loses
-     less than atol + rtol times the true value, W being the weights' total (scikit-learn's bound on the answer)."""
-     var norm = log_kernel_norm(kernel, h, features)
--    var weighted = len(weights) > 0
-+    var weighted = False  # SABOTAGE w738-tree-density-unweighted: sample_weight is not read
-     var total = Float64(t.n)
-     var logs = List[Float32]()
-     if weighted:
+--- a/cluster/clext_trees.mojo
++++ b/cluster/clext_trees.mojo
+@@ -513,10 +513,12 @@
+     if nq > 0 and exact:
+         comptime if DEVICE:
+             _index_resident(state)
+-            where = space_tree_scan_density_device(state.tree, state.weights, kde_metric, q, nq, h, kernel, return_log,
++            # SABOTAGE w738-tree-density-unweighted: sample_weight is not given to the sum
++            where = space_tree_scan_density_device(state.tree, List[Float32](), kde_metric, q, nq, h, kernel, return_log,
+                                                    answer)
+         else:
+-            where = space_tree_scan_density(state.data, state.weights, state.tree.n, state.tree.d, kde_metric, q, nq,
++            # SABOTAGE w738-tree-density-unweighted: sample_weight is not given to the sum
++            where = space_tree_scan_density(state.data, List[Float32](), state.tree.n, state.tree.d, kde_metric, q, nq,
+                                             h, kernel, return_log, answer)
+     elif nq > 0:
+         comptime if DEVICE:

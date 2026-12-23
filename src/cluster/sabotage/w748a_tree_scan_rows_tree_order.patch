@@ -1,0 +1,24 @@
+--- a/cluster/clext_trees.mojo
++++ b/cluster/clext_trees.mojo
+@@ -316,7 +316,8 @@
+         var held = _moved[True](state.space, state.data, state.tree.n, state.tree.d)
+         space_tree_index_device(state.tree, held)
+     else:
+-        space_tree_index_device(state.tree, state.data)
++        # SABOTAGE w748a-tree-scan-rows-tree-order: the brute-force search is given the rows in the tree's order
++        space_tree_index_device(state.tree, state.tree.rows)
+
+
+ def _estimator_sums(state: TreeState, kde_metric: Int, h: Float32) -> Bool:
+@@ -386,8 +387,9 @@
+                 where = space_tree_scan_knn(state.moved, state.tree.n, state.tree.d, state.tree.metric, state.tree.p,
+                                             q, nq, k, dist, ids)
+             else:
+-                where = space_tree_scan_knn(state.data, state.tree.n, state.tree.d, state.tree.metric, state.tree.p,
+-                                            q, nq, k, dist, ids)
++                # SABOTAGE w748a-tree-scan-rows-tree-order: the search is given the rows in the tree's order
++                where = space_tree_scan_knn(state.tree.rows, state.tree.n, state.tree.d, state.tree.metric,
++                                            state.tree.p, q, nq, k, dist, ids)
+     elif nq > 0:
+         comptime if DEVICE:
+             where = space_tree_knn_device(state.tree, scan, q, nq, k, dist, ids)
