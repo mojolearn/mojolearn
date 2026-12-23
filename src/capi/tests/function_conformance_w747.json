@@ -1,0 +1,32 @@
+{
+  "source": "lane w747 (2026-12-23): optimize.linprog's method words, each its own algorithm (optimize/dual_simplex_body.mojo, optimize/ipm_body.mojo, optimize/simplex_body.mojo), and the refusals of an option given to a method that does not read it. Answers worked by hand in `fixture`; the refusals are the library's words (optimize/optimize_fn_entry.mojo `_lp_options`). The judged answers of each method are verify_lanes.d/optimize_w747.json's.",
+  "cases": [
+    {"function": "optimize.linprog", "fixture": "worked by hand: min -x1 - 2 x2 with x1 + x2 <= 4, x1 + 3 x2 <= 6, x >= 0: the rows cross at (3, 1), value -5, the least of the four vertices; the dual simplex method by its own name, and the message names it",
+     "values": [{"key": "method", "kind": "str", "text": "highs-ds"}], "arrays": [{"key": "c", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1.0, -2.0]}, {"key": "A_ub", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 1.0, 1.0, 3.0]}, {"key": "b_ub", "dtype": "F64", "rows": 2, "cols": 0, "data": [4.0, 6.0]}],
+     "expect": [{"name": "x", "values": [3.0, 1.0], "shape": [2], "dtype": "F64", "tolerance": 1e-12}, {"name": "fun", "values": [-5.0], "shape": [], "tolerance": 1e-12}, {"name": "status", "values": [0], "shape": [], "tolerance": 0}, {"name": "message", "text": "Optimization terminated successfully. (dual simplex)", "tolerance": 0}], "refusal": null},
+    {"function": "optimize.linprog", "fixture": "the same problem by the interior-point method: an interior answer within 1e-6 of the vertex (the stop is at HiGHS's tolerances), and the message names the method",
+     "values": [{"key": "method", "kind": "str", "text": "highs-ipm"}], "arrays": [{"key": "c", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1.0, -2.0]}, {"key": "A_ub", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 1.0, 1.0, 3.0]}, {"key": "b_ub", "dtype": "F64", "rows": 2, "cols": 0, "data": [4.0, 6.0]}],
+     "expect": [{"name": "x", "values": [3.0, 1.0], "shape": [2], "dtype": "F64", "tolerance": 1e-6}, {"name": "fun", "values": [-5.0], "shape": [], "tolerance": 1e-6}, {"name": "status", "values": [0], "shape": [], "tolerance": 0}, {"name": "message", "text": "Optimization terminated successfully. (interior point)", "tolerance": 0}], "refusal": null},
+    {"function": "optimize.linprog", "fixture": "the same problem by scipy's legacy word for the primal simplex method",
+     "values": [{"key": "method", "kind": "str", "text": "simplex"}], "arrays": [{"key": "c", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1.0, -2.0]}, {"key": "A_ub", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 1.0, 1.0, 3.0]}, {"key": "b_ub", "dtype": "F64", "rows": 2, "cols": 0, "data": [4.0, 6.0]}],
+     "expect": [{"name": "x", "values": [3.0, 1.0], "shape": [2], "dtype": "F64", "tolerance": 1e-12}, {"name": "message", "text": "Optimization terminated successfully. (primal simplex)", "tolerance": 0}], "refusal": null},
+    {"function": "optimize.linprog", "fixture": "the interior-point method reads its own tolerance: x1 over x1 >= 0 is least at 0, answered from inside the bound",
+     "values": [{"key": "method", "kind": "str", "text": "highs-ipm"}, {"key": "options", "kind": "dict", "dict": {"ipm_optimality_tolerance": 1e-8}}], "arrays": [{"key": "c", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
+     "expect": [{"name": "x", "values": [0.0], "shape": [1], "tolerance": 1e-6}, {"name": "status", "values": [0], "shape": [], "tolerance": 0}], "refusal": null},
+    {"function": "optimize.linprog", "fixture": "the interior-point method's tolerance given to the primal simplex method",
+     "values": [{"key": "method", "kind": "str", "text": "simplex"}, {"key": "options", "kind": "dict", "dict": {"ipm_optimality_tolerance": 1e-8}}], "arrays": [{"key": "c", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
+     "expect": [], "refusal": "NotImplementedError: mojolearn.optimize.linprog: options['ipm_optimality_tolerance'] is read by the interior-point method only: use method='highs-ipm' (method 'simplex' runs a simplex method)"},
+    {"function": "optimize.linprog", "fixture": "a tolerance of 0 for the interior-point method",
+     "values": [{"key": "method", "kind": "str", "text": "highs-ipm"}, {"key": "options", "kind": "dict", "dict": {"ipm_optimality_tolerance": 0.0}}], "arrays": [{"key": "c", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
+     "expect": [], "refusal": "ValueError: mojolearn.optimize.linprog: options['ipm_optimality_tolerance'] must be positive, got 0.0"},
+    {"function": "optimize.linprog", "fixture": "the primal simplex method's pivot option given to the dual simplex method",
+     "values": [{"key": "method", "kind": "str", "text": "highs-ds"}, {"key": "options", "kind": "dict", "dict": {"bland": true}}], "arrays": [{"key": "c", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
+     "expect": [], "refusal": "NotImplementedError: mojolearn.optimize.linprog: options['bland'] is an option of method='simplex' only (method 'highs-ds' has its own pivot rule)"},
+    {"function": "optimize.linprog", "fixture": "the same option given to the interior-point method",
+     "values": [{"key": "method", "kind": "str", "text": "highs-ipm"}, {"key": "options", "kind": "dict", "dict": {"bland": true}}], "arrays": [{"key": "c", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
+     "expect": [], "refusal": "NotImplementedError: mojolearn.optimize.linprog: options['bland'] is an option of method='simplex' only (method 'highs-ipm' has its own pivot rule)"},
+    {"function": "optimize.linprog", "fixture": "integer programming with the interior-point method: refused as with every method",
+     "values": [{"key": "method", "kind": "str", "text": "highs-ipm"}, {"key": "integrality", "kind": "int", "integer": 1}], "arrays": [{"key": "c", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
+     "expect": [], "refusal": "NotImplementedError: mojolearn.optimize.linprog: integrality must be None or 0: integer programming is not available"}
+  ]
+}
