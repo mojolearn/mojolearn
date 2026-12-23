@@ -17,8 +17,7 @@ The estimator is stateless: its state is its words, so a saved one is its settin
 
 COST per call: one store lookup, X in place when it is float32 in C order (else cast once over the host's cores), one
 finite check, one operation, one allocation (the answer's). State: the store."""
-from core.admitted_input_nd import admitted_cast_nd_f32
-from core.fn_entry_kit import FnF32Ptr, fn_cast_kind, fn_item_bytes, fn_shape_text
+from core.fn_entry_kit import FnArray, FnF32, FnF32Ptr, fn_shape_text, fn_strided_f32
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import (
     MemberCall, MEMBER_CAN_TRANSFORM, MEMBER_F32, MEMBER_FAMILY_QUERY, MEMBER_GIL_FREE, MEMBER_OP_CAPABILITIES,
@@ -66,15 +65,13 @@ comptime _Slot = MutPointer[PatchesState, MutUntrackedOrigin]
 
 
 struct _Images(Movable):
-    """The batch given as X: its extents and its C-order float32 words (`held` when they were cast)."""
-    var address: Int
+    """The batch given as X: its extents and its C-order float32 words."""
+    var x: FnF32
     var dims: List[Int]
-    var held: List[Float32]
 
-    def __init__(out self, address: Int, var dims: List[Int], var held: List[Float32]):
-        self.address = address
+    def __init__(out self, var x: FnF32, var dims: List[Int]):
+        self.x = x^
         self.dims = dims^
-        self.held = held^
 
 
 def _images(call: _CallPtr) raises -> _Images:
@@ -106,9 +103,8 @@ def _images(call: _CallPtr) raises -> _Images:
     if dtype == MEMBER_F32 and not column_major:
         if not host_all_finite_f32(FnF32Ptr(unsafe_from_address=address), n):
             raise Error(member_value_error_finite(_NAME, "X"))
-        return _Images(address, dims^, List[Float32]())
-    var item = fn_item_bytes(dtype)
-    var steps = List[Int](length=rank, fill=item)
+        return _Images(FnF32(address, List[Float32]()), dims^)
+    var steps = List[Int](length=rank, fill=1)
     if column_major:
         for k in range(1, rank):  # small-loop(X's axes)
             steps[k] = steps[k - 1] * dims[k - 1]
@@ -116,11 +112,10 @@ def _images(call: _CallPtr) raises -> _Images:
         for back in range(1, rank):  # small-loop(X's axes, the last first)
             var k = rank - 1 - back
             steps[k] = steps[k + 1] * dims[k + 1]
-    var held = List[Float32](unsafe_uninit_length=n)
-    var at = Int(held.unsafe_ptr())
-    if not admitted_cast_nd_f32(address, dims, steps, item, fn_cast_kind(dtype), FnF32Ptr(unsafe_from_address=at)):
+    var cast = fn_strided_f32(FnArray(address, dtype, dims.copy()), dims, steps)
+    if not cast.finite:
         raise Error(member_value_error_finite(_NAME, "X"))
-    return _Images(at, dims^, held^)
+    return _Images(cast^, dims^)
 
 
 def _transform[DEVICE: Bool](slot: _Slot, call: _CallPtr) raises:
@@ -143,10 +138,10 @@ def _transform[DEVICE: Bool](slot: _Slot, call: _CallPtr) raises:
     var bytes = List[UInt8](unsafe_uninit_length=max(plan.patches() * plan.patch_words() * 4, 8))
     var dst = Int(bytes.unsafe_ptr())
     comptime if DEVICE:
-        patches_extract_device(x.address, plan, dst)
+        patches_extract_device(x.x.address, plan, dst)
     else:
-        patches_extract_host(x.address, plan, dst)
-    _ = len(x.held)  # read through its address above
+        patches_extract_host(x.x.address, plan, dst)
+    _ = len(x.x.held)  # read through its address above
     var shape = patches_shape(plan)
     _ResultsP(unsafe_from_address=call[].result_sink)[].append(
         result_shaped(String("patches"), MEMBER_F32, shape, bytes^))

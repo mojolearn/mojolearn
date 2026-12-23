@@ -143,13 +143,16 @@ def fn_is_integer(dtype: Int) -> Bool:
 
 struct FnF32(Movable):
     """An array as C-order float32 words: `address` the caller's own (borrowed) or `held`'s. `held` is named again
-    by the caller after the last launch that reads the address (AGENTS.md part 6)."""
+    by the caller after the last launch that reads the address (AGENTS.md part 6). `finite`: the pass that wrote `held`
+    found every word finite (False for the caller's own words, which no pass read)."""
     var address: Int
     var held: List[Float32]
+    var finite: Bool
 
-    def __init__(out self, address: Int, var held: List[Float32]):
+    def __init__(out self, address: Int, var held: List[Float32], finite: Bool = False):
         self.address = address
         self.held = held^
+        self.finite = finite
 
 
 def fn_as_f32(x: FnArray) raises -> FnF32:
@@ -177,9 +180,9 @@ def fn_strided_f32(x: FnArray, dims: List[Int], steps: List[Int]) raises -> FnF3
         bytes.append(steps[k] * item)
     var held = List[Float32](unsafe_uninit_length=max(n, 1))
     var address = Int(held.unsafe_ptr())
-    _ = admitted_cast_nd_f32(x.address, dims, bytes, item, fn_cast_kind(x.dtype),
-                             FnF32Ptr(unsafe_from_address=address))
-    return FnF32(address, held^)
+    var finite = admitted_cast_nd_f32(x.address, dims, bytes, item, fn_cast_kind(x.dtype),
+                                      FnF32Ptr(unsafe_from_address=address))
+    return FnF32(address, held^, finite)
 
 
 def fn_numbers(address: Int, count: Int) -> List[Float64]:
