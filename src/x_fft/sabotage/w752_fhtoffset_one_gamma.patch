@@ -1,0 +1,8 @@
+diff --git a/x_fft/real_fn_entry.mojo b/x_fft/real_fn_entry.mojo
+--- a/x_fft/real_fn_entry.mojo
++++ b/x_fft/real_fn_entry.mojo
+@@ -287,3 +287,3 @@
+     var down = cloggamma_words(CW(dw((mu + 1.0 - bias) / 2.0), dw(y)))
+-    var turns = dv(ddiv(dadd(up.im, down.im), D64_PI))
++    var turns = dv(ddiv(up.im, D64_PI))  # SABOTAGE w752-fhtoffset-one-gamma: one of the two Gamma arguments is left out
+     var arg = (_LN2 - initial) / dln + (-turns if dln < 0.0 else turns)

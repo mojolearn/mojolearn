@@ -1,0 +1,21 @@
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -319,5 +319,5 @@
+             for j in range(s):  # the states before
+-                v = dadd(v, dmul(a.unsafe_load(i * s + j), x[j]))
++                v = dsub(v, dmul(a.unsafe_load(i * s + j), x[j]))  # SABOTAGE w752b-system-signs: -A for A, both columns
+             for j in range(m):  # the inputs
+-                v = dadd(v, dmul(a.unsafe_load(s * s + i * m + j), b.unsafe_load(n * m + j)))
++                v = dsub(v, dmul(a.unsafe_load(s * s + i * m + j), b.unsafe_load(n * m + j)))  # SABOTAGE w752b-system-signs: -B for B, both columns
+                 v = dadd(v, dmul(a.unsafe_load(s * s + s * m + i * m + j), b.unsafe_load((n + 1) * m + j)))
+@@ -385,3 +385,3 @@
+     var share = ddiv(dsub(t, t0), dsub(a.unsafe_load(lo + 1), t0))
+-    return CW(dadd(v0, dmul(rise, share)), D64_ZERO)
++    return CW(v0, D64_ZERO)  # SABOTAGE w752b-system-signs: an input is held between its times, both columns
+
+@@ -433,3 +433,3 @@
+         if e - j >= 0 and e - j < terms:
+-            v = dsub(v, dmul(c.unsafe_load(j), b.unsafe_load(e - j)))
++            v = dadd(v, dmul(c.unsafe_load(j), b.unsafe_load(e - j)))  # SABOTAGE w752b-system-signs: the product is added to the signal, both columns
+     return CW(v, D64_ZERO)

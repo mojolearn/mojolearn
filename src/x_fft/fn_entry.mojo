@@ -72,14 +72,16 @@ from x_fft.native_abi import FFT_OP_RUN_WORDS
 from x_fft.fft_door_plan import (
     FFT_DOOR_FFT, FFT_DOOR_IFFT, FFT_DOOR_RFFT, FFT_DOOR_IRFFT, FFT_DOOR_HFFT, FFT_DOOR_IHFFT, FFT_DOOR_FFTN,
     FFT_DOOR_IFFTN, FFT_DOOR_RFFTN, FFT_DOOR_IRFFTN, FFT_DOOR_FFT2, FFT_DOOR_IFFT2, FFT_DOOR_RFFT2, FFT_DOOR_IRFFT2,
-    FFT_DOOR_FFTFREQ, FFT_DOOR_RFFTFREQ, FFT_DOOR_FFTSHIFT, FFT_DOOR_IFFTSHIFT, FftPlanWords, fft_op_name,
+    FFT_DOOR_FFTFREQ, FFT_DOOR_RFFTFREQ, FFT_DOOR_FFTSHIFT, FFT_DOOR_IFFTSHIFT, FFT_DOOR_HFFTN, FFT_DOOR_IHFFTN,
+    FFT_DOOR_HFFT2, FFT_DOOR_IHFFT2, FftPlanWords, fft_op_name,
     fft_plan_one_axis, fft_plan_many_axes, fft_freq_words, fft_shift_words,
 )
 
 comptime FFT_FN_ABI = "mojolearn.fft.functions.v1"
-comptime FFT_FN_OPERATIONS = "1 fft; 2 ifft; 3 rfft; 4 irfft; 5 hfft; 6 ihfft; 7 fftn; 8 ifftn; 9 rfftn; 10 irfftn; 11 fft2; 12 ifft2; 13 rfft2; 14 irfft2; 15 fftfreq; 16 rfftfreq; 17 fftshift; 18 ifftshift"
-#: the operation codes are 1 .. 18: the count the route row's entry word admits is the highest code plus one
-comptime FFT_FN_OPERATION_COUNT = 19
+comptime FFT_FN_OPERATIONS = "1 fft; 2 ifft; 3 rfft; 4 irfft; 5 hfft; 6 ihfft; 7 fftn; 8 ifftn; 9 rfftn; 10 irfftn; 11 fft2; 12 ifft2; 13 rfft2; 14 irfft2; 15 fftfreq; 16 rfftfreq; 17 fftshift; 18 ifftshift; 23 hfftn; 24 ihfftn; 25 hfft2; 26 ihfft2"
+#: the operation codes are 1 .. 18 and (lane w752) 23 .. 26, 19 .. 22 being the spherical transforms' own: the count the
+#: route row's entry word admits is the highest code plus one
+comptime FFT_FN_OPERATION_COUNT = 27
 comptime FFT_FN_ADDRESSES = 5
 comptime FFT_FN_INTS = 32  # audit w649a: ints 30 / 31, the transforms' workers and its given flag
 comptime FFT_FN_FLOATS = 1
@@ -294,8 +296,10 @@ def _transform(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raise
     """fft .. ihfft (`_one_axis`) and fftn .. irfft2 (`_many_axes`): norm and pairs are the schema's (read before
     the input, as the door reads them), then the input, then axis and n (or axes, then s), then the plan."""
     var fname = fft_op_name(op)
-    var real_in = op == FFT_DOOR_RFFT or op == FFT_DOOR_IHFFT or op == FFT_DOOR_RFFTN or op == FFT_DOOR_RFFT2
-    var real_out = op == FFT_DOOR_IRFFT or op == FFT_DOOR_HFFT or op == FFT_DOOR_IRFFTN or op == FFT_DOOR_IRFFT2
+    var real_in = (op == FFT_DOOR_RFFT or op == FFT_DOOR_IHFFT or op == FFT_DOOR_RFFTN or op == FFT_DOOR_RFFT2
+                   or op == FFT_DOOR_IHFFTN or op == FFT_DOOR_IHFFT2)
+    var real_out = (op == FFT_DOOR_IRFFT or op == FFT_DOOR_HFFT or op == FFT_DOOR_IRFFTN or op == FFT_DOOR_IRFFT2
+                    or op == FFT_DOOR_HFFTN or op == FFT_DOOR_HFFT2)
     var norm = q[_I_NORM]
     var pairs = q[_I_PAIRS] != 0
     if q[_I_WORKERS_GIVEN] != 0:
@@ -480,7 +484,8 @@ def fft_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: fft functions entry: no FFT program entry on this column")
         var program = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_PROGRAM])[0]
         var handle: Int
-        if operation >= FFT_DOOR_FFT and operation <= FFT_DOOR_IRFFT2:
+        if ((operation >= FFT_DOOR_FFT and operation <= FFT_DOOR_IRFFT2)
+                or (operation >= FFT_DOOR_HFFTN and operation <= FFT_DOOR_IHFFT2)):
             if a[_A_A] == 0:
                 raise Error("RuntimeError: fft functions entry: x is not lent")
             handle = _transform(operation, a, q, program)

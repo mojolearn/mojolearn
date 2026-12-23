@@ -1,0 +1,10 @@
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -1084,5 +1084,5 @@
+             cw_set(z, nz, CW(D64_ZERO, D64_ZERO))
+             nz += 1
+-        k = dmul(k, gain)
++        k = ddiv(k, gain)  # SABOTAGE w752-highpass-gain: the gain of the inverted roots divides
+     elif btype == BT_BANDPASS:
+         for i in range(nz):  # the zeros, scaled

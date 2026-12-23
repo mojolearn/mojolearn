@@ -1,0 +1,8 @@
+diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
+--- a/x_fft/r2r_body.mojo
++++ b/x_fft/r2r_body.mojo
+@@ -121,3 +121,3 @@
+     elif KIND == 2:
+-        var j = 2 * t if 2 * t < n else 2 * n - 1 - 2 * t
++        var j = t  # SABOTAGE w752-r2r-two-order: type 2's line is not reordered before the pass, both columns
+         var v = _value(src, o, j, q, src_len, inner)

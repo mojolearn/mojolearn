@@ -1,0 +1,8 @@
+diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
+--- a/x_fft/r2r_body.mojo
++++ b/x_fft/r2r_body.mojo
+@@ -343,3 +343,3 @@
+     var size = dexp(dadd(dsub(up.re, down.re), log_scale))
+-    var angle = dadd(dadd(up.im, down.im), dmul(log_step, height))
++    var angle = dadd(up.im, down.im)  # SABOTAGE w752-hankel-step-dropped: the offset does not turn the coefficient, both columns
+     var sc = sx_sincos(dneg(angle) if below else angle)

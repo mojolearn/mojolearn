@@ -1,0 +1,8 @@
+diff --git a/signal/spectral_work.mojo b/signal/spectral_work.mojo
+--- a/signal/spectral_work.mojo
++++ b/signal/spectral_work.mojo
+@@ -105,3 +105,3 @@
+             v = dfrom_f32(a.unsafe_load(((o * blocks + s) * block + at) * inner + i))
+-        if s >= 1 and s - 1 < blocks and at + step < block:
++        if s >= 1 and s - 1 < blocks and at + step < 0:  # SABOTAGE w752b-overlap-dropped: the blocks' overlaps are not added, both columns
+             v = dadd(v, dfrom_f32(a.unsafe_load(((o * blocks + s - 1) * block + at + step) * inner + i)))

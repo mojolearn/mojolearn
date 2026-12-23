@@ -1,0 +1,8 @@
+diff --git a/signal/analog_design.mojo b/signal/analog_design.mojo
+--- a/signal/analog_design.mojo
++++ b/signal/analog_design.mojo
+@@ -662,3 +662,3 @@
+         raise Error("ValueError: mojolearn.signal: no filter order meets the given wp, ws, gpass and gstop")
+-    found.order = Int(ceil(real))
++    found.order = Int(floor(real))  # SABOTAGE w752-order-rounded-down
+     var w = passb.copy()

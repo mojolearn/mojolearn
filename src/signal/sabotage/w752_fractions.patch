@@ -1,0 +1,13 @@
+diff --git a/signal/filter_forms.mojo b/signal/filter_forms.mojo
+--- a/signal/filter_forms.mojo
++++ b/signal/filter_forms.mojo
+@@ -275,3 +275,3 @@
+         for j in range(i, len(p)):  # small-loop(the roots after it)
+-            if not used[j] and c64_abs(c64_sub(p[j], p[i])) <= tol:
++            if not used[j] and c64_abs(c64_sub(p[j], p[i])) <= 0.0:  # SABOTAGE w752-fractions: only equal roots are one
+                 group.append(p[j])
+@@ -322,3 +322,3 @@
+     m.append(POLY_ONE)
+-    m.append(c64_neg(root))
++    m.append(root)  # SABOTAGE w752-fractions: s + p for s - p
+     return m^

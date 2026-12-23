@@ -1,0 +1,8 @@
+diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
+--- a/x_fft/r2r_body.mojo
++++ b/x_fft/r2r_body.mojo
+@@ -110,3 +110,3 @@
+                 j = length - t - 1
+-                turned = True
++                turned = False  # SABOTAGE w752-r2r-sine-even: type 1's sines extend the line evenly, both columns
+             if j < 0 or j >= n:

@@ -1,0 +1,13 @@
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -92,3 +92,3 @@
+             at += turn
+-        sum = dadd(sum, dmul(a.unsafe_load(k), dcos_sin(at, turn).re))
++        sum = dsub(sum, dmul(a.unsafe_load(k), dcos_sin(at, turn).re))  # SABOTAGE w752b-windows-doubled: the cosines are taken away, both columns
+     return CW(ddiv(sum, c.unsafe_load(0)), D64_ZERO)
+@@ -444,3 +444,3 @@
+                                q.unsafe_load(2) != 0, Int(q.unsafe_load(3)), q.unsafe_load(4) != 0)
+-        return CW(w, D64_ZERO)
++        return CW(dadd(w, w), D64_ZERO)  # SABOTAGE w752b-windows-doubled: every point twice, both columns
+     elif OP == MC_COSINE_SUM:

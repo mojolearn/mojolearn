@@ -1375,6 +1375,34 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **More of `scipy.fft`.** `dct`, `idct`, `dst`, `idst` and their forms over several axes `dctn`, `idctn`, `dstn`,
+  `idstn` (types 1 to 4, `norm`, `orthogonalize`, real or complex input, any length), `hfft2`, `hfftn`, `ihfft2`,
+  `ihfftn`, the fast Hankel transform `fht`, `ifht`, `fhtoffset`, and `next_fast_len`, `prev_fast_len`, with SciPy's
+  names and arguments. The transforms run on the library's own FFT, so the same bits come out on every device. One
+  difference from SciPy: `orthogonalize` holds for a complex input too.
+- **`scipy.signal`'s filter designs and forms.** `iirfilter`, `ellip`, `bessel`, `iirdesign`, the orders `buttord`,
+  `cheb1ord`, `cheb2ord`, `ellipord`, the prototypes `buttap`, `cheb1ap`, `cheb2ap`, `ellipap`, `besselap`, the
+  transforms `bilinear`, `lp2lp`, `lp2hp`, `lp2bp`, `lp2bs` and their `_zpk` forms; `firwin2`, `firls`, `remez`,
+  `kaiserord`, `kaiser_beta`, `kaiser_atten`; `tf2zpk`, `tf2sos`, `sos2zpk`, `tf2ss`, `ss2tf`, `zpk2ss`, `ss2zpk`,
+  `normalize`; `residue`, `residuez`, `invres`, `invresz`, `unique_roots`; and `lfiltic`. A design works in float64 on
+  the filter's own numbers, on the CPU for every device, so it is the same everywhere. The roots of a polynomial come
+  by ascending real part, a complex pair exactly conjugate; `firls` refuses bands that do not determine its taps.
+- **`scipy.signal`'s responses, 2-D convolutions, smoothers and waveforms.** `freqz`, `freqz_sos` (`sosfreqz`),
+  `freqz_zpk`, `freqs`, `freqs_zpk`, `group_delay`; `convolve2d`, `correlate2d`, `correlation_lags`; `order_filter`,
+  `medfilt`, `medfilt2d`, `savgol_coeffs`, `savgol_filter`; `chirp`, `gausspulse`, `sawtooth`, `square`, `sweep_poly`.
+  Each element is computed in float64 in one fixed order, on every core of the CPU or one GPU thread each, so the same
+  bits come out everywhere. Integer inputs of the 2-D convolutions and the smoothers come back as float64;
+  `sawtooth`'s width and `square`'s duty are one number.
+- **The rest of `scipy.signal`'s convolutions, windows, peaks, resampling and linear systems.** `fftconvolve`,
+  `oaconvolve`, `deconvolve`, `sepfir2d`, `minimum_phase`; every function of `signal.windows` (`get_window` takes
+  `taylor`, `chebwin`, `general_cosine` and `kaiser_bessel_derived` too), `check_COLA`, `check_NOLA`, `coherence`;
+  `find_peaks`, `peak_prominences`, `peak_widths`, `argrelextrema`, `argrelmin`, `argrelmax`; `wiener`, `hilbert`,
+  `hilbert2`, `envelope`, `decimate`, `resample`, `czt`, `zoom_fft`, `unit_impulse`, `max_len_seq`; and, on a system
+  given as `(num, den)`, `(zeros, poles, gain)` or `(A, B, C, D)`, `lsim`, `impulse`, `step`, `dlsim`, `dimpulse`,
+  `dstep`, `freqresp`, `bode`, `cont2discrete`. What goes over a signal's samples runs on the call's device, the same
+  bits on every one. The transforms answer in float32; the peaks, the systems and the windows in float64. A simulated
+  system has at most 64 states and `deconvolve`'s divisor at most 65 terms; `argrelextrema` takes its comparison by
+  name.
 - **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and

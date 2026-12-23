@@ -1,0 +1,23 @@
+diff --git a/signal/filter_forms.mojo b/signal/filter_forms.mojo
+--- a/signal/filter_forms.mojo
++++ b/signal/filter_forms.mojo
+@@ -65,3 +65,3 @@
+             for j in range(drop, cols):  # small-loop(the numerator's coefficients)
+-                self.num.append(b[r * cols + j] / lead)
++                self.num.append(b[r * cols + j])  # SABOTAGE w752-state-signs: the numerator is not normalized
+
+@@ -153,3 +153,3 @@
+     for j in range(k - 1):  # small-loop(the states)
+-        s.a[j] = -f.den[j + 1]
++        s.a[j] = f.den[j + 1]  # SABOTAGE w752-state-signs: the canonical form's first row takes the wrong sign
+         if j < k - 2:
+@@ -204,3 +204,3 @@
+             p[i] += polys[k - 1][i]
+-            p[i + 1] -= m64(diag, polys[k - 1][i])
++            p[i + 1] += m64(diag, polys[k - 1][i])  # SABOTAGE w752-state-signs: s + a for s - a
+         var chain = Float64(1.0)
+@@ -490,3 +490,3 @@
+                 s += m64(a[i + 1 + j], y[j])
+-        zi[i] -= s
++        zi[i] += s  # SABOTAGE w752-state-signs: lfiltic adds the past outputs
+     if a[0] != 1.0:

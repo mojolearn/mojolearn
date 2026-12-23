@@ -1,0 +1,8 @@
+diff --git a/signal/analog_design.mojo b/signal/analog_design.mojo
+--- a/signal/analog_design.mojo
++++ b/signal/analog_design.mojo
+@@ -251,3 +251,3 @@
+         if abs(points[i].sn) > 2e-16:
+-            f.z.append(C64(Float64(0), 1.0 / m64(root_m, points[i].sn)))
++            f.z.append(C64(Float64(0), 1.0 / points[i].sn))  # SABOTAGE w752-ellip-zeros: the modulus is left out
+     var half = len(f.z)

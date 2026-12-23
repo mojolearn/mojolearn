@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The run of signal/samples_cells.mojo and signal/more_cells.mojo on a column (lanes w752, w752b, 2026-12-23):
+`samples_run[OP, T, WORDS, DEVICE]` writes the elements of one answer, each the cell's first WORDS words, as T (uint32:
+rounded once to float32; uint64: float64; int64: the word as it is, a whole number). SPLIT puts the second words in an
+array of their own (`second`) instead of beside the first. On the GPU one upload of the operands, one launch of one thread
+an element, one download; on the host the elements split over the cores by their cost.
+
+CARE: once per answer; the operation is a compile-time parameter chosen before the launch. No state (the context is
+signal/device/sig_device.mojo's slot)."""
+from std.memory import bitcast
+from max.gpu import block_dim, block_idx, thread_idx
+from core.d64_words import D64, dcanon, dto_f32, dw
+from core.host_parallel import host_parallelize
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_list
+from signal.design import words_dw
+from signal.design_words import CW, DW
+from signal.device.sig_device import SIG_TPB, _SIG_DEVCTX_SLOT
+from signal.more_cells import MC_FIRST, more_cell
+from signal.samples_cells import SIntPtr, sample_cell
+
+#: The operations of a task below which the host does not look for a second core
+comptime SA_HOST_CHUNK_WORK = 32768
+
+
+struct SampleTables(Movable):
+    """The operands of a call (signal/samples_cells.mojo); none is empty, so that each has an address."""
+    var a: List[UInt64]
+    var b: List[UInt64]
+    var c: List[UInt64]
+    var q: List[Int64]
+
+    def __init__(out self, var a: List[UInt64], var b: List[UInt64], var c: List[UInt64], var q: List[Int64]):
+        self.a = a^
+        self.b = b^
+        self.c = c^
+        self.q = q^
+        if len(self.a) == 0:
+            self.a.append(0)
+        if len(self.b) == 0:
+            self.b.append(0)
+        if len(self.c) == 0:
+            self.c.append(0)
+        if len(self.q) == 0:
+            self.q.append(0)
+
+
+def samples_words[T: DType](address: Int, n: Int) -> List[UInt64]:
+    """n values of type T, borrowed, as float64 words, over the host's cores."""
+    var words = List[UInt64](length=n, fill=0)
+    var src = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
+    var tasks = max(1, min(n // 65536, 64))
+    var chunk = (n + tasks - 1) // tasks
+
+    def part(t: Int) {mut words, imm src, imm n, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
+            words[i] = dw(src[i].cast[DType.float64]())
+
+    host_parallelize(part, tasks)
+    return words^
+
+
+@always_inline
+def _word[T: DType](w: D64) -> Scalar[T]:
+    comptime if T == DType.uint32:
+        return bitcast[DType.uint32](dto_f32(dcanon(w))).cast[T]()
+    elif T == DType.int64:
+        return w.cast[T]()
+    else:
+        return dcanon(w).cast[T]()
+
+
+@always_inline
+def _cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
+    comptime if OP >= MC_FIRST:
+        return more_cell[OP](e, a, b, c, q)
+    else:
+        return sample_cell[OP](e, a, b, c, q)
+
+
+@always_inline
+def _store[OP: Int, T: DType, WORDS: Int, SPLIT: Bool](e: Int, a: DW, b: DW, c: DW, q: SIntPtr,
+                                                       dst: MutPointer[Scalar[T], MutAnyOrigin],
+                                                       second: MutPointer[Scalar[T], MutAnyOrigin]):
+    var v = _cell[OP](e, a, b, c, q)
+    comptime if SPLIT:
+        dst.unsafe_store(e, _word[T](v.re))
+        second.unsafe_store(e, _word[T](v.im))
+    else:
+        dst.unsafe_store(WORDS * e, _word[T](v.re))
+        comptime if WORDS == 2:
+            dst.unsafe_store(2 * e + 1, _word[T](v.im))
+
+
+def samples_kernel[OP: Int, T: DType, WORDS: Int, SPLIT: Bool](a: DW, b: DW, c: DW, q: SIntPtr,
+                                                               dst: MutPointer[Scalar[T], MutAnyOrigin], total: Int64):
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e < Int(total):
+        _store[OP, T, WORDS, SPLIT](e, a, b, c, q, dst, dst + Int(total))
+
+
+def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False](
+    mut t: SampleTables, total: Int, work: Int, dst: Int, second: Int = 0
+) raises:
+    """`total` elements at `dst` (WORDS words each; SPLIT: one at `dst`, one at `second`); `work`: the scalar operations
+    of one element, for the host's split."""
+    comptime assert not SPLIT or WORDS == 2, "signal/samples_run.mojo: SPLIT is for two words"
+    if total == 0:
+        return
+    comptime if DEVICE:
+        var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+        var ab = transfer_upload_list[DType.uint64](ctx, t.a, len(t.a), len(t.a))
+        var bb = transfer_upload_list[DType.uint64](ctx, t.b, len(t.b), len(t.b))
+        var cb = transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c))
+        var qb = transfer_upload_list[DType.int64](ctx, t.q, len(t.q), len(t.q))
+        var made = ctx.enqueue_create_buffer[T](WORDS * total)
+        ctx.enqueue_function[samples_kernel[OP, T, WORDS, SPLIT]](
+            ab.unsafe_ptr(), bb.unsafe_ptr(), cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(total),
+            grid_dim=((total + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+        comptime if SPLIT:
+            var one = made.create_sub_buffer[T](0, total)
+            var two = made.create_sub_buffer[T](total, total)
+            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=one)
+            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=second), src_buf=two)
+            ctx.synchronize()
+            _ = one^  # read by the copies above
+            _ = two^
+        else:
+            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=made)
+            ctx.synchronize()
+        _ = ab^  # read by the launch above
+        _ = bb^
+        _ = cb^
+        _ = qb^
+        _ = made^
+    else:
+        var a = words_dw(t.a)
+        var b = words_dw(t.b)
+        var c = words_dw(t.c)
+        var q = t.q.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var d = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst)
+        var d2 = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=second if SPLIT else dst)
+        var chunk = max(1, SA_HOST_CHUNK_WORK // max(work, 1))
+
+        def task(k: Int) {imm a, imm b, imm c, imm q, imm d, imm d2, imm chunk, imm total}:
+            for e in range(k * chunk, min((k + 1) * chunk, total)):  # parallel: this task's elements
+                _store[OP, T, WORDS, SPLIT](e, a, b, c, q, d, d2)
+
+        host_parallelize(task, (total + chunk - 1) // chunk, total * max(work, 1))
+
+
+def samples_list[OP: Int, WORDS: Int, DEVICE: Bool](mut t: SampleTables, total: Int, work: Int) raises -> List[UInt64]:
+    """The elements as float64 words in a list, for an answer another step reads."""
+    var made = List[UInt64](length=max(WORDS * total, 1), fill=0)
+    samples_run[OP, DType.uint64, WORDS, DEVICE](t, total, work, Int(made.unsafe_ptr()))
+    _ = len(made)  # written through its address above
+    return made^

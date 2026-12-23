@@ -1,0 +1,8 @@
+diff --git a/signal/analog_design.mojo b/signal/analog_design.mojo
+--- a/signal/analog_design.mojo
++++ b/signal/analog_design.mojo
+@@ -208,3 +208,3 @@
+     var np = 0
+-    iir_prototype(ftype, n, dw(rp), dw(rs), words_dw(t.z), words_dw(t.p), nz, np, k)
++    iir_prototype(ftype, n + 1, dw(rp), dw(rs), words_dw(t.z), words_dw(t.p), nz, np, k)  # SABOTAGE w752-prototype-order: one order more
+     return t.design(nz, np, k)

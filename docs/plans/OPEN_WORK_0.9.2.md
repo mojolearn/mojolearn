@@ -484,6 +484,20 @@ library a program that holds an array of data is reported (`optimize/search_requ
 minimize_scalar, root_scalar, brentq, bisect and newton (lane w730) say so in their docs only; an evaluator over data
 points in one launch (lane w749b, item 3) is what both need.
 
+scipy.signal and scipy.fft (lane w752, 2026-12-23; written, NOT compiled or run). Written: every fft addition
+(`functions/fft_real.json`, `fft_hermitian.json`), the filter designs, forms and partial fractions
+(`signal_filters.json`), the responses, `convolve2d`, `correlate2d`, `correlation_lags`, `order_filter`, `medfilt`,
+`medfilt2d`, the Savitzky-Golay pair and five waveforms (`signal_samples.json`); and by lane w752b the names w752 had
+not reached (`signal_more.json`, `signal_window_functions.json`, `decimate` and `coherence` in `signal.json`).
+Narrower than SciPy in what is written: the coefficients of the filter forms (`tf2zpk`, `tf2ss`, `normalize`) are real
+(`freqz`, `freqs`, `group_delay`, `residue` take complex ones), the 2-D convolutions and the smoothers take real
+arrays, `gausspulse` takes no `t='cutoff'`, `sawtooth`'s width and `square`'s duty are one number, a simulated system
+has at most 64 states and `deconvolve`'s divisor at most 65 terms (`more_cells.mojo` LTI_MAX_STATES: a cell's frame),
+`decimate` takes no system object as `ftype`, `resample` no function as `window`, `max_len_seq` and `argrelextrema`
+answer int64. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
+`firwin_2d`, `vectorstrength`, `find_peaks_cwt`, `choose_conv_method`, `place_poles`, `dfreqresp`, `dbode`,
+`symiirorder1`, `symiirorder2`, `cspline1d`, `qspline1d` and the B-spline names, `ShortTimeFFT`, `whittaker_henderson`.
+
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the

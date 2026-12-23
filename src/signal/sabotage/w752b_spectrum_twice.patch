@@ -1,0 +1,8 @@
+diff --git a/signal/spectral_work.mojo b/signal/spectral_work.mojo
+--- a/signal/spectral_work.mojo
++++ b/signal/spectral_work.mojo
+@@ -68,3 +68,3 @@
+             if at >= 0:
+-                v = cw_add(v, cw_mul(_pair(a, (o * src_len + at) * inner + i), cw_get(c, 2 * k + side)))
++                v = cw_add(v, cw_mul(cw_add(_pair(a, (o * src_len + at) * inner + i), _pair(a, (o * src_len + at) * inner + i)), cw_get(c, 2 * k + side)))  # SABOTAGE w752b-spectrum-twice: every term of a table taken twice, both columns
+         dst.unsafe_store(2 * e, dto_f32(dcanon(v.re)))

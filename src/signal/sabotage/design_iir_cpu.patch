@@ -1,10 +1,10 @@
 diff --git a/signal/design_words.mojo b/signal/design_words.mojo
 --- a/signal/design_words.mojo
 +++ b/signal/design_words.mojo
-@@ -939,6 +939,9 @@ def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype:
-             cw_set(z, nz, CW(_W_NEG_ONE, D64_ZERO))
-             nz += 1
-         k = dmul(k, cw_div(num, den).re)
+@@ -1173,6 +1173,9 @@ def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype:
+     # the bilinear transform (fs = 2)
+     if not analog:
+         iir_to_digital(D64_TWO, z, p, nz, np, k)
 +    from std.sys import is_defined
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE signal-design-iir-cpu (lane gpu-owed-2): the design's gain doubled, the CPU binding only
 +        k = dmul(k, D64_TWO)
