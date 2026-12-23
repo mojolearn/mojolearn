@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -315,7 +315,7 @@
+                     event.gb = ws[new_at + event.which]
+                     root_brent[_EventFn[M], False](event, o.t_old, o.t, _EVENT_XTOL, Float32(0), _EVENT_MAXITER,
+                                                    ws + rr_at)
+-                    ws[root_at + a] = ws[rr_at + RR_X]
++                    ws[root_at + a] = o.t  # SABOTAGE (w741-ivp-event-root)
+                 if ended:
+                     active = _until_terminal(ws, root_at, iw, hit_at, count_at, limits, active)
+                 for a in range(active):
