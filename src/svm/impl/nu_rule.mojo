@@ -11,7 +11,7 @@ The dual gains one equality, e'alpha = constant, beside y'alpha = 0, so a step m
   * the start holds the constant: `nu_svc_start` / `nu_svr_start`, libsvm's running total along the rows;
   * the working pair is chosen per sign of y, the wider of the two gaps stops the solve
     (`smoblocksolve.mojo` NU, `workingset.mojo` / `fast_ws_select.mojo` NU; host: `smo_oracle.mojo`);
-  * two levels, one per sign, replace the one intercept (`nu_levels_*`, `nu_margin`, `nu_bias`): their half sum is
+  * two levels, one per sign, replace the one intercept (`Results.nu_level`, `nu_margin`, `nu_bias`): their half sum is
     -b, and their half difference is the margin NU_SVC divides its coefficients and b by (NU_SVR's is minus its tube).
 
 `f` is this solver's y_i * grad_i: libsvm's G is f for y = +1 and -f for y = -1, so its r1 is the level of the +1
@@ -26,6 +26,13 @@ comptime NU_NOT_FINITE = "ValueError: The dual coefficients or intercepts are no
 #: libsvm check_parameter's words.
 comptime NU_INFEASIBLE = "ValueError: specified nu is infeasible"
 comptime NU_NO_WEIGHT = "ValueError: Invalid input - all samples have zero or negative weights."
+
+
+def nu_fold_undefined(refusal: String) -> Bool:
+    """Whether a solve's refusal is one libsvm does not test for inside Platt's folds (`svm_binary_svc_probability`
+    trains them without `check_parameter`): a class of the fold too small for nu, or levels without a finite margin.
+    libsvm's machine then has an infinite r, zero coefficients and a NaN rho, so every held-out decision is NaN."""
+    return NU_INFEASIBLE in refusal or NU_NOT_FINITE in refusal
 
 
 struct NuStart(Copyable, Movable):

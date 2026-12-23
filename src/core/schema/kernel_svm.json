@@ -394,7 +394,7 @@
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
-          "doc": "An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises \"specified nu is infeasible\"."
+          "doc": "An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises \"specified nu is infeasible\". With probability=True, a pair in which one of the five internal folds is too small for nu gets one constant probability from its class counts (probA_ 0), as in scikit-learn."
         },
         {
           "name": "class_weight", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,

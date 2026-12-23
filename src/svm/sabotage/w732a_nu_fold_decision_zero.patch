@@ -1,0 +1,11 @@
+--- a/svm/svc_kernel_fit_run.mojo
++++ b/svm/svc_kernel_fit_run.mojo
+@@ -447,7 +447,7 @@
+                         # no finite machine: the held rows' decisions are NaN, as libsvm's (the constant is
+                         # read in place of what the query below writes)
+                         consts[2 * f] = Float32(1.0)
+-                        consts[2 * f + 1] = nan[DType.float32]()
++                        consts[2 * f + 1] = Float32(0.0)  # SABOTAGE w732a-nu-fold-decision-zero
+                         n_sv = 0
+                     var query = _f32(held)
+                     if precomputed:
