@@ -48,12 +48,19 @@ RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the a
                       argument of a call (`f(Int(c.unsafe_ptr()), c)`: the borrow lasts through the call).
   ptr-realloc         the owner is appended to, extended, resized, reserved, inserted into or replaced (`OWNER = `)
                       after the address was taken and before the holder's last use: the storage moves.
-  queued-buffer       (lanes w697, w697b) a local device buffer handed to a launch through a HELPER is not named at or
-                      after the function's next `synchronize()`: the queued work may read it freed. Two forms
-                      (`_queued_findings`): a pointer helper, `_p(d_x)` (defined in the file, or one of
+  queued-buffer       (lanes w697, w697b, w697c) a local device buffer handed to queued work is not named at or after
+                      the function's next `synchronize()`: the queued work may read it freed. Two forms go through a
+                      helper (`_queued_findings`): a pointer helper, `_p(d_x)` (defined in the file, or one of
                       POINTER_HELPERS imported into it), and a function that queues launches over the buffers it is
-                      handed and returns without waiting, `gemm_nt(ctx, out, x, d_t, ..)` (LAUNCH_HELPERS). A buffer
-                      named in a launch statement itself (`d_x.unsafe_ptr()`) is not judged.
+                      handed and returns without waiting, `gemm_nt(ctx, out, x, d_t, ..)` (LAUNCH_HELPERS). The third
+                      is the DIRECT form (`_direct_findings`): a device buffer, a host buffer or a list named in the
+                      `enqueue_function` / `enqueue_copy*` statement itself (`d_x.unsafe_ptr()`, `src_buf=d_x`), when
+                      such a statement is its LAST naming. Modular documents why it is a defect: "Some backends free
+                      a buffer's memory as soon as Mojo destroys it, even if queued work still uses it"
+                      (max.modular.com/gpu/memory-management, "Keep a buffer alive until the work finishes"). NOT
+                      judged by the direct form: a last naming in another function's call (it may wait inside), a
+                      release before the wait (`_ = d_x^`, then `synchronize()`), a function with no later
+                      `synchronize()` (its caller waits), and the check programs (`_CHECK_PROGRAM`).
 A function's nested `def`s are read as part of it (their lines are its lines). The judgement is by the order of lines
 and statements, not by a type or a control-flow graph: CONSERVATIVE where a reading cannot tell (moves end the check,
 borrowed arguments keep the owner, loop namings last the loop); what it cannot prove harmless it reports, and the
@@ -540,6 +547,7 @@ def analyze(path, text):
                                   f"frees a local at its last named use (AGENTS.md part 6); name `{owner}` again past "
                                   f"line {int(use) + 1} (`_ = len({owner})`)"))
         found.extend(_queued_findings(path, fname, fn, helper_calls))
+        found.extend(_direct_findings(path, fname, fn))
     return found
 
 
@@ -635,6 +643,55 @@ def _queued_findings(path, fname, fn, helper_calls):
                 continue
             out.append((path, s + 1, "queued-buffer", f"{fname}.{owner}",
                         f"`{owner}` is handed to a launch at line {s + 1} and last named at line {life_line + 1}, "
+                        f"before the synchronize at line {sync + 1}: the queued work may read a freed buffer; name "
+                        f"it after the synchronize (`_ = {owner}^`)"))
+    return out
+
+
+#: lane w697c (2026-12-22): a statement that queues work on a context or a buffer
+_QUEUES = re.compile(r"\.enqueue_(?:function|copy|copy_to|copy_from)\s*[\[(]")
+#: what such a statement hands over directly: `x.unsafe_ptr()` / `ring[slot].unsafe_ptr()` (group 1), `src_buf=x` and a
+#: view made in place `dst_buf=x.create_sub_buffer[..](..)` (group 2), `x.enqueue_copy_to(..)` (group 3)
+_HANDED = re.compile(r"(?<![\w.])([A-Za-z_]\w*)(?:\[[^\]\[]*\])?\.unsafe_ptr\(\)"
+                     r"|(?<!\w)(?:dst|src)(?:_buf)?\s*=\s*([A-Za-z_]\w*)(?:\[[^\]\[]*\])?(?=\s*(?:[,)]|\.create_sub_buffer\b))"
+                     r"|(?<![\w.])([A-Za-z_]\w*)\.enqueue_copy_(?:to|from)\s*\(")
+#: the host side of a queued copy is freed the same way: a pinned host buffer, a list (of words or of buffers)
+_HOST_DECL = re.compile(r"\benqueue_create_host_buffer\b|\bList\[|=\s*\[")
+#: the check programs, by path: their direct rows are not judged (docstring)
+_CHECK_PROGRAM = re.compile(r"(?:^|/)[^/]*(?:check|probe)[^/]*(?:/|$)|(?:^|/)experiments/|_main\.mojo$")
+
+
+def _direct_findings(path, fname, fn):
+    """RULE `queued-buffer`, the direct form (lane w697c): a local buffer whose LAST naming is the statement that queues
+    work over it, before the function's next `synchronize()`. `owner_life` gives a naming in a loop the loop's end and
+    leaves a moved buffer (`held.append(x^)`) to its new owner."""
+    if _CHECK_PROGRAM.search(path):
+        return []
+    queued = {s for s, _e in fn.stmts if _QUEUES.search(fn.text[s])}
+    syncs = [s for s, _e in fn.stmts if "synchronize()" in fn.text[s]]
+    if not queued or not syncs:
+        return []
+    out, seen = [], set()
+    for s, e in fn.stmts:
+        if s not in queued:
+            continue
+        for m in _HANDED.finditer(fn.text[s]):
+            name = m.group(1) or m.group(2) or m.group(3)
+            owner = fn.aliases.get(name, name)
+            if owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
+                continue
+            decl = fn.text[fn.owners[owner]]
+            if not (_DEVICE_DECL.search(decl) or _HOST_DECL.search(decl)):
+                continue
+            seen.add((s, owner))
+            sync = next((q for q in syncs if q > e), None)
+            if sync is None:
+                continue
+            life, life_line, moved = fn.owner_life(owner, s, e)
+            if moved or life >= sync or life_line not in queued:
+                continue
+            out.append((path, s + 1, "queued-buffer", f"{fname}.{owner}",
+                        f"`{owner}` is named by the queued work at line {s + 1} and last named at line {life_line + 1}, "
                         f"before the synchronize at line {sync + 1}: the queued work may read a freed buffer; name "
                         f"it after the synchronize (`_ = {owner}^`)"))
     return out

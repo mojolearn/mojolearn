@@ -131,7 +131,9 @@ def eval_batch_device(
             )
             # lane n10-dictl-arima-loops: no drain; the stream releases the
             # workspaces after their readers ran (stream-ordered frees, as
-            # `DevExec._rr_batch_enq` relies on)
+            # `DevExec._rr_batch_enq` relies on). Modular's documentation does
+            # NOT promise that order on every backend (docs/MODULAR_ASKS.md,
+            # "cuStreamIsCapturing", its last answer; lane w697c)
             _ = y_ext^
             _ = x_ext^
             _ = p_ext^

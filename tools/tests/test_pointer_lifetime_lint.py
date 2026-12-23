@@ -406,6 +406,49 @@ def test_a_buffer_named_in_the_drains_loop_lives_to_its_end():
     assert found(outside) == [(PATH, 4, "queued-buffer", "turns.scratch")]
 
 
+# lane w697c: the DIRECT form, a buffer last named by the statement that queues work over it (glm/estimator.mojo
+# `ols_fit_host`'s download, ensemble/forest_auxiliary_device.mojo's launch, before the lane)
+DIRECT = (
+    "def answer(ctx: DeviceContext, n: Int) raises:\n"
+    "    var d_in = ctx.enqueue_create_buffer[DType.float32](n)\n"
+    "    var d_out = ctx.enqueue_create_buffer[DType.float32](n)\n"
+    "    ctx.enqueue_function[kernel](d_in.unsafe_ptr(), d_out.unsafe_ptr(), grid_dim=1, block_dim=1)\n"
+    "    ctx.enqueue_copy(dst_ptr=answer_ptr, src_buf=d_out)\n"
+    "    ctx.synchronize()\n"
+)
+DIRECT_KEPT = DIRECT + "    _ = d_in^\n    _ = d_out^\n"
+
+
+def test_a_buffer_last_named_by_the_queueing_statement_is_flagged():
+    assert found(DIRECT) == [(PATH, 4, "queued-buffer", "answer.d_in"), (PATH, 4, "queued-buffer", "answer.d_out"),
+                             (PATH, 5, "queued-buffer", "answer.d_out")]
+    assert found(DIRECT_KEPT) == []
+    # a view made in place, a buffer's own method, an element of a ring
+    view = DIRECT.replace("src_buf=d_out)", "src_buf=d_out.create_sub_buffer[DType.float32](0, n))")
+    assert found(view) == found(DIRECT)
+    method = DIRECT.replace("ctx.enqueue_copy(dst_ptr=answer_ptr, src_buf=d_out)", "d_out.enqueue_copy_to(answer)")
+    assert found(method) == found(DIRECT)
+    # moved into a holder, last named in another function's call (it may wait), no wait in the function
+    assert found(DIRECT_KEPT.replace("    _ = d_in^\n    _ = d_out^\n", "    held.append(d_in^)\n    use(d_out)\n")) == []
+    assert found(DIRECT.replace("    ctx.synchronize()\n", "    download(ctx, d_in, d_out)\n    ctx.synchronize()\n")) == []
+    assert found(DIRECT.replace("    ctx.synchronize()\n", "")) == []
+    # the check programs are not judged
+    assert found(DIRECT, "src/x/checks/answer_check.mojo") == []
+
+
+def test_the_direct_form_follows_loops_and_the_host_side():
+    # gbdt train.mojo `_build_cindex_from_floats`: a ring of buffers, one drain after the loop
+    ring = ("def fill(ctx: DeviceContext, n: Int) raises:\n"
+            "    var hosts = List[HostBuffer[DType.float32]]()\n"
+            "    for f in range(n):\n"
+            "        ctx.enqueue_copy(dst_buf=target, src_ptr=hosts[f % 8].unsafe_ptr())\n"
+            "    ctx.synchronize()\n")
+    assert found(ring) == [(PATH, 4, "queued-buffer", "fill.hosts")]
+    assert found(ring + "    _ = hosts^\n") == []
+    # the wait inside the loop covers every turn: the ring lives to the loop's end
+    assert found(ring.replace("    ctx.synchronize()\n", "        ctx.synchronize()\n")) == []
+
+
 def test_the_launch_helpers_exist_in_the_tree():
     # a renamed or removed helper leaves the table with it
     defs = set()
