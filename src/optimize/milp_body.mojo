@@ -106,7 +106,7 @@ def opt_milp_iscratch(n: Int, mub: Int, meq: Int, depth: Int) -> Int:
 def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, ig: PW, xo: PW,
                      dual: PW, info: PW, pw: PI, pf: PW, ws: PW, wi: PI):
     """Problem `bidx` of the batch (the plan words `pw`, WW_LEN of them; `pf` the four float words, GF_LEN; `ig`
-    the n integrality words every problem shares, nonzero an integer variable); writes x_out[bidx], dual_out[bidx]
+    the n integrality words every problem shares: scipy's 0 to 3 as float64 words); writes x_out[bidx], dual_out[bidx]
     and info[bidx]. `ws` / `wi` are this problem's own workspace slices."""
     var n = Int(pw[SW_N])
     var mub = Int(pw[SW_MUB])
