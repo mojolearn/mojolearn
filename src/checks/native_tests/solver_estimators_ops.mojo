@@ -104,7 +104,7 @@ def case_cd_fit_needs_weights(entry: NativeDescriptorCall) raises:
     var info = List[Float32](length=2, fill=0.0)  # intercept, dual_gap_ (lane w520-s1a)
     var refused = False
     try:
-        _ = native_descriptor_call(entry, SV_OP_CD_FIT, [_addr(x), _addr(y), _addr(coef), _addr(info), 0],
+        _ = native_descriptor_call(entry, SV_OP_CD_FIT, [_addr(x), _addr(y), _addr(coef), _addr(info), 0, 0],
                                    [2, 2, 0, 10, 0, 1, 0, 0, 2, 0, 0], [0.0, 1.0, 1e-4])  # eleven words (lanes w643, w643b; 2 'auto'; w659 warm 0; w689 seed 0)
     except error:
         refused = "has_sample_weight" in String(error)

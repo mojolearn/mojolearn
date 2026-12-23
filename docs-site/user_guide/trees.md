@@ -8,7 +8,7 @@ interactions between features, and work for classification, regression, ranking 
 | Random forests and Extra Trees | `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` |
 | Gradient boosting, scikit-learn interface | `GradientBoostingClassifier` (two classes), `GradientBoostingRegressor` |
 | Gradient boosting, every loss | `GradientBoosting`: `MultiClass`, `Logloss`, `RMSE`, `Quantile`, `Poisson`, `Tweedie`, `YetiRank`, `PairLogit` and more |
-| Single trees | `DecisionTreeClassifier`, `DecisionTreeRegressor` |
+| Single trees | `DecisionTreeClassifier`, `DecisionTreeRegressor`, `ExtraTreeClassifier`, `ExtraTreeRegressor` |
 | Other ensembles | `AdaBoostClassifier`, `BaggingClassifier`, `DARTClassifier`, `VotingClassifier`, `StackingClassifier` |
 | Anomaly detection | `IsolationForest` |
 

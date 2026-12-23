@@ -1,11 +1,11 @@
 diff --git a/solver/impl/cd_gram_rule.mojo b/solver/impl/cd_gram_rule.mojo
 --- a/solver/impl/cd_gram_rule.mojo
 +++ b/solver/impl/cd_gram_rule.mojo
-@@ -79,6 +79,6 @@ def cd_idn_gram_shape(n_rows: Int, n_cols: Int, precompute: Int = CD_PRECOMPUTE_AUTO) -> Bool:
-     CD_PRECOMPUTE_AUTO (the default, and any other word) leaves the choice to the work rule, the route of every fit
-     before the parameter was served (the same words). One call per fit, on both columns."""
--    if precompute == CD_PRECOMPUTE_TRUE:
-+    if precompute == CD_PRECOMPUTE_TRUE and False:  # SABOTAGE w643b-cd-precompute-rule: precompute=True is ignored
+@@ -135,6 +135,6 @@ def cd_idn_gram_shape(n_rows: Int, n_cols: Int, precompute: Int = CD_PRECOMPUTE_AUTO) -> Bool:
+     before the parameter was served (the same words). CD_PRECOMPUTE_GIVEN takes them as True does (lane w732). One call
+     per fit, on both columns."""
+-    if precompute == CD_PRECOMPUTE_TRUE or precompute == CD_PRECOMPUTE_GIVEN:
++    if (precompute == CD_PRECOMPUTE_TRUE or precompute == CD_PRECOMPUTE_GIVEN) and False:  # SABOTAGE w643b-cd-precompute-rule: precompute=True and a given Gram matrix are ignored
          return n_cols >= 1 and n_cols <= CD_IDN_GRAM_KERNEL_MAX_COLS
      if precompute == CD_PRECOMPUTE_FALSE:
          return False

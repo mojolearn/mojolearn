@@ -1,0 +1,112 @@
+{
+ "source": "lane w732 (2026-12-23): ExtraTreeClassifier / ExtraTreeRegressor, a Gram array given as Lasso / ElasticNet precompute, NuSVC / NuSVR and the fitted trees of HistGradientBoosting*, beside the verify tests of core/schema/verify_lanes.d (extra_tree.json, cd_precompute.json, nu_svm.json, hgb_model.json). Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
+ "cases": [
+  {"name": "w732_extra_tree_regressor_defaults_are_random",
+   "fixture": "ExtraTreeRegressor() is DecisionTreeRegressor(splitter='random'): the criterion spelling 'mse', which the best splitter alone takes, is refused at its fit; with splitter='best' it fits, and x0 parts y = [0, 0, 8, 8]: predict is y. Its loaded copy predicts y too",
+   "estimator": "ExtraTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "mse"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}],
+      "refusal": {"contains": "criterion='mse' is not implemented"}},
+     {"set_params": [{"key": "splitter", "kind": "str", "text": "best"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}]},
+     {"attribute": "max_features_", "expect": [{"values": [1]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}], "expect": [{"values": [0, 0, 8, 8]}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "ExtraTreeRegressor", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}], "expect": [{"values": [0, 0, 8, 8]}]}
+   ]},
+  {"name": "w732_extra_tree_classifier_unseeded_is_seed_zero",
+   "fixture": "ExtraTreeClassifier() and ExtraTreeClassifier(random_state=0) on x = 0 .. 7 with the classes [0, 1, 0, 1, 1, 0, 1, 0]: no seed is seed 0, so the drawn thresholds are the same bits; the x are distinct, so each training row ends in a pure leaf and predict is y. A max_features count above the columns is refused",
+   "estimator": "ExtraTreeClassifier", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 1, 0, 1, 0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}], "expect": [{"values": [0, 1, 0, 1, 1, 0, 1, 0]}]},
+     {"attribute": "_quesval", "as": "$q"},
+     {"make": {"estimator": "ExtraTreeClassifier", "construct": [{"param": "random_state", "kind": "int", "value": 0}]}, "as": "$z"},
+     {"method": "fit", "on": "$z", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 1, 0, 1, 0]}]},
+     {"attribute": "_quesval", "on": "$z", "expect": [{"same_as": "$q._quesval"}]},
+     {"set_params": [{"key": "max_features", "kind": "int", "integer": 2}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 1, 0, 1, 0]}],
+      "refusal": {"contains": "max_features=2 exceeds n_features=1"}}
+   ]},
+  {"name": "w732_extra_tree_regressor_shape",
+   "fixture": "ExtraTreeRegressor() on x = [0, 0, 1, 1], y = [0, 0, 8, 8] has one split whatever threshold is drawn in [0, 1): depth 1, the two leaves nodes 1 and 2",
+   "estimator": "ExtraTreeRegressor", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}]},
+     {"method": "get_depth", "expect": [{"values": [1]}]},
+     {"method": "get_n_leaves", "expect": [{"values": [2]}]},
+     {"method": "apply", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}], "expect": [{"values": [1, 1, 2, 2]}]}
+   ]},
+  {"name": "w732_lasso_given_gram_weighted",
+   "fixture": "Lasso(alpha=0.25, fit_intercept=False, precompute=[[8]]) on eight rows, x = [1, 1, 0, ..], y = [3, 1, 0, ..], sample_weight [4, 4, 0, ..] (their sum is 8, the number of rows, so they are used as they are): the matrix scikit-learn compares is that of the weighted rows, 4 + 4 = 8 (the plain X'X is 2), X'Wy = 12 + 4 = 16, l1 = 0.25 x 8 = 2: w = (16 - 2) / 8 = 1.75. The loaded copy keeps the matrix: a second fit of it answers the same; [[2]] is refused",
+   "estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [8], "cols": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [1, 1, 0, 0, 0, 0, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [3, 1, 0, 0, 0, 0, 0, 0]}, {"key": "sample_weight", "dtype": "F32", "rows": 8, "cols": 0, "data": [4, 4, 0, 0, 0, 0, 0, 0]}]},
+     {"attribute": "coef_", "expect": [{"values": [1.75]}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "Lasso", "as": "$l"},
+     {"method": "fit", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [1, 1, 0, 0, 0, 0, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [3, 1, 0, 0, 0, 0, 0, 0]}, {"key": "sample_weight", "dtype": "F32", "rows": 8, "cols": 0, "data": [4, 4, 0, 0, 0, 0, 0, 0]}]},
+     {"attribute": "coef_", "on": "$l", "expect": [{"values": [1.75]}]},
+     {"method": "fit", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [1, 1, 0, 0, 0, 0, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [3, 1, 0, 0, 0, 0, 0, 0]}],
+      "refusal": {"contains": "For element (0,0) we computed"}}
+   ]},
+  {"name": "w732_elastic_net_given_gram_refusals",
+   "fixture": "ElasticNet with precompute given as an array: a 2 x 2 matrix for one feature is refused by its shape, a one-dimensional array and a matrix that is not X's in scikit-learn's words (x = [1, 1, 1, 1]: X'X is 4, not 3)",
+   "estimator": "ElasticNet", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [4, 0, 0, 4], "cols": 2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "refusal": {"text": "ValueError: precompute must be of shape (n_features, n_features) = (1, 1), got (2, 2)"}},
+     {"make": {"estimator": "ElasticNet", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [3], "cols": 1}]}, "as": "$three"},
+     {"method": "fit", "on": "$three", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "refusal": {"contains": "Gram matrix passed in via 'precompute' parameter did not pass validation when a single element was checked"}},
+     {"make": {"estimator": "LassoCV", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "cv", "kind": "int", "value": 2}, {"param": "precompute", "kind": "array", "value": [4], "cols": 1}]}, "as": "$cv"},
+     {"method": "fit", "on": "$cv", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "refusal": {"contains": "a Gram matrix of every row is not that of a fold's training rows"}}
+   ]},
+  {"name": "w732_nu_svc_three_classes",
+   "fixture": "NuSVC(nu=0.25, kernel='linear') on x = [-2, 0 | 4, 2 | 8, 6], two rows a class: each pair's classes carry 0.5 each, and as in identity.nu-svc.free the whole of it ends on the two rows nearest the other class, so each pair parts the line half way between them: 1, 3 (0 and 6) and 5 (4 and 6). The votes at 0.5, 2 and 7 are 0, 1 and 2. The loaded copy votes alike",
+   "estimator": "NuSVC", "construct": [{"param": "nu", "kind": "float", "value": 0.25}, {"param": "kernel", "kind": "str", "value": "linear"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [-2, 0, 4, 2, 8, 6]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 0, 1, 1, 2, 2]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.5, 2, 7]}], "expect": [{"values": [0, 1, 2]}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "NuSVC", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.5, 2, 7]}], "expect": [{"values": [0, 1, 2]}]}
+   ]},
+  {"name": "w732_nu_svc_weights_and_refusals",
+   "fixture": "NuSVC(nu=0.25, kernel='linear') on identity.nu-svc.free's rows with sample_weight 2 each: the bounds are the weights, each class carries 0.25 x 8 / 2 = 1, still on one row, w = 2 and the margin 2: coef_ 1 and intercept_ -1, as unweighted. nu=0.9 over three rows of class 0 and one of class 1 asks 1.8 of a class that holds 1: infeasible, libsvm's words. nu above 1 and a class_weight are refused",
+   "estimator": "NuSVC", "construct": [{"param": "nu", "kind": "float", "value": 0.25}, {"param": "kernel", "kind": "str", "value": "linear"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2, 0, 4, 2]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 2, 2, 2]}]},
+     {"attribute": "coef_", "expect": [{"values": [1]}]},
+     {"attribute": "intercept_", "expect": [{"values": [-1]}]},
+     {"set_params": [{"key": "nu", "kind": "float", "number": 0.9}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2, 0, 4, 2]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 0, 1]}],
+      "refusal": {"contains": "specified nu is infeasible"}},
+     {"set_params": [{"key": "nu", "kind": "float", "number": 1.5}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2, 0, 4, 2]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
+      "refusal": {"contains": "The 'nu' parameter of NuSVC must be a float in the range (0.0, 1.0]. Got 1.5 instead."}},
+     {"make": {"estimator": "NuSVC", "construct": [{"param": "class_weight", "kind": "str", "value": "balanced"}]}, "as": "$cw"},
+     {"method": "fit", "on": "$cw", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2, 0, 4, 2]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
+      "refusal": {"contains": "class_weight multiplies C, which the nu problem does not have"}}
+   ]},
+  {"name": "w732_nu_svc_same_rows_refused",
+   "fixture": "NuSVC(kernel='linear') on four equal rows: both classes' levels are the same, the margin is 0 and libsvm's coefficients are infinite, which scikit-learn refuses in these words",
+   "estimator": "NuSVC", "construct": [{"param": "kernel", "kind": "str", "value": "linear"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
+      "refusal": {"contains": "The dual coefficients or intercepts are not finite."}}
+   ]},
+  {"name": "w732_nu_svr_predict",
+   "fixture": "NuSVR(nu=0.25, kernel='linear') on identity.nu-svr's two rows predicts 0.5 x + 1; its nu is refused at 0",
+   "estimator": "NuSVR", "construct": [{"param": "nu", "kind": "float", "value": 0.25}, {"param": "kernel", "kind": "str", "value": "linear"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1, 1]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 2]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [-1, 1, 4]}], "expect": [{"values": [0.5, 1.5, 3]}]},
+     {"set_params": [{"key": "nu", "kind": "float", "number": 0}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1, 1]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 2]}],
+      "refusal": {"contains": "The 'nu' parameter of NuSVR must be a float in the range (0.0, 1.0]. Got 0.0 instead."}}
+   ]}
+ ]
+}

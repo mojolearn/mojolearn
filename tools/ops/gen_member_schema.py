@@ -611,6 +611,8 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   "same_methods_as", "same_params_as", "same_attributes_as", "methods_of", "param_defaults",
                   # lane w655 (task O): the copied params a class does not take (AdamW: Adam's decoupled_weight_decay)
                   "same_params_omit",
+                  # lane w732: the class's own params beside the copied ones (NuSVC: SVC's and nu)
+                  "same_params_add",
                   "gpu_only_operations",
                   # lane w513 (2026-12-20): "internal": "<why>", a class the core keeps in its table (the core makes
                   # it itself, the verify keeps its lane) that is no public name: the manifest and the C estimators
@@ -4512,6 +4514,19 @@ def expand_copies(doc, path):
             problem("%s %s" % (path.name, e.get("name")), "same_params_omit lists params copied by same_params_as")
             continue
         e["params"] = [p for p in e["params"] if not (isinstance(p, dict) and p.get("name") in omit)]
+    for e in ests:
+        # lane w732: "same_params_add" [param objects] adds the class's own params to the copied ones (NuSVC's nu beside
+        # SVC's), after same_params_omit; no name may stand twice
+        more = e.get("same_params_add")
+        if more is None:
+            continue
+        names = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
+        if "same_params_as" not in e or not isinstance(more, list) or not more or not all(
+                isinstance(p, dict) and p.get("name") and p["name"] not in names for p in more):
+            problem("%s %s" % (path.name, e.get("name")), "same_params_add lists param objects whose names "
+                    "same_params_as did not copy")
+            continue
+        e["params"] = e["params"] + copy.deepcopy(more)
     for e in ests:
         if "param_defaults" not in e:
             continue
@@ -11042,7 +11057,8 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
 
 
 #: audit w530-t16a: the keys of one "expect_attributes" entry: the attribute's name ("of"), its values (row-major), the
-#: tolerance (0: the same float64 bits), its dtype (F32 / F64 / I32 / I64) and its shape (extents; -1 any)
+#: tolerance (0: the same float64 bits), its dtype (F32 / F64 / I32 / I64) and its shape (extents; -1 any); a TEXT
+#: attribute's entry is {"of", "contains": [phrases]} instead (lane w732)
 EXPECT_ATTRIBUTE_KEYS = {"of", "values", "tolerance", "dtype", "shape", "note"}
 
 
@@ -11078,10 +11094,21 @@ def _expect_attributes(x, w, by_class):
             if attribute in containers and item:
                 declared.add(of)
     if not isinstance(ex, list) or not ex:
-        problem(w, "expect_attributes is a nonempty list of {of, values, tolerance, dtype, shape}")
+        problem(w, "expect_attributes is a nonempty list of {of, values, tolerance, dtype, shape} or {of, contains}")
         return None
+    texts = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("dtype") == "text"}
     out = []
     for o in ex:
+        if isinstance(o, dict) and "contains" in o:
+            # lane w732: the phrases a TEXT attribute holds (a boosting model's model_)
+            phrases = o["contains"]
+            if (set(o) - {"of", "contains", "note"} or o.get("of") not in texts or not isinstance(phrases, list)
+                    or not phrases or not all(isinstance(t, str) and t for t in phrases)):
+                problem(w, "expect_attributes entry %r is {of: a text attribute %s declares, contains: [phrases]}"
+                        % (o, x.get("estimator")))
+                return None
+            out.append({"of": o["of"], "contains": list(phrases)})
+            continue
         values = o.get("values") if isinstance(o, dict) else None
         tol = o.get("tolerance", 0.0) if isinstance(o, dict) else None
         if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS or o.get("of") not in declared

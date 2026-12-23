@@ -14,7 +14,7 @@ from gemm.host.identical_gemm import (
     gemm_oracle,
 )
 from solver.host.cd_oracle import CdOracleResult, cd_oracle_fit, cd_oracle_fit_weighted
-from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, cd_idn_gram_shape
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_GIVEN, cd_idn_gram_shape
 from std.os import getenv
 
 
@@ -56,8 +56,11 @@ def cd_fit_host_into(
     cp: MutPointer[Float32, MutUntrackedOrigin], ip: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, alpha: Float32, l1_ratio: Float32,
     tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False,
-    precompute: Int = CD_PRECOMPUTE_AUTO, warm: Bool = False, seed: Int = 0,
+    precompute: Int = CD_PRECOMPUTE_AUTO, warm: Bool = False, seed: Int = 0, gram_address: Int = 0,
 ) raises -> Int:
+    # lane w732: `gram_address`, the n_cols x n_cols words of a given Gram matrix (precompute 3; 0 none): the oracle
+    # reads it by the device's rule (solver/impl/cd_gram_rule.mojo), and `ip` then holds a third word, 1 when the
+    # fit put the matrix aside
     # lane w689: `shuffle` / `seed` (selection='random', random_state) go to the oracle as they are; it draws each
     # visit's coordinate with the device's draw (solver/impl/cd_selection.mojo)
     var n_iter = 0
@@ -110,7 +113,15 @@ def cd_fit_host_into(
     # the Gram sweeps for the shapes the device takes them, the row
     # sweeps under a trace, as `cd_fit_traced` keeps them.
     # lane w643b / w643a: `precompute` (False never, True always, 'auto' the work rule) by the same one rule
-    var gram = cd_idn_gram_shape(n_rows, n_cols, precompute) and String(getenv("MOJOLEARN_IDENTITY_TRACE")) == ""
+    var untraced = String(getenv("MOJOLEARN_IDENTITY_TRACE")) == ""
+    var gram = cd_idn_gram_shape(n_rows, n_cols, precompute) and untraced
+    var given: Optional[List[Float32]] = None
+    if precompute == CD_PRECOMPUTE_GIVEN:
+        if gram_address == 0:
+            raise Error("cd_fit: a given Gram matrix holds n_cols x n_cols float32 words")
+        given = read_f32(gram_address, n_cols * n_cols)
+    # the route of a fit that puts the matrix aside: 'auto' by the same rule
+    var auto_gram = cd_idn_gram_shape(n_rows, n_cols, CD_PRECOMPUTE_AUTO) and untraced
     # lane w659 (warm_start=True): the oracle starts from the words at `cp` (the member's previous coefficients,
     # read once inside before anything is written there); a cold fit passes 0 and starts from zero
     var start = Int(cp) if warm else 0
@@ -120,7 +131,7 @@ def cd_fit_host_into(
         var w = read_f32(sw_address, n_rows)
         out = cd_oracle_fit_weighted(
             x, y, w, n_rows, n_cols, fit_intercept, epochs, alpha,
-            l1_ratio, tol, gram, positive, start, shuffle, seed,
+            l1_ratio, tol, gram, positive, start, shuffle, seed, given, auto_gram,
         )
     else:
         # lane w643: `positive` (scikit-learn's positive=True), the device's rule on the host column
@@ -128,12 +139,15 @@ def cd_fit_host_into(
             # lane w689 (selection='random'): the drawing instantiation, chosen once per fit
             out = cd_oracle_fit[True](
                 x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start,
-                seed,
+                seed, given, auto_gram,
             )
         else:
             out = cd_oracle_fit(
-                x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start
+                x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start,
+                0, given, auto_gram,
             )
+    if out.refusal.byte_length() > 0:
+        raise Error(out.refusal)
     if len(out.coef) != n_cols:
         raise Error("cd_fit: the host oracle returned coef of an unexpected length; nothing written")
     for j in range(n_cols):
@@ -144,5 +158,7 @@ def cd_fit_host_into(
     # fit's dual_gap_ read the caller's zero fill; the same expression as the device's. Audit w689a: written after
     # the length check with the other outputs (the refusal says "nothing written")
     ip[1] = Float32(out.gap / Float64(n_rows))
+    if precompute == CD_PRECOMPUTE_GIVEN:
+        ip[2] = Float32(1.0 if out.put_aside else 0.0)
     n_iter = out.n_iter
     return n_iter

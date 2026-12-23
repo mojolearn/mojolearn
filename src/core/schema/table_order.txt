@@ -27,3 +27,7 @@ ChainedScheduler
 LambdaLR
 MultiplicativeLR
 CompoundKernel
+ExtraTreeClassifier
+ExtraTreeRegressor
+NuSVC
+NuSVR

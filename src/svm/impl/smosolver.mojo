@@ -92,9 +92,11 @@ from svm.checks.device_select import (
     read_f32,
     read_i32,
     set_i32_kernel,
+    upload_f32,
     upload_i32,
 )
-from svm.impl.kernelcache import BatchDescriptor, CACHE_READY, KernelCache
+from svm.impl.kernelcache import BatchDescriptor, CACHE_READY, CACHE_WS_INITIALIZED, KernelCache
+from svm.impl.nu_rule import NuStart
 # `fast_update_f` (svm/impl/fast_update_f.mojo, fast-only) is NOT imported at module scope: its import is
 # function-local, inside `comptime if SVM_FUSED_UPDATE_F` in `_fast_update_f_arm` below.
 from svm.impl.idn_update_f import idn_update_f
@@ -113,13 +115,15 @@ from svm.impl.smoblocksolve import (
 from svm.impl.svm_parameter import (
     check_c_rows,
     C_SVC,
-    EPSILON_SVR,
+    NU_SVC,
     KERNEL_LINEAR,
     KERNEL_RBF,
     KernelParams,
     SVM_NAN_FIT_REFUSAL,
     SvmModel,
     SvmParameter,
+    svm_is_nu,
+    svm_is_svr,
 )
 from svm.impl.workingset import SVM_WS_MAX, WorkingSet, svm_ws_cap
 
@@ -394,7 +398,8 @@ struct SmoGridScratch(Movable):
         self.flags = ctx.enqueue_create_buffer[DType.int32](SMO_GRID_MAX_BLOCKS)
 
 
-def _launch_grid_solve[TPB: Int](
+@always_inline
+def _launch_grid_solve[TPB: Int, NU: Bool](
     ctx: DeviceContext,
     blocks: Int,
     mut y: DeviceBuffer[DType.float32],
@@ -415,7 +420,7 @@ def _launch_grid_solve[TPB: Int](
         scratch.flags.unsafe_ptr(),
         grid_dim=1, block_dim=SMO_GRID_MAX_BLOCKS,  # 32 flags, a constant
     )
-    ctx.enqueue_function[smo_grid_solve_kernel[TPB]](
+    ctx.enqueue_function[smo_grid_solve_kernel[TPB, NU]](
         y.unsafe_ptr(), Int32(n_train), alpha.unsafe_ptr(), Int32(n_ws),
         delta_alpha.unsafe_ptr(), f.unsafe_ptr(), kernel_tile.unsafe_ptr(),
         ws_idx.unsafe_ptr(), C_vec.unsafe_ptr(), eps,
@@ -426,7 +431,7 @@ def _launch_grid_solve[TPB: Int](
     )
 
 
-def launch_block_solve(
+def launch_block_solve[NU: Bool](
     ctx: DeviceContext,
     threads: Int,
     mut y: DeviceBuffer[DType.float32],
@@ -445,7 +450,8 @@ def launch_block_solve(
 ) raises:
     """`SmoBlockSolve<math_t, SMO_WS_SIZE><<<1, n_ws, 0, stream>>>(...)` as
     a grid solve: `ceil(n_ws / threads)` blocks of `threads` (a power of two
-    in 64..1024), one working-set element per thread."""
+    in 64..1024), one working-set element per thread. `NU`: a nu problem's
+    pairs (`smo_grid_solve_kernel` NU)."""
     if n_ws < 1 or n_ws > SMO_GRID_WS_MAX:
         raise Error(
             "svm launch_block_solve: n_ws=" + String(n_ws) + " outside 1.."
@@ -453,27 +459,27 @@ def launch_block_solve(
         )
     var blocks = (n_ws + threads - 1) // threads
     if threads == 64:
-        _launch_grid_solve[64](
+        _launch_grid_solve[64, NU](
             ctx, blocks, y, n_train, alpha, n_ws, delta_alpha, f, kernel_tile,
             ws_idx, C_vec, eps, return_buff, max_iter, scratch,
         )
     elif threads == 128:
-        _launch_grid_solve[128](
+        _launch_grid_solve[128, NU](
             ctx, blocks, y, n_train, alpha, n_ws, delta_alpha, f, kernel_tile,
             ws_idx, C_vec, eps, return_buff, max_iter, scratch,
         )
     elif threads == 256:
-        _launch_grid_solve[256](
+        _launch_grid_solve[256, NU](
             ctx, blocks, y, n_train, alpha, n_ws, delta_alpha, f, kernel_tile,
             ws_idx, C_vec, eps, return_buff, max_iter, scratch,
         )
     elif threads == 512:
-        _launch_grid_solve[512](
+        _launch_grid_solve[512, NU](
             ctx, blocks, y, n_train, alpha, n_ws, delta_alpha, f, kernel_tile,
             ws_idx, C_vec, eps, return_buff, max_iter, scratch,
         )
     elif threads == 1024:
-        _launch_grid_solve[1024](
+        _launch_grid_solve[1024, NU](
             ctx, blocks, y, n_train, alpha, n_ws, delta_alpha, f, kernel_tile,
             ws_idx, C_vec, eps, return_buff, max_iter, scratch,
         )
@@ -610,6 +616,9 @@ struct SmoSolver(Movable):
     # `InitPenalty`'s weighted arm: one bound per ROW (the caller's C * w,
     # rounded to float32 once on the host); empty = C at every index.
     var c_rows: List[Float32]
+    var start: NuStart
+    """A nu problem's start (svm/impl/nu_rule.mojo), set by its fit entry
+    before `solve`; empty for the others, whose alpha starts at zero."""
     var plan: DevicePlan
     """The device plan the fit entry read once. `plan.single()` selects the
     one-device kernels; the kernel tiles shard over it (svm/multi_gpu.mojo)."""
@@ -645,7 +654,7 @@ struct SmoSolver(Movable):
         # `smosolver.cuh:307`. The SVR dual carries alpha+ and alpha- as one
         # 2n vector; `WorkingSet` has derived its own `n_train` this way
         # since DEVIATION 515 and the arm had never been reachable.
-        self.n_train = n_rows * 2 if param.svmType == EPSILON_SVR else n_rows
+        self.n_train = n_rows * 2 if svm_is_svr(param.svmType) else n_rows
         # `n_ws = min(1024, n_train)`, over the DOUBLED domain for SVR:
         # the reference's SetSize takes n_train, not n_rows.
         var ws = svm_ws_cap(self.n_train)
@@ -684,6 +693,7 @@ struct SmoSolver(Movable):
         self.trace = SmoTrace()
         check_c_rows(c_rows, n_rows)
         self.c_rows = c_rows.copy()
+        self.start = NuStart()
         self.plan = plan.copy()
         ctx.synchronize()
 
@@ -733,7 +743,7 @@ struct SmoSolver(Movable):
             raise Error(SVM_NAN_FIT_REFUSAL)
         return keep_going
 
-    def initialize(
+    def initialize[NU: Bool](
         mut self,
         ctx: DeviceContext,
         mut y: DeviceBuffer[DType.float32],
@@ -746,10 +756,23 @@ struct SmoSolver(Movable):
         SOLVER reads; see the field's own docstring for why that replaces
         the reference's `*y = y_label.data()` pointer swap."""
         var nt = self.n_train
-        ctx.enqueue_function[fill_f32_kernel](
-            self.alpha.unsafe_ptr(), Float32(0.0), Int32(nt),
-            grid_dim=_grid(nt), block_dim=SEL_TPB,
-        )
+        comptime if NU:
+            # lane w732: libsvm's start, one word per row, tiled over both
+            # halves of NU_SVR
+            if len(self.start.alpha) != self.n_rows:
+                raise Error("svm: a nu problem starts from one word per row, got " + String(len(self.start.alpha)))
+            var da = upload_f32(ctx, self.start.alpha)
+            ctx.enqueue_function[tile_rows_f32_kernel](
+                self.alpha.unsafe_ptr(), da.unsafe_ptr(), Int32(self.n_rows), Int32(nt),
+                grid_dim=_grid(nt), block_dim=SEL_TPB,
+            )
+            ctx.synchronize()
+            _ = da^
+        else:
+            ctx.enqueue_function[fill_f32_kernel](
+                self.alpha.unsafe_ptr(), Float32(0.0), Int32(nt),
+                grid_dim=_grid(nt), block_dim=SEL_TPB,
+            )
         if len(self.c_rows) == 0:
             ctx.enqueue_function[fill_f32_kernel](
                 self.C_vec.unsafe_ptr(), self.C, Int32(nt),
@@ -777,7 +800,16 @@ struct SmoSolver(Movable):
             # The labels ARE the caller's y here, copied so that every
             # consumer below has one thing to read.
             ctx.enqueue_copy(dst_buf=self.y_train, src_buf=y)
-        elif self.svmType == EPSILON_SVR:
+        elif self.svmType == NU_SVC:
+            # `solve_nu_svc` has no linear term: the gradient is the start's
+            # kernel fold, added by `_nu_start_gradient`
+            ctx.enqueue_function[fill_f32_kernel](
+                self.f.unsafe_ptr(), Float32(0.0), Int32(nt),
+                grid_dim=_grid(nt), block_dim=SEL_TPB,
+            )
+            ctx.enqueue_copy(dst_buf=self.y_train, src_buf=y)
+        elif svm_is_svr(self.svmType):
+            # NU_SVR's linear term is EPSILON_SVR's at epsilon = 0
             ctx.enqueue_function[svr_init_kernel](
                 self.f.unsafe_ptr(),
                 self.y_train.unsafe_ptr(),
@@ -787,15 +819,15 @@ struct SmoSolver(Movable):
                 grid_dim=_grid(self.n_rows), block_dim=SEL_TPB,
             )
         else:
-            # The reference's own sentence, and the reference reaches it only for the
-            # NU_* types (`smosolver.cuh:321`).
+            # The reference's own sentence (`smosolver.cuh:321`); `check_rung1_scope`
+            # admits no other type.
             raise Error(
                 "SMO initialization not implemented SvmType="
                 + String(self.svmType)
             )
         ctx.synchronize()
 
-    def solve(
+    def solve[NU: Bool](
         mut self,
         ctx: DeviceContext,
         mut x: DeviceBuffer[DType.float32],
@@ -809,7 +841,11 @@ struct SmoSolver(Movable):
         """`Solve(matrix, n_rows, n_cols, y, sample_weight, &dual_coefs,
         &n_support, &support_matrix, &idx, &b, max_iter, max_outer_iter,
         max_inner_iter)` (reference: `smosolver.cuh:99-221`). `card` is
-        the stage recorder (DISABLED is a no-op)."""
+        the stage recorder (DISABLED is a no-op). `NU`: NU_SVC and NU_SVR
+        (svm/impl/nu_rule.mojo), chosen once by the fit entry; every nu arm
+        is compiled out of the C_SVC and EPSILON_SVR solve."""
+        if svm_is_nu(self.svmType) != NU:
+            raise Error("svm: svmType=" + String(self.svmType) + " solved with the other kind's arms")
         var n_rows = self.n_rows
         var n_cols = self.n_cols
         # SVR IS GATED AS OF 2026-08-31 AND THE REFUSAL THAT STOOD HERE IS
@@ -834,7 +870,7 @@ struct SmoSolver(Movable):
         # command; the device arm is beside it.
         var ws = WorkingSet(ctx, n_rows, SVM_WS_MAX, self.svmType)
         self.n_ws = ws.get_size()
-        self.initialize(ctx, y)
+        self.initialize[NU](ctx, y)
         var cache = KernelCache(
             ctx, self.plan, x, n_rows, n_cols, self.n_ws, self.kp, self.cache_size,
             self.kernel_tile_byte_limit, self.scratch_pad,
@@ -853,30 +889,32 @@ struct SmoSolver(Movable):
         self.report_increased_diff = True
         var keep_going = True
 
-        card.record_device[DType.float32](ctx, "svm.init.f", self.f, self.n_train)
-
         # MOJOLEARN_STAGE_TIMES=1: the outer loop's phases as a wall table
         # (ensemble/instruments.mojo, DEVIATION 402); a staged run drains per
         # phase and is not a timing. Zero cost when unset.
         var st = StageTimes()
         var t_fit = st.start()
-        self.host_nan_flag.unsafe_ptr().unsafe_store(0, Int32(0))
-        comptime if SVM_IDN_NAN_SCAN_ONE:
-            ctx.enqueue_function[set_i32_kernel](
-                self.nan_flag.unsafe_ptr(), Int32(0), grid_dim=1, block_dim=1,
-            )
         # SVM_IDN_FUSED_UPDATE_F serves one device; the multi-device kernel
         # rows (svm/multi_gpu.mojo::kernel_matrix_dispatch) keep the tile
         # path. `plan.single()` is the old `setting == "" or setting == "1"`
         # test on the same MOJOLEARN_SVM_DEVICE_COUNT setting: same truth table.
         var one_device = self.plan.single()
+        comptime if NU:
+            self._nu_start_gradient(ctx, x, cache, one_device, st)
+        card.record_device[DType.float32](ctx, "svm.init.f", self.f, self.n_train)
+
+        self.host_nan_flag.unsafe_ptr().unsafe_store(0, Int32(0))
+        comptime if SVM_IDN_NAN_SCAN_ONE:
+            ctx.enqueue_function[set_i32_kernel](
+                self.nan_flag.unsafe_ptr(), Int32(0), grid_dim=1, block_dim=1,
+            )
         while keep_going:
             var t0 = st.start()
             ctx.enqueue_function[fill_f32_kernel](
                 self.delta_alpha.unsafe_ptr(), Float32(0.0), Int32(n_ws),
                 grid_dim=_grid(n_ws), block_dim=SEL_TPB,
             )
-            ws.select_ws(
+            ws.select_ws[NU](
                 ctx, self.f, self.alpha, self.y_train, self.C_vec
             )
             st.stop(ctx, "smo.select_ws", t0)
@@ -897,7 +935,7 @@ struct SmoSolver(Movable):
             # takes `getKernelIndices(false)`, the projected one, because
             # what it feeds is a gather of rows of X. For C_SVC the two
             # buffers hold the same values.
-            launch_block_solve(
+            launch_block_solve[NU](
                 ctx, threads, self.y_train, self.n_train, self.alpha, n_ws,
                 self.delta_alpha, self.f, cache.kernel_tile,
                 cache.ws_idx_mod_svr,
@@ -926,64 +964,7 @@ struct SmoSolver(Movable):
             # The following should be performed only for elements with
             # nonzero delta_alpha
             if nnz_da > 0:
-                t0 = st.start()
-                # DEVIATION 634: the fold order, ranked on the device.
-                ctx.enqueue_function[fold_order_rank_kernel](
-                    self.nz_da_idx.unsafe_ptr(), Int32(nnz_da),
-                    self.fold_order.unsafe_ptr(),
-                    grid_dim=_grid(nnz_da), block_dim=SEL_TPB,
-                )
-                st.stop(ctx, "smo.fold_order", t0)
-                var bd = cache.init_full_tile_batching(ctx, x, self.nz_da_idx, nnz_da)
-                t0 = st.start()
-                var fused_f = False
-                comptime if SVM_FUSED_UPDATE_F:
-                    if one_device and (cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR):
-                        fused_f = _fast_update_f_arm(
-                            ctx, self.f, x, cache.matrix_l2, cache.x_ws_dense,
-                            cache.matrix_l2_ws, self.nz_da, nnz_da, n_rows,
-                            n_cols, Float32(cache.kp.gamma),
-                            cache.kp.kernel == KERNEL_RBF,
-                            self.svmType == EPSILON_SVR,
-                        )
-                        if fused_f:
-                            cache.cache_state = CACHE_READY
-                comptime if SVM_IDN_FUSED_UPDATE_F:
-                    if one_device and (
-                        cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR
-                    ):
-                        fused_f = idn_update_f(
-                            ctx, self.f, x, cache.matrix_l2, cache.x_ws_dense,
-                            cache.matrix_l2_ws, self.nz_da, self.fold_order,
-                            nnz_da, n_rows, n_cols, Float32(cache.kp.gamma),
-                            cache.kp.kernel == KERNEL_RBF,
-                            self.svmType == EPSILON_SVR,
-                        )
-                        if fused_f:
-                            cache.cache_state = CACHE_READY
-                while not fused_f and cache.get_next_batch_kernel(ctx, x, bd):
-                    st.stop(ctx, "smo.full_tile_kernel", t0)
-                    t0 = st.start()
-                    self.update_f(
-                        ctx, bd.offset, bd.batch_size, nnz_da, cache.kernel_tile
-                    )
-                    # THE SECOND GEMV, `smosolver.cuh:261-278`. SVR doubled
-                    # the training vectors and the two halves share one
-                    # kernel tile and one delta_alpha; only the destination
-                    # moves, by `n_rows`. Upstream's own comment: "SVR has
-                    # doubled the number of training vectors and we need to
-                    # update alpha for both batches individually."
-                    if self.svmType == EPSILON_SVR:
-                        self.update_f(
-                            ctx,
-                            bd.offset + n_rows,
-                            bd.batch_size,
-                            nnz_da,
-                            cache.kernel_tile,
-                        )
-                    st.stop(ctx, "smo.update_f", t0)
-                    t0 = st.start()
-                st.stop(ctx, "smo.full_tile_kernel", t0)
+                self._add_delta(ctx, x, cache, nnz_da, one_device, st)
             t0 = st.start()
             # DEVIATION 637: the NaN scan of alpha and f, read back with diff.
             comptime if SVM_IDN_NAN_SCAN_ONE:
@@ -1060,7 +1041,7 @@ struct SmoSolver(Movable):
         # CUML_LOG_DEBUG("SMO solver finished after %d outer iterations...")
         var t_res = st.start()
         var res = Results(ctx, n_rows, n_cols, self.svmType)
-        res.get(
+        res.get[NU](
             ctx, x, self.y_train, self.C_vec, self.alpha, self.f, model
         )
         st.stop(ctx, "smo.results", t_res)
@@ -1081,6 +1062,112 @@ struct SmoSolver(Movable):
         _ = ws^
         _ = cache^
         _ = res^
+
+    @always_inline
+    def _add_delta(
+        mut self,
+        ctx: DeviceContext,
+        mut x: DeviceBuffer[DType.float32],
+        mut cache: KernelCache,
+        nnz_da: Int,
+        one_device: Bool,
+        mut st: StageTimes,
+    ) raises:
+        """`f += K[:, nz_da_idx] nz_da` over the `nnz_da >= 1` signed words in
+        `nz_da` and their rows in `nz_da_idx`: an outer iteration's gradient
+        update, and NU_SVC's start (`_nu_start_gradient`)."""
+        var n_rows = self.n_rows
+        var svr = cache.svr
+        var t0 = st.start()
+        # DEVIATION 634: the fold order, ranked on the device.
+        ctx.enqueue_function[fold_order_rank_kernel](
+            self.nz_da_idx.unsafe_ptr(), Int32(nnz_da),
+            self.fold_order.unsafe_ptr(),
+            grid_dim=_grid(nnz_da), block_dim=SEL_TPB,
+        )
+        st.stop(ctx, "smo.fold_order", t0)
+        var bd = cache.init_full_tile_batching(ctx, x, self.nz_da_idx, nnz_da)
+        t0 = st.start()
+        var fused_f = False
+        comptime if SVM_FUSED_UPDATE_F:
+            if one_device and (cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR):
+                fused_f = _fast_update_f_arm(
+                    ctx, self.f, x, cache.matrix_l2, cache.x_ws_dense,
+                    cache.matrix_l2_ws, self.nz_da, nnz_da, n_rows,
+                    self.n_cols, Float32(cache.kp.gamma),
+                    cache.kp.kernel == KERNEL_RBF, svr,
+                )
+                if fused_f:
+                    cache.cache_state = CACHE_READY
+        comptime if SVM_IDN_FUSED_UPDATE_F:
+            if one_device and (
+                cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR
+            ):
+                fused_f = idn_update_f(
+                    ctx, self.f, x, cache.matrix_l2, cache.x_ws_dense,
+                    cache.matrix_l2_ws, self.nz_da, self.fold_order,
+                    nnz_da, n_rows, self.n_cols, Float32(cache.kp.gamma),
+                    cache.kp.kernel == KERNEL_RBF, svr,
+                )
+                if fused_f:
+                    cache.cache_state = CACHE_READY
+        while not fused_f and cache.get_next_batch_kernel(ctx, x, bd):
+            st.stop(ctx, "smo.full_tile_kernel", t0)
+            t0 = st.start()
+            self.update_f(
+                ctx, bd.offset, bd.batch_size, nnz_da, cache.kernel_tile
+            )
+            # THE SECOND GEMV, `smosolver.cuh:261-278`. SVR doubled
+            # the training vectors and the two halves share one
+            # kernel tile and one delta_alpha; only the destination
+            # moves, by `n_rows`. Upstream's own comment: "SVR has
+            # doubled the number of training vectors and we need to
+            # update alpha for both batches individually."
+            if svr:
+                self.update_f(
+                    ctx,
+                    bd.offset + n_rows,
+                    bd.batch_size,
+                    nnz_da,
+                    cache.kernel_tile,
+                )
+            st.stop(ctx, "smo.update_f", t0)
+            t0 = st.start()
+        st.stop(ctx, "smo.full_tile_kernel", t0)
+
+    def _nu_start_gradient(
+        mut self,
+        ctx: DeviceContext,
+        mut x: DeviceBuffer[DType.float32],
+        mut cache: KernelCache,
+        one_device: Bool,
+        mut st: StageTimes,
+    ) raises:
+        """NU_SVC's gradient at its start, K (y * alpha) (`solve_nu_svc`: a
+        zero linear term), added to the zeroed `f` in tiles of `n_ws` nonzero
+        words, ascending by row: the outer iteration's own update. NU_SVR's
+        halves cancel and its list is empty. The two lists go up once, whole;
+        a tile is a device-to-device copy of its slice."""
+        var total = len(self.start.rows)
+        if total == 0:
+            return
+        var rows = upload_i32(ctx, self.start.rows)
+        var words = upload_f32(ctx, self.start.delta)
+        var at = 0
+        while at < total:  # driver-loop: over the start's tiles of n_ws nonzero words
+            var count = min(self.n_ws, total - at)
+            var tile_rows = rows.create_sub_buffer[DType.int32](at, count)
+            var tile_words = words.create_sub_buffer[DType.float32](at, count)
+            var to_rows = self.nz_da_idx.create_sub_buffer[DType.int32](0, count)
+            var to_words = self.nz_da.create_sub_buffer[DType.float32](0, count)
+            ctx.enqueue_copy(dst_buf=to_rows, src_buf=tile_rows)
+            ctx.enqueue_copy(dst_buf=to_words, src_buf=tile_words)
+            cache.cache_state = CACHE_WS_INITIALIZED  # the start stands where a working set would
+            self._add_delta(ctx, x, cache, count, one_device, st)
+            at += count
+        ctx.synchronize()
+        _ = rows^  # read by the copies above until the drain
+        _ = words^
 
     def update_f(
         mut self,

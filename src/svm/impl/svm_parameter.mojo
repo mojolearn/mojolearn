@@ -11,10 +11,11 @@ in `check_rung1_scope` (called by `svcFit`), never silently ignored.
 What the record carries that the brief's rung 1 does not use, and what
 happens to it:
 
-    svmType                C_SVC and EPSILON_SVR are honored; NU_SVC and
-                           NU_SVR are raised by name, which is the reference's own
-                           boundary. This line read "SVR is rung 2" until
-                           `fea6becc` (2026-08-31)
+    svmType                all four are honored. NU_SVC and NU_SVR have no arm in
+                           cuML: they follow scikit-learn's libsvm
+                           (svm/impl/nu_rule.mojo, lane w732)
+    nu                     (ours) the nu of NU_SVC / NU_SVR, in (0, 1]; raised
+                           if set with the other two
     epsilon                honored only as SVR's parameter: raised if non-zero
                            with C_SVC, exactly because C_SVC ignores it and a
                            silently ignored parameter is the failure mode;
@@ -59,6 +60,19 @@ comptime C_SVC = 0
 comptime NU_SVC = 1
 comptime EPSILON_SVR = 2
 comptime NU_SVR = 3
+
+
+@always_inline
+def svm_is_svr(svm_type: Int) -> Bool:
+    """A regression dual: the solver's domain is both multipliers of every row, 2 * n_rows."""
+    return svm_type == EPSILON_SVR or svm_type == NU_SVR
+
+
+@always_inline
+def svm_is_nu(svm_type: Int) -> Bool:
+    """A nu dual: a second equality, so every working pair has one sign of y (svm/impl/nu_rule.mojo)."""
+    return svm_type == NU_SVC or svm_type == NU_SVR
+
 
 comptime KERNEL_LINEAR = 0
 comptime KERNEL_POLYNOMIAL = 1
@@ -107,7 +121,8 @@ struct SvmParameter(Copyable, Movable):
     binding's (`svm_base.pyx:364-372`) and the `SVC` constructor's
     (`svc.cu:121-132`): C = 1, cache_size (ours defaults to 0, see the
     module docstring), max_outer_iter = -1, max_iter = -1, nochange_steps =
-    1000, tol = 1e-3, verbosity, epsilon = 0, svmType = C_SVC."""
+    1000, tol = 1e-3, verbosity, epsilon = 0, svmType = C_SVC; `nu` (ours,
+    0: not a nu problem) is NU_SVC's and NU_SVR's."""
 
     var C: Float64
     var cache_size: Float64
@@ -118,10 +133,11 @@ struct SvmParameter(Copyable, Movable):
     var verbosity: Int
     var epsilon: Float64
     var svmType: Int
+    var nu: Float64
 
     @staticmethod
     def default() -> Self:
-        return Self(1.0, 0.0, -1, -1, 1000, 1.0e-3, 0, 0.0, C_SVC)
+        return Self(1.0, 0.0, -1, -1, 1000, 1.0e-3, 0, 0.0, C_SVC, 0.0)
 
 
 struct SvmModel(Movable):
@@ -162,15 +178,23 @@ def check_rung1_scope(
     # the two differ in the gradient initialization, the domain size and how
     # the coefficients are combined, not in the solver.
     #
-    # NU_SVC and NU_SVR stay refused, and that is the reference's own boundary
-    # rather than ours: `smosolver.cuh`'s Initialize has no arm for them
-    # either.
-    if param.svmType != C_SVC and param.svmType != EPSILON_SVR:
+    # NU_SVC and NU_SVR (lane w732): `smosolver.cuh`'s Initialize has no arm for
+    # them, so they follow scikit-learn's libsvm (svm/impl/nu_rule.mojo).
+    if param.svmType != C_SVC and param.svmType != EPSILON_SVR and not svm_is_nu(param.svmType):
         raise Error(
             "svm: svmType=" + String(param.svmType)
-            + " is not implemented (C_SVC and EPSILON_SVR are; NU_SVC/NU_SVR are"
-            + " unimplemented upstream too)"
+            + " is not a problem this solver knows (C_SVC 0, NU_SVC 1, EPSILON_SVR 2, NU_SVR 3)"
         )
+    if svm_is_nu(param.svmType):
+        # NaN fails both tests, so it is refused too
+        if not (param.nu > 0.0 and param.nu <= 1.0):
+            raise Error("svm: nu must be in (0, 1], got " + String(param.nu))
+        if param.epsilon != 0.0:
+            raise Error("svm: epsilon=" + String(param.epsilon) + " is EPSILON_SVR's parameter; the nu problems choose"
+                        + " their own tube, so it is refused rather than silently dropped")
+    elif param.nu != 0.0:
+        raise Error("svm: nu=" + String(param.nu) + " is read only by NU_SVC and NU_SVR; refused rather than silently"
+                    + " dropped")
     # `epsilon` IS THE SVR PARAMETER AND ONLY THAT. C_SVC ignores it in the reference,
     # so a non-zero value on a classifier is still refused rather than
     # silently dropped; on a regressor it is required to be finite and
@@ -183,7 +207,7 @@ def check_rung1_scope(
                 + " is the SVR parameter; C_SVC ignores it upstream, so it is"
                 + " refused rather than silently dropped"
             )
-    else:
+    elif param.svmType == EPSILON_SVR:
         if not isfinite(param.epsilon):
             raise Error(
                 "svm: epsilon must be finite for EPSILON_SVR, got "

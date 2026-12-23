@@ -348,8 +348,8 @@ fault arms, not compiled, not run); the other
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF; sparse Krylov solvers, `eigsh` / `svds` on the
 Lanczos body; rank, k-sample, KS, normality and exact tests; Bessel functions; the six GP kernels and Matern's
 general nu; HiGHS-class linear programming (toward SciPy's `linprog` default). scikit-learn's missing computational
-names: GraphicalLasso(CV), Birch, FeatureAgglomeration, spectral bi- and co-clustering, MiniBatchNMF, NCA, NuSVC /
-NuSVR, BallTree / KDTree, image feature extraction. Each: a parameter or variant of an existing body where one
+names: GraphicalLasso(CV), Birch, FeatureAgglomeration, spectral bi- and co-clustering, MiniBatchNMF, NCA,
+BallTree / KDTree, image feature extraction (NuSVC / NuSVR and ExtraTree* written by lane w732). Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 
 Andrew, 2026-12-23 (a priority table he passed on, "should we add this too": yes, all of it, in 0.9.2):
@@ -378,7 +378,8 @@ w730 (optimize), w731 (stats tests, discrete distributions). Briefs: `~/mojolear
 - Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
   route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
 - (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
-  device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
+  device takes the row sweeps (no fast Gram sweeps there: a measured change). A Gram matrix given as an array is served
+  since lane w732 (in `fast` it is checked and the fit takes its own route).
   Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")

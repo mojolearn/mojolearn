@@ -101,6 +101,9 @@ from gemm.checks.gemm_oracle import (
 # lane w689 (selection='random'): THE ONE DRAW of the coordinate order, shared with the device (a pure function of
 # integers; the host column's sweeps around it are written here on their own)
 from solver.impl.cd_selection import cd_fill_random_order
+from solver.impl.cd_gram_rule import (  # lane w732: a given Gram matrix, the one rule of both columns
+    cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row, cd_gram_means_are_zero,
+)
 
 comptime SAB_NO_FTZ_RESID = is_defined["MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID"]()
 
@@ -274,9 +277,15 @@ struct CdOracleResult(Movable):
     var conv_sweeps: List[List[Float32]]
     # lane w520-s1a: the duality gap of the last stopping check (scikit-learn's rule), n_rows times dual_gap_
     var gap: Float64
+    # lane w732: a given Gram matrix put aside (the columns were centered), and the words that refuse one that is not
+    # the design's (nothing is fitted then)
+    var put_aside: Bool
+    var refusal: String
 
     def __init__(out self):
         self.gap = 0.0
+        self.put_aside = False
+        self.refusal = String("")
         self.x_input = List[Float32]()
         self.y_input = List[Float32]()
         self.coef = List[Float32]()
@@ -368,8 +377,15 @@ def cd_oracle_fit[RANDOM: Bool = False](
     positive: Bool = False,
     start_address: Int = 0,
     seed: Int = 0,
+    given_gram: Optional[List[Float32]] = None,
+    auto_gram: Bool = False,
 ) -> CdOracleResult:
-    """RANDOM (lane w689, scikit-learn's selection='random'; the caller chooses the instantiation once per fit): visit
+    """`given_gram` (lane w732, scikit-learn's precompute given as an array; `gram` True): the d x d matrix the Gram
+    sweeps read in place of X^T X, by the device's rule (solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_GIVEN): with
+    fit_intercept and a column mean that is not 0 it is put aside (`put_aside`) and `auto_gram` is the route; else its
+    one element is checked, and a matrix that is not the design's leaves its words in `refusal` and nothing fitted.
+
+    RANDOM (lane w689, scikit-learn's selection='random'; the caller chooses the instantiation once per fit): visit
     `vi` of epoch `e` updates coordinate `order[vi]`, the epoch's d draws of solver/impl/cd_selection.mojo from `seed`
     (one fill per epoch into a list made once per fit), on the row sweeps and the Gram sweeps alike: the device's
     order. The cyclic instantiation (the default) compiles the loops it ran before (no list, no read).
@@ -415,6 +431,24 @@ def cd_oracle_fit[RANDOM: Bool = False](
             y[i] = ftz(ftz(y[i]) + Float32(-1.0) * ml)
     out.mu_input = mu_input.copy()
     out.mu_labels = mu_labels
+
+    # lane w732: a given Gram matrix, decided once per fit as the device decides it
+    var use_gram = gram
+    var use_given = False
+    if given_gram:
+        var means = List[Float64](capacity=d)
+        for j in range(len(mu_input)):  # (no means without an intercept)
+            means.append(Float64(mu_input[j]))
+        if not cd_gram_means_are_zero(means):
+            out.put_aside = True
+            use_gram = auto_gram
+        else:
+            var f1 = cd_gram_element_row(d)
+            var f2 = cd_gram_element_col(d)
+            out.refusal = cd_gram_element_refusal(d, _col_dot(x, f1, d, x, f2, d, n, True), given_gram.value())
+            if out.refusal.byte_length() > 0:
+                return out^
+            use_given = use_gram
 
     # cd.cuh:168-169
     var one_minus = Float32(1.0) - l1_ratio
@@ -463,7 +497,7 @@ def cd_oracle_fit[RANDOM: Bool = False](
     # lane w659a: the sweeps' bound; a converged warm start sets it to 0 (scikit-learn's check before the first sweep);
     # a cold fit compares n_iter with epochs as before
     var sweep_cap = epochs
-    if (not gram) and start_address != 0:
+    if (not use_gram) and start_address != 0:
         # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent's check before the first sweep (`if gap <= tol:
         # return ..., 0`), the device's `cd_gap_rows` of the start: X^T r, r.r, r.y as the profile GEMM's cells
         var xtr0 = List[Float64]()
@@ -477,7 +511,7 @@ def cd_oracle_fit[RANDOM: Bool = False](
         gap_at = n_iter
         if gap <= tol_s:
             sweep_cap = 0
-    if gram:
+    if use_gram:
         # lane/fam-linear: the device's CD_IDN_GRAM sweeps
         # independent-oracle: host column of the CD sabotage arms (SAB_*): sharing the device body would sabotage this column too.
         # (`solver/impl/cd.mojo::cd_idn_gram_sweep_kernel`), word for word.
@@ -485,19 +519,35 @@ def cd_oracle_fit[RANDOM: Bool = False](
         # contract fold; the cell (a, b) and (b, a) chains multiply the same
         # operands in the same row order, so the mirror is the same word).
         var gm = List[Float32](length=d * d, fill=Float32(0.0))
-        for ga in range(d):
-            for gb in range(ga, d):
-                var cell = _col_dot(x, ga, d, x, gb, d, n, True)
-                gm[ga * d + gb] = cell
-                gm[gb * d + ga] = cell
+        if use_given:
+            # lane w732: the caller's matrix is G, and its diagonal the sweeps' denominators (scikit-learn 1.9.1
+            # enet_coordinate_descent_gram reads Q[ii, ii]), as on the device
+            ref words = given_gram.value()
+            for ga in range(d * d):
+                gm[ga] = words[ga]
+            for ga in range(d):
+                squared[ga] = ftz(gm[ga * d + ga] + l2_alpha)
+        else:
+            for ga in range(d):
+                for gb in range(ga, d):
+                    var cell = _col_dot(x, ga, d, x, gb, d, n, True)
+                    gm[ga * d + gb] = cell
+                    gm[gb * d + ga] = cell
         var gq = List[Float32]()
         for ga in range(d):
             gq.append(ftz(_col_dot(x, ga, d, y, 0, 1, n, True)))
         var q0 = gq.copy()  # X^T y; gq becomes X^T r
         if start_address != 0:
             # lane w659: a warm start's q is X^T r of the starting coefficients (the device's second profile GEMM)
-            for ga in range(d):
-                gq[ga] = ftz(_col_dot(x, ga, d, residual, 0, 1, n, True))
+            if use_given:
+                # lane w732: scikit-learn's start under a given matrix, q = X^T y - Q w (the device's `cd_warm_residual`
+                # over the matrix)
+                var gw = _predict_gemm(gm, coef, _PREDICT_OP_TN, d, 1, d)
+                for ga in range(d):
+                    gq[ga] = ftz(identical_mul_add(Float32(-1.0), ftz(gw[ga]), ftz(gq[ga])))
+            else:
+                for ga in range(d):
+                    gq[ga] = ftz(_col_dot(x, ga, d, residual, 0, 1, n, True))
             # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent_gram's check before the first sweep (`if 0 <=
             # gap <= tol: return ..., 0`), the device's statement for statement: a converged warm start runs no sweep
             var wq0 = 0.0
@@ -575,7 +625,7 @@ def cd_oracle_fit[RANDOM: Bool = False](
                 w64.append(Float64(coef[j]))
             gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha), positive)
             gap_at = n_iter
-    while (not gram) and n_iter < sweep_cap:
+    while (not use_gram) and n_iter < sweep_cap:
         var conv_coef = Float32(0.0)
         var coef_max = Float32(0.0)
         var diff_max = Float32(0.0)
@@ -652,7 +702,7 @@ def cd_oracle_fit[RANDOM: Bool = False](
             gap_at = n_iter
             if gap < tol_s:
                 break
-    if (not gram) and gap_at != n_iter:
+    if (not use_gram) and gap_at != n_iter:
         var xtr = List[Float64]()
         var w64 = List[Float64]()
         for j in range(d):
@@ -701,8 +751,13 @@ def cd_oracle_fit_weighted(
     start_address: Int = 0,
     shuffle: Bool = False,
     seed: Int = 0,
+    given_gram: Optional[List[Float32]] = None,
+    auto_gram: Bool = False,
 ) -> CdOracleResult:
-    """`shuffle` / `seed` (lane w689, selection='random'): the transformed problem's fit draws its order as the
+    """`given_gram` / `auto_gram` (lane w732): `cd_oracle_fit`'s, over the transformed problem; the weighted column means
+    are read here (the transformed problem has no intercept), as the device's `cd_fit_weighted` reads them.
+
+    `shuffle` / `seed` (lane w689, selection='random'): the transformed problem's fit draws its order as the
     unweighted one does (`cd_oracle_fit`'s RANDOM instantiation, chosen here once per fit).
 
     The host column of `solver/impl/cd_weighted.mojo::cd_fit_weighted`,
@@ -739,16 +794,36 @@ def cd_oracle_fit_weighted(
         for j in range(d):
             x[j * n + i] = ftz(identical_mul(ftz(x[j * n + i]), sc))
         y[i] = ftz(identical_mul(ftz(y[i]), sc))
+    # lane w732: a given Gram matrix of columns that were centered is put aside and the route is 'auto'
+    var put_aside = False
+    if given_gram:
+        var means = List[Float64](capacity=d)
+        for j in range(len(mu_input)):  # (no means without an intercept)
+            means.append(Float64(mu_input[j]))
+        put_aside = not cd_gram_means_are_zero(means)
     # lane w659: a warm start's words go to the transformed problem as they are (its coefficients are the same)
     var out: CdOracleResult
-    if shuffle:
+    if put_aside and shuffle:
         out = cd_oracle_fit[True](
-            x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start_address, seed
+            x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, auto_gram, positive, start_address, seed
+        )
+    elif put_aside:
+        out = cd_oracle_fit(
+            x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, auto_gram, positive, start_address
+        )
+    elif shuffle:
+        out = cd_oracle_fit[True](
+            x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start_address, seed,
+            given_gram, auto_gram,
         )
     else:
         out = cd_oracle_fit(
-            x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start_address
+            x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start_address, 0,
+            given_gram, auto_gram,
         )
+    if out.refusal.byte_length() > 0:
+        return out^
+    out.put_aside = put_aside
     if fit_intercept:
         var dot_mu = profile_dot_host(mu_input, out.coef, d)
         out.intercept = ftz(ftz(mu_labels) - ftz(dot_mu))

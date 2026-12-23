@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DECISION TREE SCHEMA'S FINISH (lane M-TREES, pass 3, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C18):
-DecisionTreeClassifier / DecisionTreeRegressor with `splitter='random'` on the C path. Python-free.
+DecisionTreeClassifier / DecisionTreeRegressor with `splitter='random'` on the C path, and (lane w732)
+ExtraTreeClassifier / ExtraTreeRegressor, the same rows with scikit-learn's defaults for them (splitter='random',
+max_features 'sqrt' / 1.0) and the same kinds 0 / 1. Python-free.
 
 THE PYTHON DOOR (bindings/member_tree_boundary_door.mojo `tree_public_fit` :314-331 and
 bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1087): a random-splitter tree checks its own
@@ -9,8 +11,8 @@ settings (`forest_refresh`: the RF-layout tree's checks, `_rf_arguments` :410) a
 tree: an unfitted ExtraTrees estimator of its kind with the ExtraTrees defaults and n_estimators=1, bootstrap=False,
 max_features = 1.0 when the tree's is None (else the tree's), max_depth, min_samples_split, min_samples_leaf,
 max_leaf_nodes, min_impurity_decrease, criterion, min_weight_fraction_leaf, random_state (0 for None), numeric_mode
-and (a classifier) class_weight copied from the tree; its inference_engine is the ExtraTrees default 'auto'. That
-inner estimator fits on the ExtraTrees member and the tree predicts through it.
+and (a classifier) class_weight copied from the tree. That inner estimator fits on the ExtraTrees member and the tree
+predicts through it.
 
 THE C FORM: core/schema/tree.json packs the tree's RF-layout words (core/forest_member_run.mojo module note) and
 marks the random splitter in word 1 (TREE_LAYOUT_RANDOM, the splitter's spelling code 2; 0 is 'best'); two settings
@@ -53,15 +55,14 @@ ExtraTrees image its route row names second (core/member_route_rows_fam2c.mojo; 
   20       device 1                                     fixed (extra_trees.json fixed_slots)
   21       criterion code                               RF word 2 (the same codes in both layouts)
 The head: word 1 = 1 (the ET layout), word 2 = -1 (no RF criterion word), words 3-5 the ET defaults (0, 0, 1.0),
-6 and 7 = 0, 8 the mode word (written after the finish), 9 = the 'auto' engine of this library's mode (0 identical,
-1 fast: extra_trees.json `fast_spellings`), 10 and 11 = 0, 12 = 22.
+6 and 7 = 0, 8 the mode word (written after the finish), 9 = the tree's inference_engine word (the same codes in both
+layouts), 10 and 11 = 0, 12 = 22.
 
 Refusals the inner estimator adds are the schema's (tree.json: criterion='mse' on a random regressor, in the
 ExtraTrees words); nothing here refuses. A best-splitter tree's words pass through unchanged (one compare).
 Cost: once per construction (about 80 words), never per fit, tree or row. Serial by nature.
 """
 from std.memory import bitcast
-from core.member_route_rule import MEMBER_ROUTE_MODE
 from core.member_schema_text import schema_word_put
 
 #: word 1 of a tree's packed words: 0 'best' (the RF layout), TREE_LAYOUT_RANDOM 'random' (turned into the ET
@@ -87,7 +88,7 @@ comptime _FORM_COUNT = 3
 comptime _ET_MF_SQRT = -1
 comptime _ET_MF_LOG2 = -2
 comptime _ET_MF_ALL = -3
-#: tree.json kind 1: DecisionTreeRegressor
+#: tree.json kind 1: DecisionTreeRegressor and ExtraTreeRegressor
 comptime _REGRESSOR_KIND = 1
 
 
@@ -171,9 +172,10 @@ def tree_schema_finish(kind: Int, mut words: List[Float64]) raises:
     made[4] = 0.0
     made[5] = 1.0
     made[8] = mode
-    # the inner estimator's engine is the ExtraTrees default 'auto': sequential (0) on an identical library, the
-    # fast spelling parallel_groves (1) on a fast one (core/schema/extra_trees.json inference_engine)
-    made[9] = 0.0 if MEMBER_ROUTE_MODE == 1 else 1.0
+    # (lane w732) the tree's own inference_engine word: both layouts hold it in word 9 with the same codes ('auto' is
+    # sequential, 0, on an identical library and parallel_groves, 1, on a fast one: the schema's fast_spellings). It
+    # was always the 'auto' word, so an engine asked for with splitter='random' was accepted and not read
+    made[9] = words[9]
     made[_RF_SLOTS_WORD] = Float64(_ET_SLOTS)
     _int_slot(made, 0, 0)
     _int_slot(made, 1, 0)

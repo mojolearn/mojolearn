@@ -72,6 +72,65 @@ def emitted(e, j=0, hooks=()):
     return "\n".join(lines)
 
 
+# ---- lane w732: "same_params_add" (NuSVC's nu beside SVC's params) and the phrases of a TEXT attribute
+
+def copied(**kw):
+    """The params' (name, default) of a class B over class A's params (a, b), and the problems recorded."""
+    b = {"name": "B", "same_params_as": "A"}
+    b.update(kw)
+    doc = {"estimators": [{"name": "A", "params": [param("a"), param("b")]}, b]}
+    del gen._PROBLEMS[:]
+    gen.expand_copies(doc, Path("t.json"))
+    assert [p["name"] for p in doc["estimators"][0]["params"]] == ["a", "b"]  # A keeps its own list
+    return [(p["name"], p["default"]) for p in b.get("params", [])], list(gen._PROBLEMS)
+
+
+def test_same_params_add_follows_the_copied_params():
+    assert copied(same_params_omit=["a"], same_params_add=[param("nu", default=0.5)]) == (
+        [("b", 0.0), ("nu", 0.5)], [])
+    # a name that was omitted may be given again in the class's own form (NuSVC's class_weight)
+    assert copied(same_params_omit=["b"], same_params_add=[param("b", default=2.0)]) == ([("a", 0.0), ("b", 2.0)], [])
+
+
+@pytest.mark.parametrize("added", [[], {"name": "nu"}, [param("a")], [{"type": "number"}], ["nu"]])
+def test_same_params_add_refuses_a_copied_or_malformed_param(added):
+    params, found = copied(same_params_add=added)
+    assert params == [("a", 0.0), ("b", 0.0)]
+    assert len(found) == 1 and "same_params_add lists param objects" in found[0]
+
+
+def test_same_params_add_needs_copied_params():
+    doc = {"estimators": [{"name": "B", "params": [param("a")], "same_params_add": [param("nu")]}]}
+    del gen._PROBLEMS[:]
+    gen.expand_copies(doc, Path("t.json"))
+    assert len(gen._PROBLEMS) == 1 and "same_params_add" in gen._PROBLEMS[0]
+
+
+TEXT_CLASS = {"T": est([], attributes=[{"name": "model_", "dtype": "text"}, {"name": "n_iter_", "dtype": "I64"}])}
+
+
+def stated(*entries, **kw):
+    del gen._PROBLEMS[:]
+    return gen._expect_attributes(dict({"estimator": "T", "expect_attributes": list(entries)}, **kw), "lane t",
+                                  TEXT_CLASS), list(gen._PROBLEMS)
+
+
+def test_expect_attributes_takes_the_phrases_of_a_text_attribute():
+    got, found = stated({"of": "n_iter_", "values": [2]}, {"of": "model_", "contains": ["trees 2", "/bf800000"]})
+    assert found == []
+    assert got == [{"of": "n_iter_", "values": [2.0], "tolerance": 0.0},
+                   {"of": "model_", "contains": ["trees 2", "/bf800000"]}]
+
+
+@pytest.mark.parametrize("entry", [
+    {"of": "n_iter_", "contains": ["2"]}, {"of": "absent_", "contains": ["2"]}, {"of": "model_", "contains": []},
+    {"of": "model_", "contains": "trees 2"}, {"of": "model_", "contains": [""]}, {"of": "model_", "contains": [2]},
+    {"of": "model_", "contains": ["trees 2"], "values": [2]}])
+def test_expect_attributes_refuses_other_phrase_entries(entry):
+    got, found = stated(entry)
+    assert got is None and len(found) == 1 and "contains: [phrases]" in found[0]
+
+
 # ---- rule zero (spec 0.2 - 0.9): every key at every level is allowed, every type and test is known
 
 RULE_ZERO = [

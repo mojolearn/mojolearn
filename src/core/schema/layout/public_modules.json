@@ -146,6 +146,12 @@
     "ExtendedKalmanFilter": [
       "statespace"
     ],
+    "ExtraTreeClassifier": [
+      "tree"
+    ],
+    "ExtraTreeRegressor": [
+      "tree"
+    ],
     "ExtraTreesClassifier": [
       "ensemble",
       "extratrees"
@@ -513,6 +519,12 @@
     ],
     "Normalizer": [
       "preprocessing"
+    ],
+    "NuSVC": [
+      "svm"
+    ],
+    "NuSVR": [
+      "svm"
     ],
     "Nystroem": [
       "kernel_approximation",

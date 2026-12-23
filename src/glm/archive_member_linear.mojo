@@ -46,6 +46,8 @@ from core.member_abi import (
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue
+from core.member_schema_types import SCHEMA_VALUE_ARRAY  # lane w732: a Gram matrix given as precompute
+from core.member_lent import lent_len, lent_f64_ptr  # its words read where they are
 from core.member_schema_text import schema_repr_text
 from preprocessing.scaler_core import SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW
 from core.archive_member_common import (
@@ -334,9 +336,34 @@ def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 #
 # `options` <i8 (6,) (lane w705), the settings the format's own members do not hold, so a loaded model's get_params()
 # and its next fit are the saved one's: [selection (0 'cyclic', 1 'random'), positive, precompute (0 False, 1 True, 2
-# 'auto'), warm_start, random_state given (0 None), random_state]. Optional on read: a file without it loads with the
-# class's defaults, as before.
+# 'auto', 3 the matrix of `precompute_gram`), warm_start, random_state given (0 None), random_state]. Optional on read: a
+# file without it loads with the class's defaults, as before.
+#
+# `precompute_gram` <f8 (features * features,) (lane w732), the Gram matrix a fit was given as precompute, as given; only
+# in the file of such a fit.
 comptime _CD_OPTIONS = 6
+comptime _CD_GRAM_NAME: StaticString = "precompute_gram"
+
+
+def _cd_gram_member(record: MemberSchemaRecord) raises -> NativeArchiveMember:
+    """The `precompute_gram` member: the given matrix's float64 words, copied once per save."""
+    var value = archive_named_value(record, String("precompute"))
+    var count = lent_len(value)
+    var src = lent_f64_ptr(value)
+    var words = List[Float64](capacity=count)
+    for k in range(count):  # small-loop(at most 256 x 256 words, once per save)
+        words.append(src[k])
+    _ = value.kind  # its words were read through `src` above: alive past the copy (AGENTS.md part 6)
+    return archive_f64_words(String(_CD_GRAM_NAME), words)
+
+
+def _cd_gram_value(members: List[NativeArchiveDecoded], features: Int) raises -> SchemaValue:
+    """The saved matrix as the precompute value: features x features float64 words. Once per load."""
+    var at = archive_held(members, String(_CD_GRAM_NAME), "<f8", features * features)
+    var words = List[Float64](capacity=features * features)
+    for k in range(features * features):  # small-loop(at most 256 x 256 words, once per load)
+        words.append(archive_f64(members[at], k))
+    return SchemaValue(SCHEMA_VALUE_ARRAY, words^, features, List[String]())
 
 
 def _cd_flag(record: MemberSchemaRecord, name: String) raises -> Int:
@@ -350,7 +377,11 @@ def _cd_options(record: MemberSchemaRecord) raises -> List[Int]:
     var seed = archive_named_value(record, String("random_state"))
     var precompute = archive_named_value(record, String("precompute"))
     var random = archive_named_value(record, String("selection")).text == "random"
-    var gram = 2 if precompute.kind == SCHEMA_VALUE_TEXT else _cd_flag(record, String("precompute"))
+    var gram = 2
+    if precompute.kind == SCHEMA_VALUE_ARRAY:
+        gram = 3
+    elif precompute.kind != SCHEMA_VALUE_TEXT:
+        gram = _cd_flag(record, String("precompute"))
     var given = seed.kind != SCHEMA_VALUE_NONE
     var word = 0
     if given:
@@ -360,20 +391,22 @@ def _cd_options(record: MemberSchemaRecord) raises -> List[Int]:
     return words^
 
 
-def _cd_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]) raises:
+def _cd_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], features: Int) raises:
     """The `options` member put back as the named settings; nothing for a file without it. Once per load."""
     if not archive_has(members, "options"):
         return
     var at = archive_held(members, "options", "<i8", _CD_OPTIONS)
     var chosen = archive_i64(members[at], 0)
     var precompute = archive_i64(members[at], 2)
-    if chosen < 0 or chosen > 1 or precompute < 0 or precompute > 2:
+    if chosen < 0 or chosen > 1 or precompute < 0 or precompute > 3:
         raise Error(archive_where() + " options holds a selection or precompute word outside its range")
     var selection = String("random") if chosen == 1 else String("cyclic")
     load.put(String("selection"), archive_value_text(selection))
     load.put(String("positive"), archive_value_bool(archive_i64(members[at], 1) != 0))
     if precompute == 2:
         load.put(String("precompute"), archive_value_text(String("auto")))
+    elif precompute == 3:
+        load.put(String("precompute"), _cd_gram_value(members, features))
     else:
         load.put(String("precompute"), archive_value_bool(precompute == 1))
     load.put(String("warm_start"), archive_value_bool(archive_i64(members[at], 3) != 0))
@@ -394,7 +427,11 @@ def archive_save_cd(plan: MemberPlan, record: MemberSchemaRecord, state: Int) ra
                                          archive_word(record, 3), archive_word(record, 4), archive_word(record, 5),
                                          coef.cols, archive_word(record, 1) != 0.0, archive_word_int(record, 2),
                                          Int(archive_f64_at(scalars, 1, est)))
-    archive_add_named(file, archive_i64_words("options", _cd_options(record)))
+    var options = _cd_options(record)
+    var given = options[2] == 3
+    archive_add_named(file, archive_i64_words("options", options))
+    if given:
+        archive_add_named(file, _cd_gram_member(record))
     return file^
 
 
@@ -414,7 +451,7 @@ def archive_load_cd(members: List[NativeArchiveDecoded], index: Int) raises -> A
     load.put(String("fit_intercept"), archive_value_bool(plan.ints[ARCHIVE_CD_FIT_INTERCEPT] != 0))
     load.put(String("max_iter"), archive_value_int(plan.ints[ARCHIVE_CD_MAX_ITER]))
     load.put(String("tol"), archive_value_float(plan.reals[ARCHIVE_CD_TOL]))
-    _cd_put_options(load, members)
+    _cd_put_options(load, members, nf)
     load.block(archive_block_of(MEMBER_BLOCK_COEF, members[plan.blocks[ARCHIVE_CD_COEF]], 1, nf))
     var scalars: List[Float64] = [plan.reals[ARCHIVE_CD_INTERCEPT], Float64(plan.ints[ARCHIVE_CD_N_ITER])]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))

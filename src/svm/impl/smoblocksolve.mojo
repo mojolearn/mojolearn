@@ -305,8 +305,53 @@ def _slot(epoch: Int32, blk: Int) -> Int:
     return ((Int(epoch) & 1) * SMO_GRID_MAX_BLOCKS + blk) * SMO_GRID_SLOT
 
 
+@always_inline
+def _grid_dual[
+    o1: MutOrigin, o2: MutOrigin, o3: MutOrigin, o4: MutOrigin,
+    o5: MutOrigin, o6: MutOrigin, //, GP: Int,
+](
+    part: Tuple[Float32, Int32, Int32, Float32, Float32, Int32],
+    xf: MutPointer[Float32, MutAnyOrigin],
+    xi: MutPointer[Int32, MutAnyOrigin],
+    flags: MutPointer[Int32, MutAnyOrigin],
+    epoch: Int32,
+    blk: Int,
+    n_blocks: Int,
+    g_nv: MutPointer[Float32, o1, address_space = AddressSpace.SHARED],
+    g_nk: MutPointer[Int32, o2, address_space = AddressSpace.SHARED],
+    g_np: MutPointer[Int32, o3, address_space = AddressSpace.SHARED],
+    g_npay: MutPointer[Float32, o4, address_space = AddressSpace.SHARED],
+    g_xv: MutPointer[Float32, o5, address_space = AddressSpace.SHARED],
+    g_xk: MutPointer[Int32, o6, address_space = AddressSpace.SHARED],
+) -> Tuple[Float32, Int32, Int32, Float32, Float32, Int32]:
+    """The GRID EXCHANGE of the dual selection (module docstring) at `epoch`:
+    publish this block's winners `part`, await every block's and fold them."""
+    var tid = Int(thread_idx.x)
+    if tid == 0:
+        _publish(xf, xi, flags, epoch, blk, part[0], part[3], part[4], part[1], part[2], part[5])
+    var gnv = inf[DType.float32]()
+    var gnk = _KEY_PAD
+    var gnp = Int32(0)
+    var gnpay = Float32(0.0)
+    var gxv = -inf[DType.float32]()
+    var gxk = _KEY_PAD
+    if tid < n_blocks:
+        _await(flags, epoch, tid)
+        var s = _slot(epoch, tid)
+        gnv = xf.unsafe_load(s)
+        gnpay = xf.unsafe_load(s + 1)
+        gxv = xf.unsafe_load(s + 2)
+        gnk = xi.unsafe_load(s)
+        gnp = xi.unsafe_load(s + 1)
+        gxk = xi.unsafe_load(s + 2)
+    return _tree_dual[GP](
+        gnv, gnk, gnp, gnpay, gxv, gxk,
+        g_nv, g_nk, g_np, g_npay, g_xv, g_xk,
+    )
+
+
 def smo_grid_solve_kernel[
-    TPB: Int
+    TPB: Int, NU: Bool
 ](
     y_array: MutPointer[Float32, MutAnyOrigin],
     n_train_in: Int32,
@@ -329,7 +374,11 @@ def smo_grid_solve_kernel[
     working-set element per thread, after `smo_grid_reset_kernel`. Threads
     past `n_ws` carry the identity of every selection and do nothing else.
     `xf`, `xi` hold `2 * SMO_GRID_MAX_BLOCKS * SMO_GRID_SLOT` cells, `flags`
-    `SMO_GRID_MAX_BLOCKS`."""
+    `SMO_GRID_MAX_BLOCKS`.
+
+    `NU` (NU_SVC / NU_SVR, lane w732; compiled out otherwise): the working
+    pair of libsvm's `Solver_NU::select_working_set`, two rows of one sign of
+    y: a second dual selection an iteration, and the u of l's sign."""
     comptime GP = SMO_GRID_WS_MAX // TPB
     comptime assert TPB >= SMO_GRID_TPB_MIN and GP <= TPB, "smo_grid_solve_kernel: TPB out of range"
     var n_ws = Int(n_ws_in)
@@ -391,6 +440,15 @@ def smo_grid_solve_kernel[
         var f_lo = neg_inf
         if active and in_lower(a, y, C):
             f_lo = f
+        # NU: the rows of y = -1 are selected apart (below)
+        var f_neg = pos_inf
+        var f_lo_neg = neg_inf
+        comptime if NU:
+            if y < Float32(0.0):
+                f_neg = f_tmp
+                f_lo_neg = f_lo
+                f_tmp = pos_inf
+                f_lo = neg_inf
         # `tmp_u` of the alpha update, carried by the argmin's winner
         var pay_u = C - a if y > Float32(0.0) else a
         var r1 = _tree_dual[TPB](
@@ -399,40 +457,41 @@ def smo_grid_solve_kernel[
         )
         if n_blocks > 1:
             epoch += 1
-            if tid == 0:
-                _publish(xf, xi, flags, epoch, blk, r1[0], r1[3], r1[4], r1[1], r1[2], r1[5])
-            var gnv = pos_inf
-            var gnk = _KEY_PAD
-            var gnp = Int32(0)
-            var gnpay = Float32(0.0)
-            var gxv = neg_inf
-            var gxk = _KEY_PAD
-            if tid < n_blocks:
-                _await(flags, epoch, tid)
-                var s = _slot(epoch, tid)
-                gnv = xf.unsafe_load(s)
-                gnpay = xf.unsafe_load(s + 1)
-                gxv = xf.unsafe_load(s + 2)
-                gnk = xi.unsafe_load(s)
-                gnp = xi.unsafe_load(s + 1)
-                gxk = xi.unsafe_load(s + 2)
-            r1 = _tree_dual[GP](
-                gnv, gnk, gnp, gnpay, gxv, gxk,
-                g_nv, g_nk, g_np, g_npay, g_xv, g_xk,
-            )
+            r1 = _grid_dual[GP](r1, xf, xi, flags, epoch, blk, n_blocks, g_nv, g_nk, g_np, g_npay, g_xv, g_xk)
         var f_u = r1[0]
         var u = Int(r1[2])
         var tmp_u = r1[3]
         # DEVIATION 635: the key-tied argmax; `f_max` is the winner's own
         # bits (+0.0 or -0.0 as that sample holds it), decided by the key.
         var f_max = r1[4]
+        # f_max - f_u is used to check stopping condition.
+        var diff = ftz(f_max - f_u)
+        # NU: the same selection over the rows of y = -1 (the one above read
+        # those of y = +1); the wider gap is the stopping one, and each row
+        # goes on with the u of its own sign.
+        var u_neg = u
+        var tmp_u_neg = tmp_u
+        comptime if NU:
+            var r3 = _tree_dual[TPB](
+                f_neg, key, Int32(p), pay_u, f_lo_neg, key,
+                s_nv, s_nk, s_np, s_npay, s_xv, s_xk,
+            )
+            if n_blocks > 1:
+                epoch += 1
+                r3 = _grid_dual[GP](r3, xf, xi, flags, epoch, blk, n_blocks, g_nv, g_nk, g_np, g_npay, g_xv, g_xk)
+            u_neg = Int(r3[2])
+            tmp_u_neg = r3[3]
+            var diff_neg = ftz(r3[4] - r3[0])
+            if diff_neg > diff:
+                diff = diff_neg
+            if y < Float32(0.0):
+                f_u = r3[0]
+                u = u_neg
         var Kui = Float32(0.0)
         if active:
             Kui = kernel.unsafe_load(u * n_ws + p)
         var kd_u = kernel.unsafe_load(u + u * n_ws)
 
-        # f_max - f_u is used to check stopping condition.
-        var diff = ftz(f_max - f_u)
         if n_iter == 0:
             if blk == 0 and tid == 0:
                 return_buff.unsafe_store(0, diff)
@@ -480,6 +539,14 @@ def smo_grid_solve_kernel[
             r2 = _tree_max[GP](gv, gk, gp, gpay, g_nv, g_nk, g_np, g_npay)
         var l = Int(r2[2])
         var tmp_l2 = r2[3]
+        comptime if NU:
+            # the pair is l and the u of l's sign: every thread takes that u
+            var u_pair = u_neg if y_array.unsafe_load(Int(r2[1])) < Float32(0.0) else Int(r1[2])
+            tmp_u = tmp_u_neg if u_pair == u_neg else r1[3]
+            if u_pair != u:
+                u = u_pair
+                if active:
+                    Kui = kernel.unsafe_load(u * n_ws + p)
         var Kli = Float32(0.0)
         if active:
             Kli = kernel.unsafe_load(l * n_ws + p)

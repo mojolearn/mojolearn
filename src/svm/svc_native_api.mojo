@@ -17,7 +17,7 @@ comptime SVC_DEVICE_RESIDENT = 1
 comptime SVC_DEVICE_COUNT = 2
 comptime SVC_DEVICE_FIT_ADDRESSES = 7
 comptime SVC_DEVICE_FIT_INTS = 10
-comptime SVC_DEVICE_FIT_FLOATS = 4
+comptime SVC_DEVICE_FIT_FLOATS = 5
 comptime SVC_DEVICE_RESIDENT_ADDRESSES = 5
 comptime SVC_DEVICE_RESIDENT_INTS = 11
 comptime SVC_DEVICE_RESIDENT_FLOATS = 6
@@ -44,7 +44,8 @@ struct SvcFitRequest(Copyable, Movable):
     copy, and `info` receives eight float64 (the five of the short form,
     then X's finite word, its range word and the gamma solved with).
     Otherwise the short form: host words at `x`, five info words, a flagged
-    X refused by the entry. `bounds` 0 = unweighted."""
+    X refused by the entry. `bounds` 0 = unweighted. `nu` above 0 is a
+    nu-SVC solve (`c` 1, the bounds the sample weights); 0 a C-SVC one."""
     var x: Int
     var labels: Int
     var dual: Int
@@ -67,6 +68,7 @@ struct SvcFitRequest(Copyable, Movable):
     var c: Float64
     var tol: Float64
     var coef0: Float64
+    var nu: Float64
 
 
 @fieldwise_init
@@ -120,11 +122,11 @@ struct SvcDrivers(Copyable, Movable):
             var a: Array[Int, 7] = [r.x, r.labels, r.dual, r.support, r.vectors, r.info, r.bounds]
             var p: Array[Int, 10] = [r.rows, r.features, r.kernel, r.max_iter, r.nochange_steps, r.degree,
                 r.base_id, r.base_rows, r.index_id, Int(r.scale_gamma)]
-            var f: Array[Float64, 4] = [r.gamma, r.c, r.tol, r.coef0]
+            var f: Array[Float64, 5] = [r.gamma, r.c, r.tol, r.coef0, r.nu]
             return native_descriptor_call_fixed(self.device, SVC_DEVICE_FIT, a, p, f)
         var a: Array[Int, 7] = [r.x, r.labels, r.dual, r.support, r.vectors, r.info, r.bounds]
         var p: Array[Int, 6] = [r.rows, r.features, r.kernel, r.max_iter, r.nochange_steps, r.degree]
-        var f: Array[Float64, 4] = [r.gamma, r.c, r.tol, r.coef0]
+        var f: Array[Float64, 5] = [r.gamma, r.c, r.tol, r.coef0, r.nu]
         return native_descriptor_call_fixed(self.table, SVC_TABLE_FIT, a, p, f)
 
     def query(self, r: SvcQueryRequest) raises -> Int:

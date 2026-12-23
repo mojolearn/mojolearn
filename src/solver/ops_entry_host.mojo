@@ -39,7 +39,7 @@ def solver_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var ip = f32_ptr(a[3])
             r[] = cd_fit_host_into(a[0], a[1], a[4] if has_sw else 0, cp, ip, p[0], p[1], p[2] != 0, p[3],
                                    Float32(f[0]), Float32(f[1]), Float32(f[2]), p[4] != 0, has_sw, p[6] != 0,
-                                   p[7] != 0, p[8], p[9] != 0, p[10])
+                                   p[7] != 0, p[8], p[9] != 0, p[10], a[5])
         else:
             var op = f32_ptr(a[2])
             cd_predict_host_into(a[0], a[1], op, p[0], p[1], Float32(f[0]))

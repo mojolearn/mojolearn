@@ -99,7 +99,7 @@ _GROUPS = [
     ("UMAP", "TSNE", "Isomap", "SpectralEmbedding", "DiffusionMap"),
     ("Leiden", "Louvain", "PAGA"),
     ("Lasso", "LassoCV", "LassoLars", "ElasticNet"),
-    ("SVC", "SVR", "LinearSVC", "LinearSVR"),
+    ("SVC", "SVR", "NuSVC", "NuSVR", "LinearSVC", "LinearSVR"),
     ("NearestNeighbors", "IVFIndex", "IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex"),
     ("StandardScaler", "MinMaxScaler", "MaxAbsScaler", "RobustScaler"),
     ("SimpleImputer", "IterativeImputer", "KNNImputer"),

@@ -94,6 +94,8 @@ from model_selection.device_query_x import QueryFold, query_context
 from svm.impl.svm_parameter import (
     C_SVC,
     EPSILON_SVR,
+    NU_SVC,
+    NU_SVR,
     KERNEL_LINEAR,
     KERNEL_POLYNOMIAL,
     KERNEL_PRECOMPUTED,
@@ -268,6 +270,7 @@ def svc_fit_host_borrowed(
     coef0: Float64,
     c_rows: List[Float32],
     scale_gamma: Bool,
+    nu: Float64 = 0.0,
 ) raises -> SvcFitOutputs:
     """`svc_fit_host` on the caller's borrowed row-major `n_rows x n_cols`
     float32 buffer at `x_addr` (DEVIATION 2665, 2026-09-11), what the binding
@@ -279,7 +282,8 @@ def svc_fit_host_borrowed(
     gamma='scale' is resolved from the device copy (`gamma` on the outputs
     is the value solved with). The caller keeps the buffer alive and
     unmodified for the call. Same parameters, card and bytes as
-    `svc_fit_host`."""
+    `svc_fit_host`. `nu` above 0 solves NU_SVC (lane w732: `C` is then 1 and
+    `c_rows` the sample weights); 0 is C_SVC."""
     if n_rows <= 0:
         raise Error("Parameter n_rows: number of rows cannot be less than one")
     if n_cols <= 0:
@@ -300,7 +304,8 @@ def svc_fit_host_borrowed(
     param.nochange_steps = nochange_steps
     param.cache_size = 0.0
     param.epsilon = 0.0
-    param.svmType = C_SVC
+    param.svmType = C_SVC if nu == 0.0 else NU_SVC
+    param.nu = nu
     param.verbosity = 0
     check_rung1_scope(param, kp, False)
 
@@ -525,6 +530,7 @@ def svr_fit_host_borrowed(
     degree: Int,
     coef0: Float64,
     scale_gamma: Bool,
+    nu: Float64 = 0.0,
 ) raises -> SvrFitOutputs:
     """`SVR(C, epsilon, kernel, gamma, tol, max_iter, nochange_steps).fit(X,
     y)`, one shot. X is the caller's ROW-MAJOR `n_rows x n_cols` float32
@@ -571,7 +577,8 @@ def svr_fit_host_borrowed(
 
     `cache_size` is fixed at 0, the `n_cache_sets == 0` arm, because the
     `raft::cache` LRU is not implemented (DEVIATION 871;
-    `svm/NOT_IMPLEMENTED.tsv`). `svmType` is fixed at `EPSILON_SVR`.
+    `svm/NOT_IMPLEMENTED.tsv`). `svmType` is `EPSILON_SVR`, or `NU_SVR` with
+    `nu` above 0 (lane w732; `epsilon` is then 0).
     `epsilon` is the caller's, unlike the classifier's pair, and it is
     passed through UNCLAMPED so that `check_rung1_scope`'s two refusals, not
     finite and negative, stay reachable from every surface above this one.
@@ -601,7 +608,8 @@ def svr_fit_host_borrowed(
     param.nochange_steps = nochange_steps
     param.cache_size = 0.0
     param.epsilon = epsilon
-    param.svmType = EPSILON_SVR
+    param.svmType = EPSILON_SVR if nu == 0.0 else NU_SVR
+    param.nu = nu
     param.verbosity = 0
     check_rung1_scope(param, kp, False)
 

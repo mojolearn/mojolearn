@@ -26,12 +26,12 @@
           "name": "kernel", "type": "enum", "default": "rbf", "fold": "lower", "pack": {"word": 1},
           "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3, "precomputed": 4, "tanimoto": 5, "minmax": 6},
           "refused": {
-            "polynomial": "NotImplementedError: mojolearn SVC: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'poly', which SVC implements",
-            "tanh": "NotImplementedError: mojolearn SVC: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'sigmoid', which SVC implements"
+            "polynomial": "NotImplementedError: mojolearn {estimator}: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'poly', which {estimator} implements",
+            "tanh": "NotImplementedError: mojolearn {estimator}: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'sigmoid', which {estimator} implements"
           },
           "note": "lane M-SVM (pass 3): 'tanimoto' / 'minmax' are served on the C path. Their NEW word 1 is 5 / 6 (svm/kernel_svm_member.mojo KSVM_KERNEL_TANIMOTO / KSVM_KERNEL_MINMAX): the member stores the precomputed code 4 in the word (the solver reads their Gram matrix as a precomputed kernel, as the Python door's state, whose words carry 4 and the fingerprint bits per fit) and the metric in the state, which OWNS its fitted rows (one copy per fit). X is the fingerprint rows: MOJOLEARN_DTYPE_U8 packed bytes (numpy.packbits rows, or boolean rows as 0 / 1 bytes; wider integer words as their bytes) for 'tanimoto', float32 (or a dtype the core casts to float32) non-negative counts for 'minmax'. Was c_refused (lane cfix).",
-          "enum_text": "mojolearn SVC: kernel={repr} is not a kernel name; this implementation carries ['linear', 'minmax', 'poly', 'precomputed', 'rbf', 'sigmoid', 'tanimoto'] and refuses the others by name (['polynomial', 'tanh'])",
-          "kind_texts": ["mojolearn SVC: kernel is a name", "mojolearn SVC: kernel is a name", "mojolearn SVC: kernel is a name", "", "mojolearn SVC: kernel is a name"],
+          "enum_text": "mojolearn {estimator}: kernel={repr} is not a kernel name; this implementation carries ['linear', 'minmax', 'poly', 'precomputed', 'rbf', 'sigmoid', 'tanimoto'] and refuses the others by name (['polynomial', 'tanh'])",
+          "kind_texts": ["mojolearn {estimator}: kernel is a name", "mojolearn {estimator}: kernel is a name", "mojolearn {estimator}: kernel is a name", "", "mojolearn {estimator}: kernel is a name"],
           "stage": "fit", "value": "str",
           "doc": "The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit)."
         },
@@ -39,14 +39,14 @@
           "name": "gamma", "type": "union", "default": "scale", "fold": "lower",
           "forms": [
             {"accept": "spelling", "spellings": {"auto": 1, "scale": 2},
-             "enum_text": "mojolearn SVC: gamma={repr} is not a name; it is 'auto', 'scale' or a float",
+             "enum_text": "mojolearn {estimator}: gamma={repr} is not a name; it is 'auto', 'scale' or a float",
              "words": {"4": "code", "5": "code"}},
             {"accept": "number",
-             "finite_text": "mojolearn SVC: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)",
-             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn SVC: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)"},
+             "finite_text": "mojolearn {estimator}: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)",
+             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn {estimator}: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)"},
              "nan_refused": true, "words": {"4": 0, "5": "value"}},
             {"accept": "bool",
-             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn SVC: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)"},
+             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn {estimator}: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)"},
              "words": {"4": 0, "5": "value"}}
           ],
           "note": "FILE FIX number_or_spelling (kind_word 4, kind_codes value 0, value word 5): 'auto' / 'scale' write their code into words 4 and 5; a number (a bool as Python's float() of it, old door svc_kernel_params_unpack) writes 0 and itself.",
@@ -58,23 +58,23 @@
           "name": "degree", "type": "number", "truncate": true, "default": 3, "pack": {"word": 2},
           "read_when": {"param": "kernel", "in": ["poly"]},
           "integral_only": true,
-          "min": {"value": 0, "inclusive": true, "text": "mojolearn SVC: degree must be in [0, 32], got {repr}"},
-          "max": {"value": 32, "inclusive": true, "text": "mojolearn SVC: degree must be in [0, 32], got {repr}"},
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn {estimator}: degree must be in [0, 32], got {repr}"},
+          "max": {"value": 32, "inclusive": true, "text": "mojolearn {estimator}: degree must be in [0, 32], got {repr}"},
           "refuse_when": [
-            {"if": {"all": [{"param": "kernel", "in": ["sigmoid"]}, {"param": "@self", "differs_from_default": true}]}, "text": "NotImplementedError: mojolearn SVC: degree={repr} is refused with kernel='sigmoid'; it is read only by kernel='poly'"}
+            {"if": {"all": [{"param": "kernel", "in": ["sigmoid"]}, {"param": "@self", "differs_from_default": true}]}, "text": "NotImplementedError: mojolearn {estimator}: degree={repr} is refused with kernel='sigmoid'; it is read only by kernel='poly'"}
           ],
-          "unread_text": "NotImplementedError: mojolearn SVC: degree={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly'. Passing it with another kernel would be a parameter accepted and ignored",
+          "unread_text": "NotImplementedError: mojolearn {estimator}: degree={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly'. Passing it with another kernel would be a parameter accepted and ignored",
           "note": "FILE FIX refuse_when differs_from_default -> read_when + unread_text; the 'sigmoid' text stays a refuse_when entry (the kind phase: refuse_when before read_when / unread_text, spec C11), so a value read by neither kernel is refused in the door's words for its kernel (old door svc_kernel_params_unpack).",
-          "kind_texts": ["", "TypeError: mojolearn SVC: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn SVC: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn SVC: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn SVC: degree={repr} must be an integer; the polynomial power is an ascending repeated product"],
+          "kind_texts": ["", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product"],
           "stage": "fit", "value": "int",
           "doc": "Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted."
         },
         {
           "name": "coef0", "type": "number", "default": 0.0, "pack": {"word": 3},
           "read_when": {"param": "kernel", "in": ["poly", "sigmoid"]},
-          "finite_text": "mojolearn SVC: coef0 must be finite, got {repr_float}",
+          "finite_text": "mojolearn {estimator}: coef0 must be finite, got {repr_float}",
           "nan_refused": true,
-          "unread_text": "NotImplementedError: mojolearn SVC: coef0={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly' and kernel='sigmoid'",
+          "unread_text": "NotImplementedError: mojolearn {estimator}: coef0={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly' and kernel='sigmoid'",
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
@@ -83,8 +83,8 @@
         {"name": "shrinking", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "note": "w520-s2 (scikit-learn alignment): scikit-learn's libsvm shrinking heuristic only changes how fast its solver reaches the same optimum; this solver has no shrinking step, so either value fits the same model.", "doc": "Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step."},
         {
           "name": "C", "type": "number", "default": 1.0, "pack": {"word": 6},
-          "finite_text": "mojolearn SVC: C must be finite, got {repr_float}",
-          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVC: C must be positive, got {repr_float}"},
+          "finite_text": "mojolearn {estimator}: C must be finite, got {repr_float}",
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: C must be positive, got {repr_float}"},
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
@@ -92,8 +92,8 @@
         },
         {
           "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 7},
-          "finite_text": "mojolearn SVC: tol must be finite, got {repr_float}",
-          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVC: tol must be positive, got {repr_float}"},
+          "finite_text": "mojolearn {estimator}: tol must be finite, got {repr_float}",
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: tol must be positive, got {repr_float}"},
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
@@ -101,8 +101,8 @@
         },
         {
           "name": "cache_size", "type": "number", "default": 1024.0, "pack": {"word": 11},
-          "finite_text": "mojolearn SVC: cache_size is the prediction buffer here and must be a positive finite MiB, got {repr_float}",
-          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVC: cache_size is the prediction buffer here and must be a positive finite MiB, got {repr_float}"},
+          "finite_text": "mojolearn {estimator}: cache_size is the prediction buffer here and must be a positive finite MiB, got {repr_float}",
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: cache_size is the prediction buffer here and must be a positive finite MiB, got {repr_float}"},
           "nan_refused": true,
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
@@ -111,8 +111,8 @@
         },
         {
           "name": "max_iter", "type": "number", "truncate": true, "default": -1, "pack": {"word": 9},
-          "min": {"value": -1, "inclusive": true, "text": "mojolearn SVC: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
-          "excluded": {"values": [0], "text": "mojolearn SVC: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
+          "min": {"value": -1, "inclusive": true, "text": "mojolearn {estimator}: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
+          "excluded": {"values": [0], "text": "mojolearn {estimator}: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
           "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
@@ -120,7 +120,7 @@
         },
         {
           "name": "nochange_steps", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 10},
-          "min": {"value": 0, "inclusive": true, "text": "mojolearn SVC: nochange_steps cannot be negative, got {repr_int}"},
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn {estimator}: nochange_steps cannot be negative, got {repr_int}"},
           "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
@@ -135,7 +135,7 @@
         },
         {
           "name": "output_type", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SVC: output_type is a cuML-internal array-type selector; this package returns mojolearn Arrays",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: output_type is a cuML-internal array-type selector; this package returns mojolearn Arrays",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "None",
           "doc": "Only None is accepted: results are mojolearn Arrays."
@@ -151,8 +151,8 @@
           "read_when": {"param": "probability", "truthy": true},
           "integral_only": true,
           "pack": {"split32": 15},
-          "min": {"value": 0, "inclusive": true, "text": "mojolearn SVC: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}"},
-          "kind_texts": ["", "mojolearn SVC: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", "mojolearn SVC: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", "mojolearn SVC: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", ""],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn {estimator}: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}"},
+          "kind_texts": ["", "mojolearn {estimator}: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", "mojolearn {estimator}: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", "mojolearn {estimator}: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", ""],
           "stage": "fit", "value": "int|None",
           "doc": "Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws a new one)."
         },
@@ -161,27 +161,27 @@
           "pack": {"word": 17},
           "forms": [
             {"accept": "none", "words": {"17": 0, "18": 0, "19": 0}},
-            {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {repr}", "words": {"17": "code", "18": 0, "19": 0}},
+            {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "mojolearn {estimator}: class_weight is a dict, 'balanced' or None, got {repr}", "words": {"17": "code", "18": 0, "19": 0}},
             {"accept": "dict"}
           ],
           "dict_keys": "labels",
           "note": "FILE FIX class_weight (pack tail_from 17): words 17..19 are core/member_class_weight.mojo's three-word head (mode MEMBER_CW_NONE 0 / MEMBER_CW_BALANCED 1, K 0, absent 0), exactly old door member_kernel_svm_boundary_door `kernel_svm_member_words`' `member_cw_balanced_words` tail; a dict is the member's class-weight tail from word 17 (C5: the param's pack, its labels matched at fit_data). The member's NEW takes 17 words or 17 + MEMBER_CW_HEAD and more (svm/kernel_svm_member.mojo:1815): the mode word alone (18 words) was refused as 'member ABI: a kernel SVM member takes 17 parameters' for EVERY SVC on the C path (lane cfix-b; None now writes the NONE head, which member_cw_mode reads as no weighting, as Python's 17 words). The str text: old door member_class_weight_unpack.",
-          "kind_texts": ["mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "", ""],
+          "kind_texts": ["mojolearn {estimator}: class_weight is a dict, 'balanced' or None, got {type}", "mojolearn {estimator}: class_weight is a dict, 'balanced' or None, got {type}", "mojolearn {estimator}: class_weight is a dict, 'balanced' or None, got {type}", "", ""],
           "stage": "fit", "value": "str|dict|None",
           "doc": "Per-class multipliers of C: a dict of label to weight, 'balanced', or None."
         },
         {
           "name": "decision_function_shape", "type": "enum", "default": "ovr", "pack": {"word": 13},
           "spellings": {"ovr": 0, "ovo": 1},
-          "enum_text": "mojolearn SVC: decision_function_shape is 'ovo' or 'ovr', got {repr}",
-          "kind_texts": ["mojolearn SVC: decision_function_shape is 'ovo' or 'ovr', got {repr}", "mojolearn SVC: decision_function_shape is 'ovo' or 'ovr', got {repr}", "mojolearn SVC: decision_function_shape is 'ovo' or 'ovr', got {repr}", "", "mojolearn SVC: decision_function_shape is 'ovo' or 'ovr', got {repr}"],
+          "enum_text": "mojolearn {estimator}: decision_function_shape is 'ovo' or 'ovr', got {repr}",
+          "kind_texts": ["mojolearn {estimator}: decision_function_shape is 'ovo' or 'ovr', got {repr}", "mojolearn {estimator}: decision_function_shape is 'ovo' or 'ovr', got {repr}", "mojolearn {estimator}: decision_function_shape is 'ovo' or 'ovr', got {repr}", "", "mojolearn {estimator}: decision_function_shape is 'ovo' or 'ovr', got {repr}"],
           "stage": "fit", "value": "str",
           "doc": "'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function."
         },
         {
           "name": "break_ties", "type": "truthy", "default": false, "pack": {"word": 14},
           "refuse_when": [
-            {"if": {"all": [{"param": "decision_function_shape", "in": ["ovo"]}, {"param": "@self", "truthy": true}]}, "text": "mojolearn SVC: break_ties must be False when decision_function_shape is 'ovo' (scikit-learn's rule)"}
+            {"if": {"all": [{"param": "decision_function_shape", "in": ["ovo"]}, {"param": "@self", "truthy": true}]}, "text": "mojolearn {estimator}: break_ties must be False when decision_function_shape is 'ovo' (scikit-learn's rule)"}
           ],
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
@@ -192,8 +192,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "decision_function", "op": "DECISION", "doc": "The signed distance of each row of `X` to the separating surfaces. With two classes: float32 of length n_samples, positive for classes_[1]. With more classes and decision_function_shape='ovr': float64 of shape (n_samples, n_classes), one column per class in the order of classes_, built from the one-vs-one decisions (each class's votes plus a bounded confidence term), the largest for the predicted class. With decision_function_shape='ovo': float32 of shape (n_samples, n_classes * (n_classes - 1) / 2), one column per pair of classes. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "output_dtype_from_block": true, "note": "2026-12-15 (the first strict verify, identity.x-neighbors-svc-multiclass.linear: 'has dtype 1, its case states 0'): float64 for more than two classes with decision_function_shape='ovr', float32 for a binary or 'ovo' fit (svm/kernel_svm_member.mojo `_dtype_of`), so its dtype is the fitted model's"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "doc": "The probability of each class for each row of `X`, float64 of shape (n_samples, n_classes), columns in the order of classes_, from the Platt scaling fitted with the model. The method exists only when probability=True; the probabilities need not pick the same class as predict. Raises NotFittedError before fit.", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "available_when": {"param": "probability", "truthy": true}, "available_text": "AttributeError: This 'SVC' has no attribute 'predict_proba'", "note": "available_when (lane audit-p3-m-svm): Python's @available_if(_check_proba) (old mojolearn._svm_impl, :647; old mojolearn._mode) refuses the method on the probability PARAMETER before anything of the call is read (not fitted, X); the C path refused it in the door's inner words after X's admission."},
-        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 4, "doc": "The natural log of predict_proba(X): float64 of shape (n_samples, n_classes), columns in the order of classes_. The method exists only when probability=True. Raises NotFittedError before fit.", "size_as": "predict_proba", "available_when": {"param": "probability", "truthy": true}, "available_text": "AttributeError: This 'SVC' has no attribute 'predict_log_proba'", "note": "available_when (lane audit-p3-m-svm): as predict_proba's (old mojolearn._svm_impl). lane M-SVM (pass 3): served. Query 4 is the member's KSVM_QUERY_LOG_PROBA (svm/kernel_svm_member.mojo `_predict`: PREDICT_PROBA with MEMBER_FAMILY_QUERY and block 4 runs the probability epilogue in its log mode, the same epilogue the public adapter's KSVM_Q_LOG word runs; decision_function_shape and break_ties from the NEW words, neither changes a probability). Sized as predict_proba (classes columns, float64); a float64 dst reaches the member through the door's size_as dtype rule (SHARED NEED of p3-m-svm-RESULT.md). Before: c_pending (lane cfix-b gave it query 4 so it did not shadow predict_proba).", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "doc": "The probability of each class for each row of `X`, float64 of shape (n_samples, n_classes), columns in the order of classes_, from the Platt scaling fitted with the model. The method exists only when probability=True; the probabilities need not pick the same class as predict. Raises NotFittedError before fit.", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "available_when": {"param": "probability", "truthy": true}, "available_text": "AttributeError: This '{estimator}' has no attribute 'predict_proba'", "note": "available_when (lane audit-p3-m-svm): Python's @available_if(_check_proba) (old mojolearn._svm_impl, :647; old mojolearn._mode) refuses the method on the probability PARAMETER before anything of the call is read (not fitted, X); the C path refused it in the door's inner words after X's admission."},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 4, "doc": "The natural log of predict_proba(X): float64 of shape (n_samples, n_classes), columns in the order of classes_. The method exists only when probability=True. Raises NotFittedError before fit.", "size_as": "predict_proba", "available_when": {"param": "probability", "truthy": true}, "available_text": "AttributeError: This '{estimator}' has no attribute 'predict_log_proba'", "note": "available_when (lane audit-p3-m-svm): as predict_proba's (old mojolearn._svm_impl). lane M-SVM (pass 3): served. Query 4 is the member's KSVM_QUERY_LOG_PROBA (svm/kernel_svm_member.mojo `_predict`: PREDICT_PROBA with MEMBER_FAMILY_QUERY and block 4 runs the probability epilogue in its log mode, the same epilogue the public adapter's KSVM_Q_LOG word runs; decision_function_shape and break_ties from the NEW words, neither changes a probability). Sized as predict_proba (classes columns, float64); a float64 dst reaches the member through the door's size_as dtype rule (SHARED NEED of p3-m-svm-RESULT.md). Before: c_pending (lane cfix-b gave it query 4 so it did not shadow predict_proba).", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
@@ -236,12 +236,12 @@
           "name": "kernel", "type": "enum", "default": "rbf", "fold": "lower", "pack": {"word": 1},
           "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3, "precomputed": 4, "tanimoto": 5, "minmax": 6},
           "refused": {
-            "polynomial": "NotImplementedError: mojolearn SVR: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'poly', which SVR implements",
-            "tanh": "NotImplementedError: mojolearn SVR: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'sigmoid', which SVR implements"
+            "polynomial": "NotImplementedError: mojolearn {estimator}: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'poly', which {estimator} implements",
+            "tanh": "NotImplementedError: mojolearn {estimator}: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'sigmoid', which {estimator} implements"
           },
           "note": "lane M-SVM (pass 3): as SVC's kernel note (NEW word 1 = 5 / 6, served on the C path; was c_refused).",
-          "enum_text": "mojolearn SVR: kernel={repr} is not a kernel name; this implementation carries ['linear', 'minmax', 'poly', 'precomputed', 'rbf', 'sigmoid', 'tanimoto'] and refuses the others by name (['polynomial', 'tanh'])",
-          "kind_texts": ["mojolearn SVR: kernel is a name", "mojolearn SVR: kernel is a name", "mojolearn SVR: kernel is a name", "", "mojolearn SVR: kernel is a name"],
+          "enum_text": "mojolearn {estimator}: kernel={repr} is not a kernel name; this implementation carries ['linear', 'minmax', 'poly', 'precomputed', 'rbf', 'sigmoid', 'tanimoto'] and refuses the others by name (['polynomial', 'tanh'])",
+          "kind_texts": ["mojolearn {estimator}: kernel is a name", "mojolearn {estimator}: kernel is a name", "mojolearn {estimator}: kernel is a name", "", "mojolearn {estimator}: kernel is a name"],
           "stage": "fit", "value": "str",
           "doc": "The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit)."
         },
@@ -249,14 +249,14 @@
           "name": "gamma", "type": "union", "default": "scale", "fold": "lower",
           "forms": [
             {"accept": "spelling", "spellings": {"auto": 1, "scale": 2},
-             "enum_text": "mojolearn SVR: gamma={repr} is not a name; it is 'auto', 'scale' or a float",
+             "enum_text": "mojolearn {estimator}: gamma={repr} is not a name; it is 'auto', 'scale' or a float",
              "words": {"4": "code", "5": "code"}},
             {"accept": "number",
-             "finite_text": "mojolearn SVR: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)",
-             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn SVR: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)"},
+             "finite_text": "mojolearn {estimator}: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)",
+             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn {estimator}: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)"},
              "nan_refused": true, "words": {"4": 0, "5": "value"}},
             {"accept": "bool",
-             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn SVR: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)"},
+             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn {estimator}: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (scikit-learn's own constraint is gamma >= 0)"},
              "words": {"4": 0, "5": "value"}}
           ],
           "note": "FILE FIX number_or_spelling (kind_word 4, kind_codes value 0, value word 5): as SVC's gamma.",
@@ -268,19 +268,19 @@
           "name": "degree", "type": "number", "truncate": true, "default": 3, "pack": {"word": 2},
           "read_when": {"param": "kernel", "in": ["poly"]},
           "integral_only": true,
-          "min": {"value": 0, "inclusive": true, "text": "mojolearn SVR: degree must be in [0, 32], got {repr}"},
-          "max": {"value": 32, "inclusive": true, "text": "mojolearn SVR: degree must be in [0, 32], got {repr}"},
-          "unread_text": "NotImplementedError: mojolearn SVR: degree={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly'. Passing it with another kernel would be a parameter accepted and ignored",
-          "kind_texts": ["", "TypeError: mojolearn SVR: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn SVR: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn SVR: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn SVR: degree={repr} must be an integer; the polynomial power is an ascending repeated product"],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn {estimator}: degree must be in [0, 32], got {repr}"},
+          "max": {"value": 32, "inclusive": true, "text": "mojolearn {estimator}: degree must be in [0, 32], got {repr}"},
+          "unread_text": "NotImplementedError: mojolearn {estimator}: degree={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly'. Passing it with another kernel would be a parameter accepted and ignored",
+          "kind_texts": ["", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product"],
           "stage": "fit", "value": "int",
           "doc": "Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted."
         },
         {
           "name": "coef0", "type": "number", "default": 0.0, "pack": {"word": 3},
           "read_when": {"param": "kernel", "in": ["poly", "sigmoid"]},
-          "finite_text": "mojolearn SVR: coef0 must be finite, got {repr_float}",
+          "finite_text": "mojolearn {estimator}: coef0 must be finite, got {repr_float}",
           "nan_refused": true,
-          "unread_text": "NotImplementedError: mojolearn SVR: coef0={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly' and kernel='sigmoid'",
+          "unread_text": "NotImplementedError: mojolearn {estimator}: coef0={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly' and kernel='sigmoid'",
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
@@ -289,8 +289,8 @@
         {"name": "shrinking", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "note": "w520-s2 (scikit-learn alignment): scikit-learn's libsvm shrinking heuristic only changes how fast its solver reaches the same optimum; this solver has no shrinking step, so either value fits the same model.", "doc": "Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step."},
         {
           "name": "C", "type": "number", "default": 1.0, "pack": {"word": 6},
-          "finite_text": "mojolearn SVR: C must be finite, got {repr_float}",
-          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVR: C must be positive, got {repr_float}"},
+          "finite_text": "mojolearn {estimator}: C must be finite, got {repr_float}",
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: C must be positive, got {repr_float}"},
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
@@ -298,8 +298,8 @@
         },
         {
           "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 7},
-          "finite_text": "mojolearn SVR: tol must be finite, got {repr_float}",
-          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVR: tol must be positive, got {repr_float}"},
+          "finite_text": "mojolearn {estimator}: tol must be finite, got {repr_float}",
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: tol must be positive, got {repr_float}"},
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
@@ -314,8 +314,8 @@
         },
         {
           "name": "cache_size", "type": "number", "default": 1024.0, "pack": {"word": 11},
-          "finite_text": "mojolearn SVR: cache_size is the prediction buffer here and must be a positive finite MiB, got {repr_float}",
-          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVR: cache_size is the prediction buffer here and must be a positive finite MiB, got {repr_float}"},
+          "finite_text": "mojolearn {estimator}: cache_size is the prediction buffer here and must be a positive finite MiB, got {repr_float}",
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: cache_size is the prediction buffer here and must be a positive finite MiB, got {repr_float}"},
           "nan_refused": true,
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
@@ -324,8 +324,8 @@
         },
         {
           "name": "max_iter", "type": "number", "truncate": true, "default": -1, "pack": {"word": 9},
-          "min": {"value": -1, "inclusive": true, "text": "mojolearn SVR: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
-          "excluded": {"values": [0], "text": "mojolearn SVR: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
+          "min": {"value": -1, "inclusive": true, "text": "mojolearn {estimator}: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
+          "excluded": {"values": [0], "text": "mojolearn {estimator}: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
           "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
@@ -333,7 +333,7 @@
         },
         {
           "name": "nochange_steps", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 10},
-          "min": {"value": 0, "inclusive": true, "text": "mojolearn SVR: nochange_steps cannot be negative, got {repr_int}"},
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn {estimator}: nochange_steps cannot be negative, got {repr_int}"},
           "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
@@ -348,7 +348,7 @@
         },
         {
           "name": "output_type", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SVR: output_type is a cuML-internal array-type selector; this package returns mojolearn Arrays",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: output_type is a cuML-internal array-type selector; this package returns mojolearn Arrays",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "None",
           "doc": "Only None is accepted: results are mojolearn Arrays."
@@ -372,6 +372,68 @@
         {"name": "shape_fit_", "container": "tuple", "item_types": ["int", "int"], "block": "FAMILY+8", "shape": "[2]", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): svm/kernel_svm_member.mojo KSVM_BLOCK_SHAPE_FIT (by name), kept at fit and carried by the model file", "doc": "The shape (n_samples, n_features) of the training X."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
       ]
+    },
+    {
+      "name": "NuSVC", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
+      "kind": 2,
+      "role": "classifier",
+      "doc": "Nu-support vector classification: SVC with nu, a bound on the fraction of margin errors, in the place of C.",
+      "signature": ["*", "nu", "kernel", "degree", "gamma", "coef0", "shrinking", "probability", "tol", "cache_size", "class_weight", "verbose", "max_iter", "decision_function_shape", "break_ties", "random_state", "nochange_steps", "output_type", "numeric_mode", "devices"],
+      "words": 17,
+      "fixed": {"0": 2.0, "6": 1.0},
+      "note": "lane w732: scikit-learn 1.9.1 sklearn/svm/_classes.py NuSVC (libsvm's solve_nu_svc): SVC's rows here (same_params_as), the same member, solver, model file and queries; the kind (word 0) and nu (word 8) choose libsvm's nu dual in the one SMO body (svm/impl/nu_rule.mojo says what differs). No C: word 6 is 1, so the solver's bounds are the sample weights, as libsvm's. Defaults as scikit-learn's but the kept ones of SVC (cache_size, the prediction buffer here; random_state=None is seed 0).",
+      "same_params_as": "SVC",
+      "same_params_omit": ["C", "class_weight"],
+      "same_params_add": [
+        {
+          "name": "nu", "type": "number", "default": 0.5, "pack": {"word": 8},
+          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: The 'nu' parameter of {estimator} must be a float in the range (0.0, 1.0]. Got {repr} instead."},
+          "max": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'nu' parameter of {estimator} must be a float in the range (0.0, 1.0]. Got {repr} instead."},
+          "nan_refused": true,
+          "text_read": "float",
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises \"specified nu is infeasible\". With probability=True, a pair in which one of the five internal folds is too small for nu gets one constant probability from its class counts (probA_ 0), as in scikit-learn."
+        },
+        {
+          "name": "class_weight", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: class_weight multiplies C, which the nu problem does not have; scikit-learn accepts it and fits the same model without it. Weight the rows with sample_weight",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "None",
+          "note": "scikit-learn 1.9.1 sklearn/svm/src/libsvm/svm.cpp solve_nu_svc reads prob->W only (the class weights reach svm_train_one as Cp / Cn, which it does not pass on): refused rather than accepted and ignored",
+          "doc": "Only None is accepted: the nu problem has no C for a class weight to multiply (scikit-learn accepts one and ignores it). Pass sample_weight to weight rows."
+        }
+      ],
+      "same_methods_as": "SVC",
+      "same_attributes_as": "SVC"
+    },
+    {
+      "name": "NuSVR", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
+      "kind": 3,
+      "role": "regressor",
+      "doc": "Nu-support vector regression: SVR with nu, a bound on the fraction of training errors, in the place of epsilon.",
+      "signature": ["*", "nu", "C", "kernel", "degree", "gamma", "coef0", "shrinking", "tol", "cache_size", "verbose", "max_iter", "nochange_steps", "output_type", "numeric_mode", "devices"],
+      "words": 17,
+      "fixed": {"0": 3.0},
+      "note": "lane w732: scikit-learn 1.9.1 sklearn/svm/_classes.py NuSVR (libsvm's solve_nu_svr): SVR's rows with nu (word 8) for epsilon, as NuSVC over SVC.",
+      "same_params_as": "SVR",
+      "same_params_omit": ["epsilon"],
+      "same_params_add": [
+        {
+          "name": "nu", "type": "number", "default": 0.5, "pack": {"word": 8},
+          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: The 'nu' parameter of {estimator} must be a float in the range (0.0, 1.0]. Got {repr} instead."},
+          "max": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'nu' parameter of {estimator} must be a float in the range (0.0, 1.0]. Got {repr} instead."},
+          "nan_refused": true,
+          "text_read": "float",
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1]: the width of the tube (SVR's epsilon) follows from it."
+        }
+      ],
+      "same_methods_as": "SVR",
+      "same_attributes_as": "SVR"
     }
   ],
   "stages": "numeric_mode: fit, first (the binding route resolved before validation: kernel_svm_member_public_door.mojo:798-800). Every other parameter: fit before X, in `_svm_validate`'s order (kernel, gamma, degree by kernel, coef0 by kernel, C, tol, SVR epsilon, cache_size, max_iter, nochange_steps, verbose, output_type; SVC probability, random_state (only with probability), class_weight's type, decision_function_shape, break_ties). The class_weight's contents (a dict's labels against the fit's classes, 'balanced') are read after the sample weights (member_cw_fill_plan, :880): the fit_data stage of the proposed class_weight reading."

@@ -1,0 +1,11 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2366,7 +2366,7 @@
+ #: (lane w732) the scalar that holds an ExtraTrees fit's resolved max_features: metadata word 4 of the export
+ #: (extratrees/mojolearn_trees_run.mojo: [trees, outputs, depth cap, max depth, max features, sampled rows]) after the
+ #: six words `_scalars` writes
+-comptime _ET_SCALAR_MAX_FEATURES = 10
++comptime _ET_SCALAR_MAX_FEATURES = 9  # SABOTAGE w732-random-tree-max-features-word: the resolved max depth
+
+ #: (lane w643b) the fit option word of `ccp_alpha` (core/schema/tree.json, forest.json, extra_trees.json: pack
+ #: fit_option 0, free since the fit keyword `feature_importances` went, lane w520-s4); 0.0 grows the trees unpruned

@@ -164,6 +164,10 @@ INDIRECT = {
     "mojolearn.manifold.spectral_embedding": ("classical2/spectral-embedding",
                                               "the function form of SpectralEmbedding (cuML's "
                                               "manifold.spectral_embedding), the class the lane races"),
+    "mojolearn.ExtraTreeClassifier": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
+    "mojolearn.ExtraTreeRegressor": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
+    "mojolearn.NuSVC": ("classical/svc", "the SVC lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
+    "mojolearn.NuSVR": ("classical2/svr", "the SVR lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered", "a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
     # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)

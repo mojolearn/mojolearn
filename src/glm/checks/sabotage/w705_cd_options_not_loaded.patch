@@ -1,9 +1,9 @@
 diff --git a/glm/archive_member_linear.mojo b/glm/archive_member_linear.mojo
 --- a/glm/archive_member_linear.mojo
 +++ b/glm/archive_member_linear.mojo
-@@ -303,7 +303,7 @@
+@@ -385,7 +385,7 @@
 
- def _cd_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]) raises:
+ def _cd_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], features: Int) raises:
      """The `options` member put back as the named settings; nothing for a file without it. Once per load."""
 -    if not archive_has(members, "options"):
 +    if len(members) > 0:  # SABOTAGE the saved settings are left out of the load

@@ -124,6 +124,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   classifier of several outputs, `StratifiedShuffleSplit.split` and `train_test_split(stratify=)` make each distinct row
   one class, as scikit-learn does (`stratify` takes several columns of numbers too), and `check_cv` answers a `KFold` for
   a `y` of several columns. `cross_val_predict` of text labels answers a text array.
+- **`tree.ExtraTreeClassifier` and `tree.ExtraTreeRegressor`**: one extremely randomized tree, `DecisionTree*` with
+  scikit-learn's defaults for them (`splitter='random'`, `max_features='sqrt'` / `1.0`), with every method and attribute
+  of `DecisionTree*`, model files and ONNX export. With no `random_state` the draws are those of seed 0.
+- `max_features_` is there for a tree with `splitter='random'` too, and such a tree predicts with the
+  `inference_engine` it is given (it always used the default one).
+- **`model_` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** is the fitted model as text, as
+  `GradientBoosting*` has it (scikit-learn keeps this pair's trees private), and `digest_` reads it: two fits with
+  different trees no longer have one digest.
+- **`NuSVC` and `NuSVR`** (`sklearn.svm`): `SVC` and `SVR` with `nu`, a bound on the fraction of errors, in the place
+  of `C` (`NuSVC`) or `epsilon` (`NuSVR`), with their methods, attributes, model file and several-device fits.
+  `NuSVC` refuses a `class_weight`, which scikit-learn accepts and ignores; `sample_weight` weights the rows.
+- **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
+  read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
+  aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved
+  model keeps it.
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,

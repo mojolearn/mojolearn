@@ -45,7 +45,7 @@ For a classifier the response is `predict_proba` (the second class's column for 
 
 `method='brute'` averages the estimator's response over the rows. `method='recursion'` reads the answer from the
 fitted trees instead, much faster: at a split on another feature both sides count, each by its share of the training
-rows. It is for `DecisionTreeRegressor`, `RandomForestRegressor`, `GradientBoostingClassifier`,
+rows. It is for `DecisionTreeRegressor`, `ExtraTreeRegressor`, `RandomForestRegressor`, `GradientBoostingClassifier`,
 `GradientBoostingRegressor`, `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`, with
 `kind='average'` and no `sample_weight`. For a boosting model it is the raw score without the constant the boosting
 starts from. `method='auto'` picks `'recursion'` where it applies, as scikit-learn does.

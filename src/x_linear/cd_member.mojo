@@ -21,7 +21,8 @@ MEMBER_OP_NEW parameters, 10 Float64 words: [0] kind, [1] fit_intercept
 [6] shuffle (the selection word's code; 'cyclic': 0, 'random': 1, lane w689), [7] positive (0 / 1;
 lane w643: scikit-learn's positive=True, read once per fit), [8] precompute (lane w643b; lane w643a: 0 False,
 never a Gram route; 1 True, the Gram sweeps, refused above their 256 columns; 2 'auto', the default, the work
-rule; read once per fit), [9] random_state (lane w689: the seed of selection='random''s coordinate draws, low 32
+rule; lane w732: 3, the Gram matrix itself, lent in `call.eval_x` under MEMBER_SEEDS_LENT, solver/impl/cd_gram_rule.mojo
+CD_PRECOMPUTE_GIVEN; read once per fit), [9] random_state (lane w689: the seed of selection='random''s coordinate draws, low 32
 bits; None packs 0; read once per fit and unread by a cyclic fit). The estimator's own
 checks (`_xl_cd_validate`: alpha, selection, l1_ratio, solver, positive,
 warm_start, precompute, copy_X, random_state) run at the caller's
@@ -97,7 +98,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from x_linear.door_run import XlCdFitRequest, XlCdPredictRequest, xl_cd_fit_run, xl_cd_predict_run
-from solver.impl.cd_gram_rule import cd_precompute_refusal
+from solver.impl.cd_gram_rule import cd_precompute_refusal, CD_PRECOMPUTE_GIVEN
+from core.member_abi import MEMBER_SEEDS_LENT, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w732: a given Gram matrix
+from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
+from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED
 from glm.linear_score_run import member_r2_score, member_r2_score_slot
 
 comptime _CHUNK = 256
@@ -120,8 +124,11 @@ struct CdMemberSlot(Copyable, Movable, Defaultable):
     # dual_gap_ (lane w520-s1a): the fit's last duality gap over the rows (the second info word), one word after a
     # fit or an import that brought it; empty for a state saved before it existed
     var gap: List[Float64]
+    # the last fit's notice words (core/member_notices.mojo; lane w732: a given Gram matrix put aside)
+    var notices: List[Float64]
 
     def __init__(out self):
+        self.notices = List[Float64]()
         self.params = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -130,6 +137,7 @@ struct CdMemberSlot(Copyable, Movable, Defaultable):
         self.gap = List[Float64]()
 
     def forget(mut self):
+        self.notices = List[Float64]()
         self.fitted = False
         self.features = 0
         self.coef = List[Float32]()
@@ -142,7 +150,8 @@ struct CdMemberSlot(Copyable, Movable, Defaultable):
 # freed after the unlock). V3: the store became MemberStoreTable[CdMemberSlot] (generation / live moved from the slot
 # to the store's cell); name and version moved together.
 # V4 (lane w520-s1a): CdMemberSlot gained `gap`; name and version moved together.
-comptime _STORE = MemberStore[CdMemberSlot, "MojolearnCdMemberStoreV4", 4, "coordinate-descent", _CHUNK, _INDEX_SPAN]
+# V5 (lane w732): CdMemberSlot gained `notices`; name and version moved together.
+comptime _STORE = MemberStore[CdMemberSlot, "MojolearnCdMemberStoreV5", 5,"coordinate-descent", _CHUNK, _INDEX_SPAN]
 #: dual_gap_ (lane w520-s1a; core/schema/cd.json "block": "FAMILY"): float64 1 x 1, a training record the SAVE walk
 #: carries after COEF and SCALARS; a state saved before it holds none and reading dual_gap_ raises AttributeError
 comptime CD_BLOCK_DUAL_GAP = MEMBER_BLOCK_FAMILY
@@ -171,7 +180,7 @@ def _capabilities() -> Int:
     # GIL and none reaches a process-wide table. On a GPU route the callers
     # run one worker.
     return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-        | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
+        | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)
 
 
 def _dense(view: MemberMatrix, what: String, estimator: String) raises:
@@ -226,7 +235,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             + " features but X has " + String(d) + "; fit with warm_start=False to start from zero")
     var coef = slot[].coef.copy() if warm else List[Float32](length=d, fill=0.0)
     slot[].forget()
-    var info = List[Float32](length=2, fill=0.0)  # [intercept, dual_gap_] (solver/estimator.mojo `cd_fit_host`)
+    # [intercept, dual_gap_, a given Gram matrix was put aside (lane w732)] (solver/estimator.mojo `cd_fit_host`)
+    var info = List[Float32](length=3, fill=0.0)
     # A C-order design of more than one column is read as it is (the device
     # transposes it); one column is the same words in F order; an F-order
     # design (MEMBER_X_F_ORDER, the public door's copy) is read as F order.
@@ -237,12 +247,27 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var too_wide = cd_precompute_refusal(d, precompute)
     if too_wide.byte_length() > 0:
         raise Error(too_wide)
+    # lane w732: word 8 = 3, the Gram matrix itself, the state's own float32 copy the core lends at every fit
+    # (core/member_host_door.mojo `_aux_lend`: a supervised fit's `call.eval_x`), read in place
+    var gram = 0
+    if precompute == CD_PRECOMPUTE_GIVEN:
+        if (call[].flags & MEMBER_SEEDS_LENT) == 0 or not call[].eval_x.given():
+            raise Error("NotImplementedError: mojolearn " + estimator + ": a Gram matrix given as precompute is read by "
+                + "the estimator's own fit; inside another estimator, whose fits see other rows, pass precompute="
+                + "'auto', True or False")
+        _dense(call[].eval_x, "precompute", estimator)
+        if call[].eval_x.rows != d or call[].eval_x.cols != d:
+            raise Error("ValueError: precompute must be of shape (n_features, n_features) = (" + String(d) + ", "
+                + String(d) + "), got (" + String(call[].eval_x.rows) + ", " + String(call[].eval_x.cols) + ")")
+        gram = call[].eval_x.data
     var request = XlCdFitRequest(call[].route.entry.call, call[].x.data, call[].y.data, Int(coef.unsafe_ptr()),
         Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5],
-        p[7] != 0.0, precompute, warm, Int(p[9]))  # lane w689: word 9, the seed of selection='random'
+        p[7] != 0.0, precompute, warm, Int(p[9]), gram)  # lane w689: word 9, the seed of selection='random'
     var n_iter = xl_cd_fit_run(request)
     slot[].scalars = [Float64(info[0]), Float64(n_iter)]
     slot[].gap = [Float64(info[1])]  # dual_gap_ (lane w520-s1a)
+    if info[2] != 0.0:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_GRAM_RECOMPUTED)
     _ = info^
     slot[].coef = coef^
     slot[].features = d
@@ -518,6 +543,11 @@ def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
         _predict(slot, call)
     elif operation == MEMBER_OP_SCORE:
         _score(slot, call)
+    elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # the last fit's notices (core/member_notices.mojo; lane w732), rows 0: none
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

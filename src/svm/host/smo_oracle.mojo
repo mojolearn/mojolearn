@@ -88,9 +88,12 @@ from kernel_methods.kernel_cells import (  # the one pairwise kernel body (lane 
 )
 from core.host_predict_threads import HostF32Ptr, host_grain_cap, host_predict_chunk, host_predict_task_count
 from svm.impl.grid_fold import FOLD_TPB, fold_blocks
+from svm.impl.nu_rule import (
+    NU_NOT_FINITE, NuStart, nu_bias, nu_margin, nu_scaled_bias, nu_svc_start, nu_svr_start,
+)
 from svm.impl.smosolver import fold_order_for_host, hash_f32_list
 from svm.impl.svm_parameter import (
-    EPSILON_SVR,
+    NU_SVC,
     KERNEL_LINEAR,
     KERNEL_POLYNOMIAL,
     KERNEL_PRECOMPUTED,
@@ -99,6 +102,8 @@ from svm.impl.svm_parameter import (
     KernelParams,
     SVM_NAN_FIT_REFUSAL,
     SvmParameter,
+    svm_is_nu,
+    svm_is_svr,
 )
 
 
@@ -610,7 +615,7 @@ def _gather_available[
 
 
 def _select_ws[
-    dt: DType
+    dt: DType, NU: Bool
 ](
     mut ws: _WsState,
     f: List[Scalar[dt]],
@@ -619,7 +624,8 @@ def _select_ws[
     C: List[Scalar[dt]],
 ):
     """`WorkingSet::Select` (FIFO) + `SimpleSelect`. `C` is the per-sample
-    bound `C_vec` (`InitPenalty`), one entry per training index."""
+    bound `C_vec` (`InitPenalty`), one entry per training index. `NU`: the
+    two gathers once per sign of y (svm/impl/fast_ws_select.mojo NU)."""
     var n_train = ws.n_train
     var n_ws = ws.n_ws
     if n_ws >= n_train:
@@ -638,12 +644,24 @@ def _select_ws[
     var n_needed = n_ws - n_already
     var sorted_idx = _sorted_by_f[dt](f)
     var available = List[Bool]()
-    for i in range(n_train):
-        available.append(in_upper_g[dt](alpha[i], y[i], C[i]))
-    n_already += _gather_available[dt](ws, sorted_idx, available, n_already, n_needed // 2, True)
-    for i in range(n_train):
-        available[i] = in_lower_g[dt](alpha[i], y[i], C[i])
-    n_already += _gather_available[dt](ws, sorted_idx, available, n_already, n_ws - n_already, False)
+    comptime if NU:
+        available = List[Bool](length=n_train, fill=False)
+        for stage in range(4):  # small-loop(the four gathers: upper and lower of y = +1, then of y = -1)
+            var positive = stage < 2
+            var upper = stage % 2 == 0
+            for i in range(n_train):
+                var held = y[i] > Scalar[dt](0) if positive else y[i] < Scalar[dt](0)
+                available[i] = held and (in_upper_g[dt](alpha[i], y[i], C[i]) if upper else in_lower_g[dt](
+                    alpha[i], y[i], C[i]))
+            n_already += _gather_available[dt](
+                ws, sorted_idx, available, n_already, n_needed // 4 if stage < 3 else n_ws - n_already, upper)
+    else:
+        for i in range(n_train):
+            available.append(in_upper_g[dt](alpha[i], y[i], C[i]))
+        n_already += _gather_available[dt](ws, sorted_idx, available, n_already, n_needed // 2, True)
+        for i in range(n_train):
+            available[i] = in_lower_g[dt](alpha[i], y[i], C[i])
+        n_already += _gather_available[dt](ws, sorted_idx, available, n_already, n_ws - n_already, False)
     if n_already < n_ws:
         for i in range(n_train):
             available[i] = True
@@ -690,13 +708,14 @@ def _smo_gain(f_u: Float32, ft: Float32, kdt: Float32, kdu: Float32, kui: Float3
 
 
 def _smo_scan[
-    mode: Int
+    mode: Int, sign: Int = 0
 ](
     fp: HostF32Ptr, ap: HostF32Ptr, yp: HostF32Ptr, cp: HostF32Ptr,
     keyp: SmoIntPtr, n: Int, f_u: Float32, kdp: HostF32Ptr, kdu: Float32,
     trow: HostF32Ptr, eta_eps: Float32,
 ) -> Tuple[Float32, Int]:
-    """One scan of `_block_solve` over `t in [0, n)`: returns (best v, t)."""
+    """One scan of `_block_solve` over `t in [0, n)`: returns (best v, t).
+    `sign` (a nu problem's scans) 1 or -1: the rows of that sign of y only."""
     comptime is_min = mode == SMO_SCAN_MIN_UPPER
     var init = inf[DType.float32]() if is_min else -inf[DType.float32]()
     var bv = SmoVF(init)
@@ -729,6 +748,10 @@ def _smo_scan[
             var g = ftz_v[SMO_W](ftz_v[SMO_W](d * d) / eta)
             var ok = SmoVF(f_u).lt(f) & _smo_lower_v(a, y, C)
             v = ok.select(g, SmoVF(init))
+        comptime if sign > 0:
+            v = y.gt(SmoVF(0.0)).select(v, SmoVF(init))
+        elif sign < 0:
+            v = y.lt(SmoVF(0.0)).select(v, SmoVF(init))
         var better: SmoVB
         comptime if is_min:
             better = v.lt(bv) | (v.eq(bv) & key.lt(bk))
@@ -767,6 +790,12 @@ def _smo_scan[
         else:
             if f_u < fp[t] and in_lower_g[DType.float32](a, y, C):
                 v = _smo_gain(f_u, fp[t], kdp[t], kdu, trow[t], eta_eps)
+        comptime if sign > 0:
+            if not y > Float32(0.0):
+                v = init
+        elif sign < 0:
+            if not y < Float32(0.0):
+                v = init
         var k = keyp[t]
         var ok: Bool
         comptime if is_min:
@@ -780,8 +809,63 @@ def _smo_scan[
     return (best_v, best_t)
 
 
+@always_inline
+def _ws_scan[
+    dt: DType, mode: Int, sign: Int
+](
+    f: List[Scalar[dt]], a: List[Scalar[dt]], y: List[Scalar[dt]], C: List[Scalar[dt]], key: List[Int], n_ws: Int,
+    f_u: Scalar[dt], Kd: List[Scalar[dt]], tile: List[Scalar[dt]], u: Int, eta_eps: Scalar[dt],
+) -> Tuple[Scalar[dt], Int]:
+    """One scan of `_block_solve` over the working set: the best value and
+    its position (0 when no row beats the seed). `f_u` and `u` are read by
+    SMO_SCAN_MAX_GAIN; `sign` as `_smo_scan`'s. Float32 in an IDENTICAL build
+    runs `_smo_scan`; the rest the same compares row by row."""
+    comptime if dt == DType.float32 and SMO_HOST_VECTOR:
+        var kdu = Float32(0.0)
+        comptime if mode == SMO_SCAN_MAX_GAIN:
+            kdu = rebind[Float32](Kd[u])
+        var r = _smo_scan[mode, sign](
+            rebind[HostF32Ptr](f.unsafe_ptr()), rebind[HostF32Ptr](a.unsafe_ptr()),
+            rebind[HostF32Ptr](y.unsafe_ptr()), rebind[HostF32Ptr](C.unsafe_ptr()),
+            rebind[SmoIntPtr](key.unsafe_ptr()), n_ws, rebind[Float32](f_u),
+            rebind[HostF32Ptr](Kd.unsafe_ptr()), kdu,
+            rebind[HostF32Ptr](tile.unsafe_ptr()) + u * n_ws,
+            rebind[Float32](eta_eps),
+        )
+        return (rebind[Scalar[dt]](r[0]), r[1] if r[1] >= 0 else 0)
+    else:
+        comptime is_min = mode == SMO_SCAN_MIN_UPPER
+        var init = _inf[dt]() if is_min else -_inf[dt]()
+        var best = init
+        var best_key = 2147483647
+        var at = 0
+        for t in range(n_ws):
+            var v = init
+            var held = sign == 0 or (sign > 0 and y[t] > Scalar[dt](0)) or (sign < 0 and y[t] < Scalar[dt](0))
+            comptime if mode == SMO_SCAN_MIN_UPPER:
+                if held and in_upper_g[dt](a[t], y[t], C[t]):
+                    v = f[t]
+            elif mode == SMO_SCAN_MAX_LOWER:
+                if held and in_lower_g[dt](a[t], y[t], C[t]):
+                    v = f[t]
+            else:
+                if held and f_u < f[t] and in_lower_g[dt](a[t], y[t], C[t]):
+                    var eta_ui = _flush[dt](_flush[dt](Kd[t] + Kd[u]) - _flush[dt](
+                        Scalar[dt](2) * tile[u * n_ws + t]))
+                    if eta_ui < eta_eps:
+                        eta_ui = eta_eps
+                    var d = _flush[dt](f_u - f[t])
+                    v = _flush[dt](_flush[dt](d * d) / eta_ui)
+            var better = v < best if is_min else v > best
+            if better or (v == best and key[t] < best_key):
+                best = v
+                best_key = key[t]
+                at = t
+        return (best, at)
+
+
 def _block_solve[
-    dt: DType
+    dt: DType, NU: Bool = False
 ](
     ws_idx: List[Int32],
     n_ws: Int,
@@ -798,9 +882,9 @@ def _block_solve[
     indexed by `tid`, the three reductions are serial scans with the
     DEVIATION 633 / 635 tie-break (smaller training index; the scans
     compare with `<`/`>`/`==`, never a hardware `min`/`max`, row 39).
-    Returns `(return_buff[0], n_iter)`."""
-    var pos_inf = _inf[dt]()
-    var neg_inf = -_inf[dt]()
+    Returns `(return_buff[0], n_iter)`. `NU`: the pairs of a nu problem, two
+    rows of one sign of y (`smo_grid_solve_kernel` NU, the same rule)."""
+    var zero = Scalar[dt](0)
     var y = List[Scalar[dt]]()
     var f = List[Scalar[dt]]()
     var a = List[Scalar[dt]]()
@@ -822,50 +906,26 @@ def _block_solve[
     var diff_end = Scalar[dt](0)
     var n_iter = 0
     while n_iter < max_iter:
-        # argmin over upper of (f, key)
-        var f_u = pos_inf
-        var u = -1
-        var u_key = 2147483647
-        comptime if dt == DType.float32 and SMO_HOST_VECTOR:
-            var r = _smo_scan[SMO_SCAN_MIN_UPPER](
-                rebind[HostF32Ptr](f.unsafe_ptr()), rebind[HostF32Ptr](a.unsafe_ptr()),
-                rebind[HostF32Ptr](y.unsafe_ptr()), rebind[HostF32Ptr](C.unsafe_ptr()),
-                rebind[SmoIntPtr](key.unsafe_ptr()), n_ws, Float32(0.0),
-                rebind[HostF32Ptr](Kd.unsafe_ptr()), Float32(0.0),
-                rebind[HostF32Ptr](Kd.unsafe_ptr()), Float32(0.0),
-            )
-            f_u = rebind[Scalar[dt]](r[0])
-            u = r[1]
-        else:
-            for t in range(n_ws):
-                var v = f[t] if in_upper_g[dt](a[t], y[t], C[t]) else pos_inf
-                if v < f_u or (v == f_u and key[t] < u_key):
-                    f_u = v
-                    u = t
-                    u_key = key[t]
-        if u < 0:
-            u = 0
-        # f_max over lower: DEVIATION 635, the same key-tied argmax as `u`
-        # (the value of the smallest training index among the maximal f;
-        # only a +0.0/-0.0 pair can tie with different bits, row 39)
-        var f_max = neg_inf
-        var fmax_key = 2147483647
-        comptime if dt == DType.float32 and SMO_HOST_VECTOR:
-            var r = _smo_scan[SMO_SCAN_MAX_LOWER](
-                rebind[HostF32Ptr](f.unsafe_ptr()), rebind[HostF32Ptr](a.unsafe_ptr()),
-                rebind[HostF32Ptr](y.unsafe_ptr()), rebind[HostF32Ptr](C.unsafe_ptr()),
-                rebind[SmoIntPtr](key.unsafe_ptr()), n_ws, Float32(0.0),
-                rebind[HostF32Ptr](Kd.unsafe_ptr()), Float32(0.0),
-                rebind[HostF32Ptr](Kd.unsafe_ptr()), Float32(0.0),
-            )
-            f_max = rebind[Scalar[dt]](r[0])
-        else:
-            for t in range(n_ws):
-                var v = f[t] if in_lower_g[dt](a[t], y[t], C[t]) else neg_inf
-                if v > f_max or (v == f_max and key[t] < fmax_key):
-                    f_max = v
-                    fmax_key = key[t]
-        var diff = _flush[dt](f_max - f_u)
+        # argmin over upper of (f, key), and f_max over lower: DEVIATION 635,
+        # the same key-tied argmax as `u` (the value of the smallest training
+        # index among the maximal f; only a +0.0/-0.0 pair can tie with
+        # different bits, row 39). NU: over the rows of y = +1, then of y = -1.
+        comptime first = 1 if NU else 0
+        var up = _ws_scan[dt, SMO_SCAN_MIN_UPPER, first](f, a, y, C, key, n_ws, zero, Kd, tile, 0, eta_eps)
+        var low = _ws_scan[dt, SMO_SCAN_MAX_LOWER, first](f, a, y, C, key, n_ws, zero, Kd, tile, 0, eta_eps)
+        var f_u = up[0]
+        var u = up[1]
+        var diff = _flush[dt](low[0] - f_u)
+        var f_u_neg = f_u
+        var u_neg = u
+        comptime if NU:
+            var up_neg = _ws_scan[dt, SMO_SCAN_MIN_UPPER, -1](f, a, y, C, key, n_ws, zero, Kd, tile, 0, eta_eps)
+            var low_neg = _ws_scan[dt, SMO_SCAN_MAX_LOWER, -1](f, a, y, C, key, n_ws, zero, Kd, tile, 0, eta_eps)
+            f_u_neg = up_neg[0]
+            u_neg = up_neg[1]
+            var diff_neg = _flush[dt](low_neg[0] - f_u_neg)
+            if diff_neg > diff:
+                diff = diff_neg
         if n_iter == 0:
             diff0 = diff
             var d10 = _flush[dt](Scalar[dt](0.1) * diff)
@@ -873,36 +933,18 @@ def _block_solve[
         if diff < diff_end:
             break
         # argmax over lower of (f_u - f)^2 / eta
-        var best = neg_inf
-        var l = -1
-        var l_key = 2147483647
-        comptime if dt == DType.float32 and SMO_HOST_VECTOR:
-            var r = _smo_scan[SMO_SCAN_MAX_GAIN](
-                rebind[HostF32Ptr](f.unsafe_ptr()), rebind[HostF32Ptr](a.unsafe_ptr()),
-                rebind[HostF32Ptr](y.unsafe_ptr()), rebind[HostF32Ptr](C.unsafe_ptr()),
-                rebind[SmoIntPtr](key.unsafe_ptr()), n_ws, rebind[Float32](f_u),
-                rebind[HostF32Ptr](Kd.unsafe_ptr()), rebind[Float32](Kd[u]),
-                rebind[HostF32Ptr](tile.unsafe_ptr()) + u * n_ws,
-                rebind[Float32](eta_eps),
-            )
-            best = rebind[Scalar[dt]](r[0])
-            l = r[1]
-        else:
-            for t in range(n_ws):
-                var v = neg_inf
-                if f_u < f[t] and in_lower_g[dt](a[t], y[t], C[t]):
-                    var Kui = tile[u * n_ws + t]
-                    var eta_ui = _flush[dt](_flush[dt](Kd[t] + Kd[u]) - _flush[dt](Scalar[dt](2) * Kui))
-                    if eta_ui < eta_eps:
-                        eta_ui = eta_eps
-                    var d = _flush[dt](f_u - f[t])
-                    v = _flush[dt](_flush[dt](d * d) / eta_ui)
-                if v > best or (v == best and key[t] < l_key):
-                    best = v
-                    l = t
-                    l_key = key[t]
-        if l < 0:
-            l = 0
+        var gain = _ws_scan[dt, SMO_SCAN_MAX_GAIN, first](f, a, y, C, key, n_ws, f_u, Kd, tile, u, eta_eps)
+        var l = gain[1]
+        comptime if NU:
+            # each sign's rows against their own u; the pair is the better l
+            # (the smaller training index on a tie) and the u of its sign
+            var gain_neg = _ws_scan[dt, SMO_SCAN_MAX_GAIN, -1](
+                f, a, y, C, key, n_ws, f_u_neg, Kd, tile, u_neg, eta_eps)
+            if gain_neg[0] > gain[0] or (gain_neg[0] == gain[0] and key[gain_neg[1]] < key[l]):
+                l = gain_neg[1]
+            if y[l] < zero:
+                f_u = f_u_neg
+                u = u_neg
         # update
         var tmp_u = C[u] - a[u] if y[u] > Scalar[dt](0) else a[u]
         var tmp_l = a[l] if y[l] > Scalar[dt](0) else C[l] - a[l]
@@ -943,8 +985,146 @@ def _block_solve[
     return (diff0, n_iter)
 
 
-def smo_oracle_fit[
+@always_inline
+def _add_delta[
     dt: DType
+](
+    kp: KernelParams,
+    x: List[Scalar[dt]],
+    norms: List[Scalar[dt]],
+    nz_idx: List[Int32],
+    nz_da: List[Scalar[dt]],
+    n_rows: Int,
+    k: Int,
+    is_svr: Bool,
+    cell_block: Bool,
+    xp: HostF32Ptr,
+    xtp: HostF32Ptr,
+    nrmp: HostF32Ptr,
+    mut f: List[Scalar[dt]],
+) raises -> Bool:
+    """`UpdateF` over the `len(nz_da) >= 1` signed words `nz_da` of the rows
+    `nz_idx`: `f += K[:, nz_idx] nz_da`; True when an f went NaN. An outer
+    iteration's update, and NU_SVC's start (`SmoSolver._add_delta`)."""
+    var nnz = len(nz_idx)
+    var order = fold_order_for_host(nz_idx)
+    # UpdateF's batch domain is n_rows for BOTH problems (the tile is
+    # `[nnz x n_rows]`). C_SVC writes it once; EPSILON_SVR writes the
+    # SAME accumulator into `f` and into `f + n_rows`, which is
+    # `smosolver.cuh:261-278`'s second gemv: one tile, one
+    # delta_alpha, only the destination moves.
+    var update_tasks = host_predict_task_count(n_rows)
+    if n_rows * nnz * k < (1 << 18):
+        update_tasks = 1
+    var update_chunk = host_predict_chunk(n_rows, update_tasks)
+    # Every training row owns one independent kernel fold and one
+    # (SVC) or two (SVR) disjoint gradient cells.  Preserve the
+    # ascending nonzero-delta fold within each row while scheduling
+    # medium and large UpdateF batches across the host pool.
+    var fvp = rebind[HostF32Ptr](f.unsafe_ptr())
+    def _update_f(task: Int) {imm kp, imm x, imm norms, imm nz_idx, imm nz_da, imm order, mut f, imm update_chunk, imm n_rows, imm nnz, imm k, imm is_svr, imm xp, imm xtp, imm nrmp, imm fvp, imm cell_block}:
+        var lo = task * update_chunk
+        var hi = min(lo + update_chunk, n_rows)
+        var i0 = lo
+        comptime if dt == DType.float32 and SMO_HOST_VECTOR:
+            # The cell block over W training rows; the fold over the
+            # nonzero deltas stays in `order`, lane-wise. Not for
+            # kernel='precomputed' (`cell_block` is False): its cell
+            # is a copy of `x`, the scalar loop below.
+            while cell_block and i0 + SMO_W <= hi:
+                var nb = nrmp.unsafe_load[width=SMO_W](i0)
+                var acc = SmoVF(0.0)
+                for rr in range(nnz):
+                    var j = Int(order[rr])
+                    var ja = Int(nz_idx[j])
+                    var kij = _kernel_cells_v(
+                        kp, xp + ja * k, nrmp.unsafe_load(ja), xtp + i0,
+                        n_rows, nb, k,
+                    )
+                    acc = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
+                        kij, SmoVF(rebind[Float32](nz_da[j])), acc
+                    ))
+                fvp.unsafe_store[width=SMO_W](
+                    i0, ftz_v[SMO_W](fvp.unsafe_load[width=SMO_W](i0) + acc)
+                )
+                if is_svr:
+                    fvp.unsafe_store[width=SMO_W](
+                        i0 + n_rows,
+                        ftz_v[SMO_W](fvp.unsafe_load[width=SMO_W](i0 + n_rows) + acc),
+                    )
+                i0 += SMO_W
+        for i in range(i0, hi):
+            var acc = Scalar[dt](0)
+            for rr in range(nnz):
+                var j = Int(order[rr])
+                var kij = _kernel_cell[dt](
+                    kp, x, norms, Int(nz_idx[j]), x, norms, i,
+                    n_rows, n_rows, k,
+                )
+                acc = _flush[dt](_mad[dt](kij, nz_da[j], acc))
+            f[i] = _flush[dt](f[i] + acc)
+            if is_svr:
+                f[i + n_rows] = _flush[dt](f[i + n_rows] + acc)
+    if update_tasks == 1:
+        _update_f(0)
+    else:
+        host_parallelize(_update_f, update_tasks)
+    # The f half of the NaN scan, over UpdateF's own row chunks (one
+    # word per task; SVR's second half rides the same row).
+    var nan_words = List[Int32](length=update_tasks, fill=Int32(0))
+    var nwp = nan_words.unsafe_ptr()
+    def _nan_f(task: Int) {imm f, imm nwp, imm update_chunk, imm n_rows, imm is_svr}:
+        var lo = task * update_chunk
+        var hi = min(lo + update_chunk, n_rows)
+        for i in range(lo, hi):
+            if _isnan[dt](f[i]) or (is_svr and _isnan[dt](f[i + n_rows])):
+                nwp.unsafe_store(task, Int32(1))
+    if update_tasks == 1:
+        _nan_f(0)
+    else:
+        host_parallelize(_nan_f, update_tasks)
+    for t in range(update_tasks):  # driver-loop: over the scan's tasks
+        if nan_words[t] != Int32(0):
+            return True
+    return False
+
+
+def _nu_level[
+    dt: DType
+](
+    alpha: List[Scalar[dt]], f: List[Scalar[dt]], y: List[Scalar[dt]], C: List[Scalar[dt]], positive: Bool,
+) raises -> Float32:
+    """`Results.nu_level` on the host: one sign of y's mean `f` over its free
+    rows in index order (the fixed-order tree), else half the sum of its
+    upper set's smallest and its lower set's largest `f` (the first index on
+    a signed-zero tie)."""
+    var free_f = List[Scalar[dt]]()
+    var up = _inf[dt]()
+    var low = -_inf[dt]()
+    var n_up = 0
+    var n_low = 0
+    for i in range(len(alpha)):
+        if not (y[i] > Scalar[dt](0) if positive else y[i] < Scalar[dt](0)):
+            continue
+        if Scalar[dt](0) < alpha[i] and alpha[i] < C[i]:
+            free_f.append(f[i])
+        if in_upper_g[dt](alpha[i], y[i], C[i]):
+            n_up += 1
+            if f[i] < up:
+                up = f[i]
+        if in_lower_g[dt](alpha[i], y[i], C[i]):
+            n_low += 1
+            if f[i] > low:
+                low = f[i]
+    if len(free_f) > 0:
+        return rebind[Float32](_flush[dt](_tree_sum[dt](free_f) / Scalar[dt](len(free_f))))
+    if n_up == 0 or n_low == 0:
+        raise Error(NU_NOT_FINITE)
+    return rebind[Float32](_flush[dt](_flush[dt](up + low) / Scalar[dt](2)))
+
+
+def smo_oracle_fit[
+    dt: DType, NU: Bool = False
 ](
     x: List[Scalar[dt]],
     y: List[Scalar[dt]],
@@ -970,9 +1150,14 @@ def smo_oracle_fit[
     the gradient here. `res.y` is the LABEL vector in both problems, because
     that is what the working set, the block solve, `CombineCoefs` and `CalcB`
     all read (the reference repoints the caller's pointer at `y_label`; this file
-    and `smosolver.mojo` both keep it as a separate vector instead)."""
+    and `smosolver.mojo` both keep it as a separate vector instead).
+
+    `NU`: NU_SVC and NU_SVR (svm/impl/nu_rule.mojo), chosen once by the fit
+    entry; every nu arm is compiled out of the other two problems' solve."""
+    if svm_is_nu(param.svmType) != NU:
+        raise Error("svm: svmType=" + String(param.svmType) + " solved with the other kind's arms")
     var res = OracleResult[dt]()
-    var is_svr = param.svmType == EPSILON_SVR
+    var is_svr = svm_is_svr(param.svmType)
     var n_train = n_rows * 2 if is_svr else n_rows
     var k = n_cols
     var C = Scalar[dt](param.C)
@@ -1019,7 +1204,8 @@ def smo_oracle_fit[
     else:
         for i in range(n_train):
             y_train.append(y[i])
-            f.append(-y[i])
+            # NU_SVC has no linear term: its f is the start's kernel fold, added below
+            f.append(Scalar[dt](0) if NU else -y[i])
     var norms = List[Scalar[dt]]()
     if kp.kernel == KERNEL_RBF:
         for i in range(n_rows):
@@ -1065,21 +1251,46 @@ def smo_oracle_fit[
     var tile = List[Scalar[dt]]()
     for _ in range(n_ws * n_ws):
         tile.append(Scalar[dt](0))
+    # kernel='precomputed' takes the scalar cells: `x` IS the kernel
+    # matrix and a cell is a copy of it, which the cell block (a dot of
+    # two feature rows) does not compute.
+    var cell_block = False
+    comptime if dt == DType.float32 and SMO_HOST_VECTOR:
+        cell_block = kp.kernel != KERNEL_PRECOMPUTED
+
+    comptime if NU:
+        # lane w732: the start the device solver uploads (svm/impl/nu_rule.mojo),
+        # one word per row over both halves of NU_SVR
+        comptime assert dt == DType.float32, "a nu problem is solved in float32 only"
+        var start: NuStart
+        if param.svmType == NU_SVC:
+            start = nu_svc_start(rebind[List[Float32]](y), Float32(1.0), rebind[List[Float32]](c_rows), param.nu)
+        else:
+            start = nu_svr_start(n_rows, Float32(param.C), rebind[List[Float32]](c_rows), param.nu)
+        for i in range(n_train):
+            alpha[i] = start.alpha[i % n_rows].cast[dt]()
+        # NU_SVC's gradient there, in the device's tiles of n_ws nonzero words
+        # (`SmoSolver._nu_start_gradient`); NU_SVR's list is empty
+        var start_at = 0
+        while start_at < len(start.rows):  # driver-loop: over the start's tiles
+            var start_end = min(start_at + n_ws, len(start.rows))
+            var tile_rows = List[Int32](capacity=start_end - start_at)
+            var tile_words = List[Scalar[dt]](capacity=start_end - start_at)
+            for t in range(start_at, start_end):
+                tile_rows.append(start.rows[t])
+                tile_words.append(start.delta[t].cast[dt]())
+            if _add_delta[dt](kp, x, norms, tile_rows, tile_words, n_rows, k, is_svr, cell_block, xp, xtp, nrmp, f):
+                raise Error(SVM_NAN_FIT_REFUSAL)
+            start_at = start_end
 
     while keep_going:
         for t in range(n_ws):
             delta_alpha[t] = Scalar[dt](0)
-        _select_ws[dt](ws, f, alpha, y_train, C_vec)
+        _select_ws[dt, NU](ws, f, alpha, y_train, C_vec)
         # square tile K(ws, ws)
         # `getSquareTileWithoutCaching` extracts rows of X by
         # `ws_idx_mod` = the PROJECTED indices, so the tile is
         # `K(x[ws%n], x[ws%n])`; under SVR a row can appear TWICE in it.
-        # kernel='precomputed' takes the scalar cells: `x` IS the kernel
-        # matrix and a cell is a copy of it, which the cell block (a dot of
-        # two feature rows) does not compute.
-        var cell_block = False
-        comptime if dt == DType.float32 and SMO_HOST_VECTOR:
-            cell_block = kp.kernel != KERNEL_PRECOMPUTED
         if cell_block:
             comptime if dt == DType.float32 and SMO_HOST_VECTOR:
                 for t in range(n_ws):
@@ -1116,7 +1327,7 @@ def smo_oracle_fit[
             var rem = max_iter - n_iter
             if rem < max_iter_this_block:
                 max_iter_this_block = rem
-        var r = _block_solve[dt](
+        var r = _block_solve[dt, NU](
             ws.idx, n_ws, y_train, alpha, f, tile, C_vec, tol, max_iter_this_block,
             delta_alpha
         )
@@ -1146,85 +1357,8 @@ def smo_oracle_fit[
             if _isnan[dt](alpha[Int(ws.idx[t])]):
                 nan_found = True
         if nnz > 0:
-            var order = fold_order_for_host(nz_idx)
-            # UpdateF's batch domain is n_rows for BOTH problems (the tile is
-            # `[nnz x n_rows]`). C_SVC writes it once; EPSILON_SVR writes the
-            # SAME accumulator into `f` and into `f + n_rows`, which is
-            # `smosolver.cuh:261-278`'s second gemv: one tile, one
-            # delta_alpha, only the destination moves.
-            var update_tasks = host_predict_task_count(n_rows)
-            if n_rows * nnz * k < (1 << 18):
-                update_tasks = 1
-            var update_chunk = host_predict_chunk(n_rows, update_tasks)
-            # Every training row owns one independent kernel fold and one
-            # (SVC) or two (SVR) disjoint gradient cells.  Preserve the
-            # ascending nonzero-delta fold within each row while scheduling
-            # medium and large UpdateF batches across the host pool.
-            var fvp = rebind[HostF32Ptr](f.unsafe_ptr())
-            def _update_f(task: Int) {imm kp, imm x, imm norms, imm nz_idx, imm nz_da, imm order, mut f, imm update_chunk, imm n_rows, imm nnz, imm k, imm is_svr, imm xp, imm xtp, imm nrmp, imm fvp, imm cell_block}:
-                var lo = task * update_chunk
-                var hi = min(lo + update_chunk, n_rows)
-                var i0 = lo
-                comptime if dt == DType.float32 and SMO_HOST_VECTOR:
-                    # The cell block over W training rows; the fold over the
-                    # nonzero deltas stays in `order`, lane-wise. Not for
-                    # kernel='precomputed' (`cell_block` is False): its cell
-                    # is a copy of `x`, the scalar loop below.
-                    while cell_block and i0 + SMO_W <= hi:
-                        var nb = nrmp.unsafe_load[width=SMO_W](i0)
-                        var acc = SmoVF(0.0)
-                        for rr in range(nnz):
-                            var j = Int(order[rr])
-                            var ja = Int(nz_idx[j])
-                            var kij = _kernel_cells_v(
-                                kp, xp + ja * k, nrmp.unsafe_load(ja), xtp + i0,
-                                n_rows, nb, k,
-                            )
-                            acc = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
-                                kij, SmoVF(rebind[Float32](nz_da[j])), acc
-                            ))
-                        fvp.unsafe_store[width=SMO_W](
-                            i0, ftz_v[SMO_W](fvp.unsafe_load[width=SMO_W](i0) + acc)
-                        )
-                        if is_svr:
-                            fvp.unsafe_store[width=SMO_W](
-                                i0 + n_rows,
-                                ftz_v[SMO_W](fvp.unsafe_load[width=SMO_W](i0 + n_rows) + acc),
-                            )
-                        i0 += SMO_W
-                for i in range(i0, hi):
-                    var acc = Scalar[dt](0)
-                    for rr in range(nnz):
-                        var j = Int(order[rr])
-                        var kij = _kernel_cell[dt](
-                            kp, x, norms, Int(nz_idx[j]), x, norms, i,
-                            n_rows, n_rows, k,
-                        )
-                        acc = _flush[dt](_mad[dt](kij, nz_da[j], acc))
-                    f[i] = _flush[dt](f[i] + acc)
-                    if is_svr:
-                        f[i + n_rows] = _flush[dt](f[i + n_rows] + acc)
-            if update_tasks == 1:
-                _update_f(0)
-            else:
-                host_parallelize(_update_f, update_tasks)
-            # The f half of the NaN scan, over UpdateF's own row chunks (one
-            # word per task; SVR's second half rides the same row).
-            var nan_words = List[Int32](length=update_tasks, fill=Int32(0))
-            var nwp = nan_words.unsafe_ptr()
-            def _nan_f(task: Int) {imm f, imm nwp, imm update_chunk, imm n_rows, imm is_svr}:
-                var lo = task * update_chunk
-                var hi = min(lo + update_chunk, n_rows)
-                for i in range(lo, hi):
-                    if _isnan[dt](f[i]) or (is_svr and _isnan[dt](f[i + n_rows])):
-                        nwp.unsafe_store(task, Int32(1))
-            if update_tasks == 1:
-                _nan_f(0)
-            else:
-                host_parallelize(_nan_f, update_tasks)
-            for t in range(update_tasks):  # driver-loop: over the scan's tasks
-                if nan_words[t] != Int32(0):
-                    nan_found = True
+            if _add_delta[dt](kp, x, norms, nz_idx, nz_da, n_rows, k, is_svr, cell_block, xp, xtp, nrmp, f):
+                nan_found = True
         # CheckStoppingCondition
         if Float64(diff) > Float64(diff_prev) * 1.5 and n_outer_iter > 0:
             n_increased_diff += 1
@@ -1288,6 +1422,19 @@ def smo_oracle_fit[
     if is_svr:
         for i in range(n_rows):
             coef[i] = coef[i] + coef[i + n_rows]
+    comptime if NU:
+        # lane w732: the two levels, one per sign of y, and NU_SVC's
+        # division by the margin between them (`Results.get`, the same
+        # statements through svm/impl/nu_rule.mojo)
+        var level_pos = _nu_level[dt](alpha, f, y_train, C_vec, True)
+        var level_neg = _nu_level[dt](alpha, f, y_train, C_vec, False)
+        var bias = nu_bias(level_pos, level_neg)
+        if param.svmType == NU_SVC:
+            var margin = nu_margin(level_pos, level_neg)
+            bias = nu_scaled_bias(bias, margin)
+            for i in range(n_rows):
+                coef[i] = _flush[dt](coef[i] / rebind[Scalar[dt]](margin))
+        res.b = rebind[Scalar[dt]](bias)
     # `GetDualCoefs` / `GetSupportVectorIndices` select over `n_rows`, not
     # `n_train`, in BOTH problems (`results.cuh:210, 227`): after the fold
     # only the first n_rows coefficients are the answer.
@@ -1299,7 +1446,10 @@ def smo_oracle_fit[
     # The sums are `grid_sum_f32`'s fixed-order tree (DEVIATION 632's order
     # since w2-svm, 2026-10-02), over f in index order or over the free
     # SVs' f in index order (the device's order-preserving compaction).
-    if n_support == 0:
+    # A nu problem's intercept is set above.
+    if NU:
+        pass
+    elif n_support == 0:
         var fs = List[Scalar[dt]](capacity=n_train)
         for i in range(n_train):
             fs.append(f[i])

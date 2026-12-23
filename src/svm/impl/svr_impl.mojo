@@ -55,17 +55,20 @@ from max.gpu.host import DeviceContext
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
 from svm.checks.device_select import upload_f32
+from svm.impl.nu_rule import nu_svr_start
 from svm.impl.smosolver import SmoSolver, SmoTrace
 from svm.impl.svc_impl import svc_predict, svm_fit_device_x
 from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import (
     EPSILON_SVR,
+    NU_SVR,
     KernelParams,
     SvmModel,
     SvmParameter,
     check_finite_list,
     check_kernel_shape,
     check_rung1_scope,
+    svm_is_svr,
 )
 
 
@@ -130,10 +133,10 @@ def svr_fit_borrowed(
         raise Error("svr_fit: x / y sizes do not match n_rows x n_cols")
     if x_addr == 0 and not fold.active():
         raise Error("svr_fit: X has a null address")
-    if param.svmType != EPSILON_SVR:
+    if not svm_is_svr(param.svmType):
         raise Error(
-            "svr_fit: svmType must be EPSILON_SVR ("
-            + String(EPSILON_SVR) + "), got " + String(param.svmType)
+            "svr_fit: svmType must be EPSILON_SVR (" + String(EPSILON_SVR) + ") or NU_SVR ("
+            + String(NU_SVR) + "), got " + String(param.svmType)
         )
     check_rung1_scope(param, kp, has_sample_weight)
     check_kernel_shape(kp, n_rows, n_cols)
@@ -150,7 +153,7 @@ def svr_fit_borrowed(
     card.header(
         "svm.svr_fit n_rows=" + String(n_rows) + " n_cols=" + String(n_cols)
         + " kernel=" + String(kp.kernel) + " C=" + String(param.C)
-        + " epsilon=" + String(param.epsilon)
+        + " epsilon=" + String(param.epsilon) + " nu=" + String(param.nu)
         + " tol=" + String(param.tol)
     )
 
@@ -170,7 +173,11 @@ def svr_fit_borrowed(
         block_solve_threads, record_iterations, scratch_pad, scratch_poison,
         c_rows,
     )
-    smo.solve(ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+    if param.svmType == NU_SVR:
+        smo.start = nu_svr_start(n_rows, Float32(param.C), c_rows, param.nu)
+        smo.solve[True](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
+    else:
+        smo.solve[False](ctx, qx.x, yv, model, card, param.max_iter, param.max_outer_iter)
     model.n_cols = n_cols
     ctx.synchronize()
     trace = smo.trace^

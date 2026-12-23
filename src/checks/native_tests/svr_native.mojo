@@ -81,7 +81,7 @@ def fixture(driver: SvrNativeDriver, unit: Int, resident: Bool = False) raises:
         # base_id, base_rows, index_id: no model-selection fold, QueryFold.none() = (-1, 0, -1) as the door
         # passes it (bindings/svc_kernel_native_door.mojo:1636). (0, 0, 0) named store id 0 as an active fold.
         kernel, -1 if planted else 100000, 1000, 2, -1, 0, -1, driver.device(), False,
-        gamma, c, epsilon, tolerance, coef0)
+        gamma, c, epsilon, tolerance, coef0, 0.0)
     if unit == 9:
         var refused = False
         try:
@@ -244,7 +244,7 @@ def refit_fixture(driver: SvrNativeDriver) raises:
         var target: List[Float32] = [-scale, scale]
         var request = SvrFitRequest(Int(source.unsafe_ptr()), Int(target.unsafe_ptr()), Int(plan.dual.unsafe_ptr()),
             Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), 0, n, d,
-            0, 10000, 1000, 2, -1, 0, -1, device, False, 0.5, 2.0, 0.1, 0.000001, 0.0)
+            0, 10000, 1000, 2, -1, 0, -1, device, False, 0.5, 2.0, 0.1, 0.000001, 0.0, 0.0)
         plan.count = driver.fit(request)
         require(plan.count == 2, "SVR refit " + String(generation) + ": support count " + String(plan.count))
         var prediction = List[Float32](length=n, fill=-999)

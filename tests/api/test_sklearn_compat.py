@@ -97,7 +97,7 @@ NEW_MODULES = {
     "naive_bayes": ("BernoulliNB", "CategoricalNB", "ComplementNB", "GaussianNB", "MultinomialNB"),
     "random_projection": ("GaussianRandomProjection", "SparseRandomProjection"),
     "semi_supervised": ("LabelPropagation", "LabelSpreading"),
-    "tree": ("DecisionTreeClassifier", "DecisionTreeRegressor"),
+    "tree": ("DecisionTreeClassifier", "DecisionTreeRegressor", "ExtraTreeClassifier", "ExtraTreeRegressor"),
 }
 
 
@@ -466,6 +466,7 @@ SKLEARN_WEIGHT_EQUIVALENCE_XFAIL = (
     "GradientBoostingClassifier", "GradientBoostingRegressor", "KMeans", "LinearSVC", "LinearSVR",
     "LogisticRegression", "MiniBatchKMeans", "OneClassSVM", "Perceptron", "RandomForestClassifier",
     "RandomForestRegressor", "SGDClassifier", "SGDOneClassSVM", "SGDRegressor", "SVC", "SVR",
+    "NuSVC", "NuSVR",
 )
 _SKLEARN_WEQ_REASON = "sample_weight is not equivalent to removing/repeating samples."
 
@@ -478,6 +479,12 @@ PER_ESTIMATOR_EXPECTED_FAILED_CHECKS = {
     # RidgeClassifier reports n_iter_ = None for it and xfails the check.
     "RidgeClassifier": {"check_non_transformer_estimators_n_iter": "n_iter_ cannot be easily accessed "
                                                                    "(scikit-learn xfails it too)"},
+    "NuSVC": {
+        "check_class_weight_classifiers": "the nu problem has no C for a class weight to multiply: a class_weight is "
+                                          "refused (scikit-learn ignores it and xfails the check)",
+        "check_classifiers_one_label_sample_weights": "specified nu is infeasible for the fit (scikit-learn xfails it "
+                                                      "too)",
+    },
     # scikit-learn's MultiOutputClassifier refuses a 1-D y, predicts an
     # (n_samples, n_outputs) array and returns predict_proba as a list per
     # output, by design; these four checks assume a single-output classifier

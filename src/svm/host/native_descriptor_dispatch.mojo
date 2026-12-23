@@ -43,7 +43,7 @@ def svc_host_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
             bounds = read_f32(bounds_address, n)
         if op == 0:
             return svc_fit_host(xp, labels, bounds, dp, sip, smp, ip, n, d, p[2], f[0], f[1],
-                                f[2], p[3], p[4], p[5], f[3])
+                                f[2], p[3], p[4], p[5], f[3], f[4])
         var degree = p[10] if len(p) == 12 else 3
         var coef0 = f[11] if len(p) == 12 else 0.0
         return svr_fit_host(xp, labels, bounds, dp, sip, smp, ip, n, d, p[2], f[3], f[4],

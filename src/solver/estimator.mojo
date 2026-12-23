@@ -80,7 +80,7 @@ from core.column_stats import CUDA_MAX_GRID_YZ, TRANSPOSE_TILE, transpose_kernel
 from solver.impl.cd import CD_FAST_ROWMAJOR, CdLaunch, cd_fast_rowmajor_serves, cd_fit_traced, cd_predict
 from solver.impl.solvers.params import LOSS_SQRD_LOSS
 from solver.impl.cd_weighted import cd_fit_weighted
-from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE, CD_PRECOMPUTE_GIVEN
 
 
 def cd_fit_host(
@@ -104,8 +104,13 @@ def cd_fit_host(
     precompute: Int = CD_PRECOMPUTE_AUTO,
     warm: Bool = False,
     seed: Int = 0,
+    given_gram: Optional[List[Float32]] = None,
 ) raises -> Int:
     """`cdFit` over host pointers. Returns `n_iter` (the epochs actually run).
+
+    `given_gram` (lane w732, scikit-learn's precompute given as an array; with precompute = CD_PRECOMPUTE_GIVEN only):
+    `cd_fit_traced`'s n_cols x n_cols matrix. A caller that gives one gives THREE info words: `info_ptr[2]` receives 1
+    when the matrix was put aside (the caller warns), else 0; every other caller's two words are as before.
 
     `shuffle` / `seed` (lane w689, scikit-learn's selection='random' and random_state): `cd_fit_traced`'s (the weighted
     fit's too); a cyclic fit never reads `seed`.
@@ -162,6 +167,7 @@ def cd_fit_host(
         rm_grid = (
             row_major and not has_sample_weight
             and precompute != CD_PRECOMPUTE_FALSE
+            and precompute != CD_PRECOMPUTE_GIVEN  # lane w732: a given matrix is checked on the column-major design
             and cd_fast_rowmajor_serves(n_rows, n_cols)
         )
     if rm_grid:
@@ -215,6 +221,7 @@ def cd_fit_host(
     var n_iter = 0
     var intercept = Float32(0.0)
     var gap = 0.0  # the last duality gap (cd_fit_traced; lane w520-s1a)
+    var put_aside = False  # a given Gram matrix the fit put aside (lane w732)
     if has_sample_weight:
         # lane sk-kernels: `sw_ptr` holds n_rows checked weights
         # (`solver/impl/cd_weighted.mojo`); the guards `cd_fit_traced` owns
@@ -226,22 +233,24 @@ def cd_fit_host(
         var wout = cd_fit_weighted(
             ctx, x, n_rows, n_cols, y, coef, sw, fit_intercept, epochs,
             LOSS_SQRD_LOSS, alpha, l1_ratio, tol, trace, "cd",
-            CdLaunch.default(), positive, precompute, warm, shuffle, seed,
+            CdLaunch.default(), positive, precompute, warm, shuffle, seed, given_gram,
         )
         n_iter = wout[0]
         intercept = wout[1]
         gap = wout[2]
+        put_aside = wout[3]
         _ = sw^
     else:
         var out = cd_fit_traced(
             ctx, x, n_rows, n_cols, y, coef,
             fit_intercept, epochs, LOSS_SQRD_LOSS, alpha, l1_ratio, shuffle,
             tol, has_sample_weight, trace, "cd", CdLaunch.default(),
-            residual_out, False, rm_grid, positive, precompute, warm, seed,
+            residual_out, False, rm_grid, positive, precompute, warm, seed, given_gram,
         )
         n_iter = out[0]
         intercept = out[1]
         gap = out[2]
+        put_aside = out[3]
 
     var hc = ctx.enqueue_create_host_buffer[DType.float32](n_cols)
     ctx.synchronize()
@@ -253,6 +262,8 @@ def cd_fit_host(
     # info[1]: scikit-learn's dual_gap_, the last duality gap over the rows (lane w520-s1a: every caller sends two
     # info words)
     info_ptr.unsafe_store(1, Float32(gap / Float64(n_rows)))
+    if precompute == CD_PRECOMPUTE_GIVEN:
+        info_ptr.unsafe_store(2, Float32(1.0 if put_aside else 0.0))
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
     _ = hc^

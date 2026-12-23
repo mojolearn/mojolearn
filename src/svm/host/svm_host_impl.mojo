@@ -25,6 +25,8 @@ from svm.impl.svm_parameter import (
     KERNEL_PRECOMPUTED,
     KERNEL_RBF,
     KERNEL_TANH,
+    NU_SVC,
+    NU_SVR,
     KernelParams,
     SVM_NAN_FIT_REFUSAL,
     SvmParameter,
@@ -60,10 +62,11 @@ def svc_fit_host(
     dp: _F32P, sip: _I32P, smp: _F32P, ip: _F64P,
     n_rows: Int, n_cols: Int, kernel: Int, gamma: Float64, c: Float64,
     tol: Float64, max_iter: Int, nochange_steps: Int, degree: Int, coef0: Float64,
+    nu: Float64 = 0.0,
 ) raises -> Int:
     """`SVC.fit` on the host by `smo_oracle_fit` (the binding `svc_fit`'s
     contract): writes the support, dual coefficients and five info words.
-    Returns `n_support`."""
+    Returns `n_support`. `nu` above 0: NU_SVC, as `svc_fit_host_borrowed`."""
     var n_support = 0
     # `svc_fit_host_borrowed`'s guards and parameter pins, in its order.
     if n_rows <= 0:
@@ -84,7 +87,8 @@ def svc_fit_host(
     param.nochange_steps = nochange_steps
     param.cache_size = 0.0
     param.epsilon = 0.0
-    param.svmType = C_SVC
+    param.svmType = C_SVC if nu == 0.0 else NU_SVC
+    param.nu = nu
     param.verbosity = 0
     check_rung1_scope(param, kp, False)
     # `svc_fit_borrowed`'s, then `_svc_label_model`'s.
@@ -107,7 +111,11 @@ def svc_fit_host(
         y.append(ovr_label(labels[i], label1))
     var x = read_f32(Int(xp), n_rows * n_cols)
     # THE ONE CALL THAT COMPUTES ANYTHING.
-    var res = smo_oracle_fit[DType.float32](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)
+    var res: OracleResult[DType.float32]
+    if param.svmType == NU_SVC:
+        res = smo_oracle_fit[DType.float32, True](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)
+    else:
+        res = smo_oracle_fit[DType.float32](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)
     if isnan(res.b):
         # DEVIATION 637, the device's refusal in its words.
         raise Error(SVM_NAN_FIT_REFUSAL)
@@ -183,10 +191,11 @@ def svr_fit_host(
     dp: _F32P, sip: _I32P, smp: _F32P, ip: _F64P,
     n_rows: Int, n_cols: Int, kernel: Int, gamma: Float64, c: Float64,
     epsilon: Float64, tol: Float64, max_iter: Int, nochange_steps: Int,
-    degree: Int, coef0: Float64,
+    degree: Int, coef0: Float64, nu: Float64 = 0.0,
 ) raises -> Int:
-    """`SVR.fit` on the host by `smo_oracle_fit` under EPSILON_SVR (the
-    binding `svr_fit`'s contract). Returns `n_support`."""
+    """`SVR.fit` on the host by `smo_oracle_fit` under EPSILON_SVR, or NU_SVR
+    with `nu` above 0 (the binding `svr_fit`'s contract). Returns
+    `n_support`."""
     var n_support = 0
     # `svr_fit_host`'s guards and parameter pins, in its order.
     if n_rows <= 0:
@@ -207,7 +216,8 @@ def svr_fit_host(
     param.nochange_steps = nochange_steps
     param.cache_size = 0.0
     param.epsilon = epsilon
-    param.svmType = EPSILON_SVR
+    param.svmType = EPSILON_SVR if nu == 0.0 else NU_SVR
+    param.nu = nu
     param.verbosity = 0
     check_rung1_scope(param, kp, False)
     # `svr_fit`'s: the scope again, then DEVIATION 636's finite scans.
@@ -219,7 +229,11 @@ def svr_fit_host(
     # THE ONE CALL THAT COMPUTES ANYTHING. `y` is the regression
     # targets; the oracle builds the +-1 label vector and the gradient
     # as `SvrInit` does.
-    var res = smo_oracle_fit[DType.float32](x, targets, n_rows, n_cols, param, kp, c_rows=c_rows)
+    var res: OracleResult[DType.float32]
+    if param.svmType == NU_SVR:
+        res = smo_oracle_fit[DType.float32, True](x, targets, n_rows, n_cols, param, kp, c_rows=c_rows)
+    else:
+        res = smo_oracle_fit[DType.float32](x, targets, n_rows, n_cols, param, kp, c_rows=c_rows)
     if isnan(res.b):
         # DEVIATION 637, the device's refusal in its words.
         raise Error(SVM_NAN_FIT_REFUSAL)

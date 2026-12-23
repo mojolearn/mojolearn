@@ -58,6 +58,8 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 #: The kinds (svm/kernel_svm_member.mojo KINDS; kernel_methods/kernel_ridge_member.mojo KIND).
 comptime KERNEL_SVM_SVC = 0
 comptime KERNEL_SVM_SVR = 1
+# lane w732: NuSVC admits as SVC, NuSVR (3) as SVR
+comptime KERNEL_SVM_NU_SVC = 2
 
 #: bindings/admitted_family_door.mojo FAMILY_NONFINITE_WEIGHTS / FAMILY_NEGATIVE_WEIGHTS / FAMILY_ZERO_WEIGHTS, the
 #: words `admit_family_weights` raises (the same bytes; core/member_host_surface.mojo writes the first two too).
@@ -93,9 +95,9 @@ def kernel_svm_admit_fit(kind: Int, x: MemberMatrix, y: MemberMatrix, classes: I
     in range), SVR its finite test and rows; then X's host scan (`scan_x` False: a fingerprint fit, whose rows the
     member admits; lane M-SVM)."""
     var n = x.rows
-    if kind == KERNEL_SVM_SVC:
+    if kind == KERNEL_SVM_SVC or kind == KERNEL_SVM_NU_SVC:
         if y.given() and y.rows != n:
-            raise Error("mojolearn SVC: y has " + String(y.rows) + " entries, X has " + String(n) + " rows")
+            raise Error("mojolearn " + est + ": y has " + String(y.rows) + " entries, X has " + String(n) + " rows")
         if (y.dense_host(MEMBER_I32) and classes > 0
                 and not admitted_codes_in_range(y.data, y.rows * y.cols, 0, classes)):
             raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1)
@@ -105,12 +107,12 @@ def kernel_svm_admit_fit(kind: Int, x: MemberMatrix, y: MemberMatrix, classes: I
             # audit deleted-doors-audit: the deleted door's refusal first (old bindings/kernel_svm_member_public_door
             # .mojo:841-842 `_as_targets`); the member answered "X and y have different numbers of rows" (a wrong
             # reason). An (n, 1) y is one column here (the C view keeps no rank); one compare per fit
-            raise Error("ValueError: mojolearn SVR: y must be 1-D, got 2-D shape (" + String(y.rows) + ", "
+            raise Error("ValueError: mojolearn " + est + ": y must be 1-D, got 2-D shape (" + String(y.rows) + ", "
                 + String(y.cols) + ")")
         if not _finite_f32(y):
-            raise Error("Input y contains NaN or infinity (SVR).")
+            raise Error("Input y contains NaN or infinity (" + est + ").")
         if y.given() and y.rows != n:
-            raise Error("mojolearn SVR: y has " + String(y.rows) + " entries, X has " + String(n) + " rows")
+            raise Error("mojolearn " + est + ": y has " + String(y.rows) + " entries, X has " + String(n) + " rows")
     if scan_x and not _finite_f32(x):
         admitted_finite_refuse(1, est)
 

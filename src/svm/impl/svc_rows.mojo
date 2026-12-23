@@ -453,6 +453,10 @@ def platt_solve[T: PlattSums](mut src: T, n: Int) raises -> Tuple[UInt64, UInt64
         raise Error("math domain error")
     var b = sf64_log(bl)
     var fval = src.platt_sums(PLATT_FVAL, a, b, hi_t, lo_t)[0]
+    if sf64_is_nan(fval):
+        # a NaN decision (a nu fold without a finite machine, svm/impl/nu_rule.mojo `nu_fold_undefined`): no step
+        # of libsvm's line search passes its test, so (A, B) stay the start, the class prior
+        return (a, b)
     for _ in range(100):
         var s = src.platt_sums(PLATT_NEWTON, a, b, hi_t, lo_t)
         var h11 = sf64_add(_SIGMA, s[0])

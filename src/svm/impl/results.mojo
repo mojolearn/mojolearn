@@ -49,7 +49,9 @@ from svm.checks.device_select import (
     read_scalar_f32,
 )
 from svm.impl.grid_fold import FoldScratch, grid_arg_f32, grid_sum_f32
-from svm.impl.svm_parameter import C_SVC, EPSILON_SVR, SvmModel
+from svm.impl.nu_rule import NU_NOT_FINITE, nu_bias, nu_in_class, nu_margin, nu_scaled_bias
+from svm.impl.smo_sets import in_lower, in_upper
+from svm.impl.svm_parameter import C_SVC, NU_SVC, SvmModel, svm_is_svr
 from svm.impl.ws_util import WS_TPB, set_lower_kernel, set_upper_kernel
 
 
@@ -95,6 +97,50 @@ def combine_coefs_svr_kernel(
         coef.unsafe_store(i, coef.unsafe_load(i) + coef.unsafe_load(i + n))
 
 
+#: `nu_flag_kernel`'s sets of one sign of y.
+comptime NU_FREE = 0
+comptime NU_UPPER = 1
+comptime NU_LOWER = 2
+
+
+def nu_flag_kernel(
+    flags: MutPointer[UInt8, MutAnyOrigin],
+    alpha: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    C: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    positive: Int32,
+    which: Int32,
+):
+    """The rows of one sign of y that are free (0 < alpha < C), in the upper
+    set or in the lower set: the rows `Solver_NU::calculate_rho` averages, or
+    whose extreme it takes, for that sign."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n_in):
+        var a = alpha.unsafe_load(i)
+        var yi = y.unsafe_load(i)
+        var c = C.unsafe_load(i)
+        var ok = nu_in_class(yi, positive != Int32(0))
+        if which == Int32(NU_FREE):
+            ok = ok and Float32(0.0) < a and a < c
+        elif which == Int32(NU_UPPER):
+            ok = ok and in_upper(a, yi, c)
+        else:
+            ok = ok and in_lower(a, yi, c)
+        flags.unsafe_store(i, UInt8(1) if ok else UInt8(0))
+
+
+def nu_scale_kernel(
+    coef: MutPointer[Float32, MutAnyOrigin],
+    margin: Float32,
+    n_in: Int32,
+):
+    """`alpha[i] *= y[i] / r` (`solve_nu_svc`) over the signed words."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n_in):
+        coef.unsafe_store(i, ftz(coef.unsafe_load(i) / margin))
+
+
 struct Results(Movable):
     var n_rows: Int
     var n_cols: Int
@@ -133,7 +179,7 @@ struct Results(Movable):
         self.n_rows = n_rows
         self.n_cols = n_cols
         self.svm_type = svm_type
-        self.n_train = n_rows * 2 if svm_type == EPSILON_SVR else n_rows
+        self.n_train = n_rows * 2 if svm_is_svr(svm_type) else n_rows
         var nt = self.n_train
         if nt < 1:
             nt = 1
@@ -153,7 +199,7 @@ struct Results(Movable):
         )
         ctx.synchronize()
 
-    def get(
+    def get[NU: Bool](
         mut self,
         ctx: DeviceContext,
         mut x: DeviceBuffer[DType.float32],
@@ -164,11 +210,27 @@ struct Results(Movable):
         mut model: SvmModel,
     ) raises:
         """`Get(alpha, f, &dual_coefs, &n_support, &idx, &support_matrix,
-        &b)`, into the host-side model."""
+        &b)`, into the host-side model. `NU`: a nu problem's two levels in
+        place of `CalcB`, compiled out of the others."""
         self.combine_coefs(ctx, alpha, y)
+        comptime if NU:
+            # lane w732: the two levels, one per sign of y (`Solver_NU::
+            # calculate_rho`), before the coefficients: NU_SVC's are divided by
+            # the margin between them
+            var level_pos = self.nu_level(ctx, alpha, f, y, C, True)
+            var level_neg = self.nu_level(ctx, alpha, f, y, C, False)
+            model.b = nu_bias(level_pos, level_neg)
+            if self.svm_type == NU_SVC:
+                var margin = nu_margin(level_pos, level_neg)
+                model.b = nu_scaled_bias(model.b, margin)
+                ctx.enqueue_function[nu_scale_kernel](
+                    self.val_tmp.unsafe_ptr(), margin, Int32(self.n_rows),
+                    grid_dim=_grid(self.n_rows), block_dim=SEL_TPB,
+                )
         model.dual_coefs = self.get_dual_coefs(ctx)
         model.n_support = len(model.dual_coefs)
-        model.b = self.calc_b(ctx, alpha, f, y, C, model.n_support)
+        comptime if not NU:
+            model.b = self.calc_b(ctx, alpha, f, y, C, model.n_support)
         if model.n_support > 0:
             model.support_idx = self.get_support_vector_indices(
                 ctx, model.n_support
@@ -194,7 +256,7 @@ struct Results(Movable):
         )
         # `if (svmType == EPSILON_SVR) raft::linalg::add(coef, coef,
         #  coef + n_rows, n_rows)`, `results.cuh:194-199`.
-        if self.svm_type == EPSILON_SVR:
+        if svm_is_svr(self.svm_type):
             ctx.enqueue_function[combine_coefs_svr_kernel](
                 self.val_tmp.unsafe_ptr(), Int32(self.n_rows),
                 grid_dim=_grid(self.n_rows), block_dim=SEL_TPB,
@@ -276,6 +338,52 @@ struct Results(Movable):
         var b_up = self.select_reduce(ctx, alpha, f, y, C, True)
         var b_low = self.select_reduce(ctx, alpha, f, y, C, False)
         return ftz(-ftz(b_up + b_low) / Float32(2.0))
+
+    def nu_level(
+        mut self,
+        ctx: DeviceContext,
+        mut alpha: DeviceBuffer[DType.float32],
+        mut f: DeviceBuffer[DType.float32],
+        mut y: DeviceBuffer[DType.float32],
+        mut C: DeviceBuffer[DType.float32],
+        positive: Bool,
+    ) raises -> Float32:
+        """`Solver_NU::calculate_rho`'s level of one sign of y, in `f`: the
+        mean of its free rows' `f`, else half the sum of its upper set's
+        smallest and its lower set's largest `f`. A sign with one of the two
+        sets empty (every row at its bound) has no level."""
+        var n_free = self._nu_select(ctx, alpha, f, y, C, positive, NU_FREE)
+        if n_free > 0:
+            grid_sum_f32(ctx, self.val_selected, n_free, self.fold, self.d_val_reduced)
+            return ftz(read_scalar_f32(ctx, self.d_val_reduced) / Float32(n_free))
+        var n_up = self._nu_select(ctx, alpha, f, y, C, positive, NU_UPPER)
+        if n_up == 0:
+            raise Error(NU_NOT_FINITE)
+        grid_arg_f32[False](ctx, self.val_selected, n_up, self.fold, self.d_val_reduced)
+        var up = read_scalar_f32(ctx, self.d_val_reduced)
+        var n_low = self._nu_select(ctx, alpha, f, y, C, positive, NU_LOWER)
+        if n_low == 0:
+            raise Error(NU_NOT_FINITE)
+        grid_arg_f32[True](ctx, self.val_selected, n_low, self.fold, self.d_val_reduced)
+        return ftz(ftz(up + read_scalar_f32(ctx, self.d_val_reduced)) / Float32(2.0))
+
+    def _nu_select(
+        mut self,
+        ctx: DeviceContext,
+        mut alpha: DeviceBuffer[DType.float32],
+        mut f: DeviceBuffer[DType.float32],
+        mut y: DeviceBuffer[DType.float32],
+        mut C: DeviceBuffer[DType.float32],
+        positive: Bool,
+        which: Int,
+    ) raises -> Int:
+        """`f` of one `nu_flag_kernel` set into `val_selected`, in index order."""
+        ctx.enqueue_function[nu_flag_kernel](
+            self.flag.unsafe_ptr(), alpha.unsafe_ptr(), y.unsafe_ptr(), C.unsafe_ptr(), Int32(self.n_train),
+            Int32(1) if positive else Int32(0), Int32(which),
+            grid_dim=_grid(self.n_train), block_dim=SEL_TPB,
+        )
+        return self.select.select_f32(ctx, f, self.flag, self.val_selected, self.n_train)
 
     def select_unbound_sv(
         mut self,
