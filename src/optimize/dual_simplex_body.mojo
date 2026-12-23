@@ -291,35 +291,16 @@ def _ds_run(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, tol: D64, tolp
 
 
 @always_inline
-def opt_dual_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW,
-                             dual: PW, info: PW, pw: PI, pf: PW, ws: PW, wi: PI):
-    """Problem `bidx` of the batch (the plan words `pw` and the two tolerance words `pf` of the simplex operation);
-    writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign, then the residuals and the bounds'
-    blocks) and info[bidx]. `ws` / `wi` are this problem's own workspace slices."""
-    var n = Int(pw[SW_N])
-    var mub = Int(pw[SW_MUB])
-    var meq = Int(pw[SW_MEQ])
-    var maxiter = Int(pw[SW_MAX_ITER])
-    var tol = pf[SF_TOL]
-    var tolp = pf[SF_PRIMAL]
-    var cb = c_in + bidx * Int(pw[SW_SC])
-    var aubb = aub + bidx * Int(pw[SW_SAUB])
-    var bubb = bub + bidx * Int(pw[SW_SBUB])
-    var aeqb = aeq + bidx * Int(pw[SW_SAEQ])
-    var beqb = beq + bidx * Int(pw[SW_SBEQ])
-    var lbb = lb + bidx * Int(pw[SW_SL])
-    var ubb = ub + bidx * Int(pw[SW_SU])
-    var xob = xo + bidx * n
-    var m = mub + meq
-    var db = dual + bidx * 2 * m
-    var ib = info + bidx * LI_LEN
-    var L = _layout(m, n)
+def ds_layout_extra(L: SxLayout, n: Int, m: Int) -> DsLayout:
+    """This body's words after the primal body's layout `L` (= `_layout(m, n)`)."""
     var base = L.vals + n
-    var D = DsLayout(n, m, n + m, L.sign, base, base + (n + m), base + 2 * (n + m), base + 3 * (n + m),
-                     base + 4 * (n + m))
-    var basis = wi
-    var pos = wi + m
-    # the rows' block, the right-hand sides, the costs; the logical basis (B^-1 = I)
+    return DsLayout(n, m, n + m, L.sign, base, base + (n + m), base + 2 * (n + m), base + 3 * (n + m),
+                    base + 4 * (n + m))
+
+
+@always_inline
+def ds_load(L: SxLayout, ws: PW, n: Int, mub: Int, m: Int, aubb: PW, bubb: PW, aeqb: PW, beqb: PW):
+    """The rows' block and the right-hand sides of one problem, once per problem."""
     for i in range(m):  # native data loop (over the constraint rows)
         var src = aeqb + (i - mub) * n  # no conditional expression between two pointers (nf-integrate-1 trap 1)
         var r = D64_ZERO
@@ -331,6 +312,18 @@ def opt_dual_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq
         for j in range(n):  # native data loop (over row i)
             ws[L.s + i * n + j] = src[j]
         ws[L.rhs + i] = r
+
+
+@always_inline
+def ds_solve(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, mub: Int, cb: PW, lbb: PW, ubb: PW, tol: D64,
+             tolp: D64, maxiter: Int, mut nit: Int) -> Int:
+    """One solve of the loaded rows with the costs `cb` and the bounds `lbb` / `ubb` (the caller's, or a branch and
+    bound node's: optimize/milp_body.mojo), from the logical basis (B^-1 = I): the module note's phases. Returns 0
+    (optimal: the basis, `pos`, x_B and the nonbasic values hold the answer), LP_INFEASIBLE, LP_UNBOUNDED or
+    LP_ITERATION_LIMIT; `nit` counts the pivots."""
+    var n = D.n
+    var m = D.m
+    for i in range(m):  # native data loop (over the rows): the logical basis
         for k in range(m):  # native data loop (over row i of B^-1)
             ws[L.binv + i * m + k] = D64_ZERO
         ws[L.binv + i * m + i] = D64_ONE
@@ -339,7 +332,6 @@ def opt_dual_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq
     for j in range(n):  # native data loop (over the variables)
         ws[L.cost + j] = cb[j]
         pos[j] = Int32(-1)
-    var nit = 0
     var status = 0
     _ds_reduced(L, D, ws, basis, pos)
     if not _ds_dual_feasible(D, ws, pos, mub, lbb, ubb, tol):
@@ -366,13 +358,51 @@ def opt_dual_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq
         # the limit fell in phase 1: the last point is the basis on the caller's rows and bounds
         _ds_bounds(D, ws, mub, lbb, ubb, False)
         _ds_place(L, D, ws, pos, False)
-    # x: a nonbasic column's bound, a basic one's value
-    for j in range(n):  # native data loop (over the variables)
+    return status
+
+
+@always_inline
+def ds_point(L: SxLayout, D: DsLayout, ws: PW, pos: PI, xob: PW):
+    """x after a solve: a nonbasic column's bound, a basic one's value."""
+    for j in range(D.n):  # native data loop (over the variables)
         var r = Int(pos[j])
         if r >= 0:
             xob[j] = dcanon(ws[L.xb + r])
         else:
             xob[j] = dcanon(ws[D.xv + j])
+
+
+@always_inline
+def opt_dual_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW,
+                             dual: PW, info: PW, pw: PI, pf: PW, ws: PW, wi: PI):
+    """Problem `bidx` of the batch (the plan words `pw` and the two tolerance words `pf` of the simplex operation);
+    writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign, then the residuals and the bounds'
+    blocks) and info[bidx]. `ws` / `wi` are this problem's own workspace slices."""
+    var n = Int(pw[SW_N])
+    var mub = Int(pw[SW_MUB])
+    var meq = Int(pw[SW_MEQ])
+    var maxiter = Int(pw[SW_MAX_ITER])
+    var tol = pf[SF_TOL]
+    var tolp = pf[SF_PRIMAL]
+    var cb = c_in + bidx * Int(pw[SW_SC])
+    var aubb = aub + bidx * Int(pw[SW_SAUB])
+    var bubb = bub + bidx * Int(pw[SW_SBUB])
+    var aeqb = aeq + bidx * Int(pw[SW_SAEQ])
+    var beqb = beq + bidx * Int(pw[SW_SBEQ])
+    var lbb = lb + bidx * Int(pw[SW_SL])
+    var ubb = ub + bidx * Int(pw[SW_SU])
+    var xob = xo + bidx * n
+    var m = mub + meq
+    var db = dual + bidx * 2 * m
+    var ib = info + bidx * LI_LEN
+    var L = _layout(m, n)
+    var D = ds_layout_extra(L, n, m)
+    var basis = wi
+    var pos = wi + m
+    ds_load(L, ws, n, mub, m, aubb, bubb, aeqb, beqb)
+    var nit = 0
+    var status = ds_solve(L, D, ws, basis, pos, mub, cb, lbb, ubb, tol, tolp, maxiter, nit)
+    ds_point(L, D, ws, pos, xob)
     # the marginals: d fun / d b_i = pi_i (the prices of the optimal basis; NaN unless solved)
     if status == 0:
         _prices(L, ws, basis, 2)
