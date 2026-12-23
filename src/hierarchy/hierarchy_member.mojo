@@ -30,6 +30,21 @@ fit with prediction_data=False, or a tree route whose linkage/metric has no
 predict (`agglo_x_predicts`), keeps no reference rows: its predict is the
 class's own refusal.
 
+Kind 1 FeatureAgglomeration and kind 2 Birch (lane w735, 2026-12-23; scikit-learn 1.9.1 sklearn/cluster/
+_agglomerative.py and _birch.py): neither has a linkage of its own, both run the routes above.
+  FeatureAgglomeration's fit turns X on the column (the x_neighbors entry's transpose) and runs the tree route over the
+features; labels_, children_, distances_ and n_clusters_ are that fit's. transform is the x_neighbors entry's
+`pool_cols` (the mean, median, max or min of each cluster's features), inverse_transform its `take_cols`. It has no
+predict and keeps no rows. NEW words: the 17 below ([8] 0), [17] pooling_func's code, then the connectivity matrix.
+  Birch's fit and partial_fit put the rows into the clustering feature tree. THE TREE IS HOST STRUCTURE BY NATURE, on
+every column: each row's place depends on every row before it (hierarchy/cf_tree.mojo says so in full). Its leaves'
+centroids are then grouped by the two routes above, as rows, and labels_, predict and transform are the x_cluster
+entry's nearest center and distances (`route.third`), on the device of a GPU route. partial_fit without X groups the
+subclusters again. The state holds the tree, so a restored model's partial_fit goes on from it. NEW words: the 17 below
+are the settings of the clusterer the subclusters are grouped with, [17] threshold, [18] branching_factor, [19]
+compute_labels, [20] the grouping (0 none, 1 n_clusters an int, 2 an AgglomerativeClustering), then its connectivity
+matrix. Its fitted blocks: `_birch_export`.
+
 MEMBER_OP_NEW parameters (Float64 words, 17 + data): [0] 0, [1] n_clusters
 (0 when None), [2] 1 when the process may build the MST without the dense
 graph past the pairwise row bound (`MOJOLEARN_NUMERIC_MODE=fast` on Apple,
@@ -96,6 +111,7 @@ from cluster.cfb_agglo_run import (
     agglo_check_tree_rows, agglo_check_precomputed, agglo_checks_zero_rows, agglo_check_zero_rows,
     agglo_zero_rows_request, agglo_check_requested_clusters, agglo_cluster_request, agglo_publishes_distances,
     agglo_cut_counts, agglo_fitted_clusters, agglo_x_predicts, AGGLO_PREDICT_RULE_TEXT, AGGLO_NO_PREDICTION_DATA_TEXT,
+    agglo_warns_components,
 )
 from hierarchy.agglo_native_api import (
     AggloSolverDriver, AggloSolverScratch, agglo_reference_request, agglo_query_request, agglo_resident_query,
@@ -139,11 +155,25 @@ from core.arena_cache_run import arena_cache_free, arena_store_read
 from hierarchy.hierarchy_connectivity_plan import (
     HierarchyConnectivityPlan, connectivity_descriptor,
 )  # lane sparse2: a sparse connectivity keyword array's edge triples (Python-free; the Python door's own plan)
+# lane w735: FeatureAgglomeration and Birch
+from hierarchy.cf_tree import CfTree, CF_NODE_HEAD, CF_ENTRY_HEAD
+from core.host_finite_scan import host_all_finite_f32
+from core.member_abi import (
+    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_TRANSFORM,
+    MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES,
+)
+from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
+from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS
+from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _EST = "AgglomerativeClustering"
 comptime _KIND_AGGLO = 0
+# lane w735: FeatureAgglomeration (the tree route over the features) and Birch (its tree's subclusters grouped by the
+# same two routes)
+comptime _KIND_FEATURES = 1
+comptime _KIND_BIRCH = 2
 comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_CHILDREN = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_REFS = MEMBER_BLOCK_FAMILY + 2
@@ -155,6 +185,29 @@ comptime _BLOCK_LINKAGE = MEMBER_BLOCK_FAMILY + 4
 comptime _WALK_BLOCKS = 5
 comptime _SCALARS = 3
 comptime _HEADER = 17
+# FeatureAgglomeration's words: AgglomerativeClustering's 17 (word [8], prediction_data, stays 0), then [17] pooling_func
+comptime _FEATURES_HEADER = 18
+# Birch's words: the 17 of the clusterer its subclusters are grouped with (hierarchy/birch_schema.mojo), then [17]
+# threshold, [18] branching_factor, [19] compute_labels, [20] the grouping
+comptime _BIRCH_HEADER = 21
+comptime _BIRCH_NONE = 0  # n_clusters=None: the subclusters are the clusters
+comptime _BIRCH_COUNT = 1  # n_clusters an int: AgglomerativeClustering(n_clusters)
+comptime _BIRCH_CLUSTERER = 2  # n_clusters an AgglomerativeClustering
+# Birch's fitted blocks beside FAMILY, the training labels (none with compute_labels=False)
+comptime _BLOCK_CENTERS = MEMBER_BLOCK_FAMILY + 5
+comptime _BLOCK_NAMES = MEMBER_BLOCK_FAMILY + 6
+comptime _BLOCK_TREE_NODES = MEMBER_BLOCK_FAMILY + 7
+comptime _BLOCK_TREE_SUMS = MEMBER_BLOCK_FAMILY + 8
+comptime _BIRCH_BLOCKS = 6
+comptime _BIRCH_SCALARS = 6
+# what a call runs over its rows (`_run_rows`)
+comptime _RUN_FEATURE_FIT = 0
+comptime _RUN_POOL = 1
+comptime _RUN_UNPOOL = 2
+comptime _RUN_BIRCH_FIT = 3
+comptime _RUN_BIRCH_PARTIAL = 4
+comptime _RUN_BIRCH_PREDICT = 5
+comptime _RUN_BIRCH_TRANSFORM = 6
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 # Family-local FIT flags (wave 7 round 2, lane R2-CLU; spelled again in
@@ -215,6 +268,25 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
     # linkage_matrix_ (lane w530-t9): SciPy's Z of children_ and distances_, built at the attribute's first read and
     # kept for the view's life (empty until read; a fit, import or free empties it). A fit never pays for it.
     var linkage_z: List[Float64]
+    # lane w735: the kind (NEW word 0) and what the two classes beside AgglomerativeClustering keep. The words above are
+    # FeatureAgglomeration's own settings, and those of the clusterer Birch groups its subclusters with.
+    var kind: Int
+    # the last fit's notices (core/member_notices.mojo triples)
+    var notices: List[Float64]
+    # FeatureAgglomeration: pooling_func's code (x_neighbors/pool_items.mojo POOL_*), the features grouped by cluster
+    # and where each cluster's features start (k + 1 words), made once per fit or import
+    var pool_func: Int
+    var pool_order: List[Int32]
+    var pool_starts: List[Int32]
+    # Birch: threshold, branching_factor, compute_labels, how the subclusters are grouped (_BIRCH_NONE / _COUNT /
+    # _CLUSTERER), the tree, subcluster_centers_ (k x d) and subcluster_labels_ (k)
+    var radius: Float64
+    var branching: Int
+    var labels_wanted: Bool
+    var grouping: Int
+    var tree: CfTree
+    var centers: List[Float32]
+    var names: List[Int32]
 
     def __init__(out self):
         self.clusters = 0
@@ -248,12 +320,27 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         self.distances = List[Float32]()
         self.scalars = List[Float64]()
         self.linkage_z = List[Float64]()
+        self.kind = _KIND_AGGLO
+        self.notices = List[Float64]()
+        self.pool_func = 0
+        self.pool_order = List[Int32]()
+        self.pool_starts = List[Int32]()
+        self.radius = 0.5
+        self.branching = 50
+        self.labels_wanted = True
+        self.grouping = _BIRCH_NONE
+        self.tree = CfTree()
+        self.centers = List[Float32]()
+        self.names = List[Int32]()
 
     def options(self) -> AggloOptions:
         return AggloOptions(self.linkage, self.metric, self.constrained or self.conn_fit, self.has_threshold,
             self.compute_distances, self.prediction_data, self.full_tree)
 
     def clear(mut self):
+        """The last fit of the tree route or the solver route goes. Birch keeps its own fields: it groups its
+        subclusters with these routes in the middle of its fit."""
+        self.notices = List[Float64]()
         self.fitted = False
         self.predicting = False
         self.rows = 0
@@ -272,6 +359,8 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         return Int(self.refs.unsafe_ptr()) if len(self.refs) > 0 else 0
 
 
+# V6 (lane w735, 2026-12-23): HierarchyMemberSlot gained the kind, the notices and FeatureAgglomeration's and Birch's
+# fields; name and version moved together.
 # V5 (lane w530-t9, 2026-12-20): HierarchyMemberSlot gained `linkage_z` (linkage_matrix_); name and version moved together.
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # HierarchyMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
@@ -280,7 +369,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
 # the store's cell); name and version moved together.
 # V3 (hand-numbers, 2026-12-08): HierarchyMemberSlot gained `conn_fit`, which moved neither (core/shared_slot.mojo
 # THE RULE).
-comptime _STORE = MemberStore[HierarchyMemberSlot, "MojolearnHierarchyMemberStoreV5", 5, "AgglomerativeClustering", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[HierarchyMemberSlot, "MojolearnHierarchyMemberStoreV6", 6, "AgglomerativeClustering", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HierarchyMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -291,6 +380,29 @@ def _conn_count(words: _Words) -> Int:
     if words[12] == 0.0:
         return 0
     return max(Int(words[13]), 0) * max(Int(words[14]), 0)
+
+
+def _header(kind: Int) -> Int:
+    """The words of a kind before the connectivity matrix's values."""
+    return _HEADER if kind == _KIND_AGGLO else (_FEATURES_HEADER if kind == _KIND_FEATURES else _BIRCH_HEADER)
+
+
+def _est(kind: Int) -> StaticString:
+    """The class of a kind, for the words of a refusal."""
+    if kind == _KIND_AGGLO:
+        return "AgglomerativeClustering"
+    if kind == _KIND_FEATURES:
+        return "FeatureAgglomeration"
+    return "Birch"
+
+
+def _leaves(kind: Int) -> StaticString:
+    """What the tree of a kind joins, for the words of a refusal."""
+    if kind == _KIND_AGGLO:
+        return "rows"
+    if kind == _KIND_FEATURES:
+        return "features"
+    return "subclusters"
 
 
 def _mint(words: _Words) raises -> Int:
@@ -320,9 +432,18 @@ def _mint(words: _Words) raises -> Int:
     state.conn_side = 0 if words[12] == 0.0 else (conn_rows if conn_rows == Int(words[14]) else -1)
     state.conn_edges = conn_count
     state.conn_mode = 1
-    state.conn_words = member_words_take_f32(Int(words), _HEADER, conn_count)
-    state.conn_error = member_words_take_text(Int(words), _HEADER + member_words_f32_slots(conn_count),
+    state.kind = Int(words[0])
+    var header = _header(state.kind)
+    state.conn_words = member_words_take_f32(Int(words), header, conn_count)
+    state.conn_error = member_words_take_text(Int(words), header + member_words_f32_slots(conn_count),
         Int(words[16]))
+    if state.kind == _KIND_FEATURES:
+        state.pool_func = Int(words[17])
+    elif state.kind == _KIND_BIRCH:
+        state.radius = words[17]
+        state.branching = Int(words[18])
+        state.labels_wanted = words[19] != 0.0
+        state.grouping = Int(words[20])
     return _STORE.mint(state^)
 
 
@@ -435,7 +556,10 @@ def _fit(slot: _Slot, call: _Call) raises:
     var prior = slot[].conn_fit
     slot[].conn_fit = _conn_array(call) != 0
     try:
-        _fit_body(slot, call)
+        if slot[].kind == _KIND_FEATURES:
+            _run_rows(slot, call, _RUN_FEATURE_FIT)
+        else:
+            _fit_body(slot, call)
     except error:
         slot[].conn_fit = prior
         raise error^
@@ -447,6 +571,17 @@ def _conn_array(call: _Call) -> Int:
     if call[].array_count <= 0 or call[].arrays == 0:
         return 0
     return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
+
+
+def _check_finite(call: _Call, kind: Int) raises:
+    """The finite test of the X a C caller handed untested (MEMBER_X_UNTESTED: core/member_host_surface.mojo
+    `member_host_x_flags`), in the admission's words, before anything is fitted or answered. One parallel scan per
+    public call, none for a caller that admitted X. (Lane w735: a fit of AgglomerativeClustering through the C functions
+    never made it, so a NaN reached the distances; its predict makes its own, `_predict_words`.)"""
+    if (call[].flags & MEMBER_X_UNTESTED) == 0 or call[].x.data <= 0:
+        return
+    if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+        raise Error("ValueError: Input X contains NaN or infinity (" + String(_est(kind)) + ").")
 
 
 
@@ -468,6 +603,7 @@ def _fit_body(slot: _Slot, call: _Call) raises:
         _labels_out(call, rows)
     elif output != 0:
         member_unsupported(_EST, output)
+    _check_finite(call, _KIND_AGGLO)
     if call[].row_index.rows == 0:
         _fit_words(slot, call, call[].x.data, call[].x.rows, call[].x.cols)
         slot[].borrowed = call[].x.data if slot[].predicting else 0
@@ -535,12 +671,13 @@ def _connectivity_check(slot: _Slot, rows: Int) raises:
     """`hierarchy_connectivity`'s refusals, in its order, for the matrix read
     at UNPACK: the shape against X (a sparse matrix's shape is read before
     its storage), then what its admission refused."""
+    var counted = String("samples") if slot[].kind == _KIND_AGGLO else String(_leaves(slot[].kind))
     if slot[].conn_side < 0 or (slot[].conn_side > 0 and slot[].conn_side != rows):
-        raise Error("Wrong shape for connectivity matrix when X has " + String(rows) + " samples")
+        raise Error("Wrong shape for connectivity matrix when X has " + String(rows) + " " + counted)
     if slot[].conn_error.byte_length() > 0:
         raise Error(slot[].conn_error)
     if slot[].conn_side != rows:
-        raise Error("Wrong shape for connectivity matrix when X has " + String(rows) + " samples")
+        raise Error("Wrong shape for connectivity matrix when X has " + String(rows) + " " + counted)
 
 
 def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
@@ -550,7 +687,7 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var options = slot[].options()
     if not call[].route.has_third:
         raise Error("member ABI: an AgglomerativeClustering member's route holds no x_cluster entry")
-    agglo_check_tree_rows(n, options.linkage)  # the dense n x n bound before any allocation (lane AUDIT-WARD)
+    agglo_check_tree_rows(n, options.linkage, _est(slot[].kind), _leaves(slot[].kind))  # the dense n x n bound before any allocation (lane AUDIT-WARD)
     agglo_check_precomputed(options.metric, n, d)
     if agglo_checks_zero_rows(options.metric):
         agglo_check_zero_rows(d == 0)
@@ -581,8 +718,8 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
         # lane sparse2: the fit's sparse connectivity keyword array, read for this X as `hierarchy_connectivity` reads
         # a scipy matrix (COO edge triples, edge mode 2); the constructor's own matrix and this one are one parameter
         if slot[].constrained:
-            raise Error("TypeError: AgglomerativeClustering: connectivity is given twice (the constructor's matrix "
-                + "and the fit's sparse connectivity array)")
+            raise Error("TypeError: " + String(_est(slot[].kind)) + ": connectivity is given twice (the constructor's "
+                + "matrix and the fit's sparse connectivity array)")
         sparse_plan = connectivity_descriptor(_conn_array(call), n)
         edges = sparse_plan.edges
         conn_count = 3 * edges
@@ -630,7 +767,272 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     slot[].rows = n
     slot[].features = d
     slot[].predicting = agglo_x_predicts(options)
+    if agglo_warns_components(options.constrained, components):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_AGGLO_COMPONENTS, Float64(components))
     slot[].fitted = True
+
+
+# ---- lane w735: FeatureAgglomeration and Birch
+
+
+def _rows_on_device(slot: _Slot, call: _Call, run: Int) -> Bool:
+    """Whether a fold's rows are taken on the device for `run` (THE FOLD X WORD, `_fold_ready`): the x_neighbors entry's
+    uploads read it for FeatureAgglomeration's fit and transforms, the x_cluster entry's for Birch's queries where it
+    says so (HIERARCHY_CLUSTER_CAP_FOLD_X). Birch's tree reads its rows on the host (hierarchy/cf_tree.mojo)."""
+    if call[].route.device != DEVICE_GPU or run == _RUN_BIRCH_FIT or run == _RUN_BIRCH_PARTIAL:
+        return False
+    if not member_fold_store_ready(call):
+        return False
+    if slot[].kind == _KIND_FEATURES:
+        return call[].route.has_fourth
+    return call[].route.has_third and (
+        _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
+
+
+def _run_rows(slot: _Slot, call: _Call, run: Int) raises:
+    """`run` over the call's rows of X: the caller's words, or a fold's (`row_index`), taken on the device or gathered
+    on the host cores (the rows of `_fit_body`)."""
+    var kind = slot[].kind
+    if call[].weights.rows > 0:
+        raise Error("TypeError: " + String(_est(kind)) + " takes no sample_weight")
+    if call[].column_index.rows > 0 or call[].x.home == MEMBER_HOME_DEVICE or not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + String(_est(kind)) + " member reads X as a dense host float32 view, no column index")
+    if run != _RUN_UNPOOL:  # scikit-learn's inverse_transform reads its X untested: the values are copied, not computed on
+        _check_finite(call, kind)
+    if call[].row_index.rows == 0:
+        _run_words(slot, call, run, call[].x.data, call[].x.rows, call[].x.cols)
+    elif _rows_on_device(slot, call, run):
+        var fold = MemberFoldX()
+        member_fold_x_open(call, fold, String(_est(kind)))
+        try:
+            _run_words(slot, call, run, fold.word(), fold.rows, fold.cols)
+        finally:
+            member_fold_x_close(fold)
+    else:
+        var gathered = member_scope_rows_in(call[], call[].route.entry, "x_prep", False, String(_est(kind)))
+        _run_words(slot, call, run, gathered.source, gathered.rows, gathered.cols)
+        _ = gathered.rows  # the gathered rows stay alive through the run
+
+
+def _run_words(slot: _Slot, call: _Call, run: Int, x_word: Int, n: Int, d: Int) raises:
+    """`run` over the n x d rows at `x_word` (host words, or a negative fold X word where `_rows_on_device` allows)."""
+    if run == _RUN_FEATURE_FIT:
+        _features_fit(slot, call, x_word, n, d)
+        return
+    if run == _RUN_BIRCH_FIT or run == _RUN_BIRCH_PARTIAL:
+        _birch_fit(slot, call, x_word, n, d, run == _RUN_BIRCH_PARTIAL)
+        return
+    if not slot[].fitted:
+        raise Error("NotFittedError: This " + String(_est(slot[].kind)) + " instance is not fitted yet. Call 'fit' with "
+                    + "appropriate arguments before using this estimator.")
+    var width = len(slot[].pool_starts) - 1 if run == _RUN_UNPOOL else slot[].features
+    if d != width:
+        raise Error("ValueError: X has " + String(d) + " features, but " + String(_est(slot[].kind)) + " is expecting "
+                    + String(width) + (" features as input." if run != _RUN_UNPOOL else " clusters as input."))
+    if run == _RUN_POOL:
+        _pool(slot, call, x_word, n)
+    elif run == _RUN_UNPOOL:
+        # each feature takes its cluster's value: the columns of X named by the labels
+        _values_out(call, n, slot[].features)
+        var a: Array[Int, 3] = [x_word, Int(slot[].labels.unsafe_ptr()), call[].dst.data]
+        var p: Array[Int, 3] = [n, d, slot[].features]
+        var f: Array[Float64, 0] = []
+        _ = _xn(call).run("take_cols", a, p, f)
+    elif run == _RUN_BIRCH_PREDICT:
+        _labels_out(call, n)
+        _birch_labels(slot, call, x_word, n, call[].dst.data)
+    else:
+        _birch_distances(slot, call, x_word, n)
+
+
+def _values_out(call: _Call, rows: Int, cols: Int) raises:
+    if not call[].dst.dense_host(MEMBER_F32):
+        raise Error("TypeError: a transform writes its values as a dense host float32 view")
+    if call[].dst.rows != rows or call[].dst.cols != cols:
+        raise Error("ValueError: the output holds " + String(rows) + " x " + String(cols) + " values")
+
+
+def _xn(call: _Call) raises -> XnDriver:
+    if not call[].route.has_fourth:
+        raise Error("member ABI: a FeatureAgglomeration member's route holds no x_neighbors entry")
+    return XnDriver(call[].route.fourth.call)
+
+
+def _features_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
+    """`FeatureAgglomeration.fit` (scikit-learn 1.9.1: AgglomerativeClustering's `_fit` of X.T): X turned on the column
+    (the x_neighbors entry's transpose), then the tree route over its d rows of n values, with every setting of the
+    class. The tree route also where AgglomerativeClustering would take cuML's solver (single linkage): it answers
+    children_ in scikit-learn's order from every distance, and d is small. Then the features by cluster, and the
+    transform of a fit_transform."""
+    if d < 2:
+        raise Error("ValueError: Found array with " + String(d) + " feature(s) (shape=(" + String(n) + ", " + String(d)
+                    + ")) while a minimum of 2 is required by FeatureAgglomeration.")
+    var output = call[].fit_output
+    if output != 0 and output != MEMBER_OP_TRANSFORM:
+        member_unsupported(String(_est(_KIND_FEATURES)), output)
+    var turned = List[Float32](length=n * d, fill=0.0)
+    var a: Array[Int, 2] = [x_word, Int(turned.unsafe_ptr())]
+    var p: Array[Int, 2] = [n, d]
+    var f: Array[Float64, 0] = []
+    _ = _xn(call).run("p2m_transpose", a, p, f)
+    _fit_tree(slot, call, Int(turned.unsafe_ptr()), d, n)
+    _ = len(turned)  # read through the tree fit
+    slot[].features = d
+    slot[].predicting = False
+    slot[].borrowed = 0
+    _pool_groups(slot)
+    if output == MEMBER_OP_TRANSFORM:
+        _pool(slot, call, x_word, n)
+
+
+def _pool_groups(slot: _Slot) raises:
+    """The features of each cluster together, ascending, and where each cluster starts (`pool_cols`' two lists), from
+    labels_: a counting sort over the features, once per fit or import."""
+    var d = len(slot[].labels)
+    var k = Int(slot[].scalars[0])
+    if d != slot[].features or k < 1 or k > d:
+        raise Error("member ABI: a FeatureAgglomeration state's labels and cluster count do not agree")
+    var starts = List[Int32](length=k + 1, fill=Int32(0))
+    for j in range(d):  # driver-loop: over the features
+        var c = Int(slot[].labels[j])
+        if c < 0 or c >= k:
+            raise Error("member ABI: a FeatureAgglomeration label is outside its clusters")
+        starts[c + 1] = starts[c + 1] + Int32(1)
+    for c in range(k):  # driver-loop: over the clusters
+        if starts[c + 1] == Int32(0):
+            raise Error("member ABI: a FeatureAgglomeration cluster has no feature")
+        starts[c + 1] = starts[c + 1] + starts[c]
+    var free = starts.copy()
+    var order = List[Int32](length=d, fill=Int32(0))
+    for j in range(d):  # driver-loop: over the features
+        var c = Int(slot[].labels[j])
+        order[Int(free[c])] = Int32(j)
+        free[c] = free[c] + Int32(1)
+    slot[].pool_order = order^
+    slot[].pool_starts = starts^
+
+
+def _pool(slot: _Slot, call: _Call, x_word: Int, n: Int) raises:
+    """`transform`: each row's values pooled over each cluster's features (x_neighbors/pool_items.mojo)."""
+    var k = len(slot[].pool_starts) - 1
+    _values_out(call, n, k)
+    var a: Array[Int, 4] = [x_word, Int(slot[].pool_order.unsafe_ptr()), Int(slot[].pool_starts.unsafe_ptr()),
+        call[].dst.data]
+    var p: Array[Int, 4] = [n, slot[].features, k, slot[].pool_func]
+    var f: Array[Float64, 0] = []
+    _ = _xn(call).run("pool_cols", a, p, f)
+
+
+def _birch_labels(slot: _Slot, call: _Call, x_word: Int, n: Int, dst: Int) raises:
+    """The cluster of each row: the label of its nearest subcluster (euclidean, the first subcluster on a tie, as
+    scikit-learn's argmin)."""
+    if not call[].route.has_third:
+        raise Error("member ABI: a Birch member's route holds no x_cluster entry")
+    AggloClusterDriver(call[].route.third.call).nearest(x_word, Int(slot[].centers.unsafe_ptr()),
+        Int(slot[].names.unsafe_ptr()), dst, n, len(slot[].names), slot[].features)
+
+
+def _birch_distances(slot: _Slot, call: _Call, x_word: Int, n: Int) raises:
+    """`transform`: each row's euclidean distance to every subcluster center."""
+    if not call[].route.has_third:
+        raise Error("member ABI: a Birch member's route holds no x_cluster entry")
+    _values_out(call, n, len(slot[].names))
+    AggloClusterDriver(call[].route.third.call).distances(x_word, Int(slot[].centers.unsafe_ptr()), call[].dst.data,
+        n, len(slot[].names), slot[].features)
+
+
+def _birch_group(slot: _Slot, call: _Call) raises:
+    """scikit-learn's `_global_clustering`: subcluster_labels_ from subcluster_centers_. n_clusters=None (or fewer
+    subclusters than n_clusters, with its notice) names each subcluster by its place; else the subclusters are the rows
+    of AgglomerativeClustering's own fit, on the route its settings pick. One subcluster asked for as one cluster is
+    label 0 (scikit-learn's clusterer refuses to fit one row). `slot.labels` is the clusterer's here: the caller puts
+    the training labels back."""
+    var d = slot[].features
+    var k = len(slot[].centers) // d
+    slot[].notices = List[Float64]()
+    if slot[].grouping != _BIRCH_NONE and not (slot[].grouping == _BIRCH_COUNT and (k < slot[].clusters or k == 1)):
+        _fit_words(slot, call, Int(slot[].centers.unsafe_ptr()), k, d)
+        var names = List[Int32]()
+        swap(names, slot[].labels)
+        slot[].names = names^
+        # the merge tree is the clusterer's, not Birch's
+        slot[].children = List[Int32]()
+        slot[].distances = List[Float32]()
+        slot[].features = d
+        slot[].predicting = False
+        return
+    var names = List[Int32](length=k, fill=Int32(0))
+    for i in range(k):  # driver-loop: over the subclusters
+        names[i] = Int32(i)
+    slot[].names = names^
+    if slot[].grouping == _BIRCH_COUNT and k < slot[].clusters:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_BIRCH_SUBCLUSTERS, Float64(k), Float64(slot[].clusters))
+
+
+def _birch_done(slot: _Slot):
+    """The state is fitted: the scalars of the tree's blocks beside it."""
+    ref tree = slot[].tree
+    var scalars: List[Float64] = [Float64(tree.features), Float64(tree.limit), Float64(tree.room), Float64(tree.root),
+        Float64(tree.made), tree.radius2]
+    slot[].scalars = scalars^
+    slot[].fitted = True
+
+
+def _birch_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int, partial: Bool) raises:
+    """`Birch.fit` / `partial_fit`: the rows into the tree, one after the other (hierarchy/cf_tree.mojo says why), a new
+    tree unless a partial_fit goes on with one; the leaves' centroids; their grouping; with compute_labels the labels of
+    these rows."""
+    var output = call[].fit_output
+    if output == MEMBER_OP_PREDICT:
+        if not slot[].labels_wanted:
+            raise Error("AttributeError: 'Birch' object has no attribute 'labels_' (fit_predict needs compute_labels=True)")
+        _labels_out(call, n)
+    elif output != 0 and output != MEMBER_OP_TRANSFORM:
+        member_unsupported(String(_est(_KIND_BIRCH)), output)
+    if partial and slot[].tree.made > 0:
+        if d != slot[].tree.features:
+            raise Error("ValueError: X has " + String(d) + " features, but Birch is expecting "
+                        + String(slot[].tree.features) + " features as input.")
+    else:
+        slot[].tree.start(d, slot[].branching, slot[].radius)
+    slot[].fitted = False
+    for i in range(n):  # driver-loop: over the rows the tree takes one by one (serial by nature: cf_tree.mojo)
+        slot[].tree.insert(x_word, i)
+    slot[].features = d
+    slot[].centers = slot[].tree.centers()
+    _birch_group(slot, call)
+    slot[].labels = List[Int32]()
+    if slot[].labels_wanted:
+        slot[].labels = List[Int32](length=n, fill=Int32(0))
+        _birch_labels(slot, call, x_word, n, Int(slot[].labels.unsafe_ptr()))
+    slot[].rows = n
+    _birch_done(slot)
+    if output == MEMBER_OP_PREDICT:
+        unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=n)
+    elif output == MEMBER_OP_TRANSFORM:
+        _birch_distances(slot, call, x_word, n)
+
+
+def _birch_partial(slot: _Slot, call: _Call) raises:
+    """`partial_fit`: more rows, or with X=None only the grouping of the subclusters again (after a set_params of
+    n_clusters), which leaves labels_ as they were."""
+    if call[].x.rows > 0 or call[].x.data != 0:
+        _run_rows(slot, call, _RUN_BIRCH_PARTIAL)
+        return
+    if slot[].tree.made == 0:
+        raise Error("NotFittedError: This Birch instance is not fitted yet. Call 'fit' with appropriate arguments before "
+                    + "using this estimator.")
+    var labels = List[Int32]()
+    swap(labels, slot[].labels)
+    var rows = slot[].rows
+    try:
+        _birch_group(slot, call)
+    except error:
+        slot[].labels = labels^
+        raise error^
+    slot[].labels = labels^
+    slot[].rows = rows
+    _birch_done(slot)
 
 
 def _predict(slot: _Slot, call: _Call) raises:
@@ -726,11 +1128,19 @@ def _own_refs(slot: _Slot) raises:
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
+    if call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & (MEMBER_BLOCK_BY_INDEX | MEMBER_EXPORT_OWN)) == 0:
+        # lane w735: the last fit's notices (core/member_notices.mojo), rows 0: none
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+            MEMBER_NOTICE_WORDS, MEMBER_F64)
+        return
     if not slot[].fitted:
-        raise Error("NotFittedError: this AgglomerativeClustering member is not fitted yet")
+        raise Error("NotFittedError: this " + String(_est(slot[].kind)) + " member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the training rows, once; no view is answered.
         _own_refs(slot)
+        return
+    if slot[].kind == _KIND_BIRCH:
+        _birch_export(slot, call)
         return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -769,8 +1179,8 @@ def _export(slot: _Slot, call: _Call) raises:
         # first read and kept in the slot for the view's life. Only when the fit kept the merge distances.
         var merges = len(slot[].children) // 2
         if merges > 0 and len(slot[].distances) != merges:
-            raise Error("AttributeError: 'AgglomerativeClustering' object has no attribute 'linkage_matrix_' (it "
-                        + "needs the merge distances: fit with compute_distances=True or a distance_threshold)")
+            raise Error("AttributeError: '" + String(_est(slot[].kind)) + "' object has no attribute 'linkage_matrix_' "
+                        + "(it needs the merge distances: fit with compute_distances=True or a distance_threshold)")
         if len(slot[].linkage_z) != 4 * merges:
             slot[].linkage_z = linkage_matrix(slot[].children, slot[].distances, slot[].rows, False)
         call[].dst = MemberMatrix(Int(slot[].linkage_z.unsafe_ptr()) if merges > 0 else 0, merges, 4, MEMBER_F64)
@@ -778,6 +1188,104 @@ def _export(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: an AgglomerativeClustering member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _WALK_BLOCKS
+
+
+def _birch_block_at(index: Int) raises -> Int:
+    """Birch's blocks in the order a saved state walks them (lane w735)."""
+    if index == 0:
+        return _BLOCK_LABELS
+    if index == 1:
+        return _BLOCK_CENTERS
+    if index == 2:
+        return _BLOCK_NAMES
+    if index == 3:
+        return _BLOCK_TREE_NODES
+    if index == 4:
+        return _BLOCK_TREE_SUMS
+    if index == 5:
+        return MEMBER_BLOCK_SCALARS
+    raise Error("member ABI: a Birch member has six fitted blocks")
+
+
+def _birch_export(slot: _Slot, call: _Call) raises:
+    """A view of one fitted block of a Birch state (lane w735): labels_ (int32 1 x rows, 1 x 0 columns in a walk without
+    labels), subcluster_centers_ (float32 k x features), subcluster_labels_ (int32 1 x k), the tree's nodes (int32 nodes x
+    (CF_NODE_HEAD + room)) and sums (float64 nodes x room (CF_ENTRY_HEAD + features)), and the scalars [features,
+    branching_factor, room, root, nodes, threshold^2] (float64)."""
+    var walk = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    var block = _birch_block_at(call[].block) if walk else call[].block
+    var k = len(slot[].names)
+    if block == _BLOCK_LABELS:
+        if not walk and len(slot[].labels) == 0:
+            raise Error("AttributeError: 'Birch' object has no attribute 'labels_' (it needs compute_labels=True)")
+        call[].dst = _i32_view(slot[].labels, 1, len(slot[].labels))
+    elif block == _BLOCK_CENTERS:
+        call[].dst = MemberMatrix(Int(slot[].centers.unsafe_ptr()), k, slot[].features)
+    elif block == _BLOCK_NAMES:
+        call[].dst = _i32_view(slot[].names, 1, k)
+    elif block == _BLOCK_TREE_NODES:
+        call[].dst = _i32_view(slot[].tree.nodes, slot[].tree.made, CF_NODE_HEAD + slot[].tree.room)
+    elif block == _BLOCK_TREE_SUMS:
+        call[].dst = MemberMatrix(Int(slot[].tree.sums.unsafe_ptr()), slot[].tree.made,
+            slot[].tree.room * (CF_ENTRY_HEAD + slot[].tree.features), MEMBER_F64)
+    elif block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _BIRCH_SCALARS, MEMBER_F64)
+    else:
+        raise Error("member ABI: a Birch member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = _BIRCH_BLOCKS
+
+
+def _birch_import(slot: _Slot, call: _Call) raises:
+    """Copy one block of `_birch_export` in; MEMBER_IMPORT_DONE completes the state, its tree checked and its centroids
+    rebuilt (hierarchy/cf_tree.mojo `rebuild`), so a partial_fit goes on from it."""
+    var block = call[].block
+    var count = call[].x.rows * call[].x.cols
+    if block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        slot[].fitted = False
+        slot[].notices = List[Float64]()
+    if block == _BLOCK_LABELS:
+        slot[].labels = _take_i32(call, "labels")
+        slot[].rows = len(slot[].labels)
+    elif block == _BLOCK_CENTERS:
+        if not call[].x.dense_host(MEMBER_F32):
+            raise Error("member ABI: the Birch centers block is a dense host float32 matrix")
+        slot[].centers = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].centers.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].features = call[].x.cols
+    elif block == _BLOCK_NAMES:
+        slot[].names = _take_i32(call, "subcluster labels")
+    elif block == _BLOCK_TREE_NODES:
+        slot[].tree.nodes = _take_i32(call, "tree nodes")
+    elif block == _BLOCK_TREE_SUMS or block == MEMBER_BLOCK_SCALARS:
+        if not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the Birch tree sums and scalars are dense host float64 words")
+        var values = List[Float64](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=values.unsafe_ptr(), src=_Words(unsafe_from_address=call[].x.data), count=count)
+        if block == _BLOCK_TREE_SUMS:
+            slot[].tree.sums = values^
+        else:
+            slot[].scalars = values^
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a Birch member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].scalars) != _BIRCH_SCALARS:
+        raise Error("member ABI: a fitted Birch state needs its scalars block")
+    slot[].tree.features = Int(slot[].scalars[0])
+    slot[].tree.limit = Int(slot[].scalars[1])
+    slot[].tree.room = Int(slot[].scalars[2])
+    slot[].tree.root = Int(slot[].scalars[3])
+    slot[].tree.made = Int(slot[].scalars[4])
+    slot[].tree.radius2 = slot[].scalars[5]
+    slot[].tree.rebuild()
+    var k = len(slot[].names)
+    if (slot[].features != slot[].tree.features or k < 1 or len(slot[].centers) != k * slot[].features
+            or slot[].tree.subclusters() != k):
+        raise Error("member ABI: a fitted Birch state needs its centers, one label a center, and its tree blocks")
+    slot[].fitted = True
 
 
 def _take_i32(call: _Call, what: String) raises -> List[Int32]:
@@ -792,6 +1300,9 @@ def _take_i32(call: _Call, what: String) raises -> List[Int32]:
 
 def _import(slot: _Slot, call: _Call) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
+    if slot[].kind == _KIND_BIRCH:
+        _birch_import(slot, call)
+        return
     var block = call[].block
     if block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         _release_resident(slot, call)
@@ -857,7 +1368,63 @@ def _import(slot: _Slot, call: _Call) raises:
             + " (0 x features without prediction data) and its scalars blocks, and distances one per merge")
     slot[].rows = n
     slot[].predicting = has_refs
+    if slot[].kind == _KIND_FEATURES:
+        _pool_groups(slot)  # lane w735: the lists its transforms read, from the labels
     slot[].fitted = True
+
+
+def _own_operation(slot: _Slot, call: _Call, operation: Int) raises -> Bool:
+    """The operations FeatureAgglomeration and Birch answer themselves (lane w735); False for one they share with
+    AgglomerativeClustering (FeatureAgglomeration's fit takes `_fit`'s connectivity array) or do not have."""
+    if slot[].kind == _KIND_FEATURES:
+        if operation == MEMBER_OP_TRANSFORM:
+            _run_rows(slot, call, _RUN_POOL)
+        elif operation == MEMBER_OP_INVERSE_TRANSFORM:
+            _run_rows(slot, call, _RUN_UNPOOL)
+        else:
+            return False
+        return True
+    if operation == MEMBER_OP_FIT:
+        _run_rows(slot, call, _RUN_BIRCH_FIT)
+    elif operation == MEMBER_OP_PARTIAL_FIT:
+        _birch_partial(slot, call)
+    elif operation == MEMBER_OP_PREDICT:
+        _run_rows(slot, call, _RUN_BIRCH_PREDICT)
+    elif operation == MEMBER_OP_TRANSFORM:
+        _run_rows(slot, call, _RUN_BIRCH_TRANSFORM)
+    else:
+        return False
+    return True
+
+
+def _transform_outputs(call: _Call) raises:
+    """MEMBER_OP_OUTPUTS of a transform (float32 x the clusters: FeatureAgglomeration's n_clusters_, known before the fit
+    when n_clusters was given; float32 x the subclusters of a fitted Birch) and of an inverse transform (x the
+    features). A width only the fit decides is refused in the words that make fit_transform's answer a RESULT
+    (core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)."""
+    var width = 0
+    var kind = _KIND_FEATURES
+    if call[].state != 0:
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+        kind = held[].kind
+        if kind == _KIND_AGGLO:
+            member_unsupported(_EST, call[].flags)
+        if held[].fitted:
+            if call[].flags == MEMBER_OP_INVERSE_TRANSFORM:
+                width = held[].features
+            else:
+                width = len(held[].names) if kind == _KIND_BIRCH else len(held[].pool_starts) - 1
+        elif kind == _KIND_FEATURES and held[].has_clusters and call[].flags == MEMBER_OP_TRANSFORM:
+            width = held[].clusters
+    elif call[].params and call[].param_count >= _HEADER:
+        var words = _Words(unsafe_from_address=call[].params)
+        kind = Int(words[0])
+        if kind == _KIND_FEATURES and words[11] != 0.0 and call[].flags == MEMBER_OP_TRANSFORM:
+            width = Int(words[1])
+    if width <= 0:
+        raise Error("NotFittedError: the output width of " + String(_est(kind)) + " (its clusters) is known after its fit")
+    call[].out_cols = width
+    call[].out_dtype = MEMBER_F32
 
 
 def _hierarchy_member(operation: Int, address: Int) raises -> Int:
@@ -870,8 +1437,18 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_EXPORT_OWN, copied them.
         # MEMBER_CAN_ROW_INDEX (lane vdf-scope-cluster8): a fold's rows (gathered on the host cores, or taken on
         # the device: MEMBER_CAN_SCOPE on a GPU route whose image ships the x_prep store).
-        var caps = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
-            | MEMBER_CAN_ROW_INDEX)
+        # MEMBER_CAN_NOTICES (lane w735): a connectivity matrix of several components, Birch's too few subclusters.
+        # A state answers its kind's own operations; no state, the family's (state 0: every kind's).
+        var which = -1
+        if call[].state != 0:
+            which = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
+        var caps = (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_NOTICES)
+        if which < 0 or which == _KIND_AGGLO:
+            caps |= MEMBER_CAN_PREDICT | MEMBER_BORROWS_FIT
+        if which < 0 or which == _KIND_FEATURES:
+            caps |= MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM
+        if which < 0 or which == _KIND_BIRCH:
+            caps |= MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_PARTIAL_FIT
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
             caps |= MEMBER_CAN_SCOPE
         return caps
@@ -879,14 +1456,20 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: a hierarchy member's first parameter word is its kind")
         var words = _Words(unsafe_from_address=call[].params)
-        if Int(words[0]) != _KIND_AGGLO:
-            raise Error("member ABI: hierarchy member kind " + String(Int(words[0])) + " is not published")
-        if call[].param_count < _HEADER or call[].param_count != (_HEADER
+        var kind = Int(words[0])
+        if kind < _KIND_AGGLO or kind > _KIND_BIRCH:
+            raise Error("member ABI: hierarchy member kind " + String(kind) + " is not published")
+        var header = _header(kind)
+        if call[].param_count < header or call[].param_count != (header
                 + member_words_f32_slots(_conn_count(words)) + member_words_byte_slots(Int(words[16]))):
             raise Error("member ABI: an AgglomerativeClustering member takes seventeen parameter words (kind,"
                 + " n_clusters, fast_mst, linkage, metric, constrained, has_threshold, compute_distances,"
                 + " prediction_data, full_tree, threshold, has_clusters, and the connectivity matrix's given, rows, cols,"
-                + " a spare word and the refusal length), then its rows x cols float32 values and the refusal's bytes")
+                + " a spare word and the refusal length), a FeatureAgglomeration member pooling_func's code after them, a"
+                + " Birch member its threshold, branching_factor, compute_labels and grouping; then the matrix's rows x"
+                + " cols float32 values and the refusal's bytes")
+        if kind == _KIND_BIRCH and (not (words[17] > 0.0) or words[18] < 2.0):
+            raise Error("member ABI: a Birch member takes a threshold above 0 and a branching_factor above 1")
         call[].state = _mint(words)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -908,18 +1491,22 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         call[].classes = 0
         if call[].flags == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_I32  # int32 labels, with or without a state
+        elif call[].flags == MEMBER_OP_TRANSFORM or call[].flags == MEMBER_OP_INVERSE_TRANSFORM:
+            _transform_outputs(call)
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    if slot[].kind != _KIND_AGGLO and _own_operation(slot, call, operation):
+        return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
-    elif operation == MEMBER_OP_PREDICT:
+    elif operation == MEMBER_OP_PREDICT and slot[].kind == _KIND_AGGLO:
         _predict(slot, call)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
         _import(slot, call)
     else:
-        member_unsupported(_EST, operation)
+        member_unsupported(String(_est(slot[].kind)), operation)
     return 0
 
 
