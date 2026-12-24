@@ -86,7 +86,7 @@
   ],
   "objects": [
     {
-      "name": "Rectangle", "signature": ["maxes", "mins", "*", "device"], "fit": "rectangle", "keeps": ["maxes", "mins", "bounds"], "stands_for": {"array": "bounds"},
+      "name": "Rectangle", "signature": ["maxes", "mins", "*", "device"], "fit": "rectangle", "keeps": ["maxes", "mins", "bounds"], "stands_for": {"array": "bounds", "all_languages": true},
       "doc": "A hyperrectangle, the product of intervals (scipy.spatial.Rectangle(maxes, mins)): it holds its upper and lower bounds, the greater and the lesser of the two numbers given along each axis, and answers its volume, its two parts at a split and its distances to points and to another rectangle.",
       "methods": [
         {"name": "volume", "function": "rectangle_volume", "signature": []},

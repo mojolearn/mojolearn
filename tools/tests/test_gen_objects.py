@@ -161,11 +161,14 @@ def test_an_object_that_is_not_called_and_stands_for_its_array():
     assert problems == []
     curve, = [r for f in functions for r in f.get("objects") or []]
     assert [f["name"] for f in functions if f.get("objects")] == ["at"]  # (with its first method's function)
-    # ("always": c is an output of its fit, so the object always holds it; lane w823)
-    assert curve["stands_for"] == {"array": "c", "with": {"flag": True}, "always": True}
-    # (with a value that goes with it, only Python converts: a conversion written into a type would leave the value out)
+    # (lane w823: the row does not say "all_languages", so only Python converts, with the value that goes with the array)
+    assert curve["stands_for"] == {"array": "c", "with": {"flag": True}, "all_languages": False}
     assert plan.object_stands_for({"kind": curve}) is None
-    assert plan.object_stands_for({"kind": dict(curve, stands_for=dict(curve["stands_for"], **{"with": {}}))}) == "c"
+    # (a conversion written into a type would leave the value out: refused)
+    problems, _ = attached(changed(0, stands_for={"array": "c", "with": {"flag": True}, "all_languages": True}))
+    assert any("stands_for is" in p for p in problems), problems
+    problems, _ = attached(changed(0, stands_for={"array": "c", "all_languages": False}))  # (the key is stated, or absent)
+    assert any("stands_for is" in p for p in problems), problems
     assert "operators" not in curve["methods"][0] and curve["methods"][1]["operators"] == ["__neg__"]
     # (stated nowhere, neither is in the record)
     curve, _ = [r for f in attached()[1] for r in f.get("objects") or []]
@@ -361,10 +364,10 @@ def test_a_lean_method_with_an_argument_called_s():
     assert "def Curve.call (self_ : Curve) (s : NDArray)" in text and "(c := self_.c)" in text
 
 
-#: an object with the reference's operators that is one of its arrays where a function takes one (lane w813; "stands_for",
-#: which that lane wrote "given": one key with lane w805's since lane w823's merge)
+#: an object with the reference's operators that is one of its arrays where a function takes one (lane w813; "stands_for"
+#: in every language, which that lane wrote "given": one key with lane w805's since lane w823's merge)
 JOINED = [{"name": "Curve", "doc": "A curve.", "signature": ["x", "y", "word", "*", "device"], "fit": "fit",
-           "keeps": ["c", "rows", "k"], "stands_for": {"array": "c"}, "operand": {"c": "d"},
+           "keeps": ["c", "rows", "k"], "stands_for": {"array": "c", "all_languages": True}, "operand": {"c": "d"},
            "operators": {"*": {"object": "joined", "value": "scaled", "reflected": "scaled"}, "-": {"alone": "negated"}},
            "methods": [ROWS[0]["methods"][0],
                        {"name": "joined", "function": "joined", "signature": ["d"], "answers": "Curve"},
@@ -403,8 +406,8 @@ def curve_joined():
     ({"operators": {"*": {"object": "scaled"}}}, "operator *: scaled is no method for its 'object' form"),
     ({"operand": {}}, "operator *: joined is no method for its 'object' form"),
     ({"operand": {"c": "d", "z": "d"}}, "operand names what the object does not hold"),
-    ({"stands_for": {"array": "k"}}, "stands_for is"),  # (an output of its fit, held as a value)
-    ({"stands_for": {"array": "x"}}, "stands_for is"),  # (its fit's argument: not held)
+    ({"stands_for": {"array": "k", "all_languages": True}}, "stands_for is"),  # (an output of its fit, held as a value)
+    ({"stands_for": {"array": "x", "all_languages": True}}, "stands_for is"),  # (its fit's argument: not held)
     ({"stands_for": "c"}, "stands_for is"),  # (lane w813's form of the key, a name alone)
     ({"given": "c"}, "unknown keys ['given']"),
     # (operators are stated one way: lane w813's table, or lane w805's method by method)
@@ -418,7 +421,8 @@ def test_the_schema_s_check_refuses_an_operator(values, want):
 
 def test_an_object_given_as_an_array_its_constructor_takes():
     # lane w819: a k-d tree holds no fit; where a function takes a tree it is its points, the array every method needs
-    row = {"name": "Tree", "doc": "A tree.", "signature": ["c", "*", "device"], "stands_for": {"array": "c"},
+    row = {"name": "Tree", "doc": "A tree.", "signature": ["c", "*", "device"],
+           "stands_for": {"array": "c", "all_languages": True},
            "methods": [{"name": "joined", "function": "joined", "signature": ["d"]}]}
     outputs = [("e", "F64")]
     f = function("joined", ["d", "c", "*", "device"], [array("d"), array("c")], [value("device", "str|None")], outputs)
@@ -426,9 +430,10 @@ def test_an_object_given_as_an_array_its_constructor_takes():
     fn.attach_objects(gen, [f], "m", [row], "w")
     assert gen.problems == []
     # (every method needs c, so the tree always holds it: every language converts, plan.object_stands_for)
-    assert f["objects"][0]["stands_for"] == {"array": "c", "with": {}, "always": True}
+    assert f["objects"][0]["stands_for"] == {"array": "c", "with": {}, "all_languages": True}
+    assert plan.object_stands_for({"kind": f["objects"][0]}) == "c"
     gen = Gen()
-    fn.attach_objects(gen, [f], "m", [dict(row, stands_for={"array": "d"})], "w")
+    fn.attach_objects(gen, [f], "m", [dict(row, stands_for={"array": "d", "all_languages": True})], "w")
     assert any("stands_for is" in p for p in gen.problems), gen.problems
 
 
@@ -443,8 +448,11 @@ def test_an_array_that_may_be_absent_stands_for_its_object_in_python_alone():
     fn.attach_objects(gen, [f], "m", [row], "w")
     assert gen.problems == []
     record = f["objects"][0]
-    assert record["stands_for"] == {"array": "c", "with": {}, "always": False}
+    assert record["stands_for"] == {"array": "c", "with": {}, "all_languages": False}
     assert plan.object_stands_for({"kind": record}) is None
+    gen = Gen()
+    fn.attach_objects(gen, [f], "m", [dict(row, stands_for={"array": "c", "all_languages": True})], "w")
+    assert any("stands_for is" in p for p in gen.problems), gen.problems
 
 
 def test_what_a_method_returns_in_python():
@@ -466,7 +474,7 @@ def test_the_operators_in_python():
     # (the array it is where a function takes one: the class's `_stands_for`, which `object_lines` writes for every object
     # that states one; every language's conversion reads the same record)
     curve = curve_joined()
-    assert curve["kind"]["stands_for"] == {"array": "c", "with": {}, "always": True}
+    assert curve["kind"]["stands_for"] == {"array": "c", "with": {}, "all_languages": True}
     assert plan.object_stands_for(curve) == "c"
 
 

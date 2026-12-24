@@ -132,7 +132,7 @@
   ],
   "objects": [
     {
-      "name": "cKDTree", "signature": ["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "*", "device"], "stands_for": {"array": "data"},
+      "name": "cKDTree", "signature": ["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "*", "device"], "stands_for": {"array": "data", "all_languages": true},
       "doc": "A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points.",
       "methods": [
         {"name": "query", "function": "kdtree_query", "signature": ["x", "k", "eps", "p", "distance_upper_bound", "workers"]},

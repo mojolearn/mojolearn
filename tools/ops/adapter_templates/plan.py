@@ -1687,10 +1687,10 @@ def object_answers(functions):
 def object_stands_for(o):
     """The held array that a language whose conversion is written into the object's type gives where a function takes an
     array and is given the object (gen_function_schema.py `object_stand_ins`: the schema's "stands_for", which lane w813
-    wrote "given"; one key since lane w823's merge), or None: the array of an object that always holds it and that nothing
-    goes with. (Python converts every object that states one, with its values: python_template.py `object_lines`.)"""
+    wrote "given"; one key since lane w823's merge), or None: the array of an object whose row says "all_languages". (Python
+    converts every object that states one, with its values: python_template.py `object_lines`.)"""
     stands = o["kind"].get("stands_for")
-    return stands["array"] if stands and stands["always"] and not stands["with"] else None
+    return stands["array"] if stands and stands["all_languages"] else None
 
 
 def object_spec(o, name):

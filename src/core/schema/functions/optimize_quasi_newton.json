@@ -113,7 +113,7 @@
   ],
   "objects": [
     {
-      "name": "BFGS", "signature": ["exception_strategy", "min_curvature", "init_scale", "*", "device"], "fit": "bfgs_new", "keeps": ["matrix", "first", "approx", "strategy"], "stands_for": {"array": "strategy"},
+      "name": "BFGS", "signature": ["exception_strategy", "min_curvature", "init_scale", "*", "device"], "fit": "bfgs_new", "keeps": ["matrix", "first", "approx", "strategy"], "stands_for": {"array": "strategy", "all_languages": true},
       "doc": "The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself, by these settings, when it is given this object as hess_strategy (in Python as hess), or hess='BFGS' and the hess_ arguments.",
       "methods": [
         {"name": "initialize", "function": "quasi_newton_start", "signature": ["n", "approx_type"], "answers": "BFGS", "in_place": true, "needs": ["n", "approx_type"]},
@@ -122,7 +122,7 @@
         {"name": "get_matrix", "function": "quasi_newton_matrix", "signature": []}]
     },
     {
-      "name": "SR1", "signature": ["min_denominator", "init_scale", "*", "device"], "fit": "sr1_new", "keeps": ["matrix", "first", "approx", "strategy"], "stands_for": {"array": "strategy"},
+      "name": "SR1", "signature": ["min_denominator", "init_scale", "*", "device"], "fit": "sr1_new", "keeps": ["matrix", "first", "approx", "strategy"], "stands_for": {"array": "strategy", "all_languages": true},
       "doc": "BFGS's object with the symmetric rank one update, SciPy's SR1(min_denominator, init_scale).",
       "methods": [
         {"name": "initialize", "function": "quasi_newton_start", "signature": ["n", "approx_type"], "answers": "SR1", "in_place": true, "needs": ["n", "approx_type"]},

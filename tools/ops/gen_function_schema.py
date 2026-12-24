@@ -113,7 +113,7 @@ OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets
                       "returns"}
 #: lane w805: the further keys of a row with methods and of a method (`object_stand_ins`). Lane w823 (the merge of lanes
 #: w805 and w813): "stands_for" is the ONE key for the held array an object is where a function takes an array; lane
-#: w813's "given", the same thing under a second name, is this key's "array"
+#: w813's "given", the same thing under a second name, is this key's "array" with "all_languages": true
 OBJECT_KEYS |= {"stands_for", "takes_frozen"}
 OBJECT_METHOD_KEYS |= {"operators", "property"}
 #: lane w813: an object's "operators" by their symbols: the methods they are ("reflected": of a value on the left)
@@ -856,11 +856,11 @@ def attach_objects(gen, functions, module, rows, where):
                  array there, `reflected` with one on the left, `alone` the unary form. A language with operators renders
                  them (Python, C++, Rust, Mojo, Lean, Julia, R); Go and MATLAB have the methods. `operand`: {held name: the
                  method's argument}, what an `object` method is given of the other object
-      stands_for {"array", "with"?} (lanes w805 and w813, one key since their merge, lane w823; lane w813 wrote it
-                 "given"): the held array that stands for the object where a function's array argument is given the
-                 object itself (stats.truncate(X, 0); minimize(hess_strategy=BFGS(...))), and the values `with` that go
-                 with it (CensoredData as fit's data says censored=True). `object_stand_ins` checks it and says which
-                 languages convert
+      stands_for {"array", "with"?, "all_languages"?} (lanes w805 and w813, one key since their merge, lane w823; lane
+                 w813 wrote it "given"): the held array that stands for the object where a function's array argument is
+                 given the object itself (stats.truncate(X, 0); minimize(hess_strategy=BFGS(...))), and the values `with`
+                 that go with it (CensoredData as fit's data says censored=True). `object_stand_ins` checks it and says
+                 which languages convert
       (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
       y; the languages of values answer the changed object)
 
@@ -987,29 +987,31 @@ OBJECT_OPERATORS = {"__add__", "__radd__", "__sub__", "__rsub__", "__mul__", "__
 def object_stand_ins(gen, row, kind, record, always, at):
     """lane w805 (scipy.stats' distributions): an object's "stands_for", {array, with?}, and its methods' "operators",
     checked. An object given where a function takes an array stands for the held array `array`, and the values `with` go with
-    it (truncate(X, 0) and X.truncate(0) are one call; CensoredData given as fit's data says censored=True). Lane w823 (the
-    merge of this with lane w813's "given", the same statement under another name): `array` is an array a method takes of
-    what the object holds (lane w805), or one of `always`, an array its fit makes or its constructor always takes, that is
-    no value (lanes w813 and w819: a quasi-Newton strategy, a k-d tree's points). Python converts every such object, at any
-    array argument and with its values (runtime `_stands_for`, `_stands_with`; an argument that is no array by
-    "python_given"). The other languages convert where the record says "always" and nothing goes `with` it (C++ and Rust
-    and Lean implicitly, Go as an Array, R, Julia and MATLAB where arrays are read, Mojo by `given()`: plan.py
-    `object_stands_for`): a conversion written into a type never leaves out a value or lends an array that may not be
-    there; elsewhere the held array itself is passed. `operators` names what a method answers for in a
-    language with operators on its objects (X + 1 is X.add(1)): Python's; an object states its operators one way, here or
-    by the row's own "operators" (`object_operators`), which every language with operators renders. Kept in the record,
-    and in it only where stated.
+    it (truncate(X, 0) and X.truncate(0) are one call; CensoredData given as fit's data says censored=True): in Python, where
+    a value has no declared type; elsewhere the held array itself is passed. Lane w823 (the merge of this with lane w813's
+    "given", the same statement under another name; what differed is a parameter of the one key): with "all_languages":
+    true every language converts (lanes w813 and w819: a quasi-Newton strategy, a k-d tree's points; C++ and Rust and
+    Lean implicitly, Go as an Array, R, Julia and MATLAB where arrays are read, Mojo by `given()`: plan.py
+    `object_stands_for`; Python as above, and an argument that is no array by "python_given"), and then `array` is one of
+    `always`, an array its fit makes or its constructor always takes, that is no value, and nothing goes `with` it: a
+    conversion written into a type never leaves out a value or lends an array that may not be there. Without it `array`
+    is any array a method takes of what the object holds, or one of `always`. `operators` names what a method answers for
+    in a language with operators on its objects (X + 1 is X.add(1)): Python's; an object states its operators one way,
+    here or by the row's own "operators" (`object_operators`), which every language with operators renders. Kept in the
+    record, and in it only where stated.
     A method with "property" is the reference's property (Covariance.rank): Python's too, a method without arguments elsewhere."""
     stands = row.get("stands_for")
     if stands is not None:
-        formed = isinstance(stands, dict) and not set(stands) - {"array", "with"} and isinstance(stands.get("with") or {}, dict)
+        formed = (isinstance(stands, dict) and not set(stands) - {"array", "with", "all_languages"}
+                  and isinstance(stands.get("with") or {}, dict) and stands.get("all_languages", True) is True)
         array = stands.get("array") if formed else None
         whole = array in always and array not in kind["values"]
-        if not formed or not (array in kind["arrays"] or whole):
-            gen.problem(at, "stands_for is {\"array\": a held array (one a method takes, one its fit makes or one its "
-                            "constructor always takes), \"with\"?: {an argument: a value}}")
+        everywhere = formed and "all_languages" in stands
+        if not formed or not (array in kind["arrays"] or whole) or (everywhere and (not whole or stands.get("with"))):
+            gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value}, \"all_languages\"?: "
+                            "true (then of an array its fit makes or its constructor always takes, with nothing)}")
         else:
-            record["stands_for"] = {"array": array, "with": dict(stands.get("with") or {}), "always": whole}
+            record["stands_for"] = {"array": array, "with": dict(stands.get("with") or {}), "all_languages": everywhere}
     taken = set()
     for m in kind["methods"]:
         wrong = [n for n in m.get("operators") or [] if n not in OBJECT_OPERATORS or n in taken]
