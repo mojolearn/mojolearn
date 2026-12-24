@@ -51,12 +51,12 @@ comptime HKMAX = 8
 struct HdLayout:
     """One thread's words for a pass (the two pointers of an `NlmeArena`): engine words `ew` = the dosing engine's
     workspace then its dose modifiers; number words `jw` = the seeds of the HKMAX structural parameters, then the
-    modal state's eight arrays of HNM numbers (lane w802: `HdModal.URT`, `RHO`, `KAP`). 320 number words and the
-    engine's, whatever the width or the order."""
+    modal state's nine arrays of HNM numbers (lane w802: `HdModal.URT`, `RHO`, `KAP`, `UNF`). 352 number words and
+    the engine's, whatever the width or the order."""
     comptime E = NLME_ENGINE_WORDS + 4 * NLME_DOSE_N
     comptime SEED = 0
     comptime MODAL = HKMAX * HW
-    comptime J = Self.MODAL + 8 * HNM * HW
+    comptime J = Self.MODAL + 9 * HNM * HW
     comptime WORDS = Self.E + Self.J
 
 
@@ -367,8 +367,10 @@ struct HdModal[A: Int](PkModalState):
     comptime AMT = 3
     comptime KEPT = 4
     comptime URT = 5
-    comptime RHO = 6   # the three infusion kinds' rate numbers (`_dose_table`), at the kind's index
+    comptime RHO = 6   # the three infusion kinds' rate numbers (`_dose_table`), at the kind's index; at index 3
+    #                    what the estimated lag moves an edge by (ALAG1 less its value: a number of value 0)
     comptime KAP = 7   # and their duration numbers
+    comptime UNF = 8   # compartment 1's unit coefficients per mode with `scale_first`'s fold divided out
     var ar: NlmeArena
     var jb: Int
     var nall: Int
@@ -543,6 +545,24 @@ struct HdModal[A: Int](PkModalState):
         self._st(Self.KAP, PK_RATE_GIVEN, kap0)
         self._st(Self.KAP, PK_RATE_MODELLED, kap1)
         self._st(Self.KAP, PK_DUR_MODELLED, kap2)
+        # what `scale_first` folded into compartment 1's coefficients, F1 and per mode exp(lambda_i (ALAG1 - a_v)),
+        # divided out once per subject (it was divided out at every start and end of an infusion, with the two
+        # tests of which parameters are estimated inside that loop): an infusion's rate term is UNF_i times its rate
+        var a_k = self._dp(1)
+        var fold = one
+        if f_k >= 0:
+            fold = _pv[Self.A](sd, f_k)
+        var dlag = zero
+        if a_k >= 0:
+            dlag = _pv[Self.A](sd, a_k)
+            dlag.w[0] = Float32(0.0)
+        var which = Self.ADEP if self.oral else Self.ACEN
+        for i in range(self.nall):  # small-loop(over the modes, once per subject and pass: at most HNM)
+            var fi = fold
+            if a_k >= 0:
+                fi = hmul(fold, hexp(hmul(self._ld(Self.LAM, i), dlag)))
+            self._st(Self.UNF, i, hdiv(self._ld(which, i), fi))
+        self._st(Self.RHO, 3, dlag)
         self.ready = True
 
     @always_inline
@@ -567,30 +587,18 @@ struct HdModal[A: Int](PkModalState):
             # the earlier infusions of a steady-state regimen that still run, told at once: their rate terms and
             # their start jumps are one infusion's times their number
             r = hscale(r, Float32(copies))
-        var sd: HPtr = self.ar.jw() + HdLayout.SEED
-        var f_k = self._dp(0)
-        var a_k = self._dp(1)
-        # what `scale_first` folded into compartment 1's coefficients: F1, and per mode exp(lambda_i (ALAG1 - a_v))
-        var fold = hconst[Self.A](Float32(1.0))
-        if f_k >= 0:
-            fold = _pv[Self.A](sd, f_k)
-        var dlag = hconst[Self.A](Float32(0.0))
-        if a_k >= 0:
-            dlag = _pv[Self.A](sd, a_k)
-            dlag.w[0] = Float32(0.0)
-        var shift = dlag
+        # what the estimated parameters move this edge by: the lag's part (the subject's table), and at an end the
+        # duration's
+        var shift = self._ld(Self.RHO, 3)
         if not start:
-            shift = hadd(dlag, ddur)
-        var which = Self.ADEP if self.oral else Self.ACEN
+            shift = hadd(shift, ddur)
         var first = self.nrun == 0
         var last = self.nrun == 1
         for i in range(self.nall):  # small-loop(over the modes of one infusion's start or end: at most HNM)
             var lam = self._ld(Self.LAM, i)
-            var fi = fold
-            if a_k >= 0:
-                fi = hmul(fold, hexp(hmul(lam, dlag)))
-            # the unfolded coefficient times the rate
-            var w = hmul(hdiv(self._ld(which, i), fi), r)
+            # the unfolded coefficient (the subject's table: no test of which parameters are estimated here) times
+            # the rate
+            var w = hmul(self._ld(Self.UNF, i), r)
             if start:
                 if first:
                     self._st(Self.URT, i, w)

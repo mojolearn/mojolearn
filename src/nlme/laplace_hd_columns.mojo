@@ -10,7 +10,7 @@ their Laplace evaluation when the arm is built.
 THE PARALLEL PLAN. Device: one thread per subject (search, mid, final) and one thread per (subject, pass) for the
 pair and trace passes. Host: `host_parallelize` over the same units, each task's words on its own stack.
 
-THE THREAD'S WORDS (`HdLayout.WORDS`: the dosing engine's words and 256 number words, whatever the width): on
+THE THREAD'S WORDS (`HdLayout.WORDS`: the dosing engine's words and 352 number words, whatever the width): on
 Apple the kernel's own frame (AGENTS.md part 6: Metal returns zeros over a device workspace); on NVIDIA and AMD a
 device workspace the backend allocates once per fit, sized by the largest launch (CUDA reserves a kernel's frame
 for every resident thread).
