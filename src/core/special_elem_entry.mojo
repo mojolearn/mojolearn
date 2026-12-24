@@ -925,9 +925,9 @@ def _merged_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
         serials.clear()
         inside = 0
         var closer = dsub(edge, D64_TWO)
-        var n = 0
-        while dv(edge) > Float64(n):  # driver-loop: over the orders (a zero of order n is above n)
-            for kind in range(2):  # driver-loop: over J_n and J_n'
+        for kind in range(2):  # driver-loop: over J_n and J_n' (every J_n first: the earlier of two equal zeros leads)
+            var n = 0
+            while dv(edge) > Float64(n):  # driver-loop: over the orders (a zero of order n is above n)
                 var i = 0
                 while True:  # driver-loop: over the serial numbers
                     var at = sx_zero_start(n, kind, i)
@@ -939,7 +939,7 @@ def _merged_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
                     kinds.append(dw(Float64(kind)))
                     serials.append(dw(Float64(i)))
                     i += 1
-            n += 1
+                n += 1
         if inside >= nt:
             break
         edge = dadd(edge, D64_TWO)
