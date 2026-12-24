@@ -7,22 +7,52 @@ published algorithm (DVODE's DVHIN, DVSTEP, DVSET, DVJUST, DVNLSD, DVJAC), in fl
 lsoda_body.mojo): that one's formulas have the fixed leading coefficients of a constant step.
 
 THE FORMULAS. The history is Nordsieck's, z[j] = h^j y^(j) / j!, over the q points t_n - xi_i h, xi_i = (h + tau_1 + ..
-+ tau_(i-1)) / h, tau the last steps' sizes. A step predicts z by Pascal's triangle and corrects it, z[j] += l_j e, with
-e = y_n - y_n(0), l_0 = 1 and the coefficients made anew from h and tau at every step (`_coefficients`, DVSET):
-  BDF    l(x) = (1 + x / xi*) prod_(i=1..q-1) (1 + x / xi_i), 1 / xi* = -l_1 - alpha_0 with alpha_0 = -sum_(j=1..q) 1 / j:
-         the FIXED LEADING COEFFICIENT alpha_0 on a variable step
++ tau_(i-1)) / h, tau the last steps' sizes. A step predicts z by Pascal's triangle, z[j] = sum_(k>=j) C(k, j) z[k], and
+corrects it, z[j] += l_j e, with e = y_n - y_n(0), l_0 = 1 and the coefficients made anew from h and tau at every step
+(`_coefficients`, DVSET):
+  BDF    l(x) = (1 + x / xi*) prod_(i=1..q-1) (1 + x / xi_i), 1 / xi* = -lambda - alpha_0 with alpha_0 = -sum_(j=1..q) 1 / j
+         and lambda = sum_(i=1..q-1) 1 / xi_i, so that l_1 = -alpha_0: the FIXED LEADING COEFFICIENT on a variable step
   Adams  l'(x) proportional to prod_(i=1..q-1) (1 + x / xi_i), l(-1) = 0, l(0) = 1: the variable-coefficient formula
-The corrector solves e = (1 / l_1) (h f(t, y(0) + e) - z[1]) by functional iteration (miter 0), or by Newton's with
-P = I - (h / l_1) J kept while h / l_1 stays within 0.3 of the one it was made with and at most 20 steps, J at most 50.
-The error test is |e| <= tq_2 in the weighted root-mean-square norm. Orders q - 1, q and q + 1 are compared every q + 1
-steps by eta = 1 / ((b d)^(1 / k) + 1e-6), b = 6, 6 and 10, and the step is changed only when the best eta is at least 1.5.
-A change of order adjusts the history for the variable step (`_adjust`, DVJUST).
+THE ERROR OF ORDER k IS a vector over a constant: e / tq_2 (order q), z[q] / tq_1 (q - 1), (e - c e') / tq_3 (q + 1), e' the
+correction of the step before, c = (tq_5 / tq_5') (h / tau_2)^(q + 1), which makes the difference h^(q+2) y^(q+2) to its
+leading term. With A = 1 - alpha^ + alpha_0, alpha^ = -sum_(i=1..q) 1 / xi_i:
+  BDF    tq_2 = |alpha_0 (1 + q A) / A|, tq_5 = |(1 + q A) (1 / xi*) / (l_q / xi_q)|; tq_1 and tq_3 are tq_2's statement at
+         q - 1 and q + 1, over z[q] and over the difference
+  Adams  with p = prod_(i=1..q-1) (1 + x / xi_i), M_0 = int_(-1)^0 p dx and M_1 = -int_(-1)^0 x p dx: tq_2 = xi_q M_0 / M_1,
+         tq_5 = xi_q / l_q, tq_3 = (q + 1) M_0 / M_1(p (1 + x / xi_q)), tq_1 = p_(q-2) / (q M_1) of the p of q - 1
+On a constant step they are the classical ones, which checks/native_tests/vode_check.mojo derives: 1 / tq_3 is BDF2's 2 / 9
+at q = 1 and BDF3's 3 / 22 at q = 2, Adams's 1 / 12 and 1 / 24.
+THE CORRECTOR solves e = (1 / l_1) (h f(t, y(0) + e) - z[1]) by functional iteration (miter 0), or by Newton's with
+P = I - (h / l_1) J, its step scaled by 2 / (1 + rc) for BDF, rc = (h / l_1) now over the one P was made with. It has
+converged when d min(1, rate) <= 0.1 tq_2, d the norm of the last change and rate = max(0.3 rate, d / the d before).
+ERROR TEST: |e| <= tq_2 in the weighted root-mean-square norm, the weights 1 / (rtol |y| + atol) at the step's start.
+ORDER AND STEP: order k's next step would be eta h, eta = 1 / ((b |error of k|)^(1 / (k + 1)) + 1e-6). q + 1 steps after a
+change of order, and every second step from then on, the orders q - 1, q and q + 1 are compared and the largest eta wins, q
+at a tie; at the other steps the order stays.
+A CHANGE OF ORDER adjusts the history for the variable step (`_adjust`, DVJUST, which states its polynomials).
+
+THE CONTROLLER'S CONSTANTS follow from no formula: they are this library's choice, taken to be the values DVODE's authors
+publish (its names in brackets). b = 6, 6 and 10 for q - 1, q and q + 1 (BIAS1 to BIAS3); a step is lengthened only for an
+eta of 1.5 or more (THRESH), to at most 10 times (ETAMX2, ETAMX3), 1e4 times after the first (ETAMX1), and not at all right
+after a failure; a failed error test shortens to eta within [0.1, 0.2 from the second failure on] (ETAMIN, ETAMXF), the
+third and later ones lower the order and take a tenth, or begin again from f at order 1 (KFC), the seventh gives up (KFH);
+a corrector that fails with a new P takes a quarter (ETACF), ten times at most (MXNCF); it has three iterations (MAXCOR) and
+stops at a change over twice the last (RDIV). P is made anew when |rc - 1| > 0.3 (CCMAX), after 20 steps (MSBP) and after a
+failure; J after 50 steps (MSBJ), after a failure with |rc - 1| < 0.2 (CCMXJ) or with a new P, and while no step has been
+accepted.
 
 THE WORDS (o.rr ..): VO_*, then tau (13), l (13), tq (5) and 14 of scratch. A PAIRED state (zvode: re, im in turn) has the
 complex components' moduli in its weights and their number in the norm.
 
-WHERE IT DIFFERS: float32's rounding unit; the time is the time since the start; what makes no progress in t is a failure;
-P is applied by its inverse (core/lu_inverse.mojo). No allocation, no module state."""
+WHAT FLOAT32 CAN MEET. y_n(0) is a sum of q + 1 rounded words, so the correction and every error estimate carry about
+(q + 1) 6e-8 |y| of rounding: 3 per cent of rtol = 100 eps = 1.2e-5 at order 5, 7 at order 12. That is the smallest rtol the
+callers pass (a smaller one is raised to it): below it the controller would answer rounding by shorter steps. rtol bounds
+one step's error, not the sum of them: after N steps of an undamped solution up to N rtol |y| remain. A component that
+passes through 0 is known to atol plus the rounding of the terms that cancelled in it.
+
+WHERE IT DIFFERS from DVODE: float32; the time is the time since the start; what makes no progress in t is a failure; P is
+applied by its inverse (core/lu_inverse.mojo); a lower Adams order is given the polynomial `_adjust` derives, where DVJUST's
+loop reads coefficients it has just overwritten (orders 4 and above). No allocation, no module state."""
 from core.lu_inverse import lu_inverse
 from optimize.words import (
     LO_ADAMS_ORDER, LO_BDF_ORDER, LO_FIRST_TIME, LO_LBAND, LO_MIN_STEP, LO_SCALE, LO_UBAND, LSODA_NO_SCALE, LT_OPTIONS,
@@ -204,7 +234,14 @@ def _coefficients(ws: FPtr, at: Int, bdf: Bool, q: Int, h: Float32, wait: Int):
 
 
 def _adjust(ws: FPtr, o: PkOde, bdf: Bool, q: Int, h: Float32, more: Bool, most: Int):
-    """DVJUST: the history of order q made that of order q + 1 (`more`) or q - 1. h: the step it is scaled with."""
+    """DVJUST: the history of order q made that of order q + 1 (`more`) or q - 1. h: the step it is scaled with. xi_i = (tau_1
+    + .. + tau_i) / h. The history is a polynomial pi(x) = sum_j z[j] x^j of degree q, and z[q] D(x) is taken from
+    it, D of degree q, monic and 0 where the lower order interpolates too:
+      BDF    D = x^2 prod_(i=1..q-2) (x + xi_i): the values at t_n and the q - 2 points behind it, and the slope at t_n
+      Adams  D' = q x prod_(i=1..q-2) (x + xi_i), D(0) = 0: the value at t_n and the slopes at the same points
+    One order more: Adams's new z[q+1] is 0; BDF adds z[q+1] D, D that of the order q + 1, with z[q+1] = T e, e the last
+    correction (kept in the history's last row) and T = (-alpha_0 - sum_(i=1..q) 1 / xi_i) / prod_(i=1..q) xi_i: 0 on a
+    constant step, where a BDF's own history passes through the next point behind too."""
     if q == 2 and not more:
         return
     var n = o.n
@@ -249,7 +286,7 @@ def _adjust(ws: FPtr, o: PkOde, bdf: Bool, q: Int, h: Float32, more: Bool, most:
         for i in range(j + low, low - 1, -1):
             el[i] = pk_fma(el[i], xi, el[i - 1])
     if not bdf:
-        for j in range(2, q):  # (DVJUST's own recurrence: each from the one just made)
+        for j in range(q - 1, 1, -1):  # D from D', term by term, from the highest: each reads a word not yet replaced
             el[j] = pk_q(pk_m(Float32(q), el[j - 1]), Float32(j))
     for j in range(2, q):
         for i in range(n):
@@ -388,7 +425,7 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
     var q = Int(ws[at + VO_NQ])
     var wait = Int(ws[at + VO_WAIT])
     var etamax = ws[at + VO_ETAMAX]
-    var ipup = newton and ws[at + VO_IPUP] != Float32(0)
+    var ipup = newton and (ws[at + VO_IPUP] != Float32(0) or ws[at + VO_BEGUN] == Float32(0))
     var nst = word_int(ws[at + VO_NST])
     var fresh = False       # J is the one at this step's prediction (DVNLSD's jcur)
     var trouble = 0         # DVNLSD's icf: 1 no convergence with an old P, 2 with a new one
@@ -420,14 +457,14 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             ws[at + VO_CRATE] = Float32(1)
         var converged = False
         var size = Float32(0)
-        while True:  # driver-loop: over at most two iterations (the second with a new P)
+        while True:  # driver-loop: over at most three iterations (then with a new P, then with a new J too)
             for i in range(n):
                 ws[o.yn + i] = ws[o.dd + i]
                 ws[o.er + i] = Float32(0)
             F.rhs(prm, pb, spec, n, ws, o.yn, r_at, o.f, t)
             o.nfev += 1
             if ipup:
-                var anew = (ws[at + VO_BEGUN] == Float32(0) or nst > word_int(ws[at + VO_NSLJ]) + 50
+                var anew = (nst == 0 or ws[at + VO_BEGUN] == Float32(0) or nst > word_int(ws[at + VO_NSLJ]) + 50
                             or (trouble == 1 and drift < Float32(0.2)) or trouble == 2)
                 if anew:
                     ws[at + VO_BEGUN] = Float32(1)
