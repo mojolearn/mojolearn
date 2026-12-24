@@ -1,0 +1,6 @@
+{
+  "module": "stats.irwinhall", "template": "stats_fit",
+  "row": {"name": "irwinhall", "title": "Irwin-Hall", "code": 116, "shapes": [{"name": "n", "doc": "How many uniform values are summed, an integer from 1 up."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "SciPy's irwinhall has no fit",
+    "estimate": "SciPy's irwinhall has no fit"},
+  "functions": [{"name": "nnlf"}]
+}

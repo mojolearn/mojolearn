@@ -1,0 +1,6 @@
+{
+  "module": "stats.landau", "template": "stats_fit",
+  "row": {"name": "landau", "title": "Landau", "code": 119, "shapes": [], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "refused: the law has no moments",
+    "estimate": "loc and scale, whichever is not held, by the search described below"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+}

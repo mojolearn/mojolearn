@@ -1,0 +1,6 @@
+{
+  "module": "stats.studentized_range", "template": "stats_fit",
+  "row": {"name": "studentized_range", "title": "studentized range", "code": 125, "shapes": [{"name": "k", "doc": "How many normal values the range is of, k > 1."}, {"name": "df", "doc": "Degrees of freedom of the standard deviation it is divided by, df > 0, or inf."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start df = 1: give a larger starting guess)",
+    "estimate": "the parameters that are not held, all by the search described below; every density is a double integral, so a large sample takes long"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+}

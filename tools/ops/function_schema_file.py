@@ -65,9 +65,10 @@ def _row_words(row):
                                "doc": "The estimate of the shape parameter %s (f%d where it is given)." % (s["name"], k)}
                               for k, s in enumerate(row.get("shapes") or [])]
     # (lane w774) a fit's starting guesses of the shapes, by position as SciPy's: the entry's int words 24 .. and floats 5 ..
+    # (lane w810: a fourth shape's stand past them, int word 31 and float 11)
     where = "TypeError: mojolearn.stats.%s.fit: %%s must be a number or None, got {repr}" % row.get("name")
-    words["starts"] = [{"name": s, "type": "number", "default": None, "none": 0.0, "none_flag_word": 24 + k,
-                        "pack": {"float": 5 + k}, "kind_texts": ["", "", where % s, where % s, ""],
+    words["starts"] = [{"name": s, "type": "number", "default": None, "none": 0.0, "none_flag_word": 24 + k if k < 3 else 31,
+                        "pack": {"float": 5 + k if k < 3 else 11}, "kind_texts": ["", "", where % s, where % s, ""],
                         "stage": "construct", "value": "float|None",
                         "doc": "Where a search starts from for %s; None takes SciPy's own starting estimate." % s}
                        for k, s in enumerate(shapes)]
