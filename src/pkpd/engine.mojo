@@ -21,6 +21,17 @@ the caller's strides (`RFS`, `RIS`: comptime, the first four words of each row a
 workspace propagators instantiate with `PkNoModal`, whose methods are never called (every call sits under
 `comptime if METHOD == PK_METHOD_MODAL`), so their code is what it was.
 
+THE TWO MODAL VARIANTS (lane w802). PK_METHOD_MODAL is the modal propagator as it was before the lane: it holds
+each running infusion in a stream of three words, tells its state of boluses, advances, resets and steady states
+and of nothing else, and has no steady-state infusion record. Every place the lane's additions touch the modal
+path sits under `comptime if METHOD == PK_METHOD_MODAL_X` (or under `METHOD != PK_METHOD_MODAL`), so a
+PK_METHOD_MODAL instantiation holds none of them: no side word, no `modal_stream` call, no test of the record's
+form. PK_METHOD_MODAL_X (8) is the same propagator with them: the streams' side words (`_XW`) after the base
+words, `modal_stream` at every start and end of an infusion, the earlier infusions of a steady-state regimen as one
+train, the steady-state infusion record, and a bolus handed to the state as the record's amount. A caller picks one
+per fit from its records (nlme/records.mojo: the fits whose records were served before the lane run
+PK_METHOD_MODAL).
+
 RECORDS (one subject's rows contiguous, times non-decreasing, as NONMEM requires): float32 words per row TIME, AMT,
 RATE, II; int32 words per row EVID, CMT, SS, ADDL.
 - EVID 0 observation, 2 other event: the state at TIME is written; nothing changes.
@@ -94,6 +105,7 @@ from pkpd.bodies import (
 )
 from pkpd.codes import (
     PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_METHOD_MODAL, PK_OK, PK_ERR_RECORD,
+    PK_METHOD_MODAL_X,
     PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS, PK_ERR_QUEUE,
     PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_ROUTE_IV, PK_ROUTE_ORAL,
     PK_EXPM_OK, PK_EXPM_SINGULAR, PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED,
@@ -242,7 +254,9 @@ def pk_engine_words(method: Int, route: Int, n: Int) -> Int:
     if method == PK_METHOD_EXPM:
         return base + pk_expm_ws_words(n + 1) + (n + 1) * (n + 1)
     if method == PK_METHOD_MODAL:
-        # the modal state is the caller's; the streams' side words, running and kept (lane w802)
+        return base  # the modal state is the caller's
+    if method == PK_METHOD_MODAL_X:
+        # and the streams' side words, running and kept (lane w802)
         return base + PK_STREAMS_MAX * _XW * 2
     return base + pk_ode_ws_words(method, n)
 
@@ -259,9 +273,7 @@ struct PkEng(Copyable, Movable):
     var sv: Int
     var pq: Int
     var prop: Int
-    var mat: Int
-    var sx: Int    # the running streams' side words (the analytic and modal propagators' alone)
-    var sxv: Int   # and the kept streams' (SS = 2)
+    var mat: Int   # the exponential's matrix words; the closed form's: its streams' side words (`_sx`)
     var ns: Int
     var nsv: Int
     var npq: Int
@@ -290,18 +302,27 @@ def _layout[METHOD: Int](opt: PkOptions, wb: Int, pivb: Int) -> PkEng:
     var mat = prop
     comptime if METHOD == PK_METHOD_EXPM:
         mat = prop + pk_expm_ws_words(n + 1)
-    var sx = prop
-    var sxv = prop
-    comptime if METHOD == PK_METHOD_MODAL:
-        sxv = prop + PK_STREAMS_MAX * _XW
     comptime if METHOD == PK_METHOD_ANALYTIC3:
-        sx = prop + pk3_ws_words(opt.route)
-        sxv = sx + PK_STREAMS_MAX * _XW
+        # the closed form has no matrix words: the word names where its streams' side words begin, after its
+        # workspace (lane w802, `_sx`; no field is added for them, so a modal engine's words are what they were)
+        mat = prop + pk3_ws_words(opt.route)
+    # (pkpd/ode_bodies.mojo tests the method against the ODE methods only: both modal codes lay out alike)
     var ode = pk_ode_layout(METHOD, n, prop, pivb, opt.rtol, opt.atol, opt.max_step, opt.first_step, opt.max_steps)
     comptime if METHOD == PK_METHOD_RK45 or METHOD == PK_METHOD_BDF:
         x = ode.y  # the solver's current state IS the subject's state
-    return PkEng(n, x, r, v0, v1, xs, st, sv, pq, prop, mat, sx, sxv, 0, 0, 0, 0, Float32(0), Float32(0), 0, 0,
-                 False, Float32(0), opt.dense, ode^)
+    return PkEng(n, x, r, v0, v1, xs, st, sv, pq, prop, mat, 0, 0, 0, 0, Float32(0), Float32(0), 0, 0, False,
+                 Float32(0), opt.dense, ode^)
+
+
+@always_inline
+def _sx[METHOD: Int](e: PkEng) -> Int:
+    """Where the running streams' side words begin (`_XW`; the kept ones follow them, PK_STREAMS_MAX * _XW on): the
+    closed form's after its workspace, PK_METHOD_MODAL_X's after the base words (its state is the caller's). Called
+    only under `comptime if` of those two methods."""
+    comptime if METHOD == PK_METHOD_ANALYTIC3:
+        return e.mat
+    else:
+        return e.prop
 
 
 # ---------------------------------------------------------------- streams and pending doses
@@ -407,10 +428,10 @@ def _rate_kind(rate: Float32) -> Int:
 
 
 @always_inline
-def _stream_side(e: PkEng, ws: FPtr, kind: Int, dur: Float32, spacing: Float32, count: Int, unit: Float32,
-                 t0: Float32):
-    """The side words of the stream pushed last (the analytic and modal propagators': `_XW`)."""
-    var at = e.sx + (e.ns - 1) * _XW
+def _stream_side[METHOD: Int](e: PkEng, ws: FPtr, kind: Int, dur: Float32, spacing: Float32, count: Int,
+                              unit: Float32, t0: Float32):
+    """The side words of the stream pushed last (the closed form's and PK_METHOD_MODAL_X's: `_XW`)."""
+    var at = _sx[METHOD](e) + (e.ns - 1) * _XW
     ws[at] = Float32(kind)
     ws[at + 1] = dur
     ws[at + 2] = spacing
@@ -420,20 +441,21 @@ def _stream_side(e: PkEng, ws: FPtr, kind: Int, dur: Float32, spacing: Float32, 
 
 
 def _end_streams[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, t: Float32):
-    """`_drop_streams_ended` of every propagator. The analytic and modal ones hold trains (`_XW`): each copy whose
-    end is at or before t leaves its train, the train's rate and next end follow, and a train with no copy left
-    is removed, the others kept in order with their side words. The modal one tells its state of each copy that
-    ends (`modal_stream`, after the state was brought to t)."""
-    comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_ANALYTIC3:
+    """`_drop_streams_ended` of the two propagators that hold trains (`_XW`: the closed form and PK_METHOD_MODAL_X;
+    `_advance` calls it for them alone): each copy whose end is at or before t leaves its train, the train's rate and
+    next end follow, and a train with no copy left is removed, the others kept in order with their side words. The
+    modal one tells its state of each copy that ends (`modal_stream`, after the state was brought to t)."""
+    comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
         var keep = 0
+        var side = _sx[METHOD](e)
         for s in range(e.ns):
             var at = e.st + s * _SW
-            var xa = e.sx + s * _XW
+            var xa = side + s * _XW
             var live = ws[at + 1] > t
             if not live:
                 var count = Int(ws[xa + 3])
                 while count > 0 and not (ws[at + 1] > t):  # driver-loop: over the copies of one train ending by t
-                    comptime if METHOD == PK_METHOD_MODAL:
+                    comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
                         st.modal_stream(Int(ws[at + 2]), ws[xa + 4], Int(ws[xa]), ws[xa + 1], False, 1)
                     count -= 1
                     if count > 0:
@@ -447,7 +469,7 @@ def _end_streams[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FP
                     for w in range(_SW):
                         ws[e.st + keep * _SW + w] = ws[at + w]
                     for w in range(_XW):
-                        ws[e.sx + keep * _XW + w] = ws[xa + w]
+                        ws[side + keep * _XW + w] = ws[xa + w]
                 keep += 1
         e.ns = keep
     else:
@@ -459,7 +481,11 @@ def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPt
     """A dose arriving now: a bolus into x, or a new infusion stream."""
     if rate == Float32(0):
         comptime if METHOD == PK_METHOD_MODAL:
-            # the record's amount: a modal state's bioavailability is its own (`PkModalState`)
+            # as before lane w802: the bioavailable amount by the dose modifiers' F
+            st.modal_bolus(c, pk_m(dmod[db + c], amt))
+        elif METHOD == PK_METHOD_MODAL_X:
+            # the record's amount: this variant's state applies its own bioavailability (`PkModalState`), and the
+            # dose modifiers' F times the infusions
             st.modal_bolus(c, amt)
         else:
             ws[e.x + c] = pk_fma(dmod[db + c], amt, ws[e.x + c])
@@ -471,12 +497,12 @@ def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPt
         return status
     if dd > Float32(0):
         status = _push_stream(e, ws, rr, pk_a(t, dd), c)
-        comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_ANALYTIC3:
+        comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
             if status == PK_OK:
                 # a train of one (`_XW`)
                 var kind = _rate_kind(rate)
-                _stream_side(e, ws, kind, dd, Float32(0), 1, rr, Float32(0))
-                comptime if METHOD == PK_METHOD_MODAL:
+                _stream_side[METHOD](e, ws, kind, dd, Float32(0), 1, rr, Float32(0))
+                comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
                     st.modal_stream(c, rr, kind, dd, True, 1)
         return status
     return PK_OK
@@ -526,13 +552,14 @@ def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, 
     """Bring the subject to time tt (never stepping past `bound`); with `want`, write the state at tt to dst[db..]
     (the modal state is the caller's: it is read there, nothing is written)."""
     var n = e.n
-    comptime if METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_EXPM or METHOD == PK_METHOD_MODAL:
+    comptime if (METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_EXPM or METHOD == PK_METHOD_MODAL
+                 or METHOD == PK_METHOD_MODAL_X):
         var d = pk_s(tt, e.t_cur)
         if d > Float32(0):
             comptime if METHOD == PK_METHOD_ANALYTIC3:
                 pk3_advance(route, ws, e.prop, ws, e.x, ws, e.r, d, ws, e.v0)
             else:
-                comptime if METHOD == PK_METHOD_MODAL:
+                comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
                     st.modal_advance(d, ws, e.r, n)
                 else:
                     var status = pk_expm_affine(ws, e.prop, piv, e.ode.piv, n, prm, pb, ws, e.r, d, ws, e.x, ws, e.v1,
@@ -542,7 +569,7 @@ def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, 
                     for i in range(n):
                         ws[e.x + i] = ws[e.v1 + i]
             e.t_cur = tt
-        comptime if METHOD != PK_METHOD_MODAL:
+        comptime if METHOD != PK_METHOD_MODAL and METHOD != PK_METHOD_MODAL_X:
             if want:
                 for i in range(n):
                     dst[db + i] = ws[e.x + i]
@@ -609,7 +636,10 @@ def _advance[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         var status = _prop_to[METHOD, St](e, st, ws, piv, prm, pb, spec, route, te, te, ws, 0, False)
         if status != PK_OK:
             return status
-        _end_streams[METHOD, St](e, st, ws, te)
+        comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
+            _end_streams[METHOD, St](e, st, ws, te)
+        else:
+            _drop_streams_ended(e, ws, te)
         if use_pending:
             status = _apply_pending[METHOD, St](e, st, ws, dmod, db, te)
             if status != PK_OK:
@@ -620,7 +650,7 @@ def _advance[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
 
 
 def _reset[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr):
-    comptime if METHOD == PK_METHOD_MODAL:
+    comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
         st.modal_reset()
         for i in range(e.n):
             ws[e.r + i] = Float32(0)
@@ -785,7 +815,7 @@ def _ss_steady[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     stream empty. Bioavailability multiplies the rate; a modal state applies its own."""
     var n = e.n
     e.ns = 0
-    comptime if METHOD == PK_METHOD_MODAL:
+    comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
         st.modal_ss_const(c, su, _rate_kind(rate))
         return PK_OK
     else:
@@ -803,11 +833,12 @@ def _ss_steady[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
                 return _ss_steady_numeric[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, rf, ri, opt, u, c)
 
 
+@always_inline
 def _ss_superpose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr) -> Int:
     """SS = 2: the state kept before the steady state is added to it, and the infusions that were running then run
     again (their side words come back with them; a modal state kept their rates through the steady state and is not
     told)."""
-    comptime if METHOD == PK_METHOD_MODAL:
+    comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
         st.modal_add_saved()
     else:
         for i in range(e.n):
@@ -817,10 +848,33 @@ def _ss_superpose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: F
         var status = _push_stream(e, ws, ws[at], ws[at + 1], Int(ws[at + 2]))
         if status != PK_OK:
             return status
-        comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_ANALYTIC3:
+        comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
+            var side = _sx[METHOD](e)
             for w in range(_XW):
-                ws[e.sx + (e.ns - 1) * _XW + w] = ws[e.sxv + s * _XW + w]
+                ws[side + (e.ns - 1) * _XW + w] = ws[side + (PK_STREAMS_MAX + s) * _XW + w]
     return PK_OK
+
+
+@always_inline
+def _ss_begin[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, ss: Int):
+    """A steady-state record's first step: SS 1 resets the subject; SS 2 keeps the state and the running infusions
+    (the closed form's and PK_METHOD_MODAL_X's with their side words) to add them back (`_ss_superpose`)."""
+    if ss == 1:
+        _reset[METHOD, St](e, st, ws)
+    else:
+        comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
+            st.modal_save()
+        else:
+            for i in range(e.n):
+                ws[e.xs + i] = ws[e.x + i]
+        comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
+            var side = _sx[METHOD](e)
+            for w in range(e.ns * _XW):
+                ws[side + PK_STREAMS_MAX * _XW + w] = ws[side + w]
+        for w in range(e.ns * _SW):
+            ws[e.sv + w] = ws[e.st + w]
+        e.nsv = e.ns
+        e.ns = 0
 
 
 def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
@@ -831,44 +885,32 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     var alag = dmod[db + n + c]
     if ss == 2 and alag > Float32(0):
         return PK_ERR_SS2_LAG
-    # the steady-state infusion record (AMT 0 with a RATE): II 0, no ADDL, RATE > 0 or the modelled rate
-    var steady = amt == Float32(0) and rate != Float32(0)
-    var su = rate
-    if steady:
-        if ii != Float32(0) or addl != 0:
-            return PK_ERR_RECORD
-        if rate == Float32(-1.0):
-            su = dmod[db + 2 * n + c]
-        if not (su > Float32(0)):
-            return PK_ERR_RATE
-    if ss == 1:
-        _reset[METHOD, St](e, st, ws)
-    else:
-        comptime if METHOD == PK_METHOD_MODAL:
-            st.modal_save()
-        else:
-            for i in range(n):
-                ws[e.xs + i] = ws[e.x + i]
-        comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_ANALYTIC3:
-            for w in range(e.ns * _XW):
-                ws[e.sxv + w] = ws[e.sx + w]
-        for w in range(e.ns * _SW):
-            ws[e.sv + w] = ws[e.st + w]
-        e.nsv = e.ns
-        e.ns = 0
+    comptime if METHOD != PK_METHOD_MODAL:
+        # the steady-state infusion record (AMT 0 with a RATE): II 0, no ADDL, RATE > 0 or the modelled rate.
+        # PK_METHOD_MODAL has no such record (module note): its instantiation holds neither this test nor the body
+        if amt == Float32(0) and rate != Float32(0):
+            if ii != Float32(0) or addl != 0:
+                return PK_ERR_RECORD
+            var su = rate
+            if rate == Float32(-1.0):
+                su = dmod[db + 2 * n + c]
+            if not (su > Float32(0)):
+                return PK_ERR_RATE
+            _ss_begin[METHOD, St](e, st, ws, ss)
+            var steady = _ss_steady[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, su,
+                                                          rate, c)
+            if steady == PK_OK and ss == 2:
+                steady = _ss_superpose[METHOD, St](e, st, ws)
+            e.t_cur = t
+            return steady
+    _ss_begin[METHOD, St](e, st, ws, ss)
     var status = PK_OK
-    if steady:
-        status = _ss_steady[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, su, rate, c)
-        if status == PK_OK and ss == 2:
-            status = _ss_superpose[METHOD, St](e, st, ws)
-        e.t_cur = t
-        return status
     # the periodic regime's place: the first dose of the placed cycle at t0 = TIME + ALAG - J II <= TIME
     var jj = 0
     if alag > Float32(0):
         jj = Int(pk_q(alag, ii)) + 1
     var t0 = pk_s(pk_a(t, alag), pk_m(Float32(jj), ii))
-    comptime if METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_MODAL:
+    comptime if METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
         var bolus = rate == Float32(0)
         var rr = Float32(0)
         var dd = Float32(0)
@@ -876,11 +918,15 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
             status = _infusion(n, dmod, db, amt, rate, c, rr, dd)
             if status != PK_OK:
                 return status
-            # any count of overlapping infusions is served (one train, a closed-form sum); only a duration of
-            # more intervals than a float32 can count is not
-            if not (pk_q(dd, ii) < _SS_INTERVALS_MAX):
-                return PK_ERR_QUEUE
+            comptime if METHOD != PK_METHOD_MODAL:
+                # any count of overlapping infusions is served (one train, a closed-form sum); only a duration of
+                # more intervals than the count of a train stays exact for is not
+                if not (pk_q(dd, ii) < _SS_INTERVALS_MAX):
+                    return PK_ERR_QUEUE
         comptime if METHOD == PK_METHOD_MODAL:
+            # as before lane w802: the bioavailable bolus by the dose modifiers' F, or the rate
+            st.modal_ss(c, pk_m(dmod[db + c], amt) if bolus else rr, ii, dd, bolus, PK_RATE_GIVEN)
+        elif METHOD == PK_METHOD_MODAL_X:
             # a bolus as the record's amount (the state applies its bioavailability); an infusion with its kind
             st.modal_ss(c, amt if bolus else rr, ii, dd, bolus, _rate_kind(rate))
         else:
@@ -890,17 +936,23 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
             pk3_ss_state(opt.route, ws, e.prop, ws, e.v1, ii, dd, bolus, ws, e.x, ws, e.v0)
         e.ns = 0
         if not bolus:
-            # the m earlier infusions still running: ONE train (`_XW`), its first end the oldest one's,
-            # (dd - m ii) + t0 once placed below, the next ones ii apart (lane w802: they were m streams, so a
-            # duration over 32 intervals overflowed the queue)
             var m = pk3_overlap(ii, dd)
-            if m > 0:
-                status = _push_stream(e, ws, pk_m(Float32(m), rr), pk_s(dd, pk_m(Float32(m), ii)), c)
-                if status != PK_OK:
-                    return status
-                _stream_side(e, ws, _rate_kind(rate), dd, ii, m, rr, t0)
-                comptime if METHOD == PK_METHOD_MODAL:
-                    st.modal_stream(c, rr, _rate_kind(rate), dd, True, m)
+            comptime if METHOD == PK_METHOD_MODAL:
+                # as before lane w802: the m earlier infusions still running, a stream each
+                for k in range(1, m + 1):
+                    status = _push_stream(e, ws, rr, pk_s(dd, pk_m(Float32(k), ii)), c)
+                    if status != PK_OK:
+                        return status
+            else:
+                # ONE train (`_XW`), its first end the oldest one's, (dd - m ii) + t0 once placed below, the next
+                # ones ii apart (lane w802: m streams overflowed the queue past 32 intervals)
+                if m > 0:
+                    status = _push_stream(e, ws, pk_m(Float32(m), rr), pk_s(dd, pk_m(Float32(m), ii)), c)
+                    if status != PK_OK:
+                        return status
+                    _stream_side[METHOD](e, ws, _rate_kind(rate), dd, ii, m, rr, t0)
+                    comptime if METHOD == PK_METHOD_MODAL_X:
+                        st.modal_stream(c, rr, _rate_kind(rate), dd, True, m)
     else:
         status = _ss_numeric[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, amt, rate,
                                                     ii, c)

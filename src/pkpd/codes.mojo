@@ -25,6 +25,11 @@ comptime PK_METHOD_MODAL = 4
 comptime PK_METHOD_RK23 = 5
 comptime PK_METHOD_DOP853 = 6
 comptime PK_METHOD_RADAU = 7  # lane w741a: and its implicit Runge-Kutta method (Radau IIA, order 5)
+# lane w802: PK_METHOD_MODAL with the dose records the estimators did not serve before it (pkpd/engine.mojo "THE TWO
+# MODAL VARIANTS"): the steady-state infusion record, infusions told to the state with their kind and duration, and
+# the earlier infusions of a steady-state regimen held as one train. A fit whose records need none of that runs
+# PK_METHOD_MODAL, whose operations are the ones it had before the lane.
+comptime PK_METHOD_MODAL_X = 8
 
 # a subject's status word
 comptime PK_OK = 0
