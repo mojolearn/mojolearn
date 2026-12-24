@@ -333,8 +333,9 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     if given.given:
         u = ip_line(given, where, String("u"))
         if len(u) != m:
-            raise Error("TypeError: Mismatch of input dimensions" if fitpack else "ValueError: Data is incompatible: u has "
-                        + String(len(u)) + " values, x " + String(m) + " points.")
+            if fitpack:
+                raise Error("TypeError: Mismatch of input dimensions")
+            raise Error("ValueError: Data is incompatible: u has " + String(len(u)) + " values, x " + String(m) + " points.")
     else:
         u = _chords(points, curves, where)
     _rising(u, where, String("u"))

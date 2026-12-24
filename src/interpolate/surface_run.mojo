@@ -460,7 +460,7 @@ def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float
             return made^
         var found = fit.spread()
         made.fp = found.fp
-        if made.fp - s < acc:
+        if made.fp - s < acc or made.fp == 0.0:  # (met exactly: s = 0 too)
             break
         if fit.unknowns > len(fit.points.x):
             made.flag = 4
