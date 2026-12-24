@@ -60,6 +60,17 @@ struct HeldFit(Movable):
             raise mojo_api_error("the object holds no array '" + name + "'")
         return self.arrays[k].copy()
 
+    def lent(self, operand: List[String], targets: List[String]) -> HeldFit:
+        """Copies of the arrays held under `operand`, each under its name of `targets`, as a method's own arguments: the
+        other object of an operator (lane w813)."""
+        var given = HeldFit()
+        for i in range(len(operand)):  # small-loop(an object's arrays: at most a dozen)
+            var k = _place(self.array_keys, operand[i])
+            if k >= 0:
+                given.array_keys.append(targets[i].copy())
+                given.arrays.append(self.arrays[k].copy())
+        return given^
+
     def value(self, name: String) raises -> SchemaValue:
         """The value held under `name` ("extrapolate")."""
         var k = _place(self.keys, name)

@@ -1809,6 +1809,9 @@ def objects_text(functions, parts):
             what, kind = found[s["name"]]
             if kind not in ("list", "points", "named") and (not spec["optional"] if is_array else spec["required"]):
                 found[s["name"]] = (what, "required")
+        for name, number in o["keeps"]:  # (lane w813: an attribute no function takes, ShortTimeFFT's delta_f)
+            if not number:
+                found.setdefault(name, ("array", "required"))
         return found
 
     def fitted(f, name, text, may_lack):
@@ -1944,6 +1947,21 @@ def objects_text(functions, parts):
                     if r["when"] else value(r["value"])))
             out += ["  let answer ← %s" % call(f, given),
                     "  return { %s with %s }" % (me, ", ".join(kept(f["path"], m["keeps"]) + sets)), ""]
+        # lane w813: the reference's operators (StateSpace's), each its method: `let h ← a * b` (a change of sign is the
+        # method alone: Lean's `-` answers no IO)
+        forms_of = {"*": ("HMul", "hMul"), "+": ("HAdd", "hAdd"), "-": ("HSub", "hSub"), "/": ("HDiv", "hDiv")}
+        for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
+            kind, field = forms_of[symbol]
+            if forms.get("object"):
+                out += ["instance : %s %s %s (IO %s) where" % (kind, cls, cls, cls), "  %s a b := a.%s %s" % (
+                    field, ident(camel(forms["object"])), " ".join("(%s := b.%s)" % (ident(camel(to)), ident(camel(n)))
+                                                                    for n, to in o["kind"]["operand"].items())), ""]
+            if forms.get("value"):
+                out += ["instance : %s %s NDArray (IO %s) where" % (kind, cls, cls),
+                        "  %s a k := a.%s k" % (field, ident(camel(forms["value"]))), ""]
+            if forms.get("reflected"):
+                out += ["instance : %s NDArray %s (IO %s) where" % (kind, cls, cls),
+                        "  %s k a := a.%s k" % (field, ident(camel(forms["reflected"]))), ""]
         if numbers - set(shapes):
             raise ValueError("lean_template: %s keeps %s, which no function takes" % (path, ", ".join(sorted(numbers))))
     return "\n".join(out + ["end %s" % current, ""])

@@ -3063,6 +3063,35 @@ def objects_rs(rows, ind, names, where):
                             (".lend_all(%s, %s.points())" if target in several else ".lend(%s, %s.into())") % (
                                 c_lit(target), arg) for arg, target in own)), "%s    }" % pad]
         out += ["%s}" % pad, ""] + methods
+        # lane w813: the reference's operators (StateSpace's), over references, each its method run: `(&a * &b)?`
+        traits = {"*": ("Mul", "mul"), "+": ("Add", "add"), "-": ("Sub", "sub"), "/": ("Div", "div")}
+        for symbol, forms in sorted((o["kind"].get("operators") or {}).items()) if made else ():
+            trait, verb = traits[symbol]
+
+            def method(form):
+                return "M_%s_%s" % (name_rule.plain("rust", o["name"]).upper(), rust_ident(forms[form], where).upper())
+
+            def operator(head, takes, body, verb=verb):
+                return ["%simpl<'a> std::ops::%s {" % (pad, head),
+                        "%s    type Output = crate::runtime::Result<%s<'a>>;" % (pad, typ),
+                        "%s    fn %s(self%s) -> Self::Output {" % (pad, verb, takes), "%s        %s" % (pad, body),
+                        "%s    }" % pad, "%s}" % pad, ""]
+            one = "k" if symbol != "?" else ""
+            if forms.get("object"):
+                operand = ", ".join("(%s, %s)" % (c_lit(a), c_lit(b)) for a, b in o["kind"]["operand"].items())
+                out += operator("%s<&'a %s<'a>> for &'a %s<'a>" % (trait, typ, typ), ", other: &'a %s<'a>" % typ,
+                                "MethodCall::new(&%s, &self.0).lend_held(&other.0, &[%s]).call()" % (method("object"), operand))
+            given = "".join(".lend(%s, %s)" % (c_lit(a["argument"]), one) for m in o["kind"]["methods"]
+                            if m["name"] == forms.get("value", forms.get("reflected")) for a in m["own"])
+            if forms.get("value"):
+                out += operator("%s<ArrayRef<'a>> for &'a %s<'a>" % (trait, typ), ", k: ArrayRef<'a>",
+                                "MethodCall::new(&%s, &self.0)%s.call()" % (method("value"), given))
+            if forms.get("reflected"):
+                out += operator("%s<&'a %s<'a>> for ArrayRef<'a>" % (trait, typ), ", other: &'a %s<'a>" % typ,
+                                "MethodCall::new(&%s, &other.0)%s.call()" % (method("reflected"), given.replace("k)", "self)")))
+            if forms.get("alone"):
+                out += operator("Neg for &'a %s<'a>" % typ, "", "MethodCall::new(&%s, &self.0).call()" % method("alone"),
+                                "neg")
     return out + ["%s}" % ind, ""]
 
 

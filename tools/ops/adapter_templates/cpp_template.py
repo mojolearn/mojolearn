@@ -2880,12 +2880,20 @@ def functions_hpp(plans, top, scopes, left_functions=None):
         except (Refused, KeyError) as why:
             out += ["", "// LEFT: the frozen form of %s: %s" % (module, comment(why))]
     objects = []
-    for o in [o for o in plan.objects(made) if not o["same_name"]]:
+    rows = [o for o in plan.objects(made) if not o["same_name"]]
+    # (lane w813: StateSpace::to_tf answers a TransferFunction, a class written after it: declared before both, the method's
+    # body after both. Such classes were left out)
+    late = {"answered": {(o["module"], m["answers"]) for o in rows if o["makes"] == o["name"] for m in o["kind"]["methods"]
+                         if m["answers"] and m["answers"] != o["name"]}, "lines": []}
+    for module, name in sorted(late["answered"]):
+        path = module_scope(module, "the object %s.%s" % (module, name), top, scopes)[0]
+        objects += [""] + open_namespaces(path) + ["class %s;" % cpp_name(name, "object")] + close_namespaces(path)
+    for o in rows:
         try:
-            objects += object_lines(o, top, scopes)
+            objects += object_lines(o, top, scopes, late)
         except (Refused, KeyError) as why:
             objects += ["", "// LEFT: the object %s.%s: %s" % (o["module"], o["name"], comment(why))]
-    out[before:before] = objects
+    out[before:before] = objects + late["lines"]
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
@@ -2993,7 +3001,36 @@ def object_row(o):
         rule_words(o["defaults"]))
 
 
-def object_lines(o, top, scopes):
+#: an operator's method's forms (lane w813; gen_function_schema.py `attach_objects` "operators")
+OBJECT_NUMBER = "Input(&%s, std::initializer_list<std::int64_t>{})"
+
+
+def object_operator_lines(o, cls):
+    """lane w813: the operators of an object that has them (StateSpace), each the method the schema names."""
+    out = []
+    for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
+        def method(form):
+            return cpp_name(forms[form], "method")
+        if forms.get("object"):
+            m = next(m for m in o["kind"]["methods"] if m["name"] == forms["object"])
+            source = {to: name for name, to in o["kind"]["operand"].items()}
+            out += ["    %s operator%s(const %s &other) const {" % (cls, symbol, cls), "        return %s(%s);" % (
+                method("object"), ", ".join("other.lent(%s)" % cstr(source[a["argument"]]) for a in m["own"])), "    }"]
+        if forms.get("value"):
+            out += ["    %s operator%s(const Input &value) const { return %s(value); }" % (cls, symbol, method("value")),
+                    "    %s operator%s(double value) const { return %s(%s); }" % (
+                        cls, symbol, method("value"), OBJECT_NUMBER % "value")]
+        if forms.get("reflected"):
+            out += ["    friend %s operator%s(const Input &value, const %s &object) { return object.%s(value); }" % (
+                        cls, symbol, cls, method("reflected")),
+                    "    friend %s operator%s(double value, const %s &object) { return object.%s(%s); }" % (
+                        cls, symbol, cls, method("reflected"), OBJECT_NUMBER % "value")]
+        if forms.get("alone"):
+            out.append("    %s operator%s() const { return %s(); }" % (cls, symbol, method("alone")))
+    return ["    // the reference's operators, each the method of its name above"] + out if out else []
+
+
+def object_lines(o, top, scopes, late=None):
     """lane w779 (plan.objects): an object that holds a fit (scipy.interpolate's classes) as a C++ class in its functions'
     namespace: `interpolate::CubicSpline s(x, y, {{"bc_type", "natural"}}); s(t); s.derivative({{"nu", 2}})`, over
     objects.hpp `detail::HeldFit`. Its arrays are the constructor's parameters in the reference's order, everything else
@@ -3029,6 +3066,7 @@ def object_lines(o, top, scopes):
         out += ["        static const detail::FunctionTable table(%s);  // found once per process" % cstr(o["fit"]["path"]),
                 "        fit(row, table, arrays);"]
     out.append("    }")
+    later = []
     if o["makes"] == o["name"]:
         for m in o["kind"]["methods"]:
             f = m["function"]
@@ -3054,8 +3092,9 @@ def object_lines(o, top, scopes):
             out += ["    /// %s with what the object holds%s%s." % (
                         f["path"], ", its own %s by name" % ", ".join(a["name"] for a in own_values) if own_values else "",
                         ": the changed object, this one stays as it is" if m["in_place"] else ""),
-                    "    %s %s(%s) const {" % (ret, name, ", ".join(heads)),
-                    "        static const detail::ObjectMethod method{%s, %s, %s, {%s}, %s, %s, %s, %s, %s};" % (
+                    "    %s %s(%s) const {" % (ret, name, ", ".join(heads))]
+            opened = len(out) - 1
+            out += ["        static const detail::ObjectMethod method{%s, %s, %s, {%s}, %s, %s, %s, %s, %s};" % (
                         cstr("%s.%s" % (o["name"], m["name"])), got[0], got[1], ", ".join("{%s, %s, %s}" % (
                             cstr(a["name"]), cstr(a["argument"]), "true" if a["held"] else "false") for a in own_values),
                         keeps[0], keeps[1], rule_words(m["sets"]),
@@ -3064,9 +3103,15 @@ def object_lines(o, top, scopes):
             out += lent
             given = "method, table, %s, %s" % ("own" if given is None else "Arrays" + given,
                                                "params" if own_values else "Keywords()")
-            if m["answers"]:
-                if m["answers"] != o["name"]:
+            if m["answers"] and m["answers"] != o["name"]:
+                if late is None:
                     raise Refused("cpp_template: %s.%s answers another class, %s" % (o["name"], m["name"], m["answers"]))
+                body = [line[4:] for line in out[opened + 1:]] + ["    return %s::after(*this, %s);" % (ret, given), "}"]
+                out[opened:] = ["    %s %s(%s) const;" % (ret, name, ", ".join(heads))]
+                later += ["inline %s %s::%s(%s) const {" % (ret, cls, name, ", ".join(
+                    h.replace(" = Keywords()", "") for h in heads))] + body
+                continue
+            if m["answers"]:
                 out += ["        %s made(*this);" % ret, "        made.become(%s);" % given, "        return made;"]
             else:
                 out.append("        return call(%s)%s;" % (given, ".take(0)" if one else ""))
@@ -3076,7 +3121,16 @@ def object_lines(o, top, scopes):
                     "    static %s answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {" % cls,
                     "        %s made;" % cls, "        made.HeldFit::answered(row, given, std::move(answer));",
                     "        return made;", "    }"]
+        out += object_operator_lines(o, cls)
+        if late is not None and (o["module"], o["name"]) in late["answered"]:
+            out += ["    /// (Another class's methods that answer one: what that object holds, then the method's answer.)",
+                    "    static %s after(const detail::HeldFit &from, const detail::ObjectMethod &method," % cls,
+                    "                    const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {",
+                    "        %s made;" % cls, "        static_cast<detail::HeldFit &>(made) = from;",
+                    "        made.become(method, table, own, params);", "        return made;", "    }"]
         out += ["", "protected:", "    %s() = default;" % cls]
+    if later:
+        late["lines"] += [""] + open_namespaces(path) + later + close_namespaces(path)
     return out + ["};", ""] + close_namespaces(path)
 
 
