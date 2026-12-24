@@ -20,6 +20,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   learning-rate schedule and its optimizer stay at their epoch; a `BatchSource` at its batch. An estimator given a
   `RandomStream` as its seed is saved with the stream, in a pickle, a saved state and a model file, so its next fit draws
   the seed the saved one's would.
+- **A learning-rate schedule's settings follow a load, and an edited setting keeps its place.** `state_dict()` holds every
+  setting of the schedule (`OneCycleLR`'s and the warmup schedules', `MultiStepLR`'s milestones, `CyclicLR`'s
+  `step_ratio` among them), `load_state_dict` takes them all, `ReduceLROnPlateau`'s `min_lrs` too, and the parameters
+  and attributes answer the loaded values. `scheduler.gamma = 0.25` changes the setting alone: the epoch and the
+  optimizer's rates stay, where the schedule started again at epoch 0. `MultiStepLR`, `CosineAnnealingLR`,
+  `CosineAnnealingWarmRestarts`, `ReduceLROnPlateau`, `LinearLR`, `PolynomialLR` and `CyclicLR` take such an edit too.
+- **A `Sequential` saved before it is fitted keeps its layers** and its `configure`: a loaded one was empty.
+- **`min_data_in_leaf` means what CatBoost's parameter reference says it means**: a leaf with FEWER than that many rows
+  is not split. It was read as the largest leaf that is terminal, one row off, and `min_samples_split` of the
+  scikit-learn classes was converted around that. Models fitted with a value above 1 change.
 - **An object two estimators share is still one after a load**: a kernel given to two members of an ensemble is saved
   once, and a parameter set through one member is read through the other, also while a clone of the ensemble is alive (the
   clone's kernels are its own at any depth). Model files of meta-estimators saved by an earlier version must be saved

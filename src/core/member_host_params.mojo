@@ -56,6 +56,9 @@ from core.member_abi import (
     MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE, MEMBER_SERIES_MAJOR,
 )
 from core.member_abi import MEMBER_IMPORT_SET, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I64  # THE SETTABLE ATTRIBUTE
+from core.member_families import MEMBER_FAMILY_NN_SCHEDULE  # lane w800: a schedule's place
+from core.member_walk import walk_row_f64, walk_take_f64
+from core.saved_parts import MEMBER_BLOCK_SAVED
 from std.memory import bitcast
 from core.member_abi import MEMBER_OP_FIT  # lane wiring-rows (G20 edge): a FIT method's pending query is its fit_output
 from core.member_schema_types import (
@@ -1175,6 +1178,25 @@ def _refreshed(value: SchemaValue, base_keys: List[String], base_values: List[Sc
     return out^
 
 
+def _schedule_place(plan: MemberPlan, state: Int, name: String) raises -> List[Float64]:
+    """The saved part of a schedule state (training/schedule_member.mojo THE PLACE), copied. Once per set_params of a
+    schedule."""
+    var ask = MemberCall(plan.route, state)
+    ask.block = MEMBER_BLOCK_SAVED
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+    return walk_take_f64(ask.dst, name, "words")
+
+
+def _schedule_place_set(plan: MemberPlan, state: Int, place: List[Float64]) raises:
+    """`_schedule_place`'s words into the schedule a set_params made, which keeps its own settings."""
+    var into = MemberCall(plan.route, state)
+    into.block = MEMBER_BLOCK_SAVED
+    into.flags = MEMBER_IMPORT_SET | MEMBER_IMPORT_DONE
+    into.x = walk_row_f64(place)
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, into)
+    _ = len(place)  # read by the IMPORT through `into.x`
+
+
 def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, keys: List[String],
                values: List[SchemaValue]) raises:
     """set_params of one state with keys that name its own parameters or its list members (no `__`): the body of
@@ -1275,7 +1297,19 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         else:
             merged_keys.append(given_keys[i].copy())
             merged_values.append(given_values[i].copy())
+    # lane w800: a learning-rate schedule's place (its counters and its optimizer's rates), read before the new schedule is
+    # made: making one writes epoch 0's rate into the optimizer. torch's `scheduler.gamma = x` is a plain attribute that
+    # moves nothing. A set_params that names another optimizer is a new schedule over it. One family compare otherwise
+    var place = List[Float64]()
+    if plan.family == MEMBER_FAMILY_NN_SCHEDULE and _at(given_keys, String("optimizer")) < 0:
+        place = _schedule_place(plan, state, record.name)
     var made = _made_with_grids(record, merged_keys, merged_values, grid_keys, grid_values)
+    if len(place) > 0:
+        try:
+            _schedule_place_set(made.plan, made.state, place)
+        except error:
+            _free_made(made)
+            raise error^
     # lane w520-d2a: the remade record's `devices` (its own, or its nested estimators': a Pipeline step's set by
     # `step__devices`) resolved once here, before it takes the owner's place; a refusal frees the new state and leaves
     # the caller's state as it was

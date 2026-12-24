@@ -63,6 +63,55 @@ missing; of the 73, 34 are displays, callbacks, base classes, module names and c
 and 39 are computational (19 capability rows). The w511 count (529 names, 254 missing) included utils and datasets;
 of its 254, every name of A1, A2, A3, A4, A6, A7 and A17 is now served.
 
+## Re-read on 2026-12-23 from the schema (agent task w800)
+
+The counts and tables BELOW are 2026-12-21's and are not rewritten: between then and 2026-12-23 the lanes w730 to w796
+landed, and the rows they changed are updated IN THE TSV with a `w800 2026-12-23:` note in `ours_where`. Read the TSV,
+not the counts below, for what is served today. How this re-read was made, and its limits:
+
+- The truth is the SCHEMA on this branch (`src/core/schema/*.json` and `src/core/schema/functions/*.json`), read by
+  `rg` for each reference name of a row; a name with a row there is served, a name with no row is absent, and a row whose
+  reference names are only partly there says `partly` and names what is absent. `src/capi/mojolearn_api.json` was NOT
+  used (it is generated, and on a lane branch it can be behind the schema).
+- COMPILED OR NOT. Round r29 compiled the tree at commit f544294b3b. A capability whose schema file was added after that
+  commit is marked WRITTEN ONLY in `ours_where`; every other served row reads "written, compiled in round r29, run".
+  The six files added since are `functions/cluster_vq.json`, `functions/csgraph_more.json`,
+  `functions/interpolate_objects.json`, `functions/sparse_linalg_direct.json`, `functions/spatial_geometry.json` and
+  `functions/spatial_vectors.json`. A name added to an OLDER file since f544294b3b is not distinguished here: the marking
+  is by file, as the task asked, so "compiled in round r29" means the file was in that round, not that every row of it was.
+- Nothing was compiled, run or measured; no interpreter ran. The reading used `git`, `rg` and bounded `sed -n` only.
+
+What changed since 2026-12-21, by area re-read (every row's new cell names its schema file and line):
+
+| area | 2026-12-21 | 2026-12-23 |
+|---|---|---|
+| linalg: pinvh, banded Cholesky, banded and general eigenproblems, Schur / Hessenberg / QZ, LDL / CS, the 13 matrix functions, the four equation families, the banded / Toeplitz / circulant solves, the 17 special matrices, the three structure predicates | missing | served (`functions/linalg.json`, `functions/linalg_matrix.json`, `functions/linalg_structured.json`) |
+| optimize: minimize_scalar, root_scalar with brentq / bisect / newton, least_squares, curve_fit, leastsq | missing | served (`functions/optimize_scalar.json`, `functions/optimize_lsq.json`, `functions/optimize_older.json`); brenth, ridder and toms748 are `root_scalar`'s method words |
+| fft: the Hermitian 2-D and N-D transforms, the eight cosine and sine transforms, the Hankel transform, the fast lengths | missing | served (`functions/fft_hermitian.json`, `functions/fft_real.json`) |
+| signal: IIR design and order selection, the band transforms, the frequency responses, 2-D convolution, peak finding, smoothing and order filters, the analytic signal, the chirp-z transform, the waveform generators, lfiltic | missing | served (`functions/signal_filters.json`, `functions/signal_samples.json`, `functions/signal_more.json`) |
+| sparse.linalg direct solves and matrix functions | served | served, WRITTEN ONLY (`functions/sparse_linalg_direct.json`) |
+| sparse.csgraph: bellman_ford, johnson, the two traversal orders, maximum_flow, min_weight_full_bipartite_matching, reverse_cuthill_mckee | missing | served, WRITTEN ONLY (`functions/csgraph_more.json`) |
+| cluster.vq: kmeans, kmeans2, vq, whiten | served through other names | served under SciPy's own names, WRITTEN ONLY (`functions/cluster_vq.json`) |
+| spatial: ConvexHull, Delaunay, Voronoi, procrustes, distance_matrix and the 19 per-pair distances | partial | served, WRITTEN ONLY (`functions/spatial_geometry.json`, `functions/spatial_vectors.json`) |
+| stats.qmc: LatinHypercube, PoissonDisk, MultivariateNormalQMC, MultinomialQMC, discrepancy, update_discrepancy, geometric_discrepancy, scale | missing | served (`randstream.json`, `functions/stats_qmc.json`); QMCEngine is the base class |
+| cluster.hierarchy: cut_tree | missing | served (`functions/hierarchy_fn.json:146`) |
+
+Still ABSENT in the areas re-read (no schema row; by module):
+
+- `spatial.distance`: is_valid_dm, is_valid_y, num_obs_dm, num_obs_y.
+- `cluster.hierarchy`: leaders, maxdists, maxinconsts, maxRstat; is_valid_linkage, is_valid_im, is_monotonic, correspond,
+  is_isomorphic, num_obs_linkage, from_mlab_linkage, to_mlab_linkage.
+- `spatial`: SphericalVoronoi, HalfspaceIntersection, tsearch.
+- `sparse`: save_npz, load_npz. `sparse.csgraph`: yen, breadth_first_tree, depth_first_tree, maximum_bipartite_matching,
+  structural_rank, csgraph_from_dense, csgraph_from_masked, csgraph_masked_from_dense, csgraph_to_dense,
+  csgraph_to_masked, construct_dist_matrix, reconstruct_path.
+- `optimize`: RootResults as an object (the values are the result's fields).
+
+Areas NOT re-read by w800 (their rows still carry their 2026-12-21 status): special, stats' distribution families and
+tests, integrate, ndimage, interpolate's own rows (the lanes w764, w779 and w785 notes there are the latest), and every
+scikit-learn row but `feature_extraction`'s, whose lost column separator was repaired. Those rows are the next task of
+this table.
+
 ### By capability (this audit)
 
 SciPy, 186 capability rows (171 plannable):

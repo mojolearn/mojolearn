@@ -1,0 +1,12 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -2625,7 +2625,7 @@
+         except error:
+             if String(error).startswith("NotFittedError:"):
+                 # (lane w800: its layers and what configure was given, which its settings do not say)
+-                return _sequential_declared(plan, state)
++                return False  # SABOTAGE faults-w800-sequential-settings-alone: the layers are left out of the save (both columns)
+             raise error^
+         return True
+     ask.block = MEMBER_BLOCK_SAVED

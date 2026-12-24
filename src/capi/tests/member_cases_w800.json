@@ -1,0 +1,103 @@
+{
+ "source": "lane w800 (2026-12-23): what a learning-rate schedule keeps through a load and an edited setting (torch 2.11 torch/optim/lr_scheduler.py, read, never run: load_state_dict is self.__dict__.update(state_dict), and a setting is a plain attribute), and a Sequential saved before anything made its parameters. Every answer by hand.",
+ "cases": [
+  {"name": "w800_loaded_schedule_answers_its_settings",
+   "fixture": "StepLR(SGD(lr=1), step_size=2, gamma=0.5) loads the state of a StepLR(step_size=1, gamma=0.25) at epoch 2: its parameters are 1 and 0.25 (they answered 2 and 0.5)",
+   "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o"},
+    {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 2}, {"param": "gamma", "kind": "float", "value": 0.5}]}, "as": "$s"},
+    {"method": "load_state_dict", "on": "$s", "values": [{"key": "state_dict", "kind": "dict", "dict": {"step_size": 1, "gamma": 0.25, "last_epoch": 2, "_last_lr.0": 0.0625, "base_lrs.0": 1.0}}]},
+    {"get_param": "step_size", "on": "$s", "expect": [{"of": "number", "values": [1.0]}]},
+    {"get_param": "gamma", "on": "$s", "expect": [{"of": "number", "values": [0.25]}]}
+   ]},
+  {"name": "w800_edited_setting_keeps_the_place",
+   "fixture": "StepLR(SGD(lr=1), step_size=2, gamma=0.5) at epoch 3 (rates 1, 0.5, 0.5); gamma = 0.25 changes no counter and no rate: last_epoch 3, the optimizer's lr 0.5; epoch 4 is a multiple of 2: 0.5 x 0.25 = 0.125",
+   "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o"},
+    {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 2}, {"param": "gamma", "kind": "float", "value": 0.5}]}, "as": "$s"},
+    {"method": "step", "on": "$s"},
+    {"method": "step", "on": "$s"},
+    {"method": "step", "on": "$s"},
+    {"set_params": [{"key": "gamma", "kind": "float", "number": 0.25}], "on": "$s"},
+    {"attribute": "last_epoch", "on": "$s", "expect": [{"values": [3], "tolerance": 0}]},
+    {"attribute": "lr", "on": "$o", "expect": [{"values": [0.5], "tolerance": 0}]},
+    {"method": "step", "on": "$s"},
+    {"method": "get_last_lr", "on": "$s", "expect": [{"of": "lrs", "values": [0.125], "tolerance": 0}]}
+   ]},
+  {"name": "w800_edited_warmup_keeps_the_place",
+   "fixture": "ConstantWithWarmupLR(SGD(lr=1), warmup_steps=4): the rate of step t is min(t / 4, 1), 0.25 at construction (t = 1) and 0.5 after one step. warmup_steps = 8 keeps last_epoch 1; the next step is t = 3: 3 / 8 = 0.375 (a schedule started again would be at t = 2: 0.25)",
+   "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o"},
+    {"make": {"estimator": "ConstantWithWarmupLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "warmup_steps", "kind": "int", "value": 4}]}, "as": "$s"},
+    {"method": "get_last_lr", "on": "$s", "expect": [{"of": "lrs", "values": [0.25], "tolerance": 0}]},
+    {"method": "step", "on": "$s"},
+    {"set_params": [{"key": "warmup_steps", "kind": "int", "integer": 8}], "on": "$s"},
+    {"method": "get_last_lr", "on": "$s", "expect": [{"of": "lrs", "values": [0.5], "tolerance": 0}]},
+    {"attribute": "last_epoch", "on": "$s", "expect": [{"values": [1], "tolerance": 0}]},
+    {"method": "step", "on": "$s"},
+    {"method": "get_last_lr", "on": "$s", "expect": [{"of": "lrs", "values": [0.375], "tolerance": 0}]}
+   ]},
+  {"name": "w800_warmup_state_brings_its_setting",
+   "fixture": "ConstantWithWarmupLR(SGD(lr=1), warmup_steps=4)'s state_dict holds warmup_steps 4 and last_epoch 0; loaded by one of warmup_steps 2 its parameter is 4, and its next step is t = 2: 2 / 4 = 0.5 (with its own 2 the rate would be 1)",
+   "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o"},
+    {"make": {"estimator": "ConstantWithWarmupLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "warmup_steps", "kind": "int", "value": 4}]}, "as": "$s"},
+    {"method": "state_dict", "on": "$s", "expect": [{"of": "warmup_steps", "values": [4.0], "tolerance": 0}, {"of": "last_epoch", "values": [0], "tolerance": 0}]},
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o2"},
+    {"make": {"estimator": "ConstantWithWarmupLR", "construct": [{"param": "optimizer", "ref": "$o2"}, {"param": "warmup_steps", "kind": "int", "value": 2}]}, "as": "$t"},
+    {"method": "load_state_dict", "on": "$t", "values": [{"key": "state_dict", "kind": "dict", "dict": {"warmup_steps": 4, "last_epoch": 0, "_last_lr.0": 0.25, "base_lrs.0": 1.0}}]},
+    {"get_param": "warmup_steps", "on": "$t", "expect": [{"of": "number", "values": [4.0]}]},
+    {"method": "step", "on": "$t"},
+    {"method": "get_last_lr", "on": "$t", "expect": [{"of": "lrs", "values": [0.5], "tolerance": 0}]}
+   ]},
+  {"name": "w800_multi_step_state_brings_its_milestones",
+   "fixture": "MultiStepLR(SGD(lr=1), milestones=[5], gamma=0.5) loads milestones [1, 3] at epoch 2: the step to epoch 3 is a milestone, 1 x 0.5 = 0.5 (epoch 3 is none of [5]: the rate would stay 1). Milestones that do not rise are refused",
+   "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o"},
+    {"make": {"estimator": "MultiStepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "milestones", "kind": "integers", "value": [5]}, {"param": "gamma", "kind": "float", "value": 0.5}]}, "as": "$s"},
+    {"method": "load_state_dict", "on": "$s", "values": [{"key": "state_dict", "kind": "dict", "dict": {"milestones.0": 3, "milestones.1": 1, "last_epoch": 2, "_last_lr.0": 1.0, "base_lrs.0": 1.0}}],
+     "refusal": {"contains": ["ValueError", "milestones must be 1 to 8 rising whole epochs"]}},
+    {"method": "load_state_dict", "on": "$s", "values": [{"key": "state_dict", "kind": "dict", "dict": {"milestones.0": 1, "milestones.1": 3, "last_epoch": 2, "_last_lr.0": 1.0, "base_lrs.0": 1.0}}]},
+    {"method": "step", "on": "$s"},
+    {"method": "get_last_lr", "on": "$s", "expect": [{"of": "lrs", "values": [0.5], "tolerance": 0}]}
+   ]},
+  {"name": "w800_cyclic_state_brings_its_cycle",
+   "fixture": "CyclicLR(SGD(lr=1), base_lr=0, max_lr=1, step_size_up=1, step_size_down=1, cycle_momentum=False) loads a cycle of 4 steps rising for the fraction 0.75 of it (3 steps up, 1 down) to max_lr 3, at step 1: step 2 is 2 of 3 up, 3 x 2 / 3 = 2; its parameters say 3 and 1",
+   "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o"},
+    {"make": {"estimator": "CyclicLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "base_lr", "kind": "float", "value": 0.0}, {"param": "max_lr", "kind": "float", "value": 1.0}, {"param": "step_size_up", "kind": "int", "value": 1}, {"param": "step_size_down", "kind": "int", "value": 1}, {"param": "cycle_momentum", "kind": "bool", "value": false}]}, "as": "$s"},
+    {"method": "load_state_dict", "on": "$s", "values": [{"key": "state_dict", "kind": "dict", "dict": {"total_size": 4, "step_ratio": 0.75, "max_lr": 3.0, "last_epoch": 1, "_last_lr.0": 1.0, "base_lrs.0": 0.0}}]},
+    {"get_param": "step_size_up", "on": "$s", "expect": [{"of": "number", "values": [3.0]}]},
+    {"get_param": "step_size_down", "on": "$s", "expect": [{"of": "number", "values": [1.0]}]},
+    {"method": "step", "on": "$s"},
+    {"method": "get_last_lr", "on": "$s", "expect": [{"of": "lrs", "values": [2.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w800_plateau_setting_is_editable",
+   "fixture": "ReduceLROnPlateau(SGD(lr=1), factor=0.5, patience=0): the metric 1 is the best, a second 1 is a bad epoch: 0.5. factor = 0.25 (torch's scheduler.factor, refused before) keeps the best: the next 1 reduces 0.5 to 0.125 (a schedule started again would take it as its best and keep 0.5)",
+   "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o"},
+    {"make": {"estimator": "ReduceLROnPlateau", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "factor", "kind": "float", "value": 0.5}, {"param": "patience", "kind": "int", "value": 0}]}, "as": "$s"},
+    {"method": "step", "on": "$s", "values": [{"key": "metrics", "kind": "float", "number": 1.0}]},
+    {"method": "step", "on": "$s", "values": [{"key": "metrics", "kind": "float", "number": 1.0}]},
+    {"method": "get_last_lr", "on": "$s", "expect": [{"of": "lrs", "values": [0.5], "tolerance": 0}]},
+    {"set_params": [{"key": "factor", "kind": "float", "number": 0.25}], "on": "$s"},
+    {"method": "step", "on": "$s", "values": [{"key": "metrics", "kind": "float", "number": 1.0}]},
+    {"method": "get_last_lr", "on": "$s", "expect": [{"of": "lrs", "values": [0.125], "tolerance": 0}]}
+   ]},
+  {"name": "w800_sequential_keeps_its_layers",
+   "fixture": "Sequential().relu(), which nothing fits: forward([[-1, 2]]) is [0, 2]. Saved and loaded it is the same model (the loaded one had no layers and answered its input, [-1, 2]); its state_dict has no entries. A Sequential without layers is saved and loaded too and answers its input, as PyTorch's",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+    {"method": "relu"},
+    {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [-1.0, 2.0]}], "expect": [{"values": [0.0, 2.0], "tolerance": 0}]},
+    {"state_save": true, "on": "$self", "as": "$blob"},
+    {"state_load": "$blob", "as": "$l"},
+    {"method": "forward", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [-1.0, 2.0]}], "expect": [{"values": [0.0, 2.0], "tolerance": 0}]},
+    {"make": {"estimator": "Sequential", "construct": []}, "as": "$e"},
+    {"state_save": true, "on": "$e", "as": "$eb"},
+    {"state_load": "$eb", "as": "$el"},
+    {"method": "state_dict", "on": "$el"},
+    {"method": "forward", "on": "$el", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [-1.0, 2.0]}], "expect": [{"values": [-1.0, 2.0], "tolerance": 0}]}
+   ]}
+ ]
+}

@@ -194,7 +194,7 @@ from core.column_forward import (
 from core.process_lock import ProcessLockHold, ProcessLockScope, process_lock_at, process_lock_if
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CONFORMAL,
-    # (lane w662: NN_OPTIM / NN_SCHEDULE, for the removed optimizer-schedule device rule, no longer imported)
+    MEMBER_FAMILY_NN_SCHEDULE,  # lane w800: a loaded schedule's parameters
 )  # (lane thin4-core: CAUSAL / PARALLEL / EXPLAIN went with the clone's body to core/member_state_ops.mojo)
 # lane untangle-front (2026-12-09): the conformal held models and CausalLM.blocks through core/seam_capi_results.mojo
 # (inlined direct calls in the single library; the family's unit in a split build), their words core/seam_front_words
@@ -280,6 +280,8 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SchemaParam  # lane core11: a method's keyword params (positions from a base)
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
+from core.member_state_ops import member_state_schedule_loaded  # lane w800
+from core.schedule_words import SCHEDULE_Q_LOAD_STATE_DICT
 from core.member_state_ops import member_state_publish_loads  # lane w776: before every load
 from core.member_state_ops import member_state_mint_words  # lane w773: a handle-valued attribute's state (kernel_)
 from core.member_state_ops import member_state_own_written  # lane w773: set_params(name__key) of a shared nested state
@@ -3710,6 +3712,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
             member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept)
+            if plan.family == MEMBER_FAMILY_NN_SCHEDULE and query == SCHEDULE_Q_LOAD_STATE_DICT + 1:
+                member_state_schedule_loaded(entry)  # lane w800: its parameters say the loaded settings
         elif n_dst == 0 and result != 0 and op != SCHEMA_OP_NAMES:
             # ABI 11 (decision (m); audit-a3-rust SHARED NEED 4): NO OUTPUT BUFFERS AND A RESULT ASKED: every output of
             # the method (several, keyword-sized, X-less) sized and allocated by the core and kept under its output

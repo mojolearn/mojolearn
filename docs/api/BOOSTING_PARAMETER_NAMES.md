@@ -79,10 +79,10 @@ that name, so a model built with `iterations=500` reports `n_estimators=500`.
 | `colsample_bynode` (XGBoost) | `feature_fraction` | colsample_bynode samples features per node; use feature_fraction, which samples features once per tree |
 | `feature_fraction_bynode` (LightGBM) | `feature_fraction` | feature_fraction_bynode samples features per node; use feature_fraction, which samples features once per tree |
 | `rsm` (CatBoost) | `feature_fraction` | CatBoost's rsm samples features at each split; use feature_fraction, which samples features once per tree |
-| `min_child_samples` (CatBoost, LightGBM) | `min_data_in_leaf` | min_child_samples bounds each child's rows in LightGBM; use min_data_in_leaf, CatBoost's meaning: a leaf with at most that many rows is not split |
-| `min_data` (LightGBM) | `min_data_in_leaf` | LightGBM's min_data bounds each child's rows; use min_data_in_leaf, CatBoost's meaning: a leaf with at most that many rows is not split |
-| `min_data_per_leaf` (LightGBM) | `min_data_in_leaf` | LightGBM's min_data_per_leaf bounds each child's rows; use min_data_in_leaf, CatBoost's meaning: a leaf with at most that many rows is not split |
-| `min_samples_leaf` (LightGBM) | `min_data_in_leaf` | LightGBM's min_samples_leaf bounds each child's rows; use min_data_in_leaf, CatBoost's meaning: a leaf with at most that many rows is not split |
+| `min_child_samples` (CatBoost, LightGBM) | `min_data_in_leaf` | min_child_samples bounds each child's rows in LightGBM; use min_data_in_leaf, CatBoost's meaning: a leaf with fewer than that many rows is not split |
+| `min_data` (LightGBM) | `min_data_in_leaf` | LightGBM's min_data bounds each child's rows; use min_data_in_leaf, CatBoost's meaning: a leaf with fewer than that many rows is not split |
+| `min_data_per_leaf` (LightGBM) | `min_data_in_leaf` | LightGBM's min_data_per_leaf bounds each child's rows; use min_data_in_leaf, CatBoost's meaning: a leaf with fewer than that many rows is not split |
+| `min_samples_leaf` (LightGBM) | `min_data_in_leaf` | LightGBM's min_samples_leaf bounds each child's rows; use min_data_in_leaf, CatBoost's meaning: a leaf with fewer than that many rows is not split |
 | `gamma` (XGBoost) | `min_split_gain` | XGBoost's gamma is a loss reduction; use min_split_gain, whose units follow score_function |
 | `min_gain_split` (LightGBM) | `min_split_gain` | LightGBM's min_gain_split is a loss reduction; use min_split_gain, whose units follow score_function |
 | `min_gain_to_split` (LightGBM) | `min_split_gain` | LightGBM's min_gain_to_split is a loss reduction; use min_split_gain, whose units follow score_function |
@@ -103,5 +103,5 @@ library's vocabulary raise `ValueError`.
 | --- | --- | --- |
 | `boosting_type` | LightGBM | LightGBM's 'gbdt', 'dart', 'goss' or 'rf'; here CatBoost's 'Plain' or 'Ordered' |
 | `grow_policy` | XGBoost | XGBoost's 'depthwise' or 'lossguide'; here CatBoost's 'SymmetricTree', 'Depthwise' or 'Lossguide' |
-| `min_data_in_leaf` | LightGBM | LightGBM bounds each child's rows; here a leaf with at most that many rows is not split (CatBoost) |
+| `min_data_in_leaf` | LightGBM | LightGBM bounds each child's rows; here a leaf with fewer than that many rows is not split (CatBoost) |
 | `device` | XGBoost, LightGBM | 'cuda' is refused; here None, 'gpu' or 'cpu' |

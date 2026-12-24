@@ -1,0 +1,12 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -1302,7 +1302,7 @@
+     # moves nothing. A set_params that names another optimizer is a new schedule over it. One family compare otherwise
+     var place = List[Float64]()
+     if plan.family == MEMBER_FAMILY_NN_SCHEDULE and _at(given_keys, String("optimizer")) < 0:
+-        place = _schedule_place(plan, state, record.name)
++        pass  # SABOTAGE w800-schedule-edit-restarts: an edited setting starts the schedule again at epoch 0 (both columns)
+     var made = _made_with_grids(record, merged_keys, merged_values, grid_keys, grid_values)
+     if len(place) > 0:
+         try:

@@ -81,7 +81,14 @@ comptime LOB_CELL_STOP = 8
 #: eigenvalues average 1 whatever n, k and the graph's scale. (SciPy's own default tolerance, n * sqrt(eps), bounds a
 #: residual, not a rank, and is no rule here: it passes 1, which drops everything, at 2897 rows.)
 comptime LOBPCG_CUT = Float32(3.4526698300124393e-04)
-#: 2 ** -21: eight roundings of the operator's norm.
+#: WHEN A RESIDUAL IS ROUNDING: at most this times the largest Rayleigh quotient met (at most the operator's norm). The
+#: residual of a unit row x is A x - theta x in float32, whose unit roundoff is u = 2^-24, and eight operations round at
+#: that scale: the operator's product, the residual's fused multiply-add, and the six that make theta (the Gram matrices
+#: G and H, the basis T, the products H T and T^T (H T), the small eigenproblem). 8 u = 2^-21. Counted from the
+#: operations, not from any graph: the rows are of unit length and the quotient carries the operator's scale, so neither n,
+#: k nor the weights enter. It is an estimate of the floor and no bound (a row of many entries rounds more than once), and
+#: it decides only below `tolerance` / 2^-21: a graph whose residual stays above both stops at LOBPCG_MAX_ITERATIONS and
+#: says it did not converge.
 comptime LOBPCG_ATTAIN = Float32(4.76837158203125e-07)
 comptime LOBPCG_MAX_ITERATIONS = 2000
 

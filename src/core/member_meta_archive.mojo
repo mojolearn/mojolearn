@@ -146,7 +146,8 @@ optimizer, a Sequential whose parameters were stepped or loaded, a causal langua
 cross-vendor BatchFeed / Worker. Their state blob held their settings alone, so the weights, the caches, the moments and
 the batches were gone after the load and nothing said so. They are saved by the same NAMED node with its fit, the MEMBER's
 blocks being the parts the member hands of itself (core/saved_parts.mojo; a Sequential: its model
-file, the one block its IMPORT takes), and an estimator value of theirs (a session's block and state, a decode state's
+file, the one block its IMPORT takes, or, lane w800, before anything made its parameters, its layers and configuration, two
+blocks of its own: core/sequential_blocks.mojo SEQ_BLOCK_DECLARED), and an estimator value of theirs (a session's block and state, a decode state's
 owner, a Worker's feed and trainer, an optimizer's module) is a fitted NAMED too, since the holder uses that very state. A
 state a method answered (`allocate_state`, `decode_session`, `CausalLM.load`) has no settings: the values that name the
 states it holds are put into its record when it is minted (core/member_state_ops.mojo `_output_values`), and where the
@@ -277,7 +278,7 @@ from core.member_families import (
     MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_RANDSTREAM,
 )
 from core.member_family_single_cell_data import MEMBER_FAMILY_SINGLE_CELL_DATA
-from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
+from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT, SEQ_BLOCK_DECLARED
 from core.archive_member_entry import archive_sequential_bytes
 from core.member_host_door import member_host_adopt, member_host_new_named
 from core.member_route_resolve import member_route
@@ -2167,7 +2168,9 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         w.word(0)  # no state (a search fitted with refit=False holds no refitted best)
         return
     w.word(1)
-    if plan.family == MEMBER_FAMILY_NN_SEQUENTIAL:
+    # lane w800: a Sequential whose parameters nothing has made yet is its layers and configuration, two blocks by name
+    var declared = plan.family == MEMBER_FAMILY_NN_SEQUENTIAL and _sequential_declared(plan, state)
+    if plan.family == MEMBER_FAMILY_NN_SEQUENTIAL and not declared:
         # lane w776: a Sequential's whole state is its model file, the one block its IMPORT takes (its blocks by index are
         # reads: the walk wrote them and no load took them)
         var file = archive_sequential_bytes(plan, state)
@@ -2183,8 +2186,8 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         return
     # lane w776: a member that saves itself hands its parts by name (core/saved_parts.mojo), any
     # other its blocks by index: the first block's name and the flags, chosen once
-    var parts = _saves_parts(plan.family)
-    var first_block = MEMBER_BLOCK_SAVED if parts else 0
+    var parts = _saves_parts(plan.family) or declared
+    var first_block = SEQ_BLOCK_DECLARED if declared else (MEMBER_BLOCK_SAVED if parts else 0)
     var walk_flags = 0 if parts else MEMBER_BLOCK_BY_INDEX
     var first = member_call_of(plan, state)
     first.block = first_block
@@ -2270,7 +2273,7 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
     if parts:
         # what the member gathered for this save is dropped (THE SAVED PARTS), once per saved state
         var over = member_call_of(plan, state)
-        over.block = MEMBER_BLOCK_SAVED
+        over.block = first_block
         over.flags = MEMBER_SAVED_RELEASE
         _ = member_call(plan.member, MEMBER_OP_EXPORT, over)
 
@@ -2608,6 +2611,16 @@ def _saves_whole(family: Int) -> Bool:
     return _saves_parts(family) or family == MEMBER_FAMILY_NN_SEQUENTIAL
 
 
+def _sequential_declared(plan: MemberPlan, state: Int) raises -> Bool:
+    """Whether a Sequential has layers or a configuration and no parameters yet (core/sequential_blocks.mojo). Once per
+    saved Sequential."""
+    var ask = member_call_of(plan, state)
+    ask.block = SEQ_BLOCK_DECLARED
+    ask.flags = MEMBER_SAVED_ASK
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+    return ask.out_cols > 0
+
+
 def _member_holds(plan: MemberPlan, state: Int) raises -> Bool:
     """Whether a state of a `_saves_whole` family holds more than its settings; False for every other family, one compare
     chain. A member's refusal is raised (a state that cannot be saved whole says why), never read as "holds nothing". Once
@@ -2622,7 +2635,8 @@ def _member_holds(plan: MemberPlan, state: Int) raises -> Bool:
             _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
         except error:
             if String(error).startswith("NotFittedError:"):
-                return False
+                # (lane w800: its layers and what configure was given, which its settings do not say)
+                return _sequential_declared(plan, state)
             raise error^
         return True
     ask.block = MEMBER_BLOCK_SAVED
