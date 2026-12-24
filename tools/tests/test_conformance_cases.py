@@ -1259,6 +1259,16 @@ def test_a_state_and_its_twin_are_made_with_one_stated_seed():
     assert cc._seed_stated(_tensor_layer(), []) == []
 
 
+def test_an_output_whose_own_values_state_an_infinity_is_not_judged_finite():
+    # lane w825, run r35: stats.arcsine.pdf's case expects inf at 0 and 1 and was judged finite beside it
+    expects = [{"of": "a", "finite": True}, {"of": "b", "finite": True, "shape": [2]}, {"of": "c", "finite": True}]
+    stated = [{"of": "a", "values": [0.5, "inf"]}, {"name": "b", "values": [float("nan"), 1.0]}, {"of": "c", "values": [1.0]}]
+    assert cc.without_stated_nonfinite(expects, stated) == [
+        {"of": "a", "answered": True}, {"of": "b", "shape": [2]}, {"of": "c", "finite": True}]
+    assert expects[0] == {"of": "a", "finite": True}
+    assert cc.without_stated_nonfinite(expects, []) == expects
+
+
 def test_a_call_given_out_answers_no_output_by_name():
     # lane w701b: the values are in the caller's array, so the schema's expectation is each output's absence
     f = {"arrays": [{"name": "x", "shape": "[n]"}, {"name": "out", "shape": "[n]", "optional": True, "inplace": True}],

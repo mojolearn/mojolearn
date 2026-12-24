@@ -1948,6 +1948,10 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
         bound = cc._bind({a.get("name"): a for a in f.get("arrays") or [] if isinstance(a, dict)}, arrays)
         marks = _tool("gen_function_schema").call_presence(schema_f, values, bound) if schema_f is not None else {}
         expects, undecided = cc.function_call_expects(f, cc.function_presence(marks), arrays)
+        stated = list(src.get("expect") or [])
+        if isinstance(src.get("verify"), dict):
+            stated += list(src["verify"].get("expect") or [])
+        expects = cc.without_stated_nonfinite(expects, stated)
         return expects, undecided, "" if expects else "every output undecided (%s)" % ", ".join(sorted(set(undecided)))
     call = src.get("call")
     estimator = src.get("estimator") or lane["name"]

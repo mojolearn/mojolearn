@@ -2457,6 +2457,27 @@ def _output_expect(o, dims, function=True, nonfinite=False, constant=None):
     return x
 
 
+def without_stated_nonfinite(expects, stated):
+    """The structure expectations `expects` ("of") less "finite" on each output whose own hand-written values among
+    `stated` (a source case's or a verify test's expectations, keyed "of" or "name") hold a NaN or an infinity: the
+    schema's docs name no such value there, the reference's answer has one, and those values judge it. (Run r35, lane
+    w825: stats.arcsine.pdf at its ends, a law's infinite support, censored rows: "is not finite" beside the "inf" the
+    same case expects.)"""
+    def nonfinite(v):
+        return v in ("inf", "-inf", "nan") if isinstance(v, str) else isinstance(v, float) and not math.isfinite(v)
+
+    held = {x.get("of", x.get("name")) for x in stated or [] if isinstance(x, dict) and isinstance(x.get("values"), list)
+            and any(nonfinite(v) for v in x["values"])}
+    out = []
+    for x in expects:
+        if x.get("finite") and x.get("of") in held:
+            x = {k: v for k, v in x.items() if k != "finite"}
+            if len(x) == 1:
+                x["answered"] = True
+        out.append(x)
+    return out
+
+
 class _Tally:
     """The counts of the summary, taken from the cases chosen (`count`)."""
 
@@ -3096,7 +3117,7 @@ def _function_candidates(world, f, entry, member_found, defaults):
         given = {v.get("key") for v in last.get("values") or [] if isinstance(v, dict)}
         presence = function_presence(defaults.get(f["path"]), given)
         expects, undecided = function_call_expects(f, presence, last.get("arrays"))
-        last["expect"] = expects + copy.deepcopy(list(carried))
+        last["expect"] = without_stated_nonfinite(expects, carried) + copy.deepcopy(list(carried))
         if "cpu" not in (f.get("devices") or ()):
             column = "gpu"
         case = {"name": _case_name("fn", f["path"]), "column": column if column in COLUMNS else "any",
