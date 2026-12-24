@@ -697,10 +697,16 @@ def _ks1(x, n, deriv):
     total, binom = mpf(0), mpf(1)
     for j in range(top + 1):
         a, b = x + mpf(j) / n, 1 - x - mpf(j) / n
-        if deriv:
+        if deriv and j == 0:
+            term = -n * b ** (n - 1)  # the term (1 - x)^n
+        elif deriv and b == 0:
+            term = mpf(0)  # x is this term's end: the slope from the right is the next piece's
+        elif deriv:
             term = a ** (j - 1) * b ** (n - j) + x * (j - 1) * a ** (j - 2) * b ** (n - j)
             if n - j >= 1:
                 term -= x * (n - j) * a ** (j - 1) * b ** (n - j - 1)
+        elif j == 0:
+            term = b ** n
         else:
             term = x * a ** (j - 1) * b ** (n - j)
         total += binom * term
