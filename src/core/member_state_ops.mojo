@@ -368,13 +368,41 @@ def member_state_hold_callers(entry: MemberStatePtr):
         return
     if (family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN) or (
             family == MEMBER_FAMILY_EXPLAIN and entry[].record.kind > 2):
-        # every other family holds no caller's estimator (the explainers that do not clone their model too); a stream
-        # its new values name is held beside what it holds
+        # every other family holds no caller's estimator (the explainers that do not clone their model too), but a Gaussian
+        # process and a kernel of kernels its kernels; a stream its new values name is held beside what it holds
+        if family == MEMBER_FAMILY_GP:
+            member_state_hold_more(entry, _kernels_named(entry))
         _seed_keep(entry)
         return
     var callers = member_host_caller_handles(entry[].record)
     _seed_want(entry, callers)
     _hold_exactly(entry, callers)
+
+
+def _is_kernel(entry: MemberStatePtr) -> Bool:
+    """Whether the state at `entry` is a Gaussian process kernel. Two compares."""
+    return entry[].family == MEMBER_FAMILY_GP and entry[].record.role == SCHEMA_ESTIMATOR_SPEC
+
+
+def _kernels_named(entry: MemberStatePtr) -> List[Int]:
+    """The live kernels the values of the Gaussian process state at `entry` name, and those of a replacement waiting on it
+    (lane w824): it HOLDS them, as scikit-learn's object keeps a reference, so a set_params of the kernel finds every
+    state made with it (`member_state_shared_written`) and the caller may free its own handle at once. A scan of a few
+    values, once per construction or set_params of a Gaussian process or a kernel of kernels. Never raises."""
+    var named = member_host_caller_handles(entry[].record)
+    if entry[].record.pending != 0:
+        try:
+            named.extend(member_host_caller_handles(member_state_find(entry[].record.pending)[].record))
+        except:
+            pass
+    var kernels = List[Int]()
+    for k in range(len(named)):  # small-loop(the states one state names: one or two)
+        try:
+            if _is_kernel(member_state_find(named[k])) and not _has(kernels, named[k]):
+                kernels.append(named[k])
+        except:
+            pass  # (gone: its construction copy is read)
+    return kernels^
 
 
 def _hold_exactly(entry: MemberStatePtr, want: List[Int]):
@@ -1713,8 +1741,10 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
                 pass  # the specification's refusal is the one reported
             raise error^
     member_host_lend_specs(values, e.name)
-    if e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN or e.family == MEMBER_FAMILY_ENSEMBLE:
-        # lane wire6: the caller's estimators held (w7-audit: an RFE over a search too, `member_state_hold_callers`)
+    if (e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN or e.family == MEMBER_FAMILY_ENSEMBLE
+            or e.family == MEMBER_FAMILY_GP):
+        # lane wire6: the caller's estimators held (w7-audit: an RFE over a search too, `member_state_hold_callers`;
+        # lane w824: a Gaussian process's kernels)
         member_state_hold_callers(member_state_at(e.family, handle))
     if e.family == MEMBER_FAMILY_CAUSAL:
         # lane wire-core2 (wire-core's doubt 2): a CAUSAL state copied its nested models' settings at its admission;

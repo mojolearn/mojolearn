@@ -2220,14 +2220,15 @@ def member_host_spec_nested_fit(mut record: MemberSchemaRecord, values: List[Sch
         if values[i].nested[0].role != SCHEMA_ESTIMATOR_SPEC:
             if keeps_others:
                 try:
-                    var other = member_state_find(Int(values[i].handles[0]))
+                    var other = member_state_find_held(Int(values[i].handles[0]))
                     if other[].record.named():
                         member_host_nested_fit(record, other[].record.index, other[].record.keys,
                                                other[].record.values)
                 except:
                     pass  # another library's state or a passthrough word: saved by its own route, as before
             continue
-        var entry = member_state_find(Int(values[i].handles[0]))
+        # lane w824: a kernel its caller freed while this state holds it (a set_params of the state reads it again)
+        var entry = member_state_find_held(Int(values[i].handles[0]))
         ref spec = entry[].record
         member_host_nested_fit(record, spec.index, spec.keys, spec.values)
         for n in range(len(spec.nested_index)):  # small-loop(the specification's own kept specifications)
