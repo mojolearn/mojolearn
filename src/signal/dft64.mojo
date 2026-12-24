@@ -1,96 +1,97 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""scipy.signal.minimum_phase (SciPy 1.18.1, _fir_filter_design.py; lane w752b, 2026-12-23) and the float64 transform it
-needs. The FFT family's transform is float32; this design takes the logarithm of a filter's response in its stop band,
-down to 1e-7 of its least value, which only float64 holds. It works on a filter's own n_fft numbers, never on a signal,
-and runs on the host with the other designs, every product pinned, so every machine makes the same words.
+"""THE FLOAT64 TRANSFORM OF THE FILTER DESIGNS, and the two designs made of it, scipy.signal.minimum_phase and firwin2's
+taps (SciPy 1.18.1, _fir_filter_design.py; lanes w752b and w783; on the call's column by lane w793, 2026-12-23). The FFT
+family's transform is float32; minimum_phase takes the logarithm of a filter's response in its stop band, down to 1e-7 of
+its least value, which only float64 holds, and a design's answer is float64.
 
-`dft64`: a power of two by radix-2 stages whose twiddles are the family's rule (x_fft/fft_plan.mojo `fft_cos_sin64`);
-another length by Bluestein's convolution over them. No state."""
-from core.host_parallel import host_parallelize
-from signal.poly_math import c64_scale
-from signal.sig_math import (
-    C64, PI64, c64_abs, c64_add, c64_conj, c64_mul, c64_sub, cospi64, exp64, log64, m64, sinpi64, sqrt64,
+`Dft64`: a power of two by radix-2 stages (Stockham's order), their angles the family's twiddle rule (dcos_sin), a table made
+once a call; another length by Bluestein's convolution over them, its filter transformed once a call. The steps are
+signal/design_cells.mojo's, run by signal/design_run.mojo: every column makes the same words. The numbers are a filter's own
+and never a signal's. No state."""
+from core.d64_words import D64_HALF, D64_ONE, dw, dv
+from signal.design_cells import (
+    DC_CAUSAL, DC_CHIRP_FILTER, DC_CHIRP_IN, DC_CHIRP_OUT, DC_COPY, DC_EXP, DC_LEAST, DC_LEAST_POSITIVE, DC_LIFT, DC_LOAD,
+    DC_LOG, DC_MESH, DC_MOST, DC_PRODUCT, DC_REAL, DC_RIPPLES, DC_SIZE, DC_SPECTRUM, DC_STAGE, DC_TAPS, DC_WAVE, StepArgs,
 )
-from x_fft.fft_plan import fft_cos_sin64
-
-#: The butterflies of a stage's one task
-comptime DFT_TASK = 4096
+from signal.design_run import DesignRun, design_fold_words
+from signal.sig_math import m64
 
 
-def _spun(t: Int, n: Int, inverse: Bool) -> C64:
-    """exp(-2 pi i t / n), or its conjugate."""
-    var cs = fft_cos_sin64(t % n, n)
-    return C64(cs[0], cs[1] if inverse else -cs[1])
+struct Dft64(ImplicitlyCopyable, Movable):
+    """The places of a transform of n complex values among a design's words: the wave, Bluestein's filter (none for a power of
+    two) and two arrays, p and q, that the stages write in turns."""
+    var n: Int
+    var top: Int
+    var wave: Int
+    var filter: Int
+    var p: Int
+    var q: Int
+    var end: Int
 
-
-def _stages(x: List[C64], inverse: Bool) -> List[C64]:
-    """The unscaled transform of a power of two (Stockham's order: each stage reads one list and writes the next)."""
-    var n = len(x)
-    var given = x.copy()
-    var half = n // 2
-    var span = 1  # the transforms already joined
-    while span < n:  # small-loop(the stages: at most 30)
-        var made = List[C64](length=n, fill=C64(Float64(0), Float64(0)))
-
-        def join(t: Int) {mut made, imm given, imm half, imm span, imm inverse}:
-            for i in range(t * DFT_TASK, min((t + 1) * DFT_TASK, half)):  # parallel: this task's butterflies
-                var k = i % span
-                var j = i // span
-                var v = c64_mul(given[i + half], _spun(k, 2 * span, inverse))
-                made[2 * j * span + k] = c64_add(given[i], v)
-                made[(2 * j + 1) * span + k] = c64_sub(given[i], v)
-
-        host_parallelize(join, (half + DFT_TASK - 1) // DFT_TASK, half * 60)
-        given = made^
-        span *= 2
-    return given^
-
-
-def dft64(x: List[C64], inverse: Bool) -> List[C64]:
-    """The transform of x, the inverse divided by its length."""
-    var n = len(x)
-    var made: List[C64]
-    var top = 1
-    while top < n:  # small-loop(the doublings)
-        top *= 2
-    if top == n:
-        made = _stages(x, inverse)
-    else:
-        while top < 2 * n - 1:  # small-loop(the doublings)
+    def __init__(out self, n: Int, at: Int):
+        self.n = n
+        var top = 1
+        while top < n:  # small-loop(the doublings)
             top *= 2
-        var zero = C64(Float64(0), Float64(0))
-        var a = List[C64](length=top, fill=zero)
-        var b = List[C64](length=top, fill=zero)
-        for k in range(n):  # small-loop(a design's numbers)
-            var w = _spun((k * k) % (2 * n), 2 * n, inverse)
-            a[k] = c64_mul(x[k], w)
-            b[k] = c64_conj(w)
-            if k > 0:
-                b[top - k] = b[k]
-        var fa = _stages(a, False)
-        var fb = _stages(b, False)
-        for i in range(top):  # small-loop(a design's numbers)
-            fa[i] = c64_mul(fa[i], fb[i])
-        var back = _stages(fa, True)
-        made = List[C64](capacity=n)
-        for k in range(n):  # small-loop(a design's numbers)
-            made.append(c64_scale(c64_mul(back[k], _spun((k * k) % (2 * n), 2 * n, inverse)), 1.0 / Float64(top)))
-    if inverse:
-        for k in range(n):  # small-loop(a design's numbers)
-            made[k] = c64_scale(made[k], 1.0 / Float64(n))
-    return made^
+        self.wave = at
+        if top != n:
+            while top < 2 * n - 1:  # small-loop(the doublings)
+                top *= 2
+        self.top = top
+        self.filter = self.wave + top
+        self.p = self.filter + (0 if top == n else 2 * top)
+        self.q = self.p + 2 * top
+        self.end = self.q + 2 * top
+
+    def other(self, at: Int) -> Int:
+        return self.q if at == self.p else self.p
+
+    def prepare[DEVICE: Bool](self, mut run: DesignRun[DEVICE]) raises:
+        """The wave and the filter, once a call."""
+        run.run[DC_WAVE](self.top // 2, 20 * self.top, StepArgs(self.wave, self.top))
+        if self.top != self.n:
+            run.run[DC_CHIRP_FILTER](self.top, 40 * self.top, StepArgs(self.p, self.top, self.n))
+            var at = self.stages(run, self.p, False)
+            run.run[DC_COPY](2 * self.top, 2 * self.top, StepArgs(at, self.filter))
+
+    def stages[DEVICE: Bool](self, mut run: DesignRun[DEVICE], src: Int, inverse: Bool) raises -> Int:
+        """The unscaled transform of the `top` values at src (p or q); answers its place, p or q."""
+        var at = src
+        var half = self.top // 2
+        var span = 1
+        while span < self.top:  # driver-loop: over the stages (at most 30)
+            var to = self.other(at)
+            run.run[DC_STAGE](half, 14 * half, StepArgs(at, to, half, span, self.wave, 1 if inverse else 0))
+            at = to
+            span *= 2
+        return at
+
+    def transform[DEVICE: Bool](self, mut run: DesignRun[DEVICE], src: Int, inverse: Bool) raises -> Int:
+        """The transform of the n values at src (p or q), the inverse not divided by n; answers its place, p or q."""
+        if self.top == self.n:
+            return self.stages(run, src, inverse)
+        var turned = 1 if inverse else 0
+        var to = self.other(src)
+        run.run[DC_CHIRP_IN](self.top, 50 * self.n, StepArgs(src, to, self.n, turned))
+        var at = self.stages(run, to, False)
+        run.run[DC_PRODUCT](self.top, 8 * self.top, StepArgs(at, self.filter, turned))
+        at = self.stages(run, at, True)
+        to = self.other(at)
+        run.run[DC_CHIRP_OUT](self.n, 50 * self.n, StepArgs(at, to, self.n, turned, d0=dw(1.0 / Float64(self.top))))
+        return to
 
 
-def _logs(size: List[Float64], by: Float64) -> List[C64]:
-    var v = List[C64](capacity=len(size))
-    for i in range(len(size)):  # small-loop(a design's numbers)
-        v.append(C64(m64(log64(size[i]), by), Float64(0)))
-    return v^
+def _numbers(words: List[UInt64]) -> List[Float64]:
+    var values = List[Float64](capacity=len(words))
+    for i in range(len(words)):  # small-loop(a copy of the taps)
+        values.append(dv(words[i]))
+    return values^
 
 
-def minimum_phase_taps(h: List[Float64], hilbert: Bool, n_fft_in: Int, half: Bool, mut asymmetric: Bool) raises -> List[Float64]:
+def minimum_phase_taps[DEVICE: Bool](h: List[Float64], hilbert: Bool, n_fft_in: Int, half: Bool,
+                                     mut asymmetric: Bool) raises -> List[Float64]:
     """minimum_phase; n_fft_in 0: SciPy's own length."""
     var n = len(h)
     if n <= 2:
@@ -112,68 +113,64 @@ def minimum_phase_taps(h: List[Float64], hilbert: Bool, n_fft_in: Int, half: Boo
             length *= 2
     if length < n:
         raise Error("ValueError: n_fft must be at least len(h)==" + String(n))
-    var x = List[C64](length=length, fill=C64(Float64(0), Float64(0)))
+    var given = List[UInt64](capacity=n)
     for i in range(n):  # small-loop(the taps)
-        x[i] = C64(h[i], Float64(0))
-    var spectrum = dft64(x, False)
-    var size = List[Float64](capacity=length)
-    var made: List[C64]
+        given.append(dw(h[i]))
+    var kept = n_half + n % 2 if half else n
+    # the words: the taps, the magnitudes, two folds' scratch, the two words of the ripples, the taps made, the transform
+    var size = n
+    var folds = size + length
+    var ripples = folds + 2 * design_fold_words(length)
+    var made = ripples + 2
+    var t = Dft64(length, made + kept)
+    var run = DesignRun[DEVICE](given^, t.end)
+    t.prepare(run)
+    var by = dw(1.0 / Float64(length))
+    run.run[DC_LOAD](length, length, StepArgs(0, n, t.p))
+    var at = t.transform(run, t.p, False)
+    run.run[DC_SIZE](length, 30 * length, StepArgs(at, size, 1 if hilbert else 0, n_half, length))
     if hilbert:
-        var most = Float64(0)
-        var least = Float64(0)
-        for k in range(length):  # small-loop(a design's numbers)
-            # the linear phase taken out: exp(2 pi i k n_half / length)
-            var v = c64_mul(spectrum[k], _spun(k * n_half, length, True)).re
-            size.append(v)
-            most = v if k == 0 else max(most, v)
-            least = v if k == 0 else min(least, v)
-        var dp = most - 1.0
-        var ds = 0.0 - least
-        var root = sqrt64(1.0 + dp + ds) + sqrt64(1.0 - dp + ds)
-        var scale = 4.0 / m64(root, root)
-        for k in range(length):  # small-loop(a design's numbers)
-            size[k] = sqrt64(m64(size[k] + ds, scale)) + 1e-10
-        made = dft64(_logs(size, Float64(1)), True)
-        var middle = length // 2
-        for k in range(length):  # small-loop(a design's numbers)
-            if k == 0 or k == middle:
-                made[k] = C64(Float64(0), Float64(0))
-            elif k > middle:
-                made[k] = C64(-made[k].re, -made[k].im)
-        made = dft64(made, False)
-        for k in range(length):  # small-loop(a design's numbers)
-            made[k] = c64_scale(_exp(made[k]), size[k])
+        var most = run.fold[DC_MOST](size, length, folds)
+        var least = run.fold[DC_LEAST](size, length, folds + design_fold_words(length))
+        run.run[DC_RIPPLES](1, 1, StepArgs(most, least, ripples))
+        run.run[DC_LIFT](length, 10 * length, StepArgs(size, ripples))
+        run.run[DC_LOG](length, 40 * length, StepArgs(size, at, -1, d0=D64_ONE))
     else:
-        var least = Float64(0)
-        for k in range(length):  # small-loop(a design's numbers)
-            var v = c64_abs(spectrum[k])
-            size.append(v)
-            if v > 0.0 and (least == 0.0 or v < least):
-                least = v
-        for k in range(length):  # small-loop(a design's numbers)
-            size[k] += m64(1e-7, least)
-        made = dft64(_logs(size, Float64(0.5) if half else Float64(1)), True)
-        # the causal part: the positive places twice, the negative ones not at all
-        var stop = length // 2
-        for k in range(length):  # small-loop(a design's numbers)
-            var by = Float64(2)
-            if k == 0 or (k == stop and length % 2 == 0):
-                by = 1.0
-            elif k > stop:
-                by = 0.0
-            made[k] = C64(m64(made[k].re, by), Float64(0))
-        made = dft64(made, False)
-        for k in range(length):  # small-loop(a design's numbers)
-            made[k] = _exp(made[k])
-    made = dft64(made, True)
-    var taps = List[Float64]()
-    for i in range(n_half + n % 2 if half else n):  # small-loop(the taps)
-        taps.append(made[i].re)
-    return taps^
+        var least = run.fold[DC_LEAST_POSITIVE](size, length, folds)
+        run.run[DC_LOG](length, 40 * length, StepArgs(size, at, least, d0=D64_HALF if half else D64_ONE))
+    at = t.transform(run, at, True)
+    run.run[DC_CAUSAL](length, 4 * length, StepArgs(at, length, 1 if hilbert else 0, d0=by))
+    at = t.transform(run, at, False)
+    run.run[DC_EXP](length, 80 * length, StepArgs(at, size if hilbert else -1))
+    at = t.transform(run, at, True)
+    run.run[DC_REAL](kept, kept, StepArgs(at, made, d0=by))
+    return _numbers(run.take(made, kept))
 
 
-def _exp(z: C64) -> C64:
-    """exp z; its angle in turns first, so that the sine and cosine reduce exactly."""
-    var size = exp64(z.re)
-    var t = z.im / PI64
-    return C64(m64(size, cospi64(t)), m64(size, sinpi64(t)))
+def sampled_taps[DEVICE: Bool](numtaps: Int, freq: List[Float64], gain: List[Float64], nyq: Float64, points: Int,
+                               window: List[Float64], antisymmetric: Bool) raises -> List[Float64]:
+    """firwin2's taps from its admitted points (freq rising, no two alike); `window` numtaps values, or none: the response at
+    points + 1 mesh frequencies, turned by the filter's delay, and the first taps of its inverse transform of 2 points
+    values, times the window. (points log points operations and not a sum over the mesh a tap: lane w793.)"""
+    var n = len(freq)
+    var length = 2 * points
+    var odd = 1 if antisymmetric else 0
+    var given = List[UInt64](capacity=2 * n + len(window))
+    for i in range(n):  # small-loop(the caller's breakpoints)
+        given.append(dw(freq[i]))
+    for i in range(n):  # small-loop(the caller's breakpoints)
+        given.append(dw(gain[i]))
+    for i in range(len(window)):  # small-loop(a copy of the window)
+        given.append(dw(window[i]))
+    # the words: the given points, the window, the mesh, the taps, the transform
+    var mesh = len(given)
+    var made = mesh + points + 1
+    var t = Dft64(length, made + numtaps)
+    var run = DesignRun[DEVICE](given^, t.end)
+    t.prepare(run)
+    run.run[DC_MESH](points + 1, 40 * points, StepArgs(mesh, points, n, 0, d0=dw(nyq)))
+    run.run[DC_SPECTRUM](length, 40 * length, StepArgs(mesh, t.p, points, numtaps, odd))
+    var at = t.transform(run, t.p, True)
+    run.run[DC_TAPS](numtaps, 4 * numtaps,
+                     StepArgs(at, made, numtaps, odd, 2 * n if len(window) > 0 else -1, d0=dw(1.0 / Float64(length))))
+    return _numbers(run.take(made, numtaps))
