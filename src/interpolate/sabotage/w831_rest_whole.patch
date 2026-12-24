@@ -1,0 +1,12 @@
+diff --git a/interpolate/curve_cells.mojo b/interpolate/curve_cells.mojo
+--- a/interpolate/curve_cells.mojo
++++ b/interpolate/curve_cells.mojo
+@@ -54,7 +54,7 @@
+     var c = w + a.i10 + Int(held[0]) * a.i7 + (before * a.i9 + after) * a.i11
+     var rest = dmul(weight, w[a.i1 + u])
+     for e in range(a.i5 + 1):
+-        rest = dsub(rest, dmul(held[1 + e], c[e * a.i7]))
++        _ = c[e * a.i7]  # SABOTAGE w831-rest-whole: the whole datum for what the spline leaves of it, both columns
+     w[a.i8 + u] = ddiv(rest, weight)
+
+
