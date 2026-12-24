@@ -5,8 +5,8 @@ for the whole solve; one launch an operation, the matrix-vector product the Lanc
 products the profile's entry, a scalar step one thread. The form of spectral/impl/sparse/solver/detail/lobpcg_device.mojo.
 
 HOST READS. `read` (the words W, once an iteration, for the stopping test), `fetch` (an answer, or the projected problem
-of a restart) and `put` / `load` (the start, a restart) wait; nothing else does, but `ritz` of more than XD_EIGH_ONE_BLOCK_N
-rows, whose eigensolver reads its own refusal word or its sweeps' convergence test (x_decomp/device.mojo `eigh_into`).
+of a restart) and `put` / `load` (the start, a restart) wait; nothing else does, but `ritz` asked again for a problem of 64
+rows or more that its tridiagonal solver refused: the Jacobi reads its convergence test before each sweep.
 
 LIFETIMES. The struct owns every buffer, view and staging buffer its launches read, and a handle on each of the matrix'
 buffers. An operand handed to an entry is a counted handle on one of those. A view made for one copy is named past that
@@ -22,15 +22,16 @@ from spectral.impl.sparse.solver.detail.lanczos import (
 )
 from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, OF_AT, OF_M
 from spectral.krylov_cells import (
-    KRY_PEAK_BLOCK, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_ritz_word,
-    kry_ritz_words, kry_step,
+    KRY_PEAK_BLOCK, KRY_RITZ_AGAIN, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell,
+    kry_ritz_word, kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import krylov_eigen, krylov_schur
 from spectral.spmv_order import IDN_SPMV_LANES
 from core.step_gate import step_gate_open_word
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.device import DevExec, EighTail, XD_EIGH_ONE_BLOCK_N
+from x_decomp.device import DevExec, EighTail
 from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
+from x_decomp.eigh_tridiag import EighTdScratch
 from x_decomp.lanczos_step import lz_break_word
 
 
@@ -99,6 +100,16 @@ def krylov_ritz_kernel(left: F32Ptr, z: F32Ptr, w: F32Ptr, status: I32Ptr, d: F3
             said.unsafe_store(t - first, word)
 
 
+def krylov_refused_kernel(info: F32Ptr, status: I32Ptr):
+    """The tridiagonal solver's refusal word (info[2]) as `ritz`'s verdict."""
+    if _gid() == 0:
+        status.unsafe_store(0, Int32(KRY_RITZ_AGAIN) if info.unsafe_load(2) != Float32(0.0) else Int32(0))
+
+
+#: below this many rows `ritz` runs the Jacobi in one launch: the tridiagonal solver's fewest rows
+comptime _ONE_BLOCK_ROWS = 64
+
+
 struct _SmallSolve(Movable):
     """The buffers of `ritz`'s eigensolver, made at a solve's first one for its most rows and kept: no iteration
     allocates. The launches of one solve are done before the next begins (the caller has read its verdict)."""
@@ -116,8 +127,27 @@ struct _SmallSolve(Movable):
         self.z = ctx.enqueue_create_buffer[DType.float32](rows * rows)
         self.status = ctx.enqueue_create_buffer[DType.int32](1)
         self.gate = step_gate_open_word(ctx)
-        self.scratch = ctx.enqueue_create_buffer[DType.float32](eigh_op_dense_words(1, min(rows, XD_EIGH_ONE_BLOCK_N)))
+        self.scratch = ctx.enqueue_create_buffer[DType.float32](eigh_op_dense_words(1, min(rows, _ONE_BLOCK_ROWS - 1)))
         self.tail = Optional[EighTail](None)
+
+
+struct _WideSolve(Movable):
+    """The buffers of `ritz`'s tridiagonal solver, made at a solve's first use of it for its most rows and kept, as
+    `_SmallSolve`'s."""
+    var rows: Int
+    var vectors: DeviceBuffer[DType.float32]
+    var values: DeviceBuffer[DType.float32]  # the values, then the order's positions
+    var info: DeviceBuffer[DType.float32]
+    var factor: DeviceBuffer[DType.float32]
+    var scratch: EighTdScratch
+
+    def __init__(out self, ctx: DeviceContext, rows: Int) raises:
+        self.rows = rows
+        self.vectors = ctx.enqueue_create_buffer[DType.float32](rows * rows)
+        self.values = ctx.enqueue_create_buffer[DType.float32](2 * rows)
+        self.info = ctx.enqueue_create_buffer[DType.float32](4)
+        self.factor = ctx.enqueue_create_buffer[DType.float32](1)  # the range scale's: each solve's own takes its place
+        self.scratch = EighTdScratch(ctx, rows)
 
 
 struct _DeviceCsr(Movable):
@@ -169,6 +199,7 @@ struct KrylovDeviceOps(KrylovOps):
     var ws_floats: Int  # the words of `ws` (`reserve` grows it)
     var staged: HostBuffer[DType.float32]  # `read`'s words
     var small: Optional[_SmallSolve]  # `ritz`'s buffers, for the solvers that ask for it
+    var wide: Optional[_WideSolve]  # and those of its problems of 64 rows or more
 
     def __init__(out self, ctx: DeviceContext, matrices: KrylovMatrices, sizes: List[Int], basis: Int) raises:
         """`basis`: the most rows of a matrix product's basis (the Arnoldi methods), 0 for a solver of dot products
@@ -201,6 +232,7 @@ struct KrylovDeviceOps(KrylovOps):
         self.ws_floats = floats
         self.staged = ctx.enqueue_create_host_buffer[DType.float32](KW_WORDS)
         self.small = Optional[_SmallSolve](None)
+        self.wide = Optional[_WideSolve](None)
         ctx.synchronize()  # the matrix' host words may go
 
     def _ptr(self, b: Int, at: Int) -> F32Ptr:
@@ -293,23 +325,42 @@ struct KrylovDeviceOps(KrylovOps):
     def eigen(mut self, n: Int, t: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises:
         krylov_eigen[True](n, t, w, v)
 
-    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int) raises:
+    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int,
+             again: Bool) raises:
         if not self.small or self.small.value().rows < max(q, d):
             self.small = Optional(_SmallSolve(self.ctx, max(q, d)))
         var c = self.f[src].copy()
         var w = self.small.value().w.copy()
         var z = self.small.value().z.copy()
         var status = self.small.value().status.copy()
-        if d <= XD_EIGH_ONE_BLOCK_N:
-            # linalg.eigh's solve of this size (x_decomp/device.mojo `_eigh_batch_enq`) on the solve's own buffers: enqueued
+        if DevExec.eigh_td_tried(d) and not again:
+            # linalg.eigh's first solve of this size (x_decomp/device.mojo `_eigh_td_try_dev`) without its wait: the refusal
+            # word becomes the verdict, and the launches after it run whatever it says (`eigh_td_enqueue`)
+            if not self.wide or self.wide.value().rows < max(q, d):
+                self.wide = Optional(_WideSolve(self.ctx, max(q, d)))
+            ref wide = self.wide.value()
+            wide.factor = DevExec._eigh_td_start_dev(self.ctx, c, d, wide.vectors, wide.values, wide.info, wide.scratch)
+            DevExec._eigh_td_finish_dev(self.ctx, wide.vectors, wide.values, wide.factor, w, z, d)
+            self.ctx.enqueue_function[krylov_refused_kernel](
+                wide.info.unsafe_ptr(), status.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+            )
+        elif d < _ONE_BLOCK_ROWS:
+            # the Jacobi in one launch (`_eigh_batch_enq`) on the solve's own buffers: enqueued. linalg.eigh takes this form
+            # up to XD_EIGH_ONE_BLOCK_N rows and one launch a round above, whose words are the same (x_decomp/rr_batch.mojo)
+            # but which reads its convergence before every sweep; at 63 rows a round is 12 steps of the one block, less than
+            # the launch pair a round costs there by that module's own bound (XD_EIGH_LAUNCH_PAIR_STEPS' note: 16 steps)
             var gate = self.small.value().gate.copy()
             var scratch = self.small.value().scratch.copy()
             eigh_op_dense(self.ctx, gate, c, w, z, status, 1, d,
                           scratch.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]())
         else:
+            # THE ONE SOLVE THAT WAITS: 64 rows or more whose tridiagonal solve refused (or a build without that solve). It is
+            # the round-robin Jacobi of x_decomp/device.mojo `DevExec._eigh_par_dev`, whose loop reads `_eigh_par_test`'s
+            # three words before each sweep to decide whether to queue another: how many sweeps a matrix takes is in its
+            # values, and a fixed count would queue all RR_EIGH_SWEEPS of them for every matrix
             var refused = Int32(0)
             try:
-                self.small.value().tail = DevExec.eigh_into(self.ctx, c, w, z, d)
+                self.small.value().tail = DevExec._eigh_jacobi_dev(self.ctx, c, w, z, d)
             except error:
                 self.ctx.synchronize()
                 if String(error).find("did not converge") < 0:

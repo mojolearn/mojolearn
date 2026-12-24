@@ -210,13 +210,16 @@ trait KrylovOps:
         matrix."""
         ...
 
-    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int) raises:
+    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int,
+             again: Bool) raises:
         """The step of a block solver's small problem (lane w833). Buffer src holds a symmetric d x d matrix C (written
         over), then a q x d matrix L. C = Z diag(w) Z^T by the library's one dense symmetric eigensolver on this column;
         buffer dst and the words said[said_at ..] become spectral/krylov_cells.mojo `kry_ritz_word`'s: the coefficients
-        and the diagonal of the k wanted pairs, then the eigenvalues and how many solves did not converge. A solve of at
-        most 32 rows is one launch and waits for nothing: the caller reads `said` with its next read, before it uses an
-        answer. The three buffers are different ones; q is the most rows the caller will ask for at first."""
+        and the diagonal of the k wanted pairs, then the eigenvalues and the solver's verdict (0, 1 not converged, or
+        KRY_RITZ_AGAIN). Nothing is waited for: the caller reads `said` with its next read, before it uses an answer. On
+        KRY_RITZ_AGAIN (the device's tridiagonal solver refused; the host column answers by itself) it puts src again and
+        asks with `again`, the solver every refusal falls back to. The three buffers are different ones; q is the most
+        rows the caller will ask for at first."""
         ...
 
     def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:

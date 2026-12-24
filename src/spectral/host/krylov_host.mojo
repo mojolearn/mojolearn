@@ -136,7 +136,9 @@ struct KrylovHostOps(KrylovOps):
     def eigen(mut self, n: Int, t: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises:
         krylov_eigen[False](n, t, w, v)
 
-    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int) raises:
+    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int,
+             again: Bool) raises:
+        # (`again` is the device's: `eigh_op_sym_host` takes its own fallback, so no verdict here asks for it)
         var values = List[Float32](length=d, fill=Float32(0.0))
         var vectors = List[Float32](length=d * d, fill=Float32(0.0))
         var w = f32_words(values)
