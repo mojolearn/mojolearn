@@ -296,6 +296,43 @@
       "outputs": [{"name": "w", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, radians a unit of time."}, {"name": "mag", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The magnitude, in dB."}, {"name": "phase", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The phase, in degrees."}]
     },
     {
+      "name": "place_poles",
+      "doc": "The gain K that gives A - B K the poles asked for (scipy.signal.place_poles): method 'YT' (Tits and Yang, the default) or 'KNV0' (Kautsky, Nichols and van Dooren, real poles only), both raising the determinant of the matrix of eigenvectors until it changes by less than rtol. Returns SciPy's bunch: gain_matrix, computed_poles, requested_poles, X, rtol and nb_iter. K is not unique for several inputs: the poles are the ones asked for, K's own numbers can differ from SciPy's. float64, on the CPU also in a GPU library, which says so in a notice. Raises ValueError for complex poles without their conjugates, a pole repeated more than rank(B) times, or a system whose poles cannot be placed. Example: for A = [[0, 1], [0, 0]], B = [[0], [1]] and the poles -1 and -2 the gain is [[2, 3]].",
+      "signature": ["A", "B", "poles", "method", "rtol", "maxiter", "*", "device"],
+      "python_result": "namespace",
+      "entry": {"operation": 25},
+      "arrays": [
+        {"name": "A", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The state matrix, (n, n)."},
+        {"name": "B", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "doc": "The input matrix, (n, p)."},
+        {"name": "poles", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: poles of dtype code {dtype} is not a number array", "doc": "The n poles, complex ones with their conjugates."}],
+      "params": [
+        {"name": "method", "type": "enum", "default": "YT", "pack": {"int": 70}, "spellings": {"YT": 0, "KNV0": 1}, "enum_text": "ValueError: The method keyword must be one of 'YT' or 'KNV0'", "kind_texts": ["ValueError: The method keyword must be one of 'YT' or 'KNV0'", "ValueError: The method keyword must be one of 'YT' or 'KNV0'", "ValueError: The method keyword must be one of 'YT' or 'KNV0'", "", "ValueError: The method keyword must be one of 'YT' or 'KNV0'"], "stage": "construct", "value": "str", "doc": "'YT' or 'KNV0'."},
+        {"name": "rtol", "type": "number", "default": 0.001, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.place_poles: rtol must be a real number, got {repr}", "TypeError: mojolearn.signal.place_poles: rtol must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The change of the determinant that ends the iteration, at most 1; a negative one makes maxiter iterations."},
+        {"name": "maxiter", "type": "number", "integral_only": true, "default": 30, "pack": {"int": 71}, "kind_texts": ["", "TypeError: mojolearn.signal.place_poles: maxiter must be an int, got {repr}", "TypeError: mojolearn.signal.place_poles: maxiter must be an int, got {repr}", "TypeError: mojolearn.signal.place_poles: maxiter must be an int, got {repr}", "TypeError: mojolearn.signal.place_poles: maxiter must be an int, got {repr}"], "stage": "construct", "value": "int", "doc": "The most iterations."},
+        "device"],
+      "outputs": [
+        {"name": "gain_matrix", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "K, (p, n)."},
+        {"name": "computed_poles", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The poles of A - B K, the real ones first."},
+        {"name": "requested_poles", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The poles asked for in the same order."},
+        {"name": "X", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The matrix of eigenvectors, X diag(poles) = (A - B K) X."},
+        {"name": "rtol", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The change reached: NaN where X is the identity, 0 where there is nothing to choose."},
+        {"name": "nb_iter", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The iterations made, with the same two cases."}]
+    },
+    {
+      "name": "closest_STFT_dual_window",
+      "doc": "The dual window of a short-time Fourier transform closest to a wished one (scipy.signal.closest_STFT_dual_window): of the windows that undo win at the step hop, the one with the least squared difference from desired_dual (None: ones), or with scaled=True from its best multiple. Returns (dual_win, alpha), alpha being that factor, 1 without scaling. A window whose steps add up to a constant answers ones. float64, complex128 for a complex window. Example: closest_STFT_dual_window([0.5, 1, 0.5, 0], 2) is ([1, 1, 1, 1], 1).",
+      "signature": ["win", "hop", "desired_dual", "*", "scaled", "device"],
+      "entry": {"operation": 26},
+      "arrays": [
+        {"like": "first_number", "name": "win", "doc": "The window, 1-D, real or complex."},
+        {"like": "second_number", "name": "desired_dual", "optional": true, "doc": "The wished window, win's length; None is ones."}],
+      "params": [
+        {"name": "hop", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!"], "stage": "construct", "value": "int", "doc": "The samples between two windows."},
+        {"name": "scaled", "type": "truthy", "default": true, "pack": {"int": 71}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Let the wished window be scaled."},
+        "device"],
+      "outputs": [{"name": "dual_win", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The dual window of alpha times win."}, {"name": "alpha", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The factor."}]
+    },
+    {
       "name": "find_peaks_cwt",
       "doc": "The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in place over the widths and stand above the noise. The transform (Mexican hat) has a device thread a point; the ridge lines are followed on the host, row after row, and a GPU library says so in a notice. wavelet must be None. Returns the peaks' places, in order.",
       "signature": ["vector", "widths", "wavelet", "max_distances", "gap_thresh", "min_length", "min_snr", "noise_perc", "window_size", "*", "device"],

@@ -117,6 +117,27 @@
      "expect": [{"name": "w", "values": [3.141592654], "tolerance": 1e-8}, {"name": "mag", "values": [-0.969100130], "tolerance": 1e-8}, {"name": "phase", "values": [-116.565051177], "tolerance": 1e-7}], "refusal": null},
     {"function": "signal.find_peaks_cwt", "fixture": "worked by hand: a symmetric bump about place 4: both widths' transforms are symmetric about it and rise to it from either side",
      "values": [{"key": "widths", "kind": "numbers", "tuple": [1, 2]}], "arrays": [{"key": "vector", "dtype": "F64", "rows": 9, "cols": 0, "data": [0.0, 0.0, 0.0, 1.0, 2.0, 1.0, 0.0, 0.0, 0.0]}],
-     "expect": [{"name": "peaks", "values": [4], "tolerance": 0}], "refusal": null}
+     "expect": [{"name": "peaks", "values": [4], "tolerance": 0}], "refusal": null},
+    {"function": "signal.place_poles", "fixture": "worked by hand: s^2 + k2 s + k1 = (s + 1) (s + 2)", "values": [],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.0, 1.0, 0.0, 0.0]}, {"key": "B", "dtype": "F64", "rows": 2, "cols": 1, "data": [0.0, 1.0]}, {"key": "poles", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1.0, -2.0]}],
+     "expect": [{"name": "gain_matrix", "values": [2, 3], "tolerance": 1e-12}, {"name": "computed_poles", "values": [-2, 0, -1, 0], "tolerance": 1e-12}, {"name": "requested_poles", "values": [-2, 0, -1, 0], "tolerance": 0}, {"name": "rtol", "values": [0], "tolerance": 0}, {"name": "nb_iter", "values": [0], "tolerance": 0}], "refusal": null},
+    {"function": "signal.place_poles", "fixture": "worked by hand: s^2 + 2 s + 2 has the roots -1 + i and -1 - i", "values": [],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.0, 1.0, 0.0, 0.0]}, {"key": "B", "dtype": "F64", "rows": 2, "cols": 1, "data": [0.0, 1.0]}, {"key": "poles", "dtype": "C128", "rows": 2, "cols": 0, "data": [-1.0, 1.0, -1.0, -1.0]}],
+     "expect": [{"name": "gain_matrix", "values": [2, 2], "tolerance": 1e-12}, {"name": "computed_poles", "values": [-1, -1, -1, 1], "tolerance": 1e-12}], "refusal": null},
+    {"function": "signal.place_poles", "fixture": "worked by hand: an input for every state: K = A - diag(poles), the poles rising", "values": [],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "B", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "poles", "dtype": "F64", "rows": 2, "cols": 0, "data": [3.0, 2.0]}],
+     "expect": [{"name": "gain_matrix", "values": [-1, 0, 0, -2], "tolerance": 1e-14}, {"name": "X", "values": [1, 0, 0, 0, 0, 0, 1, 0], "tolerance": 0}], "refusal": null},
+    {"function": "signal.place_poles", "fixture": "by definition: three states and two inputs by 'YT': the poles are the ones asked for", "values": [],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 3, "cols": 3, "data": [0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]}, {"key": "B", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "poles", "dtype": "F64", "rows": 3, "cols": 0, "data": [-1.0, -2.0, -3.0]}],
+     "expect": [{"name": "computed_poles", "values": [-3, 0, -2, 0, -1, 0], "tolerance": 1e-9}], "refusal": null},
+    {"function": "signal.place_poles", "fixture": "by definition: the same by 'KNV0'", "values": [{"key": "method", "kind": "str", "text": "KNV0"}],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 3, "cols": 3, "data": [0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]}, {"key": "B", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "poles", "dtype": "F64", "rows": 3, "cols": 0, "data": [-1.0, -2.0, -3.0]}],
+     "expect": [{"name": "computed_poles", "values": [-3, 0, -2, 0, -1, 0], "tolerance": 1e-9}], "refusal": null},
+    {"function": "signal.place_poles", "fixture": "SciPy 1.18 place_poles: a complex pole alone", "values": [],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.0, 1.0, 0.0, 0.0]}, {"key": "B", "dtype": "F64", "rows": 2, "cols": 1, "data": [0.0, 1.0]}, {"key": "poles", "dtype": "C128", "rows": 2, "cols": 0, "data": [-1.0, 1.0, -1.0, 0.0]}],
+     "expect": [], "refusal": "ValueError: Complex poles must come with their conjugates"},
+    {"function": "signal.closest_STFT_dual_window", "fixture": "worked by hand: a triangle at half its length adds up to 1 at every sample, so ones undo it", "values": [{"key": "hop", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "win", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.5, 1.0, 0.5, 0.0]}],
+     "expect": [{"name": "dual_win", "values": [1, 1, 1, 1], "tolerance": 1e-15}, {"name": "alpha", "values": [1], "tolerance": 1e-15}], "refusal": null}
   ]
 }

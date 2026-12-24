@@ -26,14 +26,16 @@ from signal.line_run import (
 )
 from signal.lti_fn import respond_steps_frequencies
 from signal.more_request import MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_complex, mo_list, mo_one, mo_whole_list, mo_word
+from signal.dual_window import closest_dual
+from signal.pole_place import place_poles
 from signal.poly_math import poly_roots
 from signal.result_put import put_complex, put_f64, put_number, put_vector
 from signal.samples_fn_entry import analog_frequencies
 from signal.sig_math import C64
 
 comptime SE_ABI = "mojolearn.signal.extra.v1"
-comptime SE_OPERATION_COUNT = 25
-comptime SE_OPERATIONS = "0 iirnotch -;1 iirpeak -;2 iircomb -;3 gammatone -;4 findfreqs -;5 band_stop_obj -;6 abcd_normalize -;7 choose_conv_method -;8 czt_points -;9 gauss_spline -;10 vectorstrength -;11 cspline1d -;12 cspline1d_eval -;13 qspline1d -;14 qspline1d_eval -;15 cspline2d -;16 qspline2d -;17 spline_filter -;18 symiirorder1 -;19 symiirorder2 -;20 whittaker_henderson -;21 firwin_2d -;22 dfreqresp -;23 dbode -;24 find_peaks_cwt -"
+comptime SE_OPERATION_COUNT = 27
+comptime SE_OPERATIONS = "0 iirnotch -;1 iirpeak -;2 iircomb -;3 gammatone -;4 findfreqs -;5 band_stop_obj -;6 abcd_normalize -;7 choose_conv_method -;8 czt_points -;9 gauss_spline -;10 vectorstrength -;11 cspline1d -;12 cspline1d_eval -;13 qspline1d -;14 qspline1d_eval -;15 cspline2d -;16 qspline2d -;17 spline_filter -;18 symiirorder1 -;19 symiirorder2 -;20 whittaker_henderson -;21 firwin_2d -;22 dfreqresp -;23 dbode -;24 find_peaks_cwt -;25 place_poles -;26 closest_STFT_dual_window -"
 comptime SE_ADDRESSES = 12
 comptime SE_INTS = 100
 comptime SE_FLOATS = 12
@@ -63,6 +65,8 @@ comptime SE_FIRWIN_2D = 21
 comptime SE_DFREQRESP = 22
 comptime SE_DBODE = 23
 comptime SE_FIND_PEAKS_CWT = 24
+comptime SE_PLACE_POLES = 25
+comptime SE_CLOSEST_DUAL = 26
 
 
 def _fs(q: FnIntPtr, f: FnF64Ptr) raises -> Float64:
@@ -217,6 +221,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         return respond_steps_frequencies[DEVICE](a, q, operation == SE_DBODE)
     if operation == SE_FIND_PEAKS_CWT:
         return ridge_peaks[DEVICE](a, q, f)
+    if operation == SE_PLACE_POLES:
+        return place_poles(a, q, f)
+    if operation == SE_CLOSEST_DUAL:
+        return closest_dual(a, q)
     # firwin_2d: lists 0 hsize, 1 fc; float 1 fs (word 0 given, float 0); words 1 circular, 2 pass_zero, 3 scale
     var size = mo_whole_list(a, q, 0, String("hsize"))
     if len(size) != 2:
@@ -242,7 +250,7 @@ def signal_extra_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, 
                                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.signal.extra.v1" on the column DEVICE names (module note)."""
     comptime assert SE_ADDRESSES == MO_ADDRESSES and SE_INTS == MO_INTS and SE_FLOATS == MO_FLOATS, "one request layout"
-    comptime assert SE_OPERATION_COUNT == SE_FIND_PEAKS_CWT + 1, "signal/extra_fn_entry.mojo: count"
+    comptime assert SE_OPERATION_COUNT == SE_CLOSEST_DUAL + 1, "signal/extra_fn_entry.mojo: count"
     try:
         if (na != SE_ADDRESSES or np != SE_INTS or nf != SE_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.signal extra entry: the request layout differs")

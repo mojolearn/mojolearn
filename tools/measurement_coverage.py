@@ -528,7 +528,7 @@ NOT_MEASURED = (
     *[("mojolearn.signal." + _name, "one chain a line, or one formula a point; no board dataset holds such a call")
       for _name in ("gauss_spline", "vectorstrength", "cspline1d", "cspline1d_eval", "qspline1d", "qspline1d_eval",
                     "cspline2d", "qspline2d", "spline_filter", "symiirorder1", "symiirorder2", "whittaker_henderson",
-                    "dfreqresp", "dbode", "find_peaks_cwt")],
+                    "dfreqresp", "dbode", "find_peaks_cwt", "place_poles", "closest_STFT_dual_window")],
     # lane w804 (2026-12-23): the rest of scipy.cluster.hierarchy
     *[("mojolearn.cluster.hierarchy." + _name, "linkage with its method word fixed (one body), timed by the agglomerative "
        "lanes") for _name in ("single", "complete", "average", "weighted", "centroid", "median", "ward")],
