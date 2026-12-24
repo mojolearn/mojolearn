@@ -873,11 +873,9 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
         else:
             v[_GROW] = _text("Lossguide")
             v[_MAX_LEAVES] = _int_value(_int_or(leaves, 31))
-        # min_samples_split: a node of fewer rows is a leaf; the learner's min_data_in_leaf makes a node of at most
-        # that many rows terminal (gbdt/options/catboost_options.mojo `min_data_in_leaf`), so it is
-        # min_samples_split - 1
+        # min_samples_split: a node of fewer rows is a leaf, which is min_data_in_leaf's own meaning
         var split = _host_value(e, finals, "min_samples_split")
-        v[_MIN_DATA] = _int_value(max(_int_or(split, 2) - 1, 1) if _sk_count(split) else 1)
+        v[_MIN_DATA] = _int_value(_int_or(split, 2) if _sk_count(split) else 1)
         v[_BFA] = _bool_value(_is_none(_host_value(e, finals, "init")))
     else:
         v[_N_EST] = _int_value(_int_or(_host_value(e, finals, "max_iter"), 100))
@@ -1557,7 +1555,12 @@ def gbdt_learner_config(v: List[SchemaValue]) -> GbdtConfig:
     var grow_code = _grow_code(grow)
     c.grow_code = grow_code if grow_code >= 0 else 0
     c.max_leaves = _int_unset(v[_MAX_LEAVES])
-    c.min_data_in_leaf = _int_or(v[_MIN_DATA], 1)
+    # THE MEANING OF min_data_in_leaf (lane w800) is CatBoost's documented one: no split is searched in a leaf of FEWER rows
+    # than this (its parameter reference; scikit-learn's min_samples_split reads the same way). The learner's word, on every
+    # column, is the largest leaf that is terminal (`leaf.size <= min_leaf_size`, the test of CatBoost's GPU trainer, whose
+    # own trees therefore stop one row earlier than its documentation says): one less, and never below 1, since a leaf of
+    # one row has no split. Converted here once per fit, for every column alike
+    c.min_data_in_leaf = max(_int_or(v[_MIN_DATA], 1) - 1, 1)
     var multi_output = _in(loss, _multi_output_losses())
     var multi_regression = _in(loss, _multi_regression_losses())
     var cosine = _is(score, "Cosine") or _is(score, "NewtonCosine")

@@ -94,7 +94,7 @@ def _alias_row(name: String, mut canonical: String, mut libraries: String, mut n
     # (name, canonical, libraries, note) of the rows whose meaning differs
     # (the notes as runtime Strings: their shared tails are joined once per lookup of an unknown key, never per
     # call that uses the canonical names)
-    var keep = String("use min_data_in_leaf, CatBoost's meaning: a leaf with at most that many rows is not split")
+    var keep = String("use min_data_in_leaf, CatBoost's meaning: a leaf with fewer than that many rows is not split")
     var gain = String("is a loss reduction; use min_split_gain, whose units follow score_function")
     var once = String("use feature_fraction, which samples features once per tree")
     var od = String("early stopping here is the overfitting detector: use od_type='Iter' and od_wait=<rounds>, with eval_set in fit")

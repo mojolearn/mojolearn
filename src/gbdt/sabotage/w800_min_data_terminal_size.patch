@@ -1,0 +1,9 @@
+diff --git a/gbdt/gbdt_schema.mojo b/gbdt/gbdt_schema.mojo
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1560,4 +1560,4 @@
+     # own trees therefore stop one row earlier than its documentation says): one less, and never below 1, since a leaf of
+     # one row has no split. Converted here once per fit, for every column alike
+-    c.min_data_in_leaf = max(_int_or(v[_MIN_DATA], 1) - 1, 1)
++    c.min_data_in_leaf = _int_or(v[_MIN_DATA], 1)  # SABOTAGE w800-min-data-terminal-size: the value is read as the largest terminal leaf (both columns)
+     var multi_output = _in(loss, _multi_output_losses())
