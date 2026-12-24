@@ -802,7 +802,7 @@ the measurements by label written; lane w753a added `find_objects`, `value_indic
 `distance_transform_cdt`'s metric, `binary_fill_holes` with any structure, `origin` and `axes`, `label` and
 `binary_fill_holes` up to eight dimensions and labels that broadcast. Of ndimage still to write: `affine_transform` above
 three dimensions and `zoom`, `map_coordinates`, the spline filters, `shift` and `rotate` above five (each refused in words
-that state the limit); complex inputs of the window filters, `shift` and `rotate`; `ndimage.label`'s mask and int32
+that state the limit); `ndimage.label`'s mask and int32
 passes on the device for one to three dimensions (`medimg/fn_entry.mojo` `_ndi_label`: two host passes over the elements,
 lane w641); `watershed_ift` on the device (its ties are the order of a serial queue: it runs on the CPU and says so in
 `core/host_ran.mojo`'s words). medimg's surface distances take their crossings from `image/ndi_distance.mojo`'s exact
