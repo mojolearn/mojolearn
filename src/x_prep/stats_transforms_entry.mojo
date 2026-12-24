@@ -14,7 +14,9 @@ elementwise transform, whose body the units call.
 
 THE OPERATIONS: 0 boxcox, 1 boxcox_llf, 2 boxcox_normmax, 3 boxcox_normplot, 4 yeojohnson, 5 yeojohnson_llf, 6 yeojohnson_normmax,
 7 yeojohnson_normplot, 8 probplot, 9 ppcc_max, 10 ppcc_plot, 11 lmoment, 12 expectile, 13 obrientransform, 14 sigmaclip,
-15 relative_risk, 16 relative_risk_confidence_interval, 17 odds_ratio, 18 odds_ratio_confidence_interval.
+15 relative_risk, 16 relative_risk_confidence_interval, 17 odds_ratio, 18 odds_ratio_confidence_interval, 19 poisson_means_test
+(its counts at ints 9 and 10, n1, n2 and diff the floats 0 .. 2), 20 logrank (the second sample at the weights' slot; the
+top-level logrank_test is lifelines', of durations with event flags, by weights and groups).
 THE REQUEST (descriptor; every array float64, borrowed for the call; the words named "as the measures'" are read by
 x_prep/stats_measures_entry.mojo's functions at the same places):
   addresses (SY_FN_ADDRESSES): 0 the sample, the sample list, or the table; 1 the weights; 2 a list of numbers (sparams, brack,
@@ -38,6 +40,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dgt, disnan, dlog, dlt,
     dmul, dneg, dsqrt, dsub, dv, dw,
 )
+from core.discrete_d64 import DISC_POISSON, disc_quantile
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, field_i64, fn_numbers, fn_shape_text
 from core.special_d64 import sd_ndtri
@@ -51,7 +54,7 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_ZERO
 from x_prep.stats_ktests import SK_DIST, SK_DIST_PPCC, SK_DIST_PPF
-from x_prep.stats_ktests_entry import _fill, _nan64, _reference
+from x_prep.stats_ktests_entry import _fill, _nan64, _reference, _two_fields
 from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _fsum_tree, _mint, _read_d, _sample_count, _samples_of, _second_array, _single_plan, _w32, _words,
     _NP_OMIT, _NP_RAISE, _Request,
@@ -61,14 +64,14 @@ from x_prep.stats_shares_entry import _lines64
 from x_prep.stats_summary_entry import _answer_shape, _blocks_of, _no_answer, _one_field, _paired_plan
 from x_prep.stats_transforms import (
     SY_BOUNDS, SY_CANDS, SY_CLIP, SY_CLIP_FLAG, SY_CLIP_STEP, SY_CLIP_SUM, SY_CLIP_TAKE, SY_CORRELATION, SY_EXPECTILE_STEP,
-    SY_EXPECTILE_SUM, SY_KEY, SY_LMOMENT, SY_LMOMENT_SUM, SY_LOGS, SY_MEAN, SY_MEDIANS, SY_MERGE, SY_OBRIEN, SY_ODDS, SY_POINTS,
+    SY_EXPECTILE_SUM, SY_ETEST, SY_LOGRANK, SY_LOGRANK_SUM, SY_POISSON, SY_KEY, SY_LMOMENT, SY_LMOMENT_SUM, SY_LOGS, SY_MEAN, SY_MEDIANS, SY_MERGE, SY_OBRIEN, SY_ODDS, SY_POINTS,
     SY_POWER, SY_POWER_FIN, SY_POWER_REC, SY_POWER_SUM, SY_RANGE, SY_RANGE_SUM, SY_REC, SY_ROOT_START, SY_ROOT_STEP, SY_SPREAD,
     SY_SPREAD_SUM, SY_START, SY_STATE, SY_STEP, SY_UNKEY, SYK_BOXCOX, SYK_PLAIN, SYK_YEOJOHNSON,
 )
 
 comptime SY_FN_ABI = "mojolearn.stats.transforms.v1"
-comptime SY_FN_OPERATION_COUNT = 19
-comptime SY_FN_OPERATIONS = "0 boxcox lmbda;1 boxcox_llf lmb;2 boxcox_normmax ymax;3 boxcox_normplot la;4 yeojohnson lmbda;5 yeojohnson_llf lmb;6 yeojohnson_normmax -;7 yeojohnson_normplot la;8 probplot -;9 ppcc_max -;10 ppcc_plot a;11 lmoment -;12 expectile alpha;13 obrientransform -;14 sigmaclip low;15 relative_risk -;16 relative_risk_confidence_interval confidence_level;17 odds_ratio -;18 odds_ratio_confidence_interval confidence_level"
+comptime SY_FN_OPERATION_COUNT = 21
+comptime SY_FN_OPERATIONS = "0 boxcox lmbda;1 boxcox_llf lmb;2 boxcox_normmax ymax;3 boxcox_normplot la;4 yeojohnson lmbda;5 yeojohnson_llf lmb;6 yeojohnson_normmax -;7 yeojohnson_normplot la;8 probplot -;9 ppcc_max -;10 ppcc_plot a;11 lmoment -;12 expectile alpha;13 obrientransform -;14 sigmaclip low;15 relative_risk -;16 relative_risk_confidence_interval confidence_level;17 odds_ratio -;18 odds_ratio_confidence_interval confidence_level;19 poisson_means_test diff;20 logrank -"
 comptime SY_FN_ADDRESSES = 4
 comptime SY_FN_INTS = 34
 comptime SY_FN_FLOATS = 6
@@ -1098,6 +1101,99 @@ def _odds_interval(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     _interval(low, high, result)
 
 
+# ---------------------------------------------------------------- poisson_means_test, logrank
+
+
+def _poisson_means(q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.poisson_means_test (the E-test): the masses of the pairs of counts at least as extreme as the sample's."""
+    var k1 = q[9]
+    var k2 = q[10]
+    var n1 = f[0]
+    var n2 = f[1]
+    var diff = f[2]
+    if k1 < 0 or k2 < 0:
+        raise Error("ValueError: `k1` and `k2` must be greater than or equal to 0.")
+    if not (n1 > 0.0 and n2 > 0.0):
+        raise Error("ValueError: `n1` and `n2` must be greater than 0.")
+    if not (diff >= 0.0):
+        raise Error("ValueError: diff must be greater than or equal to 0.")
+    var fields = _two_fields()
+    var scalar = List[Int]()
+    var rate = Float64(k1 + k2) / (n1 + n2) - diff * n1 / (n1 + n2)
+    if rate <= 0.0:
+        _fill(fields.alloc(0, scalar), 1, 0.0)
+        _fill(fields.alloc(1, scalar), 1, 1.0)
+        _mint(result, fields)
+        return
+    var one = Float64(k1)
+    var two = Float64(k2)
+    var statistic = ddiv(dw(one / n1 - two / n2 - diff), dsqrt(dw(one / (n1 * n1) + two / (n2 * n2))))
+    var means: List[D64] = [dw(n1 * (rate + diff)), dw(n2 * rate)]
+    var lows = List[D64]()
+    var counts = List[Int]()
+    for mean in means:  # small-loop(the two counts)
+        var low = disc_quantile[DISC_POISSON](dw(1.0e-10), mean, D64_ZERO, D64_ZERO)
+        var high = disc_quantile[DISC_POISSON](dw(1.0 - 1.0e-16), mean, D64_ZERO, D64_ZERO)
+        lows.append(low)
+        counts.append(Int(dv(high) - dv(low)) + 1)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners = List[Int]()
+    var meanw = _words(prog, means)
+    var loww = _words(prog, lows)
+    var par: List[D64] = [dw(n1), dw(n2), dw(diff), statistic, lows[0], lows[1]]
+    var parw = _words(prog, par)
+    var first = prog.work(2 * counts[0])
+    prep_program_stage(prog.program, SY_POISSON, counts[0], meanw, loww, first)
+    var second = prog.work(2 * counts[1])
+    prep_program_stage(prog.program, SY_POISSON, counts[1], meanw + 2, loww + 2, second)
+    var rows = prog.work(2 * counts[1])
+    prep_program_stage(prog.program, SY_ETEST, counts[1], parw, first, second, counts[0], q[_Q_ALT], rows)
+    var o = prog.alloc(2)
+    prep_program_stage(prog.program, SY_SPREAD, 1, rows, counts[1], o)
+    var ran = _run(prog, owners)
+    _fill(fields.alloc(0, scalar), 1, dv(statistic))
+    _copy_words(fields.alloc(1, scalar), ran.address(), o, 2)
+    _ = ran^  # read above
+    _mint(result, fields)
+
+
+def _logrank(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.logrank of two samples without censored values."""
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    if len(xa.dims) != 1 or len(ya.dims) != 1:
+        raise Error("ValueError: `" + String("x" if len(xa.dims) != 1 else "y") + "` must be a one-dimensional sequence.")
+    var nx = xa.count()
+    var ny = ya.count()
+    var fields = _two_fields()
+    var scalar = List[Int]()
+    if nx == 0 or ny == 0:
+        _fill(fields.alloc(0, scalar), 1, _nan64())
+        _fill(fields.alloc(1, scalar), 1, _nan64())
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [xa.address, ya.address]
+    var x = enc_input(prog, 2 * nx, 0)
+    var y = enc_input(prog, 2 * ny, 1)
+    var rx = _ranges(prog, x, nx, 1, SYK_PLAIN)
+    var ry = _ranges(prog, y, ny, 1, SYK_PLAIN)
+    var nb = _blocks_of(nx + ny)
+    var rec = prog.work(4 * nb)
+    prep_program_stage(prog.program, SY_LOGRANK_SUM, nb, _sorted64(prog, x, nx, 1), nx, _sorted64(prog, y, ny, 1), ny, rec)
+    var o = prog.alloc(4)
+    prep_program_stage(prog.program, SY_LOGRANK, 1, rec, nb, nx, q[_Q_ALT], o, o + 2)
+    var ran = _run(prog, owners)
+    var arena = ran.address()
+    if _w32(arena, rx.nans) != 0.0 or _w32(arena, ry.nans) != 0.0:
+        raise Error("ValueError: `" + String("x" if _w32(arena, rx.nans) != 0.0 else "y") + "` must not contain nan.")
+    _copy_words(fields.alloc(0, scalar), arena, o, 2)
+    _copy_words(fields.alloc(1, scalar), arena, o + 2, 2)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1148,6 +1244,10 @@ def stats_transforms_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
             _odds_ratio(a, q, result)
         elif operation == 18:
             _odds_interval(a, q, f, result)
+        elif operation == 19:
+            _poisson_means(q, f, result)
+        elif operation == 20:
+            _logrank(a, q, result)
         else:
             raise Error("RuntimeError: unknown stats transforms function " + String(operation))
         return 0

@@ -608,6 +608,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `fit` and `nnlf`, and by name in `ks_1samp`, `kstest` and `cramervonmises`; and the discrete `betabinom`, `betanbinom`,
   `boltzmann`, `dlaplace`, `logser`, `nhypergeom`, `planck`, `skellam`, `yulesimon`, `zipf` and `zipfian`.
 - **`stats.skewtest` and `stats.kurtosistest`**, the two halves of `normaltest`, with `alternative`.
+- **Power transforms and probability plots in `stats`**: `boxcox` and `yeojohnson` with their `_llf`, `_normmax` and `_normplot`,
+  `probplot`, `ppcc_max` and `ppcc_plot` (the points of each plot; nothing is drawn); the estimates `lmoment`, `expectile`,
+  `sigmaclip` and `obrientransform`; the tests `poisson_means_test` and `logrank`; `stats.contingency.relative_risk` and
+  `odds_ratio`, each result with its `confidence_interval`.
 - **The incomplete beta function at large shapes** (`special.betainc`, `betaincc`, `stdtr`, `fdtr`, `fdtrc`, the
   Student, F, beta and binomial tails of `stats` and of every statistics test) takes the large-parameter forms SciPy
   takes there: the uniform asymptotic expansion for both shapes large near the mean and the expansion in one large

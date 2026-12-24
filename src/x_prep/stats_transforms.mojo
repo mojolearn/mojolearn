@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE UNITS OF THE POWER TRANSFORMS, THE PROBABILITY PLOTS AND THE ESTIMATES FROM ORDER STATISTICS (lane w803, 2026-12-23):
 scipy.stats `boxcox`, `boxcox_llf`, `boxcox_normmax`, `boxcox_normplot`, their Yeo-Johnson twins, `probplot`, `ppcc_max`,
-`ppcc_plot`, `lmoment`, `expectile`, `obrientransform` and `sigmaclip`, in the prep lane's program model
+`ppcc_plot`, `lmoment`, `expectile`, `obrientransform`, `sigmaclip`, `poisson_means_test` and `logrank`, in the prep lane's program model
 (x_prep/common.mojo). x_prep/stats_transforms_entry.mojo stages them. Their op words are further rows of the summary
 statistics' kind of the stage table (x_prep/stage_split.mojo): no kind is added.
 
@@ -35,9 +35,11 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
     dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dmin, dmax, disnan,
 )
+from core.discrete_d64 import DISC_POISSON, disc_pmf
 from core.noncentral_hyper_d64 import fisher_solve
 from core.special_d64 import sd_expm1, sd_log1p, sd_ndtri
 from core.special_dist_d64 import sx_boxcox
+from core.tails_d64 import d_normal_p
 
 comptime SY_BASE = SJ_BASE + SJ_N
 comptime SY_KEY = SY_BASE + 0
@@ -71,7 +73,11 @@ comptime SY_EXPECTILE_SUM = SY_BASE + 28
 comptime SY_EXPECTILE_STEP = SY_BASE + 29
 comptime SY_START = SY_BASE + 30
 comptime SY_ODDS = SY_BASE + 31
-comptime SY_N = 32
+comptime SY_POISSON = SY_BASE + 32
+comptime SY_ETEST = SY_BASE + 33
+comptime SY_LOGRANK_SUM = SY_BASE + 34
+comptime SY_LOGRANK = SY_BASE + 35
+comptime SY_N = 36
 
 #: what a kind is over: log x, sign(x) log(1 + |x|), or x itself (the range's sums alone)
 comptime SYK_BOXCOX = 0
@@ -822,6 +828,87 @@ def sy_odds_unit(t: Int, f: FP, q: IP):
                                             _get_d(f, par + 10), which))
 
 
+# ---------------------------------------------------------------- poisson_means_test, logrank
+
+
+def sy_poisson_unit(t: Int, f: FP, q: IP):
+    """q = [PAR, LOW, DST]; t = place: the mass of the Poisson law of mean PAR at LOW + t (LOW a word)."""
+    _put_d(f, p(q, 2) + 2 * t, disc_pmf[DISC_POISSON](dadd(_get_d(f, p(q, 1)), dfrom_int(t)), _get_d(f, p(q, 0)), D64_ZERO,
+                                                     D64_ZERO))
+
+
+def sy_etest_unit(t: Int, f: FP, q: IP):
+    """q = [PAR, ONE, TWO, count, ALT, DST]; t = place of the second count. Over the first counts the masses (ONE) of those whose
+    statistic is at least as extreme as the sample's, times the second's (TWO). PAR: n1, n2, diff, the sample's statistic, the two
+    first places. The statistic is formed in SciPy's order of operations, so a tie with the sample's is one here too."""
+    var par = p(q, 0)
+    var n1 = _get_d(f, par)
+    var n2 = _get_d(f, par + 2)
+    var diff = _get_d(f, par + 4)
+    var seen = _get_d(f, par + 6)
+    var first = _get_d(f, par + 8)
+    var alt = p(q, 4)
+    var two = ddiv(dadd(_get_d(f, par + 10), dfrom_int(t)), n2)
+    var part = ddiv(two, n2)
+    var total = D64_ZERO
+    for i in range(p(q, 3)):  # the first counts
+        var one = ddiv(dadd(first, dfrom_int(i)), n1)
+        var z = ddiv(dsub(dsub(one, two), diff), dsqrt(dadd(ddiv(one, n1), part)))
+        var beyond = dge(dabs(z), dabs(seen)) if alt == 0 else (dle(z, seen) if alt == 1 else dge(z, seen))
+        if beyond:
+            total = dadd(total, _get_d(f, p(q, 1) + 2 * i))
+    _put_d(f, p(q, 5) + 2 * t, dmul(total, _get_d(f, p(q, 2) + 2 * t)))
+
+
+@always_inline
+def _place_of(f: FP, at: Int, n: Int, x: D64, past: Bool) -> Int:
+    """How many of the n sorted values at `at` are below x, or (`past`) at most x."""
+    var lo = 0
+    var hi = n
+    while lo < hi:  # small-loop(a binary search)
+        var mid = (lo + hi) // 2
+        var v = _get_d(f, at + 2 * mid)
+        if (not dgt(v, x)) if past else dlt(v, x):
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+def sy_logrank_sum_unit(t: Int, f: FP, q: IP):
+    """q = [X, nx, Y, ny, REC]; t = block over both sorted samples, X's places first. Each value's share, one over how many are equal
+    to it, of its time's term: the deaths expected in X, and their variance."""
+    var nx = p(q, 1)
+    var ny = p(q, 3)
+    var expected = D64_ZERO
+    var variance = D64_ZERO
+    for i in range(t * SU_BLOCK, min(nx + ny, (t + 1) * SU_BLOCK)):  # one block's values
+        var x = _get_d(f, p(q, 0) + 2 * i) if i < nx else _get_d(f, p(q, 2) + 2 * (i - nx))
+        var x0 = _place_of(f, p(q, 0), nx, x, False)
+        var y0 = _place_of(f, p(q, 2), ny, x, False)
+        var deaths = _place_of(f, p(q, 0), nx, x, True) - x0 + _place_of(f, p(q, 2), ny, x, True) - y0
+        var risk = nx - x0 + ny - y0
+        var share = ddiv(dfrom_int(nx - x0), dfrom_int(risk))
+        expected = dadd(expected, share)
+        if risk > 1:
+            var other = ddiv(dfrom_int(ny - y0), dfrom_int(risk))
+            variance = dadd(variance, dmul(dmul(share, other), ddiv(dfrom_int(risk - deaths), dfrom_int(risk - 1))))
+    _put_d(f, p(q, 4) + 4 * t, expected)
+    _put_d(f, p(q, 4) + 4 * t + 2, variance)
+
+
+def sy_logrank_unit(t: Int, f: FP, q: IP):
+    """q = [REC, nb, nx, ALT, STAT, PV]; t = 0. (X's deaths less those expected) / the root of the variance, and its normal p-value."""
+    var expected = D64_ZERO
+    var variance = D64_ZERO
+    for b in range(p(q, 1)):  # the blocks
+        expected = dadd(expected, _get_d(f, p(q, 0) + 4 * b))
+        variance = dadd(variance, _get_d(f, p(q, 0) + 4 * b + 2))
+    var z = ddiv(dsub(dfrom_int(p(q, 2)), expected), dsqrt(variance))
+    _put_d(f, p(q, 4), z)
+    _put_d(f, p(q, 5), d_normal_p(z, p(q, 3)))
+
+
 @always_inline
 def run_sy_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == SY_KEY:
@@ -884,3 +971,11 @@ def run_sy_unit[OP: Int](t: Int, f: FP, q: IP):
         sy_start_unit(t, f, q)
     elif OP == SY_ODDS:
         sy_odds_unit(t, f, q)
+    elif OP == SY_POISSON:
+        sy_poisson_unit(t, f, q)
+    elif OP == SY_ETEST:
+        sy_etest_unit(t, f, q)
+    elif OP == SY_LOGRANK_SUM:
+        sy_logrank_sum_unit(t, f, q)
+    elif OP == SY_LOGRANK:
+        sy_logrank_unit(t, f, q)

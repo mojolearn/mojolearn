@@ -14,6 +14,7 @@
     "params": {
       "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which a sample runs (an int, a tuple of ints, or None, which flattens the array)."},
       "nan_policy": {"type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "'propagate' gives NaN for a sample holding a NaN, 'omit' leaves NaNs out, 'raise' refuses."},
+      "alternative": {"type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: Alternative must be one of 'two-sided', 'less' or 'greater'.", "ValueError: Alternative must be one of 'two-sided', 'less' or 'greater'.", "ValueError: Alternative must be one of 'two-sided', 'less' or 'greater'.", "", "ValueError: Alternative must be one of 'two-sided', 'less' or 'greater'."], "enum_text": "ValueError: Alternative must be one of 'two-sided', 'less' or 'greater'.", "stage": "fit", "value": "str", "doc": "The alternative hypothesis: 'two-sided', 'less' or 'greater'."},
       "keepdims": {"type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Keep the reduced axis with length one."},
       "lmb": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: lmb must be a number, got {repr}", "TypeError: lmb must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The transform's parameter lambda."},
       "lmbda": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 28, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: lmbda must be a number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "The transform's parameter lambda; None takes the one of the largest likelihood and answers it too."},
@@ -215,6 +216,39 @@
         {"name": "upper", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The last upper limit."}
       ],
       "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "poisson_means_test",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Test whether two Poisson counts come from means that differ by diff (scipy.stats.poisson_means_test, the E-test): k1 events in a sample of size n1 and k2 in one of size n2. The p-value sums the probabilities of every pair of counts at least as extreme, under the rate the null hypothesis estimates. Example: poisson_means_test(0, 100, 3, 100) has statistic -1.7320508075688772 and pvalue 0.08837900929018157.",
+      "signature": ["k1", "n1", "k2", "n2", "*", "diff", "alternative", "device"],
+      "entry": {"operation": 19}, "arrays": [],
+      "params": [
+        {"name": "k1", "type": "number", "default": null, "required": true, "pack": {"int": 9}, "truncate": true, "kind_texts": ["", "", "TypeError: `k1` and `k2` must be integers.", "TypeError: `k1` and `k2` must be integers.", "TypeError: `k1` and `k2` must be integers."], "stage": "fit", "value": "int", "doc": "The events in the first sample."},
+        {"name": "n1", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: n1 must be a number, got {repr}", "TypeError: n1 must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The first sample's size."},
+        {"name": "k2", "type": "number", "default": null, "required": true, "pack": {"int": 10}, "truncate": true, "kind_texts": ["", "", "TypeError: `k1` and `k2` must be integers.", "TypeError: `k1` and `k2` must be integers.", "TypeError: `k1` and `k2` must be integers."], "stage": "fit", "value": "int", "doc": "The events in the second sample."},
+        {"name": "n2", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: n2 must be a number, got {repr}", "TypeError: n2 must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The second sample's size."},
+        {"name": "diff", "type": "number", "default": 0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: diff must be a number, got {repr}", "TypeError: diff must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The difference of the two rates under the null hypothesis, not negative."},
+        "alternative", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The pivot statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: Alternative must be one of 'two-sided', 'less' or 'greater'."}}
+    },
+    {
+      "name": "logrank",
+      "python_bunch": {"name": "LogRankResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Log-rank test of two samples of survival times without censored ones (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. For right-censored times use logrank_test, which takes durations with their event flags. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.",
+      "signature": ["x", "y", "alternative", "*", "device"],
+      "entry": {"operation": 20},
+      "arrays": [{"like": "x", "doc": "The first sample's times, one-dimensional."}, {"like": "x", "name": "y", "role": "y", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample's times."}],
+      "params": ["alternative", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic, positive when x's deaths come sooner than expected."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the normal distribution."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: Alternative must be one of 'two-sided', 'less' or 'greater'."}}
     }
   ]
 }

@@ -498,11 +498,14 @@ dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss, irwinhall, ksone, kstwo
 studentized_range; discrete laws nchypergeom_fisher, nchypergeom_wallenius, poisson_binom; laws of vectors and matrices
 matrix_t, normal_inverse_gamma, random_table, uniform_direction; the new infrastructure rv_continuous, rv_discrete,
 rv_histogram, Normal, Uniform, Binomial, Logistic, Mixture, Covariance, CensoredData, make_distribution, order_statistic,
-truncate, abs, exp, log; tests bws_test, poisson_means_test, multiscale_graphcorr, monte_carlo_test, BootstrapMethod, power,
-logrank, spearmanrho; estimates quantile, estimated_cdf, expectile, lmoment, obrientransform, sigmaclip, fit, bayes_mvs,
-mvsdist, sobol_indices, gaussian_kde; transforms boxcox, boxcox_llf, boxcox_normmax, yeojohnson, yeojohnson_llf,
-yeojohnson_normmax, boxcox_normplot, yeojohnson_normplot, ppcc_max, ppcc_plot, probplot; contingency.relative_risk,
-contingency.odds_ratio; FitError and the three warnings; qmc.QMCEngine.
+truncate, abs, exp, log, FitError and the three warnings, qmc.QMCEngine (another lane's); tests bws_test,
+multiscale_graphcorr, monte_carlo_test, BootstrapMethod (and `method=` given such an object), power, spearmanrho; estimates
+quantile, estimated_cdf, fit, bayes_mvs, mvsdist, sobol_indices, gaussian_kde; logrank of right-censored samples (it waits for
+CensoredData; logrank_test takes event flags). The bodies of nchypergeom_fisher and nchypergeom_wallenius are written
+(`core/noncentral_hyper_d64.mojo`): the laws need a fourth shape parameter in the two distribution tables.
+Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
+expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
+(`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).
 Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
 distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
 `function_templates/stats_continuous.json`), all by name in ks_1samp and kstest. Completed by its audit lane w745a (written, not
