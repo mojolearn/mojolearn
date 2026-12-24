@@ -75,7 +75,9 @@ from tokenizer.text_features_schema import (
     TF_WORDS, TF_TAIL_ENCODING, TF_TAIL_PATTERN, TF_TAIL_STOP_KIND, TF_TAIL_STOP_COUNT, TF_TAIL_VOCAB_KIND,
     TF_TAIL_VOCAB_COUNT, TF_TAIL_FIRST,
 )
-from x_prep.tfidf_body import tfidf_idf, tfidf_csr_host, tfidf_csr_device, csr_document_frequency, TFIDF_NORM_NONE
+from x_prep.tfidf_body import (
+    tfidf_idf, tfidf_csr_host, tfidf_csr_device, tfidf_fit_device, csr_document_frequency, TFIDF_NORM_NONE,
+)
 
 comptime TF_FAMILY = 78
 comptime TF_KIND_COUNT_VECTORIZER = 0
@@ -482,12 +484,17 @@ def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) rai
     _ = len(slot[].weights)
 
 
-def _fit_idf(slot: _SlotPtr, df: List[Int], n_samples: Int):
-    """TfidfTransformer.fit's idf_ (use_idf), each column by `tfidf_idf`."""
+def _fit_idf(slot: _SlotPtr, n_samples: Int, cols: Int, indptr: Int, indices: Int) raises:
+    """TfidfTransformer.fit's idf_ (use_idf), each column by `tfidf_idf` of the rows of the CSR that store it, on this
+    library's column (lane w830: the counts and the logarithms on the device on a GPU column)."""
     var smooth = _w(slot, TF_W_SMOOTH, 1.0) != 0.0
-    slot[].idf = List[Float32](length=len(df), fill=Float32(0))
-    var cols = len(df)
+    slot[].idf = List[Float32](length=cols, fill=Float32(0))
     var idf_at = Int(slot[].idf.unsafe_ptr())
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        tfidf_fit_device(n_samples, cols, indptr, indices, smooth, idf_at)
+        return
+    var df = List[Int]()
+    csr_document_frequency(n_samples, cols, indptr, indices, df)
     var df_at = Int(df.unsafe_ptr())
     var items = (cols + _CONVERT_BLOCK - 1) // _CONVERT_BLOCK
 
@@ -501,6 +508,7 @@ def _fit_idf(slot: _SlotPtr, df: List[Int], n_samples: Int):
 
     if items > 0:
         host_parallelize(_block, items, cols * 16)
+    _ = len(df)  # read through its address by the tasks above
 
 
 def _not_fitted(slot: _SlotPtr, what: String) raises:
@@ -539,10 +547,8 @@ def _count_fit(slot: _SlotPtr, call: _CallPtr, transform: Bool) raises:
     if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
         var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
         if use_idf:
-            var df = List[Int]()
-            csr_document_frequency(len(lengths), len(slot[].vocab.terms), Int(slot[].indptr.unsafe_ptr()),
-                                   Int(slot[].indices.unsafe_ptr()), df)
-            _fit_idf(slot, df, len(lengths))
+            _fit_idf(slot, len(lengths), len(slot[].vocab.terms), Int(slot[].indptr.unsafe_ptr()),
+                     Int(slot[].indices.unsafe_ptr()))
         else:
             slot[].idf = List[Float32]()
         slot[].fit_norm = Int(_w(slot, TF_W_NORM, 1.0))
@@ -729,9 +735,9 @@ def _transformer_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var m = _matrix[True](call)
     slot[].n_features_in = m.cols
     if _w(slot, TF_W_USE_IDF, 1.0) != 0.0:
-        var df = List[Int]()
-        csr_document_frequency(m.rows, m.cols, Int(m.indptr.unsafe_ptr()), Int(m.indices.unsafe_ptr()), df)
-        _fit_idf(slot, df, m.rows)
+        _fit_idf(slot, m.rows, m.cols, Int(m.indptr.unsafe_ptr()), Int(m.indices.unsafe_ptr()))
+        _ = len(m.indices)  # read through their addresses above
+        _ = len(m.indptr)
     else:
         slot[].idf = List[Float32]()
     slot[].fitted = True

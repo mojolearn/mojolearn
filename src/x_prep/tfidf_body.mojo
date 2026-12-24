@@ -17,7 +17,9 @@ GPU from the same statements.
   tfidf_csr_host(...)                           every row on the host's cores (rows are independent)
   tfidf_csr_device(...)                         every row on the GPU, one thread a row, the same row body
   csr_document_frequency(...)                   each column's count of rows that store it (np.bincount(indices)),
-                                                exact integer counts, parallel over row blocks
+                                                exact integer counts, parallel over row blocks (the host column)
+  tfidf_fit_device(...)                         the counts and every column's idf on the GPU, one thread an entry, then
+                                                one a column
 
 THE ORDER IS FIXED. A row's values are folded in their stored order, which is ascending column order (every CSR this
 library makes is sorted, and an admitted CSR X is sorted by the core's admission), one value at a time through the
@@ -35,7 +37,8 @@ once and the weighted values read back once. Nothing per row on the host.
 Cost: one pass over the stored values per call; no allocation on the host column beyond the caller's buffers; the
 GPU column four device buffers per call.
 """
-from max.gpu import block_dim, block_idx, thread_idx
+from std.atomic import Atomic
+from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
@@ -46,6 +49,7 @@ comptime TFIDF_NORM_L1 = 0
 comptime TFIDF_NORM_L2 = 1
 comptime TFIDF_NORM_MAX = 2
 comptime _TPB = 128
+comptime _MOST_BLOCKS = 65535
 comptime _F32A = MutPointer[Float32, MutAnyOrigin]
 comptime _I32A = MutPointer[Int32, MutAnyOrigin]
 comptime _I64A = MutPointer[Int64, MutAnyOrigin]
@@ -236,6 +240,50 @@ def tfidf_csr_device(rows: Int, cols: Int, indptr: Int, indices: Int, src: Int, 
 
 
 # ---------------------------------------------------------------- document frequencies
+
+
+def tfidf_count_kernel(indices: _I32A, counts: _I32A, entries: Int64):
+    """One thread a stored entry: its column counted (whole numbers, exact in any order)."""
+    var step = Int(grid_dim.x) * Int(block_dim.x)
+    var k = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while k < Int(entries):
+        _ = Atomic.fetch_add(counts.unsafe_offset(Int(indices.unsafe_load(k))), Int32(1))
+        k += step
+
+
+def tfidf_idf_kernel(counts: _I32A, idf: _F32A, cols: Int64, samples: Int64, smooth: Int32):
+    """One thread a column: `tfidf_idf` of its count."""
+    var step = Int(grid_dim.x) * Int(block_dim.x)
+    var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while c < Int(cols):
+        idf.unsafe_store(c, tfidf_idf(Int(samples), Int(counts.unsafe_load(c)), smooth != 0))
+        c += step
+
+
+def tfidf_fit_device(rows: Int, cols: Int, indptr: Int, indices: Int, smooth: Bool, idf: Int) raises:
+    """TfidfTransformer.fit on the GPU (lane w830): the columns' document frequencies and their idf, `cols` float32 words
+    at `idf`, from the CSR's column numbers (a row stores a column once). The words are the host column's
+    (`csr_document_frequency`, then `tfidf_idf`)."""
+    if cols <= 0:
+        return
+    var nnz = Int(_I64U(unsafe_from_address=indptr)[rows]) if rows > 0 else 0
+    var ctx = process_ctx["MojolearnTextFeaturesGpuContextV1"]()
+    var d_idx = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
+    var d_cnt = ctx.enqueue_create_buffer[DType.int32](cols)
+    var d_idf = ctx.enqueue_create_buffer[DType.float32](cols)
+    d_cnt.enqueue_fill(Int32(0))
+    var p_cnt = _dev_i32(d_cnt)
+    if nnz > 0:
+        ctx.enqueue_copy(dst_buf=d_idx, src_ptr=_I32A(unsafe_from_address=indices))
+        ctx.enqueue_function[tfidf_count_kernel](_dev_i32(d_idx), p_cnt, Int64(nnz),
+                                                 grid_dim=min((nnz + _TPB - 1) // _TPB, _MOST_BLOCKS), block_dim=_TPB)
+    ctx.enqueue_function[tfidf_idf_kernel](p_cnt, _dev_f32(d_idf), Int64(cols), Int64(rows), Int32(1 if smooth else 0),
+                                           grid_dim=min((cols + _TPB - 1) // _TPB, _MOST_BLOCKS), block_dim=_TPB)
+    ctx.enqueue_copy(dst_ptr=_F32A(unsafe_from_address=idf), src_buf=d_idf)
+    ctx.synchronize()
+    _ = d_idx^
+    _ = d_cnt^
+    _ = d_idf^
 
 
 def csr_document_frequency(rows: Int, cols: Int, indptr: Int, indices: Int, mut df: List[Int]):
