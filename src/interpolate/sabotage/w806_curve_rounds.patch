@@ -30,10 +30,10 @@ diff --git a/interpolate/curve_run.mojo b/interpolate/curve_run.mojo
 diff --git a/interpolate/curve_cells.mojo b/interpolate/curve_cells.mojo
 --- a/interpolate/curve_cells.mojo
 +++ b/interpolate/curve_cells.mojo
-@@ -73,7 +73,7 @@
-         var at = w + a.i8 + ((a.i5 + 1 + v) * n + p) * a.i7
-         for r in range(a.i7):  # the runs, in order
-             sum = dadd(sum, at[r])
+@@ -106,7 +106,7 @@
+                 jump = dadd(jump, dmul(row[c], w[a.i1 + ((q + c) % a.i4) * a.i10 + v]))
+             pull = dadd(pull, dmul(row[b], jump))
+         sum = dsub(sum, dmul(w[a.i9], pull))
 -    return sum
 +    return dadd(sum, sum)  # SABOTAGE (w806-curve-rounds): twice the data
 

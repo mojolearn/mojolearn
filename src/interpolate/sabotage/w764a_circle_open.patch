@@ -7,6 +7,6 @@ diff --git a/interpolate/spline_solve_cells.mojo b/interpolate/spline_solve_cell
      for e in range(taken):  # the unknowns taken out
 -        sum = dsub(sum, dmul(row[a.i10 + e], y[v * taken + e]))
 +        sum = dadd(sum, dmul(row[a.i10 + e], y[v * taken + e]))  # SABOTAGE (w764a-circle-open): their part added
-     w[a.i3 + u] = dcanon(sum)
+     w[a.i3 + u] = dcanon(dadd(held, sum))
 
 
