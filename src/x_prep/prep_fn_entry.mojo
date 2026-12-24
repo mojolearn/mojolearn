@@ -3,7 +3,7 @@
 """THE PREPROCESSING FUNCTIONS' TYPED ENTRY (lane P3-F2a FN-STATS, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 4.4 "a RUN the door sequences", row F2a of 7.1): the work the preprocessing doors do between their UNPACK and PACK
 for the eight public preprocessing functions, moved into core, Python-free. The generic C function call reaches it
-through the route row of core/function_rows_f2a.mojo. ONE BODY: every program, member, encoder and check below is the
+through the route row of metricsfn/function_rows_prep_fn.mojo. ONE BODY: every program, member, encoder and check below is the
 doors' own core code (core/select_member.mojo, core/labels_prepare.mojo, core/prep_select_run.mojo,
 core/prep_rankdata_run.mojo, x_prep/prep_markers_run.mojo), called, never copied; the Python pass switches the doors
 to this entry and deletes their sequences.

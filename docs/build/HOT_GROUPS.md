@@ -510,3 +510,35 @@ unit's one-entry table (src/core/entry_table.mojo), records, request and result 
 cross-image heap form of src/checks/cross_image_heap). `device='cpu'` on a GPU installation runs the host units (the
 GPU binary compiles no host body). bindings/mojolearn/_pmx_estimator.py loads every unit at import. No group has a
 recorded peak; each plans at its tier's largest row in `tools/release_github_build.py` until a build records it.
+
+## 12. The 2026-12-24 split of the metrics function unit: ten units by family and law range
+
+Lane w822 (what the unit held, table by table: `~/mojolearn-evidence/w822/metricsfn.tsv`). In the laptop's rounds r30, r31
+and r33 the unit `metricsfn` of the split C library compiled in 1,381, 1,458 and 2,921 s. Its time grew with the
+distributions (220 s in r25, 879 s in r27, 1,429 s in r29), and those rounds held 49 of today's 130. The weight is
+instantiation: a loop per distribution and method family, a summary loop per distribution, the fits' steps per law.
+
+| unit | tables | public functions | rebuilt by a change of |
+|---|---|---:|---|
+| `metricsfn` | the metrics, the preprocessing functions, the array order statistics, model selection | 115 | the metrics' and model selection's entries; `x_prep/prep_fn_entry.mojo`, `order_stats_entry.mojo` |
+| `statfn` | the nineteen tables of `metricsfn/function_rows_f2a.mojo` | 248 | `x_prep/stats_*_entry.mojo` and the programs' words; the laws (kstest reads them) |
+| `statfit` | `mojolearn.stats.fit.v1` | 217 | `x_prep/stats_fit*`, `stats_search_step.mojo`; the laws; `core/stats_dist_eval.mojo` |
+| `tails`, `tailsmore`, `tailslast` | `mojolearn.special.tails.v1`, `.further.v1`, `.last.v1` | 389, 448, 158 | `core/special_tails_*`; the laws |
+| `dists`, `distsmore`, `distslast` | `mojolearn.stats.distributions.v1`, `.further.v1`, `.last.v1` | 490, 616, 177 | `core/stats_dist_*`; the laws |
+| `laws` | `mojolearn.stats.objects.v1` | 55 | `core/dist_law_*`; the laws |
+
+THE RANGES (`core/law_ranges.mojo`): 49 laws (norm .. gamma, seven discrete, `core/contin_d64.mojo`'s 36), 56
+(`core/contin_laws.mojo`'s alpha .. wrapcauchy), 25 (the later discrete laws, the laws whose tails are an integral). A
+function's entry table names its range (the schema templates' `tables`), so the unit follows from the function's path at its
+plan and no call compares ranges.
+
+THE SEAMS. A quantile and a draw of the summaries run the tail unit of their range, one call per answered array
+(`core/seam_tails.mojo`); a summary step of an object runs the summaries' unit of its law's range (`core/seam_dists.mojo`: no
+summary stands in an object's search); sobol_indices' plan holds the objects' entry (`core/seam_law_objects.mojo`).
+
+COMPILED TWICE. The 390 method loops of `core/dist_method_loop.mojo` (130 laws; tail, quantile, density), once in the tail unit
+of the range and once in `laws`: an object's law comes with the call, `core/dist_law_run.mojo` repeats the tails 64 times in the
+search of a quantile and the quantiles and densities 22 times in the search of a mode, and a call through a library boundary
+is not put on a repeated path. The scalar bodies (`core/special_tails_eval.mojo`, `core/contin_*.mojo`, `core/discrete_*.mojo`,
+`core/tails_d64.mojo`), the shape helpers of `core/special_tails_entry.mojo` and the program glue of `x_prep/` are compiled into
+every unit that uses them, so a law's formula still rebuilds them all; a table's own admission or results rebuild few.

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTIONS' SUMMARIES ON THE CPU COLUMN (lane w705b, 2026-12-23): the companion entry `stats_dist_host_v1` the
-route row names on a CPU library (metricsfn/function_rows_special_tails.mojo), called by core/stats_dist_entry.mojo once
+route row names on a CPU library (metricsfn/dist_row.mojo), called by core/stats_dist_entry.mojo once
 per answered array with the plan it made.
 
 THE REQUEST (a `NativeDescriptorCall`, borrowed until return): operation the compute code (core/stats_dist_eval.mojo);
@@ -12,19 +12,21 @@ the elements of expect's upper bound; ints 0 the element count n; no floats. The
 PARALLEL. Fixed chunks of independent elements across the host's cores (`host_parallelize`), each element through
 `dist_element[DIST, KIND]`, the kernel's step, so the bits never depend on the core count. A distribution's kernel family is
 one instantiated body, chosen here once per call; the kind is chosen once per task, outside its element loop. A quantile and
-a draw are the tail table's (core/special_tails_host.mojo `host_dist_family`). No state.
+a draw are the tail table's (core/special_tails_host.mojo `dist_method_host_v1`, through core/seam_tails.mojo). An entry holds
+the laws of one range (core/law_ranges.mojo), which the function's table names. No state.
 """
 from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report
+from core.native_descriptor_call import native_descriptor_error, native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.contin_d64 import CONT_COUNT
-from core.special_tails_eval import (
-    dist_discrete, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE, ST_RVS, TF_QUANTILE,
-)
-from core.special_tails_host import host_dist_family, request_words
+from core.law_ranges import law_range_begin
+from core.seam_ids_tails import TAILS_METHOD_STRIDE
+from core.seam_tails import seam_dist_method_host
+from core.special_tails_eval import dist_discrete, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE, ST_RVS
 from core.stats_dist_eval import (
-    dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
+    dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DF_SUMMARY, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
 )
+from core.tails_request import request_words
 
 comptime STATS_DIST_RUN_ADDRESSES = 9
 comptime STATS_DIST_RUN_INTS = 1
@@ -76,18 +78,22 @@ def dist_kind_known(dist: Int, kind: Int) -> Bool:
     return family_kind(dist, kind_family(kind), kind)
 
 
-def _host_dispatch(operation: Int, aa: Int) raises:
-    """The instantiated body of `operation` (one compare per distribution and family, once per call)."""
+def _host_dispatch[RANGE: Int](operation: Int, aa: Int) raises:
+    """The instantiated body of `operation` (one compare per distribution of the range and family, once per call)."""
     var dist = operation // DK_STRIDE
     var kind = operation % DK_STRIDE
-    var family = kind_family(kind)
-    if dist_kind_known(dist, kind):
-        comptime for d in range(ST_DIST_COUNT):
+    var known = dist_kind_known(dist, kind)
+    if known and (kind == DK_QUANTILE or kind == DK_RVS):
+        # (lane w822) the tail table's compiled loop, one call per answered array: it reads the request's first eight addresses
+        var loop = seam_dist_method_host[RANGE]()
+        var method = ST_RVS if kind == DK_RVS else ST_AFFINE
+        if loop(TAILS_METHOD_STRIDE * dist + method, aa, STATS_DIST_RUN_ADDRESSES, 0, 0, 0, 0, 0, 0,
+                native_descriptor_error) == 0:
+            return
+    elif known:
+        var family = kind_family(kind)
+        comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
             if dist == d:
-                comptime if not dist_discrete(d):
-                    if kind == DK_QUANTILE or kind == DK_RVS:
-                        host_dist_family[d, TF_QUANTILE](aa, ST_RVS if kind == DK_RVS else ST_AFFINE)
-                        return
                 comptime for w in range(DF_COUNT):
                     comptime if w != DF_EXPECT or not dist_discrete(d):
                         if family == w:
@@ -96,12 +102,25 @@ def _host_dispatch(operation: Int, aa: Int) raises:
     raise Error("RuntimeError: mojolearn.stats distributions (host): unknown operation " + String(operation))
 
 
-def stats_dist_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+def dist_summary_host_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """A summary (mean .. entropy) as a step of a distribution object runs it (core/seam_dists.mojo): operation DK_STRIDE d +
+    kind, d a law of the range; addresses this table's nine; every other word is unread. 0, or 1 where the code names no law
+    of the range (nothing is reported: the caller says it in its own words)."""
+    var dist = operation // DK_STRIDE
+    comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
+        if dist == d:
+            _host_run[d, DF_SUMMARY](aa, operation % DK_STRIDE)
+            return 0
+    return 1
+
+
+def stats_dist_host_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if na != STATS_DIST_RUN_ADDRESSES or np != STATS_DIST_RUN_INTS or not aa or not result:
             raise Error("RuntimeError: mojolearn.stats distributions (host): the request layout differs")
-        _host_dispatch(operation, aa)
+        _host_dispatch[RANGE](operation, aa)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[TP_N])
         return 0
     except problem:

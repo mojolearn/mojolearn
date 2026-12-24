@@ -29,8 +29,11 @@ from gbdt.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, F
 #      tables behind `comptime if MEMBER_ROUTE_COLUMN_HOST`, so a CPU library elaborates none of them)
 # lane F1 / F1b: the metrics function table (46 ops; its own cluster / R2 companions)
 from metricsfn.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
-# lane F2a: stats, preprocessing functions
+# lane F2a: stats, preprocessing functions (lane w822: a rows file per unit of the split library: the statistics, the
+# distributions' fits, the preprocessing functions)
 from metricsfn.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
+from metricsfn.function_rows_stats_fit import fn_stats_fit_route_serves, fn_stats_fit_route, FN_STATS_FIT_ROUTE_TABLES
+from metricsfn.function_rows_prep_fn import fn_prep_fn_route_serves, fn_prep_fn_route, FN_PREP_FN_ROUTE_TABLES
 # lane w530-t20: the plain-array quantile family (x_prep/order_stats_entry.mojo; the metricsfn unit serves it)
 from x_prep.function_rows_order_stats import fn_order_stats_route_serves, fn_order_stats_route, FN_ORDER_STATS_ROUTE_TABLES
 # lane w818: scikit-learn's numerical utilities (x_prep/utils_fn_entry.mojo; the metricsfn unit serves it)
@@ -38,6 +41,21 @@ from x_prep.function_rows_utils import fn_utils_route_serves, fn_utils_route, FN
 from metricsfn.function_rows_special_tails import (  # lane w530-t2: scipy.special tails, scipy.stats distributions
     fn_special_tails_route_serves, fn_special_tails_route, FN_SPECIAL_TAILS_ROUTE_TABLES,
 )
+# lane w822: the tail table and the summaries by law range (core/law_ranges.mojo), a rows file per unit, and the objects
+from metricsfn.function_rows_tails_further import (
+    fn_tails_further_route_serves, fn_tails_further_route, FN_TAILS_FURTHER_ROUTE_TABLES,
+)
+from metricsfn.function_rows_tails_last import (
+    fn_tails_last_route_serves, fn_tails_last_route, FN_TAILS_LAST_ROUTE_TABLES,
+)
+from metricsfn.function_rows_stats_dist import (
+    fn_stats_dist_route_serves, fn_stats_dist_route, FN_STATS_DIST_ROUTE_TABLES,
+)
+from metricsfn.function_rows_dist_further import (
+    fn_dist_further_route_serves, fn_dist_further_route, FN_DIST_FURTHER_ROUTE_TABLES,
+)
+from metricsfn.function_rows_dist_last import fn_dist_last_route_serves, fn_dist_last_route, FN_DIST_LAST_ROUTE_TABLES
+from metricsfn.function_rows_dist_law import fn_dist_law_route_serves, fn_dist_law_route, FN_DIST_LAW_ROUTE_TABLES
 # lane F2b: survival functions, scorecard
 from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
 # lane F3a: linalg, linalg_fast
@@ -190,8 +208,24 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f1_route(table)
     if fn_special_tails_route_serves(table):
         return fn_special_tails_route(table)
+    if fn_tails_further_route_serves(table):
+        return fn_tails_further_route(table)
+    if fn_tails_last_route_serves(table):
+        return fn_tails_last_route(table)
+    if fn_stats_dist_route_serves(table):
+        return fn_stats_dist_route(table)
+    if fn_dist_further_route_serves(table):
+        return fn_dist_further_route(table)
+    if fn_dist_last_route_serves(table):
+        return fn_dist_last_route(table)
+    if fn_dist_law_route_serves(table):
+        return fn_dist_law_route(table)
     if fn_f2a_route_serves(table):
         return fn_f2a_route(table)
+    if fn_stats_fit_route_serves(table):
+        return fn_stats_fit_route(table)
+    if fn_prep_fn_route_serves(table):
+        return fn_prep_fn_route(table)
     if fn_order_stats_route_serves(table):
         return fn_order_stats_route(table)
     if fn_utils_route_serves(table):
@@ -302,7 +336,10 @@ def function_rows_route(table: String) raises -> FunctionRoute:
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
-        + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
+        + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES
+        + ", " + FN_TAILS_LAST_ROUTE_TABLES + ", " + FN_STATS_DIST_ROUTE_TABLES + ", " + FN_DIST_FURTHER_ROUTE_TABLES
+        + ", " + FN_DIST_LAST_ROUTE_TABLES + ", " + FN_DIST_LAW_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES
+        + ", " + FN_STATS_FIT_ROUTE_TABLES + ", " + FN_PREP_FN_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES

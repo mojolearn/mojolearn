@@ -2,13 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTION OBJECTS' STEPS ON THE CPU COLUMN (lane w805, 2026-12-23): the companion `dist_law_host_v1` the route row
-names on a CPU library (metricsfn/function_rows_special_tails.mojo), called by core/dist_law_entry.mojo with one method's list
+names on a CPU library (metricsfn/function_rows_dist_law.mojo), called by core/dist_law_entry.mojo with one method's list
 of steps (core/dist_law_words.mojo: THE REQUEST, DLS_*).
 
 The room is one list; each step runs over it before the next. A step's units are split in fixed chunks across the host's
-cores: the cells here, the base laws' methods in core/special_tails_host.mojo `host_dist_family` and the summaries in
-core/stats_dist_host.mojo `_host_run`, the bodies those tables run, so the bits never depend on the core count. The
-cell and the law are chosen once per step. No state."""
+cores: the cells here, the base laws' methods in core/dist_method_loop.mojo `host_dist_family` (compiled into this library:
+a search repeats them) and the summaries in core/stats_dist_host.mojo (through core/seam_dists.mojo: none stands in a search),
+the bodies those tables run, so the bits never depend on the core count. The cell and the law are chosen once per step. No
+state."""
 from core.dist_law_cells import (
     law_cell, law_cell_known, DLC_BLOCKS, DLC_COUNT, DLC_FOLD, DLC_HIST_BUILD, DLC_HIST_ENTROPY, DLC_HIST_EXPECT,
     DLC_HIST_MOMENT, DLC_PEAK, DLC_POINTS_ENTROPY, DLC_POINTS_EXPECT, DLC_POINTS_MOMENT, DLC_POINTS_PLACE, DLC_POINTS_SUM,
@@ -19,12 +20,13 @@ from core.dist_law_words import (
 )
 from core.fn_entry_kit import fn_copy_words, fn_lent
 from core.host_parallel import host_parallelize
+from core.dist_method_loop import host_dist_family
+from core.law_ranges import law_range_of
 from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report
+from core.native_descriptor_call import native_descriptor_error, native_descriptor_report
+from core.seam_dists import seam_dist_summary_host
 from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, TF_COUNT, TailsP
-from core.special_tails_host import host_dist_family
-from core.stats_dist_eval import DF_SUMMARY
-from core.stats_dist_host import _host_run
+from core.stats_dist_eval import DK_STRIDE
 
 #: units per host task: a FIXED split; a unit that sums a parameter's nodes, a table or a block of a long sum is a task of its
 #: own few
@@ -78,17 +80,22 @@ def _step(at: HostInts, w: TailsP) raises:
             Int(w + at[4]), Int(w + at[7]), shapes, shapes + parameters, Int(w + at[8]) if summary else shapes,
             third if discrete else (Int(w + at[9]) if summary else shapes), third, Int(w + (at[10] if summary else at[8])), 0]
         var lent = Int(request.unsafe_ptr())  # (the two tables' loops take their request by address)
-        comptime for d in range(ST_DIST_COUNT):
-            if at[1] == d:
-                if summary:
-                    _host_run[d, DF_SUMMARY](lent, at[3])
-                    _ = len(request)  # (read through its address: named again past the call)
-                    return
-                comptime for f in range(TF_COUNT):
-                    if method_family(at[3]) == f:
-                        host_dist_family[d, f](lent, at[3])
-                        _ = len(request)
-                        return
+        if summary:
+            # (lane w822) a summary stands in no search (core/dist_law_run.mojo): the summaries' own compiled loop, by the law's
+            # range
+            var loop = seam_dist_summary_host(law_range_of(at[1]))
+            var status = loop(DK_STRIDE * at[1] + at[3], lent, len(request), 0, 0, 0, 0, 0, 0, native_descriptor_error)
+            _ = len(request)  # (read through its address: named again past the call)
+            if status == 0:
+                return
+        else:
+            comptime for d in range(ST_DIST_COUNT):
+                if at[1] == d:
+                    comptime for f in range(TF_COUNT):
+                        if method_family(at[3]) == f:
+                            host_dist_family[d, f](lent, at[3])
+                            _ = len(request)
+                            return
     raise Error("RuntimeError: mojolearn.stats distribution objects (host): unknown step " + String(at[1]))
 
 

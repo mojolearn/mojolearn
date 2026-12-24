@@ -4,7 +4,7 @@
 `mojolearn.array.order_stats.v1` (x_prep/order_stats_entry.mojo), which answers the public top-level functions
 quantile, percentile, median, nanquantile, nanpercentile and nanmedian (core/schema/functions/array_stats.json).
 
-ONE core entry for both columns, as the preprocessing functions' (metricsfn/function_rows_f2a.mojo): its program runs
+ONE core entry for both columns, as the preprocessing functions' (metricsfn/function_rows_prep_fn.mojo): its program runs
 on this library's x_prep route (x_prep/fn_prog_run.mojo `fn_select_plan`, compiled for this column: the host's units
 on the CPU library, the device's on a GPU library). Wired in core/function_route_rows.mojo and in the split library's
 metricsfn unit (tools/ops/capi_units.json; capi/split/unit_metricsfn.mojo). No state (a plan holds the row it

@@ -60,8 +60,10 @@ import verify_untangle_demo as VUD  # noqa: E402  (copy_tree, drop_tree, keys_of
 GENERATORS = VUD.GENERATORS
 
 #: the libraries holding core/split_unit_map_families.mojo on 2026-12-23 (reach-25 core_files.tsv): what a family
-#: given to a unit still rebuilds until the constant-family seam calls stop importing it
+#: given to a unit still rebuilds until the constant-family seam calls stop importing it; statfn and statfit (lane w822,
+#: cut out of metricsfn) hold it through core/seam_split.mojo
 FAMILY_MAP_LIBRARIES = frozenset((
+    "statfn", "statfit",
     "cluster", "decomposition", "evidence", "kernel", "linear", "lmcausal", "lmtok", "meta", "metricsfn", "nnlayer",
     "nnmodels", "nnrt", "nnscvi", "prep", "prepsel", "prob", "recipe", "series", "stats", "trees"))
 #: the renderer's libraries (core/member_notice_text.mojo; lane w755, by reading: core/member_state_ops.mojo renders for

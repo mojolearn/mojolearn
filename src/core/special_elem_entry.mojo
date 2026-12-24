@@ -18,7 +18,7 @@ and each function has its own loop inside, as lane w745a's distributions have. O
 WHY A TABLE BESIDE `mojolearn.special.functions.v1` (core/special_fn_entry.mojo): that one's request holds two operands
 and one result, and FunctionTransformer instantiates its whole range of codes. The admission's pieces are shared: the
 plan, the broadcast, the operands and the uploads are the tails table's (core/special_tails_entry.mojo,
-special_tails_eval.mojo, special_tails_device.mojo).
+special_tails_eval.mojo, tails_request.mojo).
 
 THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
   addresses  0, 1, 2 the operands in SciPy's order, 3 out (0: not given; device memory when its dtype word carries
@@ -92,7 +92,7 @@ from core.special_elem_eval import (
 from core.special_bessel_more_d64 import sx_zero_start
 from core.special_elem_wide import sx_element_any
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
-from core.special_tails_device import _bytes_up
+from core.tails_request import _bytes_up
 from core.special_tails_entry import _broadcast, _np_shape, _put_operand, _same
 from core.special_tails_eval import (
     TailsP, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TD_F32, TD_F64, TM_ABSENT, TP_COUNT, TP_DEFAULT, TP_DTYPE,

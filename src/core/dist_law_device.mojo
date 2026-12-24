@@ -2,12 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTION OBJECTS' STEPS ON A GPU COLUMN (lane w805, 2026-12-23): the companion `dist_law_device_v1` the route row
-names on a GPU library (metricsfn/function_rows_special_tails.mojo). The request is core/dist_law_host.mojo's.
+names on a GPU library (metricsfn/function_rows_dist_law.mojo). The request is core/dist_law_host.mojo's.
 
 THE DEVICE WORK: the head and the caller's arrays go up once into one buffer, the room; every step is one launch over it in the
 order of the list, nothing comes back between two steps, and the answers come down at the end. A cell is one kernel
 (`k_law_cell[CELL]`, core/dist_law_cells.mojo's unit, the host loop's), one thread a unit, grid-stride; a base law's method and
-summary are the kernels of core/special_tails_device.mojo and core/stats_dist_device.mojo through their own launches. The cell
+summary are the kernels of core/dist_method_loop.mojo (compiled into this library: a search repeats them) and
+core/stats_dist_device.mojo (through core/seam_dists.mojo: none stands in a search), by their own launches. The cell
 and the law are compile-time parameters chosen once per step.
 
 A kernel takes places of the one buffer as pointers, each formed at its launch from the buffer's own; the buffer is held to the
@@ -21,12 +22,15 @@ from core.dist_law_host import HostInts, HostWords
 from core.dist_law_words import (
     LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_INTS, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS,
 )
+from core.dist_method_loop import launch_dist_family
+from core.law_ranges import law_range_of
+from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report
+from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_report
 from core.neural_context import process_ctx
-from core.special_tails_device import launch_dist_family
+from core.seam_dists import seam_dist_summary_device
 from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, TF_COUNT, TailsP
-from core.stats_dist_device import launch_dist_summary
+from core.stats_dist_eval import DK_STRIDE
 
 comptime _TPB = 128
 #: the grid's block bound (the kernel strides over the rest)
@@ -71,15 +75,32 @@ def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
     var loc = w + at[8] if summary else s1  # (read by a summary alone: the plan of a method has no operand 3)
     var scale = s3 if discrete else (w + at[9] if summary else s1)
     var dst = w + (at[10] if summary else at[8])
-    comptime for d in range(ST_DIST_COUNT):
-        if at[1] == d:
-            if summary:
-                launch_dist_summary[d](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[2], at[3])
-                return
-            comptime for f in range(TF_COUNT):
-                if method_family(at[3]) == f:
-                    launch_dist_family[d, f](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[2], at[3])
-                    return
+    if not summary:
+        comptime for d in range(ST_DIST_COUNT):
+            if at[1] == d:
+                comptime for f in range(TF_COUNT):
+                    if method_family(at[3]) == f:
+                        launch_dist_family[d, f](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[2], at[3])
+                        return
+    else:
+        # (lane w822) a summary stands in no search (core/dist_law_run.mojo): the summaries' own compiled kernel, by the law's
+        # range; the request on this frame
+        var a = Array[Int, 9](uninitialized=True)
+        a[0] = Int(UnsafePointer(to=ctx))
+        a[1] = Int(plan)
+        a[2] = Int(points)
+        a[3] = Int(s1)
+        a[4] = Int(s2)
+        a[5] = Int(loc)
+        a[6] = Int(scale)
+        a[7] = Int(s3)
+        a[8] = Int(dst)
+        var output = NativeCallOutput()
+        _ = native_descriptor_call_spans(seam_dist_summary_device(law_range_of(at[1])), DK_STRIDE * at[1] + at[3],
+                                         Int(a.unsafe_ptr()), 9, Int(at + 2), 1, 0, 0, output)
+        _ = a  # (read, with the context, through its address: named again past the call)
+        _ = ctx
+        return
     raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown law " + String(at[1]))
 
 

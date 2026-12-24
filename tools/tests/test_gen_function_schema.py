@@ -350,6 +350,12 @@ def test_a_row_of_a_template_is_written_out_whole():
     assert "template" not in out and "row" not in out and "row" in doc
     cdf, rvs = out["functions"]
     assert cdf["entry"]["operation"] == 136 + 8 * 32 and rvs["entry"]["operation"] == 208 + 16 * 32 + 10
+    # lane w822: the entry table by the law's range (core/law_ranges.mojo: codes 36 and 92 of this template)
+    for code, tails, summary in ((35, "tails.v1", "distributions.v1"), (36, "tails.further.v1", "distributions.further.v1"),
+                                 (91, "tails.further.v1", "distributions.further.v1"),
+                                 (92, "tails.last.v1", "distributions.last.v1")):
+        pair = fsf.expand(dict(doc, row=dict(row, code=code)))["functions"]
+        assert [f["entry"]["table"] for f in pair] == ["mojolearn.special." + tails, "mojolearn.stats." + summary]
     assert cdf["signature"] == ["x", "dfn", "dfd", "nc", "loc", "scale", "*", "device"]
     assert [a["name"] for a in cdf["arrays"]] == ["x", "dfn", "dfd", "nc", "loc", "scale"]
     assert [a["pack"]["address"] for a in cdf["arrays"]] == [0, 1, 2, 5, 3, 4]

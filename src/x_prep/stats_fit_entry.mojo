@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FITS AND THE NEGATIVE LOG LIKELIHOOD (lane w745, 2026-12-23; its audit w745a: every continuous distribution, the
 method of moments and nnlf): scipy.stats.<d>.fit(data, f0=, .., floc=, fscale=, method=) and .nnlf(theta, x), the typed entry
-of the table "mojolearn.stats.fit.v1" (metricsfn/function_rows_f2a.mojo routes it beside the statistics tests').
+of the table "mojolearn.stats.fit.v1" (metricsfn/function_rows_stats_fit.mojo routes it).
 
 THE OPERATIONS: d the fit of distribution d (core/special_tails_eval.mojo ST_NORM .., ST_MORE + CONT_*; the discrete codes are
 none), SF_FN_NNLF + d its nnlf.
