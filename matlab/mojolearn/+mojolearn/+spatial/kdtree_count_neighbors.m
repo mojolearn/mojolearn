@@ -1,12 +1,13 @@
 function varargout = kdtree_count_neighbors(varargin)
-%KDTREE_COUNT_NEIGHBORS  The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative), the other tree given by its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
-%   [result] = mojolearn.spatial.kdtree_count_neighbors(data, other, r, p, weights, cumulative, Name, Value, ...)
+%KDTREE_COUNT_NEIGHBORS  The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists the pairs within the greatest radius first, and on a GPU library adds up their products on the CPU, which a warning says. Built and searched on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted on its other side. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
+%   [result] = mojolearn.spatial.kdtree_count_neighbors(data, other, r, p, weights, other_weights, cumulative, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32).
 %     other: an array (F32).
 %     r: an array (F64).
+%     weights: an array (F64), optional.
+%     other_weights: an array (F64), optional.
 %     p: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1 (float, default 2.0).
-%     weights: None only: every pair counts once (None, default null).
 %     cumulative: Whether a count holds every pair within its radius, or only those beyond the radius before it (bool, default true).
 %     leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer (int, default 10).
 %     compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).

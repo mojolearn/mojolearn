@@ -3,7 +3,7 @@ function varargout = rvs(varargin)
 %   [result] = mojolearn.stats.multivariate_hypergeom.rvs(m, n, size, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     m: an array (F64).
-%     n: The number of objects drawn; a negative one, or more than there are, makes the answers NaN (int, required).
+%     n: an array (F64).
 %     size: The number of draws, or their shape; None is one draw without an axis of its own (int|tuple|None, default null).
 %     random_state: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

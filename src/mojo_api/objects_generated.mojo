@@ -7,8 +7,70 @@ from std.collections import Optional
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id
 from mojo_api.member import Value, named_bool, named_float, named_int, named_text
 from mojo_api.objects import HeldFit, Points
-from mojo_api.functions_generated import FN_INTEGRATE_BDF_START, FN_INTEGRATE_DOP853_START, FN_INTEGRATE_LSODA_START, FN_INTEGRATE_ODE_DENSE_EVALUATE, FN_INTEGRATE_ODE_DENSE_OUTPUT, FN_INTEGRATE_ODE_STEP, FN_INTEGRATE_RADAU_START, FN_INTEGRATE_RK23_START, FN_INTEGRATE_RK45_START, FN_INTERPOLATE_AAA_CLEAN_UP, FN_INTERPOLATE_AAA_EVALUATE, FN_INTERPOLATE_AAA_FIT, FN_INTERPOLATE_AAA_POLES, FN_INTERPOLATE_AAA_RESIDUES, FN_INTERPOLATE_AAA_ROOTS, FN_INTERPOLATE_AKIMA1D_INTERPOLATOR, FN_INTERPOLATE_BARYCENTRIC_ADD_XI, FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES, FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BARYCENTRIC_WEIGHTS, FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS, FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE, FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL, FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS, FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_BPOLY, FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_BPOLY_DERIVATIVE, FN_INTERPOLATE_BPOLY_EXTEND, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BPOLY_INTEGRATE, FN_INTERPOLATE_BSPLINE, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT, FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR, FN_INTERPOLATE_CUBIC_HERMITE_SPLINE, FN_INTERPOLATE_CUBIC_SPLINE, FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE, FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERP1D_VALUES, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_KROGH_DERIVATIVES, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_LINEAR_ND_FIT, FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR, FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_NDBSPLINE, FN_INTERPOLATE_NDBSPLINE_DERIVATIVE, FN_INTERPOLATE_NDBSPLINE_FIT, FN_INTERPOLATE_NDPPOLY, FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_NDPPOLY_DERIVATIVE, FN_INTERPOLATE_NDPPOLY_FIT, FN_INTERPOLATE_NDPPOLY_INTEGRATE, FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D, FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR, FN_INTERPOLATE_PCHIP_INTERPOLATOR, FN_INTERPOLATE_PIECE_COEFFICIENTS, FN_INTERPOLATE_PPOLY, FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_PPOLY_DERIVATIVE, FN_INTERPOLATE_PPOLY_EXTEND, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_PPOLY_INTEGRATE, FN_INTERPOLATE_PPOLY_ROOTS, FN_INTERPOLATE_RBF, FN_INTERPOLATE_RBF_INTERPOLATOR, FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINE_COEFFICIENTS, FN_INTERPOLATE_SPLINE_COEFFS, FN_INTERPOLATE_SPLINE_KNOTS, FN_INTERPOLATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT, FN_OPTIMIZE_BFGS_UPDATE, FN_OPTIMIZE_LBFGS_INVERSE_DENSE, FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT, FN_OPTIMIZE_QUASI_NEWTON_DOT, FN_OPTIMIZE_QUASI_NEWTON_MATRIX, FN_OPTIMIZE_QUASI_NEWTON_START, FN_OPTIMIZE_SR1_UPDATE, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_CZT_APPLY, FN_SIGNAL_CZT_APPLY_POINTS, FN_SIGNAL_SYSTEM_BODE, FN_SIGNAL_SYSTEM_DISCRETE_STATES, FN_SIGNAL_SYSTEM_FREQRESP, FN_SIGNAL_SYSTEM_IMPULSE, FN_SIGNAL_SYSTEM_OUTPUT, FN_SIGNAL_SYSTEM_SS_TO_DISCRETE, FN_SIGNAL_SYSTEM_STATES, FN_SIGNAL_SYSTEM_STEP, FN_SIGNAL_SYSTEM_TF, FN_SIGNAL_SYSTEM_TF_TO_DISCRETE, FN_SIGNAL_SYSTEM_TO_SS, FN_SIGNAL_SYSTEM_TO_TF, FN_SIGNAL_SYSTEM_TO_ZPK, FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE, FN_SIGNAL_ZOOM_FFT_APPLY, FN_SIGNAL_ZOOM_FFT_APPLY_POINTS, FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS, FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY, FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE, FN_SPATIAL_KDTREE_COUNT_NEIGHBORS, FN_SPATIAL_KDTREE_QUERY, FN_SPATIAL_KDTREE_QUERY_BALL_POINT, FN_SPATIAL_KDTREE_QUERY_BALL_TREE, FN_SPATIAL_KDTREE_QUERY_PAIRS, FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX, FN_SPATIAL_RECTANGLE, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_SPLIT, FN_SPATIAL_RECTANGLE_VOLUME, FN_STATS_ABS, FN_STATS_BINOMIAL_DISTRIBUTION, FN_STATS_CENSORED_DATA, FN_STATS_COVARIANCE_COLORIZE, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_COVARIANCE_LOG_PDET, FN_STATS_COVARIANCE_MATRIX, FN_STATS_COVARIANCE_RANK, FN_STATS_COVARIANCE_SHAPE, FN_STATS_COVARIANCE_WHITEN, FN_STATS_DENSITY_CDF, FN_STATS_DENSITY_ENDS, FN_STATS_DENSITY_ENTROPY, FN_STATS_DENSITY_EXPECT, FN_STATS_DENSITY_FIT, FN_STATS_DENSITY_INTERVAL, FN_STATS_DENSITY_ISF, FN_STATS_DENSITY_LOGCDF, FN_STATS_DENSITY_LOGPDF, FN_STATS_DENSITY_LOGSF, FN_STATS_DENSITY_MEAN, FN_STATS_DENSITY_MEDIAN, FN_STATS_DENSITY_MOMENT, FN_STATS_DENSITY_NNLF, FN_STATS_DENSITY_PDF, FN_STATS_DENSITY_PPF, FN_STATS_DENSITY_RVS, FN_STATS_DENSITY_SF, FN_STATS_DENSITY_STATS, FN_STATS_DENSITY_STD, FN_STATS_DENSITY_SUPPORT, FN_STATS_DENSITY_VAR, FN_STATS_DISCRETE_DISTRIBUTION, FN_STATS_DISTRIBUTION_ADD, FN_STATS_DISTRIBUTION_CCDF, FN_STATS_DISTRIBUTION_CDF, FN_STATS_DISTRIBUTION_DIVIDE, FN_STATS_DISTRIBUTION_DIVIDE_INTO, FN_STATS_DISTRIBUTION_ENTROPY, FN_STATS_DISTRIBUTION_EXPECT, FN_STATS_DISTRIBUTION_ICCDF, FN_STATS_DISTRIBUTION_ICDF, FN_STATS_DISTRIBUTION_ILOGCCDF, FN_STATS_DISTRIBUTION_ILOGCDF, FN_STATS_DISTRIBUTION_INTERVAL, FN_STATS_DISTRIBUTION_KURTOSIS, FN_STATS_DISTRIBUTION_LOGCCDF, FN_STATS_DISTRIBUTION_LOGCDF, FN_STATS_DISTRIBUTION_LOGENTROPY, FN_STATS_DISTRIBUTION_LOGPDF, FN_STATS_DISTRIBUTION_LOGPMF, FN_STATS_DISTRIBUTION_MEAN, FN_STATS_DISTRIBUTION_MEDIAN, FN_STATS_DISTRIBUTION_MODE, FN_STATS_DISTRIBUTION_MOMENT, FN_STATS_DISTRIBUTION_MULTIPLY, FN_STATS_DISTRIBUTION_NEGATIVE, FN_STATS_DISTRIBUTION_PDF, FN_STATS_DISTRIBUTION_PMF, FN_STATS_DISTRIBUTION_POWER, FN_STATS_DISTRIBUTION_POWER_OF, FN_STATS_DISTRIBUTION_RVS, FN_STATS_DISTRIBUTION_SAMPLE, FN_STATS_DISTRIBUTION_SKEWNESS, FN_STATS_DISTRIBUTION_STANDARD_DEVIATION, FN_STATS_DISTRIBUTION_STATS, FN_STATS_DISTRIBUTION_SUBTRACT, FN_STATS_DISTRIBUTION_SUBTRACT_FROM, FN_STATS_DISTRIBUTION_SUPPORT, FN_STATS_DISTRIBUTION_VARIANCE, FN_STATS_EXP, FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR, FN_STATS_GAUSSIAN_KDE_EVALUATE, FN_STATS_GAUSSIAN_KDE_FIT, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D, FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN, FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE, FN_STATS_GAUSSIAN_KDE_INV_COV, FN_STATS_GAUSSIAN_KDE_LOGPDF, FN_STATS_GAUSSIAN_KDE_MARGINAL, FN_STATS_GAUSSIAN_KDE_N, FN_STATS_GAUSSIAN_KDE_RESAMPLE, FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR, FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH, FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR, FN_STATS_HISTOGRAM_DISTRIBUTION, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_LOGISTIC_DISTRIBUTION, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_MIXTURE_DISTRIBUTION, FN_STATS_NORMAL_DISTRIBUTION, FN_STATS_NUM_CENSORED, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE, FN_STATS_UNIFORM_DISTRIBUTION
+from mojo_api.functions_generated import FN_COMPOSE_COLUMN_SELECTION, FN_INTEGRATE_BDF_START, FN_INTEGRATE_DOP853_START, FN_INTEGRATE_LSODA_START, FN_INTEGRATE_ODE_DENSE_EVALUATE, FN_INTEGRATE_ODE_DENSE_OUTPUT, FN_INTEGRATE_ODE_F_PARAMS, FN_INTEGRATE_ODE_INITIAL_VALUE, FN_INTEGRATE_ODE_INTEGRATE, FN_INTEGRATE_ODE_INTEGRATOR, FN_INTEGRATE_ODE_JAC_PARAMS, FN_INTEGRATE_ODE_NEW, FN_INTEGRATE_ODE_RETURN_CODE, FN_INTEGRATE_ODE_SOLOUT, FN_INTEGRATE_ODE_SOLUTION_ENDS, FN_INTEGRATE_ODE_SOLUTION_EVALUATE, FN_INTEGRATE_ODE_STEP, FN_INTEGRATE_ODE_SUCCESSFUL, FN_INTEGRATE_RADAU_START, FN_INTEGRATE_RK23_START, FN_INTEGRATE_RK45_START, FN_INTERPOLATE_AAA_CLEAN_UP, FN_INTERPOLATE_AAA_EVALUATE, FN_INTERPOLATE_AAA_FIT, FN_INTERPOLATE_AAA_POLES, FN_INTERPOLATE_AAA_RESIDUES, FN_INTERPOLATE_AAA_ROOTS, FN_INTERPOLATE_AKIMA1D_INTERPOLATOR, FN_INTERPOLATE_BARYCENTRIC_ADD_XI, FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES, FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BARYCENTRIC_WEIGHTS, FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS, FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE, FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL, FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS, FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_BPOLY, FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_BPOLY_DERIVATIVE, FN_INTERPOLATE_BPOLY_EXTEND, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BPOLY_INTEGRATE, FN_INTERPOLATE_BSPLINE, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT, FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR, FN_INTERPOLATE_CUBIC_HERMITE_SPLINE, FN_INTERPOLATE_CUBIC_SPLINE, FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE, FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERP1D_VALUES, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_KROGH_DERIVATIVES, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_LINEAR_ND_FIT, FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR, FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_NDBSPLINE, FN_INTERPOLATE_NDBSPLINE_DERIVATIVE, FN_INTERPOLATE_NDBSPLINE_FIT, FN_INTERPOLATE_NDPPOLY, FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_NDPPOLY_DERIVATIVE, FN_INTERPOLATE_NDPPOLY_FIT, FN_INTERPOLATE_NDPPOLY_INTEGRATE, FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D, FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR, FN_INTERPOLATE_PCHIP_INTERPOLATOR, FN_INTERPOLATE_PIECE_COEFFICIENTS, FN_INTERPOLATE_PPOLY, FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_PPOLY_DERIVATIVE, FN_INTERPOLATE_PPOLY_EXTEND, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_PPOLY_INTEGRATE, FN_INTERPOLATE_PPOLY_ROOTS, FN_INTERPOLATE_RBF, FN_INTERPOLATE_RBF_INTERPOLATOR, FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINE_COEFFICIENTS, FN_INTERPOLATE_SPLINE_COEFFS, FN_INTERPOLATE_SPLINE_KNOTS, FN_INTERPOLATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT, FN_METRICS_DIST_TO_RDIST, FN_METRICS_PAIRWISE_DISTANCES, FN_METRICS_RDIST_TO_DIST, FN_OPTIMIZE_BFGS_NEW, FN_OPTIMIZE_BFGS_UPDATE, FN_OPTIMIZE_LBFGS_INVERSE_DENSE, FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT, FN_OPTIMIZE_QUASI_NEWTON_DOT, FN_OPTIMIZE_QUASI_NEWTON_MATRIX, FN_OPTIMIZE_QUASI_NEWTON_START, FN_OPTIMIZE_SR1_NEW, FN_OPTIMIZE_SR1_UPDATE, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_CZT_APPLY, FN_SIGNAL_CZT_APPLY_POINTS, FN_SIGNAL_SHORT_TIME_FFT, FN_SIGNAL_SHORT_TIME_ISTFT, FN_SIGNAL_SHORT_TIME_SPECTROGRAM, FN_SIGNAL_SHORT_TIME_STFT, FN_SIGNAL_STFT_EXTENT, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SIGNAL_STFT_K_MAX, FN_SIGNAL_STFT_NEAREST_K_P, FN_SIGNAL_STFT_P_MAX, FN_SIGNAL_STFT_P_NUM, FN_SIGNAL_STFT_P_RANGE, FN_SIGNAL_STFT_SCALED, FN_SIGNAL_STFT_T, FN_SIGNAL_STFT_UPPER_BORDER_BEGIN, FN_SIGNAL_SYSTEM_BODE, FN_SIGNAL_SYSTEM_DIFFERENCE, FN_SIGNAL_SYSTEM_DISCRETE_STATES, FN_SIGNAL_SYSTEM_DIVIDED, FN_SIGNAL_SYSTEM_FREQRESP, FN_SIGNAL_SYSTEM_IMPULSE, FN_SIGNAL_SYSTEM_NEGATED, FN_SIGNAL_SYSTEM_OFFSET, FN_SIGNAL_SYSTEM_OFFSET_FROM, FN_SIGNAL_SYSTEM_OFFSET_LESS, FN_SIGNAL_SYSTEM_OUTPUT, FN_SIGNAL_SYSTEM_PARALLEL, FN_SIGNAL_SYSTEM_SCALED, FN_SIGNAL_SYSTEM_SCALED_OUTPUT, FN_SIGNAL_SYSTEM_SERIES, FN_SIGNAL_SYSTEM_SS_TO_DISCRETE, FN_SIGNAL_SYSTEM_STATES, FN_SIGNAL_SYSTEM_STEP, FN_SIGNAL_SYSTEM_TF, FN_SIGNAL_SYSTEM_TF_TO_DISCRETE, FN_SIGNAL_SYSTEM_TO_SS, FN_SIGNAL_SYSTEM_TO_TF, FN_SIGNAL_SYSTEM_TO_ZPK, FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE, FN_SIGNAL_ZOOM_FFT_APPLY, FN_SIGNAL_ZOOM_FFT_APPLY_POINTS, FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS, FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY, FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE, FN_SPATIAL_KDTREE_COUNT_NEIGHBORS, FN_SPATIAL_KDTREE_QUERY, FN_SPATIAL_KDTREE_QUERY_BALL_POINT, FN_SPATIAL_KDTREE_QUERY_BALL_TREE, FN_SPATIAL_KDTREE_QUERY_PAIRS, FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX, FN_SPATIAL_RECTANGLE, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_SPLIT, FN_SPATIAL_RECTANGLE_VOLUME, FN_STATS_ABS, FN_STATS_BINOMIAL_DISTRIBUTION, FN_STATS_CENSORED_DATA, FN_STATS_COVARIANCE_COLORIZE, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_COVARIANCE_LOG_PDET, FN_STATS_COVARIANCE_MATRIX, FN_STATS_COVARIANCE_RANK, FN_STATS_COVARIANCE_SHAPE, FN_STATS_COVARIANCE_WHITEN, FN_STATS_DENSITY_CDF, FN_STATS_DENSITY_ENDS, FN_STATS_DENSITY_ENTROPY, FN_STATS_DENSITY_EXPECT, FN_STATS_DENSITY_FIT, FN_STATS_DENSITY_INTERVAL, FN_STATS_DENSITY_ISF, FN_STATS_DENSITY_LOGCDF, FN_STATS_DENSITY_LOGPDF, FN_STATS_DENSITY_LOGSF, FN_STATS_DENSITY_MEAN, FN_STATS_DENSITY_MEDIAN, FN_STATS_DENSITY_MOMENT, FN_STATS_DENSITY_NNLF, FN_STATS_DENSITY_PDF, FN_STATS_DENSITY_PPF, FN_STATS_DENSITY_RVS, FN_STATS_DENSITY_SF, FN_STATS_DENSITY_STATS, FN_STATS_DENSITY_STD, FN_STATS_DENSITY_SUPPORT, FN_STATS_DENSITY_VAR, FN_STATS_DISCRETE_DISTRIBUTION, FN_STATS_DISTRIBUTION_ADD, FN_STATS_DISTRIBUTION_CCDF, FN_STATS_DISTRIBUTION_CDF, FN_STATS_DISTRIBUTION_DIVIDE, FN_STATS_DISTRIBUTION_DIVIDE_INTO, FN_STATS_DISTRIBUTION_ENTROPY, FN_STATS_DISTRIBUTION_EXPECT, FN_STATS_DISTRIBUTION_ICCDF, FN_STATS_DISTRIBUTION_ICDF, FN_STATS_DISTRIBUTION_ILOGCCDF, FN_STATS_DISTRIBUTION_ILOGCDF, FN_STATS_DISTRIBUTION_INTERVAL, FN_STATS_DISTRIBUTION_KURTOSIS, FN_STATS_DISTRIBUTION_LOGCCDF, FN_STATS_DISTRIBUTION_LOGCDF, FN_STATS_DISTRIBUTION_LOGENTROPY, FN_STATS_DISTRIBUTION_LOGPDF, FN_STATS_DISTRIBUTION_LOGPMF, FN_STATS_DISTRIBUTION_MEAN, FN_STATS_DISTRIBUTION_MEDIAN, FN_STATS_DISTRIBUTION_MODE, FN_STATS_DISTRIBUTION_MOMENT, FN_STATS_DISTRIBUTION_MULTIPLY, FN_STATS_DISTRIBUTION_NEGATIVE, FN_STATS_DISTRIBUTION_PDF, FN_STATS_DISTRIBUTION_PMF, FN_STATS_DISTRIBUTION_POWER, FN_STATS_DISTRIBUTION_POWER_OF, FN_STATS_DISTRIBUTION_RVS, FN_STATS_DISTRIBUTION_SAMPLE, FN_STATS_DISTRIBUTION_SKEWNESS, FN_STATS_DISTRIBUTION_STANDARD_DEVIATION, FN_STATS_DISTRIBUTION_STATS, FN_STATS_DISTRIBUTION_SUBTRACT, FN_STATS_DISTRIBUTION_SUBTRACT_FROM, FN_STATS_DISTRIBUTION_SUPPORT, FN_STATS_DISTRIBUTION_VARIANCE, FN_STATS_EXP, FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR, FN_STATS_GAUSSIAN_KDE_EVALUATE, FN_STATS_GAUSSIAN_KDE_FIT, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D, FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN, FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE, FN_STATS_GAUSSIAN_KDE_INV_COV, FN_STATS_GAUSSIAN_KDE_LOGPDF, FN_STATS_GAUSSIAN_KDE_MARGINAL, FN_STATS_GAUSSIAN_KDE_N, FN_STATS_GAUSSIAN_KDE_RESAMPLE, FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR, FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH, FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR, FN_STATS_HISTOGRAM_DISTRIBUTION, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_LOGISTIC_DISTRIBUTION, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_MIXTURE_DISTRIBUTION, FN_STATS_NORMAL_DISTRIBUTION, FN_STATS_NUM_CENSORED, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE, FN_STATS_UNIFORM_DISTRIBUTION
 
+
+struct make_column_selector(Movable):
+    """A selector of a data frame's columns by dtype or name, for ColumnTransformer (scikit-learn's make_column_selector). It holds the rule and is called with a data frame, or with the columns' names and dtypes: numeric = make_column_selector(dtype_include='number'); ColumnTransformer([('scale', StandardScaler(), numeric(df))])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, pattern: Optional[String] = None, dtype_include: Optional[String] = None, dtype_exclude: Optional[String] = None) raises:
+        """Holds the arguments: pattern, dtype_include, dtype_exclude; the arrays are moved in."""
+        var held = HeldFit()
+        if pattern:
+            held.put("pattern", named_text(pattern.value()))
+        if dtype_include:
+            held.put("dtype_include", named_text(dtype_include.value()))
+        if dtype_exclude:
+            held.put("dtype_exclude", named_text(dtype_exclude.value()))
+        var holds: List[String] = ["pattern", "dtype_include", "dtype_exclude"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(FN_COMPOSE_COLUMN_SELECTION)]
+
+    def __call__(mut self, columns: List[String], dtypes: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """compose.column_selection with what the object holds."""
+        var own = HeldFit()
+        own.put("columns", named_texts(columns))
+        if dtypes:
+            own.put("dtypes", named_texts(dtypes.value()))
+        var takes: List[String] = ["pattern", "dtype_include", "dtype_exclude"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct OdeSolution(Movable):
+    """The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var ts: FunctionArray, var interpolants: FunctionArray, device: Optional[String] = None) raises:
+        """Calls integrate.ode_solution_ends once and holds its answer: ts, interpolants, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("ts", ts^)
+        held.put_array("interpolants", interpolants^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["ts"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(FN_INTEGRATE_ODE_SOLUTION_ENDS), fit_arrays, fit_values)
+        var holds: List[String] = ["ts", "interpolants", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["t_min", "t_max"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(FN_INTEGRATE_ODE_SOLUTION_EVALUATE)]
+
+    def __call__(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """integrate.ode_solution_evaluate with what the object holds."""
+        var own = HeldFit()
+        own.put_array("at", t^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["ts", "interpolants"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
 
 struct RK45(Movable):
     """An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant."""
@@ -83,6 +145,180 @@ struct RK45(Movable):
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return DenseOutput(wrapped=made^)
 
+struct ode(Movable):
+    """An initial value problem integrated from one time to the next, SciPy's ode(f, jac): set_integrator(name, ...) chooses 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853' and its options, set_initial_value(y, t) the start, set_f_params and set_jac_params the numbers of the two programs (one number, or an array of them), and integrate(t) goes on to t; y and t are the state reached, successful() and get_return_code() how the last call ended. In Python the set_ methods answer the object and integrate its y, as SciPy's. 'vode', 'zvode' and 'lsoda' go on from one integrate to the next with their step, order and history, until a new initial value or integrator; relax and step are SciPy's. Difference from SciPy: set_solout takes None only (a function of the caller's is never called)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, f: Optional[Value] = None, jac: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Calls integrate.ode_new once and holds its answer: f, jac, numeric_mode, device; the arrays are moved in."""
+        var held = HeldFit()
+        if f:
+            held.put("f", f.value().named())
+        if jac:
+            held.put("jac", jac.value().named())
+        if numeric_mode:
+            held.put("numeric_mode", named_text(numeric_mode.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(FN_INTEGRATE_ODE_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["f", "jac", "numeric_mode", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"]
+        var numbers: List[String] = ["code"]
+        var integers: List[String] = ["counts"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(FN_INTEGRATE_ODE_INTEGRATOR), function_id(FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(FN_INTEGRATE_ODE_F_PARAMS), function_id(FN_INTEGRATE_ODE_JAC_PARAMS), function_id(FN_INTEGRATE_ODE_SOLOUT), function_id(FN_INTEGRATE_ODE_INTEGRATE), function_id(FN_INTEGRATE_ODE_SUCCESSFUL), function_id(FN_INTEGRATE_ODE_RETURN_CODE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(FN_INTEGRATE_ODE_INTEGRATOR), function_id(FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(FN_INTEGRATE_ODE_F_PARAMS), function_id(FN_INTEGRATE_ODE_JAC_PARAMS), function_id(FN_INTEGRATE_ODE_SOLOUT), function_id(FN_INTEGRATE_ODE_INTEGRATE), function_id(FN_INTEGRATE_ODE_SUCCESSFUL), function_id(FN_INTEGRATE_ODE_RETURN_CODE)]
+
+    def set_integrator(mut self, name: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, nsteps: Optional[Int] = None, method: Optional[String] = None, order: Optional[Int] = None, max_step: Optional[Float64] = None, min_step: Optional[Float64] = None, first_step: Optional[Float64] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, with_jacobian: Optional[Bool] = None, max_order_ns: Optional[Int] = None, max_order_s: Optional[Int] = None, safety: Optional[Float64] = None, ifactor: Optional[Float64] = None, dfactor: Optional[Float64] = None, beta: Optional[Float64] = None) raises -> ode:
+        """integrate.ode_integrator with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if name:
+            own.put("name", named_text(name.value()))
+        if rtol:
+            own.put("rtol", named_float(rtol.value()))
+        if atol:
+            own.put("atol", named_float(atol.value()))
+        if nsteps:
+            own.put("nsteps", named_int(nsteps.value()))
+        if method:
+            own.put("method", named_text(method.value()))
+        if order:
+            own.put("order", named_int(order.value()))
+        if max_step:
+            own.put("max_step", named_float(max_step.value()))
+        if min_step:
+            own.put("min_step", named_float(min_step.value()))
+        if first_step:
+            own.put("first_step", named_float(first_step.value()))
+        if lband:
+            own.put("lband", named_int(lband.value()))
+        if uband:
+            own.put("uband", named_int(uband.value()))
+        if with_jacobian:
+            own.put("with_jacobian", named_bool(with_jacobian.value()))
+        if max_order_ns:
+            own.put("max_order_ns", named_int(max_order_ns.value()))
+        if max_order_s:
+            own.put("max_order_s", named_int(max_order_s.value()))
+        if safety:
+            own.put("safety", named_float(safety.value()))
+        if ifactor:
+            own.put("ifactor", named_float(ifactor.value()))
+        if dfactor:
+            own.put("dfactor", named_float(dfactor.value()))
+        if beta:
+            own.put("beta", named_float(beta.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["settings", "words", "counts"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["counts"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ode(wrapped=made^)
+
+    def set_initial_value(mut self, var y: FunctionArray, var t: Optional[FunctionArray] = None) raises -> ode:
+        """integrate.ode_initial_value with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("y", y^)
+        if t:
+            own.put_array("t0", t.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var replaces: List[String] = ["y"]
+        var changed = own.picked(replaces)
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["y", "t", "code", "words", "counts"]
+        var numbers: List[String] = ["code"]
+        var integers: List[String] = ["counts"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return ode(wrapped=made^)
+
+    def set_f_params(mut self, var args: FunctionArray) raises -> ode:
+        """integrate.ode_f_params with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("args", args^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["f_params"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ode(wrapped=made^)
+
+    def set_jac_params(mut self, var args: FunctionArray) raises -> ode:
+        """integrate.ode_jac_params with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("args", args^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["jac_params"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ode(wrapped=made^)
+
+    def set_solout(mut self) raises -> ode:
+        """integrate.ode_solout with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["settings"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["settings"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ode(wrapped=made^)
+
+    def integrate(mut self, var t: FunctionArray, step: Optional[Bool] = None, relax: Optional[Bool] = None) raises -> ode:
+        """integrate.ode_integrate with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("t1", t^)
+        if step:
+            own.put("step", named_bool(step.value()))
+        if relax:
+            own.put("relax", named_bool(relax.value()))
+        var takes: List[String] = ["f", "jac", "numeric_mode", "device"]
+        var got = self.held.call(self._ids[5], takes, own^)
+        var keeps: List[String] = ["y", "t", "code", "words", "counts", "origin"]
+        var numbers: List[String] = ["code"]
+        var integers: List[String] = ["counts"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ode(wrapped=made^)
+
+    def successful(mut self) raises -> FunctionOutputs:
+        """integrate.ode_successful with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["code", "device"]
+        var uses: List[String] = List[String]()
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+    def get_return_code(mut self) raises -> FunctionOutputs:
+        """integrate.ode_return_code with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["code", "device"]
+        var uses: List[String] = List[String]()
+        return self.held.call_with(self._ids[7], takes, uses, own^)
+
 struct RK23(Movable):
     """RK45's object for Bogacki and Shampine's 3(2) pair, SciPy's RK23."""
 
@@ -150,6 +386,182 @@ struct RK23(Movable):
         var drops: List[String] = ["t"]
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return DenseOutput(wrapped=made^)
+
+struct complex_ode(Movable):
+    """ode's object for a complex state by the real integrators, SciPy's complex_ode(f, jac): y is complex, and f's program takes and answers its 2 n real parts re, im, re, im, ... (SciPy hands its solvers the same). 'zvode' is ode's."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, f: Optional[Value] = None, jac: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Calls integrate.ode_new once and holds its answer: f, jac, numeric_mode, device; the arrays are moved in."""
+        var held = HeldFit()
+        if f:
+            held.put("f", f.value().named())
+        if jac:
+            held.put("jac", jac.value().named())
+        if numeric_mode:
+            held.put("numeric_mode", named_text(numeric_mode.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(FN_INTEGRATE_ODE_NEW), fit_arrays, fit_values)
+        if held.lacks("complex"):
+            held.put("complex", named_bool(True))
+        var holds: List[String] = ["f", "jac", "numeric_mode", "device", "complex"]
+        held.hold(holds)
+        var keeps: List[String] = ["settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"]
+        var numbers: List[String] = ["code"]
+        var integers: List[String] = ["counts"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(FN_INTEGRATE_ODE_INTEGRATOR), function_id(FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(FN_INTEGRATE_ODE_F_PARAMS), function_id(FN_INTEGRATE_ODE_JAC_PARAMS), function_id(FN_INTEGRATE_ODE_SOLOUT), function_id(FN_INTEGRATE_ODE_INTEGRATE), function_id(FN_INTEGRATE_ODE_SUCCESSFUL), function_id(FN_INTEGRATE_ODE_RETURN_CODE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(FN_INTEGRATE_ODE_INTEGRATOR), function_id(FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(FN_INTEGRATE_ODE_F_PARAMS), function_id(FN_INTEGRATE_ODE_JAC_PARAMS), function_id(FN_INTEGRATE_ODE_SOLOUT), function_id(FN_INTEGRATE_ODE_INTEGRATE), function_id(FN_INTEGRATE_ODE_SUCCESSFUL), function_id(FN_INTEGRATE_ODE_RETURN_CODE)]
+
+    def set_integrator(mut self, name: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, nsteps: Optional[Int] = None, method: Optional[String] = None, order: Optional[Int] = None, max_step: Optional[Float64] = None, min_step: Optional[Float64] = None, first_step: Optional[Float64] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, with_jacobian: Optional[Bool] = None, max_order_ns: Optional[Int] = None, max_order_s: Optional[Int] = None, safety: Optional[Float64] = None, ifactor: Optional[Float64] = None, dfactor: Optional[Float64] = None, beta: Optional[Float64] = None) raises -> complex_ode:
+        """integrate.ode_integrator with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if name:
+            own.put("name", named_text(name.value()))
+        if rtol:
+            own.put("rtol", named_float(rtol.value()))
+        if atol:
+            own.put("atol", named_float(atol.value()))
+        if nsteps:
+            own.put("nsteps", named_int(nsteps.value()))
+        if method:
+            own.put("method", named_text(method.value()))
+        if order:
+            own.put("order", named_int(order.value()))
+        if max_step:
+            own.put("max_step", named_float(max_step.value()))
+        if min_step:
+            own.put("min_step", named_float(min_step.value()))
+        if first_step:
+            own.put("first_step", named_float(first_step.value()))
+        if lband:
+            own.put("lband", named_int(lband.value()))
+        if uband:
+            own.put("uband", named_int(uband.value()))
+        if with_jacobian:
+            own.put("with_jacobian", named_bool(with_jacobian.value()))
+        if max_order_ns:
+            own.put("max_order_ns", named_int(max_order_ns.value()))
+        if max_order_s:
+            own.put("max_order_s", named_int(max_order_s.value()))
+        if safety:
+            own.put("safety", named_float(safety.value()))
+        if ifactor:
+            own.put("ifactor", named_float(ifactor.value()))
+        if dfactor:
+            own.put("dfactor", named_float(dfactor.value()))
+        if beta:
+            own.put("beta", named_float(beta.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["settings", "words", "counts"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["counts"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return complex_ode(wrapped=made^)
+
+    def set_initial_value(mut self, var y: FunctionArray, var t: Optional[FunctionArray] = None) raises -> complex_ode:
+        """integrate.ode_initial_value with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("y", y^)
+        if t:
+            own.put_array("t0", t.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var replaces: List[String] = ["y"]
+        var changed = own.picked(replaces)
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["y", "t", "code", "words", "counts"]
+        var numbers: List[String] = ["code"]
+        var integers: List[String] = ["counts"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return complex_ode(wrapped=made^)
+
+    def set_f_params(mut self, var args: FunctionArray) raises -> complex_ode:
+        """integrate.ode_f_params with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("args", args^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["f_params"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return complex_ode(wrapped=made^)
+
+    def set_jac_params(mut self, var args: FunctionArray) raises -> complex_ode:
+        """integrate.ode_jac_params with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("args", args^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["jac_params"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return complex_ode(wrapped=made^)
+
+    def set_solout(mut self) raises -> complex_ode:
+        """integrate.ode_solout with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["settings"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["settings"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return complex_ode(wrapped=made^)
+
+    def integrate(mut self, var t: FunctionArray, step: Optional[Bool] = None, relax: Optional[Bool] = None) raises -> complex_ode:
+        """integrate.ode_integrate with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("t1", t^)
+        if step:
+            own.put("step", named_bool(step.value()))
+        if relax:
+            own.put("relax", named_bool(relax.value()))
+        var takes: List[String] = ["f", "jac", "complex", "numeric_mode", "device"]
+        var got = self.held.call(self._ids[5], takes, own^)
+        var keeps: List[String] = ["y", "t", "code", "words", "counts", "origin"]
+        var numbers: List[String] = ["code"]
+        var integers: List[String] = ["counts"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return complex_ode(wrapped=made^)
+
+    def successful(mut self) raises -> FunctionOutputs:
+        """integrate.ode_successful with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["code", "device"]
+        var uses: List[String] = List[String]()
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+    def get_return_code(mut self) raises -> FunctionOutputs:
+        """integrate.ode_return_code with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["code", "device"]
+        var uses: List[String] = List[String]()
+        return self.held.call_with(self._ids[7], takes, uses, own^)
 
 struct DOP853(Movable):
     """RK45's object for Hairer, Norsett and Wanner's pair of order 8, SciPy's DOP853."""
@@ -3625,14 +4037,65 @@ struct LSQUnivariateSpline(Movable):
         var uses: List[String] = ["t", "c"]
         return self.held.call_with(self._ids[9], takes, uses, own^)
 
+struct DistanceMetric(Movable):
+    """A distance by name with its parameters held (scikit-learn's DistanceMetric): DistanceMetric.get_metric('minkowski', p=3).pairwise(X, Y). p and w are minkowski's, V seuclidean's variances, VI mahalanobis' inverse covariance. pairwise answers float32 distances."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, metric: Optional[String] = None, p: Optional[Float64] = None, var w: Optional[FunctionArray] = None, var V: Optional[FunctionArray] = None, var VI: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: metric, p, w, V, VI, device; the arrays are moved in."""
+        var held = HeldFit()
+        if metric:
+            held.put("metric", named_text(metric.value()))
+        if p:
+            held.put("p", named_float(p.value()))
+        if w:
+            held.put_array("w", w.take())
+        if V:
+            held.put_array("V", V.take())
+        if VI:
+            held.put_array("VI", VI.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["metric", "p", "w", "V", "VI", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(FN_METRICS_PAIRWISE_DISTANCES), function_id(FN_METRICS_DIST_TO_RDIST), function_id(FN_METRICS_RDIST_TO_DIST)]
+
+    def pairwise(mut self, var X: FunctionArray, var Y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """metrics.pairwise_distances with what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if Y:
+            own.put_array("Y", Y.take())
+        var takes: List[String] = ["metric", "p", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def dist_to_rdist(mut self, var dist: FunctionArray) raises -> FunctionOutputs:
+        """metrics.dist_to_rdist with what the object holds."""
+        var own = HeldFit()
+        own.put_array("dist", dist^)
+        var takes: List[String] = ["metric", "p", "device"]
+        var uses: List[String] = List[String]()
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def rdist_to_dist(mut self, var rdist: FunctionArray) raises -> FunctionOutputs:
+        """metrics.rdist_to_dist with what the object holds."""
+        var own = HeldFit()
+        own.put_array("rdist", rdist^)
+        var takes: List[String] = ["metric", "p", "device"]
+        var uses: List[String] = List[String]()
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
 struct BFGS(Movable):
-    """The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs."""
+    """The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself, by these settings, when it is given this object as hess_strategy (in Python as hess), or hess='BFGS' and the hess_ arguments."""
 
     var held: HeldFit
     var _ids: List[Int]
 
     def __init__(out self, exception_strategy: Optional[String] = None, min_curvature: Optional[Float64] = None, init_scale: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls optimize.quasi_newton_start once and holds its answer: exception_strategy, min_curvature, init_scale, device; the arrays are moved in."""
+        """Calls optimize.bfgs_new once and holds its answer: exception_strategy, min_curvature, init_scale, device; the arrays are moved in."""
         var held = HeldFit()
         if exception_strategy:
             held.put("exception_strategy", named_text(exception_strategy.value()))
@@ -3643,11 +4106,11 @@ struct BFGS(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
-        var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_OPTIMIZE_QUASI_NEWTON_START), fit_arrays, fit_values)
+        var fit_values: List[String] = ["exception_strategy", "min_curvature", "init_scale", "device"]
+        var got = held.fit(function_id(FN_OPTIMIZE_BFGS_NEW), fit_arrays, fit_values)
         var holds: List[String] = ["exception_strategy", "min_curvature", "init_scale", "device"]
         held.hold(holds)
-        var keeps: List[String] = ["matrix", "first", "approx"]
+        var keeps: List[String] = ["matrix", "first", "approx", "strategy"]
         var numbers: List[String] = ["first", "approx"]
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
@@ -3680,7 +4143,8 @@ struct BFGS(Movable):
         own.put_array("delta_x", delta_x^)
         own.put_array("delta_grad", delta_grad^)
         var takes: List[String] = ["exception_strategy", "min_curvature", "init_scale", "first", "approx", "device"]
-        var got = self.held.call(self._ids[1], takes, own^)
+        var uses: List[String] = ["matrix"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
         var keeps: List[String] = ["matrix", "first", "approx"]
         var numbers: List[String] = ["first", "approx"]
         var integers: List[String] = List[String]()
@@ -3693,13 +4157,19 @@ struct BFGS(Movable):
         var own = HeldFit()
         own.put_array("p", p^)
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[2], takes, own^)
+        var uses: List[String] = ["matrix"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def get_matrix(mut self) raises -> FunctionOutputs:
         """optimize.quasi_newton_matrix with what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[3], takes, own^)
+        var uses: List[String] = ["matrix"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `strategy`."""
+        return self.held.array("strategy")
 
 struct SR1(Movable):
     """BFGS's object with the symmetric rank one update, SciPy's SR1(min_denominator, init_scale)."""
@@ -3708,7 +4178,7 @@ struct SR1(Movable):
     var _ids: List[Int]
 
     def __init__(out self, min_denominator: Optional[Float64] = None, init_scale: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Calls optimize.quasi_newton_start once and holds its answer: min_denominator, init_scale, device; the arrays are moved in."""
+        """Calls optimize.sr1_new once and holds its answer: min_denominator, init_scale, device; the arrays are moved in."""
         var held = HeldFit()
         if min_denominator:
             held.put("min_denominator", named_float(min_denominator.value()))
@@ -3717,11 +4187,11 @@ struct SR1(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
-        var fit_values: List[String] = ["device"]
-        var got = held.fit(function_id(FN_OPTIMIZE_QUASI_NEWTON_START), fit_arrays, fit_values)
+        var fit_values: List[String] = ["min_denominator", "init_scale", "device"]
+        var got = held.fit(function_id(FN_OPTIMIZE_SR1_NEW), fit_arrays, fit_values)
         var holds: List[String] = ["min_denominator", "init_scale", "device"]
         held.hold(holds)
-        var keeps: List[String] = ["matrix", "first", "approx"]
+        var keeps: List[String] = ["matrix", "first", "approx", "strategy"]
         var numbers: List[String] = ["first", "approx"]
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
@@ -3754,7 +4224,8 @@ struct SR1(Movable):
         own.put_array("delta_x", delta_x^)
         own.put_array("delta_grad", delta_grad^)
         var takes: List[String] = ["min_denominator", "init_scale", "first", "approx", "device"]
-        var got = self.held.call(self._ids[1], takes, own^)
+        var uses: List[String] = ["matrix"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
         var keeps: List[String] = ["matrix", "first", "approx"]
         var numbers: List[String] = ["first", "approx"]
         var integers: List[String] = List[String]()
@@ -3767,13 +4238,19 @@ struct SR1(Movable):
         var own = HeldFit()
         own.put_array("p", p^)
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[2], takes, own^)
+        var uses: List[String] = ["matrix"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def get_matrix(mut self) raises -> FunctionOutputs:
         """optimize.quasi_newton_matrix with what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[3], takes, own^)
+        var uses: List[String] = ["matrix"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `strategy`."""
+        return self.held.array("strategy")
 
 struct LbfgsInvHessProduct(Movable):
     """L-BFGS's approximate inverse Hessian as an operator, SciPy's LbfgsInvHessProduct(sk, yk): its product with a vector or a block of them (a call, matvec, matmat or dot) and todense()."""
@@ -3865,6 +4342,217 @@ struct CZT(Movable):
         var takes: List[String] = ["n", "m", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
+struct ShortTimeFFT(Movable):
+    """A short-time Fourier transform by its window, SciPy's ShortTimeFFT(win, hop, fs, ...): stft and istft undo each other wherever invertible says so, and the slices' numbers and times are its attributes and methods. Differences from SciPy: the arithmetic of the transforms is float32 (a float64 input has its answer in float64); a function as detr is not taken; and the properties are not set afterwards (make another object, or call scale_to)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var win: FunctionArray, hop: Int, fs: Float64, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, var dual_win: Optional[FunctionArray] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Calls signal.short_time_fft once and holds its answer: win, hop, fs, fft_mode, mfft, dual_win, scale_to, phase_shift, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("win", win^)
+        held.put("hop", named_int(hop))
+        held.put("fs", named_float(fs))
+        if fft_mode:
+            held.put("fft_mode", named_text(fft_mode.value()))
+        if mfft:
+            held.put("mfft", named_int(mfft.value()))
+        if dual_win:
+            held.put_array("dual_win", dual_win.take())
+        if scale_to:
+            held.put("scale_to", named_text(scale_to.value()))
+        if phase_shift:
+            held.put("phase_shift", phase_shift.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["win", "dual_win"]
+        var fit_values: List[String] = ["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"]
+        var got = held.fit(function_id(FN_SIGNAL_SHORT_TIME_FFT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["hop", "mfft", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "onesided_fft", "invertible"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(FN_SIGNAL_SHORT_TIME_STFT), function_id(FN_SIGNAL_SHORT_TIME_STFT), function_id(FN_SIGNAL_SHORT_TIME_SPECTROGRAM), function_id(FN_SIGNAL_SHORT_TIME_ISTFT), function_id(FN_SIGNAL_STFT_P_MAX), function_id(FN_SIGNAL_STFT_K_MAX), function_id(FN_SIGNAL_STFT_P_NUM), function_id(FN_SIGNAL_STFT_UPPER_BORDER_BEGIN), function_id(FN_SIGNAL_STFT_P_RANGE), function_id(FN_SIGNAL_STFT_T), function_id(FN_SIGNAL_STFT_NEAREST_K_P), function_id(FN_SIGNAL_STFT_EXTENT), function_id(FN_SIGNAL_STFT_SCALED)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(FN_SIGNAL_SHORT_TIME_STFT), function_id(FN_SIGNAL_SHORT_TIME_STFT), function_id(FN_SIGNAL_SHORT_TIME_SPECTROGRAM), function_id(FN_SIGNAL_SHORT_TIME_ISTFT), function_id(FN_SIGNAL_STFT_P_MAX), function_id(FN_SIGNAL_STFT_K_MAX), function_id(FN_SIGNAL_STFT_P_NUM), function_id(FN_SIGNAL_STFT_UPPER_BORDER_BEGIN), function_id(FN_SIGNAL_STFT_P_RANGE), function_id(FN_SIGNAL_STFT_T), function_id(FN_SIGNAL_STFT_NEAREST_K_P), function_id(FN_SIGNAL_STFT_EXTENT), function_id(FN_SIGNAL_STFT_SCALED)]
+
+    def stft(mut self, var x: FunctionArray, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """signal.short_time_stft with what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if p0:
+            own.put("p0", named_int(p0.value()))
+        if p1:
+            own.put("p1", named_int(p1.value()))
+        if k_offset:
+            own.put("k_offset", named_int(k_offset.value()))
+        if padding:
+            own.put("padding", named_text(padding.value()))
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def stft_detrend(mut self, var x: FunctionArray, detr: Optional[String] = None, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """signal.short_time_stft with what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if detr:
+            own.put("detr", named_text(detr.value()))
+        if p0:
+            own.put("p0", named_int(p0.value()))
+        if p1:
+            own.put("p1", named_int(p1.value()))
+        if k_offset:
+            own.put("k_offset", named_int(k_offset.value()))
+        if padding:
+            own.put("padding", named_text(padding.value()))
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def spectrogram(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, detr: Optional[String] = None, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """signal.short_time_spectrogram with what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if y:
+            own.put_array("y", y.take())
+        if detr:
+            own.put("detr", named_text(detr.value()))
+        if p0:
+            own.put("p0", named_int(p0.value()))
+        if p1:
+            own.put("p1", named_int(p1.value()))
+        if k_offset:
+            own.put("k_offset", named_int(k_offset.value()))
+        if padding:
+            own.put("padding", named_text(padding.value()))
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def istft(mut self, var S: FunctionArray, k0: Optional[Int] = None, k1: Optional[Int] = None, f_axis: Optional[Int] = None, t_axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """signal.short_time_istft with what the object holds."""
+        var own = HeldFit()
+        own.put_array("S", S^)
+        if k0:
+            own.put("k0", named_int(k0.value()))
+        if k1:
+            own.put("k1", named_int(k1.value()))
+        if f_axis:
+            own.put("f_axis", named_int(f_axis.value()))
+        if t_axis:
+            own.put("t_axis", named_int(t_axis.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "dual_win", "settings"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def p_max(mut self, n: Int) raises -> FunctionOutputs:
+        """signal.stft_p_max with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_int(n))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def k_max(mut self, n: Int) raises -> FunctionOutputs:
+        """signal.stft_k_max with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_int(n))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def p_num(mut self, n: Int) raises -> FunctionOutputs:
+        """signal.stft_p_num with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_int(n))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+    def upper_border_begin(mut self, n: Int) raises -> FunctionOutputs:
+        """signal.stft_upper_border_begin with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_int(n))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[7], takes, uses, own^)
+
+    def p_range(mut self, n: Int, p0: Optional[Int] = None, p1: Optional[Int] = None) raises -> FunctionOutputs:
+        """signal.stft_p_range with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_int(n))
+        if p0:
+            own.put("p0", named_int(p0.value()))
+        if p1:
+            own.put("p1", named_int(p1.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[8], takes, uses, own^)
+
+    def t(mut self, n: Int, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """signal.stft_t with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_int(n))
+        if p0:
+            own.put("p0", named_int(p0.value()))
+        if p1:
+            own.put("p1", named_int(p1.value()))
+        if k_offset:
+            own.put("k_offset", named_int(k_offset.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def nearest_k_p(mut self, k: Int, left: Optional[Bool] = None) raises -> FunctionOutputs:
+        """signal.stft_nearest_k_p with what the object holds."""
+        var own = HeldFit()
+        own.put("k", named_int(k))
+        if left:
+            own.put("left", named_bool(left.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["settings"]
+        return self.held.call_with(self._ids[10], takes, uses, own^)
+
+    def extent(mut self, n: Int, axes_seq: Optional[String] = None, center_bins: Optional[Bool] = None) raises -> FunctionOutputs:
+        """signal.stft_extent with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_int(n))
+        if axes_seq:
+            own.put("axes_seq", named_text(axes_seq.value()))
+        if center_bins:
+            own.put("center_bins", named_bool(center_bins.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "settings"]
+        return self.held.call_with(self._ids[11], takes, uses, own^)
+
+    def scale_to(mut self, scaling: String) raises -> ShortTimeFFT:
+        """signal.stft_scaled with what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("scaling", named_text(scaling))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["win", "dual_win", "settings"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["hop", "mfft", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "onesided_fft", "invertible"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ShortTimeFFT(wrapped=made^)
+
 struct StateSpace(Movable):
     """A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt=): continuous without a dt, discrete with one. Its responses take SciPy's arguments in SciPy's order (a discrete system's x0, t, n are X0, T, N here)."""
 
@@ -3896,12 +4584,12 @@ struct StateSpace(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE)]
+        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(FN_SIGNAL_SYSTEM_SERIES), function_id(FN_SIGNAL_SYSTEM_PARALLEL), function_id(FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(FN_SIGNAL_SYSTEM_SCALED), function_id(FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(FN_SIGNAL_SYSTEM_DIVIDED), function_id(FN_SIGNAL_SYSTEM_OFFSET), function_id(FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(FN_SIGNAL_SYSTEM_NEGATED)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE)]
+        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(FN_SIGNAL_SYSTEM_SERIES), function_id(FN_SIGNAL_SYSTEM_PARALLEL), function_id(FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(FN_SIGNAL_SYSTEM_SCALED), function_id(FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(FN_SIGNAL_SYSTEM_DIVIDED), function_id(FN_SIGNAL_SYSTEM_OFFSET), function_id(FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(FN_SIGNAL_SYSTEM_NEGATED)]
 
     def output(mut self, var U: Optional[FunctionArray] = None, T: Optional[Value] = None, X0: Optional[Value] = None) raises -> FunctionOutputs:
         """signal.system_output with what the object holds."""
@@ -4021,6 +4709,224 @@ struct StateSpace(Movable):
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return StateSpace(wrapped=made^)
 
+    def series(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_series with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[9], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def parallel(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_parallel with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[10], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def difference(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_difference with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[11], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def scaled(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_scaled with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[12], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def scaled_output(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_scaled_output with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[13], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def divided(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_divided with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[14], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[15], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset_less(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset_less with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[16], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset_from(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset_from with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[17], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def negated(mut self) raises -> StateSpace:
+        """signal.system_negated with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[18], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def __mul__(mut self, other: Self) raises -> Self:
+        """`series` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[9], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __mul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled`."""
+        return self.scaled(other^)
+
+    def __rmul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled_output`."""
+        return self.scaled_output(other^)
+
+    def __add__(mut self, other: Self) raises -> Self:
+        """`parallel` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __add__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset`."""
+        return self.offset(other^)
+
+    def __radd__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset`."""
+        return self.offset(other^)
+
+    def __sub__(mut self, other: Self) raises -> Self:
+        """`difference` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __sub__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset_less`."""
+        return self.offset_less(other^)
+
+    def __rsub__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset_from`."""
+        return self.offset_from(other^)
+
+    def __neg__(mut self) raises -> Self:
+        """`negated`."""
+        return self.negated()
+
+    def __truediv__(mut self, var other: FunctionArray) raises -> Self:
+        """`divided`."""
+        return self.divided(other^)
+
 struct ZoomFFT(Movable):
     """The discrete Fourier transform of signals of length n at m frequencies of one range, SciPy's ZoomFFT(n, fn, m, fs=, endpoint=), called with a signal and axis=; points() gives the points it samples at."""
 
@@ -4059,6 +4965,33 @@ struct ZoomFFT(Movable):
         var own = HeldFit()
         var takes: List[String] = ["n", "fn", "m", "fs", "endpoint", "device"]
         return self.held.call(self._ids[1], takes, own^)
+
+def stft_from_dual(var dual_win: FunctionArray, hop: Int, fs: Float64, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises -> ShortTimeFFT:
+    """short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("dual_win", dual_win^)
+    held.put("hop", named_int(hop))
+    held.put("fs", named_float(fs))
+    if fft_mode:
+        held.put("fft_mode", named_text(fft_mode.value()))
+    if mfft:
+        held.put("mfft", named_int(mfft.value()))
+    if scale_to:
+        held.put("scale_to", named_text(scale_to.value()))
+    if phase_shift:
+        held.put("phase_shift", phase_shift.value().named())
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["dual_win"]
+    var fit_values: List[String] = ["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"]
+    var got = held.fit(function_id(FN_SIGNAL_STFT_FROM_DUAL), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["hop", "mfft", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "onesided_fft", "invertible"]
+    held.keep(got^, keeps, numbers, integers)
+    return ShortTimeFFT(wrapped=held^)
 
 struct TransferFunction(Movable):
     """A linear system by its transfer function num / den, SciPy's TransferFunction(num, den, dt=): in s without a dt, in z with one. The methods are StateSpace's."""
@@ -4206,6 +5139,36 @@ struct TransferFunction(Movable):
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return TransferFunction(wrapped=made^)
 
+def stft_from_window(win_param: Value, fs: Float64, nperseg: Int, noverlap: Int, symmetric_win: Optional[Bool] = None, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises -> ShortTimeFFT:
+    """short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("win_param", win_param.named())
+    held.put("fs", named_float(fs))
+    held.put("nperseg", named_int(nperseg))
+    held.put("noverlap", named_int(noverlap))
+    if symmetric_win:
+        held.put("symmetric_win", named_bool(symmetric_win.value()))
+    if fft_mode:
+        held.put("fft_mode", named_text(fft_mode.value()))
+    if mfft:
+        held.put("mfft", named_int(mfft.value()))
+    if scale_to:
+        held.put("scale_to", named_text(scale_to.value()))
+    if phase_shift:
+        held.put("phase_shift", phase_shift.value().named())
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["win_param", "fs", "nperseg", "noverlap", "symmetric_win", "fft_mode", "mfft", "scale_to", "phase_shift", "device"]
+    var got = held.fit(function_id(FN_SIGNAL_STFT_FROM_WINDOW), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["hop", "mfft", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "onesided_fft", "invertible"]
+    held.keep(got^, keeps, numbers, integers)
+    return ShortTimeFFT(wrapped=held^)
+
 struct ZerosPolesGain(Movable):
     """A linear system by its zeros, poles and gain, SciPy's ZerosPolesGain(zeros, poles, gain, dt=). The methods are StateSpace's."""
 
@@ -4349,6 +5312,33 @@ struct ZerosPolesGain(Movable):
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return ZerosPolesGain(wrapped=made^)
 
+def stft_from_win_equals_dual(var desired_win: FunctionArray, hop: Int, fs: Float64, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises -> ShortTimeFFT:
+    """short_time_fft of the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("desired_win", desired_win^)
+    held.put("hop", named_int(hop))
+    held.put("fs", named_float(fs))
+    if fft_mode:
+        held.put("fft_mode", named_text(fft_mode.value()))
+    if mfft:
+        held.put("mfft", named_int(mfft.value()))
+    if scale_to:
+        held.put("scale_to", named_text(scale_to.value()))
+    if phase_shift:
+        held.put("phase_shift", phase_shift.value().named())
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["desired_win"]
+    var fit_values: List[String] = ["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"]
+    var got = held.fit(function_id(FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["hop", "mfft", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "onesided_fft", "invertible"]
+    held.keep(got^, keeps, numbers, integers)
+    return ShortTimeFFT(wrapped=held^)
+
 struct lti(Movable):
     """A continuous linear system by its items, SciPy's lti(*system): lti(num, den), lti(zeros, poles, gain) or lti(A, B, C, D). It holds the state-space form of any of them (SciPy the form given); to_tf() and to_zpk() answer the others."""
 
@@ -4376,7 +5366,7 @@ struct lti(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE)]
+        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(FN_SIGNAL_SYSTEM_SERIES), function_id(FN_SIGNAL_SYSTEM_PARALLEL), function_id(FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(FN_SIGNAL_SYSTEM_SCALED), function_id(FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(FN_SIGNAL_SYSTEM_DIVIDED), function_id(FN_SIGNAL_SYSTEM_OFFSET), function_id(FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(FN_SIGNAL_SYSTEM_NEGATED)]
 
     def output(mut self, var U: Optional[FunctionArray] = None, T: Optional[Value] = None, X0: Optional[Value] = None) raises -> FunctionOutputs:
         """signal.system_output with what the object holds."""
@@ -4495,6 +5485,224 @@ struct lti(Movable):
         var drops: List[String] = List[String]()
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return StateSpace(wrapped=made^)
+
+    def series(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_series with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[9], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def parallel(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_parallel with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[10], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def difference(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_difference with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[11], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def scaled(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_scaled with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[12], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def scaled_output(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_scaled_output with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[13], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def divided(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_divided with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[14], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[15], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset_less(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset_less with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[16], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset_from(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset_from with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[17], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def negated(mut self) raises -> StateSpace:
+        """signal.system_negated with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[18], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def __mul__(mut self, other: Self) raises -> Self:
+        """`series` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[9], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __mul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled`."""
+        return self.scaled(other^)
+
+    def __rmul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled_output`."""
+        return self.scaled_output(other^)
+
+    def __add__(mut self, other: Self) raises -> Self:
+        """`parallel` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __add__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset`."""
+        return self.offset(other^)
+
+    def __radd__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset`."""
+        return self.offset(other^)
+
+    def __sub__(mut self, other: Self) raises -> Self:
+        """`difference` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __sub__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset_less`."""
+        return self.offset_less(other^)
+
+    def __rsub__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset_from`."""
+        return self.offset_from(other^)
+
+    def __neg__(mut self) raises -> Self:
+        """`negated`."""
+        return self.negated()
+
+    def __truediv__(mut self, var other: FunctionArray) raises -> Self:
+        """`divided`."""
+        return self.divided(other^)
 
 struct dlti(Movable):
     """A discrete linear system by its items, SciPy's dlti(*system, dt=): as lti, with its step dt, 1 when it is not named."""
@@ -4525,7 +5733,7 @@ struct dlti(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE)]
+        self._ids = [function_id(FN_SIGNAL_SYSTEM_OUTPUT), function_id(FN_SIGNAL_SYSTEM_IMPULSE), function_id(FN_SIGNAL_SYSTEM_STEP), function_id(FN_SIGNAL_SYSTEM_FREQRESP), function_id(FN_SIGNAL_SYSTEM_BODE), function_id(FN_SIGNAL_SYSTEM_TO_TF), function_id(FN_SIGNAL_SYSTEM_TO_ZPK), function_id(FN_SIGNAL_SYSTEM_TO_SS), function_id(FN_SIGNAL_SYSTEM_SS_TO_DISCRETE), function_id(FN_SIGNAL_SYSTEM_SERIES), function_id(FN_SIGNAL_SYSTEM_PARALLEL), function_id(FN_SIGNAL_SYSTEM_DIFFERENCE), function_id(FN_SIGNAL_SYSTEM_SCALED), function_id(FN_SIGNAL_SYSTEM_SCALED_OUTPUT), function_id(FN_SIGNAL_SYSTEM_DIVIDED), function_id(FN_SIGNAL_SYSTEM_OFFSET), function_id(FN_SIGNAL_SYSTEM_OFFSET_LESS), function_id(FN_SIGNAL_SYSTEM_OFFSET_FROM), function_id(FN_SIGNAL_SYSTEM_NEGATED)]
 
     def output(mut self, var U: Optional[FunctionArray] = None, T: Optional[Value] = None, X0: Optional[Value] = None) raises -> FunctionOutputs:
         """signal.system_output with what the object holds."""
@@ -4644,6 +5852,224 @@ struct dlti(Movable):
         var drops: List[String] = List[String]()
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return StateSpace(wrapped=made^)
+
+    def series(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_series with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[9], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def parallel(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_parallel with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[10], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def difference(mut self, var other_A: FunctionArray, var other_B: FunctionArray, var other_C: FunctionArray, var other_D: FunctionArray, var other_dt: Optional[FunctionArray] = None) raises -> StateSpace:
+        """signal.system_difference with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other_A", other_A^)
+        own.put_array("other_B", other_B^)
+        own.put_array("other_C", other_C^)
+        own.put_array("other_D", other_D^)
+        if other_dt:
+            own.put_array("other_dt", other_dt.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[11], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def scaled(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_scaled with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[12], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def scaled_output(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_scaled_output with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[13], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def divided(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_divided with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[14], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[15], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset_less(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset_less with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[16], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def offset_from(mut self, var K: FunctionArray) raises -> StateSpace:
+        """signal.system_offset_from with what the object holds."""
+        var own = HeldFit()
+        own.put_array("K", K^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[17], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def negated(mut self) raises -> StateSpace:
+        """signal.system_negated with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[18], takes, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return StateSpace(wrapped=made^)
+
+    def __mul__(mut self, other: Self) raises -> Self:
+        """`series` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[9], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __mul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled`."""
+        return self.scaled(other^)
+
+    def __rmul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled_output`."""
+        return self.scaled_output(other^)
+
+    def __add__(mut self, other: Self) raises -> Self:
+        """`parallel` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __add__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset`."""
+        return self.offset(other^)
+
+    def __radd__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset`."""
+        return self.offset(other^)
+
+    def __sub__(mut self, other: Self) raises -> Self:
+        """`difference` with the other object's arrays."""
+        var operand: List[String] = ["A", "B", "C", "D", "dt"]
+        var targets: List[String] = ["other_A", "other_B", "other_C", "other_D", "other_dt"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["A", "B", "C", "D", "dt"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["A", "B", "C", "D"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __sub__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset_less`."""
+        return self.offset_less(other^)
+
+    def __rsub__(mut self, var other: FunctionArray) raises -> Self:
+        """`offset_from`."""
+        return self.offset_from(other^)
+
+    def __neg__(mut self) raises -> Self:
+        """`negated`."""
+        return self.negated()
+
+    def __truediv__(mut self, var other: FunctionArray) raises -> Self:
+        """`divided`."""
+        return self.divided(other^)
 
 struct LaplacianNd(Movable):
     """The Laplacian of a rectangular grid, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=): its product with a vector or a block of them (a call, matvec, matmat or dot), the matrix itself in dtype, dense or sparse, and its eigenvalues and eigenvectors from their formulas."""
@@ -4723,7 +6149,7 @@ struct LaplacianNd(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
 struct cKDTree(Movable):
-    """A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32."""
+    """A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4749,12 +6175,12 @@ struct cKDTree(Movable):
         self.held = held^
         self._ids = [function_id(FN_SPATIAL_KDTREE_QUERY), function_id(FN_SPATIAL_KDTREE_QUERY_BALL_POINT), function_id(FN_SPATIAL_KDTREE_QUERY_BALL_TREE), function_id(FN_SPATIAL_KDTREE_QUERY_PAIRS), function_id(FN_SPATIAL_KDTREE_COUNT_NEIGHBORS), function_id(FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX)]
 
-    def query(mut self, var x: FunctionArray, k: Optional[Int] = None, eps: Optional[Float64] = None, p: Optional[Float64] = None, distance_upper_bound: Optional[Float64] = None, workers: Optional[Int] = None) raises -> FunctionOutputs:
+    def query(mut self, var x: FunctionArray, k: Optional[Value] = None, eps: Optional[Float64] = None, p: Optional[Float64] = None, distance_upper_bound: Optional[Float64] = None, workers: Optional[Int] = None) raises -> FunctionOutputs:
         """spatial.kdtree_query with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if k:
-            own.put("k", named_int(k.value()))
+            own.put("k", k.value().named())
         if eps:
             own.put("eps", named_float(eps.value()))
         if p:
@@ -4809,13 +6235,17 @@ struct cKDTree(Movable):
         var takes: List[String] = ["leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
-    def count_neighbors(mut self, var other: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, cumulative: Optional[Bool] = None) raises -> FunctionOutputs:
+    def count_neighbors(mut self, var other: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, var weights: Optional[FunctionArray] = None, var other_weights: Optional[FunctionArray] = None, cumulative: Optional[Bool] = None) raises -> FunctionOutputs:
         """spatial.kdtree_count_neighbors with what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         own.put_array("r", r^)
         if p:
             own.put("p", named_float(p.value()))
+        if weights:
+            own.put_array("weights", weights.take())
+        if other_weights:
+            own.put_array("other_weights", other_weights.take())
         if cumulative:
             own.put("cumulative", named_bool(cumulative.value()))
         var takes: List[String] = ["leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
@@ -4832,6 +6262,10 @@ struct cKDTree(Movable):
             own.put("output_type", named_text(output_type.value()))
         var takes: List[String] = ["leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
         return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `data`."""
+        return self.held.array("data")
 
 struct Rectangle(Movable):
     """A hyperrectangle, the product of intervals (scipy.spatial.Rectangle(maxes, mins)): it holds its upper and lower bounds, the greater and the lesser of the two numbers given along each axis, and answers its volume, its two parts at a split and its distances to points and to another rectangle."""
@@ -4851,7 +6285,7 @@ struct Rectangle(Movable):
         var got = held.fit(function_id(FN_SPATIAL_RECTANGLE), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
-        var keeps: List[String] = ["maxes", "mins"]
+        var keeps: List[String] = ["maxes", "mins", "bounds"]
         var numbers: List[String] = List[String]()
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
@@ -4862,7 +6296,8 @@ struct Rectangle(Movable):
         """spatial.rectangle_volume with what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[0], takes, own^)
+        var uses: List[String] = ["maxes", "mins"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def split(mut self, d: Int, split: Float64) raises -> FunctionOutputs:
         """spatial.rectangle_split with what the object holds."""
@@ -4870,7 +6305,8 @@ struct Rectangle(Movable):
         own.put("d", named_int(d))
         own.put("split", named_float(split))
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[1], takes, own^)
+        var uses: List[String] = ["maxes", "mins"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def min_distance_point(mut self, var x: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
         """spatial.rectangle_min_distance_point with what the object holds."""
@@ -4879,7 +6315,8 @@ struct Rectangle(Movable):
         if p:
             own.put("p", named_float(p.value()))
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[2], takes, own^)
+        var uses: List[String] = ["maxes", "mins"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def max_distance_point(mut self, var x: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
         """spatial.rectangle_max_distance_point with what the object holds."""
@@ -4888,27 +6325,32 @@ struct Rectangle(Movable):
         if p:
             own.put("p", named_float(p.value()))
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[3], takes, own^)
+        var uses: List[String] = ["maxes", "mins"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
 
-    def min_distance_rectangle(mut self, var other_maxes: FunctionArray, var other_mins: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
+    def min_distance_rectangle(mut self, var other: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
         """spatial.rectangle_min_distance_rectangle with what the object holds."""
         var own = HeldFit()
-        own.put_array("other_maxes", other_maxes^)
-        own.put_array("other_mins", other_mins^)
+        own.put_array("other", other^)
         if p:
             own.put("p", named_float(p.value()))
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[4], takes, own^)
+        var uses: List[String] = ["maxes", "mins"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
 
-    def max_distance_rectangle(mut self, var other_maxes: FunctionArray, var other_mins: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
+    def max_distance_rectangle(mut self, var other: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
         """spatial.rectangle_max_distance_rectangle with what the object holds."""
         var own = HeldFit()
-        own.put_array("other_maxes", other_maxes^)
-        own.put_array("other_mins", other_mins^)
+        own.put_array("other", other^)
         if p:
             own.put("p", named_float(p.value()))
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[5], takes, own^)
+        var uses: List[String] = ["maxes", "mins"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `bounds`."""
+        return self.held.array("bounds")
 
 struct KDTree(Movable):
     """A k-d tree for quick nearest-neighbour lookup (scipy.spatial.KDTree, in SciPy a cKDTree under the older name): the same object, with the same methods."""
@@ -4937,12 +6379,12 @@ struct KDTree(Movable):
         self.held = held^
         self._ids = [function_id(FN_SPATIAL_KDTREE_QUERY), function_id(FN_SPATIAL_KDTREE_QUERY_BALL_POINT), function_id(FN_SPATIAL_KDTREE_QUERY_BALL_TREE), function_id(FN_SPATIAL_KDTREE_QUERY_PAIRS), function_id(FN_SPATIAL_KDTREE_COUNT_NEIGHBORS), function_id(FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX)]
 
-    def query(mut self, var x: FunctionArray, k: Optional[Int] = None, eps: Optional[Float64] = None, p: Optional[Float64] = None, distance_upper_bound: Optional[Float64] = None, workers: Optional[Int] = None) raises -> FunctionOutputs:
+    def query(mut self, var x: FunctionArray, k: Optional[Value] = None, eps: Optional[Float64] = None, p: Optional[Float64] = None, distance_upper_bound: Optional[Float64] = None, workers: Optional[Int] = None) raises -> FunctionOutputs:
         """spatial.kdtree_query with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if k:
-            own.put("k", named_int(k.value()))
+            own.put("k", k.value().named())
         if eps:
             own.put("eps", named_float(eps.value()))
         if p:
@@ -4997,13 +6439,17 @@ struct KDTree(Movable):
         var takes: List[String] = ["leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
-    def count_neighbors(mut self, var other: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, cumulative: Optional[Bool] = None) raises -> FunctionOutputs:
+    def count_neighbors(mut self, var other: FunctionArray, var r: FunctionArray, p: Optional[Float64] = None, var weights: Optional[FunctionArray] = None, var other_weights: Optional[FunctionArray] = None, cumulative: Optional[Bool] = None) raises -> FunctionOutputs:
         """spatial.kdtree_count_neighbors with what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         own.put_array("r", r^)
         if p:
             own.put("p", named_float(p.value()))
+        if weights:
+            own.put_array("weights", weights.take())
+        if other_weights:
+            own.put_array("other_weights", other_weights.take())
         if cumulative:
             own.put("cumulative", named_bool(cumulative.value()))
         var takes: List[String] = ["leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
@@ -5020,6 +6466,10 @@ struct KDTree(Movable):
             own.put("output_type", named_text(output_type.value()))
         var takes: List[String] = ["leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
         return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `data`."""
+        return self.held.array("data")
 
 struct Covariance(Movable):
     """A covariance matrix given by a factor of it, as scipy.stats.Covariance: made by Covariance.from_diagonal, from_precision, from_cholesky or from_eigendecomposition, and given to stats.multivariate_normal in the place of cov, which then whitens its points and colorizes its draws by that factor and takes no matrix apart. It holds one array, `parts`. Example: stats.multivariate_normal.logpdf([1, 2], [0, 0], Covariance.from_diagonal([1, 4]))."""
@@ -5622,161 +7072,205 @@ struct UnivariateDistribution(Movable):
         self.held = wrapped^
         self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
 
-    def pdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
-    def logpdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
-    def pmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
-    def logpmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
-    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_cdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
 
-    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[5], takes, own^)
 
-    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[6], takes, own^)
 
-    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[7], takes, own^)
 
-    def icdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_icdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[8], takes, own^)
 
-    def ilogcdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[9], takes, own^)
 
-    def iccdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_iccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[10], takes, own^)
 
-    def ilogccdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[11], takes, own^)
 
-    def mode(mut self) raises -> FunctionOutputs:
+    def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mode with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[12], takes, own^)
 
-    def median(mut self) raises -> FunctionOutputs:
+    def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_median with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[13], takes, own^)
 
-    def mean(mut self) raises -> FunctionOutputs:
+    def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mean with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[14], takes, own^)
 
-    def variance(mut self) raises -> FunctionOutputs:
+    def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_variance with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[15], takes, own^)
 
-    def standard_deviation(mut self) raises -> FunctionOutputs:
+    def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_standard_deviation with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[16], takes, own^)
 
-    def skewness(mut self) raises -> FunctionOutputs:
+    def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_skewness with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[17], takes, own^)
 
-    def kurtosis(mut self, convention: Optional[String] = None) raises -> FunctionOutputs:
+    def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_kurtosis with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         if convention:
             own.put("convention", named_text(convention.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[18], takes, own^)
 
-    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None) raises -> FunctionOutputs:
+    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_moment with what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
         if kind:
             own.put("kind", named_text(kind.value()))
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[19], takes, own^)
 
-    def entropy(mut self) raises -> FunctionOutputs:
+    def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_entropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[20], takes, own^)
 
-    def logentropy(mut self) raises -> FunctionOutputs:
+    def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logentropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[21], takes, own^)
 
@@ -5786,11 +7280,13 @@ struct UnivariateDistribution(Movable):
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
-    def sample(mut self, shape: Optional[Value] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
+    def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
         """stats.distribution_sample with what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
+        if method:
+            own.put("method", named_text(method.value()))
         if rng:
             own.put("rng", rng.value().named())
         var takes: List[String] = ["device"]
@@ -6006,161 +7502,205 @@ struct Normal(Movable):
         self.held = held^
         self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
 
-    def pdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
-    def logpdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
-    def pmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
-    def logpmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
-    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_cdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
 
-    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[5], takes, own^)
 
-    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[6], takes, own^)
 
-    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[7], takes, own^)
 
-    def icdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_icdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[8], takes, own^)
 
-    def ilogcdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[9], takes, own^)
 
-    def iccdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_iccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[10], takes, own^)
 
-    def ilogccdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[11], takes, own^)
 
-    def mode(mut self) raises -> FunctionOutputs:
+    def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mode with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[12], takes, own^)
 
-    def median(mut self) raises -> FunctionOutputs:
+    def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_median with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[13], takes, own^)
 
-    def mean(mut self) raises -> FunctionOutputs:
+    def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mean with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[14], takes, own^)
 
-    def variance(mut self) raises -> FunctionOutputs:
+    def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_variance with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[15], takes, own^)
 
-    def standard_deviation(mut self) raises -> FunctionOutputs:
+    def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_standard_deviation with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[16], takes, own^)
 
-    def skewness(mut self) raises -> FunctionOutputs:
+    def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_skewness with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[17], takes, own^)
 
-    def kurtosis(mut self, convention: Optional[String] = None) raises -> FunctionOutputs:
+    def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_kurtosis with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         if convention:
             own.put("convention", named_text(convention.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[18], takes, own^)
 
-    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None) raises -> FunctionOutputs:
+    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_moment with what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
         if kind:
             own.put("kind", named_text(kind.value()))
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[19], takes, own^)
 
-    def entropy(mut self) raises -> FunctionOutputs:
+    def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_entropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[20], takes, own^)
 
-    def logentropy(mut self) raises -> FunctionOutputs:
+    def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logentropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[21], takes, own^)
 
@@ -6170,11 +7710,13 @@ struct Normal(Movable):
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
-    def sample(mut self, shape: Optional[Value] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
+    def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
         """stats.distribution_sample with what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
+        if method:
+            own.put("method", named_text(method.value()))
         if rng:
             own.put("rng", rng.value().named())
         var takes: List[String] = ["device"]
@@ -6390,161 +7932,205 @@ struct Uniform(Movable):
         self.held = held^
         self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
 
-    def pdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
-    def logpdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
-    def pmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
-    def logpmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
-    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_cdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
 
-    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[5], takes, own^)
 
-    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[6], takes, own^)
 
-    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[7], takes, own^)
 
-    def icdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_icdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[8], takes, own^)
 
-    def ilogcdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[9], takes, own^)
 
-    def iccdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_iccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[10], takes, own^)
 
-    def ilogccdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[11], takes, own^)
 
-    def mode(mut self) raises -> FunctionOutputs:
+    def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mode with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[12], takes, own^)
 
-    def median(mut self) raises -> FunctionOutputs:
+    def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_median with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[13], takes, own^)
 
-    def mean(mut self) raises -> FunctionOutputs:
+    def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mean with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[14], takes, own^)
 
-    def variance(mut self) raises -> FunctionOutputs:
+    def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_variance with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[15], takes, own^)
 
-    def standard_deviation(mut self) raises -> FunctionOutputs:
+    def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_standard_deviation with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[16], takes, own^)
 
-    def skewness(mut self) raises -> FunctionOutputs:
+    def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_skewness with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[17], takes, own^)
 
-    def kurtosis(mut self, convention: Optional[String] = None) raises -> FunctionOutputs:
+    def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_kurtosis with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         if convention:
             own.put("convention", named_text(convention.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[18], takes, own^)
 
-    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None) raises -> FunctionOutputs:
+    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_moment with what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
         if kind:
             own.put("kind", named_text(kind.value()))
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[19], takes, own^)
 
-    def entropy(mut self) raises -> FunctionOutputs:
+    def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_entropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[20], takes, own^)
 
-    def logentropy(mut self) raises -> FunctionOutputs:
+    def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logentropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[21], takes, own^)
 
@@ -6554,11 +8140,13 @@ struct Uniform(Movable):
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
-    def sample(mut self, shape: Optional[Value] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
+    def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
         """stats.distribution_sample with what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
+        if method:
+            own.put("method", named_text(method.value()))
         if rng:
             own.put("rng", rng.value().named())
         var takes: List[String] = ["device"]
@@ -6770,161 +8358,205 @@ struct Logistic(Movable):
         self.held = held^
         self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
 
-    def pdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
-    def logpdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
-    def pmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
-    def logpmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
-    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_cdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
 
-    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[5], takes, own^)
 
-    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[6], takes, own^)
 
-    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[7], takes, own^)
 
-    def icdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_icdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[8], takes, own^)
 
-    def ilogcdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[9], takes, own^)
 
-    def iccdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_iccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[10], takes, own^)
 
-    def ilogccdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[11], takes, own^)
 
-    def mode(mut self) raises -> FunctionOutputs:
+    def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mode with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[12], takes, own^)
 
-    def median(mut self) raises -> FunctionOutputs:
+    def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_median with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[13], takes, own^)
 
-    def mean(mut self) raises -> FunctionOutputs:
+    def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mean with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[14], takes, own^)
 
-    def variance(mut self) raises -> FunctionOutputs:
+    def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_variance with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[15], takes, own^)
 
-    def standard_deviation(mut self) raises -> FunctionOutputs:
+    def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_standard_deviation with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[16], takes, own^)
 
-    def skewness(mut self) raises -> FunctionOutputs:
+    def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_skewness with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[17], takes, own^)
 
-    def kurtosis(mut self, convention: Optional[String] = None) raises -> FunctionOutputs:
+    def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_kurtosis with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         if convention:
             own.put("convention", named_text(convention.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[18], takes, own^)
 
-    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None) raises -> FunctionOutputs:
+    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_moment with what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
         if kind:
             own.put("kind", named_text(kind.value()))
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[19], takes, own^)
 
-    def entropy(mut self) raises -> FunctionOutputs:
+    def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_entropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[20], takes, own^)
 
-    def logentropy(mut self) raises -> FunctionOutputs:
+    def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logentropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[21], takes, own^)
 
@@ -6934,11 +8566,13 @@ struct Logistic(Movable):
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
-    def sample(mut self, shape: Optional[Value] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
+    def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
         """stats.distribution_sample with what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
+        if method:
+            own.put("method", named_text(method.value()))
         if rng:
             own.put("rng", rng.value().named())
         var takes: List[String] = ["device"]
@@ -7153,161 +8787,205 @@ struct Binomial(Movable):
         self.held = held^
         self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
 
-    def pdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
-    def logpdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
-    def pmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
-    def logpmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
-    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_cdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
 
-    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[5], takes, own^)
 
-    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[6], takes, own^)
 
-    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[7], takes, own^)
 
-    def icdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_icdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[8], takes, own^)
 
-    def ilogcdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[9], takes, own^)
 
-    def iccdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_iccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[10], takes, own^)
 
-    def ilogccdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[11], takes, own^)
 
-    def mode(mut self) raises -> FunctionOutputs:
+    def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mode with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[12], takes, own^)
 
-    def median(mut self) raises -> FunctionOutputs:
+    def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_median with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[13], takes, own^)
 
-    def mean(mut self) raises -> FunctionOutputs:
+    def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mean with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[14], takes, own^)
 
-    def variance(mut self) raises -> FunctionOutputs:
+    def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_variance with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[15], takes, own^)
 
-    def standard_deviation(mut self) raises -> FunctionOutputs:
+    def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_standard_deviation with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[16], takes, own^)
 
-    def skewness(mut self) raises -> FunctionOutputs:
+    def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_skewness with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[17], takes, own^)
 
-    def kurtosis(mut self, convention: Optional[String] = None) raises -> FunctionOutputs:
+    def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_kurtosis with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         if convention:
             own.put("convention", named_text(convention.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[18], takes, own^)
 
-    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None) raises -> FunctionOutputs:
+    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_moment with what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
         if kind:
             own.put("kind", named_text(kind.value()))
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[19], takes, own^)
 
-    def entropy(mut self) raises -> FunctionOutputs:
+    def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_entropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[20], takes, own^)
 
-    def logentropy(mut self) raises -> FunctionOutputs:
+    def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logentropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[21], takes, own^)
 
@@ -7317,11 +8995,13 @@ struct Binomial(Movable):
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
-    def sample(mut self, shape: Optional[Value] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
+    def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
         """stats.distribution_sample with what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
+        if method:
+            own.put("method", named_text(method.value()))
         if rng:
             own.put("rng", rng.value().named())
         var takes: List[String] = ["device"]
@@ -7519,161 +9199,205 @@ struct Mixture(Movable):
         self.held = held^
         self._ids = [function_id(FN_STATS_DISTRIBUTION_PDF), function_id(FN_STATS_DISTRIBUTION_LOGPDF), function_id(FN_STATS_DISTRIBUTION_PMF), function_id(FN_STATS_DISTRIBUTION_LOGPMF), function_id(FN_STATS_DISTRIBUTION_CDF), function_id(FN_STATS_DISTRIBUTION_LOGCDF), function_id(FN_STATS_DISTRIBUTION_CCDF), function_id(FN_STATS_DISTRIBUTION_LOGCCDF), function_id(FN_STATS_DISTRIBUTION_ICDF), function_id(FN_STATS_DISTRIBUTION_ILOGCDF), function_id(FN_STATS_DISTRIBUTION_ICCDF), function_id(FN_STATS_DISTRIBUTION_ILOGCCDF), function_id(FN_STATS_DISTRIBUTION_MODE), function_id(FN_STATS_DISTRIBUTION_MEDIAN), function_id(FN_STATS_DISTRIBUTION_MEAN), function_id(FN_STATS_DISTRIBUTION_VARIANCE), function_id(FN_STATS_DISTRIBUTION_STANDARD_DEVIATION), function_id(FN_STATS_DISTRIBUTION_SKEWNESS), function_id(FN_STATS_DISTRIBUTION_KURTOSIS), function_id(FN_STATS_DISTRIBUTION_MOMENT), function_id(FN_STATS_DISTRIBUTION_ENTROPY), function_id(FN_STATS_DISTRIBUTION_LOGENTROPY), function_id(FN_STATS_DISTRIBUTION_SUPPORT), function_id(FN_STATS_DISTRIBUTION_SAMPLE), function_id(FN_STATS_ORDER_STATISTIC), function_id(FN_STATS_ABS), function_id(FN_STATS_EXP), function_id(FN_STATS_LOG), function_id(FN_STATS_DISTRIBUTION_ADD), function_id(FN_STATS_DISTRIBUTION_SUBTRACT), function_id(FN_STATS_DISTRIBUTION_SUBTRACT_FROM), function_id(FN_STATS_DISTRIBUTION_MULTIPLY), function_id(FN_STATS_DISTRIBUTION_DIVIDE), function_id(FN_STATS_DISTRIBUTION_DIVIDE_INTO), function_id(FN_STATS_DISTRIBUTION_NEGATIVE), function_id(FN_STATS_DISTRIBUTION_POWER), function_id(FN_STATS_DISTRIBUTION_POWER_OF)]
 
-    def pdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
-    def logpdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpdf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[1], takes, own^)
 
-    def pmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def pmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_pmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
-    def logpmf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def logpmf(mut self, var x: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logpmf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[3], takes, own^)
 
-    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def cdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_cdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
 
-    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logcdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[5], takes, own^)
 
-    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def ccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[6], takes, own^)
 
-    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+    def logccdf(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
             own.put_array("y", y.take())
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[7], takes, own^)
 
-    def icdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def icdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_icdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[8], takes, own^)
 
-    def ilogcdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogcdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogcdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[9], takes, own^)
 
-    def iccdf(mut self, var p: FunctionArray) raises -> FunctionOutputs:
+    def iccdf(mut self, var p: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_iccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("p", p^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[10], takes, own^)
 
-    def ilogccdf(mut self, var logp: FunctionArray) raises -> FunctionOutputs:
+    def ilogccdf(mut self, var logp: FunctionArray, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_ilogccdf with what the object holds."""
         var own = HeldFit()
         own.put_array("logp", logp^)
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[11], takes, own^)
 
-    def mode(mut self) raises -> FunctionOutputs:
+    def mode(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mode with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[12], takes, own^)
 
-    def median(mut self) raises -> FunctionOutputs:
+    def median(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_median with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[13], takes, own^)
 
-    def mean(mut self) raises -> FunctionOutputs:
+    def mean(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_mean with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[14], takes, own^)
 
-    def variance(mut self) raises -> FunctionOutputs:
+    def variance(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_variance with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[15], takes, own^)
 
-    def standard_deviation(mut self) raises -> FunctionOutputs:
+    def standard_deviation(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_standard_deviation with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[16], takes, own^)
 
-    def skewness(mut self) raises -> FunctionOutputs:
+    def skewness(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_skewness with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[17], takes, own^)
 
-    def kurtosis(mut self, convention: Optional[String] = None) raises -> FunctionOutputs:
+    def kurtosis(mut self, method: Optional[String] = None, convention: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_kurtosis with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         if convention:
             own.put("convention", named_text(convention.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[18], takes, own^)
 
-    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None) raises -> FunctionOutputs:
+    def moment(mut self, order: Optional[Int] = None, kind: Optional[String] = None, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_moment with what the object holds."""
         var own = HeldFit()
         if order:
             own.put("order", named_int(order.value()))
         if kind:
             own.put("kind", named_text(kind.value()))
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[19], takes, own^)
 
-    def entropy(mut self) raises -> FunctionOutputs:
+    def entropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_entropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[20], takes, own^)
 
-    def logentropy(mut self) raises -> FunctionOutputs:
+    def logentropy(mut self, method: Optional[String] = None) raises -> FunctionOutputs:
         """stats.distribution_logentropy with what the object holds."""
         var own = HeldFit()
+        if method:
+            own.put("method", named_text(method.value()))
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[21], takes, own^)
 
@@ -7683,11 +9407,13 @@ struct Mixture(Movable):
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[22], takes, own^)
 
-    def sample(mut self, shape: Optional[Value] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
+    def sample(mut self, shape: Optional[Value] = None, method: Optional[String] = None, rng: Optional[Value] = None) raises -> FunctionOutputs:
         """stats.distribution_sample with what the object holds."""
         var own = HeldFit()
         if shape:
             own.put("shape", shape.value().named())
+        if method:
+            own.put("method", named_text(method.value()))
         if rng:
             own.put("rng", rng.value().named())
         var takes: List[String] = ["device"]

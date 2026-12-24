@@ -47,8 +47,8 @@ pub const MOJOLEARN_SIZE_FIT_OUTPUT: i64 = 281474976710656;
 /// mojolearn_estimator_notice before the family's own fit warnings, which follow it.
 pub const MOJOLEARN_CALL_NOTICES: i64 = 2305843009213693952;
 /// Lane fix-py: answered in mojolearn_member_capabilities' *mask for a STATE (state != 0; never a capability, never a
-/// call flag) whose class has no set_params (a specification class: a GP kernel, a copula, a random stream, a session,
-/// ...; core/member_host_door.mojo `member_host_set_params_refusal`, the one rule): mojolearn_estimator_set_params
+/// call flag) whose class has no set_params (a specification class: a copula, a random stream, a session, ...;
+/// core/member_host_door.mojo `member_host_set_params_refusal`, the one rule): mojolearn_estimator_set_params
 /// refuses it in Python's words ("'<Class>' object has no attribute 'set_params'"). A language whose objects answer
 /// whether a method exists (Python's hasattr) reads the bit from the mask it asks once after a construction. Bit 59.
 pub const MOJOLEARN_STATE_NO_SET_PARAMS: i64 = 576460752303423488;
@@ -1490,9 +1490,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 591;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 601;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 433088897667061109;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 541061364024460837;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7705,6 +7705,126 @@ pub const MOJOLEARN_EST_POISSONDISK_PARAMS: i64 = 10;
 pub const MOJOLEARN_EST_POISSONDISK_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_POISSONDISK_MODES` of the header.
 pub const MOJOLEARN_EST_POISSONDISK_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_NONLINEARCONSTRAINT` of the header.
+pub const MOJOLEARN_EST_NONLINEARCONSTRAINT: &CStr = c"NonlinearConstraint";
+/// `#define MOJOLEARN_EST_NONLINEARCONSTRAINT_FAMILY` of the header.
+pub const MOJOLEARN_EST_NONLINEARCONSTRAINT_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_NONLINEARCONSTRAINT_KIND` of the header.
+pub const MOJOLEARN_EST_NONLINEARCONSTRAINT_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_NONLINEARCONSTRAINT_PARAMS` of the header.
+pub const MOJOLEARN_EST_NONLINEARCONSTRAINT_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_NONLINEARCONSTRAINT_DEVICES` of the header.
+pub const MOJOLEARN_EST_NONLINEARCONSTRAINT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_NONLINEARCONSTRAINT_MODES` of the header.
+pub const MOJOLEARN_EST_NONLINEARCONSTRAINT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_BROYDENFIRST` of the header.
+pub const MOJOLEARN_EST_BROYDENFIRST: &CStr = c"BroydenFirst";
+/// `#define MOJOLEARN_EST_BROYDENFIRST_FAMILY` of the header.
+pub const MOJOLEARN_EST_BROYDENFIRST_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_BROYDENFIRST_KIND` of the header.
+pub const MOJOLEARN_EST_BROYDENFIRST_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_BROYDENFIRST_PARAMS` of the header.
+pub const MOJOLEARN_EST_BROYDENFIRST_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_BROYDENFIRST_DEVICES` of the header.
+pub const MOJOLEARN_EST_BROYDENFIRST_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_BROYDENFIRST_MODES` of the header.
+pub const MOJOLEARN_EST_BROYDENFIRST_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_BROYDENSECOND` of the header.
+pub const MOJOLEARN_EST_BROYDENSECOND: &CStr = c"BroydenSecond";
+/// `#define MOJOLEARN_EST_BROYDENSECOND_FAMILY` of the header.
+pub const MOJOLEARN_EST_BROYDENSECOND_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_BROYDENSECOND_KIND` of the header.
+pub const MOJOLEARN_EST_BROYDENSECOND_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_BROYDENSECOND_PARAMS` of the header.
+pub const MOJOLEARN_EST_BROYDENSECOND_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_BROYDENSECOND_DEVICES` of the header.
+pub const MOJOLEARN_EST_BROYDENSECOND_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_BROYDENSECOND_MODES` of the header.
+pub const MOJOLEARN_EST_BROYDENSECOND_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ANDERSON` of the header.
+pub const MOJOLEARN_EST_ANDERSON: &CStr = c"Anderson";
+/// `#define MOJOLEARN_EST_ANDERSON_FAMILY` of the header.
+pub const MOJOLEARN_EST_ANDERSON_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_ANDERSON_KIND` of the header.
+pub const MOJOLEARN_EST_ANDERSON_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_ANDERSON_PARAMS` of the header.
+pub const MOJOLEARN_EST_ANDERSON_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_ANDERSON_DEVICES` of the header.
+pub const MOJOLEARN_EST_ANDERSON_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ANDERSON_MODES` of the header.
+pub const MOJOLEARN_EST_ANDERSON_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_DIAGBROYDEN` of the header.
+pub const MOJOLEARN_EST_DIAGBROYDEN: &CStr = c"DiagBroyden";
+/// `#define MOJOLEARN_EST_DIAGBROYDEN_FAMILY` of the header.
+pub const MOJOLEARN_EST_DIAGBROYDEN_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_DIAGBROYDEN_KIND` of the header.
+pub const MOJOLEARN_EST_DIAGBROYDEN_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_DIAGBROYDEN_PARAMS` of the header.
+pub const MOJOLEARN_EST_DIAGBROYDEN_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_DIAGBROYDEN_DEVICES` of the header.
+pub const MOJOLEARN_EST_DIAGBROYDEN_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_DIAGBROYDEN_MODES` of the header.
+pub const MOJOLEARN_EST_DIAGBROYDEN_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LINEARMIXING` of the header.
+pub const MOJOLEARN_EST_LINEARMIXING: &CStr = c"LinearMixing";
+/// `#define MOJOLEARN_EST_LINEARMIXING_FAMILY` of the header.
+pub const MOJOLEARN_EST_LINEARMIXING_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_LINEARMIXING_KIND` of the header.
+pub const MOJOLEARN_EST_LINEARMIXING_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_LINEARMIXING_PARAMS` of the header.
+pub const MOJOLEARN_EST_LINEARMIXING_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_LINEARMIXING_DEVICES` of the header.
+pub const MOJOLEARN_EST_LINEARMIXING_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LINEARMIXING_MODES` of the header.
+pub const MOJOLEARN_EST_LINEARMIXING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXCITINGMIXING` of the header.
+pub const MOJOLEARN_EST_EXCITINGMIXING: &CStr = c"ExcitingMixing";
+/// `#define MOJOLEARN_EST_EXCITINGMIXING_FAMILY` of the header.
+pub const MOJOLEARN_EST_EXCITINGMIXING_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_EXCITINGMIXING_KIND` of the header.
+pub const MOJOLEARN_EST_EXCITINGMIXING_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_EXCITINGMIXING_PARAMS` of the header.
+pub const MOJOLEARN_EST_EXCITINGMIXING_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_EXCITINGMIXING_DEVICES` of the header.
+pub const MOJOLEARN_EST_EXCITINGMIXING_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXCITINGMIXING_MODES` of the header.
+pub const MOJOLEARN_EST_EXCITINGMIXING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_KRYLOVJACOBIAN` of the header.
+pub const MOJOLEARN_EST_KRYLOVJACOBIAN: &CStr = c"KrylovJacobian";
+/// `#define MOJOLEARN_EST_KRYLOVJACOBIAN_FAMILY` of the header.
+pub const MOJOLEARN_EST_KRYLOVJACOBIAN_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_KRYLOVJACOBIAN_KIND` of the header.
+pub const MOJOLEARN_EST_KRYLOVJACOBIAN_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_KRYLOVJACOBIAN_PARAMS` of the header.
+pub const MOJOLEARN_EST_KRYLOVJACOBIAN_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_KRYLOVJACOBIAN_DEVICES` of the header.
+pub const MOJOLEARN_EST_KRYLOVJACOBIAN_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_KRYLOVJACOBIAN_MODES` of the header.
+pub const MOJOLEARN_EST_KRYLOVJACOBIAN_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_INVERSEJACOBIAN` of the header.
+pub const MOJOLEARN_EST_INVERSEJACOBIAN: &CStr = c"InverseJacobian";
+/// `#define MOJOLEARN_EST_INVERSEJACOBIAN_FAMILY` of the header.
+pub const MOJOLEARN_EST_INVERSEJACOBIAN_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_INVERSEJACOBIAN_KIND` of the header.
+pub const MOJOLEARN_EST_INVERSEJACOBIAN_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_INVERSEJACOBIAN_PARAMS` of the header.
+pub const MOJOLEARN_EST_INVERSEJACOBIAN_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_INVERSEJACOBIAN_DEVICES` of the header.
+pub const MOJOLEARN_EST_INVERSEJACOBIAN_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_INVERSEJACOBIAN_MODES` of the header.
+pub const MOJOLEARN_EST_INVERSEJACOBIAN_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_BOOTSTRAPMETHOD` of the header.
+pub const MOJOLEARN_EST_BOOTSTRAPMETHOD: &CStr = c"BootstrapMethod";
+/// `#define MOJOLEARN_EST_BOOTSTRAPMETHOD_FAMILY` of the header.
+pub const MOJOLEARN_EST_BOOTSTRAPMETHOD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_BOOTSTRAPMETHOD_KIND` of the header.
+pub const MOJOLEARN_EST_BOOTSTRAPMETHOD_KIND: i64 = 25;
+/// `#define MOJOLEARN_EST_BOOTSTRAPMETHOD_PARAMS` of the header.
+pub const MOJOLEARN_EST_BOOTSTRAPMETHOD_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_BOOTSTRAPMETHOD_DEVICES` of the header.
+pub const MOJOLEARN_EST_BOOTSTRAPMETHOD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_BOOTSTRAPMETHOD_MODES` of the header.
+pub const MOJOLEARN_EST_BOOTSTRAPMETHOD_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_LINEAR` of the header.
 pub const MOJOLEARN_EST_LINEAR: &CStr = c"Linear";
 /// `#define MOJOLEARN_EST_LINEAR_FAMILY` of the header.

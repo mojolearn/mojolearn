@@ -1,10 +1,11 @@
 function varargout = logrank(varargin)
-%LOGRANK  Log-rank test of two samples of survival times without censored ones (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. For right-censored times use logrank_test, which takes durations with their event flags. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
+%LOGRANK  Log-rank test of two samples of survival times (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. x and y are times, or each a CensoredData with right-censored times: a subject lost at a time is at risk up to it and at it. logrank_test takes durations with event flags, weights and groups. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
 %   [statistic, pvalue] = mojolearn.stats.logrank(x, y, alternative, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64).
 %     y: an array (F64).
 %     alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (str, default "two-sided").
+%     censored: Whether a sample of two axes is the rows (low, high) of a CensoredData (its `interval`): equal ends are a known time, an infinite upper end a right-censored one. In Python a CensoredData given as x or y says so itself (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: statistic, pvalue
 %

@@ -250,6 +250,16 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MultivariateNormalQMC: save / load: the model file does not serve this class
    MultinomialQMC: save / load: the model file does not serve this class
    PoissonDisk: save / load: the model file does not serve this class
+   NonlinearConstraint: save / load: the model file does not serve this class
+   BroydenFirst: save / load: the model file does not serve this class
+   BroydenSecond: save / load: the model file does not serve this class
+   Anderson: save / load: the model file does not serve this class
+   DiagBroyden: save / load: the model file does not serve this class
+   LinearMixing: save / load: the model file does not serve this class
+   ExcitingMixing: save / load: the model file does not serve this class
+   KrylovJacobian: save / load: the model file does not serve this class
+   InverseJacobian: save / load: the model file does not serve this class
+   BootstrapMethod: save / load: the model file does not serve this class
    Linear: save / load: the model file does not serve this class
    LazyLinear: save / load: the model file does not serve this class
    ReLU: save / load: the model file does not serve this class
@@ -365,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 433088897667061109
+comptime MOJO_API_SCHEMA_HASH = 541061364024460837
 
 
 trait MojolearnModel:
@@ -68605,6 +68615,352 @@ struct PoissonDisk(MojolearnModel, Movable):
     def num_generated(self) raises -> Int:
         """The number of points drawn so far (shape scalar, I64)."""
         return self.member.attribute_int(String("num_generated"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct NonlinearConstraint(MojolearnModel, Movable):
+    """A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality"""
+
+    var member: Member
+
+    def __init__(out self, fun: Optional[Value] = None, lb: Optional[Float64] = None, ub: Optional[Float64] = None, jac: Optional[String] = "2-point", hess: Optional[String] = None, keep_feasible: Optional[Value] = None) raises:
+        """A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: fun=None, keep_feasible=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if fun:
+            put(keys, values, "fun", fun.value().named())
+        put(keys, values, "lb", named_opt_float(lb))
+        put(keys, values, "ub", named_opt_float(ub))
+        put(keys, values, "jac", named_opt_text(jac))
+        put(keys, values, "hess", named_opt_text(hess))
+        if keep_feasible:
+            put(keys, values, "keep_feasible", keep_feasible.value().named())
+        self.member = Member(String("NonlinearConstraint"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named NonlinearConstraint (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct BroydenFirst(MojolearnModel, Movable):
+    """Broyden's first Jacobian approximation with its parameters (a specification), SciPy's BroydenFirst(alpha, reduction_method, max_rank): root's jac with method='broyden1', and inside InverseJacobian the preconditioner of 'krylov'"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Optional[Float64] = None, reduction_method: String = "restart", max_rank: Optional[Int] = None) raises:
+        """Broyden's first Jacobian approximation with its parameters (a specification), SciPy's BroydenFirst(alpha, reduction_method, max_rank): root's jac with method='broyden1', and inside InverseJacobian the preconditioner of 'krylov' (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "alpha", named_opt_float(alpha))
+        put(keys, values, "reduction_method", named_text(reduction_method))
+        put(keys, values, "max_rank", named_opt_int(max_rank))
+        self.member = Member(String("BroydenFirst"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named BroydenFirst (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct BroydenSecond(MojolearnModel, Movable):
+    """Broyden's second Jacobian approximation with its parameters (a specification), as BroydenFirst: root's jac with method='broyden2'"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Optional[Float64] = None, reduction_method: String = "restart", max_rank: Optional[Int] = None) raises:
+        """Broyden's second Jacobian approximation with its parameters (a specification), as BroydenFirst: root's jac with method='broyden2' (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "alpha", named_opt_float(alpha))
+        put(keys, values, "reduction_method", named_text(reduction_method))
+        put(keys, values, "max_rank", named_opt_int(max_rank))
+        self.member = Member(String("BroydenSecond"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named BroydenSecond (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Anderson(MojolearnModel, Movable):
+    """Anderson mixing's Jacobian approximation with its parameters (a specification), SciPy's Anderson(alpha, w0, M): root's jac with method='anderson'"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Optional[Float64] = None, w0: Float64 = 0.01, M: Int = 5) raises:
+        """Anderson mixing's Jacobian approximation with its parameters (a specification), SciPy's Anderson(alpha, w0, M): root's jac with method='anderson' (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "alpha", named_opt_float(alpha))
+        put(keys, values, "w0", named_float(w0))
+        put(keys, values, "M", named_int(M))
+        self.member = Member(String("Anderson"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named Anderson (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DiagBroyden(MojolearnModel, Movable):
+    """The diagonal Broyden approximation with its parameter (a specification), SciPy's DiagBroyden(alpha): root's jac with method='diagbroyden', or inside InverseJacobian"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Optional[Float64] = None) raises:
+        """The diagonal Broyden approximation with its parameter (a specification), SciPy's DiagBroyden(alpha): root's jac with method='diagbroyden', or inside InverseJacobian (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "alpha", named_opt_float(alpha))
+        self.member = Member(String("DiagBroyden"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named DiagBroyden (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LinearMixing(MojolearnModel, Movable):
+    """The scalar Jacobian approximation -1 / alpha (a specification), SciPy's LinearMixing(alpha): root's jac with method='linearmixing', or inside InverseJacobian"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Optional[Float64] = None) raises:
+        """The scalar Jacobian approximation -1 / alpha (a specification), SciPy's LinearMixing(alpha): root's jac with method='linearmixing', or inside InverseJacobian (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "alpha", named_opt_float(alpha))
+        self.member = Member(String("LinearMixing"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named LinearMixing (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ExcitingMixing(MojolearnModel, Movable):
+    """The tuned diagonal Jacobian approximation with its parameters (a specification), SciPy's ExcitingMixing(alpha, alphamax): root's jac with method='excitingmixing', or inside InverseJacobian"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Optional[Float64] = None, alphamax: Float64 = 1.0) raises:
+        """The tuned diagonal Jacobian approximation with its parameters (a specification), SciPy's ExcitingMixing(alpha, alphamax): root's jac with method='excitingmixing', or inside InverseJacobian (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "alpha", named_opt_float(alpha))
+        put(keys, values, "alphamax", named_float(alphamax))
+        self.member = Member(String("ExcitingMixing"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named ExcitingMixing (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KrylovJacobian(MojolearnModel, Movable):
+    """The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact"""
+
+    var member: Member
+
+    def __init__(out self, rdiff: Optional[Float64] = None, method: String = "lgmres", inner_maxiter: Int = 20, inner_M: Optional[Value] = None, outer_k: Int = 10) raises:
+        """The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: inner_M=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "rdiff", named_opt_float(rdiff))
+        put(keys, values, "method", named_text(method))
+        put(keys, values, "inner_maxiter", named_int(inner_maxiter))
+        if inner_M:
+            put(keys, values, "inner_M", inner_M.value().named())
+        put(keys, values, "outer_k", named_int(outer_k))
+        self.member = Member(String("KrylovJacobian"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named KrylovJacobian (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct InverseJacobian(MojolearnModel, Movable):
+    """The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner inner_M of newton_krylov, of root's 'krylov' and of KrylovJacobian. jacobian is any of the approximations, updated after every step of the iteration: BroydenFirst, BroydenSecond, Anderson, DiagBroyden, LinearMixing, ExcitingMixing, or a KrylovJacobian without an inner_M of its own, whose inverse is an inner solve"""
+
+    var member: Member
+
+    def __init__(out self, jacobian: Optional[Value] = None) raises:
+        """The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner inner_M of newton_krylov, of root's 'krylov' and of KrylovJacobian. jacobian is any of the approximations, updated after every step of the iteration: BroydenFirst, BroydenSecond, Anderson, DiagBroyden, LinearMixing, ExcitingMixing, or a KrylovJacobian without an inner_M of its own, whose inverse is an inner solve (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: jacobian=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if jacobian:
+            put(keys, values, "jacobian", jacobian.value().named())
+        self.member = Member(String("InverseJacobian"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named InverseJacobian (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct BootstrapMethod(MojolearnModel, Movable):
+    """Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result"""
+
+    var member: Member
+
+    def __init__(out self, n_resamples: Int = 9999, batch: Optional[Int] = None, random_state: Seed = None, method: String = "BCa", *, rng: Seed = None) raises:
+        """Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, rng=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "n_resamples", named_int(n_resamples))
+        put(keys, values, "batch", named_opt_int(batch))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "method", named_text(method))
+        if rng:
+            put(keys, values, "rng", rng.value().named())
+        self.member = Member(String("BootstrapMethod"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named BootstrapMethod (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:

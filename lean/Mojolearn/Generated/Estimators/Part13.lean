@@ -7,6 +7,226 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- A hard swish activation, x relu6(x + 3) / 6, as PyTorch's nn.Hardswish, for Sequential.
+
+Make it with `Hardswish.new`. -/
+mojolearn_model Hardswish
+
+namespace Hardswish
+
+/-- The parameters of `Hardswish` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("inplace", p.inplace)]
+
+mojolearn_new Hardswish "Hardswish"
+
+mojolearn_common Hardswish "Hardswish"
+
+end Hardswish
+
+/-- A hard sigmoid activation, relu6(x + 3) / 6, as PyTorch's nn.Hardsigmoid, for Sequential.
+
+Make it with `Hardsigmoid.new`. -/
+mojolearn_model Hardsigmoid
+
+namespace Hardsigmoid
+
+/-- The parameters of `Hardsigmoid` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("inplace", p.inplace)]
+
+mojolearn_new Hardsigmoid "Hardsigmoid"
+
+mojolearn_common Hardsigmoid "Hardsigmoid"
+
+end Hardsigmoid
+
+/-- A ReLU6 activation, min(max(x, 0), 6), as PyTorch's nn.ReLU6, for Sequential.
+
+Make it with `ReLU6.new`. -/
+mojolearn_model ReLU6
+
+namespace ReLU6
+
+/-- The parameters of `ReLU6` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("inplace", p.inplace)]
+
+mojolearn_new ReLU6 "ReLU6"
+
+mojolearn_common ReLU6 "ReLU6"
+
+end ReLU6
+
+/-- A hardtanh activation, as PyTorch's nn.Hardtanh(min_val=-1.0, max_val=1.0, inplace=False), for Sequential.
+
+Make it with `Hardtanh.new`. -/
+mojolearn_model Hardtanh
+
+namespace Hardtanh
+
+/-- The parameters of `Hardtanh` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The lower bound. Default: `-1.0`. -/
+  minVal : Arg := .unset
+  /-- The upper bound, greater than min_val. Default: `1.0`. -/
+  maxVal : Arg := .unset
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("min_val", p.minVal), ("max_val", p.maxVal), ("inplace", p.inplace)]
+
+mojolearn_new Hardtanh "Hardtanh"
+
+mojolearn_common Hardtanh "Hardtanh"
+
+end Hardtanh
+
+/-- A SELU activation, as PyTorch's nn.SELU, for Sequential.
+
+Make it with `SELU.new`. -/
+mojolearn_model SELU
+
+namespace SELU
+
+/-- The parameters of `SELU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("inplace", p.inplace)]
+
+mojolearn_new SELU "SELU"
+
+mojolearn_common SELU "SELU"
+
+end SELU
+
+/-- A CELU activation, as PyTorch's nn.CELU(alpha=1.0, inplace=False), for Sequential.
+
+Make it with `CELU.new`. -/
+mojolearn_model CELU
+
+namespace CELU
+
+/-- The parameters of `CELU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The scale; finite and not 0. Default: `1.0`. -/
+  alpha : Arg := .unset
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha), ("inplace", p.inplace)]
+
+mojolearn_new CELU "CELU"
+
+mojolearn_common CELU "CELU"
+
+end CELU
+
+/-- A softsign activation, x / (1 + |x|), as PyTorch's nn.Softsign, for Sequential.
+
+Make it with `Softsign.new`. -/
+mojolearn_model Softsign
+
+namespace Softsign
+
+/-- The parameters of `Softsign` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new Softsign "Softsign"
+
+mojolearn_common Softsign "Softsign"
+
+end Softsign
+
+/-- A tanhshrink activation, x - tanh(x), as PyTorch's nn.Tanhshrink, for Sequential.
+
+Make it with `Tanhshrink.new`. -/
+mojolearn_model Tanhshrink
+
+namespace Tanhshrink
+
+/-- The parameters of `Tanhshrink` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new Tanhshrink "Tanhshrink"
+
+mojolearn_common Tanhshrink "Tanhshrink"
+
+end Tanhshrink
+
+/-- A log-sigmoid activation, as PyTorch's nn.LogSigmoid, for Sequential.
+
+Make it with `LogSigmoid.new`. -/
+mojolearn_model LogSigmoid
+
+namespace LogSigmoid
+
+/-- The parameters of `LogSigmoid` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new LogSigmoid "LogSigmoid"
+
+mojolearn_common LogSigmoid "LogSigmoid"
+
+end LogSigmoid
+
+/-- A hard shrink, as PyTorch's nn.Hardshrink(lambd=0.5), for Sequential.
+
+Make it with `Hardshrink.new`. -/
+mojolearn_model Hardshrink
+
+namespace Hardshrink
+
+/-- The parameters of `Hardshrink` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The threshold; finite. Default: `0.5`. -/
+  lambd : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("lambd", p.lambd)]
+
+mojolearn_new Hardshrink "Hardshrink"
+
+mojolearn_common Hardshrink "Hardshrink"
+
+end Hardshrink
+
 /-- A soft shrink, as PyTorch's nn.Softshrink(lambd=0.5), for Sequential.
 
 Make it with `Softshrink.new`. -/
@@ -870,265 +1090,5 @@ mojolearn_new CrossEntropyLoss "CrossEntropyLoss"
 mojolearn_common CrossEntropyLoss "CrossEntropyLoss"
 
 end CrossEntropyLoss
-
-/-- The binary cross entropy of logits, as PyTorch's nn.BCEWithLogitsLoss, for Sequential.configure; pos_weight is one factor for every output.
-
-Make it with `BCEWithLogitsLoss.new`. -/
-mojolearn_model BCEWithLogitsLoss
-
-namespace BCEWithLogitsLoss
-
-/-- The parameters of `BCEWithLogitsLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Must be None (a per-element rescaling is not served). Default: `none`. -/
-  weight : Arg := .unset
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-  /-- The positive class's weight, one number (None: 1). Default: `none`. -/
-  posWeight : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("weight", p.weight), ("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction), ("pos_weight", p.posWeight)]
-
-mojolearn_new BCEWithLogitsLoss "BCEWithLogitsLoss"
-
-mojolearn_common BCEWithLogitsLoss "BCEWithLogitsLoss"
-
-end BCEWithLogitsLoss
-
-/-- The Huber loss, as PyTorch's nn.HuberLoss, for Sequential.configure.
-
-Make it with `HuberLoss.new`. -/
-mojolearn_model HuberLoss
-
-namespace HuberLoss
-
-/-- The parameters of `HuberLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-  /-- Where the loss turns from quadratic to linear. Default: `1.0`. -/
-  delta : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("reduction", p.reduction), ("delta", p.delta)]
-
-mojolearn_new HuberLoss "HuberLoss"
-
-mojolearn_common HuberLoss "HuberLoss"
-
-end HuberLoss
-
-/-- The cross entropy of a sequence model's (batch, length, vocabulary) logits and its (batch, length) token ids at every position, for Sequential.configure (PyTorch writes it as CrossEntropyLoss over the flattened logits).
-
-Make it with `TokenCrossEntropyLoss.new`. -/
-mojolearn_model TokenCrossEntropyLoss
-
-namespace TokenCrossEntropyLoss
-
-/-- The parameters of `TokenCrossEntropyLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The token id that adds nothing to the loss or its gradient (a padding id). Default: `-100`. -/
-  ignoreIndex : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("ignore_index", p.ignoreIndex), ("reduction", p.reduction)]
-
-mojolearn_new TokenCrossEntropyLoss "TokenCrossEntropyLoss"
-
-mojolearn_common TokenCrossEntropyLoss "TokenCrossEntropyLoss"
-
-end TokenCrossEntropyLoss
-
-/-- The mean absolute error, as PyTorch's nn.L1Loss, for Sequential.configure.
-
-Make it with `L1Loss.new`. -/
-mojolearn_model L1Loss
-
-namespace L1Loss
-
-/-- The parameters of `L1Loss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction)]
-
-mojolearn_new L1Loss "L1Loss"
-
-mojolearn_common L1Loss "L1Loss"
-
-end L1Loss
-
-/-- The smooth L1 loss, as PyTorch's nn.SmoothL1Loss, for Sequential.configure.
-
-Make it with `SmoothL1Loss.new`. -/
-mojolearn_model SmoothL1Loss
-
-namespace SmoothL1Loss
-
-/-- The parameters of `SmoothL1Loss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-  /-- Where the loss turns from quadratic to linear. Default: `1.0`. -/
-  beta : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction), ("beta", p.beta)]
-
-mojolearn_new SmoothL1Loss "SmoothL1Loss"
-
-mojolearn_common SmoothL1Loss "SmoothL1Loss"
-
-end SmoothL1Loss
-
-/-- The negative log likelihood of log-probabilities and class labels, as PyTorch's nn.NLLLoss, for Sequential.configure.
-
-Make it with `NLLLoss.new`. -/
-mojolearn_model NLLLoss
-
-namespace NLLLoss
-
-/-- The parameters of `NLLLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- One weight per class, in the order of classes_; None: every class weighs 1. Default: `none`. -/
-  weight : Arg := .unset
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- The target value that adds nothing to the loss or its gradient. Default: `-100`. -/
-  ignoreIndex : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("weight", p.weight), ("size_average", p.sizeAverage), ("ignore_index", p.ignoreIndex), ("reduce", p.reduce), ("reduction", p.reduction)]
-
-mojolearn_new NLLLoss "NLLLoss"
-
-mojolearn_common NLLLoss "NLLLoss"
-
-end NLLLoss
-
-/-- The Kullback-Leibler divergence of log-probabilities from target probabilities, as PyTorch's nn.KLDivLoss, for Sequential.configure.
-
-Make it with `KLDivLoss.new`. -/
-mojolearn_model KLDivLoss
-
-namespace KLDivLoss
-
-/-- The parameters of `KLDivLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean', 'sum' or 'batchmean' (the sum divided by the batch size, the divergence's own mean). Default: `"mean"`. -/
-  reduction : Arg := .unset
-  /-- Must be False: the target is a probability. Default: `false`. -/
-  logTarget : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction), ("log_target", p.logTarget)]
-
-mojolearn_new KLDivLoss "KLDivLoss"
-
-mojolearn_common KLDivLoss "KLDivLoss"
-
-end KLDivLoss
-
-/-- The connectionist temporal classification loss, as PyTorch's nn.CTCLoss, for Sequential.configure (give fit its lengths and target_lengths).
-
-Make it with `CTCLoss.new`. -/
-mojolearn_model CTCLoss
-
-namespace CTCLoss
-
-/-- The parameters of `CTCLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The blank class's index. Default: `0`. -/
-  blank : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-  /-- Zero the infinite losses (an impossible alignment) and their gradients. Default: `false`. -/
-  zeroInfinity : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("blank", p.blank), ("reduction", p.reduction), ("zero_infinity", p.zeroInfinity)]
-
-mojolearn_new CTCLoss "CTCLoss"
-
-mojolearn_common CTCLoss "CTCLoss"
-
-end CTCLoss
-
-/-- The soft Dice loss of class logits and class labels (MONAI's DiceLoss name), for Sequential.configure.
-
-Make it with `DiceLoss.new`. -/
-mojolearn_model DiceLoss
-
-namespace DiceLoss
-
-/-- The parameters of `DiceLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("reduction", p.reduction)]
-
-mojolearn_new DiceLoss "DiceLoss"
-
-mojolearn_common DiceLoss "DiceLoss"
-
-end DiceLoss
-
-/-- The sum of the soft Dice loss and the cross entropy (MONAI's DiceCELoss name), for Sequential.configure.
-
-Make it with `DiceCELoss.new`. -/
-mojolearn_model DiceCELoss
-
-namespace DiceCELoss
-
-/-- The parameters of `DiceCELoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("reduction", p.reduction)]
-
-mojolearn_new DiceCELoss "DiceCELoss"
-
-mojolearn_common DiceCELoss "DiceCELoss"
-
-end DiceCELoss
 
 end Mojolearn

@@ -7,13 +7,13 @@ function varargout = root(varargin)
 %     fun: The functions: a UserObjective whose program takes n values and answers n (or, with 'lm', at least n) (estimator|None, default null).
 %     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
 %     method: 'hybr', 'lm', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane' (str, default "hybr").
-%     jac: None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it) (bool|None, default null).
+%     jac: None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov') (estimator|bool|None, default null).
 %     tol: SciPy's one tolerance: xtol for 'hybr', 'lm' and the Jacobian approximations, ftol for 'df-sane'. An option of the same name wins (float|None, default null).
 %     callback: SciPy's per-iteration callback: only None is taken (None, default null).
 %     options: The method's numbers, listed in the function's description; another key is SciPy's OptimizeWarning (dict|None, default null).
 %     line_search: SciPy's option of that name (a word, so an argument of its own): 'armijo' (the default), 'wolfe' (More and Thuente's search) or 'none' for the Jacobian approximations; 'cruz' (the default) or 'cheng' for 'df-sane' (str|None, default null).
 %     inner_method: The solver of 'krylov''s Newton steps (SciPy: jac_options={'method': ...}): 'lgmres' (the default), 'gmres', 'bicgstab', 'cgs', 'minres' (for a symmetric Jacobian) or 'tfqmr' (str|None, default null).
-%     inner_M: SciPy's preconditioner of the inner solves: only None is taken (None, default null).
+%     inner_M: The preconditioner of 'krylov''s inner solves: InverseJacobian(BroydenFirst(...)), or of a BroydenSecond, DiagBroyden, LinearMixing or ExcitingMixing, which follows the iteration as SciPy's does; None: none. It multiplies from the right, so the inner solves end at the same residual with it as without (estimator|None, default null).
 %     reduction_method: How 'broyden1' and 'broyden2' keep at most options['max_rank'] updates (SciPy's option of that name): 'restart' (the default) drops them all, 'simple' the oldest, 'svd' all but the to_retain largest singular parts (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

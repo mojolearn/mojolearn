@@ -2,8 +2,8 @@ function varargout = entropy(varargin)
 %ENTROPY  Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
 %   [result] = mojolearn.stats.multinomial.entropy(n, p, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
+%     n: an array (F64).
 %     p: an array (F64).
-%     n: The number of trials; a negative one makes the answers NaN (int, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

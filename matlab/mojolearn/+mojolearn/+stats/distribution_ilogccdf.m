@@ -4,7 +4,7 @@ function varargout = distribution_ilogccdf(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     law: an array (F64).
 %     logp: an array (F64).
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How it is computed: None or 'inversion', the search for the value whose probability is reached; 'complement', the other tail's inverse of the logarithm of 1 less the probability, which loses a small probability (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

@@ -316,6 +316,7 @@ import Mojolearn.Generated.Functions.Part52
 import Mojolearn.Generated.Functions.Part53
 import Mojolearn.Generated.Functions.Part54
 import Mojolearn.Generated.Functions.Part55
+import Mojolearn.Generated.Functions.Part56
 import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Objects
 import Mojolearn.Generated.Constructors

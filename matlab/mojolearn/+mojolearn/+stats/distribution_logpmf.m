@@ -5,7 +5,7 @@ function varargout = distribution_logpmf(varargin)
 %     law: an array (F64).
 %     x: an array (F64).
 %     loc: an array (F64), optional.
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How it is computed. None: the logarithm by its formula, the density as the exponential of it. 'formula': the quantity's own formula (the density's only for a base distribution, at most shifted and scaled). 'logexp': the density as the exponential of its logarithm, or the logarithm of the density, which is minus infinity where the density is too small for a float64 number (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

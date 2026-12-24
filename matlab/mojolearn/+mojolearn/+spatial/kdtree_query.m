@@ -1,10 +1,10 @@
 function varargout = kdtree_query(varargin)
-%KDTREE_QUERY  The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours. The tree is built and searched on the library's device, in float32. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
+%KDTREE_QUERY  The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours (a list k keeps it: one column for each of its ranks). The tree is built and searched on the library's device, in float32: the distances are float32 numbers, given as float64, where SciPy's are float64, so two neighbours whose distances differ by less than float32 holds may stand in the other order. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
 %   [d, i] = mojolearn.spatial.kdtree_query(data, x, k, eps, p, distance_upper_bound, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32).
 %     x: an array (F32).
-%     k: How many neighbours, at least 1. (SciPy also takes a list of ranks; ask for the largest and take its columns.) (int, default 1).
+%     k: How many neighbours, at least 1; or a list of which ones, 1 the nearest: k=[2] is the second nearest alone, k=[1, 3] the first and the third (int|list|tuple|array, default 1).
 %     eps: How approximate SciPy's search may be, 0 or more. The search here is exact, which every eps allows (float, default 0.0).
 %     p: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1 (float, default 2.0).
 %     distance_upper_bound: Only neighbours nearer than this are returned; 0 or more (float, default Inf).

@@ -3,7 +3,7 @@ function varargout = distribution_logentropy(varargin)
 %   [result] = mojolearn.stats.distribution_logentropy(law, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     law: an array (F64).
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How it is computed: None or 'logexp', the logarithm of the entropy (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

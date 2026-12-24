@@ -2698,7 +2698,7 @@ struct StatsDirichletMultinomialFrozen(Movable):
     var arrays: List[FunctionArray]
     var _ids: List[Int]
 
-    def __init__(out self, var alpha: FunctionArray, n: Optional[Float64] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var alpha: FunctionArray, var n: FunctionArray, device: Optional[String] = None) raises:
         """Holds the arguments given (an absent optional one is not sent, as the function form leaves
         it out); each method's function id is found here, once."""
         var held_keys = List[String]()
@@ -2707,9 +2707,8 @@ struct StatsDirichletMultinomialFrozen(Movable):
         var held_arrays = List[FunctionArray]()
         held_array_keys.append(String("alpha"))
         held_arrays.append(alpha^)
-        if n:
-            held_keys.append(String("n"))
-            held_values.append(named_float(n.value()))
+        held_array_keys.append(String("n"))
+        held_arrays.append(n^)
         if device:
             held_keys.append(String("device"))
             held_values.append(named_text(device.value()))
@@ -11958,15 +11957,15 @@ struct StatsMultinomialFrozen(Movable):
     var arrays: List[FunctionArray]
     var _ids: List[Int]
 
-    def __init__(out self, n: Int, var p: FunctionArray, device: Optional[String] = None) raises:
+    def __init__(out self, var n: FunctionArray, var p: FunctionArray, device: Optional[String] = None) raises:
         """Holds the arguments given (an absent optional one is not sent, as the function form leaves
         it out); each method's function id is found here, once."""
         var held_keys = List[String]()
         var held_values = List[SchemaValue]()
         var held_array_keys = List[String]()
         var held_arrays = List[FunctionArray]()
-        held_keys.append(String("n"))
-        held_values.append(named_int(n))
+        held_array_keys.append(String("n"))
+        held_arrays.append(n^)
         held_array_keys.append(String("p"))
         held_arrays.append(p^)
         if device:
@@ -12022,7 +12021,7 @@ struct StatsMultivariateHypergeomFrozen(Movable):
     var arrays: List[FunctionArray]
     var _ids: List[Int]
 
-    def __init__(out self, var m: FunctionArray, n: Optional[Int] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var m: FunctionArray, var n: FunctionArray, device: Optional[String] = None) raises:
         """Holds the arguments given (an absent optional one is not sent, as the function form leaves
         it out); each method's function id is found here, once."""
         var held_keys = List[String]()
@@ -12031,9 +12030,8 @@ struct StatsMultivariateHypergeomFrozen(Movable):
         var held_arrays = List[FunctionArray]()
         held_array_keys.append(String("m"))
         held_arrays.append(m^)
-        if n:
-            held_keys.append(String("n"))
-            held_values.append(named_int(n.value()))
+        held_array_keys.append(String("n"))
+        held_arrays.append(n^)
         if device:
             held_keys.append(String("device"))
             held_values.append(named_text(device.value()))

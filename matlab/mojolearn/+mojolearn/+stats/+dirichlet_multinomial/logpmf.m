@@ -4,7 +4,7 @@ function varargout = logpmf(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64).
 %     alpha: an array (F64).
-%     n: The number of trials, a non-negative whole number (int|float, required).
+%     n: an array (F64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

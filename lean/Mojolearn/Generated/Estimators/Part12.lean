@@ -142,6 +142,266 @@ mojolearn_common PoissonDisk "PoissonDisk"
 
 end PoissonDisk
 
+/-- A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
+
+Make it with `NonlinearConstraint.new`. -/
+mojolearn_model NonlinearConstraint
+
+namespace NonlinearConstraint
+
+/-- The parameters of `NonlinearConstraint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The constrained values, a function of the variables. Required. -/
+  «fun» : Arg := .unset
+  /-- The lower side, one number or one a value of fun; -inf (or None) is no lower side. Default: `none`. -/
+  lb : Arg := .unset
+  /-- The upper side, likewise; inf (or None) is no upper side. Default: `none`. -/
+  ub : Arg := .unset
+  /-- How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says. One of: "2-point", "3-point", "cs". Default: `"2-point"`. -/
+  jac : Arg := .unset
+  /-- The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default keeps an approximation by BFGS. One of: "2-point", "3-point", "cs". Default: `none`. -/
+  hess : Arg := .unset
+  /-- True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Default: `none`. -/
+  keepFeasible : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("fun", p.«fun»), ("lb", p.lb), ("ub", p.ub), ("jac", p.jac), ("hess", p.hess), ("keep_feasible", p.keepFeasible)]
+
+mojolearn_new NonlinearConstraint "NonlinearConstraint"
+
+mojolearn_common NonlinearConstraint "NonlinearConstraint"
+
+end NonlinearConstraint
+
+/-- Broyden's first Jacobian approximation with its parameters (a specification), SciPy's BroydenFirst(alpha, reduction_method, max_rank): root's jac with method='broyden1', and inside InverseJacobian the preconditioner of 'krylov'.
+
+Make it with `BroydenFirst.new`. -/
+mojolearn_model BroydenFirst
+
+namespace BroydenFirst
+
+/-- The parameters of `BroydenFirst` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: `none`. -/
+  alpha : Arg := .unset
+  /-- How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts. One of: "restart", "simple", "svd". Default: `"restart"`. -/
+  reductionMethod : Arg := .unset
+  /-- The most updates kept; None keeps every one. Default: `none`. -/
+  maxRank : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha), ("reduction_method", p.reductionMethod), ("max_rank", p.maxRank)]
+
+mojolearn_new BroydenFirst "BroydenFirst"
+
+mojolearn_common BroydenFirst "BroydenFirst"
+
+end BroydenFirst
+
+/-- Broyden's second Jacobian approximation with its parameters (a specification), as BroydenFirst: root's jac with method='broyden2'.
+
+Make it with `BroydenSecond.new`. -/
+mojolearn_model BroydenSecond
+
+namespace BroydenSecond
+
+/-- The parameters of `BroydenSecond` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: `none`. -/
+  alpha : Arg := .unset
+  /-- How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts. One of: "restart", "simple", "svd". Default: `"restart"`. -/
+  reductionMethod : Arg := .unset
+  /-- The most updates kept; None keeps every one. Default: `none`. -/
+  maxRank : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha), ("reduction_method", p.reductionMethod), ("max_rank", p.maxRank)]
+
+mojolearn_new BroydenSecond "BroydenSecond"
+
+mojolearn_common BroydenSecond "BroydenSecond"
+
+end BroydenSecond
+
+/-- Anderson mixing's Jacobian approximation with its parameters (a specification), SciPy's Anderson(alpha, w0, M): root's jac with method='anderson'.
+
+Make it with `Anderson.new`. -/
+mojolearn_model Anderson
+
+namespace Anderson
+
+/-- The parameters of `Anderson` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: `none`. -/
+  alpha : Arg := .unset
+  /-- The regularization of the small least squares, against the diagonal's size. Default: `0.01`. -/
+  w0 : Arg := .unset
+  /-- The steps remembered. Default: `5`. -/
+  M : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha), ("w0", p.w0), ("M", p.M)]
+
+mojolearn_new Anderson "Anderson"
+
+mojolearn_common Anderson "Anderson"
+
+end Anderson
+
+/-- The diagonal Broyden approximation with its parameter (a specification), SciPy's DiagBroyden(alpha): root's jac with method='diagbroyden', or inside InverseJacobian.
+
+Make it with `DiagBroyden.new`. -/
+mojolearn_model DiagBroyden
+
+namespace DiagBroyden
+
+/-- The parameters of `DiagBroyden` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: `none`. -/
+  alpha : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha)]
+
+mojolearn_new DiagBroyden "DiagBroyden"
+
+mojolearn_common DiagBroyden "DiagBroyden"
+
+end DiagBroyden
+
+/-- The scalar Jacobian approximation -1 / alpha (a specification), SciPy's LinearMixing(alpha): root's jac with method='linearmixing', or inside InverseJacobian.
+
+Make it with `LinearMixing.new`. -/
+mojolearn_model LinearMixing
+
+namespace LinearMixing
+
+/-- The parameters of `LinearMixing` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: `none`. -/
+  alpha : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha)]
+
+mojolearn_new LinearMixing "LinearMixing"
+
+mojolearn_common LinearMixing "LinearMixing"
+
+end LinearMixing
+
+/-- The tuned diagonal Jacobian approximation with its parameters (a specification), SciPy's ExcitingMixing(alpha, alphamax): root's jac with method='excitingmixing', or inside InverseJacobian.
+
+Make it with `ExcitingMixing.new`. -/
+mojolearn_model ExcitingMixing
+
+namespace ExcitingMixing
+
+/-- The parameters of `ExcitingMixing` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: `none`. -/
+  alpha : Arg := .unset
+  /-- The diagonal's entries are kept in [alpha, alphamax]. Default: `1.0`. -/
+  alphamax : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha), ("alphamax", p.alphamax)]
+
+mojolearn_new ExcitingMixing "ExcitingMixing"
+
+mojolearn_common ExcitingMixing "ExcitingMixing"
+
+end ExcitingMixing
+
+/-- The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact.
+
+Make it with `KrylovJacobian.new`. -/
+mojolearn_model KrylovJacobian
+
+namespace KrylovJacobian
+
+/-- The parameters of `KrylovJacobian` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- SciPy's step of the differences: the products are exact here, so it changes nothing. Default: `none`. -/
+  rdiff : Arg := .unset
+  /-- The solver of the Newton steps. One of: "lgmres", "gmres", "bicgstab", "cgs", "minres", "tfqmr". Default: `"lgmres"`. -/
+  method : Arg := .unset
+  /-- The most iterations of one inner solve. Default: `20`. -/
+  innerMaxiter : Arg := .unset
+  /-- The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like. Default: `none`. -/
+  innerM : Arg := .unset
+  /-- 'lgmres': the corrections carried from one Newton step to the next. Default: `10`. -/
+  outerK : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("rdiff", p.rdiff), ("method", p.method), ("inner_maxiter", p.innerMaxiter), ("inner_M", p.innerM), ("outer_k", p.outerK)]
+
+mojolearn_new KrylovJacobian "KrylovJacobian"
+
+mojolearn_common KrylovJacobian "KrylovJacobian"
+
+end KrylovJacobian
+
+/-- The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner inner_M of newton_krylov, of root's 'krylov' and of KrylovJacobian. jacobian is any of the approximations, updated after every step of the iteration: BroydenFirst, BroydenSecond, Anderson, DiagBroyden, LinearMixing, ExcitingMixing, or a KrylovJacobian without an inner_M of its own, whose inverse is an inner solve.
+
+Make it with `InverseJacobian.new`. -/
+mojolearn_model InverseJacobian
+
+namespace InverseJacobian
+
+/-- The parameters of `InverseJacobian` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The approximation to invert. Required. -/
+  jacobian : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("jacobian", p.jacobian)]
+
+mojolearn_new InverseJacobian "InverseJacobian"
+
+mojolearn_common InverseJacobian "InverseJacobian"
+
+end InverseJacobian
+
+/-- Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result.
+
+Make it with `BootstrapMethod.new`. -/
+mojolearn_model BootstrapMethod
+
+namespace BootstrapMethod
+
+/-- The parameters of `BootstrapMethod` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The number of resamples drawn. Default: `9999`. -/
+  nResamples : Arg := .unset
+  /-- The number of resamples held in memory at once; it does not change the answer. None: all of them. Default: `none`. -/
+  batch : Arg := .unset
+  /-- Seed of the resamples (the legacy name of rng). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- The interval: 'BCa' (bias-corrected and accelerated), 'percentile' or 'basic'. Default: `"BCa"`. -/
+  method : Arg := .unset
+  /-- Seed of the resamples. None uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: `none`. -/
+  rng : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("n_resamples", p.nResamples), ("batch", p.batch), ("random_state", p.randomState), ("method", p.method), ("rng", p.rng)]
+
+mojolearn_new BootstrapMethod "BootstrapMethod"
+
+mojolearn_common BootstrapMethod "BootstrapMethod"
+
+end BootstrapMethod
+
 /-- A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 
 Make it with `Linear.new`. -/
@@ -827,225 +1087,5 @@ mojolearn_new Mish "Mish"
 mojolearn_common Mish "Mish"
 
 end Mish
-
-/-- A hard swish activation, x relu6(x + 3) / 6, as PyTorch's nn.Hardswish, for Sequential.
-
-Make it with `Hardswish.new`. -/
-mojolearn_model Hardswish
-
-namespace Hardswish
-
-/-- The parameters of `Hardswish` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("inplace", p.inplace)]
-
-mojolearn_new Hardswish "Hardswish"
-
-mojolearn_common Hardswish "Hardswish"
-
-end Hardswish
-
-/-- A hard sigmoid activation, relu6(x + 3) / 6, as PyTorch's nn.Hardsigmoid, for Sequential.
-
-Make it with `Hardsigmoid.new`. -/
-mojolearn_model Hardsigmoid
-
-namespace Hardsigmoid
-
-/-- The parameters of `Hardsigmoid` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("inplace", p.inplace)]
-
-mojolearn_new Hardsigmoid "Hardsigmoid"
-
-mojolearn_common Hardsigmoid "Hardsigmoid"
-
-end Hardsigmoid
-
-/-- A ReLU6 activation, min(max(x, 0), 6), as PyTorch's nn.ReLU6, for Sequential.
-
-Make it with `ReLU6.new`. -/
-mojolearn_model ReLU6
-
-namespace ReLU6
-
-/-- The parameters of `ReLU6` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("inplace", p.inplace)]
-
-mojolearn_new ReLU6 "ReLU6"
-
-mojolearn_common ReLU6 "ReLU6"
-
-end ReLU6
-
-/-- A hardtanh activation, as PyTorch's nn.Hardtanh(min_val=-1.0, max_val=1.0, inplace=False), for Sequential.
-
-Make it with `Hardtanh.new`. -/
-mojolearn_model Hardtanh
-
-namespace Hardtanh
-
-/-- The parameters of `Hardtanh` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The lower bound. Default: `-1.0`. -/
-  minVal : Arg := .unset
-  /-- The upper bound, greater than min_val. Default: `1.0`. -/
-  maxVal : Arg := .unset
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("min_val", p.minVal), ("max_val", p.maxVal), ("inplace", p.inplace)]
-
-mojolearn_new Hardtanh "Hardtanh"
-
-mojolearn_common Hardtanh "Hardtanh"
-
-end Hardtanh
-
-/-- A SELU activation, as PyTorch's nn.SELU, for Sequential.
-
-Make it with `SELU.new`. -/
-mojolearn_model SELU
-
-namespace SELU
-
-/-- The parameters of `SELU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("inplace", p.inplace)]
-
-mojolearn_new SELU "SELU"
-
-mojolearn_common SELU "SELU"
-
-end SELU
-
-/-- A CELU activation, as PyTorch's nn.CELU(alpha=1.0, inplace=False), for Sequential.
-
-Make it with `CELU.new`. -/
-mojolearn_model CELU
-
-namespace CELU
-
-/-- The parameters of `CELU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The scale; finite and not 0. Default: `1.0`. -/
-  alpha : Arg := .unset
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("inplace", p.inplace)]
-
-mojolearn_new CELU "CELU"
-
-mojolearn_common CELU "CELU"
-
-end CELU
-
-/-- A softsign activation, x / (1 + |x|), as PyTorch's nn.Softsign, for Sequential.
-
-Make it with `Softsign.new`. -/
-mojolearn_model Softsign
-
-namespace Softsign
-
-/-- The parameters of `Softsign` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new Softsign "Softsign"
-
-mojolearn_common Softsign "Softsign"
-
-end Softsign
-
-/-- A tanhshrink activation, x - tanh(x), as PyTorch's nn.Tanhshrink, for Sequential.
-
-Make it with `Tanhshrink.new`. -/
-mojolearn_model Tanhshrink
-
-namespace Tanhshrink
-
-/-- The parameters of `Tanhshrink` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new Tanhshrink "Tanhshrink"
-
-mojolearn_common Tanhshrink "Tanhshrink"
-
-end Tanhshrink
-
-/-- A log-sigmoid activation, as PyTorch's nn.LogSigmoid, for Sequential.
-
-Make it with `LogSigmoid.new`. -/
-mojolearn_model LogSigmoid
-
-namespace LogSigmoid
-
-/-- The parameters of `LogSigmoid` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new LogSigmoid "LogSigmoid"
-
-mojolearn_common LogSigmoid "LogSigmoid"
-
-end LogSigmoid
-
-/-- A hard shrink, as PyTorch's nn.Hardshrink(lambd=0.5), for Sequential.
-
-Make it with `Hardshrink.new`. -/
-mojolearn_model Hardshrink
-
-namespace Hardshrink
-
-/-- The parameters of `Hardshrink` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The threshold; finite. Default: `0.5`. -/
-  lambd : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lambd", p.lambd)]
-
-mojolearn_new Hardshrink "Hardshrink"
-
-mojolearn_common Hardshrink "Hardshrink"
-
-end Hardshrink
 
 end Mojolearn

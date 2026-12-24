@@ -7,7 +7,7 @@ function varargout = distribution_logcdf(varargin)
 %     y: an array (F64), optional.
 %     loc: an array (F64), optional.
 %     scale: an array (F64), optional.
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How it is computed. None: by the formula, between two arguments by subtraction. 'formula': the quantity's own formula. 'logexp': the exponential of its logarithm, or the logarithm of the probability. 'complement': 1 less the upper tail, which loses a small lower tail. 'subtraction' (of two arguments only): the difference of the tails at each, from the smaller ones (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

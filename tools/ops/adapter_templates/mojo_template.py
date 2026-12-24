@@ -2982,7 +2982,7 @@ def objects_text(plans):
            'methods call the public functions with what the object holds (mojo_api/objects.mojo `HeldFit`)."""', "",
            "from std.collections import Optional",
            "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id",
-           "from mojo_api.member import Value, named_bool, named_float, named_int, named_text",
+           "from mojo_api.member import Value, named_bool, named_float, named_int, named_text, named_texts",
            "from mojo_api.objects import HeldFit" + (", Points" if any(
                a.get("or_array") for o in rows for m in o["kind"]["methods"] for a in m["function"]["arrays"]) else ""),
            "from mojo_api.functions_generated import %s" % ", ".join(consts), ""]

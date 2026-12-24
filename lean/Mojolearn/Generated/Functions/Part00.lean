@@ -169,23 +169,31 @@ def ballisticTrajectory (r0 : NDArray) (v0 : NDArray) (tEval : NDArray) (method 
 
 end Mojolearn.Astro
 
+namespace Mojolearn.Base
+
+/-- A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted. Python's `base.clone`; returns its output. -/
+def clone (estimator : Arg) (safe : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  (Runtime.functionStates (#["estimator"] : Array String) (#[] : Array (String × Int64 × String)) #[] =<< Runtime.function 39 "base.clone" (#[]) (Runtime.given #[("estimator", estimator), ("safe", safe)] kwargs))
+
+end Mojolearn.Base
+
 namespace Mojolearn.Bayes
 
 /-- The potential scale reduction factor R-hat of each parameter (ArviZ's definitions). Arrays: `data` (F64). Python's `bayes.rhat`; returns its output. -/
 def rhat (data : NDArray) (varNames : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 39 "bayes.rhat" (#[("data", (Option.some data))]) (Runtime.given #[("var_names", varNames), ("method", method), ("device", device)] kwargs)
+  Runtime.function 40 "bayes.rhat" (#[("data", (Option.some data))]) (Runtime.given #[("var_names", varNames), ("method", method), ("device", device)] kwargs)
 
 /-- The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence). Arrays: `data` (F64). Python's `bayes.ess`; returns its output. -/
 def ess (data : NDArray) (varNames : Arg := .unset) (method : Arg := .unset) (relative : Arg := .unset) (prob : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 40 "bayes.ess" (#[("data", (Option.some data))]) (Runtime.given #[("var_names", varNames), ("method", method), ("relative", relative), ("prob", prob), ("device", device)] kwargs)
+  Runtime.function 41 "bayes.ess" (#[("data", (Option.some data))]) (Runtime.given #[("var_names", varNames), ("method", method), ("relative", relative), ("prob", prob), ("device", device)] kwargs)
 
 /-- The Monte Carlo standard error of the mean or of the standard deviation of each parameter. Arrays: `data` (F64). Python's `bayes.mcse`; returns its output. -/
 def mcse (data : NDArray) (varNames : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 41 "bayes.mcse" (#[("data", (Option.some data))]) (Runtime.given #[("var_names", varNames), ("method", method), ("device", device)] kwargs)
+  Runtime.function 42 "bayes.mcse" (#[("data", (Option.some data))]) (Runtime.given #[("var_names", varNames), ("method", method), ("device", device)] kwargs)
 
 /-- ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat. Arrays: `data` (F64). Python's `bayes.summary`; returns its output (several: `Value.fields` by name: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat). -/
 def summary (data : NDArray) (varNames : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 42 "bayes.summary" (#[("data", (Option.some data))]) (Runtime.given #[("var_names", varNames), ("device", device)] kwargs)
+  Runtime.function 43 "bayes.summary" (#[("data", (Option.some data))]) (Runtime.given #[("var_names", varNames), ("device", device)] kwargs)
 
 end Mojolearn.Bayes
 
@@ -193,27 +201,27 @@ namespace Mojolearn.Ecg
 
 /-- QRS complexes of each ECG line by Pan-Tompkins: band-pass, derivative, squaring, moving-window integration, adaptive thresholds with a refractory period, T-wave discrimination and search-back; the R-peak sample of every beat. Arrays: `sig` (F32). Python's `ecg.pan_tompkins_detect`; returns its output (several: `Value.fields` by name: qrs_inds, counts). -/
 def panTompkinsDetect (sig : NDArray) (fs : Arg) (lowcut : Arg := .unset) (highcut : Arg := .unset) (order : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 43 "ecg.pan_tompkins_detect" (#[("sig", (Option.some sig))]) (Runtime.given #[("fs", fs), ("lowcut", lowcut), ("highcut", highcut), ("order", order)] kwargs)
+  Runtime.function 44 "ecg.pan_tompkins_detect" (#[("sig", (Option.some sig))]) (Runtime.given #[("fs", fs), ("lowcut", lowcut), ("highcut", highcut), ("order", order)] kwargs)
 
 /-- Each detected peak moved to the local extremum of the signal less its moving average (wfdb.processing.correct_peaks). Arrays: `sig` (F32), `peakInds` (I32). Python's `ecg.correct_peaks`; returns its output. -/
 def correctPeaks (sig : NDArray) (peakInds : NDArray) (searchRadius : Arg) (smoothWindowSize : Arg) (peakDir : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 44 "ecg.correct_peaks" (#[("sig", (Option.some sig)), ("peak_inds", (Option.some peakInds))]) (Runtime.given #[("search_radius", searchRadius), ("smooth_window_size", smoothWindowSize), ("peak_dir", peakDir)] kwargs)
+  Runtime.function 45 "ecg.correct_peaks" (#[("sig", (Option.some sig)), ("peak_inds", (Option.some peakInds))]) (Runtime.given #[("search_radius", searchRadius), ("smooth_window_size", smoothWindowSize), ("peak_dir", peakDir)] kwargs)
 
 /-- Matches test beats to reference beats within a window and reports the detection statistics (wfdb.processing.compare_annotations), one line per recording. Arrays: `refSample` (I32), `testSample` (I32). Python's `ecg.compare_annotations`; returns its output (several: `Value.fields` by name: matching_sample_nums, tp, fp, fn, sensitivity, positive_predictivity, false_positive_rate, mean_abs_error, mean_error). -/
 def compareAnnotations (refSample : NDArray) (testSample : NDArray) (windowWidth : Arg) (signal : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 45 "ecg.compare_annotations" (#[("ref_sample", (Option.some refSample)), ("test_sample", (Option.some testSample))]) (Runtime.given #[("window_width", windowWidth), ("signal", signal)] kwargs)
+  Runtime.function 46 "ecg.compare_annotations" (#[("ref_sample", (Option.some refSample)), ("test_sample", (Option.some testSample))]) (Runtime.given #[("window_width", windowWidth), ("signal", signal)] kwargs)
 
 /-- RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr). Arrays: `qrsLocs` (I32/F64). Python's `ecg.calc_rr`; returns its output (several: `Value.fields` by name: rr, counts). -/
 def calcRr (qrsLocs : NDArray) (fs : Arg := .unset) (minRr : Arg := .unset) (maxRr : Arg := .unset) (qrsUnits : Arg := .unset) (rrUnits : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 46 "ecg.calc_rr" (#[("qrs_locs", (Option.some qrsLocs))]) (Runtime.given #[("fs", fs), ("min_rr", minRr), ("max_rr", maxRr), ("qrs_units", qrsUnits), ("rr_units", rrUnits)] kwargs)
+  Runtime.function 47 "ecg.calc_rr" (#[("qrs_locs", (Option.some qrsLocs))]) (Runtime.given #[("fs", fs), ("min_rr", minRr), ("max_rr", maxRr), ("qrs_units", qrsUnits), ("rr_units", rrUnits)] kwargs)
 
 /-- Mean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr). Arrays: `rr` (F64). Python's `ecg.calc_mean_hr`; returns its output. -/
 def calcMeanHr (rr : NDArray) (fs : Arg := .unset) (minRr : Arg := .unset) (maxRr : Arg := .unset) (rrUnits : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 47 "ecg.calc_mean_hr" (#[("rr", (Option.some rr))]) (Runtime.given #[("fs", fs), ("min_rr", minRr), ("max_rr", maxRr), ("rr_units", rrUnits)] kwargs)
+  Runtime.function 48 "ecg.calc_mean_hr" (#[("rr", (Option.some rr))]) (Runtime.given #[("fs", fs), ("min_rr", minRr), ("max_rr", maxRr), ("rr_units", rrUnits)] kwargs)
 
 /-- Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50 (percent) and the mean heart rate (beats per minute). Arrays: `qrsLocs` (I32). Python's `ecg.hrv_time_domain`; returns its output (several: `Value.fields` by name: mean_nn, sdnn, rmssd, sdsd, pnn50, mean_hr). -/
 def hrvTimeDomain (qrsLocs : NDArray) (fs : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 48 "ecg.hrv_time_domain" (#[("qrs_locs", (Option.some qrsLocs))]) (Runtime.given #[("fs", fs)] kwargs)
+  Runtime.function 49 "ecg.hrv_time_domain" (#[("qrs_locs", (Option.some qrsLocs))]) (Runtime.given #[("fs", fs)] kwargs)
 
 end Mojolearn.Ecg
 
@@ -221,31 +229,31 @@ namespace Mojolearn.Survival
 
 /-- The (start, stop] columns of one interval per subject, (0, duration] (lifelines' to_long_format: the other columns of the table are unchanged). Arrays: `durations` (F64). Python's `survival.to_long_format`; returns its output (several: `Value.fields` by name: start, stop). -/
 def toLongFormat (durations : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 49 "survival.to_long_format" (#[("durations", (Option.some durations))]) kwargs
+  Runtime.function 50 "survival.to_long_format" (#[("durations", (Option.some durations))]) kwargs
 
 /-- Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads. Arrays: `longForm` (F64), `cvId` (F64), `cvTime` (F64), `cvValues` (F64). Python's `survival.add_covariate_to_timeline`; returns its output (several: `Value.fields` by name: long_form, covariates, enum). -/
 def addCovariateToTimeline (longForm : NDArray) (cvId : NDArray) (cvTime : NDArray) (cvValues : NDArray) (idCol : Arg) (eventCol : Arg) (startCol : Arg) (stopCol : Arg) (addEnum : Arg := .unset) (overwrite : Arg := .unset) (cumulativeSum : Arg := .unset) (cumulativeSumPrefix : Arg := .unset) (delay : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 50 "survival.add_covariate_to_timeline" (#[("long_form", (Option.some longForm)), ("cv_id", (Option.some cvId)), ("cv_time", (Option.some cvTime)), ("cv_values", (Option.some cvValues))]) (Runtime.given #[("id_col", idCol), ("event_col", eventCol), ("start_col", startCol), ("stop_col", stopCol), ("add_enum", addEnum), ("overwrite", overwrite), ("cumulative_sum", cumulativeSum), ("cumulative_sum_prefix", cumulativeSumPrefix), ("delay", delay)] kwargs)
+  Runtime.function 51 "survival.add_covariate_to_timeline" (#[("long_form", (Option.some longForm)), ("cv_id", (Option.some cvId)), ("cv_time", (Option.some cvTime)), ("cv_values", (Option.some cvValues))]) (Runtime.given #[("id_col", idCol), ("event_col", eventCol), ("start_col", startCol), ("stop_col", stopCol), ("add_enum", addEnum), ("overwrite", overwrite), ("cumulative_sum", cumulativeSum), ("cumulative_sum_prefix", cumulativeSumPrefix), ("delay", delay)] kwargs)
 
 /-- Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld'). Arrays: `X` (F64), `start` (F64), `stop` (F64), `event` (F64), `params` (F64), `varianceMatrix` (F64), `normMean` (F64), `normStd` (F64), `weights` (F64, optional), `strata` (F64, optional). Python's `survival.schoenfeld_residuals`; returns its output (several: `Value.fields` by name: residuals, scaled_residuals, rows, times). -/
 def schoenfeldResiduals (X : NDArray) (start : NDArray) (stop : NDArray) (event : NDArray) (params : NDArray) (varianceMatrix : NDArray) (normMean : NDArray) (normStd : NDArray) (weights : Option NDArray := Option.none) (strata : Option NDArray := Option.none) (ties : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 51 "survival.schoenfeld_residuals" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("start", (Option.some start)), ("stop", (Option.some stop)), ("event", (Option.some event)), ("params", (Option.some params)), ("variance_matrix", (Option.some varianceMatrix)), ("norm_mean", (Option.some normMean)), ("norm_std", (Option.some normStd))]) "weights" weights) "strata" strata) (Runtime.given #[("ties", ties)] kwargs)
+  Runtime.function 52 "survival.schoenfeld_residuals" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("start", (Option.some start)), ("stop", (Option.some stop)), ("event", (Option.some event)), ("params", (Option.some params)), ("variance_matrix", (Option.some varianceMatrix)), ("norm_mean", (Option.some normMean)), ("norm_std", (Option.some normStd))]) "weights" weights) "strata" strata) (Runtime.given #[("ties", ties)] kwargs)
 
 /-- The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic). Arrays: `X` (F64), `start` (F64), `stop` (F64), `event` (F64), `params` (F64), `varianceMatrix` (F64), `normMean` (F64), `normStd` (F64), `standardErrors` (F64), `weights` (F64, optional), `strata` (F64, optional). Python's `survival.proportional_hazard_test`; returns its output (several: `Value.fields` by name: test_statistic, p_value). -/
 def proportionalHazardTest (X : NDArray) (start : NDArray) (stop : NDArray) (event : NDArray) (params : NDArray) (varianceMatrix : NDArray) (normMean : NDArray) (normStd : NDArray) (standardErrors : NDArray) (weights : Option NDArray := Option.none) (strata : Option NDArray := Option.none) (ties : Arg := .unset) (timeTransform : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 52 "survival.proportional_hazard_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("start", (Option.some start)), ("stop", (Option.some stop)), ("event", (Option.some event)), ("params", (Option.some params)), ("variance_matrix", (Option.some varianceMatrix)), ("norm_mean", (Option.some normMean)), ("norm_std", (Option.some normStd)), ("standard_errors", (Option.some standardErrors))]) "weights" weights) "strata" strata) (Runtime.given #[("ties", ties), ("time_transform", timeTransform)] kwargs)
+  Runtime.function 53 "survival.proportional_hazard_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("start", (Option.some start)), ("stop", (Option.some stop)), ("event", (Option.some event)), ("params", (Option.some params)), ("variance_matrix", (Option.some varianceMatrix)), ("norm_mean", (Option.some normMean)), ("norm_std", (Option.some normStd)), ("standard_errors", (Option.some standardErrors))]) "weights" weights) "strata" strata) (Runtime.given #[("ties", ties), ("time_transform", timeTransform)] kwargs)
 
 /-- The cumulative hazard and survival of subjects whose covariates change along a path of (start, stop] rows, under a fitted Cox model's baseline (R's survfit(coxph, newdata, id = ...)); subjects x times. Arrays: `pathId` (F64), `start` (F64), `stop` (F64), `X` (F64), `normMean` (F64), `params` (F64), `baselineTimeline` (F64), `baselineCumulativeHazard` (F64), `times` (F64), `strata` (F64, optional). Python's `survival.survival_along_path`; returns its output (several: `Value.fields` by name: cumulative_hazard, survival_function). -/
 def survivalAlongPath (pathId : NDArray) (start : NDArray) (stop : NDArray) (X : NDArray) (normMean : NDArray) (params : NDArray) (baselineTimeline : NDArray) (baselineCumulativeHazard : NDArray) (times : NDArray) (strata : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 53 "survival.survival_along_path" (Runtime.pushOptionalArray (#[("path_id", (Option.some pathId)), ("start", (Option.some start)), ("stop", (Option.some stop)), ("X", (Option.some X)), ("norm_mean", (Option.some normMean)), ("params", (Option.some params)), ("baseline_timeline", (Option.some baselineTimeline)), ("baseline_cumulative_hazard", (Option.some baselineCumulativeHazard)), ("times", (Option.some times))]) "strata" strata) kwargs
+  Runtime.function 54 "survival.survival_along_path" (Runtime.pushOptionalArray (#[("path_id", (Option.some pathId)), ("start", (Option.some start)), ("stop", (Option.some stop)), ("X", (Option.some X)), ("norm_mean", (Option.some normMean)), ("params", (Option.some params)), ("baseline_timeline", (Option.some baselineTimeline)), ("baseline_cumulative_hazard", (Option.some baselineCumulativeHazard)), ("times", (Option.some times))]) "strata" strata) kwargs
 
 /-- Harrell's concordance of risk scores over the risk sets of (start, stop] data (R's concordance for counting-process data): each event row against every row at risk at its time. Arrays: `start` (F64), `stop` (F64), `event` (F64), `predictedScores` (F64), `strata` (F64, optional). Python's `survival.concordance_index_time_varying`; returns its output. -/
 def concordanceIndexTimeVarying (start : NDArray) (stop : NDArray) (event : NDArray) (predictedScores : NDArray) (strata : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 54 "survival.concordance_index_time_varying" (Runtime.pushOptionalArray (#[("start", (Option.some start)), ("stop", (Option.some stop)), ("event", (Option.some event)), ("predicted_scores", (Option.some predictedScores))]) "strata" strata) kwargs
+  Runtime.function 55 "survival.concordance_index_time_varying" (Runtime.pushOptionalArray (#[("start", (Option.some start)), ("stop", (Option.some stop)), ("event", (Option.some event)), ("predicted_scores", (Option.some predictedScores))]) "strata" strata) kwargs
 
 /-- Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model. Arrays: `X` (F64), `durations` (F64), `eventObserved` (F64, optional), `alphas` (F64, optional), `penaltyFactor` (F64, optional), `weights` (F64, optional), `strata` (F64, optional), `entry` (F64, optional). Python's `survival.cox_elastic_net_path`; returns its output (several: `Value.fields` by name: alphas_, coef_path, deviance_ratio, log_likelihood, n_iter, n_nonzero, converged). -/
 def coxElasticNetPath (X : NDArray) (durations : NDArray) (eventObserved : Option NDArray := Option.none) (alphas : Option NDArray := Option.none) (nAlphas : Arg := .unset) (alphaMinRatio : Arg := .unset) (l1Ratio : Arg := .unset) (penaltyFactor : Option NDArray := Option.none) (normalize : Arg := .unset) (tol : Arg := .unset) (maxIter : Arg := .unset) (weights : Option NDArray := Option.none) (strata : Option NDArray := Option.none) (entry : Option NDArray := Option.none) (ties : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 55 "survival.cox_elastic_net_path" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("durations", (Option.some durations))]) "event_observed" eventObserved) "alphas" alphas) "penalty_factor" penaltyFactor) "weights" weights) "strata" strata) "entry" entry) (Runtime.given #[("n_alphas", nAlphas), ("alpha_min_ratio", alphaMinRatio), ("l1_ratio", l1Ratio), ("normalize", normalize), ("tol", tol), ("max_iter", maxIter), ("ties", ties)] kwargs)
+  Runtime.function 56 "survival.cox_elastic_net_path" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("durations", (Option.some durations))]) "event_observed" eventObserved) "alphas" alphas) "penalty_factor" penaltyFactor) "weights" weights) "strata" strata) "entry" entry) (Runtime.given #[("n_alphas", nAlphas), ("alpha_min_ratio", alphaMinRatio), ("l1_ratio", l1Ratio), ("normalize", normalize), ("tol", tol), ("max_iter", maxIter), ("ties", ties)] kwargs)
 
 end Mojolearn.Survival
 
@@ -253,7 +261,7 @@ namespace Mojolearn.Calibration
 
 /-- True and predicted probabilities for a calibration curve (scikit-learn's calibration_curve): the [0, 1] interval cut into n_bins bins of equal width ('uniform') or holding equal numbers of samples ('quantile', the bin edges the percentiles of y_prob), then, for every bin holding a sample, the fraction of its samples in the positive class (prob_true) and their mean predicted probability (prob_pred); empty bins are left out, so the arrays may be shorter than n_bins. Example: calibration_curve([0, 0, 0, 0, 1, 1, 1, 1, 1], [0.1, 0.2, 0.3, 0.4, 0.65, 0.7, 0.8, 0.9, 1.0], n_bins=3) gives prob_true [0.0, 0.5, 1.0] and prob_pred [0.2, 0.525, 0.85]. Probabilities are read as float32. Each sample falls in the bin scikit-learn puts it in, also on or next to an edge: the probability is compared exactly with the edges as numpy's searchsorted compares them (float64 edges j / n_bins for 'uniform'; for 'quantile' the float32 percentiles of y_prob, as numpy computes them for float32 input). A bin's sum of probabilities is a float32 sum in one fixed order on every device (scikit-learn's is float64), and the ratios are float64. Arrays: `yTrue` (labels), `yProb` (F32). Python's `calibration.calibration_curve`; returns its output (several: `Value.fields` by name: prob_true, prob_pred). -/
 def calibrationCurve (yTrue : NDArray) (yProb : NDArray) (posLabel : Arg := .unset) (nBins : Arg := .unset) (strategy : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 56 "calibration.calibration_curve" (#[("y_true", (Option.some yTrue)), ("y_prob", (Option.some yProb))]) (Runtime.given #[("pos_label", posLabel), ("n_bins", nBins), ("strategy", strategy), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 57 "calibration.calibration_curve" (#[("y_true", (Option.some yTrue)), ("y_prob", (Option.some yProb))]) (Runtime.given #[("pos_label", posLabel), ("n_bins", nBins), ("strategy", strategy), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Calibration
 
@@ -261,39 +269,39 @@ namespace Mojolearn.Causal
 
 /-- Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score). Arrays: `X` (F32), `treatment` (F64), `XPred` (F32, optional), `treatmentPred` (F32/F64/I32/I64, optional). Python's `causal.compute_propensity_score`; returns its output (several: `Value.fields` by name: p, coef_, intercept_, n_iter_, n_features_in_, p_model). -/
 def computePropensityScore (X : NDArray) (treatment : NDArray) (pModel : Arg := .unset) (XPred : Option NDArray := Option.none) (treatmentPred : Option NDArray := Option.none) (calibrateP : Arg := .unset) (clipBounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#[] : Array String) (#[("p_model", 54, "")] : Array (String × Int64 × String)) #[] =<< Runtime.function 57 "causal.compute_propensity_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("treatment", (Option.some treatment))]) "X_pred" XPred) "treatment_pred" treatmentPred) (Runtime.given #[("p_model", pModel), ("calibrate_p", calibrateP), ("clip_bounds", clipBounds), ("device", device)] kwargs))
+  (Runtime.functionStates (#[] : Array String) (#[("p_model", 54, "")] : Array (String × Int64 × String)) #[] =<< Runtime.function 58 "causal.compute_propensity_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("treatment", (Option.some treatment))]) "X_pred" XPred) "treatment_pred" treatmentPred) (Runtime.given #[("p_model", pModel), ("calibrate_p", calibrateP), ("clip_bounds", clipBounds), ("device", device)] kwargs))
 
 /-- Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds). Arrays: `propensity` (F64). Python's `causal.trim_propensity`; returns its output (several: `Value.fields` by name: keep, band). -/
 def trimPropensity (propensity : NDArray) (method : Arg := .unset) (bounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 58 "causal.trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs)
+  Runtime.function 59 "causal.trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs)
 
 /-- Overlap and balance diagnostics of a propensity score, as an OverlapResult. Arrays: `X` (F32, optional), `treatment` (F64), `propensity` (F64). Python's `causal.overlap_diagnostics`; returns its output (several: `Value.fields` by name: propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted). -/
 def overlapDiagnostics (X : Option NDArray := Option.none) (treatment : NDArray) (propensity : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 59 "causal.overlap_diagnostics" (((Runtime.pushOptionalArray (#[]) "X" X).push ("treatment", (Option.some treatment))).push ("propensity", (Option.some propensity))) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 60 "causal.overlap_diagnostics" (((Runtime.pushOptionalArray (#[]) "X" X).push ("treatment", (Option.some treatment))).push ("propensity", (Option.some propensity))) (Runtime.given #[("device", device)] kwargs)
 
 /-- The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape). Arrays: `yTrue` (F64), `uplift` (F64), `treatment` (F64). Python's `causal.uplift_curve`; returns its output (several: `Value.fields` by name: x, y). -/
 def upliftCurve (yTrue : NDArray) (uplift : NDArray) (treatment : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 60 "causal.uplift_curve" (#[("y_true", (Option.some yTrue)), ("uplift", (Option.some uplift)), ("treatment", (Option.some treatment))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 61 "causal.uplift_curve" (#[("y_true", (Option.some yTrue)), ("uplift", (Option.some uplift)), ("treatment", (Option.some treatment))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The Qini curve of a ranking by predicted uplift (causalml's get_qini shape). Arrays: `yTrue` (F64), `uplift` (F64), `treatment` (F64). Python's `causal.qini_curve`; returns its output (several: `Value.fields` by name: x, y). -/
 def qiniCurve (yTrue : NDArray) (uplift : NDArray) (treatment : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 61 "causal.qini_curve" (#[("y_true", (Option.some yTrue)), ("uplift", (Option.some uplift)), ("treatment", (Option.some treatment))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 62 "causal.qini_curve" (#[("y_true", (Option.some yTrue)), ("uplift", (Option.some uplift)), ("treatment", (Option.some treatment))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The uplift curve of the perfect ranking (the best achievable curve for these outcomes). Arrays: `yTrue` (F64), `treatment` (F64). Python's `causal.perfect_uplift_curve`; returns its output (several: `Value.fields` by name: x, y). -/
 def perfectUpliftCurve (yTrue : NDArray) (treatment : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 62 "causal.perfect_uplift_curve" (#[("y_true", (Option.some yTrue)), ("treatment", (Option.some treatment))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 63 "causal.perfect_uplift_curve" (#[("y_true", (Option.some yTrue)), ("treatment", (Option.some treatment))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The Qini curve of the perfect ranking. Arrays: `yTrue` (F64), `treatment` (F64). Python's `causal.perfect_qini_curve`; returns its output (several: `Value.fields` by name: x, y). -/
 def perfectQiniCurve (yTrue : NDArray) (treatment : NDArray) (negativeEffect : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 63 "causal.perfect_qini_curve" (#[("y_true", (Option.some yTrue)), ("treatment", (Option.some treatment))]) (Runtime.given #[("negative_effect", negativeEffect), ("device", device)] kwargs)
+  Runtime.function 64 "causal.perfect_qini_curve" (#[("y_true", (Option.some yTrue)), ("treatment", (Option.some treatment))]) (Runtime.given #[("negative_effect", negativeEffect), ("device", device)] kwargs)
 
 /-- The area under the uplift curve, normalized by the perfect curve's. Arrays: `yTrue` (F64), `uplift` (F64), `treatment` (F64). Python's `causal.uplift_auc_score`; returns its output. -/
 def upliftAucScore (yTrue : NDArray) (uplift : NDArray) (treatment : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 64 "causal.uplift_auc_score" (#[("y_true", (Option.some yTrue)), ("uplift", (Option.some uplift)), ("treatment", (Option.some treatment))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 65 "causal.uplift_auc_score" (#[("y_true", (Option.some yTrue)), ("uplift", (Option.some uplift)), ("treatment", (Option.some treatment))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The area under the Qini curve, normalized by the perfect Qini curve's. Arrays: `yTrue` (F64), `uplift` (F64), `treatment` (F64). Python's `causal.qini_auc_score`; returns its output. -/
 def qiniAucScore (yTrue : NDArray) (uplift : NDArray) (treatment : NDArray) (negativeEffect : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 65 "causal.qini_auc_score" (#[("y_true", (Option.some yTrue)), ("uplift", (Option.some uplift)), ("treatment", (Option.some treatment))]) (Runtime.given #[("negative_effect", negativeEffect), ("device", device)] kwargs)
+  Runtime.function 66 "causal.qini_auc_score" (#[("y_true", (Option.some yTrue)), ("uplift", (Option.some uplift)), ("treatment", (Option.some treatment))]) (Runtime.given #[("negative_effect", negativeEffect), ("device", device)] kwargs)
 
 end Mojolearn.Causal
 
@@ -301,11 +309,11 @@ namespace Mojolearn
 
 /-- Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element). Arrays: `X` (F32/F64/I32/I64), `fit` (a list of arrays, F32/F64/I32/I64). Python's `check`; returns its output. -/
 def check (estimator : Arg) (X : NDArray) (method : Arg := .unset) (fit : Array NDArray) (fitBoth : Arg := .unset) (maxRows : Arg := .unset) (library : Arg := .unset) (resultClass : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 66 "check" (#[("X", (Option.some X))] ++ fit.map (fun a => ("fit", Option.some a))) (Runtime.given #[("estimator", estimator), ("method", method), ("fit_both", fitBoth), ("max_rows", maxRows), ("library", library), ("result_class", resultClass)] kwargs)
+  Runtime.function 67 "check" (#[("X", (Option.some X))] ++ fit.map (fun a => ("fit", Option.some a))) (Runtime.given #[("estimator", estimator), ("method", method), ("fit_both", fitBoth), ("max_rows", maxRows), ("library", library), ("result_class", resultClass)] kwargs)
 
 /-- Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text. Arrays: `X` (F32/F64/I32/I64, optional), `y` (F32/F64/I32/I64, optional), `XTest` (F32/F64/I32/I64, optional). Python's `recipe`; returns its output. -/
 def recipe (model : Arg) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (data : Arg := .unset) (fitParams : Arg := .unset) (XTest : Option NDArray := Option.none) (method : Arg := .unset) (predictOn : Arg := .unset) (score : Arg := .unset) (digest : Arg := .unset) (parameters : Arg := .unset) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 67 "recipe" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "X" X) "y" y) "X_test" XTest) (Runtime.given #[("model", model), ("data", data), ("fit_params", fitParams), ("method", method), ("predict_on", predictOn), ("score", score), ("digest", digest), ("parameters", parameters), ("path", path)] kwargs)
+  Runtime.function 68 "recipe" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "X" X) "y" y) "X_test" XTest) (Runtime.given #[("model", model), ("data", data), ("fit_params", fitParams), ("method", method), ("predict_on", predictOn), ("score", score), ("digest", digest), ("parameters", parameters), ("path", path)] kwargs)
 
 end Mojolearn
 
@@ -313,7 +321,7 @@ namespace Mojolearn.Verification
 
 /-- Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code. Python's `verification.check_model`; returns its output. -/
 def checkModel (path : Arg) (inputs : Arg := .unset) (method : Arg := .unset) (estimator : Arg := .unset) (library : Arg := .unset) (sha256 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 68 "verification.check_model" (#[]) (Runtime.given #[("path", path), ("inputs", inputs), ("method", method), ("estimator", estimator), ("library", library), ("sha256", sha256)] kwargs)
+  Runtime.function 69 "verification.check_model" (#[]) (Runtime.given #[("path", path), ("inputs", inputs), ("method", method), ("estimator", estimator), ("library", library), ("sha256", sha256)] kwargs)
 
 end Mojolearn.Verification
 
@@ -321,27 +329,27 @@ namespace Mojolearn.Chem
 
 /-- Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers). Arrays: `smiles` (text). Python's `chem.read_smiles`; returns its output (several: `Value.fields` by name: n_molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type). -/
 def readSmiles (smiles : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 69 "chem.read_smiles" (#[("smiles", (Option.some smiles))]) kwargs
+  Runtime.function 70 "chem.read_smiles" (#[("smiles", (Option.some smiles))]) kwargs
 
 /-- Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text, optional), `moleculesParts` (the record of molecules's parts by name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type). Python's `chem.morgan_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
 def morganFingerprint (molecules : Option NDArray := Option.none) (radius : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (includeChirality : Arg := .unset) (includeRedundantEnvironments : Arg := .unset) (device : Arg := .unset) (moleculesParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 70 "chem.morgan_fingerprint" (Runtime.pushOptionalArray (#[]) "molecules" molecules ++ Runtime.parts moleculesParts) (Runtime.given #[("radius", radius), ("fp_size", fpSize), ("count", count), ("include_chirality", includeChirality), ("include_redundant_environments", includeRedundantEnvironments), ("device", device)] kwargs)
+  Runtime.function 71 "chem.morgan_fingerprint" (Runtime.pushOptionalArray (#[]) "molecules" molecules ++ Runtime.parts moleculesParts) (Runtime.given #[("radius", radius), ("fp_size", fpSize), ("count", count), ("include_chirality", includeChirality), ("include_redundant_environments", includeRedundantEnvironments), ("device", device)] kwargs)
 
 /-- Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text, optional), `moleculesParts` (the record of molecules's parts by name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type). Python's `chem.path_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
 def pathFingerprint (molecules : Option NDArray := Option.none) (minPath : Arg := .unset) (maxPath : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (branchedPaths : Arg := .unset) (device : Arg := .unset) (moleculesParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 71 "chem.path_fingerprint" (Runtime.pushOptionalArray (#[]) "molecules" molecules ++ Runtime.parts moleculesParts) (Runtime.given #[("min_path", minPath), ("max_path", maxPath), ("fp_size", fpSize), ("count", count), ("branched_paths", branchedPaths), ("device", device)] kwargs)
+  Runtime.function 72 "chem.path_fingerprint" (Runtime.pushOptionalArray (#[]) "molecules" molecules ++ Runtime.parts moleculesParts) (Runtime.given #[("min_path", minPath), ("max_path", maxPath), ("fp_size", fpSize), ("count", count), ("branched_paths", branchedPaths), ("device", device)] kwargs)
 
 /-- QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names. Arrays: `molecules` (text, optional), `names` (text, optional), `moleculesParts` (the record of molecules's parts by name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type). Python's `chem.molecular_descriptors`; returns its output. -/
 def molecularDescriptors (molecules : Option NDArray := Option.none) (names : Option NDArray := Option.none) (device : Arg := .unset) (moleculesParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 72 "chem.molecular_descriptors" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "molecules" molecules) "names" names ++ Runtime.parts moleculesParts) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 73 "chem.molecular_descriptors" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "molecules" molecules) "names" names ++ Runtime.parts moleculesParts) (Runtime.given #[("device", device)] kwargs)
 
 /-- Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open. Arrays: `fingerprints` (labels/U8). Python's `chem.butina_clustering`; returns its output. -/
 def butinaClustering (fingerprints : NDArray) (distThresh : Arg) (reordering : Arg := .unset) (metric : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 73 "chem.butina_clustering" (#[("fingerprints", (Option.some fingerprints))]) (Runtime.given #[("dist_thresh", distThresh), ("reordering", reordering), ("metric", metric), ("device", device)] kwargs)
+  Runtime.function 74 "chem.butina_clustering" (#[("fingerprints", (Option.some fingerprints))]) (Runtime.given #[("dist_thresh", distThresh), ("reordering", reordering), ("metric", metric), ("device", device)] kwargs)
 
 /-- MaxMin diversity picking: each pick the fingerprint farthest from those picked so far. Arrays: `fingerprints` (labels/U8). Python's `chem.maxmin_pick`; returns its output. -/
 def maxminPick (fingerprints : NDArray) (pickSize : Arg) (firstPicks : Arg := .unset) (seed : Arg := .unset) (metric : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 74 "chem.maxmin_pick" (#[("fingerprints", (Option.some fingerprints))]) (Runtime.given #[("pick_size", pickSize), ("first_picks", firstPicks), ("seed", seed), ("metric", metric), ("device", device)] kwargs)
+  Runtime.function 75 "chem.maxmin_pick" (#[("fingerprints", (Option.some fingerprints))]) (Runtime.given #[("pick_size", pickSize), ("first_picks", firstPicks), ("seed", seed), ("metric", metric), ("device", device)] kwargs)
 
 end Mojolearn.Chem
 
@@ -349,22 +357,18 @@ namespace Mojolearn.Cluster
 
 /-- K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run. Arrays: `X` (F32), `sampleWeight` (F32, optional). Python's `cluster.k_means`; returns its output (several: `Value.fields` by name: centroid, label, inertia, best_n_iter). -/
 def kMeans (X : NDArray) (nClusters : Arg) (sampleWeight : Option NDArray := Option.none) (init : Arg := .unset) (nInit : Arg := .unset) (maxIter : Arg := .unset) (verbose : Arg := .unset) (tol : Arg := .unset) (randomState : Arg := .unset) (copyX : Arg := .unset) (algorithm : Arg := .unset) (returnNIter : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 75 "cluster.k_means" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("n_clusters", nClusters), ("init", init), ("n_init", nInit), ("max_iter", maxIter), ("verbose", verbose), ("tol", tol), ("random_state", randomState), ("copy_x", copyX), ("algorithm", algorithm), ("return_n_iter", returnNIter), ("device", device)] kwargs)
+  Runtime.function 76 "cluster.k_means" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("n_clusters", nClusters), ("init", init), ("n_init", nInit), ("max_iter", maxIter), ("verbose", verbose), ("tol", tol), ("random_state", randomState), ("copy_x", copyX), ("algorithm", algorithm), ("return_n_iter", returnNIter), ("device", device)] kwargs)
 
 /-- DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors. Arrays: `X` (F32), `sampleWeight` (F32, optional). Python's `cluster.dbscan`; returns its output (several: `Value.fields` by name: core_sample_indices, labels). -/
 def dbscan (X : NDArray) (eps : Arg := .unset) (minSamples : Arg := .unset) (metric : Arg := .unset) (metricParams : Arg := .unset) (algorithm : Arg := .unset) (leafSize : Arg := .unset) (p : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 76 "cluster.dbscan" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("eps", eps), ("min_samples", minSamples), ("metric", metric), ("metric_params", metricParams), ("algorithm", algorithm), ("leaf_size", leafSize), ("p", p), ("n_jobs", nJobs), ("device", device)] kwargs)
+  Runtime.function 77 "cluster.dbscan" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("eps", eps), ("min_samples", minSamples), ("metric", metric), ("metric_params", metricParams), ("algorithm", algorithm), ("leaf_size", leafSize), ("p", p), ("n_jobs", nJobs), ("device", device)] kwargs)
 
 /-- Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True. Arrays: `S` (F32). Python's `cluster.affinity_propagation`; returns its output (several: `Value.fields` by name: cluster_centers_indices, labels, n_iter). -/
 def affinityPropagation (S : NDArray) (preference : Arg := .unset) (convergenceIter : Arg := .unset) (maxIter : Arg := .unset) (damping : Arg := .unset) (copy : Arg := .unset) (verbose : Arg := .unset) (returnNIter : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 77 "cluster.affinity_propagation" (#[("S", (Option.some S))]) (Runtime.given #[("preference", preference), ("convergence_iter", convergenceIter), ("max_iter", maxIter), ("damping", damping), ("copy", copy), ("verbose", verbose), ("return_n_iter", returnNIter), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 78 "cluster.affinity_propagation" (#[("S", (Option.some S))]) (Runtime.given #[("preference", preference), ("convergence_iter", convergenceIter), ("max_iter", maxIter), ("damping", damping), ("copy", copy), ("verbose", verbose), ("return_n_iter", returnNIter), ("random_state", randomState), ("device", device)] kwargs)
 
 /-- Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row. Arrays: `X` (F32), `seeds` (F32, optional). Python's `cluster.mean_shift`; returns its output (several: `Value.fields` by name: cluster_centers, labels). -/
 def meanShift (X : NDArray) (bandwidth : Arg := .unset) (seeds : Option NDArray := Option.none) (binSeeding : Arg := .unset) (minBinFreq : Arg := .unset) (clusterAll : Arg := .unset) (maxIter : Arg := .unset) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 78 "cluster.mean_shift" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "seeds" seeds) (Runtime.given #[("bandwidth", bandwidth), ("bin_seeding", binSeeding), ("min_bin_freq", minBinFreq), ("cluster_all", clusterAll), ("max_iter", maxIter), ("n_jobs", nJobs), ("device", device)] kwargs)
-
-/-- Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0. Arrays: `affinity` (F32). Python's `cluster.spectral_clustering`; returns its output. -/
-def spectralClustering (affinity : NDArray) (nClusters : Arg := .unset) (nComponents : Arg := .unset) (eigenSolver : Arg := .unset) (randomState : Arg := .unset) (nInit : Arg := .unset) (eigenTol : Arg := .unset) (assignLabels : Arg := .unset) (verbose : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 79 "cluster.spectral_clustering" (#[("affinity", (Option.some affinity))]) (Runtime.given #[("n_clusters", nClusters), ("n_components", nComponents), ("eigen_solver", eigenSolver), ("random_state", randomState), ("n_init", nInit), ("eigen_tol", eigenTol), ("assign_labels", assignLabels), ("verbose", verbose), ("device", device)] kwargs)
+  Runtime.function 79 "cluster.mean_shift" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "seeds" seeds) (Runtime.given #[("bandwidth", bandwidth), ("bin_seeding", binSeeding), ("min_bin_freq", minBinFreq), ("cluster_all", clusterAll), ("max_iter", maxIter), ("n_jobs", nJobs), ("device", device)] kwargs)
 
 end Mojolearn.Cluster

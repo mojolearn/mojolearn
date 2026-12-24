@@ -5,7 +5,7 @@ function varargout = distribution_mean(varargin)
 %     law: an array (F64).
 %     loc: an array (F64), optional.
 %     scale: an array (F64), optional.
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How it is computed. None: in closed form where there is one, else by quadrature. 'formula': the closed form of a base distribution (refused where there is none). 'quadrature': the integral of the values over their probabilities, for a discrete distribution the sum over its numbers (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

@@ -5,7 +5,7 @@ function varargout = distribution_median(varargin)
 %     law: an array (F64).
 %     loc: an array (F64), optional.
 %     scale: an array (F64), optional.
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How it is computed: None or 'icdf', the inverse of the distribution function at 1/2 (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

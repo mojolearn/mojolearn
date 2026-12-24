@@ -556,8 +556,8 @@ extern "C" {
  * mojolearn_estimator_notice before the family's own fit warnings, which follow it. */
 #define MOJOLEARN_CALL_NOTICES 2305843009213693952
 /* Lane fix-py: answered in mojolearn_member_capabilities' *mask for a STATE (state != 0; never a capability, never a
- * call flag) whose class has no set_params (a specification class: a GP kernel, a copula, a random stream, a session,
- * ...; core/member_host_door.mojo `member_host_set_params_refusal`, the one rule): mojolearn_estimator_set_params
+ * call flag) whose class has no set_params (a specification class: a copula, a random stream, a session, ...;
+ * core/member_host_door.mojo `member_host_set_params_refusal`, the one rule): mojolearn_estimator_set_params
  * refuses it in Python's words ("'<Class>' object has no attribute 'set_params'"). A language whose objects answer
  * whether a method exists (Python's hasattr) reads the bit from the mask it asks once after a construction. Bit 59. */
 #define MOJOLEARN_STATE_NO_SET_PARAMS 576460752303423488
@@ -3146,6 +3146,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 433088897667061109LL
+#define MOJOLEARN_SCHEMA_HASH 541061364024460837LL
 
 #endif /* MOJOLEARN_CORE_H */

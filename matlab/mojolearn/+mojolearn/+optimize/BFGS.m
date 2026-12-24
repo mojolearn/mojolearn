@@ -1,5 +1,5 @@
 function o = BFGS(varargin)
-%BFGS  The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs.
+%BFGS  The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself, by these settings, when it is given this object as hess_strategy (in Python as hess), or hess='BFGS' and the hess_ arguments.
 %   s = mojolearn.optimize.BFGS(exception_strategy, min_curvature, init_scale, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.initialize(n, approx_type) is another BFGS

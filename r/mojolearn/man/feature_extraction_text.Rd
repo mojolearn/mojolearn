@@ -10,6 +10,7 @@
 \item strip_accents_unicode(s, ...): Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped.
 \item strip_accents_ascii(s, ...): Transform accented characters into their ASCII letters, or nothing: the string in NFKD form with every non-ASCII character dropped.
 \item strip_tags(s, ...): Basic HTML / XML tag stripper: every `<...>` run (a `<`, at least one character that is not `>`, then `>`) is replaced by one space.
+\item ENGLISH_STOP_WORDS: The 318 English stop words that stop_words='english' leaves out of CountVectorizer's and TfidfVectorizer's vocabulary (scikit-learn's ENGLISH_STOP_WORDS), sorted. Pass this list with words added or removed as stop_words.
 }}
 \value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{

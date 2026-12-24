@@ -15,7 +15,7 @@ function varargout = fit(varargin)
 %     fscale: The scale, held at this positive value; None leaves it free (float|None, default null).
 %     loc: Where a search starts from for the location; None takes SciPy's own starting estimate (float|None, default null).
 %     scale: Where a search starts from for the scale; None takes SciPy's own starting estimate (float|None, default null).
-%     method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, at most five of the six parameters, matched by the search on their squared relative errors (str, default "MLE").
+%     method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as parameters are free, up to all six, matched by the search on their squared relative errors (str, default "MLE").
 %     censored: Whether the data are the rows (low, high) of a CensoredData (its `interval`): equal ends are a known value, an infinite end one known only to lie on that side, two finite ends one known to lie between. In Python a CensoredData given as data says so itself (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: a, b, c, z, loc, scale

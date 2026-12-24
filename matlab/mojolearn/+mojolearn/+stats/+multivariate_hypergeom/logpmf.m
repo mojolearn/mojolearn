@@ -4,7 +4,7 @@ function varargout = logpmf(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64).
 %     m: an array (F64).
-%     n: The number of objects drawn; a negative one, or more than there are, makes the answers NaN (int, required).
+%     n: an array (F64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

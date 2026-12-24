@@ -2,8 +2,8 @@ function varargout = rvs(varargin)
 %RVS  Random draws from the multinomial distribution (scipy.stats.multinomial.rvs): each outcome's count is the binomial quantile, given the counts before it, of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multinomial.rvs(10, [0.5, 0.5], random_state=0) gives two counts that add up to 10.
 %   [result] = mojolearn.stats.multinomial.rvs(n, p, size, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
+%     n: an array (F64).
 %     p: an array (F64).
-%     n: The number of trials; a negative one makes the answers NaN (int, required).
 %     size: The number of draws, or their shape; None is one draw without an axis of its own (int|tuple|None, default null).
 %     random_state: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

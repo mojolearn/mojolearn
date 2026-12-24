@@ -87,6 +87,10 @@ comptime FN_ASTRO_KEPLER_PROPAGATE = "astro.kepler_propagate"
 comptime FN_ASTRO_PROPAGATE_ORBITS = "astro.propagate_orbits"
 #: A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
 comptime FN_ASTRO_BALLISTIC_TRAJECTORY = "astro.ballistic_trajectory"
+#: A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
+comptime FN_BASE_CLONE = "base.clone"
+#: base.clone's estimator_family is the core's sizes of a cut output: not offered (the core leaves it out).
+#: base.clone's estimator holds new states (Python's fitted estimators): FunctionOutputs.take_state("estimator", item), item below FunctionOutputs.state_count("estimator").
 #: The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
 comptime FN_BAYES_RHAT = "bayes.rhat"
 #: The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).
@@ -201,6 +205,12 @@ comptime FN_CLUSTER_VQ_VQ = "cluster.vq.vq"
 comptime FN_CLUSTER_VQ_KMEANS = "cluster.vq.kmeans"
 #: K-means for a given number of steps, as SciPy's scipy.cluster.vq.kmeans2: each step labels every observation with its nearest code, then moves each code to the mean of its observations; a code without observations stays where it was, with a warning, or (missing='raise') the call is refused with a RuntimeError. Returns the codes after the last step and the labels that step used. Computed in float32; an unseeded call is the same on every run. Example: kmeans2([[0], [1], [10], [11]], [[0], [1]], iter=2) is ([[0.5], [10.5]], [0, 0, 1, 1]).
 comptime FN_CLUSTER_VQ_KMEANS2 = "cluster.vq.kmeans2"
+#: The names of the columns that a make_column_selector picks: those whose dtype is one of dtype_include's and none of dtype_exclude's, and in whose name the regular expression pattern is found. A dtype is named as pandas prints it ('float64', 'int64', 'object', 'category'), and in dtype_include and dtype_exclude also 'number', 'integer', 'floating' or 'datetime' for a family. Example: column_selection(['age', 'city'], ['int64', 'object'], dtype_include='number') is ['age'].
+comptime FN_COMPOSE_COLUMN_SELECTION = "compose.column_selection"
+#: The settings of scikit-learn's get_config that say something about this library, as a dict, with their fixed values: assume_finite False (inputs are always checked), working_memory 1024 (MiB; metrics.pairwise_distances_chunked's default), transform_output 'default' (transformers answer arrays), enable_metadata_routing False and skip_parameter_validation False.
+comptime FN_GET_CONFIG = "get_config"
+#: scikit-learn's set_config, for code that calls it: this library has no process-wide setting, so every setting given is refused with what to do instead, and a call that gives none returns None.
+comptime FN_SET_CONFIG = "set_config"
 #: Split conformal prediction intervals for regression (MAPIE's split method).
 comptime FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL = "conformal.split_conformal_interval"
 #: Split conformal prediction sets for classification (LAC, APS, RAPS).
@@ -337,6 +347,14 @@ comptime FN_DATASETS_MAKE_MULTILABEL_CLASSIFICATION = "datasets.make_multilabel_
 comptime FN_DATASETS_MAKE_BICLUSTERS = "datasets.make_biclusters"
 #: A matrix of constant blocks in a checkerboard, rows and columns permuted, as sklearn.datasets.make_checkerboard: each pair of a row cluster and a column cluster has a value uniform on [minval, maxval), plus noise. Returns (X, rows, cols): X float32 of the given shape and, for each of the n_row_clusters x n_column_clusters biclusters in row order, the rows and the columns in it as bool arrays. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, rows, cols = make_checkerboard((300, 200), (4, 3), noise=5).
 comptime FN_DATASETS_MAKE_CHECKERBOARD = "datasets.make_checkerboard"
+#: Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
+comptime FN_DATASETS_LOAD_SVMLIGHT_FILE = "datasets.load_svmlight_file"
+#: datasets.load_svmlight_file's y_multilabel is Python's list of arrays: FunctionOutputs.list("y_multilabel").
+#: datasets.load_svmlight_file's y_ends is the core's sizes of a cut output: not offered (the core leaves it out).
+#: Read several svmlight files with one number of features, as sklearn.datasets.load_svmlight_files. Returns the list [X1, y1, X2, y2, ...], and with query_id=True [X1, y1, q1, X2, y2, q2, ...]: of each file its CSR matrix, its labels and its qids; every matrix has the same number of columns. With multilabel=True a file's labels are a list with a tuple for each sample. Example: X_train, y_train, X_test, y_test = load_svmlight_files(['train.svm', 'test.svm']).
+comptime FN_DATASETS_LOAD_SVMLIGHT_FILES = "datasets.load_svmlight_files"
+#: Write a data set in the svmlight / libsvm format, as sklearn.datasets.dump_svmlight_file: one line a sample, its label and its values that are not zero. Integers are written as they are, other numbers to 16 significant digits. Returns None. Example: dump_svmlight_file(X, y, 'train.svm').
+comptime FN_DATASETS_DUMP_SVMLIGHT_FILE = "datasets.dump_svmlight_file"
 #: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 comptime FN_DECOMPOSITION_RANDOMIZED_SVD = "decomposition.randomized_svd"
 #: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
@@ -566,6 +584,28 @@ comptime FN_INTEGRATE_SIMPSON = "integrate.simpson"
 comptime FN_INTEGRATE_SOLVE_IVP = "integrate.solve_ivp"
 #: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
 comptime FN_INTEGRATE_ODEINT = "integrate.odeint"
+#: The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32.
+comptime FN_INTEGRATE_ODE_SOLUTION_EVALUATE = "integrate.ode_solution_evaluate"
+#: The two ends of a solution's times, t_min and t_max of SciPy's OdeSolution. Example: ode_solution_ends([1, 0.5, 0]) is (0, 1).
+comptime FN_INTEGRATE_ODE_SOLUTION_ENDS = "integrate.ode_solution_ends"
+#: What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the time 0.
+comptime FN_INTEGRATE_ODE_NEW = "integrate.ode_new"
+#: The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5.
+comptime FN_INTEGRATE_ODE_INTEGRATOR = "integrate.ode_integrator"
+#: A state and its time as an ode holds them, what set_initial_value(y, t) sets. Example: ode_initial_value(2.0) is ([2], 0, 1).
+comptime FN_INTEGRATE_ODE_INITIAL_VALUE = "integrate.ode_initial_value"
+#: The numbers of f's inputs after t and y, what set_f_params(...) sets.
+comptime FN_INTEGRATE_ODE_F_PARAMS = "integrate.ode_f_params"
+#: The numbers of jac's inputs after t and y, what set_jac_params(...) sets.
+comptime FN_INTEGRATE_ODE_JAC_PARAMS = "integrate.ode_jac_params"
+#: Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32.
+comptime FN_INTEGRATE_ODE_INTEGRATE = "integrate.ode_integrate"
+#: What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step.
+comptime FN_INTEGRATE_ODE_SOLOUT = "integrate.ode_solout"
+#: Whether a return code says that the integration came to its end, successful() of SciPy's ode. Example: ode_successful(-1) is False.
+comptime FN_INTEGRATE_ODE_SUCCESSFUL = "integrate.ode_successful"
+#: The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale.
+comptime FN_INTEGRATE_ODE_RETURN_CODE = "integrate.ode_return_code"
 #: Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value.
 comptime FN_INTEGRATE_QUAD = "integrate.quad"
 #: Integrate func(y, x) over x from a to b and y from gfun to hfun (SciPy's dblquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and answers one value. gfun and hfun are numbers, or UserObjectives whose program takes x and answers one value. Returns the integral and the largest error estimate of any of its integrations, float64. Each integral is quad's, and the inner ones that a round of the outer one needs run side by side. Example: the program of x y^2 for x from 0 to 2 and y from 0 to 1 gives 0.6666667. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once.
@@ -1395,6 +1435,10 @@ comptime FN_METRICS_PAIRWISE_PAIRED_EUCLIDEAN_DISTANCES = "metrics.pairwise.pair
 comptime FN_METRICS_PAIRWISE_PAIRED_MANHATTAN_DISTANCES = "metrics.pairwise.paired_manhattan_distances"
 #: Compute the paired cosine distances between X and Y (scikit-learn's paired_cosine_distances): 0.5 ||X[i] / ||X[i]|| - Y[i] / ||Y[i]|| ||^2 for every row i (equal to 1 minus their cosine similarity when neither row is zero; a zero row is left as it is, as scikit-learn's normalize leaves it). Example: paired_cosine_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [0.5, 0.18350342].
 comptime FN_METRICS_PAIRWISE_PAIRED_COSINE_DISTANCES = "metrics.pairwise.paired_cosine_distances"
+#: Distances as the metric's reduced distances, element by element (scikit-learn's DistanceMetric.dist_to_rdist): the square for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th power for 'minkowski', sin(d / 2)^2 for 'haversine', the distance itself for the others. float32. Example: dist_to_rdist([0, 1.5, 2], 'euclidean') is [0, 2.25, 4].
+comptime FN_METRICS_DIST_TO_RDIST = "metrics.dist_to_rdist"
+#: Reduced distances as the metric's distances, element by element (scikit-learn's DistanceMetric.rdist_to_dist), the inverse of dist_to_rdist: the square root for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th root for 'minkowski', 2 asin(sqrt(r)) for 'haversine', the value itself for the others. float32. Example: rdist_to_dist([0, 2.25, 4], 'euclidean') is [0, 1.5, 2].
+comptime FN_METRICS_RDIST_TO_DIST = "metrics.rdist_to_dist"
 #: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 comptime FN_MODEL_SELECTION_SPLIT_DESCRIPTOR = "model_selection.split_descriptor"
 #: model_selection.split_descriptor's fold_sizes is Python's list of ints: FunctionOutputs.ints("fold_sizes").
@@ -1716,7 +1760,7 @@ comptime FN_OPTIMIZE_LINPROG = "optimize.linprog"
 #: optimize.linprog's training_digest_ is the digest text of nit, message, written by the core: FunctionOutputs.text("training_digest_").
 #: The mixed-integer linear program minimize c @ x subject to b_l <= A x <= b_u, lb <= x <= ub and integrality (scipy's milp), in float64 and with the same bits on every device: branch and bound over a dual simplex method, depth first, branching on the variable farthest from an allowed value and taking the nearer side first. integrality is None (every variable continuous), one integer for every variable, or one per variable: 0 continuous, 1 integer, 2 semi-continuous (0, or within its bounds), 3 semi-integer (0, or an integer within its bounds). bounds is the pair (lb, ub), scipy's Bounds: each one number for every variable or one per variable; None is (0, inf). constraints is the triple (A, b_l, b_u), scipy's LinearConstraint: A of shape (m, n), b_l and b_u one number or m of them (-inf and inf for a side that does not bind), or a sequence of such triples, whose rows are stacked in the order given. The result is scipy's OptimizeResult for milp: x, fun, status (0 optimal, 1 a limit was reached, 2 infeasible, 3 unbounded), message (it ends with the solver that ran, in brackets), success, mip_node_count, mip_dual_bound and mip_gap. Example: milp([-5, -4], integrality=1, constraints=([[6, 4], [1, 2]], -inf, [24, 6])) gives x = (4, 0), fun = -20. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered and mip_node_count is this search's own; x and fun are NaN where scipy answers None (no point was found). The same problem is linprog's with integrality: one solver behind both names, as in scipy.
 comptime FN_OPTIMIZE_MILP = "optimize.milp"
-#: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP, COBYLA and COBYQA. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+#: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr keeps scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 comptime FN_OPTIMIZE_MINIMIZE = "optimize.minimize"
 #: optimize.minimize's digest_ is the digest text of x, fun, status, success, jac, grad, hess_inv, direc, hess, written by the core: FunctionOutputs.text("digest_").
 #: optimize.minimize's training_digest_ is the digest text of nit, nfev, message, written by the core: FunctionOutputs.text("training_digest_").
@@ -1792,6 +1836,10 @@ comptime FN_OPTIMIZE_BRACKET = "optimize.bracket"
 comptime FN_OPTIMIZE_LEASTSQ = "optimize.leastsq"
 #: The state of a quasi-Newton approximation of n variables before its first update, what initialize(n, approx_type) of SciPy's BFGS and SR1 makes: the identity. Example: quasi_newton_start(2, 'inv_hess') is ([[1, 0], [0, 1]], 1, 1).
 comptime FN_OPTIMIZE_QUASI_NEWTON_START = "optimize.quasi_newton_start"
+#: What a BFGS object holds before initialize: no matrix, and its settings as numbers, which minimize's hess_strategy takes.
+comptime FN_OPTIMIZE_BFGS_NEW = "optimize.bfgs_new"
+#: bfgs_new for an SR1 object.
+comptime FN_OPTIMIZE_SR1_NEW = "optimize.sr1_new"
 #: Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula, what update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with exception_strategy='damp_update'. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (2, 0) gives [[2, 0], [0, 1]].
 comptime FN_OPTIMIZE_BFGS_UPDATE = "optimize.bfgs_update"
 #: Update an approximation of a Hessian or of its inverse by the symmetric rank one formula, what update(delta_x, delta_grad) of SciPy's SR1 does; a step whose denominator is too small is left out. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (3, 0) gives [[3, 0], [0, 1]].
@@ -2321,6 +2369,38 @@ comptime FN_SIGNAL_SAWTOOTH = "signal.sawtooth"
 comptime FN_SIGNAL_SQUARE = "signal.square"
 #: A cosine whose frequency at time t is the polynomial poly(t), highest power first (scipy.signal.sweep_poly). The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64, the same bits on every device. Example: sweep_poly([0, 1], [1, 0]) is [1, -1].
 comptime FN_SIGNAL_SWEEP_POLY = "signal.sweep_poly"
+#: What a ShortTimeFFT holds: the window and its dual as they are used, the settings, and the properties of the slices. Example: short_time_fft([1, 1, 1, 1], 2, 4.0) has delta_t 0.5, the frequencies 0, 1 and 2, and p_min 0.
+comptime FN_SIGNAL_SHORT_TIME_FFT = "signal.short_time_fft"
+#: short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.
+comptime FN_SIGNAL_STFT_FROM_DUAL = "signal.stft_from_dual"
+#: short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window.
+comptime FN_SIGNAL_STFT_FROM_WINDOW = "signal.stft_from_window"
+#: short_time_fft of the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.
+comptime FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL = "signal.stft_from_win_equals_dual"
+#: short_time_fft's fields with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.
+comptime FN_SIGNAL_STFT_SCALED = "signal.stft_scaled"
+#: The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last.
+comptime FN_SIGNAL_SHORT_TIME_STFT = "signal.short_time_stft"
+#: The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.
+comptime FN_SIGNAL_SHORT_TIME_SPECTROGRAM = "signal.short_time_spectrogram"
+#: The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S.
+comptime FN_SIGNAL_SHORT_TIME_ISTFT = "signal.short_time_istft"
+#: The slice after the last one that touches a signal of n samples, SciPy's p_max(n).
+comptime FN_SIGNAL_STFT_P_MAX = "signal.stft_p_max"
+#: The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n).
+comptime FN_SIGNAL_STFT_K_MAX = "signal.stft_k_max"
+#: The number of slices of a signal of n samples, SciPy's p_num(n).
+comptime FN_SIGNAL_STFT_P_NUM = "signal.stft_p_num"
+#: The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n).
+comptime FN_SIGNAL_STFT_UPPER_BORDER_BEGIN = "signal.stft_upper_border_begin"
+#: The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1).
+comptime FN_SIGNAL_STFT_P_RANGE = "signal.stft_p_range"
+#: The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset).
+comptime FN_SIGNAL_STFT_T = "signal.stft_t"
+#: The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left).
+comptime FN_SIGNAL_STFT_NEAREST_K_P = "signal.stft_nearest_k_p"
+#: The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins).
+comptime FN_SIGNAL_STFT_EXTENT = "signal.stft_extent"
 #: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 comptime FN_SIGNAL_LOMBSCARGLE = "signal.lombscargle"
 #: The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).
@@ -2359,6 +2439,26 @@ comptime FN_SIGNAL_SYSTEM_TF_TO_DISCRETE = "signal.system_tf_to_discrete"
 comptime FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE = "signal.system_zpk_to_discrete"
 #: A continuous state-space system as a discrete one, StateSpace's to_discrete(dt, method, alpha): cont2discrete's answer. Example: system_ss_to_discrete(0.5, 'euler', A=[[-1]], B=[[1]], C=[[1]], D=[[0]]) is ([[0.5]], [[0.5]], [[1]], [[0]], 0.5).
 comptime FN_SIGNAL_SYSTEM_SS_TO_DISCRETE = "signal.system_ss_to_discrete"
+#: Two state-space systems one after the other, first the other and then this one, SciPy's product of two StateSpace: the transfer functions multiply. Example: 1/(s+1) after 1/(s+2) is A [[-1, 1], [0, -2]], B [[0], [1]], C [[1, 0]], D [[0]].
+comptime FN_SIGNAL_SYSTEM_SERIES = "signal.system_series"
+#: Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the transfer functions add.
+comptime FN_SIGNAL_SYSTEM_PARALLEL = "signal.system_parallel"
+#: system_parallel with the other system's output taken away, SciPy's difference of two StateSpace.
+comptime FN_SIGNAL_SYSTEM_DIFFERENCE = "signal.system_difference"
+#: A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r).
+comptime FN_SIGNAL_SYSTEM_SCALED = "signal.system_scaled"
+#: A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q).
+comptime FN_SIGNAL_SYSTEM_SCALED_OUTPUT = "signal.system_scaled_output"
+#: A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k.
+comptime FN_SIGNAL_SYSTEM_DIVIDED = "signal.system_divided"
+#: A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and one output).
+comptime FN_SIGNAL_SYSTEM_OFFSET = "signal.system_offset"
+#: A state-space system less a gain, SciPy's sys - K: D - K.
+comptime FN_SIGNAL_SYSTEM_OFFSET_LESS = "signal.system_offset_less"
+#: A gain less a state-space system, SciPy's K - sys: -C and K - D.
+comptime FN_SIGNAL_SYSTEM_OFFSET_FROM = "signal.system_offset_from"
+#: A state-space system with its output's sign changed, SciPy's -sys: -C and -D.
+comptime FN_SIGNAL_SYSTEM_NEGATED = "signal.system_negated"
 #: The rectangular window: ones (scipy.signal.windows.boxcar). Example: boxcar(3) is [1, 1, 1].
 comptime FN_SIGNAL_WINDOWS_BOXCAR = "signal.windows.boxcar"
 #: The triangular window whose ends are not zero (scipy.signal.windows.triang). Example: triang(3) is [0.5, 1, 0.5].
@@ -2525,17 +2625,17 @@ comptime FN_SPATIAL_SPHERICALVORONOI = "spatial.SphericalVoronoi"
 comptime FN_SPATIAL_HALFSPACEINTERSECTION = "spatial.HalfspaceIntersection"
 #: The simplices of a Delaunay triangulation that hold given points (scipy.spatial.tsearch(tri, xi)). tri is the points of the triangulation: the simplices are those of Delaunay(tri), in its rows, so the answer indexes Delaunay(tri).simplices. For each point of xi the answer is the simplex that holds it, the lowest row when the point lies on a side or a corner that several simplices share, and -1 outside the hull of the points or for a point that is not finite. Every test of a point against a simplex is exact, so a point on a shared side has the same answer on every machine. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: tsearch([[0, 0], [4, 0], [0, 4], [1, 1]], [[2, 0.5], [3, 3]]) is [0, -1], with Delaunay's simplices [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
 comptime FN_SPATIAL_TSEARCH = "spatial.tsearch"
-#: The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours. The tree is built and searched on the library's device, in float32. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
+#: The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours (a list k keeps it: one column for each of its ranks). The tree is built and searched on the library's device, in float32: the distances are float32 numbers, given as float64, where SciPy's are float64, so two neighbours whose distances differ by less than float32 holds may stand in the other order. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
 comptime FN_SPATIAL_KDTREE_QUERY = "spatial.kdtree_query"
 #: The points of a k-d tree within the distance r of each query point (scipy.spatial.cKDTree(data).query_ball_point(x, r, p, eps, workers, return_sorted, return_length)). SciPy's list of lists is one array with the places where the lists begin: the rows for query k are results[results_indptr[k]:results_indptr[k + 1]], ascending (so they are sorted whatever return_sorted says). With return_length=True results are the lists' lengths and results_indptr is empty. r is one number or one for each point of x; a point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_point([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], 1) is results [0, 1] with results_indptr [0, 2].
 comptime FN_SPATIAL_KDTREE_QUERY_BALL_POINT = "spatial.kdtree_query_ball_point"
-#: For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps), the other tree given by its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].
+#: For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].
 comptime FN_SPATIAL_KDTREE_QUERY_BALL_TREE = "spatial.kdtree_query_ball_tree"
 #: Every pair of points of a k-d tree within the distance r of each other (scipy.spatial.cKDTree(data).query_pairs(r, p, eps, output_type)): rows (i, j) with i below j, in lexicographic order. SciPy's default answer is a set of those pairs; here both output types give the pairs as rows, which every language has. A pair at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_pairs([[0, 0], [1, 0], [3, 0]], 1.5) is [[0, 1]].
 comptime FN_SPATIAL_KDTREE_QUERY_PAIRS = "spatial.kdtree_query_pairs"
-#: The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative), the other tree given by its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
+#: The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists the pairs within the greatest radius first, and on a GPU library adds up their products on the CPU, which a warning says. Built and searched on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted on its other side. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
 comptime FN_SPATIAL_KDTREE_COUNT_NEIGHBORS = "spatial.kdtree_count_neighbors"
-#: The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type), the other tree given by its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
+#: The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
 comptime FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX = "spatial.kdtree_sparse_distance_matrix"
 #: The p-th power of the Minkowski distance between points (scipy.spatial.minkowski_distance_p): the sum of |y - x|^p along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance_p([[0, 0], [0, 0]], [[1, 1], [0, 1]]) is [2, 1].
 comptime FN_SPATIAL_MINKOWSKI_DISTANCE_P = "spatial.minkowski_distance_p"
@@ -2553,9 +2653,9 @@ comptime FN_SPATIAL_RECTANGLE_SPLIT = "spatial.rectangle_split"
 comptime FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT = "spatial.rectangle_min_distance_point"
 #: The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. Example: rectangle_max_distance_point([1, 1], [0, 0], [[2, 2], [0.5, 0.5]]) is [2.8284271247461903, 0.7071067811865476].
 comptime FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT = "spatial.rectangle_max_distance_point"
-#: The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle, the other rectangle given by its bounds): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 3.605551275463989, the length of (3, 2).
+#: The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 3.605551275463989, the length of (3, 2).
 comptime FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE = "spatial.rectangle_min_distance_rectangle"
-#: The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle, the other rectangle given by its bounds): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 7.0710678118654755, the length of (5, 5).
+#: The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 7.0710678118654755, the length of (5, 5).
 comptime FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE = "spatial.rectangle_max_distance_rectangle"
 #: The Euclidean distance of two vectors, the root of the (weighted) sum of squared differences (scipy.spatial.distance.euclidean). Example: euclidean([0, 0], [3, 4]) is 5.
 comptime FN_SPATIAL_DISTANCE_EUCLIDEAN = "spatial.distance.euclidean"
@@ -3261,9 +3361,9 @@ comptime FN_STATS_TTEST_CONFIDENCE_INTERVAL = "stats.ttest_confidence_interval"
 comptime FN_STATS_RANKDATA = "stats.rankdata"
 #: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), slice by slice along axis for samples of more than one axis, which broadcast against each other apart from axis. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 comptime FN_STATS_KS_2SAMP = "stats.ks_2samp"
-#: Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+#: Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95, method=None) is the Fisher-transformation interval, or with a BootstrapMethod the bootstrap interval of the pairs. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
 comptime FN_STATS_PEARSONR = "stats.pearsonr"
-#: Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+#: Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64. With method=BootstrapMethod(...) it is the bootstrap interval instead: the pairs of data are drawn with replacement, r is formed in float32 for each draw as stats.bootstrap([x, y], 'pearson', paired=True) forms it, and the interval's ends, by 'BCa', 'percentile' or 'basic', are held to [-1, 1]; a degenerate distribution gives NaN with a DegenerateDataWarning. Every test of several takes the same draws. Example: pearsonr(x, y).confidence_interval(0.9, method=BootstrapMethod(n_resamples=999, rng=0)).
 comptime FN_STATS_PEARSONR_CONFIDENCE_INTERVAL = "stats.pearsonr_confidence_interval"
 #: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The variables are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
 comptime FN_STATS_SPEARMANR = "stats.spearmanr"
@@ -5954,8 +6054,10 @@ comptime FN_STATS_GAUSSIAN_KDE_N = "stats.gaussian_kde_n"
 comptime FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR = "stats.gaussian_kde_scotts_factor"
 #: Silverman's bandwidth factor, (neff (d + 2) / 4)^(-1 / (d + 4)), scipy.stats.gaussian_kde's silverman_factor(). Example: gaussian_kde_silverman_factor(2.0, 1) is 0.92210791.
 comptime FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR = "stats.gaussian_kde_silverman_factor"
-#: Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. The function's values are given, as SciPy's func={'f_A': ..., 'f_B': ..., 'f_AB': ...}: at n points A, at n independent points B, and at A with one variable's column taken from B; stats.qmc.Sobol(2 * d) and the distributions' ppf make the points. A function is not called back. Example: with f_A=[0, 2], f_B=[2, 0], f_AB=[[2, 0], [0, 2]] and n=2 the function depends on its first variable alone, and the second one's indices are 0.
+#: Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. func is a mojolearn.optimize.UserObjective, whose saved program takes the variables and answers one value or several, or a test function by name: 'ishigami', sin(x1) + 7 sin(x2)^2 + 0.1 x3^4 sin(x1), or 'sobol_g', the product of (|4 x_i - 2| + a_i) / (1 + a_i) with a = 0, 1, 4.5, 9 and then 99. dists holds a distribution for each variable. The function is evaluated at n points A, n points B and, for each variable, at A with that variable taken from B, (d + 2) n in all: the first n points of a scrambled Sobol' sequence of 2 d variables, those of stats.qmc.Sobol(2 * d, rng=rng, bits=64), through each distribution's quantile function. A Python function is not called back: give its values at such points as f_A, f_B and f_AB (SciPy's dictionary form) in func's place. The result's bootstrap(confidence_level=0.95, n_resamples=999) gives confidence intervals. The answer is the same on every device. Example: sobol_indices(func='ishigami', n=1024, dists=[stats.uniform(-math.pi, 2 * math.pi)] * 3) has first_order near [0.31, 0.44, 0].
 comptime FN_STATS_SOBOL_INDICES = "stats.sobol_indices"
+#: Bootstrap confidence intervals of Sobol' indices (the bootstrap method of sobol_indices' result): the n points are drawn with replacement n_resamples times, the indices formed for each draw from the function's values there, and each index's interval is the bias-corrected and accelerated one (BCa), with the draws' standard deviation beside it. An index whose jackknife does not vary has the interval NaN and gives a DegenerateDataWarning. A second call of the method adds its draws to those of the calls before, as SciPy's result does: the intervals, the deviations and the distributions are of all of them, and bootstrap(n_resamples=20) followed by bootstrap(n_resamples=30) ends where bootstrap(n_resamples=50) does. The draws come from a counter-based stream of a fixed seed, so the same calls always answer the same, on every device; rng is another seed. Example: sobol_indices(func='ishigami', n=1024, dists=dists).bootstrap().first_order.confidence_interval.low.
+comptime FN_STATS_SOBOL_INDICES_BOOTSTRAP = "stats.sobol_indices_bootstrap"
 #: Probability density function of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.pdf(x, n, loc=0, scale=1): the derivative of cdf, over scale; 0 outside the support.
 comptime FN_STATS_KSONE_PDF = "stats.ksone.pdf"
 #: Logarithm of the density of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.logpdf(x, n, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -7160,7 +7262,7 @@ comptime FN_STATS_DISTRIBUTION_LOGPMF = "stats.distribution_logpmf"
 comptime FN_STATS_DISTRIBUTION_CDF = "stats.distribution_cdf"
 #: Logarithm of distribution_cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number).
 comptime FN_STATS_DISTRIBUTION_LOGCDF = "stats.distribution_logcdf"
-#: Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, never formed as 1 less the other. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
+#: Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
 comptime FN_STATS_DISTRIBUTION_CCDF = "stats.distribution_ccdf"
 #: Logarithm of distribution_ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails.
 comptime FN_STATS_DISTRIBUTION_LOGCCDF = "stats.distribution_logccdf"
@@ -8183,7 +8285,7 @@ comptime FN_STATS_OBRIENTRANSFORM = "stats.obrientransform"
 comptime FN_STATS_SIGMACLIP = "stats.sigmaclip"
 #: Test whether two Poisson counts come from means that differ by diff (scipy.stats.poisson_means_test, the E-test): k1 events in a sample of size n1 and k2 in one of size n2. The p-value sums the probabilities of every pair of counts at least as extreme, under the rate the null hypothesis estimates. Example: poisson_means_test(0, 100, 3, 100) has statistic -1.7320508075688772 and pvalue 0.08837900929018157.
 comptime FN_STATS_POISSON_MEANS_TEST = "stats.poisson_means_test"
-#: Log-rank test of two samples of survival times without censored ones (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. For right-censored times use logrank_test, which takes durations with their event flags. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
+#: Log-rank test of two samples of survival times (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. x and y are times, or each a CensoredData with right-censored times: a subject lost at a time is at risk up to it and at it. logrank_test takes durations with event flags, weights and groups. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
 comptime FN_STATS_LOGRANK = "stats.logrank"
 #: Probability density function of the trapezoidal distribution, as scipy.stats.trapezoid.pdf(x, c, d, loc=0, scale=1): 2 / ((1 + d - c) scale) between c and d, times z / c below and (1 - z) / (1 - d) above; 0 outside the support.
 comptime FN_STATS_TRAPEZOID_PDF = "stats.trapezoid.pdf"
@@ -8873,14 +8975,73 @@ comptime FN_BRIER_SCORE = "brier_score"
 comptime FN_INTEGRATED_BRIER_SCORE = "integrated_brier_score"
 #: Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.
 comptime FN_SVM_L1_MIN_C = "svm.l1_min_c"
+#: The rules of a fitted decision tree as indented text, as sklearn.tree.export_text. Example: export_text(DecisionTreeClassifier(max_depth=1).fit(X, y), feature_names=['petal width']) starts '|--- petal width <= 0.80'.
+comptime FN_TREE_EXPORT_TEXT = "tree.export_text"
+#: A fitted decision tree in Graphviz's DOT language, as sklearn.tree.export_graphviz. Returns the text, or writes it to out_file and returns None. Draw it with Graphviz: dot -Tpng tree.dot -o tree.png.
+comptime FN_TREE_EXPORT_GRAPHVIZ = "tree.export_graphviz"
 #: KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
 comptime FN_KPSS_TEST = "kpss_test"
 #: Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
 comptime FN_SELECT_D = "select_d"
+#: Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].
+comptime FN_UTILS_GEN_BATCHES = "utils.gen_batches"
+#: Cut the numbers 0 to n - 1 into n_packs consecutive slices whose sizes differ by at most one, the larger first, as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0 (scikit-learn generates slice objects); an empty slice is left out. Example: gen_even_slices(10, 3) is [[0, 4], [4, 7], [7, 10]].
+comptime FN_UTILS_GEN_EVEN_SLICES = "utils.gen_even_slices"
+#: The weight of each class, as sklearn.utils.compute_class_weight (and sklearn.utils.class_weight's): with 'balanced' n_samples / (n_classes * count), or with sample_weight the total weight over n_classes times the class's weight; with a dict its values. The classifiers' own class_weight uses the same rule. Returns float64, one weight per entry of classes. Labels are numbers or text. Example: compute_class_weight('balanced', classes=[0, 1], y=[1, 1, 1, 1, 0, 0]) is [1.5, 0.75]. Raises ValueError, in scikit-learn's words, when y holds a class that classes does not, or a dict names a class that is not there while another has no weight.
+comptime FN_UTILS_COMPUTE_CLASS_WEIGHT = "utils.compute_class_weight"
+#: The weight of each sample from its class, as sklearn.utils.compute_sample_weight: compute_class_weight's weight of the sample's class; with several outputs (a matrix y of numbers, class_weight 'balanced') the product over the outputs. With indices the balanced weights are those of the subsample y[indices], repeated samples counted each time, and a class the subsample does not hold weighs 0. Returns float32 (scikit-learn: float64). A list of dicts, one per output, is not taken: multiply the answers of one call per column. Example: compute_sample_weight('balanced', [1, 1, 1, 1, 0, 0]) is [0.75, 0.75, 0.75, 0.75, 1.5, 1.5].
+comptime FN_UTILS_COMPUTE_SAMPLE_WEIGHT = "utils.compute_sample_weight"
+#: The square of every element, as sklearn.utils.safe_sqr: an array of X's shape, or for a sparse matrix the CSR matrix of the squared stored values. float32 (scikit-learn: X's dtype); X is not changed. Example: safe_sqr([1, 2, 3]) is [1, 4, 9].
+comptime FN_UTILS_SAFE_SQR = "utils.safe_sqr"
+#: Shuffle the rows of one or several arrays in the same order, as sklearn.utils.shuffle: resample without replacement. Each array keeps its dtype. The order comes from Mojolearn's own random stream, so it is not the one scikit-learn draws for the same seed, and an unseeded call gives the same order every time. Example: X, y = shuffle(X, y, random_state=0).
+comptime FN_UTILS_SHUFFLE = "utils.shuffle"
+#: utils.shuffle's shuffled: one array given answers that array itself (FunctionOutputs.get("shuffled")); several, Python's list of arrays: FunctionOutputs.list("shuffled").
+#: The Euclidean norm of each row of X, or its square, as sklearn.utils.extmath.row_norms. X may be sparse. Example: row_norms([[3, 4], [0, 2]]) is [5, 2]; with squared=True [25, 4].
+comptime FN_UTILS_EXTMATH_ROW_NORMS = "utils.extmath.row_norms"
+#: The square of the Euclidean norm of an array taken as one vector (the Frobenius norm of a matrix), as sklearn.utils.extmath.squared_norm. Example: squared_norm([[1, 2], [3, 4]]) is 30.
+comptime FN_UTILS_EXTMATH_SQUARED_NORM = "utils.extmath.squared_norm"
+#: The share of the entries of w that are not zero, as sklearn.utils.extmath.density: a number between 0 and 1. For a sparse matrix, its stored entries over its size. Example: density([[1, 0], [0, 0]]) is 0.25.
+comptime FN_UTILS_EXTMATH_DENSITY = "utils.extmath.density"
+#: Shift an array so that its least value is min_value, as sklearn.utils.extmath.make_nonnegative; an array whose least value is min_value or more is returned as it is. Example: make_nonnegative([-1, 0, 2]) is [0, 1, 3].
+comptime FN_UTILS_EXTMATH_MAKE_NONNEGATIVE = "utils.extmath.make_nonnegative"
+#: Settle the signs of a singular value decomposition, as sklearn.utils.extmath.svd_flip: each column of u and the row of v beside it are multiplied by the sign of the entry of largest absolute value in u's column (or, with u_based_decision=False, in v's row), so that entry is positive. The first of equal entries decides. Returns new arrays (u, v), None for one not given. Example: svd_flip([[-1, 0], [0, 1]], [[2, 3], [4, 5]]) is ([[1, 0], [0, 1]], [[-2, -3], [4, 5]]).
+comptime FN_UTILS_EXTMATH_SVD_FLIP = "utils.extmath.svd_flip"
+#: The value whose weights add to the most along an axis, as sklearn.utils.extmath.weighted_mode; the smallest of equals. Returns (vals, score), the axis kept with length one. Values are compared as float32; a NaN is no value. Example: weighted_mode([4, 1, 4, 2, 4, 2], [1, 3, 0.5, 1.5, 1, 2]) is ([2], [3.5]).
+comptime FN_UTILS_EXTMATH_WEIGHTED_MODE = "utils.extmath.weighted_mode"
+#: Every choice of one element from each of several vectors, as sklearn.utils.extmath.cartesian: one row a choice, the last vector's elements running fastest. The elements keep their dtype; vectors of several dtypes give int64 (integers alone) or float64. Example: cartesian(([1, 2, 3], [4, 5], [6, 7])) starts [[1, 4, 6], [1, 4, 7], [1, 5, 6], ...] and has 12 rows.
+comptime FN_UTILS_EXTMATH_CARTESIAN = "utils.extmath.cartesian"
+#: The matrix product a @ b of operands that may be dense or sparse, as sklearn.utils.extmath.safe_sparse_dot. A vector a is a row and a vector b a column, and their axis is left out of the answer. The product of two sparse matrices is a sparse CSR matrix, unless dense_output=True; every other answer is a dense array. float32. For two dense matrices linalg.matmul is the tuned product. Example: safe_sparse_dot([[1, 2], [3, 4]], [1, 1]) is [3, 7].
+comptime FN_UTILS_EXTMATH_SAFE_SPARSE_DOT = "utils.extmath.safe_sparse_dot"
+#: The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. float32. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].
+comptime FN_UTILS_EXTMATH_SOFTMAX = "utils.extmath.softmax"
+#: The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
+comptime FN_UTILS_EXTMATH_FAST_LOGDET = "utils.extmath.fast_logdet"
+#: An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; the columns past A's rank are zero. The random matrix comes from Mojolearn's own stream. Differences from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate, and 'LU' is refused.
+comptime FN_UTILS_EXTMATH_RANDOMIZED_RANGE_FINDER = "utils.extmath.randomized_range_finder"
 #: The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
 comptime FN_UTILS_GRAPH_SINGLE_SOURCE_SHORTEST_PATH_LENGTH = "utils.graph.single_source_shortest_path_length"
 #: The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32).
 comptime FN_UTILS_MURMURHASH3_32 = "utils.murmurhash3_32"
+#: Draw n_samples different integers of 0 .. n_population - 1, as sklearn.utils.random.sample_without_replacement. The draw comes from Mojolearn's own random stream, so it is not the one scikit-learn makes for the same seed, and an unseeded call gives the same integers every time. Returns int32, in random order. Example: sample_without_replacement(10, 5, random_state=42).
+comptime FN_UTILS_RANDOM_SAMPLE_WITHOUT_REPLACEMENT = "utils.random.sample_without_replacement"
+#: The mean and the (population) variance of each column (axis 0) or row (axis 1), as sklearn.utils.sparsefuncs.mean_variance_axis; a NaN is left out. Returns (means, variances), and with return_sum_weights=True the total weight of each. float32. Example: for [[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]] and axis 0: ([2, 0.25, 1.75], [12, 0.1875, 4.1875]).
+comptime FN_UTILS_SPARSEFUNCS_MEAN_VARIANCE_AXIS = "utils.sparsefuncs.mean_variance_axis"
+#: The mean and variance of each column (axis 0) or row (axis 1) of the data seen before and of X together, as sklearn.utils.sparsefuncs.incr_mean_variance_axis; a NaN is left out. Returns (means, variances, n). float32. Example: for [[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]], axis 0, last_mean and last_var zeros and last_n 2: means [1.3333, 0.1667, 1.1667], n [6, 6, 6].
+comptime FN_UTILS_SPARSEFUNCS_INCR_MEAN_VARIANCE_AXIS = "utils.sparsefuncs.incr_mean_variance_axis"
+#: The least and the largest value of each column (axis 0) or row (axis 1), a sparse matrix's zeros among them, as sklearn.utils.sparsefuncs.min_max_axis. Returns (mins, maxs), float32. Example: for [[8, 1, 2], [0, 0, 5]] and axis 0: ([0, 0, 2], [8, 1, 5]).
+comptime FN_UTILS_SPARSEFUNCS_MIN_MAX_AXIS = "utils.sparsefuncs.min_max_axis"
+#: The number of values that are not zero in the matrix, in each row (axis 1) or in each column (axis 0), as sklearn.utils.sparsefuncs.count_nonzero; with sample_weight each row's values weigh its weight. int64 counts, float32 with weights. A zero stored in a sparse matrix is not counted. Example: for [[8, 0], [0, 0], [1, 2]]: 3; axis 1: [1, 0, 2]; axis 0: [2, 1].
+comptime FN_UTILS_SPARSEFUNCS_COUNT_NONZERO = "utils.sparsefuncs.count_nonzero"
+#: Multiply each column of X by its scale, as sklearn.utils.sparsefuncs.inplace_column_scale; inplace_csr_column_scale is this for a CSR matrix. In Python X, a SciPy CSR or CSC matrix or a NumPy array, is changed in place and nothing is returned; every other language lends X read-only and returns the scaled matrix, CSR for a sparse X. The products are float32. Example: [[1, 2], [3, 4]] with scale [10, 100] becomes [[10, 200], [30, 400]].
+comptime FN_UTILS_SPARSEFUNCS_INPLACE_COLUMN_SCALE = "utils.sparsefuncs.inplace_column_scale"
+#: Multiply each row of X by its scale, as sklearn.utils.sparsefuncs.inplace_row_scale; inplace_csr_row_scale is this for a CSR matrix. In Python X, a SciPy CSR or CSC matrix or a NumPy array, is changed in place and nothing is returned; every other language lends X read-only and returns the scaled matrix, CSR for a sparse X. The products are float32. Example: [[1, 2], [3, 4]] with scale [10, 100] becomes [[10, 20], [300, 400]].
+comptime FN_UTILS_SPARSEFUNCS_INPLACE_ROW_SCALE = "utils.sparsefuncs.inplace_row_scale"
+#: Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0].
+comptime FN_UTILS_SPARSEFUNCS_INPLACE_SWAP_ROW = "utils.sparsefuncs.inplace_swap_row"
+#: Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0].
+comptime FN_UTILS_SPARSEFUNCS_INPLACE_SWAP_COLUMN = "utils.sparsefuncs.inplace_swap_column"
+#: The median of each column, the entries a sparse matrix does not store among them as zeros, as sklearn.utils.sparsefuncs.csc_median_axis_0; for a dense array it is median(X, axis=0). float32. Example: the columns 1, 3, 5 and 0, 0, 2 have the medians 3 and 0.
+comptime FN_UTILS_SPARSEFUNCS_CSC_MEDIAN_AXIS_0 = "utils.sparsefuncs.csc_median_axis_0"
 #: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
 comptime FN_VERIFICATION_LANES = "verification.lanes"
 #: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
@@ -9138,6 +9299,126 @@ def METRICS_PAIRWISE_PAIRWISE_KERNEL_FUNCTIONS() -> TreeValue:
     t.text_value("cosine")
     t.text_value("cosine_similarity")
     return t^
+
+
+#: The metric names a neighbour search takes, by its algorithm: 'ball_tree', 'kd_tree' and 'brute' (scikit-learn's VALID_METRICS, with this library's names). 'cityblock', 'l1', 'taxicab' and 'manhattan' are one metric, as are 'l2' and 'euclidean', 'linf' and 'chebyshev', 'lp' and 'minkowski'.
+def NEIGHBORS_VALID_METRICS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("ball_tree")
+    t.list(12)
+    t.text_value("braycurtis")
+    t.text_value("canberra")
+    t.text_value("chebyshev")
+    t.text_value("cityblock")
+    t.text_value("euclidean")
+    t.text_value("l1")
+    t.text_value("l2")
+    t.text_value("linf")
+    t.text_value("lp")
+    t.text_value("manhattan")
+    t.text_value("minkowski")
+    t.text_value("taxicab")
+    t.text_value("kd_tree")
+    t.list(10)
+    t.text_value("chebyshev")
+    t.text_value("cityblock")
+    t.text_value("euclidean")
+    t.text_value("l1")
+    t.text_value("l2")
+    t.text_value("linf")
+    t.text_value("lp")
+    t.text_value("manhattan")
+    t.text_value("minkowski")
+    t.text_value("taxicab")
+    t.text_value("brute")
+    t.list(22)
+    t.text_value("braycurtis")
+    t.text_value("canberra")
+    t.text_value("chebyshev")
+    t.text_value("cityblock")
+    t.text_value("correlation")
+    t.text_value("cosine")
+    t.text_value("euclidean")
+    t.text_value("inner_product")
+    t.text_value("jaccard")
+    t.text_value("jensenshannon")
+    t.text_value("l1")
+    t.text_value("l2")
+    t.text_value("linf")
+    t.text_value("lp")
+    t.text_value("mahalanobis")
+    t.text_value("manhattan")
+    t.text_value("minkowski")
+    t.text_value("minmax")
+    t.text_value("seuclidean")
+    t.text_value("sqeuclidean")
+    t.text_value("tanimoto")
+    t.text_value("taxicab")
+    return t^
+
+
+#: The metric names a neighbour search takes for a sparse X, by its algorithm (scikit-learn's VALID_METRICS_SPARSE). A sparse X is laid out as a dense one once, so they are VALID_METRICS' own.
+def NEIGHBORS_VALID_METRICS_SPARSE() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("ball_tree")
+    t.list(12)
+    t.text_value("braycurtis")
+    t.text_value("canberra")
+    t.text_value("chebyshev")
+    t.text_value("cityblock")
+    t.text_value("euclidean")
+    t.text_value("l1")
+    t.text_value("l2")
+    t.text_value("linf")
+    t.text_value("lp")
+    t.text_value("manhattan")
+    t.text_value("minkowski")
+    t.text_value("taxicab")
+    t.text_value("kd_tree")
+    t.list(10)
+    t.text_value("chebyshev")
+    t.text_value("cityblock")
+    t.text_value("euclidean")
+    t.text_value("l1")
+    t.text_value("l2")
+    t.text_value("linf")
+    t.text_value("lp")
+    t.text_value("manhattan")
+    t.text_value("minkowski")
+    t.text_value("taxicab")
+    t.text_value("brute")
+    t.list(22)
+    t.text_value("braycurtis")
+    t.text_value("canberra")
+    t.text_value("chebyshev")
+    t.text_value("cityblock")
+    t.text_value("correlation")
+    t.text_value("cosine")
+    t.text_value("euclidean")
+    t.text_value("inner_product")
+    t.text_value("jaccard")
+    t.text_value("jensenshannon")
+    t.text_value("l1")
+    t.text_value("l2")
+    t.text_value("linf")
+    t.text_value("lp")
+    t.text_value("mahalanobis")
+    t.text_value("manhattan")
+    t.text_value("minkowski")
+    t.text_value("minmax")
+    t.text_value("seuclidean")
+    t.text_value("sqeuclidean")
+    t.text_value("tanimoto")
+    t.text_value("taxicab")
+    return t^
+
+
+#: The 318 English stop words that stop_words='english' leaves out of CountVectorizer's and TfidfVectorizer's vocabulary (scikit-learn's ENGLISH_STOP_WORDS), sorted. Pass this list with words added or removed as stop_words.
+def FEATURE_EXTRACTION_TEXT_ENGLISH_STOP_WORDS() -> List[String]:
+    var out: List[String] = ["a", "about", "above", "across", "after", "afterwards", "again", "against", "all", "almost", "alone", "along", "already", "also", "although", "always", "am", "among", "amongst", "amoungst", "amount", "an", "and", "another", "any", "anyhow", "anyone", "anything", "anyway", "anywhere", "are", "around", "as", "at", "back", "be", "became", "because", "become", "becomes", "becoming", "been", "before", "beforehand", "behind", "being", "below", "beside", "besides", "between", "beyond", "bill", "both", "bottom", "but", "by", "call", "can", "cannot", "cant", "co", "con", "could", "couldnt", "cry", "de", "describe", "detail", "do", "done", "down", "due", "during", "each", "eg", "eight", "either", "eleven", "else", "elsewhere", "empty", "enough", "etc", "even", "ever", "every", "everyone", "everything", "everywhere", "except", "few", "fifteen", "fifty", "fill", "find", "fire", "first", "five", "for", "former", "formerly", "forty", "found", "four", "from", "front", "full", "further", "get", "give", "go", "had", "has", "hasnt", "have", "he", "hence", "her", "here", "hereafter", "hereby", "herein", "hereupon", "hers", "herself", "him", "himself", "his", "how", "however", "hundred", "i", "ie", "if", "in", "inc", "indeed", "interest", "into", "is", "it", "its", "itself", "keep", "last", "latter", "latterly", "least", "less", "ltd", "made", "many", "may", "me", "meanwhile", "might", "mill", "mine", "more", "moreover", "most", "mostly", "move", "much", "must", "my", "myself", "name", "namely", "neither", "never", "nevertheless", "next", "nine", "no", "nobody", "none", "noone", "nor", "not", "nothing", "now", "nowhere", "of", "off", "often", "on", "once", "one", "only", "onto", "or", "other", "others", "otherwise", "our", "ours", "ourselves", "out", "over", "own", "part", "per", "perhaps", "please", "put", "rather", "re", "same", "see", "seem", "seemed", "seeming", "seems", "serious", "several", "she", "should", "show", "side", "since", "sincere", "six", "sixty", "so", "some", "somehow", "someone", "something", "sometime", "sometimes", "somewhere", "still", "such", "system", "take", "ten", "than", "that", "the", "their", "them", "themselves", "then", "thence", "there", "thereafter", "thereby", "therefore", "therein", "thereupon", "these", "they", "thick", "thin", "third", "this", "those", "though", "three", "through", "throughout", "thru", "thus", "to", "together", "too", "top", "toward", "towards", "twelve", "twenty", "two", "un", "under", "until", "up", "upon", "us", "very", "via", "was", "we", "well", "were", "what", "whatever", "when", "whence", "whenever", "where", "whereafter", "whereas", "whereby", "wherein", "whereupon", "wherever", "whether", "which", "while", "whither", "who", "whoever", "whole", "whom", "whose", "why", "will", "with", "within", "without", "would", "yet", "you", "your", "yours", "yourself", "yourselves"]
+    return out^
 
 
 #: model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).

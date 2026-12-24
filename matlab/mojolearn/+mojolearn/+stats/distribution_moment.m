@@ -7,7 +7,7 @@ function varargout = distribution_moment(varargin)
 %     scale: an array (F64), optional.
 %     order: The order of the moment, a whole number from 0 (int, default 1).
 %     kind: 'raw', 'central' or 'standardized' (str, default "raw").
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How it is computed. None: in closed form where there is one, else by quadrature; a standardized moment by 'normalize'. 'formula': the closed form of a base distribution (refused where there is none). 'general': the moments every distribution shares, of order 0, the central one of order 1, the standardized ones of order 1 and 2. 'normalize': a standardized moment as the central one over the standard deviation to its order. 'quadrature': a raw or central moment as the integral over the probabilities, for a discrete distribution the sum over its numbers (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

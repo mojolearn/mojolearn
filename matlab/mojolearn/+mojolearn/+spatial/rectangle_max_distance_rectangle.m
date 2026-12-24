@@ -1,11 +1,10 @@
 function varargout = rectangle_max_distance_rectangle(varargin)
-%RECTANGLE_MAX_DISTANCE_RECTANGLE  The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle, the other rectangle given by its bounds): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 7.0710678118654755, the length of (5, 5).
-%   [distance] = mojolearn.spatial.rectangle_max_distance_rectangle(maxes, mins, other_maxes, other_mins, p, Name, Value, ...)
+%RECTANGLE_MAX_DISTANCE_RECTANGLE  The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 7.0710678118654755, the length of (5, 5).
+%   [distance] = mojolearn.spatial.rectangle_max_distance_rectangle(maxes, mins, other, p, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     maxes: an array (F64).
 %     mins: an array (F64).
-%     other_maxes: an array (F64).
-%     other_mins: an array (F64).
+%     other: an array (F64).
 %     p: The order of the norm, positive; inf is the greatest difference (float, default 2.0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: distance

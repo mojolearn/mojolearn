@@ -2,8 +2,8 @@ function varargout = mean(varargin)
 %MEAN  Mean of the multinomial distribution (scipy.stats.multinomial.mean): n p, float64. Example: stats.multinomial.mean(2, [0.25, 0.75]) is [0.5, 1.5].
 %   [result] = mojolearn.stats.multinomial.mean(n, p, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
+%     n: an array (F64).
 %     p: an array (F64).
-%     n: The number of trials; a negative one makes the answers NaN (int, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

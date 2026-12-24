@@ -1,12 +1,12 @@
 function varargout = kdtree_sparse_distance_matrix(varargin)
-%KDTREE_SPARSE_DISTANCE_MATRIX  The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type), the other tree given by its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
+%KDTREE_SPARSE_DISTANCE_MATRIX  The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
 %   [matrix] = mojolearn.spatial.kdtree_sparse_distance_matrix(data, other, max_distance, p, output_type, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32).
 %     other: an array (F32).
 %     max_distance: The greatest distance kept (float, required).
 %     p: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1 (float, default 2.0).
-%     output_type: One of SciPy's four words: the same matrix either way (str, default "dok_matrix").
+%     output_type: One of SciPy's six words: the same matrix either way (str, default "dok_matrix").
 %     leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer (int, default 10).
 %     compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).
 %     copy_data: Accepted for SciPy's signature: the tree reads the points at each call and changes none (bool, default false).

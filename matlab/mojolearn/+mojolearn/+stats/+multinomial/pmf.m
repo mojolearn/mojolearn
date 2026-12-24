@@ -3,8 +3,8 @@ function varargout = pmf(varargin)
 %   [result] = mojolearn.stats.multinomial.pmf(x, n, p, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64).
+%     n: an array (F64).
 %     p: an array (F64).
-%     n: The number of trials; a negative one makes the answers NaN (int, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

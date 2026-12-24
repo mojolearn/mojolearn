@@ -8,7 +8,7 @@ function varargout = newton_krylov(varargin)
 %     rdiff: Must be None: nothing is differenced (None, default null).
 %     method: 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres' (for a symmetric Jacobian) or 'tfqmr' (str, default "lgmres").
 %     inner_maxiter: The most steps of the inner solver; for 'lgmres' the length of its cycle (int, default 20).
-%     inner_M: Must be None: no preconditioner (None, default null).
+%     inner_M: The preconditioner of the inner solves, as root's: InverseJacobian(BroydenFirst(...)) and its like, or None (estimator|None, default null).
 %     outer_k: The earlier steps 'lgmres' keeps in its space (int, default 10).
 %     verbose: Must be False: nothing is printed (bool, default false).
 %     maxiter: The most iterations; None is 100 (n + 1). Reaching it is an error (int|None, default null).

@@ -17752,6 +17752,80 @@ _DOC_LINES = (
     '        more points than are served (16,777,216) and raises ValueError.',
     'Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine.',
     '            The points drawn so far (Python returns the object).',
+    "A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub,",
+    '    jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables',
+    "    and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA'",
+    '    (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun;',
+    '    in Python as constraints). A value whose lb equals its ub is an equality.',
+    '    fun : estimator',
+    '        The constrained values, a function of the variables.',
+    '    lb : float or array or list or None, default=None',
+    '        The lower side, one number or one a value of fun; -inf (or None) is no lower side.',
+    '    ub : float or array or list or None, default=None',
+    '        The upper side, likewise; inf (or None) is no upper side.',
+    "    jac : str or None, default='2-point'",
+    "        How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says. One of:",
+    '        "2-point", "3-point", "cs".',
+    '    hess : str or None, default=None',
+    "        The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default",
+    '        keeps an approximation by BFGS. One of: "2-point", "3-point", "cs".',
+    '    keep_feasible : bool or array or list or None, default=None',
+    "        True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an",
+    "        equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's.",
+    "        None is SciPy's False.",
+    "Broyden's first Jacobian approximation with its parameters (a specification), SciPy's BroydenFirst(alpha,",
+    "    reduction_method, max_rank): root's jac with method='broyden1', and inside InverseJacobian the preconditioner of",
+    "    'krylov'.",
+    '        The first Jacobian is -1 / alpha at every variable; None: guessed from the start.',
+    "    reduction_method : str, default='restart'",
+    "        How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the",
+    '        largest singular parts. One of: "restart", "simple", "svd".',
+    '    max_rank : int or None, default=None',
+    '        The most updates kept; None keeps every one.',
+    "Broyden's second Jacobian approximation with its parameters (a specification), as BroydenFirst: root's jac with",
+    "    method='broyden2'.",
+    "Anderson mixing's Jacobian approximation with its parameters (a specification), SciPy's Anderson(alpha, w0, M):",
+    "    root's jac with method='anderson'.",
+    '    w0 : float, default=0.01',
+    "        The regularization of the small least squares, against the diagonal's size.",
+    '    M : int, default=5',
+    '        The steps remembered.',
+    "The diagonal Broyden approximation with its parameter (a specification), SciPy's DiagBroyden(alpha): root's jac",
+    "    with method='diagbroyden', or inside InverseJacobian.",
+    "The scalar Jacobian approximation -1 / alpha (a specification), SciPy's LinearMixing(alpha): root's jac with",
+    "    method='linearmixing', or inside InverseJacobian.",
+    '        The Jacobian is -1 / alpha at every variable; None: guessed from the start.',
+    "The tuned diagonal Jacobian approximation with its parameters (a specification), SciPy's ExcitingMixing(alpha,",
+    "    alphamax): root's jac with method='excitingmixing', or inside InverseJacobian.",
+    '    alphamax : float, default=1.0',
+    "        The diagonal's entries are kept in [alpha, alphamax].",
+    "The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method,",
+    "    inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact.",
+    '    rdiff : float or None, default=None',
+    "        SciPy's step of the differences: the products are exact here, so it changes nothing.",
+    "    method : str, default='lgmres'",
+    '        The solver of the Newton steps. One of: "lgmres", "gmres", "bicgstab", "cgs", "minres", "tfqmr".',
+    '    inner_maxiter : int, default=20',
+    '        The most iterations of one inner solve.',
+    '    inner_M : estimator or None, default=None',
+    '        The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like.',
+    '    outer_k : int, default=10',
+    "        'lgmres': the corrections carried from one Newton step to the next.",
+    "The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner",
+    "    inner_M of newton_krylov, of root's 'krylov' and of KrylovJacobian. jacobian is any of the approximations,",
+    '    updated after every step of the iteration: BroydenFirst, BroydenSecond, Anderson, DiagBroyden, LinearMixing,',
+    '    ExcitingMixing, or a KrylovJacobian without an inner_M of its own, whose inverse is an inner solve.',
+    '    jacobian : estimator',
+    '        The approximation to invert.',
+    "Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's",
+    '    result.',
+    '        The number of resamples drawn.',
+    '        The number of resamples held in memory at once; it does not change the answer. None: all of them.',
+    '        Seed of the resamples (the legacy name of rng). Also takes a `RandomStream`: each call draws its next seed',
+    '        from the stream, so repeated calls differ in a reproducible sequence.',
+    "    method : str, default='BCa'",
+    "        The interval: 'BCa' (bias-corrected and accelerated), 'percentile' or 'basic'.",
+    '        Seed of the resamples. None uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the',
     "A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features,",
     '    bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.',
     '    in_features : int or float or bool or str or None or tuple or list',
@@ -50911,12 +50985,223 @@ class PoissonDisk(_Estimator):
 _set_docs(PoissonDisk, (('random', (17634, 17635, 17636, 17637, 1, 58, 59, 13589, 13590, 13591, 13592, 17638, 1, 64, 65, 17596, 17639), 8), ('fill_space', (17640, 17641, 1, 58, 59, 1, 64, 65, 17596, 17639), 8), ('reset', (17568, 1, 58, 59, 1, 64, 65, 13603, 17569), 8), ('fast_forward', (17642, 1, 58, 59, 9528, 13606, 1, 64, 65, 13603, 17643), 8),), _doc)
 
 
+# ---- NonlinearConstraint
+
+
+
+class NonlinearConstraint(_Estimator):
+    __doc__ = _doc((17644, 17645, 17646, 17647, 17648, 1, 2, 3, 17649, 17650, 17651, 17652, 17653, 17654, 17655, 17656, 17657, 17658, 17659, 17660, 17661, 17662, 17663, 17664), 4)
+
+    _NAME = 'NonlinearConstraint'
+    _PARAMS = ('fun', 'lb', 'ub', 'jac', 'hess', 'keep_feasible')
+    _VALUE_TYPES = {'lb': 'float|array|list|None', 'ub': 'float|array|list|None', 'keep_feasible': 'bool|array|list|None'}
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for NonlinearConstraint')
+    load = _Unavailable('the core writes no model file for NonlinearConstraint')
+    save_bytes = _Unavailable('the core writes no model file for NonlinearConstraint')
+    load_bytes = _Unavailable('the core writes no model file for NonlinearConstraint')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, fun, lb=None, ub=None, jac='2-point', hess=None, keep_feasible=None):
+        self._construct((fun, lb, ub, jac, hess, keep_feasible), None, arrays=None, x=None, trees=None)
+
+
+# ---- BroydenFirst
+
+
+
+class BroydenFirst(_Estimator):
+    __doc__ = _doc((17665, 17666, 17667, 1, 2, 3, 3378, 17668, 17669, 17670, 17671, 17672, 17673), 4)
+
+    _NAME = 'BroydenFirst'
+    _PARAMS = ('alpha', 'reduction_method', 'max_rank')
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for BroydenFirst')
+    load = _Unavailable('the core writes no model file for BroydenFirst')
+    save_bytes = _Unavailable('the core writes no model file for BroydenFirst')
+    load_bytes = _Unavailable('the core writes no model file for BroydenFirst')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, alpha=None, reduction_method='restart', max_rank=None):
+        self._construct((alpha, reduction_method, max_rank), None, arrays=None, x=None, trees=None)
+
+
+# ---- BroydenSecond
+
+
+
+class BroydenSecond(_Estimator):
+    __doc__ = _doc((17674, 17675, 1, 2, 3, 3378, 17668, 17669, 17670, 17671, 17672, 17673), 4)
+
+    _NAME = 'BroydenSecond'
+    _PARAMS = ('alpha', 'reduction_method', 'max_rank')
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for BroydenSecond')
+    load = _Unavailable('the core writes no model file for BroydenSecond')
+    save_bytes = _Unavailable('the core writes no model file for BroydenSecond')
+    load_bytes = _Unavailable('the core writes no model file for BroydenSecond')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, alpha=None, reduction_method='restart', max_rank=None):
+        self._construct((alpha, reduction_method, max_rank), None, arrays=None, x=None, trees=None)
+
+
+# ---- Anderson
+
+
+
+class Anderson(_Estimator):
+    __doc__ = _doc((17676, 17677, 1, 2, 3, 3378, 17668, 17678, 17679, 17680, 17681), 4)
+
+    _NAME = 'Anderson'
+    _PARAMS = ('alpha', 'w0', 'M')
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for Anderson')
+    load = _Unavailable('the core writes no model file for Anderson')
+    save_bytes = _Unavailable('the core writes no model file for Anderson')
+    load_bytes = _Unavailable('the core writes no model file for Anderson')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, alpha=None, w0=0.01, M=5):
+        self._construct((alpha, w0, M), None, arrays=None, x=None, trees=None)
+
+
+# ---- DiagBroyden
+
+
+
+class DiagBroyden(_Estimator):
+    __doc__ = _doc((17682, 17683, 1, 2, 3, 3378, 17668), 4)
+
+    _NAME = 'DiagBroyden'
+    _PARAMS = ('alpha',)
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for DiagBroyden')
+    load = _Unavailable('the core writes no model file for DiagBroyden')
+    save_bytes = _Unavailable('the core writes no model file for DiagBroyden')
+    load_bytes = _Unavailable('the core writes no model file for DiagBroyden')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, alpha=None):
+        self._construct((alpha,), None, arrays=None, x=None, trees=None)
+
+
+# ---- LinearMixing
+
+
+
+class LinearMixing(_Estimator):
+    __doc__ = _doc((17684, 17685, 1, 2, 3, 3378, 17686), 4)
+
+    _NAME = 'LinearMixing'
+    _PARAMS = ('alpha',)
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for LinearMixing')
+    load = _Unavailable('the core writes no model file for LinearMixing')
+    save_bytes = _Unavailable('the core writes no model file for LinearMixing')
+    load_bytes = _Unavailable('the core writes no model file for LinearMixing')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, alpha=None):
+        self._construct((alpha,), None, arrays=None, x=None, trees=None)
+
+
+# ---- ExcitingMixing
+
+
+
+class ExcitingMixing(_Estimator):
+    __doc__ = _doc((17687, 17688, 1, 2, 3, 3378, 17668, 17689, 17690), 4)
+
+    _NAME = 'ExcitingMixing'
+    _PARAMS = ('alpha', 'alphamax')
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for ExcitingMixing')
+    load = _Unavailable('the core writes no model file for ExcitingMixing')
+    save_bytes = _Unavailable('the core writes no model file for ExcitingMixing')
+    load_bytes = _Unavailable('the core writes no model file for ExcitingMixing')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, alpha=None, alphamax=1.0):
+        self._construct((alpha, alphamax), None, arrays=None, x=None, trees=None)
+
+
+# ---- KrylovJacobian
+
+
+
+class KrylovJacobian(_Estimator):
+    __doc__ = _doc((17691, 17692, 1, 2, 3, 17693, 17694, 17695, 17696, 17697, 17698, 17699, 17700, 17701, 17702), 4)
+
+    _NAME = 'KrylovJacobian'
+    _PARAMS = ('rdiff', 'method', 'inner_maxiter', 'inner_M', 'outer_k')
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for KrylovJacobian')
+    load = _Unavailable('the core writes no model file for KrylovJacobian')
+    save_bytes = _Unavailable('the core writes no model file for KrylovJacobian')
+    load_bytes = _Unavailable('the core writes no model file for KrylovJacobian')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, rdiff=None, method='lgmres', inner_maxiter=20, inner_M=None, outer_k=10):
+        self._construct((rdiff, method, inner_maxiter, inner_M, outer_k), None, arrays=None, x=None, trees=None)
+
+
+# ---- InverseJacobian
+
+
+
+class InverseJacobian(_Estimator):
+    __doc__ = _doc((17703, 17704, 17705, 17706, 1, 2, 3, 17707, 17708), 4)
+
+    _NAME = 'InverseJacobian'
+    _PARAMS = ('jacobian',)
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for InverseJacobian')
+    load = _Unavailable('the core writes no model file for InverseJacobian')
+    save_bytes = _Unavailable('the core writes no model file for InverseJacobian')
+    load_bytes = _Unavailable('the core writes no model file for InverseJacobian')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, jacobian):
+        self._construct((jacobian,), None, arrays=None, x=None, trees=None)
+
+
+# ---- BootstrapMethod
+
+
+
+class BootstrapMethod(_Estimator):
+    __doc__ = _doc((17709, 17710, 1, 2, 3, 14469, 17711, 14461, 17712, 135, 17713, 17714, 17715, 17716, 14465, 17717, 14474), 4)
+
+    _NAME = 'BootstrapMethod'
+    _PARAMS = ('n_resamples', 'batch', 'random_state', 'method', 'rng')
+    _ATTRIBUTE_NAMES = ()
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for BootstrapMethod')
+    load = _Unavailable('the core writes no model file for BootstrapMethod')
+    save_bytes = _Unavailable('the core writes no model file for BootstrapMethod')
+    load_bytes = _Unavailable('the core writes no model file for BootstrapMethod')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def __init__(self, n_resamples=9999, batch=None, random_state=None, method='BCa', *, rng=None):
+        self._construct((n_resamples, batch, random_state, method, rng), None, arrays=None, x=None, trees=None)
+
+
 # ---- Linear
 
 
 
 class Linear(_Estimator):
-    __doc__ = _doc((17644, 17645, 1, 2, 3, 17646, 17647, 17648, 17649, 17650, 8920, 8681), 4)
+    __doc__ = _doc((17718, 17719, 1, 2, 3, 17720, 17721, 17722, 17723, 17724, 8920, 8681), 4)
 
     _NAME = 'Linear'
     _PARAMS = ('in_features', 'out_features', 'bias')
@@ -50937,7 +51222,7 @@ class Linear(_Estimator):
 
 
 class LazyLinear(_Estimator):
-    __doc__ = _doc((17651, 17652, 1, 2, 3, 17649, 17650, 8920, 8681), 4)
+    __doc__ = _doc((17725, 17726, 1, 2, 3, 17723, 17724, 8920, 8681), 4)
 
     _NAME = 'LazyLinear'
     _PARAMS = ('out_features', 'bias')
@@ -50958,7 +51243,7 @@ class LazyLinear(_Estimator):
 
 
 class ReLU(_Estimator):
-    __doc__ = _doc((17653, 1, 2, 3, 17654, 17655), 4)
+    __doc__ = _doc((17727, 1, 2, 3, 17728, 17729), 4)
 
     _NAME = 'ReLU'
     _PARAMS = ('inplace',)
@@ -50979,7 +51264,7 @@ class ReLU(_Estimator):
 
 
 class Sigmoid(_Estimator):
-    __doc__ = _doc((17656,), 4)
+    __doc__ = _doc((17730,), 4)
 
     _NAME = 'Sigmoid'
     _PARAMS = ()
@@ -51000,7 +51285,7 @@ class Sigmoid(_Estimator):
 
 
 class Tanh(_Estimator):
-    __doc__ = _doc((17657,), 4)
+    __doc__ = _doc((17731,), 4)
 
     _NAME = 'Tanh'
     _PARAMS = ()
@@ -51021,7 +51306,7 @@ class Tanh(_Estimator):
 
 
 class Softmax(_Estimator):
-    __doc__ = _doc((17658, 17659), 4)
+    __doc__ = _doc((17732, 17733), 4)
 
     _NAME = 'Softmax'
     _PARAMS = ()
@@ -51042,7 +51327,7 @@ class Softmax(_Estimator):
 
 
 class LogSoftmax(_Estimator):
-    __doc__ = _doc((17660, 1, 2, 3, 17661, 17662), 4)
+    __doc__ = _doc((17734, 1, 2, 3, 17735, 17736), 4)
 
     _NAME = 'LogSoftmax'
     _PARAMS = ('dim',)
@@ -51063,7 +51348,7 @@ class LogSoftmax(_Estimator):
 
 
 class Dropout(_Estimator):
-    __doc__ = _doc((17663, 17664, 17665, 1, 2, 3, 17666, 17667, 17654, 17655), 4)
+    __doc__ = _doc((17737, 17738, 17739, 1, 2, 3, 17740, 17741, 17728, 17729), 4)
 
     _NAME = 'Dropout'
     _PARAMS = ('p', 'inplace')
@@ -51084,7 +51369,7 @@ class Dropout(_Estimator):
 
 
 class Flatten(_Estimator):
-    __doc__ = _doc((17668, 17669), 4)
+    __doc__ = _doc((17742, 17743), 4)
 
     _NAME = 'Flatten'
     _PARAMS = ()
@@ -51105,7 +51390,7 @@ class Flatten(_Estimator):
 
 
 class LazyConv2d(_Estimator):
-    __doc__ = _doc((17670, 17671, 17672, 1, 2, 3, 8912, 8334, 8913, 8924, 8915, 8338, 8916, 17673, 17674, 8918, 8342, 8919, 8369, 8920, 8346, 8921, 17675, 17676), 4)
+    __doc__ = _doc((17744, 17745, 17746, 1, 2, 3, 8912, 8334, 8913, 8924, 8915, 8338, 8916, 17747, 17748, 8918, 8342, 8919, 8369, 8920, 8346, 8921, 17749, 17750), 4)
 
     _NAME = 'LazyConv2d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode')
@@ -51126,7 +51411,7 @@ class LazyConv2d(_Estimator):
 
 
 class LazyConv1d(_Estimator):
-    __doc__ = _doc((17677, 17671, 17678, 1, 2, 3, 8912, 8334, 8913, 8448, 8915, 8338, 8916, 17679, 17680, 8918, 8342, 8919, 8369, 8920, 8346, 8921, 17675, 17676), 4)
+    __doc__ = _doc((17751, 17745, 17752, 1, 2, 3, 8912, 8334, 8913, 8448, 8915, 8338, 8916, 17753, 17754, 8918, 8342, 8919, 8369, 8920, 8346, 8921, 17749, 17750), 4)
 
     _NAME = 'LazyConv1d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode')
@@ -51147,7 +51432,7 @@ class LazyConv1d(_Estimator):
 
 
 class AdaptiveAvgPool1d(_Estimator):
-    __doc__ = _doc((17681, 1, 2, 3, 17682, 17683), 4)
+    __doc__ = _doc((17755, 1, 2, 3, 17756, 17757), 4)
 
     _NAME = 'AdaptiveAvgPool1d'
     _PARAMS = ('output_size',)
@@ -51168,7 +51453,7 @@ class AdaptiveAvgPool1d(_Estimator):
 
 
 class LazyConv3d(_Estimator):
-    __doc__ = _doc((17684, 17685, 17686, 1, 2, 3, 8912, 8334, 8913, 8914, 8915, 17687, 8916, 8917, 8918, 8342, 8919, 8369, 8920, 8346), 4)
+    __doc__ = _doc((17758, 17759, 17760, 1, 2, 3, 8912, 8334, 8913, 8914, 8915, 17761, 8916, 8917, 8918, 8342, 8919, 8369, 8920, 8346), 4)
 
     _NAME = 'LazyConv3d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias')
@@ -51189,7 +51474,7 @@ class LazyConv3d(_Estimator):
 
 
 class MaxPool3d(_Estimator):
-    __doc__ = _doc((17688, 1, 2, 3, 8913, 8932, 17689, 17690, 8916, 17691, 8918, 8453, 17692, 17693, 17694, 8455), 4)
+    __doc__ = _doc((17762, 1, 2, 3, 8913, 8932, 17763, 17764, 8916, 17765, 8918, 8453, 17766, 17767, 17768, 8455), 4)
 
     _NAME = 'MaxPool3d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'dilation', 'return_indices', 'ceil_mode')
@@ -51210,7 +51495,7 @@ class MaxPool3d(_Estimator):
 
 
 class AvgPool3d(_Estimator):
-    __doc__ = _doc((17695, 1, 2, 3, 8913, 8932, 17689, 17690, 8916, 17696, 17694, 8455, 17697, 17698, 17699, 17700), 4)
+    __doc__ = _doc((17769, 1, 2, 3, 8913, 8932, 17763, 17764, 8916, 17770, 17768, 8455, 17771, 17772, 17773, 17774), 4)
 
     _NAME = 'AvgPool3d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'ceil_mode', 'count_include_pad', 'divisor_override')
@@ -51231,7 +51516,7 @@ class AvgPool3d(_Estimator):
 
 
 class AdaptiveAvgPool3d(_Estimator):
-    __doc__ = _doc((17701, 1, 2, 3, 17702, 17703), 4)
+    __doc__ = _doc((17775, 1, 2, 3, 17776, 17777), 4)
 
     _NAME = 'AdaptiveAvgPool3d'
     _PARAMS = ('output_size',)
@@ -51252,7 +51537,7 @@ class AdaptiveAvgPool3d(_Estimator):
 
 
 class LazyConvTranspose3d(_Estimator):
-    __doc__ = _doc((17704, 17705, 17706, 1, 2, 3, 8912, 8334, 8913, 8932, 8915, 8925, 8916, 8926, 8927, 8933, 8919, 8369, 8920, 8346, 8918, 8934), 4)
+    __doc__ = _doc((17778, 17779, 17780, 1, 2, 3, 8912, 8334, 8913, 8932, 8915, 8925, 8916, 8926, 8927, 8933, 8919, 8369, 8920, 8346, 8918, 8934), 4)
 
     _NAME = 'LazyConvTranspose3d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation')
@@ -51273,7 +51558,7 @@ class LazyConvTranspose3d(_Estimator):
 
 
 class BatchNorm3d(_Estimator):
-    __doc__ = _doc((17707, 1, 2, 3, 17708, 8332, 17709, 17710, 17711, 17712, 17713, 17714, 17715, 17716), 4)
+    __doc__ = _doc((17781, 1, 2, 3, 17782, 8332, 17783, 17784, 17785, 17786, 17787, 17788, 17789, 17790), 4)
 
     _NAME = 'BatchNorm3d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats')
@@ -51294,7 +51579,7 @@ class BatchNorm3d(_Estimator):
 
 
 class InstanceNorm3d(_Estimator):
-    __doc__ = _doc((17717, 1, 2, 3, 17708, 8332, 17709, 17710, 17711, 17712, 17718, 17719, 17720, 17721), 4)
+    __doc__ = _doc((17791, 1, 2, 3, 17782, 8332, 17783, 17784, 17785, 17786, 17792, 17793, 17794, 17795), 4)
 
     _NAME = 'InstanceNorm3d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats')
@@ -51315,7 +51600,7 @@ class InstanceNorm3d(_Estimator):
 
 
 class SiLU(_Estimator):
-    __doc__ = _doc((17722, 1, 2, 3, 17654, 17655), 4)
+    __doc__ = _doc((17796, 1, 2, 3, 17728, 17729), 4)
 
     _NAME = 'SiLU'
     _PARAMS = ('inplace',)
@@ -51336,7 +51621,7 @@ class SiLU(_Estimator):
 
 
 class GELU(_Estimator):
-    __doc__ = _doc((17723, 1, 2, 3, 17724, 17725), 4)
+    __doc__ = _doc((17797, 1, 2, 3, 17798, 17799), 4)
 
     _NAME = 'GELU'
     _PARAMS = ('approximate',)
@@ -51357,7 +51642,7 @@ class GELU(_Estimator):
 
 
 class Softplus(_Estimator):
-    __doc__ = _doc((17726, 17727), 4)
+    __doc__ = _doc((17800, 17801), 4)
 
     _NAME = 'Softplus'
     _PARAMS = ()
@@ -51378,7 +51663,7 @@ class Softplus(_Estimator):
 
 
 class Identity(_Estimator):
-    __doc__ = _doc((17728,), 4)
+    __doc__ = _doc((17802,), 4)
 
     _NAME = 'Identity'
     _PARAMS = ()
@@ -51399,7 +51684,7 @@ class Identity(_Estimator):
 
 
 class LeakyReLU(_Estimator):
-    __doc__ = _doc((17729, 1, 2, 3, 17730, 17731, 17654, 17655), 4)
+    __doc__ = _doc((17803, 1, 2, 3, 17804, 17805, 17728, 17729), 4)
 
     _NAME = 'LeakyReLU'
     _PARAMS = ('negative_slope', 'inplace')
@@ -51420,7 +51705,7 @@ class LeakyReLU(_Estimator):
 
 
 class ELU(_Estimator):
-    __doc__ = _doc((17732, 1, 2, 3, 17733, 17734, 17654, 17655), 4)
+    __doc__ = _doc((17806, 1, 2, 3, 17807, 17808, 17728, 17729), 4)
 
     _NAME = 'ELU'
     _PARAMS = ('alpha', 'inplace')
@@ -51441,7 +51726,7 @@ class ELU(_Estimator):
 
 
 class PReLU(_Estimator):
-    __doc__ = _doc((17735, 1, 2, 3, 17736, 17737, 17738, 17739), 4)
+    __doc__ = _doc((17809, 1, 2, 3, 17810, 17811, 17812, 17813), 4)
 
     _NAME = 'PReLU'
     _PARAMS = ('num_parameters', 'init')
@@ -51462,7 +51747,7 @@ class PReLU(_Estimator):
 
 
 class Mish(_Estimator):
-    __doc__ = _doc((17740, 1, 2, 3, 17654, 17655), 4)
+    __doc__ = _doc((17814, 1, 2, 3, 17728, 17729), 4)
 
     _NAME = 'Mish'
     _PARAMS = ('inplace',)
@@ -51483,7 +51768,7 @@ class Mish(_Estimator):
 
 
 class Hardswish(_Estimator):
-    __doc__ = _doc((17741, 1, 2, 3, 17654, 17655), 4)
+    __doc__ = _doc((17815, 1, 2, 3, 17728, 17729), 4)
 
     _NAME = 'Hardswish'
     _PARAMS = ('inplace',)
@@ -51504,7 +51789,7 @@ class Hardswish(_Estimator):
 
 
 class Hardsigmoid(_Estimator):
-    __doc__ = _doc((17742, 1, 2, 3, 17654, 17655), 4)
+    __doc__ = _doc((17816, 1, 2, 3, 17728, 17729), 4)
 
     _NAME = 'Hardsigmoid'
     _PARAMS = ('inplace',)
@@ -51525,7 +51810,7 @@ class Hardsigmoid(_Estimator):
 
 
 class ReLU6(_Estimator):
-    __doc__ = _doc((17743, 1, 2, 3, 17654, 17655), 4)
+    __doc__ = _doc((17817, 1, 2, 3, 17728, 17729), 4)
 
     _NAME = 'ReLU6'
     _PARAMS = ('inplace',)
@@ -51546,7 +51831,7 @@ class ReLU6(_Estimator):
 
 
 class Hardtanh(_Estimator):
-    __doc__ = _doc((17744, 1, 2, 3, 17745, 17746, 17747, 17748, 17654, 17655), 4)
+    __doc__ = _doc((17818, 1, 2, 3, 17819, 17820, 17821, 17822, 17728, 17729), 4)
 
     _NAME = 'Hardtanh'
     _PARAMS = ('min_val', 'max_val', 'inplace')
@@ -51567,7 +51852,7 @@ class Hardtanh(_Estimator):
 
 
 class SELU(_Estimator):
-    __doc__ = _doc((17749, 1, 2, 3, 17654, 17655), 4)
+    __doc__ = _doc((17823, 1, 2, 3, 17728, 17729), 4)
 
     _NAME = 'SELU'
     _PARAMS = ('inplace',)
@@ -51588,7 +51873,7 @@ class SELU(_Estimator):
 
 
 class CELU(_Estimator):
-    __doc__ = _doc((17750, 1, 2, 3, 17733, 17751, 17654, 17655), 4)
+    __doc__ = _doc((17824, 1, 2, 3, 17807, 17825, 17728, 17729), 4)
 
     _NAME = 'CELU'
     _PARAMS = ('alpha', 'inplace')
@@ -51609,7 +51894,7 @@ class CELU(_Estimator):
 
 
 class Softsign(_Estimator):
-    __doc__ = _doc((17752,), 4)
+    __doc__ = _doc((17826,), 4)
 
     _NAME = 'Softsign'
     _PARAMS = ()
@@ -51630,7 +51915,7 @@ class Softsign(_Estimator):
 
 
 class Tanhshrink(_Estimator):
-    __doc__ = _doc((17753,), 4)
+    __doc__ = _doc((17827,), 4)
 
     _NAME = 'Tanhshrink'
     _PARAMS = ()
@@ -51651,7 +51936,7 @@ class Tanhshrink(_Estimator):
 
 
 class LogSigmoid(_Estimator):
-    __doc__ = _doc((17754,), 4)
+    __doc__ = _doc((17828,), 4)
 
     _NAME = 'LogSigmoid'
     _PARAMS = ()
@@ -51672,7 +51957,7 @@ class LogSigmoid(_Estimator):
 
 
 class Hardshrink(_Estimator):
-    __doc__ = _doc((17755, 1, 2, 3, 17756, 17757), 4)
+    __doc__ = _doc((17829, 1, 2, 3, 17830, 17831), 4)
 
     _NAME = 'Hardshrink'
     _PARAMS = ('lambd',)
@@ -51693,7 +51978,7 @@ class Hardshrink(_Estimator):
 
 
 class Softshrink(_Estimator):
-    __doc__ = _doc((17758, 1, 2, 3, 17756, 17759), 4)
+    __doc__ = _doc((17832, 1, 2, 3, 17830, 17833), 4)
 
     _NAME = 'Softshrink'
     _PARAMS = ('lambd',)
@@ -51714,7 +51999,7 @@ class Softshrink(_Estimator):
 
 
 class Threshold(_Estimator):
-    __doc__ = _doc((17760, 1, 2, 3, 17761, 17762, 17763, 17764, 17654, 17655), 4)
+    __doc__ = _doc((17834, 1, 2, 3, 17835, 17836, 17837, 17838, 17728, 17729), 4)
 
     _NAME = 'Threshold'
     _PARAMS = ('threshold', 'value', 'inplace')
@@ -51735,7 +52020,7 @@ class Threshold(_Estimator):
 
 
 class Softmin(_Estimator):
-    __doc__ = _doc((17765, 1, 2, 3, 17661, 17766), 4)
+    __doc__ = _doc((17839, 1, 2, 3, 17735, 17840), 4)
 
     _NAME = 'Softmin'
     _PARAMS = ('dim',)
@@ -51756,7 +52041,7 @@ class Softmin(_Estimator):
 
 
 class GLU(_Estimator):
-    __doc__ = _doc((17767, 1, 2, 3, 17661, 17768), 4)
+    __doc__ = _doc((17841, 1, 2, 3, 17735, 17842), 4)
 
     _NAME = 'GLU'
     _PARAMS = ('dim',)
@@ -51777,7 +52062,7 @@ class GLU(_Estimator):
 
 
 class RMSNorm(_Estimator):
-    __doc__ = _doc((17769, 17770, 17771, 1, 2, 3, 17772, 17647, 17648, 17773, 17774), 4)
+    __doc__ = _doc((17843, 17844, 17845, 1, 2, 3, 17846, 17721, 17722, 17847, 17848), 4)
 
     _NAME = 'RMSNorm'
     _PARAMS = ('normalized_shape', 'eps')
@@ -51798,7 +52083,7 @@ class RMSNorm(_Estimator):
 
 
 class LSTM(_Estimator):
-    __doc__ = _doc((17775, 17776, 17777, 17778, 1, 2, 3, 17779, 17647, 17648, 8947, 17780, 17781, 17782, 8920, 17783, 17784, 17785, 17786, 17787, 17788, 17789, 17790, 17791, 17792, 17793, 17794, 17795), 4)
+    __doc__ = _doc((17849, 17850, 17851, 17852, 1, 2, 3, 17853, 17721, 17722, 8947, 17854, 17855, 17856, 8920, 17857, 17858, 17859, 17860, 17861, 17862, 17863, 17864, 17865, 17866, 17867, 17868, 17869), 4)
 
     _NAME = 'LSTM'
     _PARAMS = ('input_size', 'hidden_size', 'num_layers', 'bias', 'batch_first', 'dropout', 'bidirectional', 'proj_size', 'output')
@@ -51819,7 +52104,7 @@ class LSTM(_Estimator):
 
 
 class GRU(_Estimator):
-    __doc__ = _doc((17796, 17797, 17798, 17799, 1, 2, 3, 17779, 17647, 17648, 8947, 17780, 17781, 17782, 8920, 17783, 17784, 17785, 17786, 17787, 17788, 17789, 17790, 17791, 17794, 17795), 4)
+    __doc__ = _doc((17870, 17871, 17872, 17873, 1, 2, 3, 17853, 17721, 17722, 8947, 17854, 17855, 17856, 8920, 17857, 17858, 17859, 17860, 17861, 17862, 17863, 17864, 17865, 17868, 17869), 4)
 
     _NAME = 'GRU'
     _PARAMS = ('input_size', 'hidden_size', 'num_layers', 'bias', 'batch_first', 'dropout', 'bidirectional', 'output')
@@ -51840,7 +52125,7 @@ class GRU(_Estimator):
 
 
 class RNN(_Estimator):
-    __doc__ = _doc((17800, 17801, 17802, 17803, 1, 2, 3, 17779, 17647, 17648, 8947, 17780, 17781, 17782, 17804, 17805, 8920, 17783, 17784, 17785, 17786, 17787, 17788, 17789, 17790, 17791, 17794, 17795), 4)
+    __doc__ = _doc((17874, 17875, 17876, 17877, 1, 2, 3, 17853, 17721, 17722, 8947, 17854, 17855, 17856, 17878, 17879, 8920, 17857, 17858, 17859, 17860, 17861, 17862, 17863, 17864, 17865, 17868, 17869), 4)
 
     _NAME = 'RNN'
     _PARAMS = ('input_size', 'hidden_size', 'num_layers', 'nonlinearity', 'bias', 'batch_first', 'dropout', 'bidirectional', 'output')
@@ -51861,7 +52146,7 @@ class RNN(_Estimator):
 
 
 class GroupNorm(_Estimator):
-    __doc__ = _doc((17806, 17669, 1, 2, 3, 17807, 17808, 17809, 17810, 17709, 17710, 17713, 17811), 4)
+    __doc__ = _doc((17880, 17743, 1, 2, 3, 17881, 17882, 17883, 17884, 17783, 17784, 17787, 17885), 4)
 
     _NAME = 'GroupNorm'
     _PARAMS = ('num_groups', 'num_channels', 'eps', 'affine')
@@ -51882,7 +52167,7 @@ class GroupNorm(_Estimator):
 
 
 class InstanceNorm1d(_Estimator):
-    __doc__ = _doc((17812, 1, 2, 3, 17708, 8332, 17709, 17710, 17711, 17712, 17718, 17719, 17720, 17721), 4)
+    __doc__ = _doc((17886, 1, 2, 3, 17782, 8332, 17783, 17784, 17785, 17786, 17792, 17793, 17794, 17795), 4)
 
     _NAME = 'InstanceNorm1d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats')
@@ -51903,7 +52188,7 @@ class InstanceNorm1d(_Estimator):
 
 
 class InstanceNorm2d(_Estimator):
-    __doc__ = _doc((17813, 1, 2, 3, 17708, 8332, 17709, 17710, 17711, 17712, 17718, 17719, 17720, 17721), 4)
+    __doc__ = _doc((17887, 1, 2, 3, 17782, 8332, 17783, 17784, 17785, 17786, 17792, 17793, 17794, 17795), 4)
 
     _NAME = 'InstanceNorm2d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats')
@@ -51924,7 +52209,7 @@ class InstanceNorm2d(_Estimator):
 
 
 class MultiheadAttention(_Estimator):
-    __doc__ = _doc((17814, 17815, 17816, 17817, 1, 2, 3, 17818, 17819, 17820, 17821, 17788, 17822, 8920, 17823, 17824, 828, 17825, 828, 17826, 17827, 17828, 17829, 17784, 17785, 17830, 17831, 17832, 17833, 17834, 17835, 17836, 17837, 17838, 17839), 4)
+    __doc__ = _doc((17888, 17889, 17890, 17891, 1, 2, 3, 17892, 17893, 17894, 17895, 17862, 17896, 8920, 17897, 17898, 828, 17899, 828, 17900, 17901, 17902, 17903, 17858, 17859, 17904, 17905, 17906, 17907, 17908, 17909, 17910, 17911, 17912, 17913), 4)
 
     _NAME = 'MultiheadAttention'
     _PARAMS = ('embed_dim', 'num_heads', 'dropout', 'bias', 'add_bias_kv', 'add_zero_attn', 'kdim', 'vdim', 'batch_first', 'source', 'is_causal', 'attn_mask', 'key_padding_mask')
@@ -51945,7 +52230,7 @@ class MultiheadAttention(_Estimator):
 
 
 class TransformerEncoderLayer(_Estimator):
-    __doc__ = _doc((17840, 17841, 17669, 1, 2, 3, 17842, 17819, 17843, 17844, 17845, 17846, 17847, 17848, 17849, 17850, 17851, 17852, 17784, 17785, 17830, 17831, 17853, 17854, 8920, 15086, 17834, 17835, 17838, 17855), 4)
+    __doc__ = _doc((17914, 17915, 17743, 1, 2, 3, 17916, 17893, 17917, 17918, 17919, 17920, 17921, 17922, 17923, 17924, 17925, 17926, 17858, 17859, 17904, 17905, 17927, 17928, 8920, 15086, 17908, 17909, 17912, 17929), 4)
 
     _NAME = 'TransformerEncoderLayer'
     _PARAMS = ('d_model', 'nhead', 'dim_feedforward', 'dropout', 'activation', 'layer_norm_eps', 'batch_first', 'norm_first', 'bias', 'is_causal', 'key_padding_mask')
@@ -51966,7 +52251,7 @@ class TransformerEncoderLayer(_Estimator):
 
 
 class TransformerDecoderLayer(_Estimator):
-    __doc__ = _doc((17856, 17841, 17857, 17858, 1, 2, 3, 17842, 17819, 17843, 17844, 17845, 17846, 17847, 17848, 17849, 17850, 17851, 17852, 17784, 17785, 17830, 17831, 17853, 17854, 8920, 15086, 17859, 17860, 17861, 17862, 17863, 17864, 17865, 17866), 4)
+    __doc__ = _doc((17930, 17915, 17931, 17932, 1, 2, 3, 17916, 17893, 17917, 17918, 17919, 17920, 17921, 17922, 17923, 17924, 17925, 17926, 17858, 17859, 17904, 17905, 17927, 17928, 8920, 15086, 17933, 17934, 17935, 17936, 17937, 17938, 17939, 17940), 4)
 
     _NAME = 'TransformerDecoderLayer'
     _PARAMS = ('d_model', 'nhead', 'dim_feedforward', 'dropout', 'activation', 'layer_norm_eps', 'batch_first', 'norm_first', 'bias', 'memory', 'tgt_is_causal', 'tgt_key_padding_mask', 'memory_key_padding_mask')
@@ -51987,7 +52272,7 @@ class TransformerDecoderLayer(_Estimator):
 
 
 class ConvTranspose1d(_Estimator):
-    __doc__ = _doc((17867, 17868, 17869, 1, 2, 3, 8910, 17647, 17648, 8912, 8334, 8913, 8448, 8915, 8925, 8916, 17870, 8927, 17871, 8919, 8929, 8920, 8346, 8918, 8342), 4)
+    __doc__ = _doc((17941, 17942, 17943, 1, 2, 3, 8910, 17721, 17722, 8912, 8334, 8913, 8448, 8915, 8925, 8916, 17944, 8927, 17945, 8919, 8929, 8920, 8346, 8918, 8342), 4)
 
     _NAME = 'ConvTranspose1d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation')
@@ -52008,7 +52293,7 @@ class ConvTranspose1d(_Estimator):
 
 
 class LazyConvTranspose1d(_Estimator):
-    __doc__ = _doc((17872, 17873, 1, 2, 3, 8912, 8334, 8913, 8448, 8915, 8925, 8916, 17870, 8927, 17871, 8919, 8929, 8920, 8346, 8918, 8342), 4)
+    __doc__ = _doc((17946, 17947, 1, 2, 3, 8912, 8334, 8913, 8448, 8915, 8925, 8916, 17944, 8927, 17945, 8919, 8929, 8920, 8346, 8918, 8342), 4)
 
     _NAME = 'LazyConvTranspose1d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation')
@@ -52029,7 +52314,7 @@ class LazyConvTranspose1d(_Estimator):
 
 
 class LazyConvTranspose2d(_Estimator):
-    __doc__ = _doc((17874, 17705, 17875, 1, 2, 3, 8912, 8334, 8913, 8924, 8915, 8925, 8916, 8926, 8927, 17876, 8919, 8929, 8920, 8346, 8918, 8342), 4)
+    __doc__ = _doc((17948, 17779, 17949, 1, 2, 3, 8912, 8334, 8913, 8924, 8915, 8925, 8916, 8926, 8927, 17950, 8919, 8929, 8920, 8346, 8918, 8342), 4)
 
     _NAME = 'LazyConvTranspose2d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation')
@@ -52050,7 +52335,7 @@ class LazyConvTranspose2d(_Estimator):
 
 
 class AdaptiveMaxPool1d(_Estimator):
-    __doc__ = _doc((17877, 17669, 1, 2, 3, 17702, 17683), 4)
+    __doc__ = _doc((17951, 17743, 1, 2, 3, 17776, 17757), 4)
 
     _NAME = 'AdaptiveMaxPool1d'
     _PARAMS = ('output_size',)
@@ -52071,7 +52356,7 @@ class AdaptiveMaxPool1d(_Estimator):
 
 
 class ZeroPad1d(_Estimator):
-    __doc__ = _doc((17878, 1, 2, 3, 17879, 17880), 4)
+    __doc__ = _doc((17952, 1, 2, 3, 17953, 17954), 4)
 
     _NAME = 'ZeroPad1d'
     _PARAMS = ('padding',)
@@ -52092,7 +52377,7 @@ class ZeroPad1d(_Estimator):
 
 
 class ZeroPad2d(_Estimator):
-    __doc__ = _doc((17881, 1, 2, 3, 17879, 17882), 4)
+    __doc__ = _doc((17955, 1, 2, 3, 17953, 17956), 4)
 
     _NAME = 'ZeroPad2d'
     _PARAMS = ('padding',)
@@ -52113,7 +52398,7 @@ class ZeroPad2d(_Estimator):
 
 
 class ConstantPad1d(_Estimator):
-    __doc__ = _doc((17883, 1, 2, 3, 17879, 17880, 17763, 17884), 4)
+    __doc__ = _doc((17957, 1, 2, 3, 17953, 17954, 17837, 17958), 4)
 
     _NAME = 'ConstantPad1d'
     _PARAMS = ('padding', 'value')
@@ -52134,7 +52419,7 @@ class ConstantPad1d(_Estimator):
 
 
 class ConstantPad2d(_Estimator):
-    __doc__ = _doc((17885, 1, 2, 3, 17879, 17882, 17763, 17884), 4)
+    __doc__ = _doc((17959, 1, 2, 3, 17953, 17956, 17837, 17958), 4)
 
     _NAME = 'ConstantPad2d'
     _PARAMS = ('padding', 'value')
@@ -52155,7 +52440,7 @@ class ConstantPad2d(_Estimator):
 
 
 class ReflectionPad1d(_Estimator):
-    __doc__ = _doc((17886, 1, 2, 3, 17879, 17887), 4)
+    __doc__ = _doc((17960, 1, 2, 3, 17953, 17961), 4)
 
     _NAME = 'ReflectionPad1d'
     _PARAMS = ('padding',)
@@ -52176,7 +52461,7 @@ class ReflectionPad1d(_Estimator):
 
 
 class ReflectionPad2d(_Estimator):
-    __doc__ = _doc((17888, 1, 2, 3, 17879, 17889), 4)
+    __doc__ = _doc((17962, 1, 2, 3, 17953, 17963), 4)
 
     _NAME = 'ReflectionPad2d'
     _PARAMS = ('padding',)
@@ -52197,7 +52482,7 @@ class ReflectionPad2d(_Estimator):
 
 
 class ReplicationPad1d(_Estimator):
-    __doc__ = _doc((17890, 1, 2, 3, 17879, 17887), 4)
+    __doc__ = _doc((17964, 1, 2, 3, 17953, 17961), 4)
 
     _NAME = 'ReplicationPad1d'
     _PARAMS = ('padding',)
@@ -52218,7 +52503,7 @@ class ReplicationPad1d(_Estimator):
 
 
 class ReplicationPad2d(_Estimator):
-    __doc__ = _doc((17891, 1, 2, 3, 17879, 17889), 4)
+    __doc__ = _doc((17965, 1, 2, 3, 17953, 17963), 4)
 
     _NAME = 'ReplicationPad2d'
     _PARAMS = ('padding',)
@@ -52239,7 +52524,7 @@ class ReplicationPad2d(_Estimator):
 
 
 class PixelShuffle(_Estimator):
-    __doc__ = _doc((17892, 1, 2, 3, 17893, 17894), 4)
+    __doc__ = _doc((17966, 1, 2, 3, 17967, 17968), 4)
 
     _NAME = 'PixelShuffle'
     _PARAMS = ('upscale_factor',)
@@ -52260,7 +52545,7 @@ class PixelShuffle(_Estimator):
 
 
 class PixelUnshuffle(_Estimator):
-    __doc__ = _doc((17895, 1, 2, 3, 17896, 17894), 4)
+    __doc__ = _doc((17969, 1, 2, 3, 17970, 17968), 4)
 
     _NAME = 'PixelUnshuffle'
     _PARAMS = ('downscale_factor',)
@@ -52281,7 +52566,7 @@ class PixelUnshuffle(_Estimator):
 
 
 class MSELoss(_Estimator):
-    __doc__ = _doc((17897, 1, 2, 3, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17905), 4)
+    __doc__ = _doc((17971, 1, 2, 3, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17979), 4)
 
     _NAME = 'MSELoss'
     _PARAMS = ('size_average', 'reduce', 'reduction')
@@ -52302,7 +52587,7 @@ class MSELoss(_Estimator):
 
 
 class CrossEntropyLoss(_Estimator):
-    __doc__ = _doc((17906, 17907, 1, 2, 3, 17908, 17909, 17898, 17899, 17900, 17910, 17911, 17901, 17902, 17903, 17904, 17912, 17913, 17914), 4)
+    __doc__ = _doc((17980, 17981, 1, 2, 3, 17982, 17983, 17972, 17973, 17974, 17984, 17985, 17975, 17976, 17977, 17978, 17986, 17987, 17988), 4)
 
     _NAME = 'CrossEntropyLoss'
     _PARAMS = ('weight', 'size_average', 'ignore_index', 'reduce', 'reduction', 'label_smoothing')
@@ -52324,7 +52609,7 @@ class CrossEntropyLoss(_Estimator):
 
 
 class BCEWithLogitsLoss(_Estimator):
-    __doc__ = _doc((17915, 17916, 1, 2, 3, 17908, 17917, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17912, 17918, 17919), 4)
+    __doc__ = _doc((17989, 17990, 1, 2, 3, 17982, 17991, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17986, 17992, 17993), 4)
 
     _NAME = 'BCEWithLogitsLoss'
     _PARAMS = ('weight', 'size_average', 'reduce', 'reduction', 'pos_weight')
@@ -52346,7 +52631,7 @@ class BCEWithLogitsLoss(_Estimator):
 
 
 class HuberLoss(_Estimator):
-    __doc__ = _doc((17920, 1, 2, 3, 17904, 17912, 17921, 17922), 4)
+    __doc__ = _doc((17994, 1, 2, 3, 17978, 17986, 17995, 17996), 4)
 
     _NAME = 'HuberLoss'
     _PARAMS = ('reduction', 'delta')
@@ -52367,7 +52652,7 @@ class HuberLoss(_Estimator):
 
 
 class TokenCrossEntropyLoss(_Estimator):
-    __doc__ = _doc((17923, 17924, 1, 2, 3, 17910, 17925, 17904, 17912), 4)
+    __doc__ = _doc((17997, 17998, 1, 2, 3, 17984, 17999, 17978, 17986), 4)
 
     _NAME = 'TokenCrossEntropyLoss'
     _PARAMS = ('ignore_index', 'reduction')
@@ -52388,7 +52673,7 @@ class TokenCrossEntropyLoss(_Estimator):
 
 
 class L1Loss(_Estimator):
-    __doc__ = _doc((17926, 1, 2, 3, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17912), 4)
+    __doc__ = _doc((18000, 1, 2, 3, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17986), 4)
 
     _NAME = 'L1Loss'
     _PARAMS = ('size_average', 'reduce', 'reduction')
@@ -52409,7 +52694,7 @@ class L1Loss(_Estimator):
 
 
 class SmoothL1Loss(_Estimator):
-    __doc__ = _doc((17927, 1, 2, 3, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17912, 17928, 17922), 4)
+    __doc__ = _doc((18001, 1, 2, 3, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17986, 18002, 17996), 4)
 
     _NAME = 'SmoothL1Loss'
     _PARAMS = ('size_average', 'reduce', 'reduction', 'beta')
@@ -52430,7 +52715,7 @@ class SmoothL1Loss(_Estimator):
 
 
 class NLLLoss(_Estimator):
-    __doc__ = _doc((17929, 17930, 1, 2, 3, 17908, 17931, 17898, 17899, 17900, 17910, 17932, 17901, 17902, 17903, 17904, 17912), 4)
+    __doc__ = _doc((18003, 18004, 1, 2, 3, 17982, 18005, 17972, 17973, 17974, 17984, 18006, 17975, 17976, 17977, 17978, 17986), 4)
 
     _NAME = 'NLLLoss'
     _PARAMS = ('weight', 'size_average', 'ignore_index', 'reduce', 'reduction')
@@ -52452,7 +52737,7 @@ class NLLLoss(_Estimator):
 
 
 class KLDivLoss(_Estimator):
-    __doc__ = _doc((17933, 17930, 1, 2, 3, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17934, 17935, 17936), 4)
+    __doc__ = _doc((18007, 18004, 1, 2, 3, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 18008, 18009, 18010), 4)
 
     _NAME = 'KLDivLoss'
     _PARAMS = ('size_average', 'reduce', 'reduction', 'log_target')
@@ -52473,7 +52758,7 @@ class KLDivLoss(_Estimator):
 
 
 class CTCLoss(_Estimator):
-    __doc__ = _doc((17937, 17938, 1, 2, 3, 17939, 17940, 17904, 17912, 17941, 17942), 4)
+    __doc__ = _doc((18011, 18012, 1, 2, 3, 18013, 18014, 17978, 17986, 18015, 18016), 4)
 
     _NAME = 'CTCLoss'
     _PARAMS = ('blank', 'reduction', 'zero_infinity')
@@ -52494,7 +52779,7 @@ class CTCLoss(_Estimator):
 
 
 class DiceLoss(_Estimator):
-    __doc__ = _doc((17943, 1, 2, 3, 17904, 17912), 4)
+    __doc__ = _doc((18017, 1, 2, 3, 17978, 17986), 4)
 
     _NAME = 'DiceLoss'
     _PARAMS = ('reduction',)
@@ -52515,7 +52800,7 @@ class DiceLoss(_Estimator):
 
 
 class DiceCELoss(_Estimator):
-    __doc__ = _doc((17944, 1, 2, 3, 17904, 17912), 4)
+    __doc__ = _doc((18018, 1, 2, 3, 17978, 17986), 4)
 
     _NAME = 'DiceCELoss'
     _PARAMS = ('reduction',)
@@ -52536,7 +52821,7 @@ class DiceCELoss(_Estimator):
 
 
 class BCELoss(_Estimator):
-    __doc__ = _doc((17945, 1, 2, 3, 17908, 17917, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17912), 4)
+    __doc__ = _doc((18019, 1, 2, 3, 17982, 17991, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17986), 4)
 
     _NAME = 'BCELoss'
     _PARAMS = ('weight', 'size_average', 'reduce', 'reduction')
@@ -52558,7 +52843,7 @@ class BCELoss(_Estimator):
 
 
 class PoissonNLLLoss(_Estimator):
-    __doc__ = _doc((17946, 1, 2, 3, 17947, 17948, 17949, 17950, 17898, 17899, 17900, 17951, 17952, 17901, 17902, 17903, 17904, 17912), 4)
+    __doc__ = _doc((18020, 1, 2, 3, 18021, 18022, 18023, 18024, 17972, 17973, 17974, 18025, 18026, 17975, 17976, 17977, 17978, 17986), 4)
 
     _NAME = 'PoissonNLLLoss'
     _PARAMS = ('log_input', 'full', 'size_average', 'eps', 'reduce', 'reduction')
@@ -52579,7 +52864,7 @@ class PoissonNLLLoss(_Estimator):
 
 
 class SoftMarginLoss(_Estimator):
-    __doc__ = _doc((17953, 17930, 1, 2, 3, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17912), 4)
+    __doc__ = _doc((18027, 18004, 1, 2, 3, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17986), 4)
 
     _NAME = 'SoftMarginLoss'
     _PARAMS = ('size_average', 'reduce', 'reduction')
@@ -52600,7 +52885,7 @@ class SoftMarginLoss(_Estimator):
 
 
 class MultiLabelSoftMarginLoss(_Estimator):
-    __doc__ = _doc((17954, 17930, 1, 2, 3, 17908, 17955, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17912), 4)
+    __doc__ = _doc((18028, 18004, 1, 2, 3, 17982, 18029, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17986), 4)
 
     _NAME = 'MultiLabelSoftMarginLoss'
     _PARAMS = ('weight', 'size_average', 'reduce', 'reduction')
@@ -52622,7 +52907,7 @@ class MultiLabelSoftMarginLoss(_Estimator):
 
 
 class HingeEmbeddingLoss(_Estimator):
-    __doc__ = _doc((17956, 17930, 1, 2, 3, 17957, 17958, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17912), 4)
+    __doc__ = _doc((18030, 18004, 1, 2, 3, 18031, 18032, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17986), 4)
 
     _NAME = 'HingeEmbeddingLoss'
     _PARAMS = ('margin', 'size_average', 'reduce', 'reduction')
@@ -52643,7 +52928,7 @@ class HingeEmbeddingLoss(_Estimator):
 
 
 class MultiMarginLoss(_Estimator):
-    __doc__ = _doc((17959, 17930, 1, 2, 3, 17960, 17961, 17957, 17962, 17908, 17955, 17898, 17899, 17900, 17901, 17902, 17903, 17904, 17912), 4)
+    __doc__ = _doc((18033, 18004, 1, 2, 3, 18034, 18035, 18031, 18036, 17982, 18029, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17986), 4)
 
     _NAME = 'MultiMarginLoss'
     _PARAMS = ('p', 'margin', 'weight', 'size_average', 'reduce', 'reduction')
@@ -52661,7 +52946,7 @@ class MultiMarginLoss(_Estimator):
 
 
 #: the offered estimators, in manifest order
-ESTIMATORS = ('IVFPQIndex', 'IVFSQIndex', 'IVFRaBitQIndex', 'CagraIndex', 'MCMC', 'MultivariateNormalModel', 'LinearRegressionModel', 'LogisticRegressionModel', 'HierarchicalNormalModel', 'UserModel', 'RandomWalkMetropolis', 'HMC', 'NUTS', 'CoxTimeVaryingFitter', 'ComBat', 'LogisticRegressionPropensityModel', 'IPWEstimator', 'DRLearner', 'NearestNeighborMatch', 'SLearner', 'TLearner', 'XLearner', 'ElasticNet', 'Lasso', 'Cholesky', 'CNNClassifier', 'FeatureUnion', 'ColumnTransformer', 'TransformedTargetRegressor', 'SplitConformalRegressor', 'SplitConformalClassifier', 'CrossConformalRegressor', 'ConformalizedQuantileRegressor', 'GaussianCopula', 'StudentTCopula', 'ClaytonCopula', 'GumbelCopula', 'FrankCopula', 'EmpiricalCovariance', 'ShrunkCovariance', 'LedoitWolf', 'OAS', 'BatchFeed', 'LearningRateTable', 'Coordinator', 'Worker', 'CSP', 'SPoC', 'Xdawn', 'DARTRegressor', 'DARTClassifier', 'PCA', 'TruncatedSVD', 'KernelDensity', 'DBSCAN', 'LinearDiscriminantAnalysis', 'QuadraticDiscriminantAnalysis', 'BaggingClassifier', 'BaggingRegressor', 'AdaBoostClassifier', 'AdaBoostRegressor', 'GridSearchCV', 'RandomizedSearchCV', 'HalvingGridSearchCV', 'HalvingRandomSearchCV', 'RFE', 'SelectFromModel', 'RFECV', 'SequentialFeatureSelector', 'IterativeImputer', 'VotingClassifier', 'VotingRegressor', 'StackingClassifier', 'StackingRegressor', 'OneVsRestClassifier', 'CalibratedClassifierCV', 'MultiOutputRegressor', 'MultiOutputClassifier', 'TreeExplainer', 'KernelExplainer', 'PermutationExplainer', 'ImportedTreeModel', 'ExtraTreesClassifier', 'ExtraTreesRegressor', 'CountVectorizer', 'TfidfVectorizer', 'HashingVectorizer', 'TfidfTransformer', 'FeatureHasher', 'DictVectorizer', 'RealSHT', 'InverseRealSHT', 'RealVectorSHT', 'InverseRealVectorSHT', 'ARIMA', 'AutoTheta', 'Theta', 'OptimizedTheta', 'DynamicTheta', 'DynamicOptimizedTheta', 'ETS', 'CrostonClassic', 'CrostonOptimized', 'CrostonSBA', 'GARCH', 'VAR', 'STL', 'ExponentialSmoothing', 'AutoARIMA', 'ProphetForecaster', 'RandomForestClassifier', 'RandomForestRegressor', 'GradientBoosting', 'GradientBoostingClassifier', 'GradientBoostingRegressor', 'HistGradientBoostingClassifier', 'HistGradientBoostingRegressor', 'OrderedRMSE', 'ExperimentalTwoLevelFeatureFreq', 'VariogramModel', 'SimpleKriging', 'OrdinaryKriging', 'UniversalKriging', 'OrdinaryKriging3D', 'GaussianProcessRegressor', 'GaussianProcessClassifier', 'ConstantKernel', 'WhiteKernel', 'RBF', 'Matern', 'TanimotoKernel', 'MinMaxKernel', 'Sum', 'Product', 'PageRank', 'Louvain', 'Leiden', 'PAGA', 'PhenoGraph', 'HDBSCAN', 'AgglomerativeClustering', 'IsolationForest', 'Nystroem', 'RBFSampler', 'KernelRidge', 'SVC', 'SVR', 'KMeans', 'LinearRegression', 'Ridge', 'LinearSVC', 'LinearSVR', 'LanguageModelConfig', 'LanguageModelTrainer', 'CausalLM', 'CausalLMState', 'GenerationStream', 'Checkpoint', 'SafetensorsFile', 'Tokenizer', 'HFConfig', 'ModelPlan', 'TensorInfo', 'BpeTokenizer', 'BpeVocabularyTrainer', 'TrainedBpeVocabulary', 'TokenizedCorpus', 'TokenBatches', 'LogisticRegression', 'QNRegressor', 'UMAP', 'OneVsOneClassifier', 'OutputCodeClassifier', 'ClassifierChain', 'RegressorChain', 'SelfTrainingClassifier', 'FixedThresholdClassifier', 'TunedThresholdClassifierCV', 'FrozenEstimator', 'GEE', 'MixedLM', 'MixedGLM', 'Gaussian', 'Binomial', 'Poisson', 'Independence', 'Exchangeable', 'Autoregressive', 'GaussianMixture', 'MLPRegressor', 'MLPClassifier', 'MultiTaskElasticNet', 'MultiTaskLasso', 'MultiTaskElasticNetCV', 'MultiTaskLassoCV', 'GaussianNB', 'MultinomialNB', 'BernoulliNB', 'ComplementNB', 'CategoricalNB', 'NearestNeighbors', 'KNeighborsClassifier', 'KNeighborsRegressor', 'RadiusNeighborsClassifier', 'RadiusNeighborsRegressor', 'IVFIndex', 'NonlinearMixedEffects', 'Mamba1Block', 'Mamba2Block', 'Mamba3Block', 'TransformerBlock', 'Mamba1DecodeSession', 'Mamba2DecodeSession', 'Mamba3DecodeSession', 'TransformerDecodeSession', 'Mamba1State', 'Mamba2State', 'Mamba3State', 'TransformerState', 'Conv2d', 'Conv1d', 'MaxPool2d', 'AvgPool2d', 'MaxPool1d', 'AvgPool1d', 'BatchNorm2d', 'BatchNorm1d', 'Dropout2d', 'AdaptiveAvgPool2d', 'AdaptiveMaxPool2d', 'BasicBlock', 'Generator', 'GCNConv', 'SAGEConv', 'MoEBlock', 'Embedding', 'Conv3d', 'ConvTranspose2d', 'ConvTranspose3d', 'Upsample', 'AFNO2D', 'LayerNorm', 'SGD', 'Adam', 'AdamW', 'RMSprop', 'Adagrad', 'Lion', 'Adafactor', 'LAMB', 'Adamax', 'NAdam', 'GradScaler', 'ParamGroup', 'StepLR', 'ExponentialLR', 'OneCycleLR', 'ConstantWithWarmupLR', 'WarmupLinearLR', 'WarmupCosineLR', 'SCVI', 'Sequential', 'Session', 'Program', 'ImportedProgram', 'GraphIR', 'DistributedProgram', 'PartitionedProgram', 'BatchSource', 'OrthogonalMatchingPursuit', 'OrthogonalMatchingPursuitCV', 'UserObjective', 'Pipeline', 'PLSRegression', 'PLSCanonical', 'CCA', 'RobustScaler', 'MaxAbsScaler', 'Binarizer', 'Normalizer', 'PolynomialFeatures', 'QuantileTransformer', 'PowerTransformer', 'SimpleImputer', 'MissingIndicator', 'KBinsDiscretizer', 'SplineTransformer', 'OrdinalEncoder', 'OneHotEncoder', 'TargetEncoder', 'Log1pTransformer', 'ArcsinhTransformer', 'FunctionTransformer', 'TotalCountNormalizer', 'ClippedStandardScaler', 'RegressOut', 'HighlyVariableGenes', 'LabelEncoder', 'LabelBinarizer', 'MultiLabelBinarizer', 'Scrublet', 'RandomStream', 'Sobol', 'Halton', 'RANSACRegressor', 'TheilSenRegressor', 'StandardScaler', 'MinMaxScaler', 'make_scorer', 'VarianceThreshold', 'SelectKBest', 'SelectPercentile', 'SelectFpr', 'SelectFdr', 'SelectFwe', 'GenericUnivariateSelect', 'CategoricalHMM', 'GaussianHMM', 'ParticleFilter', 'LinearGauss', 'MVLinearGauss', 'StochVol', 'BearingsOnly', 'UserStateSpace', 'LSTMRegressor', 'LSTMClassifier', 'GRURegressor', 'GRUClassifier', 'RNNRegressor', 'RNNClassifier', 'SGDClassifier', 'SGDRegressor', 'Perceptron', 'PassiveAggressiveClassifier', 'PassiveAggressiveRegressor', 'SGDOneClassSVM', 'Pelt', 'WaveletPacket', 'SpectralClustering', 'SpectralEmbedding', 'DiffusionMap', 'KFold', 'StratifiedKFold', 'GroupKFold', 'StratifiedGroupKFold', 'TimeSeriesSplit', 'LeaveOneOut', 'LeavePOut', 'LeaveOneGroupOut', 'LeavePGroupsOut', 'PredefinedSplit', 'ShuffleSplit', 'GroupShuffleSplit', 'StratifiedShuffleSplit', 'RepeatedKFold', 'RepeatedStratifiedKFold', 'ParameterGrid', 'ParameterSampler', 'PermutationMethod', 'MonteCarloMethod', 'KalmanFilter', 'ExtendedKalmanFilter', 'UnscentedKalmanFilter', 'UnobservedComponents', 'KaplanMeierFitter', 'CoxPHFitter', 'AalenJohansenFitter', 'FineGrayFitter', 'CauseSpecificCoxFitter', 'WeibullAFTFitter', 'ExponentialAFTFitter', 'LogNormalAFTFitter', 'LogLogisticAFTFitter', 'RandomSurvivalForest', 'DecisionTreeClassifier', 'DecisionTreeRegressor', 'RandomTreesEmbedding', 'TSNE', 'MiniBatchKMeans', 'BisectingKMeans', 'MeanShift', 'OPTICS', 'AffinityPropagation', 'BayesianGaussianMixture', 'Harmony', 'SelfOrganizingMap', 'FlowSOM', 'IncrementalPCA', 'NMF', 'GaussianRandomProjection', 'SparseRandomProjection', 'FastICA', 'FactorAnalysis', 'DictionaryLearning', 'MiniBatchDictionaryLearning', 'SparseCoder', 'SparsePCA', 'MiniBatchSparsePCA', 'MinCovDet', 'EllipticEnvelope', 'LatentDirichletAllocation', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'ClassicalMDS', 'AlternatingLeastSquares', 'PoissonRegressor', 'GammaRegressor', 'TweedieRegressor', 'HuberRegressor', 'BayesianRidge', 'ARDRegression', 'Lars', 'LassoLars', 'QuantileRegressor', 'RidgeClassifier', 'RidgeCV', 'LassoCV', 'ElasticNetCV', 'LogisticRegressionCV', 'IsotonicRegression', 'LarsCV', 'LassoLarsCV', 'LassoLarsIC', 'RidgeClassifierCV', 'NearestCentroid', 'LocalOutlierFactor', 'OneClassSVM', 'KernelPCA', 'KernelCenterer', 'PolynomialCountSketch', 'AdditiveChi2Sampler', 'SkewedChi2Sampler', 'LabelPropagation', 'LabelSpreading', 'KNNImputer', 'SVGP', 'SingleCellData', 'RAdam', 'Adadelta', 'MultiStepLR', 'CosineAnnealingLR', 'CosineAnnealingWarmRestarts', 'ReduceLROnPlateau', 'LinearLR', 'PolynomialLR', 'ConstantLR', 'SequentialLR', 'ChainedScheduler', 'LambdaLR', 'MultiplicativeLR', 'CompoundKernel', 'ExtraTreeClassifier', 'ExtraTreeRegressor', 'NuSVC', 'NuSVR', 'RationalQuadratic', 'ExpSineSquared', 'DotProduct', 'PairwiseKernel', 'Exponentiation', 'GraphicalLasso', 'GraphicalLassoCV', 'FeatureAgglomeration', 'Birch', 'MiniBatchNMF', 'PLSSVD', 'NeighborhoodComponentsAnalysis', 'KDTree', 'BallTree', 'SpectralCoclustering', 'SpectralBiclustering', 'PatchExtractor', 'KNeighborsTransformer', 'RadiusNeighborsTransformer', 'DummyClassifier', 'DummyRegressor', 'BernoulliRBM', 'LatinHypercube', 'MultivariateNormalQMC', 'MultinomialQMC', 'PoissonDisk', 'Linear', 'LazyLinear', 'ReLU', 'Sigmoid', 'Tanh', 'Softmax', 'LogSoftmax', 'Dropout', 'Flatten', 'LazyConv2d', 'LazyConv1d', 'AdaptiveAvgPool1d', 'LazyConv3d', 'MaxPool3d', 'AvgPool3d', 'AdaptiveAvgPool3d', 'LazyConvTranspose3d', 'BatchNorm3d', 'InstanceNorm3d', 'SiLU', 'GELU', 'Softplus', 'Identity', 'LeakyReLU', 'ELU', 'PReLU', 'Mish', 'Hardswish', 'Hardsigmoid', 'ReLU6', 'Hardtanh', 'SELU', 'CELU', 'Softsign', 'Tanhshrink', 'LogSigmoid', 'Hardshrink', 'Softshrink', 'Threshold', 'Softmin', 'GLU', 'RMSNorm', 'LSTM', 'GRU', 'RNN', 'GroupNorm', 'InstanceNorm1d', 'InstanceNorm2d', 'MultiheadAttention', 'TransformerEncoderLayer', 'TransformerDecoderLayer', 'ConvTranspose1d', 'LazyConvTranspose1d', 'LazyConvTranspose2d', 'AdaptiveMaxPool1d', 'ZeroPad1d', 'ZeroPad2d', 'ConstantPad1d', 'ConstantPad2d', 'ReflectionPad1d', 'ReflectionPad2d', 'ReplicationPad1d', 'ReplicationPad2d', 'PixelShuffle', 'PixelUnshuffle', 'MSELoss', 'CrossEntropyLoss', 'BCEWithLogitsLoss', 'HuberLoss', 'TokenCrossEntropyLoss', 'L1Loss', 'SmoothL1Loss', 'NLLLoss', 'KLDivLoss', 'CTCLoss', 'DiceLoss', 'DiceCELoss', 'BCELoss', 'PoissonNLLLoss', 'SoftMarginLoss', 'MultiLabelSoftMarginLoss', 'HingeEmbeddingLoss', 'MultiMarginLoss')
+ESTIMATORS = ('IVFPQIndex', 'IVFSQIndex', 'IVFRaBitQIndex', 'CagraIndex', 'MCMC', 'MultivariateNormalModel', 'LinearRegressionModel', 'LogisticRegressionModel', 'HierarchicalNormalModel', 'UserModel', 'RandomWalkMetropolis', 'HMC', 'NUTS', 'CoxTimeVaryingFitter', 'ComBat', 'LogisticRegressionPropensityModel', 'IPWEstimator', 'DRLearner', 'NearestNeighborMatch', 'SLearner', 'TLearner', 'XLearner', 'ElasticNet', 'Lasso', 'Cholesky', 'CNNClassifier', 'FeatureUnion', 'ColumnTransformer', 'TransformedTargetRegressor', 'SplitConformalRegressor', 'SplitConformalClassifier', 'CrossConformalRegressor', 'ConformalizedQuantileRegressor', 'GaussianCopula', 'StudentTCopula', 'ClaytonCopula', 'GumbelCopula', 'FrankCopula', 'EmpiricalCovariance', 'ShrunkCovariance', 'LedoitWolf', 'OAS', 'BatchFeed', 'LearningRateTable', 'Coordinator', 'Worker', 'CSP', 'SPoC', 'Xdawn', 'DARTRegressor', 'DARTClassifier', 'PCA', 'TruncatedSVD', 'KernelDensity', 'DBSCAN', 'LinearDiscriminantAnalysis', 'QuadraticDiscriminantAnalysis', 'BaggingClassifier', 'BaggingRegressor', 'AdaBoostClassifier', 'AdaBoostRegressor', 'GridSearchCV', 'RandomizedSearchCV', 'HalvingGridSearchCV', 'HalvingRandomSearchCV', 'RFE', 'SelectFromModel', 'RFECV', 'SequentialFeatureSelector', 'IterativeImputer', 'VotingClassifier', 'VotingRegressor', 'StackingClassifier', 'StackingRegressor', 'OneVsRestClassifier', 'CalibratedClassifierCV', 'MultiOutputRegressor', 'MultiOutputClassifier', 'TreeExplainer', 'KernelExplainer', 'PermutationExplainer', 'ImportedTreeModel', 'ExtraTreesClassifier', 'ExtraTreesRegressor', 'CountVectorizer', 'TfidfVectorizer', 'HashingVectorizer', 'TfidfTransformer', 'FeatureHasher', 'DictVectorizer', 'RealSHT', 'InverseRealSHT', 'RealVectorSHT', 'InverseRealVectorSHT', 'ARIMA', 'AutoTheta', 'Theta', 'OptimizedTheta', 'DynamicTheta', 'DynamicOptimizedTheta', 'ETS', 'CrostonClassic', 'CrostonOptimized', 'CrostonSBA', 'GARCH', 'VAR', 'STL', 'ExponentialSmoothing', 'AutoARIMA', 'ProphetForecaster', 'RandomForestClassifier', 'RandomForestRegressor', 'GradientBoosting', 'GradientBoostingClassifier', 'GradientBoostingRegressor', 'HistGradientBoostingClassifier', 'HistGradientBoostingRegressor', 'OrderedRMSE', 'ExperimentalTwoLevelFeatureFreq', 'VariogramModel', 'SimpleKriging', 'OrdinaryKriging', 'UniversalKriging', 'OrdinaryKriging3D', 'GaussianProcessRegressor', 'GaussianProcessClassifier', 'ConstantKernel', 'WhiteKernel', 'RBF', 'Matern', 'TanimotoKernel', 'MinMaxKernel', 'Sum', 'Product', 'PageRank', 'Louvain', 'Leiden', 'PAGA', 'PhenoGraph', 'HDBSCAN', 'AgglomerativeClustering', 'IsolationForest', 'Nystroem', 'RBFSampler', 'KernelRidge', 'SVC', 'SVR', 'KMeans', 'LinearRegression', 'Ridge', 'LinearSVC', 'LinearSVR', 'LanguageModelConfig', 'LanguageModelTrainer', 'CausalLM', 'CausalLMState', 'GenerationStream', 'Checkpoint', 'SafetensorsFile', 'Tokenizer', 'HFConfig', 'ModelPlan', 'TensorInfo', 'BpeTokenizer', 'BpeVocabularyTrainer', 'TrainedBpeVocabulary', 'TokenizedCorpus', 'TokenBatches', 'LogisticRegression', 'QNRegressor', 'UMAP', 'OneVsOneClassifier', 'OutputCodeClassifier', 'ClassifierChain', 'RegressorChain', 'SelfTrainingClassifier', 'FixedThresholdClassifier', 'TunedThresholdClassifierCV', 'FrozenEstimator', 'GEE', 'MixedLM', 'MixedGLM', 'Gaussian', 'Binomial', 'Poisson', 'Independence', 'Exchangeable', 'Autoregressive', 'GaussianMixture', 'MLPRegressor', 'MLPClassifier', 'MultiTaskElasticNet', 'MultiTaskLasso', 'MultiTaskElasticNetCV', 'MultiTaskLassoCV', 'GaussianNB', 'MultinomialNB', 'BernoulliNB', 'ComplementNB', 'CategoricalNB', 'NearestNeighbors', 'KNeighborsClassifier', 'KNeighborsRegressor', 'RadiusNeighborsClassifier', 'RadiusNeighborsRegressor', 'IVFIndex', 'NonlinearMixedEffects', 'Mamba1Block', 'Mamba2Block', 'Mamba3Block', 'TransformerBlock', 'Mamba1DecodeSession', 'Mamba2DecodeSession', 'Mamba3DecodeSession', 'TransformerDecodeSession', 'Mamba1State', 'Mamba2State', 'Mamba3State', 'TransformerState', 'Conv2d', 'Conv1d', 'MaxPool2d', 'AvgPool2d', 'MaxPool1d', 'AvgPool1d', 'BatchNorm2d', 'BatchNorm1d', 'Dropout2d', 'AdaptiveAvgPool2d', 'AdaptiveMaxPool2d', 'BasicBlock', 'Generator', 'GCNConv', 'SAGEConv', 'MoEBlock', 'Embedding', 'Conv3d', 'ConvTranspose2d', 'ConvTranspose3d', 'Upsample', 'AFNO2D', 'LayerNorm', 'SGD', 'Adam', 'AdamW', 'RMSprop', 'Adagrad', 'Lion', 'Adafactor', 'LAMB', 'Adamax', 'NAdam', 'GradScaler', 'ParamGroup', 'StepLR', 'ExponentialLR', 'OneCycleLR', 'ConstantWithWarmupLR', 'WarmupLinearLR', 'WarmupCosineLR', 'SCVI', 'Sequential', 'Session', 'Program', 'ImportedProgram', 'GraphIR', 'DistributedProgram', 'PartitionedProgram', 'BatchSource', 'OrthogonalMatchingPursuit', 'OrthogonalMatchingPursuitCV', 'UserObjective', 'Pipeline', 'PLSRegression', 'PLSCanonical', 'CCA', 'RobustScaler', 'MaxAbsScaler', 'Binarizer', 'Normalizer', 'PolynomialFeatures', 'QuantileTransformer', 'PowerTransformer', 'SimpleImputer', 'MissingIndicator', 'KBinsDiscretizer', 'SplineTransformer', 'OrdinalEncoder', 'OneHotEncoder', 'TargetEncoder', 'Log1pTransformer', 'ArcsinhTransformer', 'FunctionTransformer', 'TotalCountNormalizer', 'ClippedStandardScaler', 'RegressOut', 'HighlyVariableGenes', 'LabelEncoder', 'LabelBinarizer', 'MultiLabelBinarizer', 'Scrublet', 'RandomStream', 'Sobol', 'Halton', 'RANSACRegressor', 'TheilSenRegressor', 'StandardScaler', 'MinMaxScaler', 'make_scorer', 'VarianceThreshold', 'SelectKBest', 'SelectPercentile', 'SelectFpr', 'SelectFdr', 'SelectFwe', 'GenericUnivariateSelect', 'CategoricalHMM', 'GaussianHMM', 'ParticleFilter', 'LinearGauss', 'MVLinearGauss', 'StochVol', 'BearingsOnly', 'UserStateSpace', 'LSTMRegressor', 'LSTMClassifier', 'GRURegressor', 'GRUClassifier', 'RNNRegressor', 'RNNClassifier', 'SGDClassifier', 'SGDRegressor', 'Perceptron', 'PassiveAggressiveClassifier', 'PassiveAggressiveRegressor', 'SGDOneClassSVM', 'Pelt', 'WaveletPacket', 'SpectralClustering', 'SpectralEmbedding', 'DiffusionMap', 'KFold', 'StratifiedKFold', 'GroupKFold', 'StratifiedGroupKFold', 'TimeSeriesSplit', 'LeaveOneOut', 'LeavePOut', 'LeaveOneGroupOut', 'LeavePGroupsOut', 'PredefinedSplit', 'ShuffleSplit', 'GroupShuffleSplit', 'StratifiedShuffleSplit', 'RepeatedKFold', 'RepeatedStratifiedKFold', 'ParameterGrid', 'ParameterSampler', 'PermutationMethod', 'MonteCarloMethod', 'KalmanFilter', 'ExtendedKalmanFilter', 'UnscentedKalmanFilter', 'UnobservedComponents', 'KaplanMeierFitter', 'CoxPHFitter', 'AalenJohansenFitter', 'FineGrayFitter', 'CauseSpecificCoxFitter', 'WeibullAFTFitter', 'ExponentialAFTFitter', 'LogNormalAFTFitter', 'LogLogisticAFTFitter', 'RandomSurvivalForest', 'DecisionTreeClassifier', 'DecisionTreeRegressor', 'RandomTreesEmbedding', 'TSNE', 'MiniBatchKMeans', 'BisectingKMeans', 'MeanShift', 'OPTICS', 'AffinityPropagation', 'BayesianGaussianMixture', 'Harmony', 'SelfOrganizingMap', 'FlowSOM', 'IncrementalPCA', 'NMF', 'GaussianRandomProjection', 'SparseRandomProjection', 'FastICA', 'FactorAnalysis', 'DictionaryLearning', 'MiniBatchDictionaryLearning', 'SparseCoder', 'SparsePCA', 'MiniBatchSparsePCA', 'MinCovDet', 'EllipticEnvelope', 'LatentDirichletAllocation', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'ClassicalMDS', 'AlternatingLeastSquares', 'PoissonRegressor', 'GammaRegressor', 'TweedieRegressor', 'HuberRegressor', 'BayesianRidge', 'ARDRegression', 'Lars', 'LassoLars', 'QuantileRegressor', 'RidgeClassifier', 'RidgeCV', 'LassoCV', 'ElasticNetCV', 'LogisticRegressionCV', 'IsotonicRegression', 'LarsCV', 'LassoLarsCV', 'LassoLarsIC', 'RidgeClassifierCV', 'NearestCentroid', 'LocalOutlierFactor', 'OneClassSVM', 'KernelPCA', 'KernelCenterer', 'PolynomialCountSketch', 'AdditiveChi2Sampler', 'SkewedChi2Sampler', 'LabelPropagation', 'LabelSpreading', 'KNNImputer', 'SVGP', 'SingleCellData', 'RAdam', 'Adadelta', 'MultiStepLR', 'CosineAnnealingLR', 'CosineAnnealingWarmRestarts', 'ReduceLROnPlateau', 'LinearLR', 'PolynomialLR', 'ConstantLR', 'SequentialLR', 'ChainedScheduler', 'LambdaLR', 'MultiplicativeLR', 'CompoundKernel', 'ExtraTreeClassifier', 'ExtraTreeRegressor', 'NuSVC', 'NuSVR', 'RationalQuadratic', 'ExpSineSquared', 'DotProduct', 'PairwiseKernel', 'Exponentiation', 'GraphicalLasso', 'GraphicalLassoCV', 'FeatureAgglomeration', 'Birch', 'MiniBatchNMF', 'PLSSVD', 'NeighborhoodComponentsAnalysis', 'KDTree', 'BallTree', 'SpectralCoclustering', 'SpectralBiclustering', 'PatchExtractor', 'KNeighborsTransformer', 'RadiusNeighborsTransformer', 'DummyClassifier', 'DummyRegressor', 'BernoulliRBM', 'LatinHypercube', 'MultivariateNormalQMC', 'MultinomialQMC', 'PoissonDisk', 'NonlinearConstraint', 'BroydenFirst', 'BroydenSecond', 'Anderson', 'DiagBroyden', 'LinearMixing', 'ExcitingMixing', 'KrylovJacobian', 'InverseJacobian', 'BootstrapMethod', 'Linear', 'LazyLinear', 'ReLU', 'Sigmoid', 'Tanh', 'Softmax', 'LogSoftmax', 'Dropout', 'Flatten', 'LazyConv2d', 'LazyConv1d', 'AdaptiveAvgPool1d', 'LazyConv3d', 'MaxPool3d', 'AvgPool3d', 'AdaptiveAvgPool3d', 'LazyConvTranspose3d', 'BatchNorm3d', 'InstanceNorm3d', 'SiLU', 'GELU', 'Softplus', 'Identity', 'LeakyReLU', 'ELU', 'PReLU', 'Mish', 'Hardswish', 'Hardsigmoid', 'ReLU6', 'Hardtanh', 'SELU', 'CELU', 'Softsign', 'Tanhshrink', 'LogSigmoid', 'Hardshrink', 'Softshrink', 'Threshold', 'Softmin', 'GLU', 'RMSNorm', 'LSTM', 'GRU', 'RNN', 'GroupNorm', 'InstanceNorm1d', 'InstanceNorm2d', 'MultiheadAttention', 'TransformerEncoderLayer', 'TransformerDecoderLayer', 'ConvTranspose1d', 'LazyConvTranspose1d', 'LazyConvTranspose2d', 'AdaptiveMaxPool1d', 'ZeroPad1d', 'ZeroPad2d', 'ConstantPad1d', 'ConstantPad2d', 'ReflectionPad1d', 'ReflectionPad2d', 'ReplicationPad1d', 'ReplicationPad2d', 'PixelShuffle', 'PixelUnshuffle', 'MSELoss', 'CrossEntropyLoss', 'BCEWithLogitsLoss', 'HuberLoss', 'TokenCrossEntropyLoss', 'L1Loss', 'SmoothL1Loss', 'NLLLoss', 'KLDivLoss', 'CTCLoss', 'DiceLoss', 'DiceCELoss', 'BCELoss', 'PoissonNLLLoss', 'SoftMarginLoss', 'MultiLabelSoftMarginLoss', 'HingeEmbeddingLoss', 'MultiMarginLoss')
 #: the maker functions of estimators made by a module-level function (the manifest's python_def)
 PUBLIC_DEFS = ()
 #: every method slot, resolved once at import
@@ -52730,7 +53015,7 @@ MODULES = {
     'ops': ('BatchSource', 'Program', 'Session', 'Tensor'),
     'optim': ('Adadelta', 'Adafactor', 'Adagrad', 'Adam', 'AdamW', 'Adamax', 'LAMB', 'Lion', 'NAdam', 'RAdam', 'RMSprop', 'SGD'),
     'optim.lr_scheduler': ('ChainedScheduler', 'ConstantLR', 'ConstantWithWarmupLR', 'CosineAnnealingLR', 'CosineAnnealingWarmRestarts', 'ExponentialLR', 'LambdaLR', 'LinearLR', 'MultiStepLR', 'MultiplicativeLR', 'OneCycleLR', 'PolynomialLR', 'ReduceLROnPlateau', 'SequentialLR', 'StepLR', 'WarmupCosineLR', 'WarmupLinearLR'),
-    'optimize': ('UserObjective',),
+    'optimize': ('Anderson', 'BroydenFirst', 'BroydenSecond', 'DiagBroyden', 'ExcitingMixing', 'InverseJacobian', 'KrylovJacobian', 'LinearMixing', 'NonlinearConstraint', 'UserObjective'),
     'pharmacometrics': ('NonlinearMixedEffects',),
     'pipeline': ('FeatureUnion', 'Pipeline', 'make_pipeline', 'make_union'),
     'preprocessing': ('Binarizer', 'FunctionTransformer', 'KBinsDiscretizer', 'KernelCenterer', 'LabelBinarizer', 'LabelEncoder', 'MaxAbsScaler', 'MinMaxScaler', 'MultiLabelBinarizer', 'Normalizer', 'OneHotEncoder', 'OrdinalEncoder', 'PolynomialFeatures', 'PowerTransformer', 'QuantileTransformer', 'RobustScaler', 'SplineTransformer', 'StandardScaler', 'TargetEncoder'),

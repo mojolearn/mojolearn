@@ -5,27 +5,235 @@
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
 
+namespace Mojolearn.Stats.Betabinom
+
+/-- Percent point function (inverse of cdf) of the beta-binomial distribution, as scipy.stats.betabinom.ppf(q, n, a, b, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betabinom.ppf`; returns its output. -/
+def ppf (q : NDArray) (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1760 "stats.betabinom.ppf" (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Mean of the beta-binomial distribution, as scipy.stats.betabinom.mean(n, a, b, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges. Arrays: `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betabinom.mean`; returns its output. -/
+def mean (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1761 "stats.betabinom.mean" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Variance of the beta-binomial distribution, as scipy.stats.betabinom.var(n, a, b, loc=0). Arrays: `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betabinom.var`; returns its output. -/
+def var (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1762 "stats.betabinom.var" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Standard deviation of the beta-binomial distribution, as scipy.stats.betabinom.std(n, a, b, loc=0): the square root of var. Arrays: `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betabinom.std`; returns its output. -/
+def std (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1763 "stats.betabinom.std" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Moments of the beta-binomial distribution by letter, as scipy.stats.betabinom.stats(n, a, b, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betabinom.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
+def stats (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1764 "stats.betabinom.stats" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+
+end Mojolearn.Stats.Betabinom
+
+namespace Mojolearn.Stats.Betanbinom
+
+/-- Probability mass function of the beta-negative-binomial distribution, as scipy.stats.betanbinom.pmf(k, n, a, b, loc=0): binom(n + k - 1, k) beta(a + n, b + k) / beta(a, b), k >= 0, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where n is no integer >= 0 or a or b is not positive. The same bits on every device. Example: stats.betanbinom.pmf(0, 1, 1.0, 1.0) is 0.5. Arrays: `k` (F64/F32), `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.pmf`; returns its output. -/
+def pmf (k : NDArray) (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1765 "stats.betanbinom.pmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the probability mass function of the beta-negative-binomial distribution, as scipy.stats.betanbinom.logpmf(k, n, a, b, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Arrays: `k` (F64/F32), `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.logpmf`; returns its output. -/
+def logpmf (k : NDArray) (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1766 "stats.betanbinom.logpmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Cumulative distribution function of the beta-negative-binomial distribution, as scipy.stats.betanbinom.cdf(k, n, a, b, loc=0) (k rounded down to an integer): the sum of the mass up to k. Arrays: `k` (F64/F32), `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.cdf`; returns its output. -/
+def cdf (k : NDArray) (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1767 "stats.betanbinom.cdf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Survival function (1 - cdf) of the beta-negative-binomial distribution, as scipy.stats.betanbinom.sf(k, n, a, b, loc=0). Arrays: `k` (F64/F32), `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.sf`; returns its output. -/
+def sf (k : NDArray) (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1768 "stats.betanbinom.sf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Percent point function (inverse of cdf) of the beta-negative-binomial distribution, as scipy.stats.betanbinom.ppf(q, n, a, b, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.ppf`; returns its output. -/
+def ppf (q : NDArray) (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1769 "stats.betanbinom.ppf" (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Mean of the beta-negative-binomial distribution, as scipy.stats.betanbinom.mean(n, a, b, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges. Arrays: `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.mean`; returns its output. -/
+def mean (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1770 "stats.betanbinom.mean" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Variance of the beta-negative-binomial distribution, as scipy.stats.betanbinom.var(n, a, b, loc=0). Arrays: `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.var`; returns its output. -/
+def var (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1771 "stats.betanbinom.var" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Standard deviation of the beta-negative-binomial distribution, as scipy.stats.betanbinom.std(n, a, b, loc=0): the square root of var. Arrays: `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.std`; returns its output. -/
+def std (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1772 "stats.betanbinom.std" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Moments of the beta-negative-binomial distribution by letter, as scipy.stats.betanbinom.stats(n, a, b, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `n` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional). Python's `stats.betanbinom.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
+def stats (n : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1773 "stats.betanbinom.stats" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+
+end Mojolearn.Stats.Betanbinom
+
+namespace Mojolearn.Stats.Betaprime
+
+/-- Probability density function of the beta prime distribution, as scipy.stats.betaprime.pdf(x, a, b, loc=0, scale=1): z^(a - 1) (1 + z)^(-a - b) / (beta(a, b) scale); 0 outside the support. Arrays: `x` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.pdf`; returns its output. -/
+def pdf (x : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1774 "stats.betaprime.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the density of the beta prime distribution, as scipy.stats.betaprime.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.logpdf`; returns its output. -/
+def logpdf (x : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1775 "stats.betaprime.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Cumulative distribution function of the beta prime distribution, as scipy.stats.betaprime.cdf(x, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: betainc(a, b, z / (1 + z)) for z > 0, z = (x - loc) / scale. NaN where scale, a or b is not positive. The same bits on every device. Example: stats.betaprime.cdf(1.0, 1.0, 5.0) is 1 - 2^-5 = 0.96875. Arrays: `x` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.cdf`; returns its output. -/
+def cdf (x : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1776 "stats.betaprime.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the cumulative distribution function of the beta prime distribution, as scipy.stats.betaprime.logcdf(x, a, b, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.logcdf`; returns its output. -/
+def logcdf (x : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1777 "stats.betaprime.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Survival function (1 - cdf) of the beta prime distribution, as scipy.stats.betaprime.sf(x, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.sf`; returns its output. -/
+def sf (x : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1778 "stats.betaprime.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the survival function of the beta prime distribution, as scipy.stats.betaprime.logsf(x, a, b, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.logsf`; returns its output. -/
+def logsf (x : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1779 "stats.betaprime.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Percent point function (the inverse of cdf) of the beta prime distribution, as scipy.stats.betaprime.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.ppf`; returns its output. -/
+def ppf (q : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1780 "stats.betaprime.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Inverse survival function of the beta prime distribution, as scipy.stats.betaprime.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.isf`; returns its output. -/
+def isf (q : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1781 "stats.betaprime.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Mean of the beta prime distribution, as scipy.stats.betaprime.mean(a, b, loc=0, scale=1), elementwise over the broadcast of a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.mean`; returns its output. -/
+def mean (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1782 "stats.betaprime.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Variance of the beta prime distribution, as scipy.stats.betaprime.var(a, b, loc=0, scale=1): +inf where the second moment diverges. Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.var`; returns its output. -/
+def var (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1783 "stats.betaprime.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Standard deviation of the beta prime distribution, as scipy.stats.betaprime.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.std`; returns its output. -/
+def std (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1784 "stats.betaprime.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Median of the beta prime distribution, as scipy.stats.betaprime.median(a, b, loc=0, scale=1): ppf(0.5). Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.median`; returns its output. -/
+def median (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1785 "stats.betaprime.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Ends of the support of the beta prime distribution, as scipy.stats.betaprime.support(a, b, loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.support`; returns its output (several: `Value.fields` by name: low, high). -/
+def support (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1786 "stats.betaprime.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Interval with equal areas around the median that holds the fraction confidence of the beta prime distribution, as scipy.stats.betaprime.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+def interval (confidence : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1787 "stats.betaprime.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Moments of the beta prime distribution by letter, as scipy.stats.betaprime.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
+def stats (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1788 "stats.betaprime.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+
+/-- Non-central moment of the beta prime distribution, as scipy.stats.betaprime.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.moment`; returns its output. -/
+def moment (order : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1789 "stats.betaprime.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Differential entropy of the beta prime distribution, as scipy.stats.betaprime.entropy(a, b, loc=0, scale=1). Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.entropy`; returns its output. -/
+def entropy (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1790 "stats.betaprime.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Expected value of a function of x over [lb, ub] under the beta prime distribution, as scipy.stats.betaprime.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.betaprime.expect`; returns its output. -/
+def expect (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1791 "stats.betaprime.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+
+/-- Random draws from the beta prime distribution, float64, with the arguments of scipy.stats.betaprime.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.betaprime.rvs`; returns its output. -/
+def rvs (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1792 "stats.betaprime.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+
+/-- Estimate of the parameters of the beta prime distribution from data, as scipy.stats.betaprime.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.betaprime.fit([1.0], f0=1.0, floc=0, fscale=1) is (1.0, 1 / log(2), 0.0, 1.0) to three places. Arrays: `data` (F32). Python's `stats.betaprime.fit`; returns its output (several: `Value.fields` by name: a, b, loc, scale). -/
+def fit (data : NDArray) (a : Arg := .unset) (b : Arg := .unset) (f0 : Arg := .unset) (f1 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (censored : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1793 "stats.betaprime.fit" (#[("data", (Option.some data))]) (Runtime.given #[("a", a), ("b", b), ("f0", f0), ("f1", f1), ("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
+
+/-- Negative log likelihood of a sample under the beta prime distribution, as scipy.stats.betaprime.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.betaprime.nnlf`; returns its output. -/
+def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1794 "stats.betaprime.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+
+end Mojolearn.Stats.Betaprime
+
+namespace Mojolearn.Stats.Binom
+
+/-- Probability mass function of the binomial distribution, as scipy.stats.binom.pmf(k, n, p, loc=0): the probability of k successes in n independent trials of success probability p, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer or outside 0 .. n. The same bits on every device. Example: stats.binom.pmf(2, 5, 0.5) is 10 / 32 = 0.3125. Arrays: `k` (F64/F32), `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.pmf`; returns its output. -/
+def pmf (k : NDArray) (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1795 "stats.binom.pmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the probability mass function of the binomial distribution, as scipy.stats.binom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.binom.logpmf(2, 5, 0.5) is log(0.3125) = -1.16315080980568. Arrays: `k` (F64/F32), `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.logpmf`; returns its output. -/
+def logpmf (k : NDArray) (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1796 "stats.binom.logpmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Cumulative distribution function of the binomial distribution, as scipy.stats.binom.cdf(k, n, p, loc=0): the probability of at most k successes (k rounded down to an integer). Example: stats.binom.cdf(2, 5, 0.5) is 0.5. Arrays: `k` (F64/F32), `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.cdf`; returns its output. -/
+def cdf (k : NDArray) (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1797 "stats.binom.cdf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Survival function (1 - cdf) of the binomial distribution, as scipy.stats.binom.sf(k, n, p, loc=0): the probability of more than k successes, computed directly, so a small upper tail keeps its digits. Example: stats.binom.sf(3, 5, 0.5) is 6 / 32 = 0.1875. Arrays: `k` (F64/F32), `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.sf`; returns its output. -/
+def sf (k : NDArray) (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1798 "stats.binom.sf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Percent point function (inverse of cdf) of the binomial distribution, as scipy.stats.binom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + n at q = 1, NaN for a q outside [0, 1]. Example: stats.binom.ppf(0.6, 5, 0.5) is 3.0. Arrays: `q` (F64/F32), `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.ppf`; returns its output. -/
+def ppf (q : NDArray) (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1799 "stats.binom.ppf" (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Mean of the binomial distribution, as scipy.stats.binom.mean(n, p, loc=0): loc + n p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.binom.mean(8, 0.25) is 2.0. Arrays: `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.mean`; returns its output. -/
+def mean (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1800 "stats.binom.mean" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Variance of the binomial distribution, as scipy.stats.binom.var(n, p, loc=0): n p (1 - p). Example: stats.binom.var(8, 0.25) is 1.5. Arrays: `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.var`; returns its output. -/
+def var (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1801 "stats.binom.var" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Standard deviation of the binomial distribution, as scipy.stats.binom.std(n, p, loc=0): the square root of var. Example: stats.binom.std(16, 0.5) is 2.0. Arrays: `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.std`; returns its output. -/
+def std (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1802 "stats.binom.std" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+
+/-- Moments of the binomial distribution by letter, as scipy.stats.binom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.binom.stats(16, 0.5) is (8.0, 4.0). Arrays: `n` (F64/F32), `p` (F64/F32), `loc` (F64/F32, optional). Python's `stats.binom.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
+def stats (n : NDArray) (p : NDArray) (loc : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1803 "stats.binom.stats" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("p", (Option.some p))]) "loc" loc) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+
+end Mojolearn.Stats.Binom
+
 namespace Mojolearn.Stats
+
+/-- The score at a percentile of the data (scipy.stats.scoreatpercentile): the value at place per / 100 (n - 1) of the sorted values. The data are taken as float32 and sorted exactly, so the same bits come out on the CPU and on every GPU. Example: scoreatpercentile([1, 2, 3, 4], 50) is 2.5. Arrays: `a` (F32), `per` (F64). Python's `stats.scoreatpercentile`; returns its output. -/
+def scoreatpercentile (a : NDArray) (per : NDArray) (limit : Arg := .unset) (interpolationMethod : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1804 "stats.scoreatpercentile" (#[("a", (Option.some a)), ("per", (Option.some per))]) (Runtime.given #[("limit", limit), ("interpolation_method", interpolationMethod), ("axis", axis), ("device", device)] kwargs)
+
+/-- Cumulative frequency histogram (scipy.stats.cumfreq): the number of values, or their weight, in each bin and those before it. The data are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: cumfreq([1, 2, 3, 4], 4, (0, 4)) has cumcount [0, 1, 2, 4]. Arrays: `a` (F32), `weights` (F32, optional). Python's `stats.cumfreq`; returns its output (several: `Value.fields` by name: cumcount, lowerlimit, binsize, extrapoints). -/
+def cumfreq (a : NDArray) (numbins : Arg := .unset) (defaultreallimits : Arg := .unset) (weights : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1805 "stats.cumfreq" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "weights" weights) (Runtime.given #[("numbins", numbins), ("defaultreallimits", defaultreallimits), ("device", device)] kwargs)
+
+/-- Relative frequency histogram (scipy.stats.relfreq): the share of all values, or of their weight, in each bin. The data are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: relfreq([1, 2, 3, 4], 4, (0, 4)) has frequency [0, 0.25, 0.25, 0.5]. Arrays: `a` (F32), `weights` (F32, optional). Python's `stats.relfreq`; returns its output (several: `Value.fields` by name: frequency, lowerlimit, binsize, extrapoints). -/
+def relfreq (a : NDArray) (numbins : Arg := .unset) (defaultreallimits : Arg := .unset) (weights : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1806 "stats.relfreq" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "weights" weights) (Runtime.given #[("numbins", numbins), ("defaultreallimits", defaultreallimits), ("device", device)] kwargs)
+
+/-- Empirical distribution function of a sample without censored values (scipy.stats.ecdf): at each different value the share of the sample up to it, and above it. Values between are ecdf_evaluate's, bounds ecdf_confidence_interval's, both over these fields. The sample is taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: ecdf([3, 1, 3, 2]) has quantiles [1, 2, 3] and cdf [0.25, 0.5, 1]. Arrays: `sample` (F32). Python's `stats.ecdf`; returns its output (several: `Value.fields` by name: quantiles, cdf, sf, n, d). -/
+def ecdf (sample : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1807 "stats.ecdf" (#[("sample", (Option.some sample))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The empirical distribution function, or with sf=True the survival function, of an ecdf result at any arguments (the evaluate method of SciPy's ecdf(..).cdf and .sf). Example: ecdf_evaluate([1, 2], [0.5, 1], [0, 1.5]) is [0, 0.5]. Arrays: `quantiles` (F64), `probabilities` (F64), `x` (F64). Python's `stats.ecdf_evaluate`; returns its output. -/
 def ecdfEvaluate (quantiles : NDArray) (probabilities : NDArray) (x : NDArray) (sf : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1760 "stats.ecdf_evaluate" (#[("quantiles", (Option.some quantiles)), ("probabilities", (Option.some probabilities)), ("x", (Option.some x))]) (Runtime.given #[("sf", sf), ("device", device)] kwargs)
+  Runtime.function 1808 "stats.ecdf_evaluate" (#[("quantiles", (Option.some quantiles)), ("probabilities", (Option.some probabilities)), ("x", (Option.some x))]) (Runtime.given #[("sf", sf), ("device", device)] kwargs)
 
 /-- Pointwise confidence interval of the empirical distribution function, or of the survival function, at an ecdf result's quantiles (the confidence_interval method of SciPy's ecdf(..).cdf and .sf), from Greenwood's variance; held to [0, 1], NaN where the variance is undefined (the last value). Arrays: `probabilities` (F64), `sf` (F64), `n` (F64), `d` (F64). Python's `stats.ecdf_confidence_interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def ecdfConfidenceInterval (probabilities : NDArray) (sf : NDArray) (n : NDArray) (d : NDArray) (confidenceLevel : Arg := .unset) (method : Arg := .unset) (cdf : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1761 "stats.ecdf_confidence_interval" (#[("probabilities", (Option.some probabilities)), ("sf", (Option.some sf)), ("n", (Option.some n)), ("d", (Option.some d))]) (Runtime.given #[("confidence_level", confidenceLevel), ("method", method), ("cdf", cdf), ("device", device)] kwargs)
+  Runtime.function 1809 "stats.ecdf_confidence_interval" (#[("probabilities", (Option.some probabilities)), ("sf", (Option.some sf)), ("n", (Option.some n)), ("d", (Option.some d))]) (Runtime.given #[("confidence_level", confidenceLevel), ("method", method), ("cdf", cdf), ("device", device)] kwargs)
 
 /-- A statistic of the values of the points in each bin of one coordinate (scipy.stats.binned_statistic). The coordinates and values are taken as float32, the values sorted within their bins and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A bin holds its lower edge, the last one both. Example: binned_statistic([0.5, 1.5, 1.5, 2], [1, 2, 4, 6], bins=[0, 1, 2]) has statistic [1, 4]. Arrays: `x` (F32), `values` (F32). Python's `stats.binned_statistic`; returns its output (several: `Value.fields` by name: statistic, bin_edges, binnumber). -/
 def binnedStatistic (x : NDArray) (values : NDArray) (statistic : Arg := .unset) (bins : Arg := .unset) (range : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1762 "stats.binned_statistic" (#[("x", (Option.some x)), ("values", (Option.some values))]) (Runtime.given #[("statistic", statistic), ("bins", bins), ("range", range), ("device", device)] kwargs)
+  Runtime.function 1810 "stats.binned_statistic" (#[("x", (Option.some x)), ("values", (Option.some values))]) (Runtime.given #[("statistic", statistic), ("bins", bins), ("range", range), ("device", device)] kwargs)
 
 /-- A statistic of the values of the points in each bin of two coordinates (scipy.stats.binned_statistic_2d); as binned_statistic otherwise. Arrays: `x` (F32), `y` (F32), `values` (F32), `binEdges` (a list of arrays, F32). Python's `stats.binned_statistic_2d`; returns its output (several: `Value.fields` by name: statistic, x_edge, y_edge, binnumber). -/
 def binnedStatistic2d (x : NDArray) (y : NDArray) (values : NDArray) (statistic : Arg := .unset) (bins : Arg := .unset) (range : Arg := .unset) (expandBinnumbers : Arg := .unset) (binEdges : Array NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1763 "stats.binned_statistic_2d" (#[("x", (Option.some x)), ("y", (Option.some y)), ("values", (Option.some values))] ++ binEdges.map (fun a => ("bin_edges", Option.some a))) (Runtime.given #[("statistic", statistic), ("bins", bins), ("range", range), ("expand_binnumbers", expandBinnumbers), ("device", device)] kwargs)
+  Runtime.function 1811 "stats.binned_statistic_2d" (#[("x", (Option.some x)), ("y", (Option.some y)), ("values", (Option.some values))] ++ binEdges.map (fun a => ("bin_edges", Option.some a))) (Runtime.given #[("statistic", statistic), ("bins", bins), ("range", range), ("expand_binnumbers", expandBinnumbers), ("device", device)] kwargs)
 
 /-- A statistic of the values of the points in each bin of up to seven coordinates (scipy.stats.binned_statistic_dd); as binned_statistic otherwise. Arrays: `sample` (F32), `values` (F32), `binEdges` (a list of arrays, F32). Python's `stats.binned_statistic_dd`; returns its output (several: `Value.fields` by name: statistic, bin_edges, binnumber). -/
 def binnedStatisticDd (sample : NDArray) (values : NDArray) (statistic : Arg := .unset) (bins : Arg := .unset) (range : Arg := .unset) (expandBinnumbers : Arg := .unset) (binnedStatisticResult : Arg := .unset) (binEdges : Array NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1764 "stats.binned_statistic_dd" (#[("sample", (Option.some sample)), ("values", (Option.some values))] ++ binEdges.map (fun a => ("bin_edges", Option.some a))) (Runtime.given #[("statistic", statistic), ("bins", bins), ("range", range), ("expand_binnumbers", expandBinnumbers), ("binned_statistic_result", binnedStatisticResult), ("device", device)] kwargs)
+  Runtime.function 1812 "stats.binned_statistic_dd" (#[("sample", (Option.some sample)), ("values", (Option.some values))] ++ binEdges.map (fun a => ("bin_edges", Option.some a))) (Runtime.given #[("statistic", statistic), ("bins", bins), ("range", range), ("expand_binnumbers", expandBinnumbers), ("binned_statistic_result", binnedStatisticResult), ("device", device)] kwargs)
 
 end Mojolearn.Stats
 
@@ -33,39 +241,39 @@ namespace Mojolearn.Stats.Boltzmann
 
 /-- Probability mass function of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.pmf(k, lambda_, N, loc=0): (1 - exp(-lambda_)) exp(-lambda_ k) / (1 - exp(-lambda_ N)), 0 <= k < N, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where lambda_ is not positive or N is no integer > 0. The same bits on every device. Example: stats.boltzmann.pmf(0, math.log(2), 2) is 2 / 3. Arrays: `k` (F64/F32), `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.pmf`; returns its output. -/
 def pmf (k : NDArray) (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1765 "stats.boltzmann.pmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1813 "stats.boltzmann.pmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the probability mass function of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.logpmf(k, lambda_, N, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Arrays: `k` (F64/F32), `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.logpmf`; returns its output. -/
 def logpmf (k : NDArray) (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1766 "stats.boltzmann.logpmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1814 "stats.boltzmann.logpmf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
 
 /-- Cumulative distribution function of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.cdf(k, lambda_, N, loc=0) (k rounded down to an integer): (1 - exp(-lambda_ (k + 1))) / (1 - exp(-lambda_ N)). Arrays: `k` (F64/F32), `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.cdf`; returns its output. -/
 def cdf (k : NDArray) (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1767 "stats.boltzmann.cdf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1815 "stats.boltzmann.cdf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
 
 /-- Survival function (1 - cdf) of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.sf(k, lambda_, N, loc=0), computed directly, so a small upper tail keeps its digits. Arrays: `k` (F64/F32), `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.sf`; returns its output. -/
 def sf (k : NDArray) (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1768 "stats.boltzmann.sf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1816 "stats.boltzmann.sf" (Runtime.pushOptionalArray (#[("k", (Option.some k)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
 
 /-- Percent point function (inverse of cdf) of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.ppf(q, lambda_, N, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.ppf`; returns its output. -/
 def ppf (q : NDArray) (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1769 "stats.boltzmann.ppf" (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1817 "stats.boltzmann.ppf" (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.mean(lambda_, N, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges. Arrays: `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.mean`; returns its output. -/
 def mean (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1770 "stats.boltzmann.mean" (Runtime.pushOptionalArray (#[("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1818 "stats.boltzmann.mean" (Runtime.pushOptionalArray (#[("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.var(lambda_, N, loc=0). Arrays: `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.var`; returns its output. -/
 def var (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1771 "stats.boltzmann.var" (Runtime.pushOptionalArray (#[("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1819 "stats.boltzmann.var" (Runtime.pushOptionalArray (#[("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.std(lambda_, N, loc=0): the square root of var. Arrays: `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.std`; returns its output. -/
 def std (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1772 "stats.boltzmann.std" (Runtime.pushOptionalArray (#[("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1820 "stats.boltzmann.std" (Runtime.pushOptionalArray (#[("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("device", device)] kwargs)
 
 /-- Moments of the Boltzmann (truncated discrete exponential) distribution by letter, as scipy.stats.boltzmann.stats(lambda_, N, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `lambda_` (F64/F32), `N` (F64/F32), `loc` (F64/F32, optional). Python's `stats.boltzmann.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (lambda_ : NDArray) (N : NDArray) (loc : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1773 "stats.boltzmann.stats" (Runtime.pushOptionalArray (#[("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 1821 "stats.boltzmann.stats" (Runtime.pushOptionalArray (#[("lambda_", (Option.some lambda_)), ("N", (Option.some N))]) "loc" loc) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
 end Mojolearn.Stats.Boltzmann
 
@@ -73,282 +281,74 @@ namespace Mojolearn.Stats.Bradford
 
 /-- Probability density function of the Bradford distribution, as scipy.stats.bradford.pdf(x, c, loc=0, scale=1): c / ((1 + c z) log(1 + c) scale); 0 outside the support. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.pdf`; returns its output. -/
 def pdf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1774 "stats.bradford.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1822 "stats.bradford.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the density of the Bradford distribution, as scipy.stats.bradford.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1775 "stats.bradford.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1823 "stats.bradford.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Cumulative distribution function of the Bradford distribution, as scipy.stats.bradford.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: log(1 + c z) / log(1 + c) for 0 <= z <= 1, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.bradford.cdf(0.5, 3.0) is log(5 / 2) / log(4). Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.cdf`; returns its output. -/
 def cdf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1776 "stats.bradford.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1824 "stats.bradford.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the cumulative distribution function of the Bradford distribution, as scipy.stats.bradford.logcdf(x, c, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.logcdf`; returns its output. -/
 def logcdf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1777 "stats.bradford.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1825 "stats.bradford.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Survival function (1 - cdf) of the Bradford distribution, as scipy.stats.bradford.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.sf`; returns its output. -/
 def sf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1778 "stats.bradford.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1826 "stats.bradford.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the survival function of the Bradford distribution, as scipy.stats.bradford.logsf(x, c, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.logsf`; returns its output. -/
 def logsf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1779 "stats.bradford.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1827 "stats.bradford.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Percent point function (the inverse of cdf) of the Bradford distribution, as scipy.stats.bradford.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.ppf`; returns its output. -/
 def ppf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1780 "stats.bradford.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1828 "stats.bradford.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Inverse survival function of the Bradford distribution, as scipy.stats.bradford.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.isf`; returns its output. -/
 def isf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1781 "stats.bradford.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1829 "stats.bradford.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of the Bradford distribution, as scipy.stats.bradford.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.mean`; returns its output. -/
 def mean (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1782 "stats.bradford.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1830 "stats.bradford.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of the Bradford distribution, as scipy.stats.bradford.var(c, loc=0, scale=1): +inf where the second moment diverges. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.var`; returns its output. -/
 def var (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1783 "stats.bradford.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1831 "stats.bradford.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of the Bradford distribution, as scipy.stats.bradford.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.std`; returns its output. -/
 def std (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1784 "stats.bradford.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1832 "stats.bradford.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Median of the Bradford distribution, as scipy.stats.bradford.median(c, loc=0, scale=1): ppf(0.5). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.median`; returns its output. -/
 def median (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1785 "stats.bradford.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1833 "stats.bradford.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Ends of the support of the Bradford distribution, as scipy.stats.bradford.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1786 "stats.bradford.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1834 "stats.bradford.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Interval with equal areas around the median that holds the fraction confidence of the Bradford distribution, as scipy.stats.bradford.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1787 "stats.bradford.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1835 "stats.bradford.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Moments of the Bradford distribution by letter, as scipy.stats.bradford.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1788 "stats.bradford.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 1836 "stats.bradford.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
 /-- Non-central moment of the Bradford distribution, as scipy.stats.bradford.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.moment`; returns its output. -/
 def moment (order : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1789 "stats.bradford.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1837 "stats.bradford.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Differential entropy of the Bradford distribution, as scipy.stats.bradford.entropy(c, loc=0, scale=1). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.entropy`; returns its output. -/
 def entropy (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1790 "stats.bradford.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1838 "stats.bradford.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Expected value of a function of x over [lb, ub] under the Bradford distribution, as scipy.stats.bradford.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.bradford.expect`; returns its output. -/
 def expect (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1791 "stats.bradford.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
-
-/-- Random draws from the Bradford distribution, float64, with the arguments of scipy.stats.bradford.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.bradford.rvs`; returns its output. -/
-def rvs (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1792 "stats.bradford.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
-
-/-- Estimate of the parameters of the Bradford distribution from data, as scipy.stats.bradford.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Arrays: `data` (F32). Python's `stats.bradford.fit`; returns its output (several: `Value.fields` by name: c, loc, scale). -/
-def fit (data : NDArray) (c : Arg := .unset) (f0 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (censored : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1793 "stats.bradford.fit" (#[("data", (Option.some data))]) (Runtime.given #[("c", c), ("f0", f0), ("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
-
-/-- Negative log likelihood of a sample under the Bradford distribution, as scipy.stats.bradford.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.bradford.nnlf`; returns its output. -/
-def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1794 "stats.bradford.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1839 "stats.bradford.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
 
 end Mojolearn.Stats.Bradford
-
-namespace Mojolearn.Stats.Burr
-
-/-- Probability density function of the Burr type III distribution, as scipy.stats.burr.pdf(x, c, d, loc=0, scale=1): c d z^(-c - 1) / ((1 + z^-c)^(d + 1) scale); 0 outside the support. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.pdf`; returns its output. -/
-def pdf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1795 "stats.burr.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the density of the Burr type III distribution, as scipy.stats.burr.logpdf(x, c, d, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.logpdf`; returns its output. -/
-def logpdf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1796 "stats.burr.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Cumulative distribution function of the Burr type III distribution, as scipy.stats.burr.cdf(x, c, d, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 + z^-c)^-d for z > 0, z = (x - loc) / scale. NaN where scale, c or d is not positive. The same bits on every device. Example: stats.burr.cdf(1.0, 1.0, 2.0) is 0.25. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.cdf`; returns its output. -/
-def cdf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1797 "stats.burr.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the cumulative distribution function of the Burr type III distribution, as scipy.stats.burr.logcdf(x, c, d, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.logcdf`; returns its output. -/
-def logcdf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1798 "stats.burr.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Survival function (1 - cdf) of the Burr type III distribution, as scipy.stats.burr.sf(x, c, d, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.sf`; returns its output. -/
-def sf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1799 "stats.burr.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the survival function of the Burr type III distribution, as scipy.stats.burr.logsf(x, c, d, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.logsf`; returns its output. -/
-def logsf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1800 "stats.burr.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Percent point function (the inverse of cdf) of the Burr type III distribution, as scipy.stats.burr.ppf(q, c, d, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.ppf`; returns its output. -/
-def ppf (q : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1801 "stats.burr.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Inverse survival function of the Burr type III distribution, as scipy.stats.burr.isf(q, c, d, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.isf`; returns its output. -/
-def isf (q : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1802 "stats.burr.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Mean of the Burr type III distribution, as scipy.stats.burr.mean(c, d, loc=0, scale=1), elementwise over the broadcast of c, d, loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.mean`; returns its output. -/
-def mean (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1803 "stats.burr.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Variance of the Burr type III distribution, as scipy.stats.burr.var(c, d, loc=0, scale=1): +inf where the second moment diverges. Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.var`; returns its output. -/
-def var (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1804 "stats.burr.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Standard deviation of the Burr type III distribution, as scipy.stats.burr.std(c, d, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.std`; returns its output. -/
-def std (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1805 "stats.burr.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Median of the Burr type III distribution, as scipy.stats.burr.median(c, d, loc=0, scale=1): ppf(0.5). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.median`; returns its output. -/
-def median (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1806 "stats.burr.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Ends of the support of the Burr type III distribution, as scipy.stats.burr.support(c, d, loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.support`; returns its output (several: `Value.fields` by name: low, high). -/
-def support (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1807 "stats.burr.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Interval with equal areas around the median that holds the fraction confidence of the Burr type III distribution, as scipy.stats.burr.interval(confidence, c, d, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.interval`; returns its output (several: `Value.fields` by name: low, high). -/
-def interval (confidence : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1808 "stats.burr.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Moments of the Burr type III distribution by letter, as scipy.stats.burr.stats(c, d, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
-def stats (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1809 "stats.burr.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
-
-/-- Non-central moment of the Burr type III distribution, as scipy.stats.burr.moment(order, c, d, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.moment`; returns its output. -/
-def moment (order : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1810 "stats.burr.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Differential entropy of the Burr type III distribution, as scipy.stats.burr.entropy(c, d, loc=0, scale=1). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.entropy`; returns its output. -/
-def entropy (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1811 "stats.burr.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Expected value of a function of x over [lb, ub] under the Burr type III distribution, as scipy.stats.burr.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.burr.expect`; returns its output. -/
-def expect (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1812 "stats.burr.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
-
-/-- Random draws from the Burr type III distribution, float64, with the arguments of scipy.stats.burr.rvs(c, d, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr.rvs`; returns its output. -/
-def rvs (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1813 "stats.burr.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
-
-end Mojolearn.Stats.Burr
-
-namespace Mojolearn.Stats.Burr12
-
-/-- Probability density function of the Burr type XII distribution, as scipy.stats.burr12.pdf(x, c, d, loc=0, scale=1): c d z^(c - 1) / ((1 + z^c)^(d + 1) scale); 0 outside the support. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.pdf`; returns its output. -/
-def pdf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1814 "stats.burr12.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the density of the Burr type XII distribution, as scipy.stats.burr12.logpdf(x, c, d, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.logpdf`; returns its output. -/
-def logpdf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1815 "stats.burr12.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Cumulative distribution function of the Burr type XII distribution, as scipy.stats.burr12.cdf(x, c, d, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - (1 + z^c)^-d for z > 0, z = (x - loc) / scale. NaN where scale, c or d is not positive. The same bits on every device. Example: stats.burr12.cdf(1.0, 2.0, 1.0) is 0.5. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.cdf`; returns its output. -/
-def cdf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1816 "stats.burr12.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the cumulative distribution function of the Burr type XII distribution, as scipy.stats.burr12.logcdf(x, c, d, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.logcdf`; returns its output. -/
-def logcdf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1817 "stats.burr12.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Survival function (1 - cdf) of the Burr type XII distribution, as scipy.stats.burr12.sf(x, c, d, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.sf`; returns its output. -/
-def sf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1818 "stats.burr12.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the survival function of the Burr type XII distribution, as scipy.stats.burr12.logsf(x, c, d, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.logsf`; returns its output. -/
-def logsf (x : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1819 "stats.burr12.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Percent point function (the inverse of cdf) of the Burr type XII distribution, as scipy.stats.burr12.ppf(q, c, d, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.ppf`; returns its output. -/
-def ppf (q : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1820 "stats.burr12.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Inverse survival function of the Burr type XII distribution, as scipy.stats.burr12.isf(q, c, d, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.isf`; returns its output. -/
-def isf (q : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1821 "stats.burr12.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Mean of the Burr type XII distribution, as scipy.stats.burr12.mean(c, d, loc=0, scale=1), elementwise over the broadcast of c, d, loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.mean`; returns its output. -/
-def mean (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1822 "stats.burr12.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Variance of the Burr type XII distribution, as scipy.stats.burr12.var(c, d, loc=0, scale=1): +inf where the second moment diverges. Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.var`; returns its output. -/
-def var (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1823 "stats.burr12.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Standard deviation of the Burr type XII distribution, as scipy.stats.burr12.std(c, d, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.std`; returns its output. -/
-def std (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1824 "stats.burr12.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Median of the Burr type XII distribution, as scipy.stats.burr12.median(c, d, loc=0, scale=1): ppf(0.5). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.median`; returns its output. -/
-def median (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1825 "stats.burr12.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Ends of the support of the Burr type XII distribution, as scipy.stats.burr12.support(c, d, loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.support`; returns its output (several: `Value.fields` by name: low, high). -/
-def support (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1826 "stats.burr12.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Interval with equal areas around the median that holds the fraction confidence of the Burr type XII distribution, as scipy.stats.burr12.interval(confidence, c, d, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.interval`; returns its output (several: `Value.fields` by name: low, high). -/
-def interval (confidence : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1827 "stats.burr12.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Moments of the Burr type XII distribution by letter, as scipy.stats.burr12.stats(c, d, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
-def stats (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1828 "stats.burr12.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
-
-/-- Non-central moment of the Burr type XII distribution, as scipy.stats.burr12.moment(order, c, d, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.moment`; returns its output. -/
-def moment (order : NDArray) (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1829 "stats.burr12.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Differential entropy of the Burr type XII distribution, as scipy.stats.burr12.entropy(c, d, loc=0, scale=1). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.entropy`; returns its output. -/
-def entropy (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1830 "stats.burr12.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Expected value of a function of x over [lb, ub] under the Burr type XII distribution, as scipy.stats.burr12.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.burr12.expect`; returns its output. -/
-def expect (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1831 "stats.burr12.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
-
-/-- Random draws from the Burr type XII distribution, float64, with the arguments of scipy.stats.burr12.rvs(c, d, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `c` (F64/F32), `d` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.burr12.rvs`; returns its output. -/
-def rvs (c : NDArray) (d : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1832 "stats.burr12.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c)), ("d", (Option.some d))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
-
-/-- Estimate of the parameters of the Burr type XII distribution from data, as scipy.stats.burr12.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.burr12.fit([1.0], f0=1.0, floc=0, fscale=1) is (1.0, 1 / log(2), 0.0, 1.0) to three places. Arrays: `data` (F32). Python's `stats.burr12.fit`; returns its output (several: `Value.fields` by name: c, d, loc, scale). -/
-def fit (data : NDArray) (c : Arg := .unset) (d : Arg := .unset) (f0 : Arg := .unset) (f1 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (censored : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1833 "stats.burr12.fit" (#[("data", (Option.some data))]) (Runtime.given #[("c", c), ("d", d), ("f0", f0), ("f1", f1), ("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
-
-/-- Negative log likelihood of a sample under the Burr type XII distribution, as scipy.stats.burr12.nnlf(theta, x): minus the sum of logpdf(x, c, d, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.burr12.nnlf`; returns its output. -/
-def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1834 "stats.burr12.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-end Mojolearn.Stats.Burr12
-
-namespace Mojolearn.Stats.Burr
-
-/-- Estimate of the parameters of the Burr type III distribution from data, as scipy.stats.burr.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.burr.fit([1.0], f0=1.0, floc=0, fscale=1) is (1.0, 1 / log(2), 0.0, 1.0) to three places. Arrays: `data` (F32). Python's `stats.burr.fit`; returns its output (several: `Value.fields` by name: c, d, loc, scale). -/
-def fit (data : NDArray) (c : Arg := .unset) (d : Arg := .unset) (f0 : Arg := .unset) (f1 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (censored : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1835 "stats.burr.fit" (#[("data", (Option.some data))]) (Runtime.given #[("c", c), ("d", d), ("f0", f0), ("f1", f1), ("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
-
-/-- Negative log likelihood of a sample under the Burr type III distribution, as scipy.stats.burr.nnlf(theta, x): minus the sum of logpdf(x, c, d, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.burr.nnlf`; returns its output. -/
-def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1836 "stats.burr.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-end Mojolearn.Stats.Burr
-
-namespace Mojolearn.Stats.Cauchy
-
-/-- Probability density function of the Cauchy distribution, as scipy.stats.cauchy.pdf(x, loc=0, scale=1): 1 / (pi (1 + z^2) scale); 0 outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.cauchy.pdf`; returns its output. -/
-def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1837 "stats.cauchy.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Logarithm of the density of the Cauchy distribution, as scipy.stats.cauchy.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.cauchy.logpdf`; returns its output. -/
-def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1838 "stats.cauchy.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Cumulative distribution function of the Cauchy distribution, as scipy.stats.cauchy.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1/2 + arctan(z) / pi, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.cauchy.cdf(1.0) is 0.75. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.cauchy.cdf`; returns its output. -/
-def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1839 "stats.cauchy.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-end Mojolearn.Stats.Cauchy

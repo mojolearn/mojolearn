@@ -61,8 +61,35 @@ import Mojolearn.Generated.Functions.Part52
 import Mojolearn.Generated.Functions.Part53
 import Mojolearn.Generated.Functions.Part54
 import Mojolearn.Generated.Functions.Part55
+import Mojolearn.Generated.Functions.Part56
+
+namespace Mojolearn.Compose
+
+/-- A selector of a data frame's columns by dtype or name, for ColumnTransformer (scikit-learn's make_column_selector). It holds the rule and is called with a data frame, or with the columns' names and dtypes: numeric = make_column_selector(dtype_include='number'); ColumnTransformer([('scale', StandardScaler(), numeric(df))]). Make it with `make_column_selector.new`; `make_column_selector.call` gives its values. -/
+structure make_column_selector where
+  pattern : Arg := .unset
+  dtypeInclude : Arg := .unset
+  dtypeExclude : Arg := .unset
+
+/-- A selector of a data frame's columns by dtype or name, for ColumnTransformer (scikit-learn's make_column_selector). It holds the rule and is called with a data frame, or with the columns' names and dtypes: numeric = make_column_selector(dtype_include='number'); ColumnTransformer([('scale', StandardScaler(), numeric(df))]). Python's `compose.make_column_selector`. -/
+def make_column_selector.new (pattern : Arg := .unset) (dtypeInclude : Arg := .unset) (dtypeExclude : Arg := .unset) : IO make_column_selector := do
+  return { pattern := pattern, dtypeInclude := dtypeInclude, dtypeExclude := dtypeExclude }
+
+/-- `columnSelection` (Python's `compose.column_selection`) with what the object holds. -/
+def make_column_selector.call (s : make_column_selector) (columns : Arg) (dtypes : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Compose.columnSelection (columns := columns) (dtypes := dtypes) (pattern := s.pattern) (dtypeInclude := s.dtypeInclude) (dtypeExclude := s.dtypeExclude)
+
+end Mojolearn.Compose
 
 namespace Mojolearn.Integrate
+
+/-- The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects. Make it with `OdeSolution.new`; `OdeSolution.call` gives its values. -/
+structure OdeSolution where
+  ts : NDArray
+  interpolants : NDArray
+  device : Arg := .unset
+  tMin : NDArray
+  tMax : NDArray
 
 /-- An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Make it with `RK45.new`. -/
 structure RK45 where
@@ -86,6 +113,39 @@ structure RK45 where
   words : NDArray
   counts : NDArray
   method : Arg
+
+/-- An initial value problem integrated from one time to the next, SciPy's ode(f, jac): set_integrator(name, ...) chooses 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853' and its options, set_initial_value(y, t) the start, set_f_params and set_jac_params the numbers of the two programs (one number, or an array of them), and integrate(t) goes on to t; y and t are the state reached, successful() and get_return_code() how the last call ended. In Python the set_ methods answer the object and integrate its y, as SciPy's. 'vode', 'zvode' and 'lsoda' go on from one integrate to the next with their step, order and history, until a new initial value or integrator; relax and step are SciPy's. Difference from SciPy: set_solout takes None only (a function of the caller's is never called). Make it with `ode.new`. -/
+structure ode where
+  f : Arg := .unset
+  jac : Arg := .unset
+  numericMode : Arg := .unset
+  device : Arg := .unset
+  settings : NDArray
+  y : NDArray
+  t : NDArray
+  fParams : NDArray
+  jacParams : NDArray
+  code : Arg := .unset
+  words : NDArray
+  counts : NDArray
+  origin : NDArray
+
+/-- ode's object for a complex state by the real integrators, SciPy's complex_ode(f, jac): y is complex, and f's program takes and answers its 2 n real parts re, im, re, im, ... (SciPy hands its solvers the same). 'zvode' is ode's. Make it with `complex_ode.new`. -/
+structure complex_ode where
+  f : Arg := .unset
+  jac : Arg := .unset
+  numericMode : Arg := .unset
+  device : Arg := .unset
+  settings : NDArray
+  y : NDArray
+  t : NDArray
+  fParams : NDArray
+  jacParams : NDArray
+  code : Arg := .unset
+  words : NDArray
+  counts : NDArray
+  origin : NDArray
+  complex : Arg := .unset
 
 /-- An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations. Make it with `Radau.new`. -/
 structure Radau where
@@ -197,6 +257,15 @@ structure LsodaDenseOutput where
   numericMode : Arg := .unset
   device : Arg := .unset
 
+/-- The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects. Python's `integrate.OdeSolution`. -/
+def OdeSolution.new (ts : NDArray) (interpolants : NDArray) (device : Arg := .unset) : IO OdeSolution := do
+  let answer ← _root_.Mojolearn.Integrate.odeSolutionEnds (ts := ts) (device := device)
+  return { ts := ts, interpolants := interpolants, device := device, tMin := ← Held.array "integrate.OdeSolution" "t_min" answer, tMax := ← Held.array "integrate.OdeSolution" "t_max" answer }
+
+/-- `odeSolutionEvaluate` (Python's `integrate.ode_solution_evaluate`) with what the object holds. -/
+def OdeSolution.call (s : OdeSolution) (t : NDArray) : IO Value :=
+  _root_.Mojolearn.Integrate.odeSolutionEvaluate («at» := t) (ts := s.ts) (interpolants := s.interpolants) (device := s.device)
+
 /-- An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Python's `integrate.RK45`. -/
 def RK45.new («fun» : Arg) (t0 : NDArray) (y0 : NDArray) (tBound : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (vectorized : Arg := .unset) (firstStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO RK45 := do
   let answer ← _root_.Mojolearn.Integrate.rk45Start («fun» := «fun») (t0 := t0) (y0 := y0) (tBound := tBound) (maxStep := maxStep) (rtol := rtol) (atol := atol) (vectorized := vectorized) (firstStep := firstStep) (args := args) (numericMode := numericMode) (device := device)
@@ -211,6 +280,92 @@ def RK45.step (s : RK45) : IO RK45 := do
 def RK45.denseOutput (s : RK45) : IO DenseOutput := do
   let answer ← _root_.Mojolearn.Integrate.odeDenseOutput (tOld := s.tOld) (t := s.t) (device := s.device)
   return { «fun» := s.«fun», t0 := s.t0, y := s.y, tBound := s.tBound, words := s.words, counts := s.counts, method := s.method, tOld := ← Held.array "integrate.ode_dense_output" "t_old" answer, maxStep := s.maxStep, rtol := s.rtol, atol := s.atol, firstStep := s.firstStep, args := s.args, numericMode := s.numericMode, device := s.device }
+
+/-- An initial value problem integrated from one time to the next, SciPy's ode(f, jac): set_integrator(name, ...) chooses 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853' and its options, set_initial_value(y, t) the start, set_f_params and set_jac_params the numbers of the two programs (one number, or an array of them), and integrate(t) goes on to t; y and t are the state reached, successful() and get_return_code() how the last call ended. In Python the set_ methods answer the object and integrate its y, as SciPy's. 'vode', 'zvode' and 'lsoda' go on from one integrate to the next with their step, order and history, until a new initial value or integrator; relax and step are SciPy's. Difference from SciPy: set_solout takes None only (a function of the caller's is never called). Python's `integrate.ode`. -/
+def ode.new (f : Arg := .unset) (jac : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) : IO ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeNew (device := device)
+  return { f := f, jac := jac, numericMode := numericMode, device := device, settings := ← Held.array "integrate.ode" "settings" answer, y := ← Held.array "integrate.ode" "y" answer, t := ← Held.array "integrate.ode" "t" answer, fParams := ← Held.array "integrate.ode" "f_params" answer, jacParams := ← Held.array "integrate.ode" "jac_params" answer, code := ← Held.number "integrate.ode" "code" answer, words := ← Held.array "integrate.ode" "words" answer, counts := ← Held.array "integrate.ode" "counts" answer, origin := ← Held.array "integrate.ode" "origin" answer }
+
+/-- `odeIntegrator` (Python's `integrate.ode_integrator`) with what the object holds: the changed object. -/
+def ode.setIntegrator (s : ode) (name : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (nsteps : Arg := .unset) (method : Arg := .unset) (order : Arg := .unset) (maxStep : Arg := .unset) (minStep : Arg := .unset) (firstStep : Arg := .unset) (lband : Arg := .unset) (uband : Arg := .unset) (withJacobian : Arg := .unset) (maxOrderNs : Arg := .unset) (maxOrderS : Arg := .unset) (safety : Arg := .unset) (ifactor : Arg := .unset) (dfactor : Arg := .unset) (beta : Arg := .unset) : IO ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeIntegrator (name := name) (rtol := rtol) (atol := atol) (nsteps := nsteps) (method := method) (order := order) (maxStep := maxStep) (minStep := minStep) (firstStep := firstStep) (lband := lband) (uband := uband) (withJacobian := withJacobian) (maxOrderNs := maxOrderNs) (maxOrderS := maxOrderS) (safety := safety) (ifactor := ifactor) (dfactor := dfactor) (beta := beta) (device := s.device)
+  return { s with settings := ← Held.array "integrate.ode_integrator" "settings" answer, words := ← Held.array "integrate.ode_integrator" "words" answer, counts := ← Held.array "integrate.ode_integrator" "counts" answer }
+
+/-- `odeInitialValue` (Python's `integrate.ode_initial_value`) with what the object holds: the changed object. -/
+def ode.setInitialValue (s : ode) (y : NDArray) (t : Option NDArray := Option.none) : IO ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeInitialValue (y := y) (t0 := t) (device := s.device)
+  return { s with y := ← Held.array "integrate.ode_initial_value" "y" answer, t := ← Held.array "integrate.ode_initial_value" "t" answer, code := ← Held.number "integrate.ode_initial_value" "code" answer, words := ← Held.array "integrate.ode_initial_value" "words" answer, counts := ← Held.array "integrate.ode_initial_value" "counts" answer, y := y }
+
+/-- `odeFParams` (Python's `integrate.ode_f_params`) with what the object holds: the changed object. -/
+def ode.setFParams (s : ode) (args : NDArray) : IO ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeFParams (args := args) (device := s.device)
+  return { s with fParams := ← Held.array "integrate.ode_f_params" "f_params" answer }
+
+/-- `odeJacParams` (Python's `integrate.ode_jac_params`) with what the object holds: the changed object. -/
+def ode.setJacParams (s : ode) (args : NDArray) : IO ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeJacParams (args := args) (device := s.device)
+  return { s with jacParams := ← Held.array "integrate.ode_jac_params" "jac_params" answer }
+
+/-- `odeSolout` (Python's `integrate.ode_solout`) with what the object holds: the changed object. -/
+def ode.setSolout (s : ode) (solout : Arg := .unset) : IO ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeSolout (solout := solout) (settings := (some s.settings)) (device := s.device)
+  return { s with settings := ← Held.array "integrate.ode_solout" "settings" answer }
+
+/-- `odeIntegrate` (Python's `integrate.ode_integrate`) with what the object holds: the changed object. -/
+def ode.integrate (s : ode) (t : NDArray) (step : Arg := .unset) (relax : Arg := .unset) : IO ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeIntegrate (t1 := t) (step := step) (relax := relax) (f := s.f) (jac := s.jac) (y := s.y) (t := s.t) (settings := (some s.settings)) (fParams := (some s.fParams)) (jacParams := (some s.jacParams)) (words := (some s.words)) (counts := (some s.counts)) (origin := (some s.origin)) (numericMode := s.numericMode) (device := s.device)
+  return { s with y := ← Held.array "integrate.ode_integrate" "y" answer, t := ← Held.array "integrate.ode_integrate" "t" answer, code := ← Held.number "integrate.ode_integrate" "code" answer, words := ← Held.array "integrate.ode_integrate" "words" answer, counts := ← Held.array "integrate.ode_integrate" "counts" answer, origin := ← Held.array "integrate.ode_integrate" "origin" answer }
+
+/-- `odeSuccessful` (Python's `integrate.ode_successful`) with what the object holds. -/
+def ode.successful (s : ode) : IO Value :=
+  _root_.Mojolearn.Integrate.odeSuccessful (code := s.code) (device := s.device)
+
+/-- `odeReturnCode` (Python's `integrate.ode_return_code`) with what the object holds. -/
+def ode.getReturnCode (s : ode) : IO Value :=
+  _root_.Mojolearn.Integrate.odeReturnCode (code := s.code) (device := s.device)
+
+/-- ode's object for a complex state by the real integrators, SciPy's complex_ode(f, jac): y is complex, and f's program takes and answers its 2 n real parts re, im, re, im, ... (SciPy hands its solvers the same). 'zvode' is ode's. Python's `integrate.complex_ode`. -/
+def complex_ode.new (f : Arg := .unset) (jac : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) : IO complex_ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeNew (device := device)
+  return { f := f, jac := jac, numericMode := numericMode, device := device, complex := Held.over .unset (.given (.bool true)), settings := ← Held.array "integrate.complex_ode" "settings" answer, y := ← Held.array "integrate.complex_ode" "y" answer, t := ← Held.array "integrate.complex_ode" "t" answer, fParams := ← Held.array "integrate.complex_ode" "f_params" answer, jacParams := ← Held.array "integrate.complex_ode" "jac_params" answer, code := ← Held.number "integrate.complex_ode" "code" answer, words := ← Held.array "integrate.complex_ode" "words" answer, counts := ← Held.array "integrate.complex_ode" "counts" answer, origin := ← Held.array "integrate.complex_ode" "origin" answer }
+
+/-- `odeIntegrator` (Python's `integrate.ode_integrator`) with what the object holds: the changed object. -/
+def complex_ode.setIntegrator (s : complex_ode) (name : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (nsteps : Arg := .unset) (method : Arg := .unset) (order : Arg := .unset) (maxStep : Arg := .unset) (minStep : Arg := .unset) (firstStep : Arg := .unset) (lband : Arg := .unset) (uband : Arg := .unset) (withJacobian : Arg := .unset) (maxOrderNs : Arg := .unset) (maxOrderS : Arg := .unset) (safety : Arg := .unset) (ifactor : Arg := .unset) (dfactor : Arg := .unset) (beta : Arg := .unset) : IO complex_ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeIntegrator (name := name) (rtol := rtol) (atol := atol) (nsteps := nsteps) (method := method) (order := order) (maxStep := maxStep) (minStep := minStep) (firstStep := firstStep) (lband := lband) (uband := uband) (withJacobian := withJacobian) (maxOrderNs := maxOrderNs) (maxOrderS := maxOrderS) (safety := safety) (ifactor := ifactor) (dfactor := dfactor) (beta := beta) (device := s.device)
+  return { s with settings := ← Held.array "integrate.ode_integrator" "settings" answer, words := ← Held.array "integrate.ode_integrator" "words" answer, counts := ← Held.array "integrate.ode_integrator" "counts" answer }
+
+/-- `odeInitialValue` (Python's `integrate.ode_initial_value`) with what the object holds: the changed object. -/
+def complex_ode.setInitialValue (s : complex_ode) (y : NDArray) (t : Option NDArray := Option.none) : IO complex_ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeInitialValue (y := y) (t0 := t) (device := s.device)
+  return { s with y := ← Held.array "integrate.ode_initial_value" "y" answer, t := ← Held.array "integrate.ode_initial_value" "t" answer, code := ← Held.number "integrate.ode_initial_value" "code" answer, words := ← Held.array "integrate.ode_initial_value" "words" answer, counts := ← Held.array "integrate.ode_initial_value" "counts" answer, y := y }
+
+/-- `odeFParams` (Python's `integrate.ode_f_params`) with what the object holds: the changed object. -/
+def complex_ode.setFParams (s : complex_ode) (args : NDArray) : IO complex_ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeFParams (args := args) (device := s.device)
+  return { s with fParams := ← Held.array "integrate.ode_f_params" "f_params" answer }
+
+/-- `odeJacParams` (Python's `integrate.ode_jac_params`) with what the object holds: the changed object. -/
+def complex_ode.setJacParams (s : complex_ode) (args : NDArray) : IO complex_ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeJacParams (args := args) (device := s.device)
+  return { s with jacParams := ← Held.array "integrate.ode_jac_params" "jac_params" answer }
+
+/-- `odeSolout` (Python's `integrate.ode_solout`) with what the object holds: the changed object. -/
+def complex_ode.setSolout (s : complex_ode) (solout : Arg := .unset) : IO complex_ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeSolout (solout := solout) (settings := (some s.settings)) (device := s.device)
+  return { s with settings := ← Held.array "integrate.ode_solout" "settings" answer }
+
+/-- `odeIntegrate` (Python's `integrate.ode_integrate`) with what the object holds: the changed object. -/
+def complex_ode.integrate (s : complex_ode) (t : NDArray) (step : Arg := .unset) (relax : Arg := .unset) : IO complex_ode := do
+  let answer ← _root_.Mojolearn.Integrate.odeIntegrate (t1 := t) (step := step) (relax := relax) (f := s.f) (jac := s.jac) (y := s.y) (t := s.t) (settings := (some s.settings)) (fParams := (some s.fParams)) (jacParams := (some s.jacParams)) (words := (some s.words)) (counts := (some s.counts)) (origin := (some s.origin)) (complex := s.complex) (numericMode := s.numericMode) (device := s.device)
+  return { s with y := ← Held.array "integrate.ode_integrate" "y" answer, t := ← Held.array "integrate.ode_integrate" "t" answer, code := ← Held.number "integrate.ode_integrate" "code" answer, words := ← Held.array "integrate.ode_integrate" "words" answer, counts := ← Held.array "integrate.ode_integrate" "counts" answer, origin := ← Held.array "integrate.ode_integrate" "origin" answer }
+
+/-- `odeSuccessful` (Python's `integrate.ode_successful`) with what the object holds. -/
+def complex_ode.successful (s : complex_ode) : IO Value :=
+  _root_.Mojolearn.Integrate.odeSuccessful (code := s.code) (device := s.device)
+
+/-- `odeReturnCode` (Python's `integrate.ode_return_code`) with what the object holds. -/
+def complex_ode.getReturnCode (s : complex_ode) : IO Value :=
+  _root_.Mojolearn.Integrate.odeReturnCode (code := s.code) (device := s.device)
 
 /-- An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations. Python's `integrate.Radau`. -/
 def Radau.new («fun» : Arg) (t0 : NDArray) (y0 : NDArray) (tBound : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (jac : Arg := .unset) (jacSparsity : Arg := .unset) (vectorized : Arg := .unset) (firstStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO Radau := do
@@ -855,7 +1010,7 @@ def UnivariateSpline.roots (s : UnivariateSpline) : IO Value :=
 
 /-- A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1]. Arrays: `t` (F64), `c` (F64). Python's `interpolate.ppoly_from_spline`; returns its output (several: `Value.fields` by name: c, x). They are held by the `PPoly` it returns. -/
 def ppolyFromSpline (t : NDArray) (c : NDArray) (k : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO PPoly := do
-  let answer ← Runtime.function 352 "interpolate.ppoly_from_spline" (#[("t", (Option.some t)), ("c", (Option.some c))]) (Runtime.given #[("k", k), ("device", device)] kwargs)
+  let answer ← Runtime.function 370 "interpolate.ppoly_from_spline" (#[("t", (Option.some t)), ("c", (Option.some c))]) (Runtime.given #[("k", k), ("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.ppoly_from_spline" "c" answer, x := ← Held.array "interpolate.ppoly_from_spline" "x" answer }
 
 /-- The smoothing surface of scattered points, SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps), used as any BivariateSpline. Python's `interpolate.SmoothBivariateSpline`. -/
@@ -865,7 +1020,7 @@ def SmoothBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (w : Opt
 
 /-- A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x. Arrays: `c` (F64), `x` (F64). Python's `interpolate.ppoly_from_bernstein_basis`; returns its output (several: `Value.fields` by name: c, x). They are held by the `PPoly` it returns. -/
 def ppolyFromBernsteinBasis (c : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO PPoly := do
-  let answer ← Runtime.function 328 "interpolate.ppoly_from_bernstein_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 346 "interpolate.ppoly_from_bernstein_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.ppoly_from_bernstein_basis" "c" answer, x := ← Held.array "interpolate.ppoly_from_bernstein_basis" "x" answer }
 
 /-- The least-squares surface of scattered points on given interior knots, SciPy's LSQBivariateSpline(x, y, z, tx, ty, w, bbox, kx, ky, eps), used as any BivariateSpline; it holds every knot, the ends' too. Python's `interpolate.LSQBivariateSpline`. -/
@@ -915,42 +1070,42 @@ def RectSphereBivariateSpline.new (u : NDArray) (v : NDArray) (r : NDArray) (s :
 
 /-- A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]]. Arrays: `c` (F64), `x` (F64). Python's `interpolate.bpoly_from_power_basis`; returns its output (several: `Value.fields` by name: c, x). They are held by the `BPoly` it returns. -/
 def bpolyFromPowerBasis (c : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BPoly := do
-  let answer ← Runtime.function 329 "interpolate.bpoly_from_power_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 347 "interpolate.bpoly_from_power_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.bpoly_from_power_basis" "c" answer, x := ← Held.array "interpolate.bpoly_from_power_basis" "x" answer }
 
 /-- The piecewise polynomial in the Bernstein basis that has given values and derivatives at its breakpoints, SciPy's BPoly.from_derivatives(xi, yi, orders): yi has one array a breakpoint, its value, first derivative and so on along the first axis, as many as are known there; each piece has the least degree that meets both its ends. orders asks for a lower degree, one for all pieces or one each: the derivatives it needs are taken from both ends alike, the left one's first. At most 32 coefficients a piece. Example: the value 0 and slope 0 at 0 and the value 1 at 1 are x^2: bpoly_from_derivatives([0, 1], [[0, 0], [1]]) has c [[0], [0], [1]]. Arrays: `xi` (F64), `yi` (a list of arrays, F64), `orders` (I64, optional). Python's `interpolate.bpoly_from_derivatives`; returns its output (several: `Value.fields` by name: c, x). They are held by the `BPoly` it returns. -/
 def bpolyFromDerivatives (xi : NDArray) (yi : Array NDArray) (orders : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BPoly := do
-  let answer ← Runtime.function 342 "interpolate.bpoly_from_derivatives" (Runtime.pushOptionalArray (#[("xi", (Option.some xi))]) "orders" orders ++ yi.map (fun a => ("yi", Option.some a))) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 360 "interpolate.bpoly_from_derivatives" (Runtime.pushOptionalArray (#[("xi", (Option.some xi))]) "orders" orders ++ yi.map (fun a => ("yi", Option.some a))) (Runtime.given #[("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.bpoly_from_derivatives" "c" answer, x := ← Held.array "interpolate.bpoly_from_derivatives" "x" answer }
 
 /-- The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1. Arrays: `t` (F64). Python's `interpolate.bspline_basis_element`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def bsplineBasisElement (t : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 343 "interpolate.bspline_basis_element" (#[("t", (Option.some t))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 361 "interpolate.bspline_basis_element" (#[("t", (Option.some t))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), t := ← Held.array "interpolate.bspline_basis_element" "t" answer, c := ← Held.array "interpolate.bspline_basis_element" "c" answer, k := ← Held.number "interpolate.bspline_basis_element" "k" answer }
 
 /-- A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4]. Arrays: `c` (F64), `x` (F64). Python's `interpolate.bspline_from_power_basis`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def bsplineFromPowerBasis (c : NDArray) (x : NDArray) (bcType : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 344 "interpolate.bspline_from_power_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("bc_type", bcType), ("device", device)] kwargs)
+  let answer ← Runtime.function 362 "interpolate.bspline_from_power_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("bc_type", bcType), ("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (if Held.says bcType "periodic" then .given (.text "periodic") else (.given (.bool true))), axis := Held.over .unset (.given (.int 0)), t := ← Held.array "interpolate.bspline_from_power_basis" "t" answer, c := ← Held.array "interpolate.bspline_from_power_basis" "c" answer, k := ← Held.number "interpolate.bspline_from_power_basis" "k" answer }
 
 /-- The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3]. Arrays: `x` (F64), `y` (F64), `t` (F64, optional), `derivLOrds` (F64, optional), `derivLVals` (F64, optional), `derivROrds` (F64, optional), `derivRVals` (F64, optional). Python's `interpolate.make_interp_spline`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def makeInterpSpline (x : NDArray) (y : NDArray) (k : Arg := .unset) (t : Option NDArray := Option.none) (bcType : Arg := .unset) (axis : Arg := .unset) (checkFinite : Arg := .unset) (bcTypeEnd : Arg := .unset) (derivLOrds : Option NDArray := Option.none) (derivLVals : Option NDArray := Option.none) (derivROrds : Option NDArray := Option.none) (derivRVals : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 362 "interpolate.make_interp_spline" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "t" t) "deriv_l_ords" derivLOrds) "deriv_l_vals" derivLVals) "deriv_r_ords" derivROrds) "deriv_r_vals" derivRVals) (Runtime.given #[("k", k), ("bc_type", bcType), ("axis", axis), ("check_finite", checkFinite), ("bc_type_end", bcTypeEnd), ("device", device)] kwargs)
+  let answer ← Runtime.function 380 "interpolate.make_interp_spline" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "t" t) "deriv_l_ords" derivLOrds) "deriv_l_vals" derivLVals) "deriv_r_ords" derivROrds) "deriv_r_vals" derivRVals) (Runtime.given #[("k", k), ("bc_type", bcType), ("axis", axis), ("check_finite", checkFinite), ("bc_type_end", bcTypeEnd), ("device", device)] kwargs)
   return { axis := axis, device := device, extrapolate := Held.over .unset (if Held.says bcType "periodic" then .given (.text "periodic") else (.given (.bool true))), t := ← Held.array "interpolate.make_interp_spline" "t" answer, c := ← Held.array "interpolate.make_interp_spline" "c" answer, k := ← Held.number "interpolate.make_interp_spline" "k" answer }
 
 /-- The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3. Arrays: `x` (F64), `y` (F64), `w` (F64, optional), `t` (F64, optional). Python's `interpolate.make_splrep`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def makeSplrep (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg := .unset) (s : Arg := .unset) (t : Option NDArray := Option.none) (nest : Arg := .unset) (bcType : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 350 "interpolate.make_splrep" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "w" w) "t" t) (Runtime.given #[("xb", xb), ("xe", xe), ("k", k), ("s", s), ("nest", nest), ("bc_type", bcType), ("device", device)] kwargs)
+  let answer ← Runtime.function 368 "interpolate.make_splrep" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "w" w) "t" t) (Runtime.given #[("xb", xb), ("xe", xe), ("k", k), ("s", s), ("nest", nest), ("bc_type", bcType), ("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (if Held.says bcType "periodic" then .given (.text "periodic") else (.given (.bool true))), axis := Held.over .unset (.given (.int 0)), t := ← Held.array "interpolate.make_splrep" "t" answer, c := ← Held.array "interpolate.make_splrep" "c" answer, k := ← Held.number "interpolate.make_splrep" "k" answer }
 
 /-- The least-squares spline of degree k on given knots, SciPy's make_lsq_spline(x, y, t, k, w, axis, check_finite, method), as t, c and k: the coefficients that make the sum of (w (y - s(x)))^2 least. method='qr', the default, turns the banded observation matrix into its triangular factor by Givens rotations; 'norm-eq' solves the normal equations by banded Cholesky, which costs less and loses twice the digits of the problem's condition number. x must be strictly increasing and every B-spline must hold a data site of its own, of a weight above 0 (LinAlgError). Float64, the same bits on every device. Example: make_lsq_spline([0, 1, 2], [0, 1, 5], [0, 0, 2, 2], 1) has c [-0.5, 4.5], the line 2.5 x - 0.5. Arrays: `x` (F64), `y` (F64), `t` (F64), `w` (F64, optional). Python's `interpolate.make_lsq_spline`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def makeLsqSpline (x : NDArray) (y : NDArray) (t : NDArray) (k : Arg := .unset) (w : Option NDArray := Option.none) (axis : Arg := .unset) (checkFinite : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 363 "interpolate.make_lsq_spline" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y)), ("t", (Option.some t))]) "w" w) (Runtime.given #[("k", k), ("axis", axis), ("check_finite", checkFinite), ("method", method), ("device", device)] kwargs)
+  let answer ← Runtime.function 381 "interpolate.make_lsq_spline" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y)), ("t", (Option.some t))]) "w" w) (Runtime.given #[("k", k), ("axis", axis), ("check_finite", checkFinite), ("method", method), ("device", device)] kwargs)
   return { axis := axis, device := device, extrapolate := Held.over .unset (.given (.bool true)), t := ← Held.array "interpolate.make_lsq_spline" "t" answer, c := ← Held.array "interpolate.make_lsq_spline" "c" answer, k := ← Held.number "interpolate.make_lsq_spline" "k" answer }
 
 /-- The cubic smoothing spline of data, SciPy's make_smoothing_spline(x, y, w, lam, axis), as t, c and k, and the parameter used: the natural cubic spline that makes the sum of w (y - f(x))^2 plus lam times the integral of f''^2 least, by Reinsch's equations (five or more sites, positive weights). lam=None takes, for each curve, the parameter of the least generalized cross-validation score on (0, n]: 32 of them spread evenly in the logarithm from 1e-12 n, then 32 between the best one's neighbours, eight rounds (SciPy searches the same score by Brent's bounded method). Float64, the same bits on every device. Example: with y on a line the answer is that line for every lam. Arrays: `x` (F64), `y` (F64), `w` (F64, optional). Python's `interpolate.make_smoothing_spline`; returns its output (several: `Value.fields` by name: t, c, k, lam). They are held by the `BSpline` it returns. -/
 def makeSmoothingSpline (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (lam : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 364 "interpolate.make_smoothing_spline" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "w" w) (Runtime.given #[("lam", lam), ("axis", axis), ("device", device)] kwargs)
+  let answer ← Runtime.function 382 "interpolate.make_smoothing_spline" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "w" w) (Runtime.given #[("lam", lam), ("axis", axis), ("device", device)] kwargs)
   return { axis := axis, device := device, extrapolate := Held.over .unset (.given (.bool true)), t := ← Held.array "interpolate.make_smoothing_spline" "t" answer, c := ← Held.array "interpolate.make_smoothing_spline" "c" answer, k := ← Held.number "interpolate.make_smoothing_spline" "k" answer }
 
 /-- The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline. Python's `interpolate.InterpolatedUnivariateSpline`. -/
@@ -965,9 +1120,38 @@ def LSQUnivariateSpline.new (x : NDArray) (y : NDArray) (t : NDArray) (w : Optio
 
 end Mojolearn.Interpolate
 
+namespace Mojolearn.Metrics
+
+/-- A distance by name with its parameters held (scikit-learn's DistanceMetric): DistanceMetric.get_metric('minkowski', p=3).pairwise(X, Y). p and w are minkowski's, V seuclidean's variances, VI mahalanobis' inverse covariance. pairwise answers float32 distances. Make it with `DistanceMetric.new`. -/
+structure DistanceMetric where
+  metric : Arg := .unset
+  p : Arg := .unset
+  w : Option NDArray := Option.none
+  V : Option NDArray := Option.none
+  VI : Option NDArray := Option.none
+  device : Arg := .unset
+
+/-- A distance by name with its parameters held (scikit-learn's DistanceMetric): DistanceMetric.get_metric('minkowski', p=3).pairwise(X, Y). p and w are minkowski's, V seuclidean's variances, VI mahalanobis' inverse covariance. pairwise answers float32 distances. Python's `metrics.DistanceMetric`. -/
+def DistanceMetric.new (metric : Arg := .unset) (p : Arg := .unset) (w : Option NDArray := Option.none) (V : Option NDArray := Option.none) (VI : Option NDArray := Option.none) (device : Arg := .unset) : IO DistanceMetric := do
+  return { metric := metric, p := p, w := w, V := V, VI := VI, device := device }
+
+/-- `pairwiseDistances` (Python's `metrics.pairwise_distances`) with what the object holds. -/
+def DistanceMetric.pairwise (s : DistanceMetric) (X : NDArray) (Y : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Metrics.pairwiseDistances (X := X) (Y := Y) (metric := s.metric) (p := s.p) (w := s.w) (V := s.V) (VI := s.VI) (device := s.device)
+
+/-- `distToRdist` (Python's `metrics.dist_to_rdist`) with what the object holds. -/
+def DistanceMetric.distToRdist (s : DistanceMetric) (dist : NDArray) : IO Value :=
+  _root_.Mojolearn.Metrics.distToRdist (dist := dist) (metric := s.metric) (p := s.p) (device := s.device)
+
+/-- `rdistToDist` (Python's `metrics.rdist_to_dist`) with what the object holds. -/
+def DistanceMetric.rdistToDist (s : DistanceMetric) (rdist : NDArray) : IO Value :=
+  _root_.Mojolearn.Metrics.rdistToDist (rdist := rdist) (metric := s.metric) (p := s.p) (device := s.device)
+
+end Mojolearn.Metrics
+
 namespace Mojolearn.Optimize
 
-/-- The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs. Make it with `BFGS.new`. -/
+/-- The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself, by these settings, when it is given this object as hess_strategy (in Python as hess), or hess='BFGS' and the hess_ arguments. Make it with `BFGS.new`. -/
 structure BFGS where
   exceptionStrategy : Arg := .unset
   minCurvature : Arg := .unset
@@ -976,6 +1160,7 @@ structure BFGS where
   matrix : NDArray
   first : Arg := .unset
   approx : Arg := .unset
+  strategy : NDArray
 
 /-- BFGS's object with the symmetric rank one update, SciPy's SR1(min_denominator, init_scale). Make it with `SR1.new`. -/
 structure SR1 where
@@ -985,6 +1170,7 @@ structure SR1 where
   matrix : NDArray
   first : Arg := .unset
   approx : Arg := .unset
+  strategy : NDArray
 
 /-- L-BFGS's approximate inverse Hessian as an operator, SciPy's LbfgsInvHessProduct(sk, yk): its product with a vector or a block of them (a call, matvec, matmat or dot) and todense(). Make it with `LbfgsInvHessProduct.new`; `LbfgsInvHessProduct.call` gives its values. -/
 structure LbfgsInvHessProduct where
@@ -992,10 +1178,10 @@ structure LbfgsInvHessProduct where
   yk : NDArray
   device : Arg := .unset
 
-/-- The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs. Python's `optimize.BFGS`. -/
+/-- The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself, by these settings, when it is given this object as hess_strategy (in Python as hess), or hess='BFGS' and the hess_ arguments. Python's `optimize.BFGS`. -/
 def BFGS.new (exceptionStrategy : Arg := .unset) (minCurvature : Arg := .unset) (initScale : Arg := .unset) (device : Arg := .unset) : IO BFGS := do
-  let answer ← _root_.Mojolearn.Optimize.quasiNewtonStart (device := device)
-  return { exceptionStrategy := exceptionStrategy, minCurvature := minCurvature, initScale := initScale, device := device, matrix := ← Held.array "optimize.BFGS" "matrix" answer, first := ← Held.number "optimize.BFGS" "first" answer, approx := ← Held.number "optimize.BFGS" "approx" answer }
+  let answer ← _root_.Mojolearn.Optimize.bfgsNew (exceptionStrategy := exceptionStrategy) (minCurvature := minCurvature) (initScale := initScale) (device := device)
+  return { exceptionStrategy := exceptionStrategy, minCurvature := minCurvature, initScale := initScale, device := device, matrix := ← Held.array "optimize.BFGS" "matrix" answer, first := ← Held.number "optimize.BFGS" "first" answer, approx := ← Held.number "optimize.BFGS" "approx" answer, strategy := ← Held.array "optimize.BFGS" "strategy" answer }
 
 /-- `quasiNewtonStart` (Python's `optimize.quasi_newton_start`) with what the object holds: the changed object. -/
 def BFGS.«initialize» (s : BFGS) (n : Arg) (approxType : Arg) : IO BFGS := do
@@ -1015,10 +1201,13 @@ def BFGS.dot (s : BFGS) (p : NDArray) : IO Value :=
 def BFGS.getMatrix (s : BFGS) : IO Value :=
   _root_.Mojolearn.Optimize.quasiNewtonMatrix (matrix := s.matrix) (device := s.device)
 
+instance : Coe BFGS NDArray := ⟨fun s => s.strategy⟩
+instance : Coe BFGS (Option NDArray) := ⟨fun s => some s.strategy⟩
+
 /-- BFGS's object with the symmetric rank one update, SciPy's SR1(min_denominator, init_scale). Python's `optimize.SR1`. -/
 def SR1.new (minDenominator : Arg := .unset) (initScale : Arg := .unset) (device : Arg := .unset) : IO SR1 := do
-  let answer ← _root_.Mojolearn.Optimize.quasiNewtonStart (device := device)
-  return { minDenominator := minDenominator, initScale := initScale, device := device, matrix := ← Held.array "optimize.SR1" "matrix" answer, first := ← Held.number "optimize.SR1" "first" answer, approx := ← Held.number "optimize.SR1" "approx" answer }
+  let answer ← _root_.Mojolearn.Optimize.sr1New (minDenominator := minDenominator) (initScale := initScale) (device := device)
+  return { minDenominator := minDenominator, initScale := initScale, device := device, matrix := ← Held.array "optimize.SR1" "matrix" answer, first := ← Held.number "optimize.SR1" "first" answer, approx := ← Held.number "optimize.SR1" "approx" answer, strategy := ← Held.array "optimize.SR1" "strategy" answer }
 
 /-- `quasiNewtonStart` (Python's `optimize.quasi_newton_start`) with what the object holds: the changed object. -/
 def SR1.«initialize» (s : SR1) (n : Arg) (approxType : Arg) : IO SR1 := do
@@ -1037,6 +1226,9 @@ def SR1.dot (s : SR1) (p : NDArray) : IO Value :=
 /-- `quasiNewtonMatrix` (Python's `optimize.quasi_newton_matrix`) with what the object holds. -/
 def SR1.getMatrix (s : SR1) : IO Value :=
   _root_.Mojolearn.Optimize.quasiNewtonMatrix (matrix := s.matrix) (device := s.device)
+
+instance : Coe SR1 NDArray := ⟨fun s => s.strategy⟩
+instance : Coe SR1 (Option NDArray) := ⟨fun s => some s.strategy⟩
 
 /-- L-BFGS's approximate inverse Hessian as an operator, SciPy's LbfgsInvHessProduct(sk, yk): its product with a vector or a block of them (a call, matvec, matmat or dot) and todense(). Python's `optimize.LbfgsInvHessProduct`. -/
 def LbfgsInvHessProduct.new (sk : NDArray) (yk : NDArray) (device : Arg := .unset) : IO LbfgsInvHessProduct := do
@@ -1073,6 +1265,30 @@ structure CZT where
   w : Option NDArray := Option.none
   a : Option NDArray := Option.none
   device : Arg := .unset
+
+/-- A short-time Fourier transform by its window, SciPy's ShortTimeFFT(win, hop, fs, ...): stft and istft undo each other wherever invertible says so, and the slices' numbers and times are its attributes and methods. Differences from SciPy: the arithmetic of the transforms is float32 (a float64 input has its answer in float64); a function as detr is not taken; and the properties are not set afterwards (make another object, or call scale_to). Make it with `ShortTimeFFT.new`. -/
+structure ShortTimeFFT where
+  device : Arg := .unset
+  win : NDArray
+  dualWin : NDArray
+  settings : NDArray
+  hop : NDArray
+  fs : NDArray
+  mfft : NDArray
+  T : NDArray
+  deltaT : NDArray
+  deltaF : NDArray
+  f : NDArray
+  fPts : NDArray
+  mNum : NDArray
+  mNumMid : NDArray
+  kMin : NDArray
+  pMin : NDArray
+  lowerBorderEnd : NDArray
+  facMagnitude : NDArray
+  facPsd : NDArray
+  onesidedFft : NDArray
+  invertible : NDArray
 
 /-- A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt=): continuous without a dt, discrete with one. Its responses take SciPy's arguments in SciPy's order (a discrete system's x0, t, n are X0, T, N here). Make it with `StateSpace.new`. -/
 structure StateSpace where
@@ -1119,6 +1335,64 @@ def CZT.call (s : CZT) (x : NDArray) (axis : Arg := .unset) : IO Value :=
 def CZT.points (s : CZT) : IO Value :=
   _root_.Mojolearn.Signal.cztApplyPoints (n := s.n) (m := s.m) (w := s.w) (a := s.a) (device := s.device)
 
+/-- A short-time Fourier transform by its window, SciPy's ShortTimeFFT(win, hop, fs, ...): stft and istft undo each other wherever invertible says so, and the slices' numbers and times are its attributes and methods. Differences from SciPy: the arithmetic of the transforms is float32 (a float64 input has its answer in float64); a function as detr is not taken; and the properties are not set afterwards (make another object, or call scale_to). Python's `signal.ShortTimeFFT`. -/
+def ShortTimeFFT.new (win : NDArray) (hop : Arg) (fs : Arg) (fftMode : Arg := .unset) (mfft : Arg := .unset) (dualWin : Option NDArray := Option.none) (scaleTo : Arg := .unset) (phaseShift : Arg := .unset) (device : Arg := .unset) : IO ShortTimeFFT := do
+  let answer ← _root_.Mojolearn.Signal.shortTimeFft (win := win) (hop := hop) (fs := fs) (fftMode := fftMode) (mfft := mfft) (dualWin := dualWin) (scaleTo := scaleTo) (phaseShift := phaseShift) (device := device)
+  return { device := device, win := ← Held.array "signal.ShortTimeFFT" "win" answer, dualWin := ← Held.array "signal.ShortTimeFFT" "dual_win" answer, settings := ← Held.array "signal.ShortTimeFFT" "settings" answer, hop := ← Held.array "signal.ShortTimeFFT" "hop" answer, fs := ← Held.array "signal.ShortTimeFFT" "fs" answer, mfft := ← Held.array "signal.ShortTimeFFT" "mfft" answer, T := ← Held.array "signal.ShortTimeFFT" "T" answer, deltaT := ← Held.array "signal.ShortTimeFFT" "delta_t" answer, deltaF := ← Held.array "signal.ShortTimeFFT" "delta_f" answer, f := ← Held.array "signal.ShortTimeFFT" "f" answer, fPts := ← Held.array "signal.ShortTimeFFT" "f_pts" answer, mNum := ← Held.array "signal.ShortTimeFFT" "m_num" answer, mNumMid := ← Held.array "signal.ShortTimeFFT" "m_num_mid" answer, kMin := ← Held.array "signal.ShortTimeFFT" "k_min" answer, pMin := ← Held.array "signal.ShortTimeFFT" "p_min" answer, lowerBorderEnd := ← Held.array "signal.ShortTimeFFT" "lower_border_end" answer, facMagnitude := ← Held.array "signal.ShortTimeFFT" "fac_magnitude" answer, facPsd := ← Held.array "signal.ShortTimeFFT" "fac_psd" answer, onesidedFft := ← Held.array "signal.ShortTimeFFT" "onesided_fft" answer, invertible := ← Held.array "signal.ShortTimeFFT" "invertible" answer }
+
+/-- `shortTimeStft` (Python's `signal.short_time_stft`) with what the object holds. -/
+def ShortTimeFFT.stft (s : ShortTimeFFT) (x : NDArray) (p0 : Arg := .unset) (p1 : Arg := .unset) (kOffset : Arg := .unset) (padding : Arg := .unset) (axis : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.shortTimeStft (x := x) (p0 := p0) (p1 := p1) (kOffset := kOffset) (padding := padding) (axis := axis) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `shortTimeStft` (Python's `signal.short_time_stft`) with what the object holds. -/
+def ShortTimeFFT.stftDetrend (s : ShortTimeFFT) (x : NDArray) (detr : Arg := .unset) (p0 : Arg := .unset) (p1 : Arg := .unset) (kOffset : Arg := .unset) (padding : Arg := .unset) (axis : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.shortTimeStft (x := x) (detr := detr) (p0 := p0) (p1 := p1) (kOffset := kOffset) (padding := padding) (axis := axis) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `shortTimeSpectrogram` (Python's `signal.short_time_spectrogram`) with what the object holds. -/
+def ShortTimeFFT.spectrogram (s : ShortTimeFFT) (x : NDArray) (y : Option NDArray := Option.none) (detr : Arg := .unset) (p0 : Arg := .unset) (p1 : Arg := .unset) (kOffset : Arg := .unset) (padding : Arg := .unset) (axis : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.shortTimeSpectrogram (x := x) (y := y) (detr := detr) (p0 := p0) (p1 := p1) (kOffset := kOffset) (padding := padding) (axis := axis) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `shortTimeIstft` (Python's `signal.short_time_istft`) with what the object holds. -/
+def ShortTimeFFT.istft (s : ShortTimeFFT) (S : NDArray) (k0 : Arg := .unset) (k1 : Arg := .unset) (fAxis : Arg := .unset) (tAxis : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.shortTimeIstft (S := S) (k0 := k0) (k1 := k1) (fAxis := fAxis) (tAxis := tAxis) (win := s.win) (dualWin := (some s.dualWin)) (settings := s.settings) (device := s.device)
+
+/-- `stftPMax` (Python's `signal.stft_p_max`) with what the object holds. -/
+def ShortTimeFFT.pMax (s : ShortTimeFFT) (n : Arg) : IO Value :=
+  _root_.Mojolearn.Signal.stftPMax (n := n) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `stftKMax` (Python's `signal.stft_k_max`) with what the object holds. -/
+def ShortTimeFFT.kMax (s : ShortTimeFFT) (n : Arg) : IO Value :=
+  _root_.Mojolearn.Signal.stftKMax (n := n) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `stftPNum` (Python's `signal.stft_p_num`) with what the object holds. -/
+def ShortTimeFFT.pNum (s : ShortTimeFFT) (n : Arg) : IO Value :=
+  _root_.Mojolearn.Signal.stftPNum (n := n) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `stftUpperBorderBegin` (Python's `signal.stft_upper_border_begin`) with what the object holds. -/
+def ShortTimeFFT.upperBorderBegin (s : ShortTimeFFT) (n : Arg) : IO Value :=
+  _root_.Mojolearn.Signal.stftUpperBorderBegin (n := n) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `stftPRange` (Python's `signal.stft_p_range`) with what the object holds. -/
+def ShortTimeFFT.pRange (s : ShortTimeFFT) (n : Arg) (p0 : Arg := .unset) (p1 : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.stftPRange (n := n) (p0 := p0) (p1 := p1) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `stftT` (Python's `signal.stft_t`) with what the object holds. -/
+def ShortTimeFFT.t (s : ShortTimeFFT) (n : Arg) (p0 : Arg := .unset) (p1 : Arg := .unset) (kOffset : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.stftT (n := n) (p0 := p0) (p1 := p1) (kOffset := kOffset) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `stftNearestKP` (Python's `signal.stft_nearest_k_p`) with what the object holds. -/
+def ShortTimeFFT.nearestKP (s : ShortTimeFFT) (k : Arg) (left : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.stftNearestKP (k := k) (left := left) (settings := s.settings) (device := s.device)
+
+/-- `stftExtent` (Python's `signal.stft_extent`) with what the object holds. -/
+def ShortTimeFFT.extent (s : ShortTimeFFT) (n : Arg) (axesSeq : Arg := .unset) (centerBins : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.stftExtent (n := n) (axesSeq := axesSeq) (centerBins := centerBins) (win := s.win) (settings := s.settings) (device := s.device)
+
+/-- `stftScaled` (Python's `signal.stft_scaled`) with what the object holds: the changed object. -/
+def ShortTimeFFT.scaleTo (s : ShortTimeFFT) (scaling : Arg) : IO ShortTimeFFT := do
+  let answer ← _root_.Mojolearn.Signal.stftScaled (scaling := scaling) (win := s.win) (dualWin := (some s.dualWin)) (settings := s.settings) (device := s.device)
+  return { s with win := ← Held.array "signal.stft_scaled" "win" answer, dualWin := ← Held.array "signal.stft_scaled" "dual_win" answer, settings := ← Held.array "signal.stft_scaled" "settings" answer, hop := ← Held.array "signal.stft_scaled" "hop" answer, fs := ← Held.array "signal.stft_scaled" "fs" answer, mfft := ← Held.array "signal.stft_scaled" "mfft" answer, T := ← Held.array "signal.stft_scaled" "T" answer, deltaT := ← Held.array "signal.stft_scaled" "delta_t" answer, deltaF := ← Held.array "signal.stft_scaled" "delta_f" answer, f := ← Held.array "signal.stft_scaled" "f" answer, fPts := ← Held.array "signal.stft_scaled" "f_pts" answer, mNum := ← Held.array "signal.stft_scaled" "m_num" answer, mNumMid := ← Held.array "signal.stft_scaled" "m_num_mid" answer, kMin := ← Held.array "signal.stft_scaled" "k_min" answer, pMin := ← Held.array "signal.stft_scaled" "p_min" answer, lowerBorderEnd := ← Held.array "signal.stft_scaled" "lower_border_end" answer, facMagnitude := ← Held.array "signal.stft_scaled" "fac_magnitude" answer, facPsd := ← Held.array "signal.stft_scaled" "fac_psd" answer, onesidedFft := ← Held.array "signal.stft_scaled" "onesided_fft" answer, invertible := ← Held.array "signal.stft_scaled" "invertible" answer }
+
 /-- A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt=): continuous without a dt, discrete with one. Its responses take SciPy's arguments in SciPy's order (a discrete system's x0, t, n are X0, T, N here). Python's `signal.StateSpace`. -/
 def StateSpace.new (A : Option NDArray := Option.none) (B : Option NDArray := Option.none) (C : Option NDArray := Option.none) (D : Option NDArray := Option.none) (dt : Option NDArray := Option.none) (device : Arg := .unset) : IO StateSpace := do
   let answer ← _root_.Mojolearn.Signal.abcdNormalize (A := A) (B := B) (C := C) (D := D) (device := device)
@@ -1163,6 +1437,86 @@ def StateSpace.toSs (s : StateSpace) : IO StateSpace := do
 def StateSpace.toDiscrete (s : StateSpace) (dt : Arg) (method : Arg := .unset) (alpha : Arg := .unset) : IO StateSpace := do
   let answer ← _root_.Mojolearn.Signal.systemSsToDiscrete (newDt := dt) (method := method) (alpha := alpha) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
   return { s with A := ← Held.array "signal.system_ss_to_discrete" "A" answer, B := ← Held.array "signal.system_ss_to_discrete" "B" answer, C := ← Held.array "signal.system_ss_to_discrete" "C" answer, D := ← Held.array "signal.system_ss_to_discrete" "D" answer, dt := ← Held.array "signal.system_ss_to_discrete" "dt" answer }
+
+/-- `systemSeries` (Python's `signal.system_series`) with what the object holds. -/
+def StateSpace.series (s : StateSpace) (otherA : NDArray) (otherB : NDArray) (otherC : NDArray) (otherD : NDArray) (otherDt : Option NDArray := Option.none) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemSeries (otherA := otherA) (otherB := otherB) (otherC := otherC) (otherD := otherD) (otherDt := otherDt) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_series" "A" answer, B := ← Held.array "signal.system_series" "B" answer, C := ← Held.array "signal.system_series" "C" answer, D := ← Held.array "signal.system_series" "D" answer }
+
+/-- `systemParallel` (Python's `signal.system_parallel`) with what the object holds. -/
+def StateSpace.parallel (s : StateSpace) (otherA : NDArray) (otherB : NDArray) (otherC : NDArray) (otherD : NDArray) (otherDt : Option NDArray := Option.none) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemParallel (otherA := otherA) (otherB := otherB) (otherC := otherC) (otherD := otherD) (otherDt := otherDt) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_parallel" "A" answer, B := ← Held.array "signal.system_parallel" "B" answer, C := ← Held.array "signal.system_parallel" "C" answer, D := ← Held.array "signal.system_parallel" "D" answer }
+
+/-- `systemDifference` (Python's `signal.system_difference`) with what the object holds. -/
+def StateSpace.difference (s : StateSpace) (otherA : NDArray) (otherB : NDArray) (otherC : NDArray) (otherD : NDArray) (otherDt : Option NDArray := Option.none) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemDifference (otherA := otherA) (otherB := otherB) (otherC := otherC) (otherD := otherD) (otherDt := otherDt) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_difference" "A" answer, B := ← Held.array "signal.system_difference" "B" answer, C := ← Held.array "signal.system_difference" "C" answer, D := ← Held.array "signal.system_difference" "D" answer }
+
+/-- `systemScaled` (Python's `signal.system_scaled`) with what the object holds. -/
+def StateSpace.scaled (s : StateSpace) (K : NDArray) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemScaled (K := K) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_scaled" "A" answer, B := ← Held.array "signal.system_scaled" "B" answer, C := ← Held.array "signal.system_scaled" "C" answer, D := ← Held.array "signal.system_scaled" "D" answer }
+
+/-- `systemScaledOutput` (Python's `signal.system_scaled_output`) with what the object holds. -/
+def StateSpace.scaledOutput (s : StateSpace) (K : NDArray) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemScaledOutput (K := K) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_scaled_output" "A" answer, B := ← Held.array "signal.system_scaled_output" "B" answer, C := ← Held.array "signal.system_scaled_output" "C" answer, D := ← Held.array "signal.system_scaled_output" "D" answer }
+
+/-- `systemDivided` (Python's `signal.system_divided`) with what the object holds. -/
+def StateSpace.divided (s : StateSpace) (K : NDArray) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemDivided (K := K) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_divided" "A" answer, B := ← Held.array "signal.system_divided" "B" answer, C := ← Held.array "signal.system_divided" "C" answer, D := ← Held.array "signal.system_divided" "D" answer }
+
+/-- `systemOffset` (Python's `signal.system_offset`) with what the object holds. -/
+def StateSpace.offset (s : StateSpace) (K : NDArray) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemOffset (K := K) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_offset" "A" answer, B := ← Held.array "signal.system_offset" "B" answer, C := ← Held.array "signal.system_offset" "C" answer, D := ← Held.array "signal.system_offset" "D" answer }
+
+/-- `systemOffsetLess` (Python's `signal.system_offset_less`) with what the object holds. -/
+def StateSpace.offsetLess (s : StateSpace) (K : NDArray) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemOffsetLess (K := K) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_offset_less" "A" answer, B := ← Held.array "signal.system_offset_less" "B" answer, C := ← Held.array "signal.system_offset_less" "C" answer, D := ← Held.array "signal.system_offset_less" "D" answer }
+
+/-- `systemOffsetFrom` (Python's `signal.system_offset_from`) with what the object holds. -/
+def StateSpace.offsetFrom (s : StateSpace) (K : NDArray) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemOffsetFrom (K := K) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_offset_from" "A" answer, B := ← Held.array "signal.system_offset_from" "B" answer, C := ← Held.array "signal.system_offset_from" "C" answer, D := ← Held.array "signal.system_offset_from" "D" answer }
+
+/-- `systemNegated` (Python's `signal.system_negated`) with what the object holds. -/
+def StateSpace.negated (s : StateSpace) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemNegated (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_negated" "A" answer, B := ← Held.array "signal.system_negated" "B" answer, C := ← Held.array "signal.system_negated" "C" answer, D := ← Held.array "signal.system_negated" "D" answer }
+
+instance : HMul StateSpace StateSpace (IO StateSpace) where
+  hMul a b := a.series (otherA := b.A) (otherB := b.B) (otherC := b.C) (otherD := b.D) (otherDt := b.dt)
+
+instance : HMul StateSpace NDArray (IO StateSpace) where
+  hMul a k := a.scaled k
+
+instance : HMul NDArray StateSpace (IO StateSpace) where
+  hMul k a := a.scaledOutput k
+
+instance : HAdd StateSpace StateSpace (IO StateSpace) where
+  hAdd a b := a.parallel (otherA := b.A) (otherB := b.B) (otherC := b.C) (otherD := b.D) (otherDt := b.dt)
+
+instance : HAdd StateSpace NDArray (IO StateSpace) where
+  hAdd a k := a.offset k
+
+instance : HAdd NDArray StateSpace (IO StateSpace) where
+  hAdd k a := a.offset k
+
+instance : HSub StateSpace StateSpace (IO StateSpace) where
+  hSub a b := a.difference (otherA := b.A) (otherB := b.B) (otherC := b.C) (otherD := b.D) (otherDt := b.dt)
+
+instance : HSub StateSpace NDArray (IO StateSpace) where
+  hSub a k := a.offsetLess k
+
+instance : HSub NDArray StateSpace (IO StateSpace) where
+  hSub k a := a.offsetFrom k
+
+instance : HDiv StateSpace NDArray (IO StateSpace) where
+  hDiv a k := a.divided k
 
 /-- The discrete Fourier transform of signals of length n at m frequencies of one range, SciPy's ZoomFFT(n, fn, m, fs=, endpoint=), called with a signal and axis=; points() gives the points it samples at. Python's `signal.ZoomFFT`. -/
 def ZoomFFT.new (n : Arg) (fn : Arg) (m : Arg := .unset) (fs : Arg := .unset) (endpoint : Arg := .unset) (device : Arg := .unset) : IO ZoomFFT := do
@@ -1265,6 +1619,21 @@ def ZerosPolesGain.toDiscrete (s : ZerosPolesGain) (dt : Arg) (method : Arg := .
   let answer ← _root_.Mojolearn.Signal.systemZpkToDiscrete (newDt := dt) (method := method) (alpha := alpha) (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (dt := s.dt) (device := s.device)
   return { s with zeros := ← Held.array "signal.system_zpk_to_discrete" "zeros" answer, poles := ← Held.array "signal.system_zpk_to_discrete" "poles" answer, gain := ← Held.array "signal.system_zpk_to_discrete" "gain" answer, dt := ← Held.array "signal.system_zpk_to_discrete" "dt" answer }
 
+/-- short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual. Arrays: `dualWin` (F64/C128). Python's `signal.stft_from_dual`; returns its output (several: `Value.fields` by name: win, dual_win, settings, hop, fs, mfft, T, delta_t, delta_f, f, f_pts, m_num, m_num_mid, k_min, p_min, lower_border_end, fac_magnitude, fac_psd, onesided_fft, invertible). They are held by the `ShortTimeFFT` it returns. -/
+def stftFromDual (dualWin : NDArray) (hop : Arg) (fs : Arg) (fftMode : Arg := .unset) (mfft : Arg := .unset) (scaleTo : Arg := .unset) (phaseShift : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO ShortTimeFFT := do
+  let answer ← Runtime.function 1137 "signal.stft_from_dual" (#[("dual_win", (Option.some dualWin))]) (Runtime.given #[("hop", hop), ("fs", fs), ("fft_mode", fftMode), ("mfft", mfft), ("scale_to", scaleTo), ("phase_shift", phaseShift), ("device", device)] kwargs)
+  return { device := device, win := ← Held.array "signal.stft_from_dual" "win" answer, dualWin := ← Held.array "signal.stft_from_dual" "dual_win" answer, settings := ← Held.array "signal.stft_from_dual" "settings" answer, hop := ← Held.array "signal.stft_from_dual" "hop" answer, fs := ← Held.array "signal.stft_from_dual" "fs" answer, mfft := ← Held.array "signal.stft_from_dual" "mfft" answer, T := ← Held.array "signal.stft_from_dual" "T" answer, deltaT := ← Held.array "signal.stft_from_dual" "delta_t" answer, deltaF := ← Held.array "signal.stft_from_dual" "delta_f" answer, f := ← Held.array "signal.stft_from_dual" "f" answer, fPts := ← Held.array "signal.stft_from_dual" "f_pts" answer, mNum := ← Held.array "signal.stft_from_dual" "m_num" answer, mNumMid := ← Held.array "signal.stft_from_dual" "m_num_mid" answer, kMin := ← Held.array "signal.stft_from_dual" "k_min" answer, pMin := ← Held.array "signal.stft_from_dual" "p_min" answer, lowerBorderEnd := ← Held.array "signal.stft_from_dual" "lower_border_end" answer, facMagnitude := ← Held.array "signal.stft_from_dual" "fac_magnitude" answer, facPsd := ← Held.array "signal.stft_from_dual" "fac_psd" answer, onesidedFft := ← Held.array "signal.stft_from_dual" "onesided_fft" answer, invertible := ← Held.array "signal.stft_from_dual" "invertible" answer }
+
+/-- short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window. Python's `signal.stft_from_window`; returns its output (several: `Value.fields` by name: win, dual_win, settings, hop, fs, mfft, T, delta_t, delta_f, f, f_pts, m_num, m_num_mid, k_min, p_min, lower_border_end, fac_magnitude, fac_psd, onesided_fft, invertible). They are held by the `ShortTimeFFT` it returns. -/
+def stftFromWindow (winParam : Arg) (fs : Arg) (nperseg : Arg) (noverlap : Arg) (symmetricWin : Arg := .unset) (fftMode : Arg := .unset) (mfft : Arg := .unset) (scaleTo : Arg := .unset) (phaseShift : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO ShortTimeFFT := do
+  let answer ← Runtime.function 1138 "signal.stft_from_window" (#[]) (Runtime.given #[("win_param", winParam), ("fs", fs), ("nperseg", nperseg), ("noverlap", noverlap), ("symmetric_win", symmetricWin), ("fft_mode", fftMode), ("mfft", mfft), ("scale_to", scaleTo), ("phase_shift", phaseShift), ("device", device)] kwargs)
+  return { device := device, win := ← Held.array "signal.stft_from_window" "win" answer, dualWin := ← Held.array "signal.stft_from_window" "dual_win" answer, settings := ← Held.array "signal.stft_from_window" "settings" answer, hop := ← Held.array "signal.stft_from_window" "hop" answer, fs := ← Held.array "signal.stft_from_window" "fs" answer, mfft := ← Held.array "signal.stft_from_window" "mfft" answer, T := ← Held.array "signal.stft_from_window" "T" answer, deltaT := ← Held.array "signal.stft_from_window" "delta_t" answer, deltaF := ← Held.array "signal.stft_from_window" "delta_f" answer, f := ← Held.array "signal.stft_from_window" "f" answer, fPts := ← Held.array "signal.stft_from_window" "f_pts" answer, mNum := ← Held.array "signal.stft_from_window" "m_num" answer, mNumMid := ← Held.array "signal.stft_from_window" "m_num_mid" answer, kMin := ← Held.array "signal.stft_from_window" "k_min" answer, pMin := ← Held.array "signal.stft_from_window" "p_min" answer, lowerBorderEnd := ← Held.array "signal.stft_from_window" "lower_border_end" answer, facMagnitude := ← Held.array "signal.stft_from_window" "fac_magnitude" answer, facPsd := ← Held.array "signal.stft_from_window" "fac_psd" answer, onesidedFft := ← Held.array "signal.stft_from_window" "onesided_fft" answer, invertible := ← Held.array "signal.stft_from_window" "invertible" answer }
+
+/-- short_time_fft of the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy. Arrays: `desiredWin` (F64/C128). Python's `signal.stft_from_win_equals_dual`; returns its output (several: `Value.fields` by name: win, dual_win, settings, hop, fs, mfft, T, delta_t, delta_f, f, f_pts, m_num, m_num_mid, k_min, p_min, lower_border_end, fac_magnitude, fac_psd, onesided_fft, invertible). They are held by the `ShortTimeFFT` it returns. -/
+def stftFromWinEqualsDual (desiredWin : NDArray) (hop : Arg) (fs : Arg) (fftMode : Arg := .unset) (mfft : Arg := .unset) (scaleTo : Arg := .unset) (phaseShift : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO ShortTimeFFT := do
+  let answer ← Runtime.function 1139 "signal.stft_from_win_equals_dual" (#[("desired_win", (Option.some desiredWin))]) (Runtime.given #[("hop", hop), ("fs", fs), ("fft_mode", fftMode), ("mfft", mfft), ("scale_to", scaleTo), ("phase_shift", phaseShift), ("device", device)] kwargs)
+  return { device := device, win := ← Held.array "signal.stft_from_win_equals_dual" "win" answer, dualWin := ← Held.array "signal.stft_from_win_equals_dual" "dual_win" answer, settings := ← Held.array "signal.stft_from_win_equals_dual" "settings" answer, hop := ← Held.array "signal.stft_from_win_equals_dual" "hop" answer, fs := ← Held.array "signal.stft_from_win_equals_dual" "fs" answer, mfft := ← Held.array "signal.stft_from_win_equals_dual" "mfft" answer, T := ← Held.array "signal.stft_from_win_equals_dual" "T" answer, deltaT := ← Held.array "signal.stft_from_win_equals_dual" "delta_t" answer, deltaF := ← Held.array "signal.stft_from_win_equals_dual" "delta_f" answer, f := ← Held.array "signal.stft_from_win_equals_dual" "f" answer, fPts := ← Held.array "signal.stft_from_win_equals_dual" "f_pts" answer, mNum := ← Held.array "signal.stft_from_win_equals_dual" "m_num" answer, mNumMid := ← Held.array "signal.stft_from_win_equals_dual" "m_num_mid" answer, kMin := ← Held.array "signal.stft_from_win_equals_dual" "k_min" answer, pMin := ← Held.array "signal.stft_from_win_equals_dual" "p_min" answer, lowerBorderEnd := ← Held.array "signal.stft_from_win_equals_dual" "lower_border_end" answer, facMagnitude := ← Held.array "signal.stft_from_win_equals_dual" "fac_magnitude" answer, facPsd := ← Held.array "signal.stft_from_win_equals_dual" "fac_psd" answer, onesidedFft := ← Held.array "signal.stft_from_win_equals_dual" "onesided_fft" answer, invertible := ← Held.array "signal.stft_from_win_equals_dual" "invertible" answer }
+
 /-- A continuous linear system by its items, SciPy's lti(*system): lti(num, den), lti(zeros, poles, gain) or lti(A, B, C, D). It holds the state-space form of any of them (SciPy the form given); to_tf() and to_zpk() answer the others. Python's `signal.lti`. -/
 def lti.new (first : NDArray) (second : NDArray) (third : Option NDArray := Option.none) (fourth : Option NDArray := Option.none) (device : Arg := .unset) : IO StateSpace := do
   let answer ← _root_.Mojolearn.Signal.systemStates (first := first) (second := second) (third := third) (fourth := fourth) (device := device)
@@ -1326,7 +1695,7 @@ end Mojolearn.Sparse.Linalg
 
 namespace Mojolearn.Spatial
 
-/-- A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32. Make it with `cKDTree.new`. -/
+/-- A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points. Make it with `cKDTree.new`. -/
 structure cKDTree where
   data : NDArray
   leafsize : Arg := .unset
@@ -1341,8 +1710,9 @@ structure Rectangle where
   device : Arg := .unset
   maxes : NDArray
   mins : NDArray
+  bounds : NDArray
 
-/-- A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32. Python's `spatial.cKDTree`. -/
+/-- A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points. Python's `spatial.cKDTree`. -/
 def cKDTree.new (data : NDArray) (leafsize : Arg := .unset) (compactNodes : Arg := .unset) (copyData : Arg := .unset) (balancedTree : Arg := .unset) (boxsize : Arg := .unset) (device : Arg := .unset) : IO cKDTree := do
   return { data := data, leafsize := leafsize, compactNodes := compactNodes, copyData := copyData, balancedTree := balancedTree, boxsize := boxsize, device := device }
 
@@ -1363,17 +1733,20 @@ def cKDTree.queryPairs (s : cKDTree) (r : NDArray) (p : Arg := .unset) (eps : Ar
   _root_.Mojolearn.Spatial.kdtreeQueryPairs (data := s.data) (r := r) (p := p) (eps := eps) (outputType := outputType) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
 
 /-- `kdtreeCountNeighbors` (Python's `spatial.kdtree_count_neighbors`) with what the object holds. -/
-def cKDTree.countNeighbors (s : cKDTree) (other : NDArray) (r : NDArray) (p : Arg := .unset) (weights : Arg := .unset) (cumulative : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Spatial.kdtreeCountNeighbors (data := s.data) (other := other) (r := r) (p := p) (weights := weights) (cumulative := cumulative) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
+def cKDTree.countNeighbors (s : cKDTree) (other : NDArray) (r : NDArray) (p : Arg := .unset) (weights : Option NDArray := Option.none) (otherWeights : Option NDArray := Option.none) (cumulative : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.kdtreeCountNeighbors (data := s.data) (other := other) (r := r) (p := p) (weights := weights) (otherWeights := otherWeights) (cumulative := cumulative) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
 
 /-- `kdtreeSparseDistanceMatrix` (Python's `spatial.kdtree_sparse_distance_matrix`) with what the object holds. -/
 def cKDTree.sparseDistanceMatrix (s : cKDTree) (other : NDArray) (maxDistance : Arg) (p : Arg := .unset) (outputType : Arg := .unset) : IO Value :=
   _root_.Mojolearn.Spatial.kdtreeSparseDistanceMatrix (data := s.data) (other := other) (maxDistance := maxDistance) (p := p) (outputType := outputType) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
 
+instance : Coe cKDTree NDArray := ⟨fun s => s.data⟩
+instance : Coe cKDTree (Option NDArray) := ⟨fun s => some s.data⟩
+
 /-- A hyperrectangle, the product of intervals (scipy.spatial.Rectangle(maxes, mins)): it holds its upper and lower bounds, the greater and the lesser of the two numbers given along each axis, and answers its volume, its two parts at a split and its distances to points and to another rectangle. Python's `spatial.Rectangle`. -/
 def Rectangle.new (maxes : NDArray) (mins : NDArray) (device : Arg := .unset) : IO Rectangle := do
   let answer ← _root_.Mojolearn.Spatial.rectangle (maxes := maxes) (mins := mins) (device := device)
-  return { device := device, maxes := ← Held.array "spatial.Rectangle" "maxes" answer, mins := ← Held.array "spatial.Rectangle" "mins" answer }
+  return { device := device, maxes := ← Held.array "spatial.Rectangle" "maxes" answer, mins := ← Held.array "spatial.Rectangle" "mins" answer, bounds := ← Held.array "spatial.Rectangle" "bounds" answer }
 
 /-- `rectangleVolume` (Python's `spatial.rectangle_volume`) with what the object holds. -/
 def Rectangle.volume (s : Rectangle) : IO Value :=
@@ -1392,12 +1765,15 @@ def Rectangle.maxDistancePoint (s : Rectangle) (x : NDArray) (p : Arg := .unset)
   _root_.Mojolearn.Spatial.rectangleMaxDistancePoint (maxes := s.maxes) (mins := s.mins) (x := x) (p := p) (device := s.device)
 
 /-- `rectangleMinDistanceRectangle` (Python's `spatial.rectangle_min_distance_rectangle`) with what the object holds. -/
-def Rectangle.minDistanceRectangle (s : Rectangle) (otherMaxes : NDArray) (otherMins : NDArray) (p : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Spatial.rectangleMinDistanceRectangle (maxes := s.maxes) (mins := s.mins) (otherMaxes := otherMaxes) (otherMins := otherMins) (p := p) (device := s.device)
+def Rectangle.minDistanceRectangle (s : Rectangle) (other : NDArray) (p : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.rectangleMinDistanceRectangle (maxes := s.maxes) (mins := s.mins) (other := other) (p := p) (device := s.device)
 
 /-- `rectangleMaxDistanceRectangle` (Python's `spatial.rectangle_max_distance_rectangle`) with what the object holds. -/
-def Rectangle.maxDistanceRectangle (s : Rectangle) (otherMaxes : NDArray) (otherMins : NDArray) (p : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Spatial.rectangleMaxDistanceRectangle (maxes := s.maxes) (mins := s.mins) (otherMaxes := otherMaxes) (otherMins := otherMins) (p := p) (device := s.device)
+def Rectangle.maxDistanceRectangle (s : Rectangle) (other : NDArray) (p : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.rectangleMaxDistanceRectangle (maxes := s.maxes) (mins := s.mins) (other := other) (p := p) (device := s.device)
+
+instance : Coe Rectangle NDArray := ⟨fun s => s.bounds⟩
+instance : Coe Rectangle (Option NDArray) := ⟨fun s => some s.bounds⟩
 
 /-- A k-d tree for quick nearest-neighbour lookup (scipy.spatial.KDTree, in SciPy a cKDTree under the older name): the same object, with the same methods. Python's `spatial.KDTree`. -/
 def KDTree.new (data : NDArray) (leafsize : Arg := .unset) (compactNodes : Arg := .unset) (copyData : Arg := .unset) (balancedTree : Arg := .unset) (boxsize : Arg := .unset) (device : Arg := .unset) : IO cKDTree := do
@@ -1978,7 +2354,7 @@ def CensoredData.numCensored (s : CensoredData) : IO Value :=
 
 /-- The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4. Arrays: `diagonal` (F64). Python's `stats.covariance_from_diagonal`; returns its output. They are held by the `Covariance` it returns. -/
 def covarianceFromDiagonal (diagonal : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
-  let answer ← Runtime.function 1929 "stats.covariance_from_diagonal" (#[("diagonal", (Option.some diagonal))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 1977 "stats.covariance_from_diagonal" (#[("diagonal", (Option.some diagonal))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_diagonal" "parts" answer }
 
 /-- The normal distribution of mean mu and standard deviation sigma, scipy.stats.Normal(mu=0, sigma=1), used as any UnivariateDistribution. Python's `stats.Normal`. -/
@@ -1988,7 +2364,7 @@ def Normal.new (mu : Option NDArray := Option.none) (sigma : Option NDArray := O
 
 /-- The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2, 1). Arrays: `precision` (F64), `covariance` (F64, optional). Python's `stats.covariance_from_precision`; returns its output. They are held by the `Covariance` it returns. -/
 def covarianceFromPrecision (precision : NDArray) (covariance : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
-  let answer ← Runtime.function 1930 "stats.covariance_from_precision" (Runtime.pushOptionalArray (#[("precision", (Option.some precision))]) "covariance" covariance) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 1978 "stats.covariance_from_precision" (Runtime.pushOptionalArray (#[("precision", (Option.some precision))]) "covariance" covariance) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_precision" "parts" answer }
 
 /-- The uniform distribution from a to b, scipy.stats.Uniform(a=, b=), used as any UnivariateDistribution. Python's `stats.Uniform`. -/
@@ -1998,7 +2374,7 @@ def Uniform_.new (a : NDArray) (b : NDArray) (device : Arg := .unset) : IO Univa
 
 /-- The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2). Arrays: `cholesky` (F64). Python's `stats.covariance_from_cholesky`; returns its output. They are held by the `Covariance` it returns. -/
 def covarianceFromCholesky (cholesky : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
-  let answer ← Runtime.function 1931 "stats.covariance_from_cholesky" (#[("cholesky", (Option.some cholesky))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 1979 "stats.covariance_from_cholesky" (#[("cholesky", (Option.some cholesky))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_cholesky" "parts" answer }
 
 /-- The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Python's `stats.Logistic`. -/
@@ -2008,7 +2384,7 @@ def Logistic_.new (device : Arg := .unset) : IO UnivariateDistribution := do
 
 /-- The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, covariance_rank is 1. Arrays: `eigenvalues` (F64), `eigenvectors` (F64). Python's `stats.covariance_from_eigendecomposition`; returns its output. They are held by the `Covariance` it returns. -/
 def covarianceFromEigendecomposition (eigenvalues : NDArray) (eigenvectors : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
-  let answer ← Runtime.function 1932 "stats.covariance_from_eigendecomposition" (#[("eigenvalues", (Option.some eigenvalues)), ("eigenvectors", (Option.some eigenvectors))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 1980 "stats.covariance_from_eigendecomposition" (#[("eigenvalues", (Option.some eigenvalues)), ("eigenvectors", (Option.some eigenvectors))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_eigendecomposition" "parts" answer }
 
 /-- The binomial distribution of n trials with probability p, scipy.stats.Binomial(n=, p=), used as any UnivariateDistribution; it is discrete, so it is not transformed. Python's `stats.Binomial`. -/
@@ -2023,47 +2399,47 @@ def Mixture.new (components : Array NDArray) (weights : Option NDArray := Option
 
 /-- A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: distribution_mean(make_distribution('gamma', 2)) is 2. Arrays: `shape1` (F64, optional), `shape2` (F64, optional), `shape3` (F64, optional), `shape4` (F64, optional), `loc` (F64, optional), `scale` (F64, optional). Python's `stats.make_distribution`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
 def makeDistribution (dist : Arg) (shape1 : Option NDArray := Option.none) (shape2 : Option NDArray := Option.none) (shape3 : Option NDArray := Option.none) (shape4 : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3557 "stats.make_distribution" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "shape1" shape1) "shape2" shape2) "shape3" shape3) "shape4" shape4) "loc" loc) "scale" scale) (Runtime.given #[("dist", dist), ("device", device)] kwargs)
+  let answer ← Runtime.function 3606 "stats.make_distribution" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "shape1" shape1) "shape2" shape2) "shape3" shape3) "shape4" shape4) "loc" loc) "scale" scale) (Runtime.given #[("dist", dist), ("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.make_distribution" "law" answer }
 
 /-- The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745. Arrays: `X` (F64), `lb` (F64, optional), `ub` (F64, optional). Python's `stats.truncate`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
 def truncate (X : NDArray) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3566 "stats.truncate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "lb" lb) "ub" ub) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3615 "stats.truncate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "lb" lb) "ub" ub) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.truncate" "law" answer }
 
 /-- The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3. Arrays: `law` (F64), `r` (F64), `n` (F64). Python's `stats.order_statistic`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
 def orderStatistic (law : NDArray) (r : NDArray) (n : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3567 "stats.order_statistic" (#[("law", (Option.some law)), ("r", (Option.some r)), ("n", (Option.some n))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3616 "stats.order_statistic" (#[("law", (Option.some law)), ("r", (Option.some r)), ("n", (Option.some n))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.order_statistic" "law" answer }
 
 /-- The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0. Arrays: `law` (F64). Python's `stats.abs`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
 def abs (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3568 "stats.abs" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3617 "stats.abs" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.abs" "law" answer }
 
 /-- The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1. Arrays: `law` (F64). Python's `stats.exp`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
 def exp (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3569 "stats.exp" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3618 "stats.exp" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.exp" "law" answer }
 
 /-- The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1. Arrays: `law` (F64). Python's `stats.log`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
 def log (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3570 "stats.log" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3619 "stats.log" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.log" "law" answer }
 
 /-- censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]]. Arrays: `x` (F64), `censored` (F64). Python's `stats.right_censored`; returns its output. They are held by the `CensoredData` it returns. -/
 def rightCensored (x : NDArray) (censored : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
-  let answer ← Runtime.function 3562 "stats.right_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3611 "stats.right_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, interval := ← Held.array "stats.right_censored" "interval" answer }
 
 /-- censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below. Arrays: `x` (F64), `censored` (F64). Python's `stats.left_censored`; returns its output. They are held by the `CensoredData` it returns. -/
 def leftCensored (x : NDArray) (censored : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
-  let answer ← Runtime.function 3563 "stats.left_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3612 "stats.left_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, interval := ← Held.array "stats.left_censored" "interval" answer }
 
 /-- censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side. Arrays: `low` (F64), `high` (F64). Python's `stats.interval_censored`; returns its output. They are held by the `CensoredData` it returns. -/
 def intervalCensored (low : NDArray) (high : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
-  let answer ← Runtime.function 3564 "stats.interval_censored" (#[("low", (Option.some low)), ("high", (Option.some high))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3613 "stats.interval_censored" (#[("low", (Option.some low)), ("high", (Option.some high))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, interval := ← Held.array "stats.interval_censored" "interval" answer }
 
 end Mojolearn.Stats

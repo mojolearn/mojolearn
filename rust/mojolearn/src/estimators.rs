@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 433088897667061109;
+pub const SCHEMA_HASH: i64 = 541061364024460837;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -39141,6 +39141,226 @@ impl PoissonDisk {
     }
 
     crate::runtime::estimator_members!("PoissonDisk", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
+    NonlinearConstraint,
+    /// The builder of [`NonlinearConstraint`]: one setter per parameter of the Python class `NonlinearConstraint`.
+    NonlinearConstraintBuilder, c"NonlinearConstraint", plain
+}
+
+impl NonlinearConstraintBuilder {
+    crate::runtime::setters! {
+        #[doc = " The constrained values, a function of the variables. Python default: `None`; required."] fun(impl Into<Value>) c"fun" => |value| value.into();
+        #[doc = " The lower side, one number or one a value of fun; -inf (or None) is no lower side. Python default: `None`."] lb(impl Into<Value>) c"lb" => |value| value.into();
+        #[doc = " The upper side, likewise; inf (or None) is no upper side. Python default: `None`."] ub(impl Into<Value>) c"ub" => |value| value.into();
+        #[doc = " How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says. Python default: `'2-point'`."] jac(Option<&str>) c"jac" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default keeps an approximation by BFGS. Python default: `None`."] hess(Option<&str>) c"hess" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Python default: `None`."] keep_feasible(impl Into<Value>) c"keep_feasible" => |value| value.into();
+    }
+
+}
+
+impl NonlinearConstraint {
+    crate::runtime::estimator_members!("NonlinearConstraint", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Broyden's first Jacobian approximation with its parameters (a specification), SciPy's BroydenFirst(alpha, reduction_method, max_rank): root's jac with method='broyden1', and inside InverseJacobian the preconditioner of 'krylov'.
+    BroydenFirst,
+    /// The builder of [`BroydenFirst`]: one setter per parameter of the Python class `BroydenFirst`.
+    BroydenFirstBuilder, c"BroydenFirst", plain
+}
+
+impl BroydenFirstBuilder {
+    crate::runtime::setters! {
+        #[doc = " The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts. Python default: `'restart'`."] reduction_method(&str) c"reduction_method" => |value| Value::Text(value.to_owned());
+        #[doc = " The most updates kept; None keeps every one. Python default: `None`."] max_rank(Option<i64>) c"max_rank" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+    }
+
+}
+
+impl BroydenFirst {
+    crate::runtime::estimator_members!("BroydenFirst", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Broyden's second Jacobian approximation with its parameters (a specification), as BroydenFirst: root's jac with method='broyden2'.
+    BroydenSecond,
+    /// The builder of [`BroydenSecond`]: one setter per parameter of the Python class `BroydenSecond`.
+    BroydenSecondBuilder, c"BroydenSecond", plain
+}
+
+impl BroydenSecondBuilder {
+    crate::runtime::setters! {
+        #[doc = " The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts. Python default: `'restart'`."] reduction_method(&str) c"reduction_method" => |value| Value::Text(value.to_owned());
+        #[doc = " The most updates kept; None keeps every one. Python default: `None`."] max_rank(Option<i64>) c"max_rank" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+    }
+
+}
+
+impl BroydenSecond {
+    crate::runtime::estimator_members!("BroydenSecond", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Anderson mixing's Jacobian approximation with its parameters (a specification), SciPy's Anderson(alpha, w0, M): root's jac with method='anderson'.
+    Anderson,
+    /// The builder of [`Anderson`]: one setter per parameter of the Python class `Anderson`.
+    AndersonBuilder, c"Anderson", plain
+}
+
+impl AndersonBuilder {
+    crate::runtime::setters! {
+        #[doc = " The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The regularization of the small least squares, against the diagonal's size. Python default: `0.01`."] w0(f64) c"w0" => |value| Value::Float(value);
+        #[doc = " The steps remembered. Python default: `5`."] m(i64) c"M" => |value| Value::Int(value);
+    }
+
+}
+
+impl Anderson {
+    crate::runtime::estimator_members!("Anderson", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The diagonal Broyden approximation with its parameter (a specification), SciPy's DiagBroyden(alpha): root's jac with method='diagbroyden', or inside InverseJacobian.
+    DiagBroyden,
+    /// The builder of [`DiagBroyden`]: one setter per parameter of the Python class `DiagBroyden`.
+    DiagBroydenBuilder, c"DiagBroyden", plain
+}
+
+impl DiagBroydenBuilder {
+    crate::runtime::setters! {
+        #[doc = " The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+    }
+
+}
+
+impl DiagBroyden {
+    crate::runtime::estimator_members!("DiagBroyden", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The scalar Jacobian approximation -1 / alpha (a specification), SciPy's LinearMixing(alpha): root's jac with method='linearmixing', or inside InverseJacobian.
+    LinearMixing,
+    /// The builder of [`LinearMixing`]: one setter per parameter of the Python class `LinearMixing`.
+    LinearMixingBuilder, c"LinearMixing", plain
+}
+
+impl LinearMixingBuilder {
+    crate::runtime::setters! {
+        #[doc = " The Jacobian is -1 / alpha at every variable; None: guessed from the start. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+    }
+
+}
+
+impl LinearMixing {
+    crate::runtime::estimator_members!("LinearMixing", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The tuned diagonal Jacobian approximation with its parameters (a specification), SciPy's ExcitingMixing(alpha, alphamax): root's jac with method='excitingmixing', or inside InverseJacobian.
+    ExcitingMixing,
+    /// The builder of [`ExcitingMixing`]: one setter per parameter of the Python class `ExcitingMixing`.
+    ExcitingMixingBuilder, c"ExcitingMixing", plain
+}
+
+impl ExcitingMixingBuilder {
+    crate::runtime::setters! {
+        #[doc = " The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The diagonal's entries are kept in [alpha, alphamax]. Python default: `1.0`."] alphamax(f64) c"alphamax" => |value| Value::Float(value);
+    }
+
+}
+
+impl ExcitingMixing {
+    crate::runtime::estimator_members!("ExcitingMixing", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact.
+    KrylovJacobian,
+    /// The builder of [`KrylovJacobian`]: one setter per parameter of the Python class `KrylovJacobian`.
+    KrylovJacobianBuilder, c"KrylovJacobian", plain
+}
+
+impl KrylovJacobianBuilder {
+    crate::runtime::setters! {
+        #[doc = " SciPy's step of the differences: the products are exact here, so it changes nothing. Python default: `None`."] rdiff(Option<f64>) c"rdiff" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The solver of the Newton steps. Python default: `'lgmres'`."] method(&str) c"method" => |value| Value::Text(value.to_owned());
+        #[doc = " The most iterations of one inner solve. Python default: `20`."] inner_maxiter(i64) c"inner_maxiter" => |value| Value::Int(value);
+        #[doc = " The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like. Python default: `None`."] inner_m(impl Into<Value>) c"inner_M" => |value| value.into();
+        #[doc = " 'lgmres': the corrections carried from one Newton step to the next. Python default: `10`."] outer_k(i64) c"outer_k" => |value| Value::Int(value);
+    }
+
+}
+
+impl KrylovJacobian {
+    crate::runtime::estimator_members!("KrylovJacobian", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner inner_M of newton_krylov, of root's 'krylov' and of KrylovJacobian. jacobian is any of the approximations, updated after every step of the iteration: BroydenFirst, BroydenSecond, Anderson, DiagBroyden, LinearMixing, ExcitingMixing, or a KrylovJacobian without an inner_M of its own, whose inverse is an inner solve.
+    InverseJacobian,
+    /// The builder of [`InverseJacobian`]: one setter per parameter of the Python class `InverseJacobian`.
+    InverseJacobianBuilder, c"InverseJacobian", plain
+}
+
+impl InverseJacobianBuilder {
+    crate::runtime::setters! {
+        #[doc = " The approximation to invert. Python default: `None`; required."] jacobian(impl Into<Value>) c"jacobian" => |value| value.into();
+    }
+
+}
+
+impl InverseJacobian {
+    crate::runtime::estimator_members!("InverseJacobian", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result.
+    BootstrapMethod,
+    /// The builder of [`BootstrapMethod`]: one setter per parameter of the Python class `BootstrapMethod`.
+    BootstrapMethodBuilder, c"BootstrapMethod", plain
+}
+
+impl BootstrapMethodBuilder {
+    crate::runtime::setters! {
+        #[doc = " The number of resamples drawn. Python default: `9999`."] n_resamples(i64) c"n_resamples" => |value| Value::Int(value);
+        #[doc = " The number of resamples held in memory at once; it does not change the answer. None: all of them. Python default: `None`."] batch(Option<i64>) c"batch" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Seed of the resamples (the legacy name of rng). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " The interval: 'BCa' (bias-corrected and accelerated), 'percentile' or 'basic'. Python default: `'BCa'`."] method(&str) c"method" => |value| Value::Text(value.to_owned());
+        #[doc = " Seed of the resamples. None uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Python default: `None`."] rng(impl Into<Value>) c"rng" => |value| value.into();
+    }
+
+}
+
+impl BootstrapMethod {
+    crate::runtime::estimator_members!("BootstrapMethod", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }

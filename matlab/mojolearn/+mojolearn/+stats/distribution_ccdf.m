@@ -1,5 +1,5 @@
 function varargout = distribution_ccdf(varargin)
-%DISTRIBUTION_CCDF  Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, never formed as 1 less the other. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
+%DISTRIBUTION_CCDF  Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
 %   [result] = mojolearn.stats.distribution_ccdf(law, x, y, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     law: an array (F64).
@@ -7,7 +7,7 @@ function varargout = distribution_ccdf(varargin)
 %     y: an array (F64), optional.
 %     loc: an array (F64), optional.
 %     scale: an array (F64), optional.
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How it is computed. None: by the formula, with two arguments by addition. 'formula': the quantity's own formula. 'logexp': the exponential of its logarithm, or the logarithm of the probability. 'complement': 1 less the lower tail, which loses a small upper tail. 'addition' (of two arguments only): the lower tail at the first and the upper tail at the second (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

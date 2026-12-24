@@ -7,324 +7,324 @@ import Mojolearn.Runtime
 
 namespace Mojolearn.Special
 
+/-- The incomplete elliptic integral of the second kind, E(phi, m), the integral of sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipeinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipeinc(0.5, 1.0) is sin(0.5) = 0.479425538604203. Arrays: `phi` (F32/F64), `m` (F32/F64). Python's `special.ellipeinc`; returns its output. -/
+def ellipeinc (phi : NDArray) (m : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1440 "special.ellipeinc" (#[("phi", (Option.some phi)), ("m", (Option.some m))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Jacobi's elliptic functions of a real u at the parameter 0 <= m <= 1, element by element over the broadcast arguments (scipy.special.ellipj): sn, cn, dn and the amplitude ph, in that order, with sn = sin(ph) and cn = cos(ph). NaN for another m. About 1e-15 for u within a period or so; for a large u the error grows with u. Example: ellipj(1.0, 1.0) is (tanh(1), 1 / cosh(1), 1 / cosh(1), 0.8657694832396586). Arrays: `u` (F32/F64), `m` (F32/F64). Python's `special.ellipj`; returns its output (several: `Value.fields` by name: sn, cn, dn, ph). -/
+def ellipj (u : NDArray) (m : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1441 "special.ellipj" (#[("u", (Option.some u)), ("m", (Option.some m))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Carlson's degenerate symmetric elliptic integral RC(x, y) = RF(x, y, y), element by element over the broadcast arguments (scipy.special.elliprc); its Cauchy principal value for y < 0. NaN for x < 0, inf at y = 0. A few units in the last place. Example: elliprc(0.0, 1.0) is pi / 2. Arrays: `x` (F32/F64/C64/C128), `y` (F32/F64/C64/C128). Python's `special.elliprc`; returns its output. -/
+def elliprc (x : NDArray) (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1442 "special.elliprc" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element by element over the broadcast arguments (scipy.special.elliprd): symmetric in x and y, of which at most one is 0. NaN for a negative argument, inf at z = 0. A few units in the last place. Example: elliprd(4.0, 4.0, 4.0) is 0.125. Arrays: `x` (F32/F64/C64/C128), `y` (F32/F64/C64/C128), `z` (F32/F64/C64/C128). Python's `special.elliprd`; returns its output. -/
+def elliprd (x : NDArray) (y : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1443 "special.elliprd" (#[("x", (Option.some x)), ("y", (Option.some y)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Carlson's completely symmetric elliptic integral of the first kind, RF(x, y, z), element by element over the broadcast arguments (scipy.special.elliprf). At most one argument is 0 (inf for two), NaN for a negative one. A few units in the last place. Example: elliprf(0.0, 1.0, 1.0) is pi / 2. Arrays: `x` (F32/F64/C64/C128), `y` (F32/F64/C64/C128), `z` (F32/F64/C64/C128). Python's `special.elliprf`; returns its output. -/
+def elliprf (x : NDArray) (y : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1444 "special.elliprf" (#[("x", (Option.some x)), ("y", (Option.some y)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z), element by element over the broadcast arguments (scipy.special.elliprg). NaN for a negative argument. A few units in the last place. Example: elliprg(0.0, 1.0, 1.0) is pi / 4. Arrays: `x` (F32/F64/C64/C128), `y` (F32/F64/C64/C128), `z` (F32/F64/C64/C128). Python's `special.elliprg`; returns its output. -/
+def elliprg (x : NDArray) (y : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1445 "special.elliprg" (#[("x", (Option.some x)), ("y", (Option.some y)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Complex arguments give complex values where the method reaches the function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125. Arrays: `x` (F32/F64/C64/C128), `y` (F32/F64/C64/C128), `z` (F32/F64/C64/C128), `p` (F32/F64/C64/C128). Python's `special.elliprj`; returns its output. -/
+def elliprj (x : NDArray) (y : NDArray) (z : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1446 "special.elliprj" (#[("x", (Option.some x)), ("y", (Option.some y)), ("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k k!), element by element over the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14 relative where the function does not oscillate; for a large negative z the error is relative to the size of its oscillation. Example: hyp0f1(0.5, 0.25) is cosh(1) = 1.5430806348152437. Arrays: `v` (F32/F64), `z` (F32/F64/C64/C128). Python's `special.hyp0f1`; returns its output. -/
+def hyp0f1 (v : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1447 "special.hyp0f1" (#[("v", (Option.some v)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Kummer's confluent hypergeometric function 1F1(a; b; x), the sum of (a)_k x^k / ((b)_k k!), element by element over the broadcast arguments (scipy.special.hyp1f1), of real arguments. inf at b = 0, -1, -2, ..., except for the polynomial of a whole a with b <= a <= 0. About 1e-14 relative away from its zeros for parameters up to some hundreds, falling with their size. NaN where a series or recurrence would pass its limit (parameters or arguments above some 1e5). Example: hyp1f1(1.0, 2.0, 1.0) is e - 1 = 1.718281828459045. Arrays: `a` (F32/F64), `b` (F32/F64), `x` (F32/F64/C64/C128). Python's `special.hyp1f1`; returns its output. -/
+def hyp1f1 (a : NDArray) (b : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1448 "special.hyp1f1" (#[("a", (Option.some a)), ("b", (Option.some b)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of the side the sign of the zero imaginary part names. For a real z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906. Arrays: `a` (F32/F64), `b` (F32/F64), `c` (F32/F64), `z` (F32/F64/C64/C128). Python's `special.hyp2f1`; returns its output. -/
+def hyp2f1 (a : NDArray) (b : NDArray) (c : NDArray) (z : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1449 "special.hyp2f1" (#[("a", (Option.some a)), ("b", (Option.some b)), ("c", (Option.some c)), ("z", (Option.some z))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- Tricomi's confluent hypergeometric function U(a, b, x), the solution of Kummer's equation that behaves as x^(-a) at infinity, element by element over the broadcast arguments (scipy.special.hyperu), of x >= 0. NaN for x < 0. About 1e-14 relative for moderate parameters, growing with their size. Example: hyperu(2.0, 3.0, 2.0) is 2^-2 = 0.25. Arrays: `a` (F32/F64), `b` (F32/F64), `x` (F32/F64). Python's `special.hyperu`; returns its output. -/
+def hyperu (a : NDArray) (b : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1450 "special.hyperu" (#[("a", (Option.some a)), ("b", (Option.some b)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]). Arrays: `n` (F32/F64), `z` (F32/F64/C64/C128). Python's `special.lqn`; returns its output (several: `Value.fields` by name: Qn_z, Qn_d_z). -/
+def lqn (n : NDArray) (z : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1451 "special.lqn" (#[("n", (Option.some n)), ("z", (Option.some z))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- The Kelvin function ber(x), the real part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.ber). The error is about 1e-15 times the size of the oscillation, exp(x / sqrt(2)). Example: ber(1.0) is 0.98438178122. Arrays: `x` (F32/F64). Python's `special.ber`; returns its output. -/
+def ber (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1452 "special.ber" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The Kelvin function bei(x), the imaginary part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.bei). As ber. Example: bei(1.0) is 0.24956604004. Arrays: `x` (F32/F64). Python's `special.bei`; returns its output. -/
+def bei (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1453 "special.bei" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The Kelvin function ker(x), the real part of K_0(x exp(pi i / 4)), element by element (scipy.special.ker): inf at 0, NaN for x < 0. The error is about 1e-15 times the size exp(-x / sqrt(2)). Example: ker(1.0) is 0.28670620874. Arrays: `x` (F32/F64). Python's `special.ker`; returns its output. -/
+def ker (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1454 "special.ker" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The Kelvin function kei(x), the imaginary part of K_0(x exp(pi i / 4)), element by element (scipy.special.kei): -pi / 4 at 0, NaN for x < 0. As ker. Example: kei(1.0) is -0.49499463652. Arrays: `x` (F32/F64). Python's `special.kei`; returns its output. -/
+def kei (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1455 "special.kei" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The derivative of the Kelvin function ber, element by element (scipy.special.berp). As ber. Example: berp(1.0) is -0.06244575214. Arrays: `x` (F32/F64). Python's `special.berp`; returns its output. -/
+def berp (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1456 "special.berp" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The derivative of the Kelvin function bei, element by element (scipy.special.beip). As ber. Example: beip(1.0) is 0.49739651147. Arrays: `x` (F32/F64). Python's `special.beip`; returns its output. -/
+def beip (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1457 "special.beip" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The derivative of the Kelvin function ker, element by element (scipy.special.kerp): -inf at 0, NaN for x < 0. As ker. Example: kerp(1.0) is -0.6946038911. Arrays: `x` (F32/F64). Python's `special.kerp`; returns its output. -/
+def kerp (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1458 "special.kerp" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The derivative of the Kelvin function kei, element by element (scipy.special.keip): 0 at 0, NaN for x < 0. As ker. Example: keip(1.0) is 0.3523699134. Arrays: `x` (F32/F64). Python's `special.keip`; returns its output. -/
+def keip (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1459 "special.keip" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker. Arrays: `x` (F32/F64). Python's `special.kelvin`; returns its output (several: `Value.fields` by name: Be, Ke, Bep, Kep). -/
+def kelvin (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1460 "special.kelvin" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766). Arrays: `x` (F32/F64). Python's `special.itj0y0`; returns its output (several: `Value.fields` by name: ij0, iy0). -/
+def itj0y0 (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1461 "special.itj0y0" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: it2j0y0(1.0) is (0.121165247, 0.3952729017). Arrays: `x` (F32/F64). Python's `special.it2j0y0`; returns its output (several: `Value.fields` by name: ij0, iy0). -/
+def it2j0y0 (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1462 "special.it2j0y0" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486). Arrays: `x` (F32/F64). Python's `special.iti0k0`; returns its output (several: `Value.fields` by name: ii0, ik0). -/
+def iti0k0 (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1463 "special.iti0k0" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: it2i0k0(1.0) is (0.1289794425, 0.2085182909). Arrays: `x` (F32/F64). Python's `special.it2i0k0`; returns its output (several: `Value.fields` by name: ii0, ik0). -/
+def it2i0k0 (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1464 "special.it2i0k0" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The integral of the Struve function H_0 from 0 to x, element by element (scipy.special.itstruve0), even in x. About 1e-15 relative. Example: itstruve0(1.0) is 0.3010904267. Arrays: `x` (F32/F64). Python's `special.itstruve0`; returns its output. -/
+def itstruve0 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1465 "special.itstruve0" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The integral of H_0(t) / t from x to infinity, element by element (scipy.special.it2struve0): pi / 2 at 0. About 1e-15 absolute. Example: it2struve0(1.0) is 0.9571973506. Arrays: `x` (F32/F64). Python's `special.it2struve0`; returns its output. -/
+def it2struve0 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1466 "special.it2struve0" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The integral of the modified Struve function L_0 from 0 to x, element by element (scipy.special.itmodstruve0), even in x. About 1e-15 relative. Example: itmodstruve0(1.0) is 0.3364726286. Arrays: `x` (F32/F64). Python's `special.itmodstruve0`; returns its output. -/
+def itmodstruve0 (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1467 "special.itmodstruve0" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The weighted integral of a Bessel function, int_0^1 x^lmb J_nu(2 a x) dx, element by element over the broadcast arguments (scipy.special.besselpoly). For a < 0 nu must be whole (NaN otherwise). NaN for |a| above 3015. About 1e-14 absolute. Example: besselpoly(1.0, 1.0, 0.0) is J_1(2) / 2 = 0.2883624038784367. Arrays: `a` (F32/F64), `lmb` (F32/F64), `nu` (F32/F64). Python's `special.besselpoly`; returns its output. -/
+def besselpoly (a : NDArray) (lmb : NDArray) (nu : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1468 "special.besselpoly" (#[("a", (Option.some a)), ("lmb", (Option.some lmb)), ("nu", (Option.some nu))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]). Arrays: `nt` (F32/F64). Python's `special.jnjnp_zeros`; returns its output (several: `Value.fields` by name: zo, n, m, t). -/
+def jnjnpZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1469 "special.jnjnp_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). Orders and whole degrees up to 10^6; NaN beyond them, for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658. Arrays: `m` (F32/F64), `v` (F32/F64), `x` (F32/F64). Python's `special.lpmv`; returns its output. -/
+def lpmv (m : NDArray) (v : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1470 "special.lpmv" (#[("m", (Option.some m)), ("v", (Option.some v)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Degrees up to 10^6, NaN beyond. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375]. Arrays: `n` (F32/F64), `z` (F32/F64/C64/C128). Python's `special.legendre_p`; returns its output. -/
+def legendreP (n : NDArray) (z : NDArray) (diffN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1471 "special.legendre_p" (#[("n", (Option.some n)), ("z", (Option.some z))]) (Runtime.given #[("diff_n", diffN), ("device", device)] kwargs)
+
+/-- The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]]. Arrays: `n` (F32/F64), `z` (F32/F64/C64/C128). Python's `special.legendre_p_all`; returns its output. -/
+def legendrePAll (n : NDArray) (z : NDArray) (diffN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1472 "special.legendre_p_all" (#[("n", (Option.some n)), ("z", (Option.some z))]) (Runtime.given #[("diff_n", diffN), ("device", device)] kwargs)
+
+/-- The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. Degrees up to 10^6; NaN beyond, and where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658]. Arrays: `n` (F32/F64), `m` (F32/F64), `z` (F32/F64/C64/C128), `branchCut` (F32/F64, optional). Python's `special.assoc_legendre_p`; returns its output. -/
+def assocLegendreP (n : NDArray) (m : NDArray) (z : NDArray) (branchCut : Option NDArray := Option.none) (norm : Arg := .unset) (diffN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1473 "special.assoc_legendre_p" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("m", (Option.some m)), ("z", (Option.some z))]) "branch_cut" branchCut) (Runtime.given #[("norm", norm), ("diff_n", diffN), ("device", device)] kwargs)
+
+/-- The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. As assoc_legendre_p. Arrays: `n` (F32/F64), `m` (F32/F64), `z` (F32/F64/C64/C128), `branchCut` (F32/F64, optional). Python's `special.assoc_legendre_p_all`; returns its output. -/
+def assocLegendrePAll (n : NDArray) (m : NDArray) (z : NDArray) (branchCut : Option NDArray := Option.none) (norm : Arg := .unset) (diffN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1474 "special.assoc_legendre_p_all" (Runtime.pushOptionalArray (#[("n", (Option.some n)), ("m", (Option.some m)), ("z", (Option.some z))]) "branch_cut" branchCut) (Runtime.given #[("norm", norm), ("diff_n", diffN), ("device", device)] kwargs)
+
+/-- The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n. Degrees up to 10^6, NaN beyond. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199]. Arrays: `n` (F32/F64), `m` (F32/F64), `theta` (F32/F64). Python's `special.sph_legendre_p`; returns its output. -/
+def sphLegendreP (n : NDArray) (m : NDArray) (theta : NDArray) (diffN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1475 "special.sph_legendre_p" (#[("n", (Option.some n)), ("m", (Option.some m)), ("theta", (Option.some theta))]) (Runtime.given #[("diff_n", diffN), ("device", device)] kwargs)
+
+/-- The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. As sph_legendre_p. Arrays: `n` (F32/F64), `m` (F32/F64), `theta` (F32/F64). Python's `special.sph_legendre_p_all`; returns its output. -/
+def sphLegendrePAll (n : NDArray) (m : NDArray) (theta : NDArray) (diffN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1476 "special.sph_legendre_p_all" (#[("n", (Option.some n)), ("m", (Option.some m)), ("theta", (Option.some theta))]) (Runtime.given #[("diff_n", diffN), ("device", device)] kwargs)
+
+/-- The spherical harmonic Y_n^m(theta, phi), theta the polar and phi the azimuthal angle, complex, over the broadcast arguments (scipy.special.sph_harm_y). With diff_n 1 or 2 also its gradient in (theta, phi), of shape (..., 2), and with diff_n 2 its Hessian, of shape (..., 2, 2), as SciPy returns them. As sph_legendre_p. Example: sph_harm_y(0, 0, 0.0, 0.0) is 0.28209479177387814+0j. Arrays: `n` (F32/F64), `m` (F32/F64), `theta` (F32/F64), `phi` (F32/F64). Python's `special.sph_harm_y`; returns its output (several: `Value.fields` by name: result, gradient, hessian). -/
+def sphHarmY (n : NDArray) (m : NDArray) (theta : NDArray) (phi : NDArray) (diffN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1477 "special.sph_harm_y" (#[("n", (Option.some n)), ("m", (Option.some m)), ("theta", (Option.some theta)), ("phi", (Option.some phi))]) (Runtime.given #[("diff_n", diffN), ("device", device)] kwargs)
+
+/-- The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y. Arrays: `n` (F32/F64), `m` (F32/F64), `theta` (F32/F64), `phi` (F32/F64). Python's `special.sph_harm_y_all`; returns its output (several: `Value.fields` by name: result, gradient, hessian). -/
+def sphHarmYAll (n : NDArray) (m : NDArray) (theta : NDArray) (phi : NDArray) (diffN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1478 "special.sph_harm_y_all" (#[("n", (Option.some n)), ("m", (Option.some m)), ("theta", (Option.some theta)), ("phi", (Option.some phi))]) (Runtime.given #[("diff_n", diffN), ("device", device)] kwargs)
+
+/-- Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0). Arrays: `a` (F32), `b` (F32, optional). Python's `special.logsumexp`; returns its output (several: `Value.fields` by name: res, sgn). -/
+def logsumexp (a : NDArray) (axis : Arg := .unset) (b : Option NDArray := Option.none) (keepdims : Arg := .unset) (returnSign : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1479 "special.logsumexp" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "b" b) (Runtime.given #[("axis", axis), ("keepdims", keepdims), ("return_sign", returnSign), ("device", device)] kwargs)
+
+/-- Compute the softmax function, exp(x) / sum(exp(x)) along the given axes, with the maximum subtracted first so large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12, 13, 3]], axis=1)[0] is [0.105877, 0.0642177, 0.0475736, 0.782332]. Arrays: `x` (F32). Python's `special.softmax`; returns its output. -/
+def softmax (x : NDArray) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1480 "special.softmax" (#[("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
+
+/-- Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not finite the shift is 0, as SciPy's. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf]. Arrays: `x` (F32). Python's `special.log_softmax`; returns its output. -/
+def logSoftmax (x : NDArray) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1481 "special.log_softmax" (#[("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
+
+/-- The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10. Arrays: `x` (F32/F64/C64/C128). Python's `special.log_ndtr`; returns its output. -/
+def logNdtr (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1482 "special.log_ndtr" (#[("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791. Arrays: `m` (F32/F64), `q` (F32/F64), `x` (F32/F64). Python's `special.mathieu_modcem1`; returns its output (several: `Value.fields` by name: y, yp). -/
+def mathieuModcem1 (m : NDArray) (q : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1483 "special.mathieu_modcem1" (#[("m", (Option.some m)), ("q", (Option.some q)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1. Arrays: `m` (F32/F64), `q` (F32/F64), `x` (F32/F64). Python's `special.mathieu_modsem1`; returns its output (several: `Value.fields` by name: y, yp). -/
+def mathieuModsem1 (m : NDArray) (q : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1484 "special.mathieu_modsem1" (#[("m", (Option.some m)), ("q", (Option.some q)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has the Wronskian 2 / pi. Arrays: `m` (F32/F64), `q` (F32/F64), `x` (F32/F64). Python's `special.mathieu_modcem2`; returns its output (several: `Value.fields` by name: y, yp). -/
+def mathieuModcem2 (m : NDArray) (q : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1485 "special.mathieu_modcem2" (#[("m", (Option.some m)), ("q", (Option.some q)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2. Arrays: `m` (F32/F64), `q` (F32/F64), `x` (F32/F64). Python's `special.mathieu_modsem2`; returns its output (several: `Value.fields` by name: y, yp). -/
+def mathieuModsem2 (m : NDArray) (q : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1486 "special.mathieu_modsem2" (#[("m", (Option.some m)), ("q", (Option.some q)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
+/-- The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)). Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64), `x` (F32/F64). Python's `special.pro_rad2`; returns its output (several: `Value.fields` by name: s, sp). -/
+def proRad2 (m : NDArray) (n : NDArray) (c : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 1487 "special.pro_rad2" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+
 /-- The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the Wronskian 1 / (c (x^2 + 1)). Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64), `x` (F32/F64). Python's `special.obl_rad2`; returns its output (several: `Value.fields` by name: s, sp). -/
 def oblRad2 (m : NDArray) (n : NDArray) (c : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1440 "special.obl_rad2" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1488 "special.obl_rad2" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1_cv). Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64), `cv` (F32/F64), `x` (F32/F64). Python's `special.pro_ang1_cv`; returns its output (several: `Value.fields` by name: s, sp). -/
 def proAng1Cv (m : NDArray) (n : NDArray) (c : NDArray) (cv : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1441 "special.pro_ang1_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1489 "special.pro_ang1_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv). Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64), `cv` (F32/F64), `x` (F32/F64). Python's `special.obl_ang1_cv`; returns its output (several: `Value.fields` by name: s, sp). -/
 def oblAng1Cv (m : NDArray) (n : NDArray) (c : NDArray) (cv : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1442 "special.obl_ang1_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1490 "special.obl_ang1_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1_cv). Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64), `cv` (F32/F64), `x` (F32/F64). Python's `special.pro_rad1_cv`; returns its output (several: `Value.fields` by name: s, sp). -/
 def proRad1Cv (m : NDArray) (n : NDArray) (c : NDArray) (cv : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1443 "special.pro_rad1_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1491 "special.pro_rad1_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1_cv). Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64), `cv` (F32/F64), `x` (F32/F64). Python's `special.obl_rad1_cv`; returns its output (several: `Value.fields` by name: s, sp). -/
 def oblRad1Cv (m : NDArray) (n : NDArray) (c : NDArray) (cv : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1444 "special.obl_rad1_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1492 "special.obl_rad1_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2_cv). Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64), `cv` (F32/F64), `x` (F32/F64). Python's `special.pro_rad2_cv`; returns its output (several: `Value.fields` by name: s, sp). -/
 def proRad2Cv (m : NDArray) (n : NDArray) (c : NDArray) (cv : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1445 "special.pro_rad2_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1493 "special.pro_rad2_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2_cv). Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64), `cv` (F32/F64), `x` (F32/F64). Python's `special.obl_rad2_cv`; returns its output (several: `Value.fields` by name: s, sp). -/
 def oblRad2Cv (m : NDArray) (n : NDArray) (c : NDArray) (cv : NDArray) (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1446 "special.obl_rad2_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1494 "special.obl_rad2_cv" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c)), ("cv", (Option.some cv)), ("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6]. Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64). Python's `special.pro_cv_seq`; returns its output. -/
 def proCvSeq (m : NDArray) (n : NDArray) (c : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1447 "special.pro_cv_seq" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1495 "special.pro_cv_seq" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq. Arrays: `m` (F32/F64), `n` (F32/F64), `c` (F32/F64). Python's `special.obl_cv_seq`; returns its output. -/
 def oblCvSeq (m : NDArray) (n : NDArray) (c : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1448 "special.obl_cv_seq" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1496 "special.obl_cv_seq" (#[("m", (Option.some m)), ("n", (Option.some n)), ("c", (Option.some c))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros. Arrays: `m` (F32/F64), `q` (F32/F64). Python's `special.mathieu_even_coef`; returns its output. -/
 def mathieuEvenCoef (m : NDArray) (q : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1449 "special.mathieu_even_coef" (#[("m", (Option.some m)), ("q", (Option.some q))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1497 "special.mathieu_even_coef" (#[("m", (Option.some m)), ("q", (Option.some q))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1. Arrays: `m` (F32/F64), `q` (F32/F64). Python's `special.mathieu_odd_coef`; returns its output. -/
 def mathieuOddCoef (m : NDArray) (q : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1450 "special.mathieu_odd_coef" (#[("m", (Option.some m)), ("q", (Option.some q))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1498 "special.mathieu_odd_coef" (#[("m", (Option.some m)), ("q", (Option.some q))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5). Arrays: `x` (F32/F64). Python's `special.modfresnelp`; returns its output (several: `Value.fields` by name: f, k). -/
 def modfresnelp (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1451 "special.modfresnelp" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1499 "special.modfresnelp" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm). Arrays: `x` (F32/F64). Python's `special.modfresnelm`; returns its output (several: `Value.fields` by name: f, k). -/
 def modfresnelm (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1452 "special.modfresnelm" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1500 "special.modfresnelm" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0. Arrays: `x` (F32/F64). Python's `special.itairy`; returns its output (several: `Value.fields` by name: Apt, Bpt, Ant, Bnt). -/
 def itairy (x : NDArray) (out : Arg := .unset) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1453 "special.itairy" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1501 "special.itairy" (#[("x", (Option.some x))]) (Runtime.given #[("out", out), ("where", «where»), ("casting", casting), ("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros). Arrays: `nt` (F32/F64). Python's `special.ber_zeros`; returns its output. -/
 def berZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1454 "special.ber_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1502 "special.ber_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros). Arrays: `nt` (F32/F64). Python's `special.bei_zeros`; returns its output. -/
 def beiZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1455 "special.bei_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1503 "special.bei_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros). Arrays: `nt` (F32/F64). Python's `special.ker_zeros`; returns its output. -/
 def kerZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1456 "special.ker_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1504 "special.ker_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros). Arrays: `nt` (F32/F64). Python's `special.kei_zeros`; returns its output. -/
 def keiZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1457 "special.kei_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1505 "special.kei_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros). Arrays: `nt` (F32/F64). Python's `special.berp_zeros`; returns its output. -/
 def berpZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1458 "special.berp_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1506 "special.berp_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros). Arrays: `nt` (F32/F64). Python's `special.beip_zeros`; returns its output. -/
 def beipZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1459 "special.beip_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1507 "special.beip_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros). Arrays: `nt` (F32/F64). Python's `special.kerp_zeros`; returns its output. -/
 def kerpZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1460 "special.kerp_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1508 "special.kerp_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros). Arrays: `nt` (F32/F64). Python's `special.keip_zeros`; returns its output. -/
 def keipZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1461 "special.keip_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1509 "special.keip_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros). Arrays: `nt` (F32/F64). Python's `special.kelvin_zeros`; returns its output (several: `Value.fields` by name: ber, bei, ker, kei, berp, beip, kerp, keip). -/
 def kelvinZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1462 "special.kelvin_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1510 "special.kelvin_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j]. Arrays: `nt` (F32/F64). Python's `special.erf_zeros`; returns its output. -/
 def erfZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1463 "special.erf_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1511 "special.erf_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros). Arrays: `nt` (F32/F64). Python's `special.fresnelc_zeros`; returns its output. -/
 def fresnelcZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1464 "special.fresnelc_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1512 "special.fresnelc_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros). Arrays: `nt` (F32/F64). Python's `special.fresnels_zeros`; returns its output. -/
 def fresnelsZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1465 "special.fresnels_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1513 "special.fresnels_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros). Arrays: `nt` (F32/F64). Python's `special.fresnel_zeros`; returns its output (several: `Value.fields` by name: zeros_sine, zeros_cosine). -/
 def fresnelZeros (nt : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1466 "special.fresnel_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 1514 "special.fresnel_zeros" (#[("nt", (Option.some nt))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]). Arrays: `n` (F32/F64). Python's `special.roots_chebyc`; returns its output (several: `Value.fields` by name: x, w, mu). -/
 def rootsChebyc (n : NDArray) (mu : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1467 "special.roots_chebyc" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
+  Runtime.function 1515 "special.roots_chebyc" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
 
 /-- The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]). Arrays: `n` (F32/F64). Python's `special.roots_chebys`; returns its output (several: `Value.fields` by name: x, w, mu). -/
 def rootsChebys (n : NDArray) (mu : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1468 "special.roots_chebys" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
+  Runtime.function 1516 "special.roots_chebys" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
 
 /-- The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]). Arrays: `n` (F32/F64). Python's `special.roots_sh_legendre`; returns its output (several: `Value.fields` by name: x, w, mu). -/
 def rootsShLegendre (n : NDArray) (mu : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1469 "special.roots_sh_legendre" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
+  Runtime.function 1517 "special.roots_sh_legendre" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
 
 /-- The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]). Arrays: `n` (F32/F64). Python's `special.roots_sh_chebyt`; returns its output (several: `Value.fields` by name: x, w, mu). -/
 def rootsShChebyt (n : NDArray) (mu : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1470 "special.roots_sh_chebyt" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
+  Runtime.function 1518 "special.roots_sh_chebyt" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
 
 /-- The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]). Arrays: `n` (F32/F64). Python's `special.roots_sh_chebyu`; returns its output (several: `Value.fields` by name: x, w, mu). -/
 def rootsShChebyu (n : NDArray) (mu : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1471 "special.roots_sh_chebyu" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
-
-/-- The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]). Arrays: `n` (F32/F64), `p1` (F32/F64), `q1` (F32/F64). Python's `special.roots_sh_jacobi`; returns its output (several: `Value.fields` by name: x, w, mu). -/
-def rootsShJacobi (n : NDArray) (p1 : NDArray) (q1 : NDArray) (mu : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1472 "special.roots_sh_jacobi" (#[("n", (Option.some n)), ("p1", (Option.some p1)), ("q1", (Option.some q1))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
-
-/-- The associated (generalized) Laguerre polynomial of degree n and order k at x, element by element over the broadcast arguments (scipy.special.assoc_laguerre): eval_genlaguerre(n, k, x) with its arguments in the older order. Example: assoc_laguerre(1.0, 1, 2) is 2.0. Arrays: `x` (F32/F64/C64/C128), `n` (F32/F64), `k` (F32/F64, optional). Python's `special.assoc_laguerre`; returns its output. -/
-def assocLaguerre (x : NDArray) (n : NDArray) (k : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1473 "special.assoc_laguerre" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("n", (Option.some n))]) "k" k) (Runtime.given #[("device", device)] kwargs)
-
-/-- The periodic sinc function, or Dirichlet kernel, sin(n x / 2) / (n sin(x / 2)), element by element over the broadcast arguments (scipy.special.diric); 1 or -1 at the whole turns, NaN for an n that is no whole number above 0. Example: diric(pi, 3) is -1/3. Arrays: `x` (F32/F64), `n` (F32/F64). Python's `special.diric`; returns its output. -/
-def diric (x : NDArray) (n : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1474 "special.diric" (#[("x", (Option.some x)), ("n", (Option.some n))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75. Arrays: `x` (F32/F64), `lmbda` (F32/F64). Python's `special.tklmbda`; returns its output. -/
-def tklmbda (x : NDArray) (lmbda : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1475 "special.tklmbda" (#[("x", (Option.some x)), ("lmbda", (Option.some lmbda))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)]. Arrays: `v` (F32/F64), `x` (F32/F64). Python's `special.lmbda`; returns its output (several: `Value.fields` by name: vl, dl). -/
-def lmbda (v : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1476 "special.lmbda" (#[("v", (Option.some v)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]). Arrays: `n` (F32/F64), `x` (F32/F64). Python's `special.riccati_jn`; returns its output (several: `Value.fields` by name: jn, jnp). -/
-def riccatiJn (n : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1477 "special.riccati_jn" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]). Arrays: `n` (F32/F64), `x` (F32/F64). Python's `special.riccati_yn`; returns its output (several: `Value.fields` by name: yn, ynp). -/
-def riccatiYn (n : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1478 "special.riccati_yn" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]). Arrays: `v` (F32/F64), `x` (F32/F64). Python's `special.pbdv_seq`; returns its output (several: `Value.fields` by name: dv, dp). -/
-def pbdvSeq (v : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1479 "special.pbdv_seq" (#[("v", (Option.some v)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq. Arrays: `v` (F32/F64), `x` (F32/F64). Python's `special.pbvv_seq`; returns its output (several: `Value.fields` by name: dv, dp). -/
-def pbvvSeq (v : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1480 "special.pbvv_seq" (#[("v", (Option.some v)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]). Arrays: `n` (F32/F64), `z` (F32/F64/C64/C128). Python's `special.pbdn_seq`; returns its output (several: `Value.fields` by name: dv, dp). -/
-def pbdnSeq (n : NDArray) (z : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1481 "special.pbdn_seq" (#[("n", (Option.some n)), ("z", (Option.some z))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]). Arrays: `m` (F32/F64), `n` (F32/F64), `z` (F32/F64/C64/C128). Python's `special.lqmn`; returns its output (several: `Value.fields` by name: Qmn_z, Qmn_d_z). -/
-def lqmn (m : NDArray) (n : NDArray) (z : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1482 "special.lqmn" (#[("m", (Option.some m)), ("n", (Option.some n)), ("z", (Option.some z))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 1000, the error relative to the function's largest size in s's interval; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5. Arrays: `h2` (F32/F64), `k2` (F32/F64), `n` (F32/F64), `p` (F32/F64), `s` (F32/F64). Python's `special.ellip_harm`; returns its output. -/
-def ellipHarm (h2 : NDArray) (k2 : NDArray) (n : NDArray) (p : NDArray) (s : NDArray) (signm : Arg := .unset) (signn : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1483 "special.ellip_harm" (#[("h2", (Option.some h2)), ("k2", (Option.some k2)), ("n", (Option.some n)), ("p", (Option.some p)), ("s", (Option.some s))]) (Runtime.given #[("signm", signm), ("signn", signn), ("device", device)] kwargs)
-
-/-- The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 1000, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686. Arrays: `h2` (F32/F64), `k2` (F32/F64), `n` (F32/F64), `p` (F32/F64), `s` (F32/F64). Python's `special.ellip_harm_2`; returns its output. -/
-def ellipHarm2 (h2 : NDArray) (k2 : NDArray) (n : NDArray) (p : NDArray) (s : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1484 "special.ellip_harm_2" (#[("h2", (Option.some h2)), ("k2", (Option.some k2)), ("n", (Option.some n)), ("p", (Option.some p)), ("s", (Option.some s))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 1000, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi. Arrays: `h2` (F32/F64), `k2` (F32/F64), `n` (F32/F64), `p` (F32/F64). Python's `special.ellip_normal`; returns its output. -/
-def ellipNormal (h2 : NDArray) (k2 : NDArray) (n : NDArray) (p : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1485 "special.ellip_normal" (#[("h2", (Option.some h2)), ("k2", (Option.some k2)), ("n", (Option.some n)), ("p", (Option.some p))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope. Arrays: `y` (F32/F64), `n` (F32/F64), `p` (F32/F64). Python's `special.bdtrik`; returns its output. -/
-def bdtrik (y : NDArray) (n : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1486 "special.bdtrik" (#[("y", (Option.some y)), ("n", (Option.some n)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik. Arrays: `k` (F32/F64), `y` (F32/F64), `p` (F32/F64). Python's `special.bdtrin`; returns its output. -/
-def bdtrin (k : NDArray) (y : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1487 "special.bdtrin" (#[("k", (Option.some k)), ("y", (Option.some y)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0. Arrays: `p` (F32/F64), `b` (F32/F64), `x` (F32/F64). Python's `special.btdtria`; returns its output. -/
-def btdtria (p : NDArray) (b : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1488 "special.btdtria" (#[("p", (Option.some p)), ("b", (Option.some b)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0. Arrays: `a` (F32/F64), `p` (F32/F64), `x` (F32/F64). Python's `special.btdtrib`; returns its output. -/
-def btdtrib (a : NDArray) (p : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1489 "special.btdtrib" (#[("a", (Option.some a)), ("p", (Option.some p)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik. Arrays: `dfn` (F32/F64), `p` (F32/F64), `x` (F32/F64). Python's `special.fdtridfd`; returns its output. -/
-def fdtridfd (dfn : NDArray) (p : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1490 "special.fdtridfd" (#[("dfn", (Option.some dfn)), ("p", (Option.some p)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik. Arrays: `y` (F32/F64), `n` (F32/F64), `p` (F32/F64). Python's `special.nbdtrik`; returns its output. -/
-def nbdtrik (y : NDArray) (n : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1491 "special.nbdtrik" (#[("y", (Option.some y)), ("n", (Option.some n)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik. Arrays: `k` (F32/F64), `y` (F32/F64), `p` (F32/F64). Python's `special.nbdtrin`; returns its output. -/
-def nbdtrin (k : NDArray) (y : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1492 "special.nbdtrin" (#[("k", (Option.some k)), ("y", (Option.some y)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0) is 1.0. Arrays: `p` (F32/F64), `t` (F32/F64). Python's `special.stdtridf`; returns its output. -/
-def stdtridf (p : NDArray) (t : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1493 "special.stdtridf" (#[("p", (Option.some p)), ("t", (Option.some t))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrib). As bdtrik. Arrays: `a` (F32/F64), `p` (F32/F64), `x` (F32/F64). Python's `special.gdtrib`; returns its output. -/
-def gdtrib (a : NDArray) (p : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1494 "special.gdtrib" (#[("a", (Option.some a)), ("p", (Option.some p)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik. Arrays: `p` (F32/F64), `m` (F32/F64). Python's `special.pdtrik`; returns its output. -/
-def pdtrik (p : NDArray) (m : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1495 "special.pdtrik" (#[("p", (Option.some p)), ("m", (Option.some m))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv). As bdtrik. Arrays: `p` (F32/F64), `x` (F32/F64). Python's `special.chdtriv`; returns its output. -/
-def chdtriv (p : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1496 "special.chdtriv" (#[("p", (Option.some p)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf. Arrays: `x` (F32/F64), `df` (F32/F64), `nc` (F32/F64). Python's `special.chndtr`; returns its output. -/
-def chndtr (x : NDArray) (df : NDArray) (nc : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1497 "special.chndtr" (#[("x", (Option.some x)), ("df", (Option.some df)), ("nc", (Option.some nc))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix). As bdtrik. Arrays: `p` (F32/F64), `df` (F32/F64), `nc` (F32/F64). Python's `special.chndtrix`; returns its output. -/
-def chndtrix (p : NDArray) (df : NDArray) (nc : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1498 "special.chndtrix" (#[("p", (Option.some p)), ("df", (Option.some df)), ("nc", (Option.some nc))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtridf). As bdtrik. Arrays: `x` (F32/F64), `p` (F32/F64), `nc` (F32/F64). Python's `special.chndtridf`; returns its output. -/
-def chndtridf (x : NDArray) (p : NDArray) (nc : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1499 "special.chndtridf" (#[("x", (Option.some x)), ("p", (Option.some p)), ("nc", (Option.some nc))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrinc). As bdtrik. Arrays: `x` (F32/F64), `df` (F32/F64), `p` (F32/F64). Python's `special.chndtrinc`; returns its output. -/
-def chndtrinc (x : NDArray) (df : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1500 "special.chndtrinc" (#[("x", (Option.some x)), ("df", (Option.some df)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The distribution function of the noncentral t distribution, element by element over the broadcast arguments (scipy.special.nctdtr); the body of stats.nct.cdf. Arrays: `df` (F32/F64), `nc` (F32/F64), `t` (F32/F64). Python's `special.nctdtr`; returns its output. -/
-def nctdtr (df : NDArray) (nc : NDArray) (t : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1501 "special.nctdtr" (#[("df", (Option.some df)), ("nc", (Option.some nc)), ("t", (Option.some t))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit). As bdtrik. Arrays: `df` (F32/F64), `nc` (F32/F64), `p` (F32/F64). Python's `special.nctdtrit`; returns its output. -/
-def nctdtrit (df : NDArray) (nc : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1502 "special.nctdtrit" (#[("df", (Option.some df)), ("nc", (Option.some nc)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtridf). As bdtrik. Arrays: `p` (F32/F64), `nc` (F32/F64), `t` (F32/F64). Python's `special.nctdtridf`; returns its output. -/
-def nctdtridf (p : NDArray) (nc : NDArray) (t : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1503 "special.nctdtridf" (#[("p", (Option.some p)), ("nc", (Option.some nc)), ("t", (Option.some t))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrinc). As bdtrik. Arrays: `df` (F32/F64), `p` (F32/F64), `t` (F32/F64). Python's `special.nctdtrinc`; returns its output. -/
-def nctdtrinc (df : NDArray) (p : NDArray) (t : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1504 "special.nctdtrinc" (#[("df", (Option.some df)), ("p", (Option.some p)), ("t", (Option.some t))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The distribution function of the noncentral F distribution, element by element over the broadcast arguments (scipy.special.ncfdtr); the body of stats.ncf.cdf. Arrays: `dfn` (F32/F64), `dfd` (F32/F64), `nc` (F32/F64), `f` (F32/F64). Python's `special.ncfdtr`; returns its output. -/
-def ncfdtr (dfn : NDArray) (dfd : NDArray) (nc : NDArray) (f : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1505 "special.ncfdtr" (#[("dfn", (Option.some dfn)), ("dfd", (Option.some dfd)), ("nc", (Option.some nc)), ("f", (Option.some f))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtri). As bdtrik. Arrays: `dfn` (F32/F64), `dfd` (F32/F64), `nc` (F32/F64), `p` (F32/F64). Python's `special.ncfdtri`; returns its output. -/
-def ncfdtri (dfn : NDArray) (dfd : NDArray) (nc : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1506 "special.ncfdtri" (#[("dfn", (Option.some dfn)), ("dfd", (Option.some dfd)), ("nc", (Option.some nc)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfn). As bdtrik. Arrays: `p` (F32/F64), `dfd` (F32/F64), `nc` (F32/F64), `f` (F32/F64). Python's `special.ncfdtridfn`; returns its output. -/
-def ncfdtridfn (p : NDArray) (dfd : NDArray) (nc : NDArray) (f : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1507 "special.ncfdtridfn" (#[("p", (Option.some p)), ("dfd", (Option.some dfd)), ("nc", (Option.some nc)), ("f", (Option.some f))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfd). As bdtrik. Arrays: `dfn` (F32/F64), `p` (F32/F64), `nc` (F32/F64), `f` (F32/F64). Python's `special.ncfdtridfd`; returns its output. -/
-def ncfdtridfd (dfn : NDArray) (p : NDArray) (nc : NDArray) (f : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1508 "special.ncfdtridfd" (#[("dfn", (Option.some dfn)), ("p", (Option.some p)), ("nc", (Option.some nc)), ("f", (Option.some f))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtrinc). As bdtrik. Arrays: `dfn` (F32/F64), `dfd` (F32/F64), `p` (F32/F64), `f` (F32/F64). Python's `special.ncfdtrinc`; returns its output. -/
-def ncfdtrinc (dfn : NDArray) (dfd : NDArray) (p : NDArray) (f : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1509 "special.ncfdtrinc" (#[("dfn", (Option.some dfn)), ("dfd", (Option.some dfd)), ("p", (Option.some p)), ("f", (Option.some f))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0, 3.0) is 3.0. Arrays: `p` (F32/F64), `std` (F32/F64), `x` (F32/F64). Python's `special.nrdtrimn`; returns its output. -/
-def nrdtrimn (p : NDArray) (std : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1510 "special.nrdtrimn" (#[("p", (Option.some p)), ("std", (Option.some std)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p). Arrays: `mn` (F32/F64), `p` (F32/F64), `x` (F32/F64). Python's `special.nrdtrisd`; returns its output. -/
-def nrdtrisd (mn : NDArray) (p : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1511 "special.nrdtrisd" (#[("mn", (Option.some mn)), ("p", (Option.some p)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative. Arrays: `y` (F32/F64). Python's `special.ndtri_exp`; returns its output. -/
-def ndtriExp (y : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1512 "special.ndtri_exp" (#[("y", (Option.some y))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtria): gammaincinv(b, p) / x. Arrays: `p` (F32/F64), `b` (F32/F64), `x` (F32/F64). Python's `special.gdtria`; returns its output. -/
-def gdtria (p : NDArray) (b : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1513 "special.gdtria" (#[("p", (Option.some p)), ("b", (Option.some b)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a. Arrays: `a` (F32/F64), `b` (F32/F64), `p` (F32/F64). Python's `special.gdtrix`; returns its output. -/
-def gdtrix (a : NDArray) (b : NDArray) (p : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1514 "special.gdtrix" (#[("a", (Option.some a)), ("b", (Option.some b)), ("p", (Option.some p))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others), element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023. Arrays: `a` (F32/F64), `b` (F32/F64), `x` (F32/F64). Python's `special.wright_bessel`; returns its output. -/
-def wrightBessel (a : NDArray) (b : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1515 "special.wright_bessel" (#[("a", (Option.some a)), ("b", (Option.some b)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments (scipy.special.log_wright_bessel), finite where the function itself overflows. Arrays: `a` (F32/F64), `b` (F32/F64), `x` (F32/F64). Python's `special.log_wright_bessel`; returns its output. -/
-def logWrightBessel (a : NDArray) (b : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1516 "special.log_wright_bessel" (#[("a", (Option.some a)), ("b", (Option.some b)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375. Arrays: `n` (F32/F64), `x` (F32/F64/C64/C128). Python's `special.eval_legendre`; returns its output. -/
-def evalLegendre (n : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1517 "special.eval_legendre" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by element over the broadcast arguments (scipy.special.eval_sh_legendre). As eval_legendre. Example: eval_sh_legendre(3, 0.75) is -0.4375. Arrays: `n` (F32/F64), `x` (F32/F64/C64/C128). Python's `special.eval_sh_legendre`; returns its output. -/
-def evalShLegendre (n : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1518 "special.eval_sh_legendre" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
-
-/-- The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyt(3, 0.5) is -1.0. Arrays: `n` (F32/F64), `x` (F32/F64/C64/C128). Python's `special.eval_chebyt`; returns its output. -/
-def evalChebyt (n : NDArray) (x : NDArray) («where» : Arg := .unset) (casting : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 1519 "special.eval_chebyt" (#[("n", (Option.some n)), ("x", (Option.some x))]) (Runtime.given #[("where", «where»), ("casting", casting), ("device", device)] kwargs)
+  Runtime.function 1519 "special.roots_sh_chebyu" (#[("n", (Option.some n))]) (Runtime.given #[("mu", mu), ("device", device)] kwargs)
 
 end Mojolearn.Special

@@ -59,6 +59,7 @@ import Mojolearn.Generated.Functions.Part52
 import Mojolearn.Generated.Functions.Part53
 import Mojolearn.Generated.Functions.Part54
 import Mojolearn.Generated.Functions.Part55
+import Mojolearn.Generated.Functions.Part56
 
 namespace Mojolearn.Stats.Alpha
 
@@ -1665,7 +1666,7 @@ namespace Mojolearn.Stats.DirichletMultinomial
 /-- The frozen form of `stats.dirichlet_multinomial` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pmf`, `Frozen.logpmf`, `Frozen.mean`, `Frozen.var`, `Frozen.cov`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
   alpha : NDArray
-  n : Arg
+  n : NDArray
   device : Arg := .unset
   kwargs : Kwargs := #[]
 
@@ -7174,7 +7175,7 @@ namespace Mojolearn.Stats.Multinomial
 
 /-- The frozen form of `stats.multinomial` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pmf`, `Frozen.logpmf`, `Frozen.rvs`, `Frozen.entropy`, `Frozen.mean`, `Frozen.cov`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
-  n : Arg
+  n : NDArray
   p : NDArray
   device : Arg := .unset
   kwargs : Kwargs := #[]
@@ -7210,7 +7211,7 @@ namespace Mojolearn.Stats.MultivariateHypergeom
 /-- The frozen form of `stats.multivariate_hypergeom` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pmf`, `Frozen.logpmf`, `Frozen.rvs`, `Frozen.mean`, `Frozen.var`, `Frozen.cov`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
 structure Frozen where
   m : NDArray
-  n : Arg
+  n : NDArray
   device : Arg := .unset
   kwargs : Kwargs := #[]
 

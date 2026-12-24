@@ -4,7 +4,7 @@ function varargout = distribution_sample(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     law: an array (F64).
 %     shape: The shape of the draws; None is one draw for each of the distribution's parameters (int|tuple|None, default null).
-%     method: Only None: every method has one way to be computed, the same on every device (None, default null).
+%     method: How a draw is made: None or 'inverse_transform', a uniform number through the inverse of the distribution function (str|None, default null).
 %     rng: The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
