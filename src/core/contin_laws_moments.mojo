@@ -34,9 +34,11 @@ from core.contin_laws import (
 )
 from core.contin_laws import (  # lane w808
     LAW_DPARETO_LOGNORM, LAW_GENHYPERBOLIC, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LANDAU,
-    LAW_LEVY_STABLE, LAW_STUDENTIZED_RANGE, integral_place, law_lower, law_upper,
+    LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, integral_place, law_lower, law_upper,
 )
-from core.contin_laws_integral import QUANTILE_HIGH, QUANTILE_LOW, quantile_node, range_raw_moment, stable_zeta
+from core.contin_laws_integral import (
+    LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_gap, quantile_node, range_raw_moment, stable_logpdf, stable_zeta,
+)
 from core.special_dist_d64 import gl16_node
 from core.contin_moments import (
     CONT_MEAN, CONT_SKEW, CONT_VAR, _excess, _ipow, _over_three_halves, cont_entropy, cont_raw_moment, cont_stat,
@@ -46,7 +48,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
     dsqrt, dneg, dabs, deq, dgt, dle, dlt, disnan, dfrom_int, dto_int, dmax, dmin,
 )
-from core.special_d64 import sd_digamma, sd_erf, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr
+from core.special_d64 import sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
 from core.tails_d64 import _q, d_norm_logpdf
 
 comptime _PI = UInt64(0x400921FB54442D18)
@@ -198,6 +200,8 @@ def _cells[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1: D64) 
     var count: Int
     var width: D64
     var root = dsqrt(s1)
+    var fine = 0  # pieces of `fine_width` from 0 on, before those of `width` from `lower`
+    var fine_width = D64_ZERO
     comptime if DIST == LAW_IRWINHALL:
         # cells of a whole number of units, at most half a deviation, over twelve deviations a side
         var units = max(1, dto_int(ddiv(root, dfrom_int(7))))
@@ -209,19 +213,28 @@ def _cells[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1: D64) 
             count = 100
             width = ddiv(half, dfrom_int(50))
     else:
-        # steps of 1 / n (kstwo's of 1 / (2 n)); for a large n, whose pieces join smoothly, 40 up to 7 / sqrt n (the rest: e^-98)
+        # steps of 1 / n (kstwo's of 1 / (2 n)), up to a hundred. For a larger n 40 pieces up to 7 / sqrt n (the rest: e^-98), and for
+        # ksone sixteen steps before them: its density jumps by 1 at 1 / n, turns at 2 / n and so on, a trace that falls as
+        # e^(-2.09 n x) (the first zeros of z - 1 + e^-z); kstwo's stands where the law has no mass left (lane w817)
         var steps = dsub(dmul(D64_TWO, s1), D64_ONE) if DIST == LAW_KSTWO else s1
-        count = 40
+        count = 100
         if dgt(steps, dfrom_int(count)):
+            count = 40
             upper = dmin(D64_ONE, ddiv(dfrom_int(7), root))
+            comptime if DIST == LAW_KSONE:
+                fine = 16
+                fine_width = ddiv(D64_ONE, s1)
+                lower = dmul(dfrom_int(fine), fine_width)
         else:
             count = dto_int(steps)
         width = ddiv(dsub(upper, lower), dfrom_int(count))
+        count += fine
     var total = D64_ZERO
     var square = D64_ZERO
     var mass = D64_ZERO
     for k in range(count):  # small-loop(the pieces: at most a hundred)
-        var from_ = dadd(lower, dmul(width, dfrom_int(k)))
+        var wide = fine_width if k < fine else width
+        var from_ = dmul(wide, dfrom_int(k)) if k < fine else dadd(lower, dmul(wide, dfrom_int(k - fine)))
         var ends = k == 0 or k == count - 1
         for j in range(-QUANTILE_LOW if ends else 0, QUANTILE_HIGH + 1 if ends else 16):  # small-loop(a rule's nodes)
             var share: D64
@@ -235,9 +248,9 @@ def _cells[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1: D64) 
                 var node = gl16_node(j // 2)
                 share = dmul(D64_HALF, dadd(D64_ONE, node[0] if (j & 1) == 0 else dneg(node[0])))
                 weight = dmul(D64_HALF, node[1])
-            var x = dmin(upper, dadd(from_, dmul(width, share)))
+            var x = dmin(upper, dadd(from_, dmul(wide, share)))
             var lp = law_logpdf_at[DIST](x, s1, D64_ZERO, D64_ZERO, D64_ZERO)
-            var w = dmul(weight, dexp(lp))
+            var w = dmul(dmul(weight, wide), dexp(lp))
             mass = dadd(mass, w)
             var value = _taken[WHAT](x, lp, n, c0, c1)
             total = dadd(total, dmul(w, value))
@@ -251,8 +264,21 @@ def _cells[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1: D64) 
 def _level[DIST: Int](w: D64, lower: D64, upper: D64, shape: D64, s1: D64, s2: D64, s3: D64,
                       s4: D64) -> SIMD[DType.uint64, 4]:
     """The logarithm of the density over w, x and the log density at x."""
+    comptime if DIST == LAW_GAUSSHYPER:
+        # w is the log odds of x: log x and log(1 - x) from w itself. From 37 on x is 1 to rounding, and the density formed from x
+        # infinite there for b below 1 (lane w817). 1 + z x = (1 - x) + (1 + z) x
+        var log_x = dneg(sd_softplus(dneg(w)))
+        var log_rest = dneg(sd_softplus(w))
+        var x = sd_expit(w)
+        var turned = dmul(s3, dlog(dadd(sd_expit(dneg(w)), dmul(dadd(D64_ONE, s4), x))))
+        var lp = dadd(shape, dadd(dmul(dsub(s1, D64_ONE), log_x), dmul(dsub(s2, D64_ONE), log_rest)))
+        lp = dsub(lp, turned)
+        return SIMD[DType.uint64, 4](dadd(lp, dadd(log_x, log_rest)), x, lp, D64_ZERO)
     var place = integral_place[DIST](w, lower, upper)
     var lp = law_logpdf_at[DIST](place[0], s1, s2, s3, shape, s4)
+    comptime if DIST == LAW_DPARETO_LOGNORM:
+        if deq(lp, D64_INF):  # x below the float64 range, b below 1: nothing is left there
+            return SIMD[DType.uint64, 4](D64_NEG_INF, place[0], lp, D64_ZERO)
     return SIMD[DType.uint64, 4](dadd(lp, place[1]), place[0], lp, D64_ZERO)
 
 
@@ -311,6 +337,55 @@ def _integral_rule[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s
         return SIMD[DType.uint64, 2](ddiv(total, mass), ddiv(square, mass))
 
 
+def _stable_entropy(alpha: D64, beta: D64) -> D64:
+    """levy_stable's entropy (lane w817), the same in both parameterizations: minus the mean of the log density over each side of S1's 0,
+    x = e^v and x = -e^v. In v the density times x rises as e^v and falls as e^(-alpha v) at every shape, where over the line
+    itself it is a spike of height Gamma(1 + 1 / alpha) / pi at a small alpha and no power series about 0 converges."""
+    var total = D64_ZERO
+    var mass = D64_ZERO
+    for side in range(2):  # small-loop(above 0, then below)
+        var lean = beta if side == 0 else dneg(beta)
+        if dlt(alpha, D64_ONE) and deq(lean, dneg(D64_ONE)):
+            continue  # (no mass on this side)
+        var hill = LinePeak(D64_ZERO, stable_logpdf(D64_ONE, alpha, lean, D64_ZERO))
+        for _ in range(400):  # small-loop(the search of one scalar's peak)
+            var after = dadd(hill.peak, hill.step)
+            var right = dadd(stable_logpdf(dexp(after), alpha, lean, D64_ZERO), after)
+            if hill.climbs(after, right):
+                continue
+            var before = dsub(hill.peak, hill.step)
+            var left = dadd(stable_logpdf(dexp(before), alpha, lean, D64_ZERO), before)
+            if hill.climbs(before, left):
+                continue
+            if hill.settled(right, left):
+                break
+        if deq(hill.top, D64_NEG_INF):
+            continue
+        var h = dmin(_SIXTEENTH, hill.spacing())
+        var part = D64_ZERO
+        var own = D64_ZERO
+        var size = D64_ZERO
+        for way in range(2):  # small-loop(from the peak right, then left)
+            for j in range(way, 40000):  # small-loop(the rule's nodes: until a term is lost; the peak once)
+                var off = dmul(h, dfrom_int(j))
+                var v = dadd(hill.peak, off) if way == 0 else dsub(hill.peak, off)
+                var x = dexp(v)
+                var lp = stable_logpdf(x, alpha, lean, D64_ZERO)
+                var w = dexp(dsub(dadd(lp, v), hill.top))
+                if deq(x, D64_INF) or not dgt(w, D64_ZERO):
+                    break
+                var value = dmul(w, lp)
+                own = dadd(own, w)
+                part = dsub(part, value)
+                size = dadd(size, dabs(value))
+                if dlt(w, dmul(_E_18, own)) and not dgt(dabs(value), dmul(_E_18, size)):
+                    break
+        var scale = dmul(h, dexp(hill.top))
+        total = dadd(total, dmul(scale, part))
+        mass = dadd(mass, dmul(scale, own))
+    return ddiv(total, mass)
+
+
 @always_inline
 def _integral_reach[DIST: Int, UPPER: Bool](s1: D64, s2: D64, s3: D64) -> D64:
     """`_reach` of these rows."""
@@ -343,6 +418,19 @@ def _integral_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64) ->
             return ddiv(s1, dfrom_int(12))
         else:
             return D64_ZERO if SKEW else dneg(ddiv(_SIX, dmul(dfrom_int(5), s1)))
+    elif DIST == LAW_NORMINVGAUSS:
+        # closed (scipy.stats.norminvgauss' `_stats`), g = sqrt(a^2 - b^2): b / g, a^2 / g^3, 3 b / (a sqrt g), 3 (1 + 4 b^2 / a^2) / g
+        var g = dsqrt(_mix_gap(s1, s2))
+        var share = ddiv(s2, s1)
+        comptime if MEAN:
+            return ddiv(s2, g)
+        elif VAR:
+            var r = ddiv(s1, g)
+            return ddiv(dmul(r, r), g)
+        elif SKEW:
+            return ddiv(dmul(_THREE, share), dsqrt(g))
+        else:
+            return ddiv(dmul(_THREE, dadd(D64_ONE, dmul(_FOUR, dmul(share, share)))), g)
     else:
         comptime ORDER = 1 if MEAN else (2 if VAR else (3 if SKEW else 4))
         var none = _divergent[DIST](ORDER, s1, s2, s3)
@@ -356,6 +444,10 @@ def _integral_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64) ->
         comptime if DIST == LAW_LEVY_STABLE and MEAN:
             # S1's variable has its mean at 0; S0's is it and zeta
             return D64_ZERO if deq(s3, D64_ZERO) else stable_zeta(s1, s2)
+        elif DIST == LAW_DPARETO_LOGNORM and MEAN:
+            # log X = u + s Z + E1 / a - E2 / b: the product of the three means (scipy.stats' `_munp` at 1)
+            var rise = dexp(dadd(s1, dmul(D64_HALF, dmul(s2, s2))))
+            return dmul(rise, dmul(ddiv(s3, dsub(s3, D64_ONE)), ddiv(s4, dadd(s4, D64_ONE))))
         elif DIST == LAW_LEVY_STABLE:
             return D64_TWO if VAR else D64_ZERO  # alpha = 2: the normal law
         elif DIST == LAW_STUDENTIZED_RANGE:
@@ -689,6 +781,8 @@ def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64
     """The standardized differential entropy (nats), parameters in their domain."""
     comptime if DIST < CONT_COUNT:
         return cont_entropy[DIST](s1, s2, s3)
+    elif DIST == LAW_LEVY_STABLE:
+        return _stable_entropy(s1, s2)
     elif DIST >= LAW_INTEGRAL_FIRST:
         return _integral_rule[DIST, _ENTROPY, False](0, D64_ZERO, D64_ZERO, s1, s2, s3, s4)[0]
     elif DIST == LAW_GIBRAT:

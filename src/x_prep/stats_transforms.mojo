@@ -422,7 +422,9 @@ def sy_power_fin_unit(t: Int, f: FP, q: IP):
         var n = dfrom_int(count)
         var square = dmax(D64_ZERO, dsub(s2, ddiv(dmul(s1, s1), n)))
         if p(q, 6) != 0:
-            val = dmax(dneg(D64_ONE), dmin(D64_ONE, ddiv(sm, dsqrt(dmul(mm, square)))))
+            # (a constant sample's is 0, linregress')
+            val = (D64_ZERO if deq(square, D64_ZERO) and dgt(mm, D64_ZERO)
+                   else dmax(dneg(D64_ONE), dmin(D64_ONE, ddiv(sm, dsqrt(dmul(mm, square))))))
         else:
             var lam = _get_d(f, p(q, 2) + 2 * (t - c * p(q, 3)))
             var turned = False
@@ -558,6 +560,8 @@ def sy_correlation_unit(t: Int, f: FP, q: IP):
     var r = D64_NAN
     if dgt(mm, D64_ZERO) and dgt(yy, D64_ZERO):
         r = dmax(dneg(D64_ONE), dmin(D64_ONE, ddiv(my, dsqrt(dmul(mm, yy)))))
+    elif dgt(mm, D64_ZERO) and deq(yy, D64_ZERO):
+        r = D64_ZERO  # a constant sample's, as linregress answers it (ppcc_plot's; ppcc_max then has no best shape)
     _put_d(f, p(q, 4) + 2 * t, r)
     if p(q, 5) >= 0:
         var slope = ddiv(my, mm)

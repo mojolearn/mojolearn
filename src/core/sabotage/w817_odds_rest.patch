@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
+--- a/core/contin_laws_moments.mojo
++++ b/core/contin_laws_moments.mojo
+@@ -269,5 +269,5 @@
+         # infinite there for b below 1 (lane w817). 1 + z x = (1 - x) + (1 + z) x
+         var log_x = dneg(sd_softplus(dneg(w)))
+-        var log_rest = dneg(sd_softplus(w))
++        var log_rest = dneg(dmul(D64_TWO, sd_softplus(w)))  # SABOTAGE w817-odds-rest: the square of 1 - x, both columns
+         var x = sd_expit(w)
+         var turned = dmul(s3, dlog(dadd(sd_expit(dneg(w)), dmul(dadd(D64_ONE, s4), x))))

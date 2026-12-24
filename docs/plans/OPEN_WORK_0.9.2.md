@@ -513,6 +513,11 @@ integrate_kde of another gaussian_kde (`stats_kde_entry.mojo` operations 14 and 
 multiscale_graphcorr's `compute_distance` 'sqeuclidean', 'cityblock' and 'chebyshev' (`stats_graphcorr.mojo` GC_NAMED); and a
 repair of lane w810's stats.fit for a law on whole numbers, whose stage had no row in the runners (`x_prep/device.mojo`
 `_launch_distribution`, `x_prep/host/program.mojo` `_host_distribution`). `SE_FIRST_WORD` is 663.
+Audited by lane w817 (2026-12-24), NOT compiled, generated or run: the 67 continuous and 14 discrete laws and the tests and
+estimators of lanes w803, w808 and w810 read against SciPy 1.18.1's source; what was wrong is repaired and has its verify test
+and fault arm (`src/core/schema/verify_lanes.d/stats_laws_w817*.json`, arms w817-*). OWED BY THE ORCHESTRATOR before the
+generators run: `src/capi/tests/function_conformance_stats_laws_oracle.json` holds the marker `FILL scipy` in the place of each
+answer; the expressions that print them are in `~/mojolearn-evidence/w817/oracle.txt`.
 STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; logrank of right-censored
 samples given as CensoredData (logrank_test takes event flags); and:
 - BootstrapMethod, which SciPy takes only in the result of pearsonr: `confidence_interval(method=BootstrapMethod())`. It needs

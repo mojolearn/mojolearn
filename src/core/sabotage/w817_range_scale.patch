@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -459,5 +459,5 @@
+         return dadd(count, line_log_integral[INNER](_range_start(k, q), k, q, D64_ZERO, D64_ZERO, D64_ZERO))
+     # the density of log s is e^`chi_exponent` over its integral: no large df's terms of the size of df are left (lane w817)
+-    return dadd(dsub(count, chi_log_norm(dmul(D64_HALF, df))), nested_log_integral[TERM](D64_ZERO, k, df, q, team))
++    return dadd(dsub(count, chi_log_norm(df)), nested_log_integral[TERM](D64_ZERO, k, df, q, team))  # SABOTAGE w817-range-scale: the scale's integral at twice the degrees of freedom, both columns
+
+

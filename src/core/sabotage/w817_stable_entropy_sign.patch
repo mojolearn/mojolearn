@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
+--- a/core/contin_laws_moments.mojo
++++ b/core/contin_laws_moments.mojo
+@@ -377,5 +377,5 @@
+                 var value = dmul(w, lp)
+                 own = dadd(own, w)
+-                part = dsub(part, value)
++                part = dadd(part, value)  # SABOTAGE w817-stable-entropy-sign: the mean of the log density itself, both columns
+                 size = dadd(size, dabs(value))
+                 if dlt(w, dmul(_E_18, own)) and not dgt(dabs(value), dmul(_E_18, size)):
