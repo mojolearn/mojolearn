@@ -204,10 +204,14 @@ def member_host_handed_flags(family: Int) -> Int:
     """`member_host_x_flags` for an X that is a hand-off slot (lane w830): MEMBER_X_UNTESTED for the families whose
     host admission tests X (`member_host_admit`), so the member tests the slot on the device (core/member_device_io.mojo
     `member_handoff_enter`); nothing for the families whose entries test the words they receive (the forests, the
-    kernel SVMs) or that take missing values (the boosted trees)."""
+    kernel SVMs, the Gaussian processes, NearestCentroid and the label propagations), that take missing values (the
+    boosted trees), that read no X (the dummies) or whose members make their own admission (the meta-estimators hand the
+    flag on: ensemble/ensemble_member.mojo)."""
     if (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR
             or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM
-            or family == MEMBER_FAMILY_XCLUSTER):
+            or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_KERNEL_RIDGE
+            or family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT
+            or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_CNN):
         return MEMBER_X_UNTESTED
     return 0
 

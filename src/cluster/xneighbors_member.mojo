@@ -290,7 +290,8 @@ from core.member_abi import MEMBER_DST_NONZEROS
 from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): AdditiveChi2Sampler's CSR answer
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded
 from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
 from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM  # lane w7-core: KernelPCA's pre-image
 # KernelPCA's pre-image map (fit_inverse_transform=True, lane w7-core): KernelRidge's fit and predict on the route's
@@ -4577,6 +4578,13 @@ def _fold_bits(call: _CallPtr) -> Int:
     return 0
 
 
+def _handed_bits(call: _CallPtr) -> Int:
+    """`_fold_bits` of a kind whose queries read X through the same uploads and test it there (NearestCentroid,
+    LabelPropagation, LabelSpreading): a hand-off X too (lane w833; `MemberHanded` in the ABI entry)."""
+    var bits = _fold_bits(call)
+    return bits | MEMBER_DEVICE_X_PREDICT if bits != 0 else 0
+
+
 def _nc_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """A NearestCentroid FIT / PREDICT / DECISION / PREDICT_PROBA over the
     rows `call.row_index` of the WHOLE host X (MEMBER_CAN_ROW_INDEX |
@@ -4812,11 +4820,11 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         if _rows_fold_kind(held[].kind) and _kp_folds(held):
             # THE FITTED-ROWS SLOT (lane vdf-scope-cluster5): a state whose rows are resident borrows nothing.
-            var bits = _capabilities(held) | _fold_bits(call)
+            var bits = _capabilities(held) | (_handed_bits(call) if _lp_kind(held[].kind) else _fold_bits(call))
             if held[].rows_slot >= 0:
                 bits = bits & ~MEMBER_BORROWS_FIT
             return bits
-        return _capabilities(held) | (_fold_bits(call) if _fold_kind(held[].kind) else 0)
+        return _capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -5123,7 +5131,13 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the XNeighbors family (schema `MEMBER_ABI`)."""
     try:
-        var word = _xneighbors_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "XNeighbors", True)
+        var word = 0
+        try:
+            word = _xneighbors_member(operation, address)
+        finally:
+            handed.close(_CallPtr(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word), the x_neighbors store (x_neighbors/xn_store.mojo: core DeviceStore), the kfeat stage

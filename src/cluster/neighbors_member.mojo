@@ -129,8 +129,9 @@ from neighbors.neighbors_entry_table import nb_index_prepare_call, nb_index_rele
 from neighbors.neighbors_entry_table import nb_index_prepare_fold_call, nb_fold_ready_call, NbFold
 from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
 from core.member_abi import (
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_DEVICE_X_PREDICT,
 )
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_abi import MEMBER_NONE  # audit adapter-split-key: a one-output fit's n_classes_per_output_
 from core.host_parallel import host_widen_index_i64
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
@@ -3553,7 +3554,14 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             # lane doors-meta D4: the classifier's member form leaves scikit-learn's "Outlier label ... is not in
             # training classes" notice (MEMBER_NOTICE_RADIUS_OUTLIER)
             return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words
-        return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words
+        # THE DEVICE HAND-OFF (lane w833; `MemberHanded` in the ABI entry): the resident search and the trees take the
+        # query rows from a slot (neighbors/estimator.mojo, cluster/space_tree_device.mojo). Not where X is read on the
+        # host first: fingerprint words, the rows moved by metric_params, Jensen-Shannon's sign test, cosine's zero rows
+        var handed = 0
+        if (fp_words == 0 and not kind[].space.on() and kind[].metric != KNN_DIST_JS and kind[].metric != KNN_DIST_COSINE
+                and member_handoff_route(call[].route)):
+            handed = MEMBER_DEVICE_X_PREDICT
+        return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words | handed
     if operation == MEMBER_OP_NEW:
         # Six words, or the member form's eight and more (word 6 negative, below).
         if call[].param_count < 6 or not call[].params:
@@ -3731,7 +3739,13 @@ def neighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     """The member entry of KNeighborsClassifier and KNeighborsRegressor
     (schema `MEMBER_ABI`)."""
     try:
-        var word = _neighbors_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "KNeighbors")
+        var word = 0
+        try:
+            word = _neighbors_member(operation, address)
+        finally:
+            handed.close(_CallPtr(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

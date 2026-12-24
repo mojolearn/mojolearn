@@ -46,7 +46,9 @@ from core.member_abi import (
     MEMBER_X_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_DEVICE_X_PREDICT
 from core.member_admit_words import member_value_error_finite
+from core.member_device_io import member_handoff_route
 from core.member_family_dummy import (
     DUMMY_KIND_CLASSIFIER, DUMMY_STRATEGY_CONSTANT, DUMMY_WORD_CONSTANT, DUMMY_WORD_STRATEGY,
 )
@@ -563,10 +565,14 @@ comptime _CAN_REGRESSOR = _CAN_BOTH | MEMBER_CAN_PREDICT_STD
 def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        # (lane w833) a prediction reads X's row count alone, so X may be a hand-off slot
+        var handed = 0
+        comptime if DEVICE:
+            handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0
         if call[].state == 0:
-            return _CAN_CLASSIFIER | _CAN_REGRESSOR
-        return _CAN_CLASSIFIER if _Slot(
-            unsafe_from_address=_STORE.lookup(call[].state))[].classifier() else _CAN_REGRESSOR
+            return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed
+        return handed | (_CAN_CLASSIFIER if _Slot(
+            unsafe_from_address=_STORE.lookup(call[].state))[].classifier() else _CAN_REGRESSOR)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
