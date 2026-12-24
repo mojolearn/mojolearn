@@ -12,6 +12,9 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (SF_INTS): 9 k the rank of array k, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 2); 27 + k its dtype; 30 .. 39 the
     operation's parameters, as `_run`'s functions name them
   floats (SF_FLOATS): 0, 1 the operation's
+COMPLEX ARRAYS (lane w797): numbers of two float64 words (`_pairs`), solved and updated by decomposition/structured_pairs.mojo;
+the special matrices are structured_cells.mojo's entries for them. An answer is complex64 when every array is float32 or
+complex64, else complex128.
 THE RESULT: a RESULT this entry mints. The dtypes: a float answer is float32 when every array of the call is, else float64;
 solve_toeplitz, the formulas and the DFT are float64 / complex128, as SciPy's; a matrix made of the caller's words keeps
 their dtype. The arithmetic is float64 on every column (structured_cells.mojo says how a GPU without it does it), and a
@@ -33,13 +36,17 @@ from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from decomposition.structured_cells import (
-    BD_WORDS, SF_COMPANION_ENTRY, SF_FIEDLER_COMPANION_ENTRY, SF_FIEDLER_ENTRY, SF_HELMERT_ENTRY, SF_HILBERT_ENTRY,
-    SF_INVHILBERT_ENTRY, SF_INVHILBERT_WHOLE, SF_KHATRI_RAO_ENTRY, SG_CIRCULANT, SG_CONVOLUTION, SG_DFT, SG_DIAGONAL,
-    SG_HADAMARD, SG_HANKEL, SG_LESLIE, SG_TOEPLITZ, SG_TRI,
+    BD_AT, BD_COL, BD_COLS, BD_WORDS, SF_COMPANION_ENTRY, SF_COMPANION_PAIRS, SF_FIEDLER_COMPANION_ENTRY,
+    SF_FIEDLER_COMPANION_PAIRS, SF_FIEDLER_ENTRY, SF_FIEDLER_PAIRS, SF_HELMERT_ENTRY, SF_HILBERT_ENTRY,
+    SF_INVHILBERT_ENTRY, SF_INVHILBERT_WHOLE, SF_KHATRI_RAO_ENTRY, SF_KHATRI_RAO_PAIRS, SG_CIRCULANT, SG_CONVOLUTION,
+    SG_DFT, SG_DIAGONAL, SG_HADAMARD, SG_HANKEL, SG_LESLIE, SG_PAIRS, SG_TOEPLITZ, SG_TRI,
 )
 from decomposition.structured_run import (
     QrWork, bd_run, cr_run, pa_run, sf_run, sg_run, ss_band_run, ss_symmetric_run, st_band_cholesky, st_band_solve,
     st_toeplitz_solve,
+)
+from decomposition.structured_pairs import (
+    PairQr, pair_layout_notice, sp_answer, sp_definite, sp_factor, sp_general, sp_right, sp_store, sp_toeplitz,
 )
 from gemm.linalg_fn_entry import _batch_items, _batch_of, _bcast_index, _broadcast_batch
 from x_fft.fft_plan import fft_cos_sin64
@@ -48,7 +55,8 @@ comptime SF_ABI = "mojolearn.linalg.structured.v1"
 comptime SF_OPERATION_COUNT = 31
 comptime SF_OPERATIONS = "0 solve_banded -;1 solveh_banded -;2 cholesky_banded -;3 cho_solve_banded -;4 solve_toeplitz -;5 qr_update -;6 qr_insert -;7 qr_delete -;8 cdf2rdf -;9 diagsvd -;10 block_diag -;11 circulant -;12 companion -;13 convolution_matrix -;14 dft -;15 fiedler -;16 fiedler_companion -;17 hadamard -;18 hankel -;19 helmert -;20 hilbert -;21 invhilbert -;22 leslie -;23 pascal -;24 invpascal -;25 toeplitz -;26 tri -;27 bandwidth -;28 issymmetric -;29 ishermitian -;30 khatri_rao -"
 comptime SF_ADDRESSES = 4
-comptime SF_INTS = 40
+comptime SF_INTS = 41
+comptime SF_V_DTYPE = 40
 comptime SF_FLOATS = 2
 comptime SF_LIST = 3
 comptime SF_P = 30
@@ -166,6 +174,45 @@ def _wide(x: SfArray) raises -> List[Float64]:
     return out^
 
 
+def _is_complex(x: SfArray) -> Bool:
+    return x.dtype == FN_C64 or x.dtype == FN_C128
+
+
+def _is_single(x: SfArray) -> Bool:
+    """Whether a floating answer of x is float32 / complex64."""
+    return x.dtype == FN_F32 or x.dtype == FN_C64
+
+
+def _pairs(x: SfArray, conjugate: Bool = False) raises -> List[Float64]:
+    """x's numbers (or their conjugates) as (re, im) pairs of float64 words, over the host's cores; a real array's imaginary
+    parts are zeros."""
+    var n = x.count()
+    var out = List[Float64](length=max(2 * n, 1), fill=Float64(0.0))
+    if n == 0:
+        return out^
+    var dst = _F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var real = List[Float64]()
+    if _is_complex(x):
+        var twice: List[Int] = [n, 2]
+        real = _wide(SfArray(x.address, FN_F32 if x.dtype == FN_C64 else FN_F64, twice^))
+    else:
+        real = _wide(x)
+    var src = _F64P(unsafe_from_address=Int(real.unsafe_ptr()))
+    var step = 2 if _is_complex(x) else 1
+    var tasks = max(1, min(n // 65536, 64))
+    var chunk = (n + tasks - 1) // tasks
+
+    def part(t: Int) {imm dst, imm src, imm step, imm n, imm chunk, imm conjugate}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's numbers
+            var im = src.unsafe_load(step * i + 1) if step == 2 else Float64(0.0)
+            dst.unsafe_store(2 * i, src.unsafe_load(step * i))
+            dst.unsafe_store(2 * i + 1, -im if conjugate else im)
+
+    host_parallelize(part, tasks, 2 * n)
+    _ = len(real)  # read through its pointer by the tasks above
+    return out^
+
+
 def _finite(x: SfArray) raises:
     """SciPy's asarray_chkfinite of a float32 or float64 array (integers are finite)."""
     var n = x.count()
@@ -178,6 +225,8 @@ def _finite(x: SfArray) raises:
         fine = host_all_finite_f32(_F32P(unsafe_from_address=x.address), 2 * n)
     elif x.dtype == FN_F64:
         fine = host_all_finite_f64(_F64P(unsafe_from_address=x.address), n)
+    elif x.dtype == FN_C128:
+        fine = host_all_finite_f64(_F64P(unsafe_from_address=x.address), 2 * n)
     if not fine:
         raise Error(_FINITE_TEXT)
 
@@ -263,8 +312,9 @@ def _banded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Fn
         if l + u + 1 != rows or l < 0 or u < 0:
             raise Error("ValueError: invalid values for the number of lower and upper diagonals: l+u+1 (" + String(l + u + 1)
                 + ") does not equal ab.shape[0] (" + String(rows) + ")")
-    var single = ab.dtype == FN_F32 and b.dtype == FN_F32
-    var fields = _one_field(String("x"), FN_F32 if single else FN_F64)
+    var single = _is_single(ab) and _is_single(b)
+    var complex = _is_complex(ab) or _is_complex(b)
+    var fields = _one_field(String("x"), (FN_C64 if single else FN_C128) if complex else (FN_F32 if single else FN_F64))
     var dst = fields.alloc(0, _shape(out_batch, core))
     if n * nrhs == 0:
         return fields^
@@ -273,6 +323,26 @@ def _banded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Fn
     var systems = ab.count() // (rows * n)
     var a_of = _index(out_batch, a_batch, items)
     var b_of = _index(out_batch, b_batch, items)
+    if complex:
+        # the real systems of order 2 n (structured_pairs.mojo THE BANDED SOLVES)
+        var x = List[Float64](length=2 * items * n * nrhs, fill=Float64(0.0))
+        var x_at = Int(x.unsafe_ptr())
+        var right = sp_right(_pairs(b), n, nrhs)
+        var step = 0
+        if operation == SF_SOLVE_BANDED:
+            step = st_band_solve[True, DEVICE](sp_general(_pairs(ab), systems, l, u, n), systems, 2 * l + 2 * u + 3,
+                                               2 * l + 1, 2 * u + 1, False, False, right, 2 * n, nrhs, a_of, b_of, False, x_at)
+            if step != 0:
+                raise Error("LinAlgError: singular matrix")
+        else:
+            step = st_band_solve[False, DEVICE](sp_definite(_pairs(ab), systems, rows, n, lower), systems, 2 * rows, 0,
+                                                2 * rows - 1, lower, operation == SF_CHO_SOLVE_BANDED, right, 2 * n, nrhs,
+                                                a_of, b_of, False, x_at)
+            if step != 0:
+                raise Error("LinAlgError: " + String((step + 1) // 2) + "th leading minor not positive definite")
+        sp_answer(x, n, nrhs, single, dst)
+        pair_layout_notice(fields, name)
+        return fields^
     if operation == SF_SOLVE_BANDED:
         if st_band_solve[True, DEVICE](_wide(ab), systems, rows, l, u, False, False, _wide(b), n, nrhs, a_of, b_of, single,
                                        dst) != 0:
@@ -299,6 +369,18 @@ def _cholesky_banded[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if ab.count() > 0:
         var rows = ab.dims[ab.rank() - 2]
         var n = ab.dims[ab.rank() - 1]
+        if _is_complex(ab):
+            var systems = ab.count() // (rows * n)
+            var given = _pairs(ab)
+            var real = List[Float64](length=systems * 4 * rows * n, fill=Float64(0.0))
+            var lower = q[SF_P] != 0
+            var step = st_band_cholesky[DEVICE](sp_definite(given, systems, rows, n, lower), systems, 2 * rows, 2 * n, lower,
+                                                False, Int(real.unsafe_ptr()))
+            if step != 0:
+                raise Error("LinAlgError: " + String((step + 1) // 2) + "-th leading minor not positive definite")
+            sp_factor(real, given, systems, rows, n, lower, ab.dtype == FN_C64, dst)
+            pair_layout_notice(fields, String("cholesky_banded"))
+            return fields^
         var failed = st_band_cholesky[DEVICE](_wide(ab), ab.count() // (rows * n), rows, n, q[SF_P] != 0,
                                               ab.dtype == FN_F32, dst)
         if failed != 0:
@@ -337,9 +419,17 @@ def _toeplitz_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var order = c.dims[c.rank() - 1]
     if r.dims[r.rank() - 1] != order or len(core) == 0 or n != order:
         raise Error("ValueError: Incompatible dimensions.")
-    var fields = _one_field(String("x"), FN_F64)
+    var complex = _is_complex(c) or _is_complex(r) or _is_complex(b)
+    var fields = _one_field(String("x"), FN_C128 if complex else FN_F64)
     var dst = fields.alloc(0, _shape(out_batch, core))
-    if n * nrhs > 0:
+    if n * nrhs > 0 and complex:
+        # (a T given by its column alone is Hermitian: the row is the column's conjugate)
+        if not sp_toeplitz[DEVICE](_pairs(c), _pairs(r, not _array(a, q, 1).given()), _pairs(b), n, nrhs,
+                                   _index(out_batch, c_batch, items), _index(out_batch, r_batch, items),
+                                   _index(out_batch, b_batch, items), False, dst):
+            raise Error("LinAlgError: Singular principal minor")
+        pair_layout_notice(fields, String("solve_toeplitz"))
+    elif n * nrhs > 0:
         if not st_toeplitz_solve[DEVICE](_wide(c), _wide(r), _wide(b), n, nrhs, _index(out_batch, c_batch, items),
                                          _index(out_batch, r_batch, items), _index(out_batch, b_batch, items), dst):
             raise Error("LinAlgError: Singular principal minor")
@@ -347,6 +437,27 @@ def _toeplitz_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 # ---------------------------------------------------------------- the QR updates
+
+
+def _pair_lines(x: SfArray, length: Int, columns: Bool, name: String, what: String) raises -> List[List[Float64]]:
+    """`_lines` of complex numbers, each vector its (re, im) pairs."""
+    var words = _pairs(x)
+    var count = 1 if x.rank() == 1 else (x.dims[1 if columns else 0] if x.rank() == 2 else 0)
+    if (x.rank() != 1 and x.rank() != 2) or x.dims[0 if columns or x.rank() == 1 else 1] != length:
+        raise Error("ValueError: mojolearn.linalg." + name + ": " + what + " has shape " + fn_shape_text(x.dims)
+            + " and does not match the factors")
+    var src = _F64P(unsafe_from_address=Int(words.unsafe_ptr()))
+    var first = 1 if columns else length
+    var step = count if columns else 1
+    var found = List[List[Float64]]()
+    for k in range(count):  # small-loop(the update's vectors)
+        var line = List[Float64](capacity=max(2 * length, 1))
+        for i in range(length):  # small-loop(one vector's words)
+            line.append(src[2 * (k * first + i * step)])
+            line.append(src[2 * (k * first + i * step) + 1])
+        found.append(line^)
+    _ = len(words)  # read through its address above
+    return found^
 
 
 def _lines(x: SfArray, length: Int, columns: Bool, name: String, what: String) raises -> List[List[Float64]]:
@@ -385,11 +496,13 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
     elif operation == SF_QR_DELETE:
         name = String("qr_delete")
     var single = True
+    var complex = False
     for k in range(3 if operation != SF_QR_DELETE else 2):  # small-loop(the call's arrays)
         var x = _array(a, q, k)
         if q[SF_P] != 0:
             _finite(x)
-        single = single and x.dtype == FN_F32
+        single = single and _is_single(x)
+        complex = complex or _is_complex(x)
     # Q and R: (M, M) and (M, N), or the economic (M, N) and (N, N)
     var x = _array(a, q, 0)
     var y = _array(a, q, 1)
@@ -412,12 +525,16 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
         var dims = List[Int]()
         for d in range(q[SF_P + 1]):  # small-loop(v's axes)
             dims.append(q[SF_P + 2 + d])
-        # (v is lent as float64 words: the fourth array of the call)
-        var v = SfArray(a[SF_LIST], FN_F64, dims^)
+        # (a real v is lent as float64 words: the fourth array of the call)
+        var v = SfArray(a[SF_LIST], q[SF_V_DTYPE], dims^)
         if q[SF_P] != 0:
             _finite(v)
-        us = _lines(_array(a, q, 2), m, True, name, String("u"))
-        vs = _lines(v, n, True, name, String("v"))
+        if _is_complex(v):
+            complex = True
+            single = single and v.dtype == FN_C64
+        us = _pair_lines(_array(a, q, 2), m, True, name, String("u")) if complex else _lines(_array(a, q, 2), m, True, name,
+                                                                                            String("u"))
+        vs = _pair_lines(v, n, True, name, String("v")) if complex else _lines(v, n, True, name, String("v"))
         if len(us) != len(vs):
             raise Error("ValueError: mojolearn.linalg.qr_update: u and v must have the same number of columns, got "
                 + String(len(us)) + " and " + String(len(vs)))
@@ -427,7 +544,8 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
         if k < 0 or k > length:
             raise Error("ValueError: mojolearn.linalg.qr_insert: k = " + String(q[SF_P + 1]) + " is not a place among "
                 + String(length) + (String(" rows") if rows else String(" columns")))
-        us = _lines(_array(a, q, 2), n if rows else m, not rows, name, String("u"))
+        us = _pair_lines(_array(a, q, 2), n if rows else m, not rows, name, String("u")) if complex else _lines(
+            _array(a, q, 2), n if rows else m, not rows, name, String("u"))
         if thin and not rows and n + len(us) > m:
             raise Error("ValueError: mojolearn.linalg.qr_insert: an economic factorization cannot take more columns "
                 + "than it has rows; pass the full factors (M, M) and (M, N)")
@@ -440,11 +558,36 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
         if p == length or (thin and rows and m - p < x.dims[1]):
             raise Error("ValueError: mojolearn.linalg.qr_delete: too few "
                 + (String("rows") if rows else String("columns")) + " would be left for the factorization")
-    var qw = _wide(x)
-    var rw = _wide(y)
     var rcond = Float64(2.220446049250313e-16)
     if operation == SF_QR_INSERT and p != 0:
         rcond = f[0]
+    if complex:
+        var change = PairQr[DEVICE](_pairs(x), _pairs(y), m, x.dims[1], n)
+        for i in range(len(us)):  # driver-loop: over the update's rank, or the new rows or columns
+            if operation == SF_QR_UPDATE:
+                change.rank_one(us[i].copy(), vs[i])
+            elif rows:
+                change.add_row(k + i, us[i])
+            elif not change.add_column(k + i, us[i].copy(), rcond):
+                raise Error("LinAlgError: One of the columns of u lies in the span of Q. Found while orthogonalizing.")
+        if operation == SF_QR_DELETE and rows:
+            for _ in range(p):  # driver-loop: over the rows (each removal reads the factors of the last)
+                change.remove_row(k)
+        elif operation == SF_QR_DELETE and p > 0:
+            change.remove_columns(k, p)
+        var form = FN_C64 if single else FN_C128
+        var pair_names: List[String] = [String("Q1"), String("R1")]
+        var pair_dtypes: List[Int] = [form, form]
+        var answers = FnResult(pair_names^, pair_dtypes^)
+        var q1_shape: List[Int] = [change.qm, change.qn]
+        var r1_shape: List[Int] = [change.qn, change.rn]
+        var q1_at = answers.alloc(0, q1_shape)
+        var r1_at = answers.alloc(1, r1_shape)
+        change.finish(single, q1_at, r1_at)
+        pair_layout_notice(answers, name)
+        return answers^
+    var qw = _wide(x)
+    var rw = _wide(y)
     var work = QrWork[DEVICE](qw, rw, m, x.dims[1], n, len(us) if operation == SF_QR_INSERT else 0, dw(rcond))
     if operation == SF_QR_UPDATE:
         for i in range(len(us)):  # driver-loop: over the update's rank (each reads the factors of the last)
@@ -532,10 +675,50 @@ def _cdf2rdf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 # ---------------------------------------------------------------- the special matrices
 
 
+def _gathered_pairs[OP: Int, DEVICE: Bool](c: SfArray, r: SfArray, rows: Int, cols: Int, shift: Int, has_r: Bool,
+                                           batch: List[Int], items: Int, var name: String,
+                                           conjugate: Bool) raises -> FnResult:
+    """`_gathered` of complex numbers: a complex64 one is copied as one 8 byte word, a complex128 one as two."""
+    var single = _is_single(c) and (not has_r or _is_single(r))
+    var na = c.dims[c.rank() - 1]
+    var nb = r.dims[r.rank() - 1] if has_r else 0
+    var c_batch = _batch_of(c.dims, 1)
+    var r_batch = _batch_of(r.dims, 1) if has_r else List[Int]()
+    var fields = _one_field(name, FN_C64 if single else FN_C128)
+    var core: List[Int] = [rows, cols]
+    var dst = fields.alloc(0, _shape(batch, core))
+    var c_of = _index(batch, c_batch, items)
+    var r_of = _index(batch, r_batch, items) if has_r else _first()
+    var c_lines = _product(c_batch)
+    var r_lines = _product(r_batch)
+    var cw = _pairs(c)
+    var rw = _pairs(r, conjugate) if has_r else List[Float64]()
+    if single:
+        var cs = List[Float32](length=len(cw), fill=Float32(0.0))
+        var rs = List[Float32](length=max(len(rw), 1), fill=Float32(0.0))
+        sp_store(cw, len(cw), True, Int(cs.unsafe_ptr()))
+        if has_r:
+            sp_store(rw, len(rw), True, Int(rs.unsafe_ptr()))
+        sg_run[OP, DType.uint64, DEVICE](Int(cs.unsafe_ptr()), c_lines, na, Int(rs.unsafe_ptr()) if has_r else 0, r_lines,
+                                         nb, c_of, r_of, rows, cols, shift, dst)
+        _ = len(cs)  # read through their addresses above
+        _ = len(rs)
+        return fields^
+    sg_run[OP + SG_PAIRS, DType.uint64, DEVICE](Int(cw.unsafe_ptr()), c_lines, 2 * na, Int(rw.unsafe_ptr()) if has_r else 0,
+                                                r_lines, 2 * nb, c_of, r_of, rows, 2 * cols, shift, dst)
+    _ = len(cw)  # read through their addresses above
+    _ = len(rw)
+    return fields^
+
+
 def _gathered[OP: Int, DEVICE: Bool](c: SfArray, r: SfArray, rows: Int, cols: Int, shift: Int, has_r: Bool,
-                                     batch: List[Int], items: Int, floating: Bool, var name: String) raises -> FnResult:
+                                     batch: List[Int], items: Int, floating: Bool, var name: String,
+                                     conjugate: Bool = False) raises -> FnResult:
     """The matrices made of the words of c's lines (and r's), the caller's dtype kept; two dtypes, or (floating) an
-    integer one: float64."""
+    integer one: float64. A complex array makes the answer complex64 when both are 32-bit, else complex128; conjugate: r's
+    numbers are taken conjugated (a complex r only)."""
+    if _is_complex(c) or (has_r and _is_complex(r)):
+        return _gathered_pairs[OP, DEVICE](c, r, rows, cols, shift, has_r, batch, items, name^, conjugate)
     var one = (not has_r or c.dtype == r.dtype) and (not floating or c.dtype == FN_F32 or c.dtype == FN_F64)
     var dtype = c.dtype if one else FN_F64
     var na = c.dims[c.rank() - 1]
@@ -577,10 +760,12 @@ def _word_matrices[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raise
     var batch = _batch_of(c.dims, 1)
     var none = List[Int]()
     if operation == SF_TOEPLITZ:
-        r = _vector(r) if r.given() else c.copy()
+        var own_row = r.given()
+        r = _vector(r) if own_row else c.copy()
         var whole = _broadcast_batch(batch, _batch_of(r.dims, 1))
         var items = _batch_items(String("_toeplitz"), len(whole) > 0, whole)
-        return _gathered[SG_TOEPLITZ, DEVICE](c, r, na, r.dims[r.rank() - 1], 0, True, whole, items, False, String("A"))
+        return _gathered[SG_TOEPLITZ, DEVICE](c, r, na, r.dims[r.rank() - 1], 0, True, whole, items, False, String("A"),
+                                              not own_row)
     if operation == SF_LESLIE:
         var s = _vector(r)
         var whole = _broadcast_batch(batch, _batch_of(s.dims, 1))
@@ -649,6 +834,8 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
     var cols = 0
     var held = 0
     var dtype = FN_F64
+    var complex = False
+    var single = True
     for k in range(count):  # small-loop(the call's blocks)
         ref b = blocks[k]
         var m = b.dims[b.rank() - 2]
@@ -666,6 +853,10 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
             dtype = b.dtype
         elif dtype != b.dtype:
             dtype = FN_F64
+        complex = complex or _is_complex(b)
+        single = single and _is_single(b)
+    if complex and dtype != FN_C64 and dtype != FN_C128:
+        dtype = FN_C64 if single else FN_C128  # (of several dtypes, one of them complex)
     if count == 0:
         rows = 1  # SciPy's block_diag() is [[]]
     var fields = _one_field(String("D"), dtype)
@@ -680,7 +871,18 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
     var sizes = List[Int](length=count, fill=0)
     var of = List[Int32](length=stack * count, fill=Int32(0))
     for k in range(count):  # driver-loop: over the call's blocks
-        converted.append(_wide(blocks[k]) if blocks[k].dtype != dtype else List[Float64]())
+        if blocks[k].dtype == dtype:
+            converted.append(List[Float64]())
+        elif complex:
+            converted.append(_pairs(blocks[k]))
+            if dtype == FN_C64:
+                # (the same list's first half holds the numbers as complex64 words)
+                var words = List[Float32](length=len(converted[k]), fill=Float32(0.0))
+                sp_store(converted[k], len(converted[k]), True, Int(words.unsafe_ptr()))
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(converted[k].unsafe_ptr())),
+                              src=_F32P(unsafe_from_address=Int(words.unsafe_ptr())), count=len(words))
+        else:
+            converted.append(_wide(blocks[k]))
     for k in range(count):  # small-loop(the call's blocks: an address, a size and the stack's indices)
         ref b = blocks[k]
         srcs[k] = Int(converted[k].unsafe_ptr()) if b.dtype != dtype else b.address
@@ -688,7 +890,15 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
         var own = _batch_of(b.dims, 2)
         for t in range(stack):  # small-loop(the stack's items: one index each)
             of[t * count + k] = Int32(_bcast_index(t, batch, own))
-    if dtype == FN_F32 or dtype == FN_I32:
+    if dtype == FN_C128:
+        # a number is two 8 byte words: twice the columns, everywhere the table counts them
+        for k in range(count):  # small-loop(the call's blocks: four words each)
+            sizes[k] *= 2
+            table[k * BD_WORDS + BD_COL] *= 2
+            table[k * BD_WORDS + BD_COLS] *= 2
+            table[k * BD_WORDS + BD_AT] *= 2
+        bd_run[DType.uint64, DEVICE](srcs, sizes, 2 * held, table, of, stack, rows, 2 * cols, dst)
+    elif dtype == FN_F32 or dtype == FN_I32:
         bd_run[DType.uint32, DEVICE](srcs, sizes, held, table, of, stack, rows, cols, dst)
     else:
         bd_run[DType.uint64, DEVICE](srcs, sizes, held, table, of, stack, rows, cols, dst)
@@ -698,17 +908,19 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
 
 def _formulas[OP: Int, DEVICE: Bool](var name: String, single: Bool, x: List[Float64], y: List[Float64],
                                      x_of: List[Int32], y_of: List[Int32], batch: List[Int], rows: Int, cols: Int,
-                                     p0: Int, p1: Int, work: Int) raises -> FnResult:
-    """The field `name` of a stack of matrices of one formula (structured_cells.mojo `sf_word`)."""
-    var fields = _one_field(name, FN_F32 if single else FN_F64)
+                                     p0: Int, p1: Int, work: Int, pairs: Bool = False) raises -> FnResult:
+    """The field `name` of a stack of matrices of one formula (structured_cells.mojo `sf_word`); pairs: of complex numbers,
+    a formula whose columns are the parts beside each other."""
+    var fields = _one_field(name, (FN_C64 if single else FN_C128) if pairs else (FN_F32 if single else FN_F64))
     var core: List[Int] = [rows, cols]
     var dst = fields.alloc(0, _shape(batch, core))
     var x_at = Int(x.unsafe_ptr()) if len(x) > 0 else 0
     var y_at = Int(y.unsafe_ptr()) if len(y) > 0 else 0
+    var wide = 2 * cols if pairs else cols
     if single:
-        sf_run[OP, DType.uint32, DEVICE](x_at, len(x), y_at, len(y), x_of, y_of, rows, cols, p0, p1, work, dst)
+        sf_run[OP, DType.uint32, DEVICE](x_at, len(x), y_at, len(y), x_of, y_of, rows, wide, p0, p1, work, dst)
     else:
-        sf_run[OP, DType.uint64, DEVICE](x_at, len(x), y_at, len(y), x_of, y_of, rows, cols, p0, p1, work, dst)
+        sf_run[OP, DType.uint64, DEVICE](x_at, len(x), y_at, len(y), x_of, y_of, rows, wide, p0, p1, work, dst)
     return fields^
 
 
@@ -717,7 +929,8 @@ def _coefficient_matrices[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr
     var x = _vector(_array(a, q, 0))
     var n = x.dims[x.rank() - 1]
     var batch = _batch_of(x.dims, 1)
-    var single = x.dtype == FN_F32
+    var single = _is_single(x)
+    var complex = _is_complex(x)
     var items = _product(batch)
     var none = List[Float64]()
     if operation == SF_FIEDLER:
@@ -726,19 +939,30 @@ def _coefficient_matrices[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr
             var nothing: List[Int] = [0, 0]
             _ = fields.alloc(0, nothing)
             return fields^
+        if complex:
+            # (the moduli of the differences: a real matrix)
+            return _formulas[SF_FIEDLER_PAIRS, DEVICE](String("F"), single, _pairs(x), none, _index(batch, batch, items),
+                                                       _first(), batch, n, n, 2 * n, 0, 4)
         return _formulas[SF_FIEDLER_ENTRY, DEVICE](String("F"), single, _wide(x), none, _index(batch, batch, items),
                                                    _first(), batch, n, n, n, 0, 1)
     var companion = operation == SF_COMPANION
     if companion and n < 2:
         raise Error("ValueError: The length of `a` along the last axis must be at least 2.")
-    var words = _wide(x)
+    var words = _pairs(x) if complex else _wide(x)
+    var width = 2 * n if complex else n  # float64 words of a polynomial
     var order = max(n - 1, 0)
     for t in range(items if n >= 2 else 0):  # small-loop(one leading coefficient per polynomial)
-        if words[t * n] == Float64(0.0):
+        if words[t * width] == Float64(0.0) and (not complex or words[t * width + 1] == Float64(0.0)):
             if companion:
                 raise Error("ValueError: The first coefficient(s) of `a` (i.e. elements of `a[..., 0]`) must not be zero.")
             raise Error("ValueError: Leading coefficient is zero.")
     var of = _index(batch, batch, items)
+    if complex and companion:
+        return _formulas[SF_COMPANION_PAIRS, DEVICE](String("c"), single, words, none, of, _first(), batch, order, order,
+                                                     width, 0, 4, True)
+    if complex:
+        return _formulas[SF_FIEDLER_COMPANION_PAIRS, DEVICE](String("c"), single, words, none, of, _first(), batch, order,
+                                                             order, width, 0, 4, True)
     if companion:
         return _formulas[SF_COMPANION_ENTRY, DEVICE](String("c"), single, words, none, of, _first(), batch, order, order, n,
                                                      0, 1)
@@ -875,6 +1099,9 @@ def _khatri_rao[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     for t in range(items):  # small-loop(the stack's items: the first row of each)
         x_of[t] *= Int32(n)
         y_of[t] *= Int32(m)
+    if _is_complex(x) or _is_complex(y):
+        return _formulas[SF_KHATRI_RAO_PAIRS, DEVICE](String("c"), _is_single(x) and _is_single(y), _pairs(x), _pairs(y),
+                                                      x_of, y_of, batch, n * m, k, m, 2 * k, 4, True)
     return _formulas[SF_KHATRI_RAO_ENTRY, DEVICE](String("c"), x.dtype == FN_F32 and y.dtype == FN_F32, _wide(x), _wide(y),
                                                   x_of, y_of, batch, n * m, k, m, k, 1)
 
@@ -912,6 +1139,8 @@ def _structure[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
                 ss_band_run[FN_I32, DType.uint32, DEVICE](x.address, rows, cols, lower, upper)
             elif x.dtype == FN_I64:
                 ss_band_run[FN_I64, DType.uint64, DEVICE](x.address, rows, cols, lower, upper)
+            elif x.dtype == FN_C128:
+                ss_band_run[FN_C128, DType.uint64, DEVICE](x.address, rows, cols, lower, upper)
             else:
                 ss_band_run[FN_C64, DType.uint32, DEVICE](x.address, rows, cols, lower, upper)
         var names: List[String] = [String("lower"), String("upper")]
@@ -938,6 +1167,8 @@ def _structure[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
             answer = _symmetric[FN_I32, DType.uint32, DEVICE](x, conjugate, close, atol, rtol)
         elif x.dtype == FN_I64:
             answer = _symmetric[FN_I64, DType.uint64, DEVICE](x, conjugate, close, atol, rtol)
+        elif x.dtype == FN_C128:
+            answer = _symmetric[FN_C128, DType.uint64, DEVICE](x, conjugate, close, atol, rtol)
         else:
             answer = _symmetric[FN_C64, DType.uint32, DEVICE](x, conjugate, close, atol, rtol)
     var fields = _one_field(String("hermitian") if conjugate else String("symmetric"), FN_U8)

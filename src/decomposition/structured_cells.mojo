@@ -27,7 +27,7 @@ from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, dle, dlt, dmax, dmul, dneg, dsqrt, dsub, dw,
 )
-from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FN_I32, FN_I64
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I32, FN_I64
 from core.soft_f64 import sf64_from_i64
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_mul, tf_sub
@@ -402,9 +402,15 @@ def cr_vector(r: Int, j: Int, base: Int, n: Int, v: F32Ptr, v_step: Int, other: 
 
 
 @always_inline
+def ss_parts[DT: Int]() -> Int:
+    """The words of a number of dtype DT: two for a complex one."""
+    return 2 if DT == FN_C64 or DT == FN_C128 else 1
+
+
+@always_inline
 def _mask[DT: Int]() -> UInt64:
     """The bits of a word of dtype DT that make it nonzero: a float's without its sign."""
-    comptime if DT == FN_F64:
+    comptime if DT == FN_F64 or DT == FN_C128:
         return UInt64(0x7FFFFFFFFFFFFFFF)
     elif DT == FN_F32 or DT == FN_C64:
         return UInt64(0x7FFFFFFF)
@@ -419,7 +425,7 @@ def ss_same[DT: Int](x: UInt64, y: UInt64) -> Bool:
     comptime if DT == FN_I32 or DT == FN_I64:
         return x == y
     else:
-        comptime top = UInt64(0x7FF0000000000000) if DT == FN_F64 else UInt64(0x7F800000)
+        comptime top = UInt64(0x7FF0000000000000) if DT == FN_F64 or DT == FN_C128 else UInt64(0x7F800000)
         if x == y:
             return (x & _mask[DT]()) <= top
         return ((x | y) & _mask[DT]()) == 0
@@ -428,7 +434,7 @@ def ss_same[DT: Int](x: UInt64, y: UInt64) -> Bool:
 @always_inline
 def ss_number[DT: Int](x: UInt64) -> D64:
     """The float64 of a word of dtype DT."""
-    comptime if DT == FN_F64:
+    comptime if DT == FN_F64 or DT == FN_C128:
         return x
     elif DT == FN_I64:
         comptime if is_apple_gpu():
@@ -456,12 +462,12 @@ def _ss_length(a: D64, b: D64) -> D64:
 def ss_band_unit[DT: Int, T: DType](i: Int, a: MutPointer[Scalar[T], MutAnyOrigin], cols: Int, lows: I32Ptr,
                                     highs: I32Ptr):
     """Row i's largest i - j and j - i of an entry that is not zero (0: none)."""
-    comptime width = 2 if DT == FN_C64 else 1
+    comptime width = ss_parts[DT]()
     var low = 0
     var high = 0
     for j in range(cols):
         var bits = a.unsafe_load(width * (i * cols + j)).cast[DType.uint64]()
-        comptime if DT == FN_C64:
+        comptime if width == 2:
             bits |= a.unsafe_load(width * (i * cols + j) + 1).cast[DType.uint64]()
         if (bits & _mask[DT]()) != 0:
             low = max(low, i - j)
@@ -478,13 +484,13 @@ def ss_symmetric_unit[DT: Int, T: DType](i: Int, a: MutPointer[Scalar[T], MutAny
     var wrong = Int32(0)
     for j in range(n):
         var same: Bool
-        comptime if DT == FN_C64:
+        comptime if ss_parts[DT]() == 2:
             var x = a.unsafe_load(2 * (i * n + j)).cast[DType.uint64]()
             var y = a.unsafe_load(2 * (j * n + i)).cast[DType.uint64]()
             var u = a.unsafe_load(2 * (i * n + j) + 1).cast[DType.uint64]()
             var v = a.unsafe_load(2 * (j * n + i) + 1).cast[DType.uint64]()
             if conjugate:
-                v ^= UInt64(0x80000000)
+                v ^= UInt64(0x8000000000000000) if DT == FN_C128 else UInt64(0x80000000)
             same = ss_same[DT](x, y) and ss_same[DT](u, v)
             if close and not same:
                 var yy = ss_number[DT](y)
