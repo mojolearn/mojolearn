@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -613,7 +613,7 @@
+             zk = ddiv(dsub(dsub(D64_ONE, nine), cube), dsqrt(nine))
+         stat = dadd(dmul(zs, zs), dmul(zk, zk))
+         if which != 0:
+-            stat = zk if which == 2 else (dneg(zs) if dlt(y, D64_ZERO) else zs)
++            stat = zk if which == 1 else (dneg(zs) if dlt(y, D64_ZERO) else zs)  # SABOTAGE w803-normal-z-exchanged: each test answers the other's z, both columns
+     if which == 0:
+         _chi2_put(f, p(q, 5) + 2 * t, p(q, 6) + 2 * t, stat, 2)
+         return

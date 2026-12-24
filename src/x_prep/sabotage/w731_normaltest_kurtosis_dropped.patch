@@ -1,12 +1,12 @@
 diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
 --- a/x_prep/stats_ktests.mojo
 +++ b/x_prep/stats_ktests.mojo
-@@ -586,7 +586,7 @@
+@@ -611,7 +611,7 @@
              if dlt(denom, D64_ZERO):
                  cube = dneg(cube)
              zk = ddiv(dsub(dsub(D64_ONE, nine), cube), dsqrt(nine))
 -        stat = dadd(dmul(zs, zs), dmul(zk, zk))
 +        stat = dmul(zs, zs)  # SABOTAGE w731-normaltest-kurtosis-dropped: the skewness alone, both columns
-     _chi2_put(f, p(q, 5) + 2 * t, p(q, 6) + 2 * t, stat, 2)
-
-
+         if which != 0:
+             stat = zk if which == 2 else (dneg(zs) if dlt(y, D64_ZERO) else zs)
+     if which == 0:

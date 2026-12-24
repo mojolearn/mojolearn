@@ -565,20 +565,22 @@ def _shape_moments(f: FP, q: IP, t: Int, mut n: Int, mut g1: D64, mut b2: D64) -
 
 
 def sk_normaltest_unit(t: Int, f: FP, q: IP):
-    """q = [CS, MOM, d, n, OMIT, STAT, PV]; t = test c. D'Agostino and Pearson's omnibus statistic: SciPy's skewtest z
-    (D'Agostino's transformation) and kurtosistest z (Anscombe and Glynn's) squared and summed, and its chi-square tail
-    with two degrees of freedom. NaN for fewer than 8 values. (SciPy's skewtest reads a skewness transform of exactly 0
-    as 1; so does this.)"""
+    """q = [CS, MOM, d, n, OMIT, STAT, PV, WHICH, TAIL]; t = test c. WHICH 0: D'Agostino and Pearson's omnibus statistic,
+    SciPy's skewtest z (D'Agostino's transformation) and kurtosistest z (Anscombe and Glynn's) squared and summed, and its
+    chi-square tail with two degrees of freedom. 1 (skewtest) and 2 (kurtosistest): that z alone, with its sign, and its
+    normal tail, TAIL 0 two-sided, 1 less, 2 greater. NaN for fewer than 8 values, for kurtosistest fewer than 5. (SciPy's
+    skewtest reads a skewness transform of exactly 0 as 1; so does this.)"""
+    var which = p(q, 7)
     var count = 0
     var g1 = D64_ZERO
     var b2 = D64_ZERO
     var stat = D64_NAN
-    if _shape_moments(f, q, t, count, g1, b2) and count >= 8:
+    if _shape_moments(f, q, t, count, g1, b2) and count >= (5 if which == 2 else 8):
         var n = dfrom_int(count)
         var np1 = dadd(n, D64_ONE)
         var np3 = dadd(n, dfrom_int(3))
         var nm2 = dsub(n, D64_TWO)
-        # the skewness
+        # the skewness (below 8 values, kurtosistest alone, its transformation has no meaning and is not read)
         var y = dmul(g1, dsqrt(ddiv(dmul(np1, np3), dmul(dfrom_int(6), nm2))))
         var beta2 = dmul(dmul(dfrom_int(3), dsub(dmul(n, dadd(n, dfrom_int(27))), dfrom_int(70))), dmul(np1, np3))
         beta2 = ddiv(beta2, dmul(dmul(nm2, dadd(n, dfrom_int(5))), dmul(dadd(n, dfrom_int(7)), dadd(n, dfrom_int(9)))))
@@ -587,7 +589,7 @@ def sk_normaltest_unit(t: Int, f: FP, q: IP):
         var alpha = dsqrt(ddiv(D64_TWO, dsub(w2, D64_ONE)))
         if deq(y, D64_ZERO):
             y = D64_ONE
-        var r = ddiv(dabs(y), alpha)  # the sign of z does not reach its square
+        var r = ddiv(dabs(y), alpha)  # the sign is given back to skewtest's z below; its square does not hold it
         var zs = dmul(delta, dlog(dadd(r, dsqrt(dadd(dmul(r, r), D64_ONE)))))
         # the kurtosis
         var nm3 = dsub(n, dfrom_int(3))
@@ -610,7 +612,19 @@ def sk_normaltest_unit(t: Int, f: FP, q: IP):
                 cube = dneg(cube)
             zk = ddiv(dsub(dsub(D64_ONE, nine), cube), dsqrt(nine))
         stat = dadd(dmul(zs, zs), dmul(zk, zk))
-    _chi2_put(f, p(q, 5) + 2 * t, p(q, 6) + 2 * t, stat, 2)
+        if which != 0:
+            stat = zk if which == 2 else (dneg(zs) if dlt(y, D64_ZERO) else zs)
+    if which == 0:
+        _chi2_put(f, p(q, 5) + 2 * t, p(q, 6) + 2 * t, stat, 2)
+        return
+    var pv = D64_NAN
+    if not disnan(stat):
+        if p(q, 8) == 0:
+            pv = dmul(D64_TWO, sd_ndtr(dneg(dabs(stat))))
+        else:
+            pv = sd_ndtr(stat if p(q, 8) == 1 else dneg(stat))
+    _put_d(f, p(q, 5) + 2 * t, stat)
+    _put_d(f, p(q, 6) + 2 * t, pv)
 
 
 def sk_jarque_unit(t: Int, f: FP, q: IP):

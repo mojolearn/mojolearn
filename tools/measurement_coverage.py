@@ -844,7 +844,7 @@ NOT_MEASURED = (
       for _name in ("kruskal", "friedmanchisquare", "fligner")],
     *[("mojolearn.stats." + _name, "the blocked column statistics f_oneway takes (timed by the feature-selection "
        "lanes) and one scalar finish per test; no pinned GPU peer to race")
-      for _name in ("alexandergovern", "levene", "bartlett", "normaltest", "jarque_bera")],
+      for _name in ("alexandergovern", "levene", "bartlett", "normaltest", "skewtest", "kurtosistest", "jarque_bera")],
     *[("mojolearn.stats." + _name, "one sort of the sample (timed by the rankdata lane) and one pass of a "
        "distribution function's scalar body; no pinned GPU peer to race")
       for _name in ("ks_1samp", "kstest", "shapiro", "anderson")],

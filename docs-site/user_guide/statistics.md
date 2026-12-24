@@ -13,7 +13,7 @@ the GPU or the CPU (`device=`).
 | Several groups | `stats.f_oneway`, `stats.alexandergovern`, `stats.kruskal`, `stats.friedmanchisquare` |
 | Equal variances | `stats.levene`, `stats.bartlett`, `stats.fligner` |
 | Goodness of fit | `stats.ks_1samp`, `stats.kstest`, `stats.anderson` |
-| Normality | `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera`, `stats.anderson` |
+| Normality | `stats.shapiro`, `stats.normaltest`, `stats.skewtest`, `stats.kurtosistest`, `stats.jarque_bera`, `stats.anderson` |
 | Contingency tables | `stats.chi2_contingency`, `stats.fisher_exact`, `stats.barnard_exact`, `stats.boschloo_exact` |
 | A proportion | `stats.binomtest` (its result's `proportion_ci`) |
 | Observed frequencies | `stats.chisquare`, `stats.power_divergence`, `stats.contingency.expected_freq`, `stats.contingency.association` |
