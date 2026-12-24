@@ -14,6 +14,7 @@ REQUEST: address 3 init_scale's array (count int 86, columns int 87); ints 84 it
 min_curvature given; floats 0 the scale, 1 min_curvature, 2 min_denominator. CARE: once per call. No state."""
 from core.fn_entry_kit import field_i64
 from core.fn_f5_shared import f5_field, f5_fill, f5_lent, f5_mint
+from core.fn_words import fn_given
 from core.member_abi import MEMBER_F64
 from core.result_array import ResultArray
 from optimize.search_request import SearchCall
@@ -46,7 +47,8 @@ def quasi_strategy_run(operation: Int, call: SearchCall) raises:
     var s = List[Float64](length=QY_HEAD, fill=0.0)
     s[QY_KIND] = 1.0 if operation == QUASI_NEW_FIRST else 2.0
     s[QY_DAMP] = Float64(call.q[88]) if operation == QUASI_NEW_FIRST else 0.0
-    s[QY_CURVED] = Float64(call.q[89]) if operation == QUASI_NEW_FIRST else 0.0
+    # (the flag is written as the float 1.0's bits: a test against 0, never a number read)
+    s[QY_CURVED] = 1.0 if operation == QUASI_NEW_FIRST and fn_given(call.q, 89) else 0.0
     s[QY_LEAST] = call.f[1]
     s[QY_DENOMINATOR] = call.f[2]
     s[QY_FORM] = Float64(form)
