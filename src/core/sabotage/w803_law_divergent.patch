@@ -1,14 +1,12 @@
 diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
 --- a/core/contin_laws_moments.mojo
 +++ b/core/contin_laws_moments.mojo
-@@ -235,8 +235,8 @@
- @always_inline
- def _divergent[DIST: Int](n: Int, s1: D64, s2: D64) -> D64:
+@@ -447,6 +447,6 @@
+ def _divergent[DIST: Int](n: Int, s1: D64, s2: D64, s3: D64) -> D64:
      """What E x^n is where it diverges (the module note), 0 where it exists."""
--    var up = law_end_diverges[DIST, True](n, s1, s2)
--    var down = law_end_diverges[DIST, False](n, s1, s2)
+-    var up = law_end_diverges[DIST, True](n, s1, s2, s3)
+-    var down = law_end_diverges[DIST, False](n, s1, s2, s3)
 +    var up = False  # SABOTAGE w803-law-divergent: every moment is said to exist, and the rule's finite sum is answered, both columns
 +    var down = False
      if not up and not down:
          return D64_ZERO
-     if n % 2 == 0:

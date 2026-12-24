@@ -1,12 +1,11 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -1255,7 +1255,7 @@
-             return D64_NAN
-         if (dlt(x, law_lower[DIST](s1, s2, s3)) or dgt(x, law_upper[DIST](s1, s2, s3)) or deq(dabs(x), D64_INF)):
-             return D64_NEG_INF
--        return _law_density[DIST](x, s1, s2, s3, shape)
-+        return dadd(_law_density[DIST](x, s1, s2, s3, shape), D64_ONE)  # SABOTAGE w803-law-density: e times the density, both columns
+@@ -1415,5 +1415,5 @@
+         comptime if DIST >= LAW_INTEGRAL_FIRST:
+-            return _integral_density[DIST](x, s1, s2, s3, s4, shape)
++            return dadd(_integral_density[DIST](x, s1, s2, s3, s4, shape), D64_ONE)  # SABOTAGE w803-law-density: e times the density, both columns
+         else:
+-            return _law_density[DIST](x, s1, s2, s3, shape)
++            return dadd(_law_density[DIST](x, s1, s2, s3, shape), D64_ONE)
 
-
- @always_inline

@@ -1,11 +1,9 @@
 --- a/core/special_tails_eval.mojo
 +++ b/core/special_tails_eval.mojo
-@@ -344,7 +344,7 @@
-         elif METHOD == ST_SF:
-             return _std_sf[DIST](z, s1, s2, s3)
+@@ -430,5 +430,5 @@
+             return _std_sf[DIST](z, s1, s2, s3, s4)
          elif METHOD == ST_LOGCDF or METHOD == ST_LOGSF:
--            return _std_log_tail[DIST, METHOD == ST_LOGCDF](z, s1, s2, s3)
-+            return _std_log_tail[DIST, METHOD != ST_LOGCDF](z, s1, s2, s3)  # SABOTAGE special-tails-log-tail-swap (audit w656a): logcdf answers logsf and logsf logcdf, every distribution, both columns
+-            return _std_log_tail[DIST, METHOD == ST_LOGCDF](z, s1, s2, s3, s4)
++            return _std_log_tail[DIST, METHOD != ST_LOGCDF](z, s1, s2, s3, s4)  # SABOTAGE special-tails-log-tail-swap (audit w656a): logcdf answers logsf and logsf logcdf, every distribution, both columns
          else:
-             var lp = dsub(_std_logpdf[DIST](z, s1, s2, s3), dlog(scale))
-             comptime if METHOD == ST_LOGPDF:
+             var lp = dsub(_std_logpdf[DIST](z, s1, s2, s3, s4), dlog(scale))

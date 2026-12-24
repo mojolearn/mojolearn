@@ -62,7 +62,9 @@ from core.d64_words import (
 from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
 from core.special_dist_d64 import sx_kolmogorov
 from core.contin_laws import law_log_shape, law_logpdf_at
-from core.special_tails_eval import _dist_eval, _dist_ok, _std_logpdf, ST_CDF, ST_DIST_COUNT, ST_MORE, ST_PPF
+from core.special_tails_eval import (
+    _dist_eval, _dist_ok, _std_logpdf, dist_loc, law_row, ST_CDF, ST_DIST_COUNT, ST_MORE, ST_PPF,
+)
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 468),
@@ -937,12 +939,13 @@ def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
     if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3):
         var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
         comptime if DIST >= ST_MORE:
-            shape = law_log_shape[DIST - ST_MORE](s1, s2, s3)
+            shape = law_log_shape[law_row(DIST)](s1, s2, s3)
+            loc = dist_loc[DIST](loc, scale, s1, s2, s3)
         for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
             var z = ddiv(dsub(_get_d(f, at + 2 * i), loc), scale)
             var lp: D64
             comptime if DIST >= ST_MORE:
-                lp = law_logpdf_at[DIST - ST_MORE](z, s1, s2, s3, shape)
+                lp = law_logpdf_at[law_row(DIST)](z, s1, s2, s3, shape)
             else:
                 lp = _std_logpdf[DIST](z, s1, s2, s3)
             if disnan(lp) or deq(lp, D64_NEG_INF):
