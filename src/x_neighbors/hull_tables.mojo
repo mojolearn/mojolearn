@@ -79,6 +79,19 @@ comptime TAB_VOL = 45  # the volume from its residues (a1: the power of two of a
 
 
 @always_inline
+def _row_words[o: MutOrigin, //](a: MutPointer[UInt64, o], dim: Int) -> MutPointer[UInt64, MutUntrackedOrigin]:
+    """The row words of a thread's scratch `a` (after its (dim - 1) x dim words), in the untracked form: a cell takes
+    them beside `a` itself, and the two parts do not overlap."""
+    return a.unsafe_offset((dim - 1) * dim).unsafe_origin_cast[MutUntrackedOrigin]()
+
+
+@always_inline
+def _held_words[o: MutOrigin, //](a: MutPointer[UInt64, o], dim: Int) -> MutPointer[UInt64, MutUntrackedOrigin]:
+    """The held directions of the same scratch (after the row's 2 dim words), in the untracked form."""
+    return a.unsafe_offset((dim + 1) * dim).unsafe_origin_cast[MutUntrackedOrigin]()
+
+
+@always_inline
 def tab_heavy(step: Int) -> Bool:
     """The steps that need scratch words (`scratch_words`)."""
     return (step == TAB_CORNER or step == TAB_FACE or step == TAB_LINK or step == TAB_CENTER or step == TAB_EDGE_LIVE
@@ -586,8 +599,8 @@ def tab_item[
                 var rank = 0
                 for e in range(begin, end):  # the point's facets
                     if normal_cell(i32.unsafe_offset(at.vert), Int(i32[at.hold + e]), dim, n, at.given, pole, mant, shift,
-                                   powers, width_of_powers, which, q, a, a.unsafe_offset((dim - 1) * dim)):
-                        rank = rank_cell(a.unsafe_offset((dim - 1) * dim), a.unsafe_offset((dim + 1) * dim), rank, dim, dim,
+                                   powers, width_of_powers, which, q, a, _row_words(a, dim)):
+                        rank = rank_cell(_row_words(a, dim), _held_words(a, dim), rank, dim, dim,
                                          q)
                         if rank == dim:
                             break
@@ -761,8 +774,8 @@ def tab_item[
                             continue
                         g = Int(h[at.f * dim + f * dim + c])
                     if rank < need and normal_cell(h, g, dim, n, at.given, pole, mant, shift, powers, width_of_powers,
-                                                   which, prime, a, a.unsafe_offset((dim - 1) * dim)):
-                        rank = rank_cell(a.unsafe_offset((dim - 1) * dim), a.unsafe_offset((dim + 1) * dim), rank, need,
+                                                   which, prime, a, _row_words(a, dim)):
+                        rank = rank_cell(_row_words(a, dim), _held_words(a, dim), rank, need,
                                          dim, prime)
                 if rank == need:
                     break
