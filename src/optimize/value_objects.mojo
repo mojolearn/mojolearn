@@ -110,10 +110,12 @@ struct ConstraintObject(Movable):
 def constraint_ignored(keep: Bool, hess: Bool) -> String:
     """scipy's words, of a method that reads no keep_feasible and no hess of a constraint ("": neither is given)."""
     if keep and hess:
-        return "Constraint options `keep_feasible` and `hess` are ignored by this method."
+        return String("Constraint options `keep_feasible` and `hess` are ignored by this method.")
     if keep:
-        return "Constraint option `keep_feasible` is ignored by this method."
-    return "Constraint option `hess` is ignored by this method." if hess else ""
+        return String("Constraint option `keep_feasible` is ignored by this method.")
+    if hess:
+        return String("Constraint option `hess` is ignored by this method.")
+    return String("")
 
 
 def is_constraint(handle: Int) raises -> Bool:

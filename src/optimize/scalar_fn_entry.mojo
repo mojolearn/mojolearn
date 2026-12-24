@@ -298,9 +298,10 @@ def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, x
             raise Error("ValueError: b is not finite " + String(hi))
         if lo >= hi:
             raise Error("ValueError: a and b are not an interval [" + String(lo) + ", " + String(hi) + "]")
-        if k < 1 or k > _MOST:
-            raise Error(("ValueError: k too small (" if k < 1 else "ValueError: k too large (") + String(k)
-                        + (" < 1)" if k < 1 else " > 16777216)"))
+        if k < 1:
+            raise Error("ValueError: k too small (" + String(k) + " < 1)")
+        if k > _MOST:
+            raise Error("ValueError: k too large (" + String(k) + " > 16777216)")
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var fun = _ProgramFn(_words(plan), _words(scr), _words(scr) + slots)

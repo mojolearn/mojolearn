@@ -393,8 +393,8 @@ and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written 
 DOP853 and Radau, not compiled, not run; LSODA, and `odeint` on it, by lane w787); `solve_bvp` and the
 quadrature of functions and samples by lane w751, audited and completed by lane w751a (`functions/integrate_quad.json`,
 `special.roots_legendre`, `interpolate.ppoly`) and moved to 64-bit words by lane w763, the programs' values too, and by its
-audit w763a the numbers written in a program and qmc_quad's points, so the default tolerances are met (not compiled, not run; still to write there: `log=True` of tanhsinh and nsum
-(qmc_quad's: lane w787); nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
+audit w763a the numbers written in a program and qmc_quad's points, so the default tolerances are met (not compiled, not run; `log=True` of tanhsinh and nsum
+by lane w829, qmc_quad's by lane w787; still to write there: nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
 parameter); sparse Krylov solvers and `eigsh` / `eigs` /
 `svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
 the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its audit w740a, which added `cgs`,

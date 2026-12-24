@@ -84,7 +84,9 @@ struct SearchCall(Movable):
             raise Error("TypeError: " + self.where + ": no function: give " + name
                         + ", a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
         var plan = opt_objective_plan(self.q[slot], self.where, name + " must be a mojolearn.optimize.UserObjective")
-        return opt_with_args(plan^, self.args(), self.where) if takes_args else plan^
+        if not takes_args:
+            return plan^
+        return opt_with_args(plan^, self.args(), self.where)
 
     def needs(self, name: String) raises:
         """A function that another entry will read is given: the refusal names this function and its parameter."""
