@@ -231,22 +231,24 @@
     },
     {
       "name": "gausspulse",
-      "doc": "A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].",
-      "signature": ["t", "fc", "bw", "bwr", "tpr", "retquad", "retenv", "*", "device"],
+      "doc": "A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].",
+      "signature": ["t", "fc", "bw", "bwr", "tpr", "retquad", "retenv", "*", "t_text", "device"],
+      "python_required": ["t"], "python_given": {"t": {"text": "t_text"}},
       "entry": {"operation": 15},
-      "arrays": ["t"],
+      "arrays": [{"like": "t", "name": "t", "optional": true, "doc": "The times, an array of any shape, or in Python 'cutoff'."}],
       "params": [
         {"name": "fc", "type": "number", "default": 1000, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: fc must be a real number, got {repr}", "TypeError: mojolearn.signal: fc must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The centre frequency."},
         {"name": "bw", "type": "number", "default": 0.5, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: bw must be a real number, got {repr}", "TypeError: mojolearn.signal: bw must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The bandwidth as a fraction of fc, positive."},
         {"name": "bwr", "type": "number", "default": -6, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: bwr must be a real number, got {repr}", "TypeError: mojolearn.signal: bwr must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The level at the edges of the bandwidth, in dB, negative."},
-        {"name": "tpr", "type": "refuse_unless_default", "default": -60, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.signal.gausspulse: tpr is read by t='cutoff' only, which is not taken; leave it out", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float", "doc": "SciPy's level for t='cutoff': only its default is taken."},
+        {"name": "tpr", "type": "number", "default": -60, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: tpr must be a real number, got {repr}", "TypeError: mojolearn.signal: tpr must be a real number, got None"], "stage": "construct", "value": "float", "doc": "With t='cutoff': the level of the envelope at the time asked for, in dB, negative. An array of times does not read it."},
+        {"name": "t_text", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"34": 0}}, {"accept": "spelling", "spellings": {"cutoff": 1}, "enum_text": "ValueError: If `t` is a string, it must be 'cutoff'", "words": {"34": "code"}}], "kind_texts": ["TypeError: mojolearn.signal.gausspulse: t_text must be 'cutoff' or None", "TypeError: mojolearn.signal.gausspulse: t_text must be 'cutoff' or None", "TypeError: mojolearn.signal.gausspulse: t_text must be 'cutoff' or None", "", ""], "stage": "construct", "value": "str|None", "doc": "'cutoff' in the place of t (Python takes it as t): the answer is the time at which the envelope is down by tpr dB."},
         {"name": "retquad", "type": "truthy", "default": false, "pack": {"int": 32}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the quadrature."},
         {"name": "retenv", "type": "truthy", "default": false, "pack": {"int": 33}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the envelope."},
         "device"],
       "outputs": [
-        {"name": "yI", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The pulse, t's shape."},
-        {"name": "yQ", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 32, "not": 0}, "doc": "retquad=True: the quadrature."},
-        {"name": "yenv", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 33, "not": 0}, "doc": "retenv=True: the envelope."}],
+        {"name": "yI", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The pulse, t's shape; for t='cutoff' the time, one number."},
+        {"name": "yQ", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "when": {"int": 32, "not": 0}, "doc": "retquad=True and an array t: the quadrature."},
+        {"name": "yenv", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "when": {"int": 33, "not": 0}, "doc": "retenv=True and an array t: the envelope."}],
       "conformance": {"refusal": {"param": "fc", "kind": "str", "value": "low", "text": "TypeError: mojolearn.signal: fc must be a real number, got 'low'"}}
     },
     {

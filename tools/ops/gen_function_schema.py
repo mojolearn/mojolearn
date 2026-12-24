@@ -220,7 +220,8 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # where Python takes it: a specification given as `argument` (or one among the items of a list) goes as
                  # `param` (minimize's constraints=NonlinearConstraint(...)); an object of the module's "objects" as the
                  # array `array`, by the held array it stands for (its row's "stands_for": minimize's hess=BFGS(...) is
-                 # hess_strategy). The other languages name the params themselves
+                 # hess_strategy); a str given in the place of an array goes as the param `text` (gausspulse's t='cutoff',
+                 # lane w829). The other languages name the params themselves
                  "python_given",
                  # lane w813 (manifest only): {"field", "object", "when", "holds", "outputs"}: Python's result has one more
                  # field, an object of the module's made from the call's own arguments and the outputs named (solve_ivp's
@@ -1336,9 +1337,9 @@ def check_function(gen, f):
         names = {x.get("name") for x in list(f["arrays"]) + list(f["params"]) if isinstance(x, dict)}
         for argument, how in (f["python_given"].items() if isinstance(f["python_given"], dict) else [("", None)]):
             if argument not in names or not isinstance(how, dict) or len(how) != 1 or not set(how) <= {
-                    "state", "array"} or not set(how.values()) <= names:
-                gen.problem(where, "python_given is {<argument>: {\"state\": <param>} or {\"array\": <array>}}, of this "
-                                   "function's names")
+                    "state", "array", "text"} or not set(how.values()) <= names:
+                gen.problem(where, "python_given is {<argument>: {\"state\": <param>}, {\"array\": <array>} or "
+                                   "{\"text\": <param>}}, of this function's names")
     if "python_pair" in f:
         # lack-b2 W7 (lane wire-gen2): {python name: [lower, upper]}, two arrays of the function each
         arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]

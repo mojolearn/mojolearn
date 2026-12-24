@@ -10133,6 +10133,12 @@ def _object_given(value, array):
     return value, array
 
 
+def _text_given(value, other):
+    """(the argument, the C param that takes a word) of an array argument given as a word (lane w829: scipy.signal's
+    gausspulse(t='cutoff')). Selection, never computing: the core refuses another word."""
+    return (None, value) if isinstance(value, str) else (value, other)
+
+
 def _tuple_of(value, count=1):
     """A Python argument that is one array or the tuple of several (scipy.linalg's `c_or_cr`, c or (c, r)), as the tuple
     `_item` reads: a value that is not a tuple is its item 0, or each of its `count` items (lane w819: cKDTree's

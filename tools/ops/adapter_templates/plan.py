@@ -643,7 +643,8 @@ PYTHON_ONLY_KEYS = {
                      "lu and piv by name",
     # lane w813
     "python_given": "SciPy's value object given as an argument (minimize's constraints=NonlinearConstraint(...), "
-                    "hess=BFGS(...)) laid out as the params that say the same; other languages pass those by name",
+                    "hess=BFGS(...)), or a word in the place of an array (gausspulse's t='cutoff'), laid out as the params "
+                    "that say the same; other languages pass those by name",
     "python_object_field": "Python's result field that is an object made from the call's arguments and outputs (solve_ivp's "
                            "sol); other languages make the object (OdeSolution) from the output ts themselves",
     "core_unknown": "Python's **kwargs sent for the core to refuse in its words; a typed language has no unknown "
