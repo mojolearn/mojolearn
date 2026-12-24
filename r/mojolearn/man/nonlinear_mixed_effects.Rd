@@ -59,7 +59,7 @@ nonlinear_mixed_effects(model = "one_compartment", ..., method = "focei", theta 
 \item{omega_fixed}{True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA (default NULL).}
 \item{sigma_fixed}{True fixes every residual variance; or one 0 / 1 per variance (default NULL).}
 \item{parameterization}{'clearance', 'rate' or 'rate_clearance' (default "clearance").}
-\item{dose_parameters}{'ALAG1' and / or 'F1' (joined by the unit separator U+001F): the lag time and bioavailability of doses into compartment 1, estimated (default NULL).}
+\item{dose_parameters}{Any of 'ALAG1', 'F1', 'R1' and 'D1' (joined by the unit separator U+001F): the lag time and the bioavailability of doses into compartment 1, and the rate and the duration of its infusions whose RATE is -1 (rate R1, duration F1 AMT / R1) or -2 (duration D1, rate F1 AMT / D1), each estimated as a structural parameter after the model's own, in that order (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

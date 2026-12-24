@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 647302978269166377
+const schemaHash int64 = 856101981965147048
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -24218,7 +24218,7 @@ type NonlinearMixedEffectsParams struct {
 	OmegaFixed         Opt[Value]            `ml:"omega_fixed"`         // True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA. Default: None.
 	SigmaFixed         Opt[Value]            `ml:"sigma_fixed"`         // True fixes every residual variance; or one 0 / 1 per variance. Default: None.
 	Parameterization   Opt[string]           `ml:"parameterization"`    // 'clearance', 'rate' or 'rate_clearance'. Default: 'clearance'.
-	DoseParameters     Opt[string]           `ml:"dose_parameters"`     // 'ALAG1' and / or 'F1' (joined by the unit separator U+001F): the lag time and bioavailability of doses into compartment 1, estimated. Default: None.
+	DoseParameters     Opt[string]           `ml:"dose_parameters"`     // Any of 'ALAG1', 'F1', 'R1' and 'D1' (joined by the unit separator U+001F): the lag time and the bioavailability of doses into compartment 1, and the rate and the duration of its infusions whose RATE is -1 (rate R1, duration F1 AMT / R1) or -2 (duration D1, rate F1 AMT / D1), each estimated as a structural parameter after the model's own, in that order. Default: None.
 }
 type NonlinearMixedEffectsFitArgs struct {
 	AMT  Opt[*Matrix[float64]] `ml:"AMT"`  // Dose amounts, one per record. Default: None.

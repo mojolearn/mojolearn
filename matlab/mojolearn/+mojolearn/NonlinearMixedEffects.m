@@ -47,7 +47,7 @@ classdef NonlinearMixedEffects < mojolearn.Model
 %     omega_fixed: True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA (bool|list|None, default null).
 %     sigma_fixed: True fixes every residual variance; or one 0 / 1 per variance (bool|list|None, default null).
 %     parameterization: 'clearance', 'rate' or 'rate_clearance' (str, default "clearance").
-%     dose_parameters: 'ALAG1' and / or 'F1' (joined by the unit separator U+001F): the lag time and bioavailability of doses into compartment 1, estimated (str|None, default null).
+%     dose_parameters: Any of 'ALAG1', 'F1', 'R1' and 'D1' (joined by the unit separator U+001F): the lag time and the bioavailability of doses into compartment 1, and the rate and the duration of its infusions whose RATE is -1 (rate R1, duration F1 AMT / R1) or -2 (duration D1, rate F1 AMT / D1), each estimated as a structural parameter after the model's own, in that order (str|None, default null).
 %   Methods: simulate, to_nmtran
 %   Fitted attributes (properties): theta_, theta_se_, covariate_theta_, covariate_theta_se_, omega_, phi_, omega_se_, sigma_, sigma_se_, covariance_, correlation_, covariance_eigenvalues_, gradient_, eta_shrinkage_, eta_shrinkage_vr_, ebv_shrinkage_, ebv_shrinkage_vr_, eta_, subject_ids_, pred_, ipred_, iwres_, cwres_, covariance_lin_, se_lin_, cond_mean_eta_, cond_var_eta_, history_, covariance_message_, covariance_ok_, condition_number_, ofv_, loglik_, aic_, bic_, n_iter_, n_evaluations_, converged_, n_subjects_, n_observations_, eps_shrinkage_, eps_shrinkage_vr_, loglik_is_, loglik_lin_, ofv_lin_, covariance_lin_ok_, nm_theta_, nm_theta_se_, nm_omega_, nm_omega_se_, nm_sigma_, nm_sigma_se_, nm_parameter_names_, nm_bounds_message_, nmtran_spec_
 %

@@ -5344,7 +5344,7 @@ const _KW_DOCS = String[
     "- `omega_fixed` (default `nothing`): True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA.",
     "- `sigma_fixed` (default `nothing`): True fixes every residual variance; or one 0 / 1 per variance.",
     "- `parameterization` (default `\"clearance\"`): 'clearance', 'rate' or 'rate_clearance'.",
-    "- `dose_parameters` (default `nothing`): 'ALAG1' and / or 'F1' (joined by the unit separator U+001F): the lag time and bioavailability of doses into compartment 1, estimated.",
+    "- `dose_parameters` (default `nothing`): Any of 'ALAG1', 'F1', 'R1' and 'D1' (joined by the unit separator U+001F): the lag time and the bioavailability of doses into compartment 1, and the rate and the duration of its infusions whose RATE is -1 (rate R1, duration F1 AMT / R1) or -2 (duration D1, rate F1 AMT / D1), each estimated as a structural parameter after the model's own, in that order.",
     "- `block` (required): The block (held by the session).",
     "- `state` (required): The state to decode from (held by the session).",
     "- `state` (required): The state (held by the session).",

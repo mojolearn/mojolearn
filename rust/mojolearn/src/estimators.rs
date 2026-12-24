@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 647302978269166377;
+pub const SCHEMA_HASH: i64 = 856101981965147048;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -12498,7 +12498,7 @@ impl NonlinearMixedEffectsBuilder {
         #[doc = " True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA. Python default: `None`."] omega_fixed(impl Into<Value>) c"omega_fixed" => |value| value.into();
         #[doc = " True fixes every residual variance; or one 0 / 1 per variance. Python default: `None`."] sigma_fixed(impl Into<Value>) c"sigma_fixed" => |value| value.into();
         #[doc = " 'clearance', 'rate' or 'rate_clearance'. Python default: `'clearance'`."] parameterization(&str) c"parameterization" => |value| Value::Text(value.to_owned());
-        #[doc = " 'ALAG1' and / or 'F1' (joined by the unit separator U+001F): the lag time and bioavailability of doses into compartment 1, estimated. Python default: `None`."] dose_parameters(Option<&str>) c"dose_parameters" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Any of 'ALAG1', 'F1', 'R1' and 'D1' (joined by the unit separator U+001F): the lag time and the bioavailability of doses into compartment 1, and the rate and the duration of its infusions whose RATE is -1 (rate R1, duration F1 AMT / R1) or -2 (duration D1, rate F1 AMT / D1), each estimated as a structural parameter after the model's own, in that order. Python default: `None`."] dose_parameters(Option<&str>) c"dose_parameters" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
