@@ -83,7 +83,7 @@
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$g"}], "as": "$p2"},
              {"on": "$p2", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w813-disc-g.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w813-disc-g.prog"}], "as": "$ug"},
-             {"make": "NonlinearConstraint", "values": [{"key": "fun", "ref": "$ug"}, {"key": "ub", "kind": "float", "number": 2.0}], "as": "$nc"},
+             {"make": "NonlinearConstraint", "values": [{"key": "fun", "ref": "$ug"}, {"key": "ub", "kind": "float", "number": 2.0}, {"key": "jac", "kind": "str", "text": "exact"}, {"key": "hess", "kind": "str", "text": "exact"}], "as": "$nc"},
              {"function": "optimize.minimize", "digest": true, "values": [{"key": "fun", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "trust-constr"}, {"key": "ineq_constraint", "ref": "$nc"}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [2], "data": [0.5, 0.0]}]}]},
   {"lane": "identity.fn-optimize-constraint-shgo", "old_case": "lane w813: NonlinearConstraint, shgo", "profile": "identity",
    "note": "the bowl in the box [-2, 2]^2 by shgo, the constraint given as the object: (1/2, 1/2)",

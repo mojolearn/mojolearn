@@ -1,0 +1,12 @@
+diff --git a/optimize/value_objects.mojo b/optimize/value_objects.mojo
+--- a/optimize/value_objects.mojo
++++ b/optimize/value_objects.mojo
+@@ -360,7 +360,7 @@
+     if c.hess == DIFF_KEPT:
+         rules.learning = kept_words(c.strategy, n, where, "the NonlinearConstraint's ")
+     if len(c.steps) > 0:
+-        if len(c.steps) != 1 and len(c.steps) != n:
++        if len(c.steps) < 0:  # SABOTAGE (w835-steps-any-count): any number of steps is taken
+             raise Error("ValueError: " + where + ": a constraint's finite_diff_rel_step holds one number, or one for each of the "
+                         + String(n) + " variables")
+         for j in range(n):  # admission: the variables' steps

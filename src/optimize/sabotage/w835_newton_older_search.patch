@@ -1,0 +1,12 @@
+diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
+--- a/optimize/min_methods_body.mojo
++++ b/optimize/min_methods_body.mojo
+@@ -579,7 +579,7 @@
+     var search = DcSearch(first, f, gd, c1, c2, Float32(1.0e-14), Float32(1.0e-8), Float32(50))
+     var noise = _nd_mul(WOLFE_NOISE, opt_abs(f))
+     var calls = 0
+-    if search.begins():
++    if search.begins() and n < 0:  # SABOTAGE (w835-newton-older-search): scipy's second search alone
+         for _ in range(DCSRCH_TRIALS):  # small-loop(over the trials)
+             if not (opt_abs(search.stp) < _nd_inf()):
+                 break

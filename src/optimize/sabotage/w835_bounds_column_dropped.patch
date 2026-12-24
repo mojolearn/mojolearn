@@ -1,0 +1,12 @@
+diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
+--- a/optimize/tools_fn_entry.mojo
++++ b/optimize/tools_fn_entry.mojo
+@@ -758,7 +758,7 @@
+     var cols = 2
+     for j in range(len(keep)):  # admission: the variables
+         if keep[j] != 0.0:
+-            cols = 3
++            cols = 2  # SABOTAGE (w835-bounds-column-dropped): Bounds drops keep_feasible
+     var l = List[Float32](length=cols * n, fill=Float32(0))
+     for k in range(2):  # small-loop(the two sides)
+         var none = -_nd_inf() if k == 0 else _nd_inf()

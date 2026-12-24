@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
+--- a/optimize/trust_constr_body.mojo
++++ b/optimize/trust_constr_body.mojo
+@@ -349,7 +349,7 @@
+         for i in range(low, high):  # small-loop(over the rows, ascending)
+             acc = _nd_add(acc, _nd_mul(v[i], dJ[i * n + j]))
+         dg[j] = acc
+-    kept_update(B, n, dx, dg, qs, mw, first)
++    pass  # SABOTAGE (w835-constraint-unlearned): a constraint's kept matrix stays the unit matrix
+
+
+ @always_inline
