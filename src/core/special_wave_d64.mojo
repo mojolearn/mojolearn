@@ -39,7 +39,7 @@ from core.d64_words import (
 from core.special_bessel_d64 import sx_jv, sx_yv
 from core.special_bessel_more_d64 import sx_spherical, BD_J, BD_Y
 from core.special_d64 import sd_gammaln_pub, _sd_is_inf, _sd_is_integer
-from core.special_elem_d64 import sx_cosdg, sx_sindg
+from core.special_elem_d64 import sx_cosdg, sx_sincos, sx_sindg
 from core.special_legendre_d64 import sphere_start, sphere_step, sphere_value
 from core.special_orth_d64 import (
     wave_order, WAVE_CE_EVEN, WAVE_CE_ODD, WAVE_EVEN, WAVE_ODD, WAVE_SE_EVEN, WAVE_SE_ODD, _diagonal, _halve, _square,
@@ -60,6 +60,11 @@ comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _NOTHING = bitcast[DType.uint64](Float64(1.0e-100))
 #: a coefficient past it is made 1 and the sums with it
 comptime _LARGE = bitcast[DType.uint64](Float64(1.0e10))
+#: the scale and the cut of `_neumann`
+comptime _1E100 = bitcast[DType.uint64](Float64(1.0e100))
+comptime _1E200 = bitcast[DType.uint64](Float64(1.0e200))
+#: 2^-55: a term this far below the sum adds nothing to it
+comptime _TERM_STOP = UInt64(0x3C80000000000000)
 
 #: what `_two_ways` sums the coefficients with
 comptime _TASK_MATHIEU = 0
@@ -149,6 +154,34 @@ def _crossed[SECOND: Bool](one: Int, two: Int, small: D64, large: D64, past: Boo
     return Pair(_signed(dmul(p[0], r[0]), turned), _signed(slope, turned))
 
 
+@always_inline
+def _neumann_scale(own: D64) -> D64:
+    """What the sum of the second kind is taken over: |y_n| = `own` of the function's own degree where it is large, else 1."""
+    return own if dgt(own, _1E100) else D64_ONE
+
+
+def _neumann(l: Int, n: Int, t: D64) -> Pair:
+    """(y_l(t), y_l'(t)) over `_neumann_scale` of y_n(t), t > 0: from the degree n up by the recurrence, the direction y grows in, so
+    that no row leaves float64's range where the sum does not. 0 past 10^200: with x >= 4 each row is below 1/16 of the one
+    before, and such a one is long past the last place."""
+    var from_ = min(l, n)
+    var own = dabs(sx_spherical[BD_Y](dfrom_int(n), t, D64_ZERO))
+    var scale = _neumann_scale(own)
+    var here = ddiv(sx_spherical[BD_Y](dfrom_int(from_), t, D64_ZERO), scale)
+    var before: D64
+    if from_ == 0:  # y_-1 = sin(t) / t
+        before = ddiv(ddiv(sx_sincos(t)[0], t), scale)
+    else:
+        before = ddiv(sx_spherical[BD_Y](dfrom_int(from_ - 1), t, D64_ZERO), scale)
+    for k in range(from_, l):  # small-loop(the degrees between: at most some hundred)
+        var next = dsub(dmul(ddiv(dfrom_int(2 * k + 1), t), here), before)
+        before = here
+        here = next
+        if dgt(dabs(here), _1E200):
+            return Pair(D64_ZERO, D64_ZERO)
+    return Pair(here, dsub(before, dmul(ddiv(dfrom_int(l + 1), t), here)))
+
+
 def _basis[TASK: Int, KIND: Int](k: Int, index: Int, a: D64, b: D64, x: D64, c: D64) -> Four:
     """(f, f', g, 0) of row k: its basis function at x and the derivative, and its part in the sum that fixes the size or the
     sign."""
@@ -220,10 +253,8 @@ def _basis[TASK: Int, KIND: Int](k: Int, index: Int, a: D64, b: D64, x: D64, c: 
             var order = dfrom_int(l)
             var at = dmul(c, x)
             comptime if TASK == _TASK_RADIAL_SECOND:
-                var value = sx_spherical[BD_Y](order, at, D64_ZERO)
-                if _sd_is_inf(value) and k > index:  # (its coefficient is 0 to every word long before)
-                    return Four(D64_ZERO, D64_ZERO, g, D64_ZERO)
-                return Four(dmul(turned, value), dmul(turned, dmul(c, sx_spherical[BD_Y](order, at, D64_ONE))), g, D64_ZERO)
+                var own = _neumann(l, n, at)
+                return Four(dmul(turned, own[0]), dmul(turned, dmul(c, own[1])), g, D64_ZERO)
             if deq(x, D64_ZERO):
                 # j_l(c x) / x^m at 0: c^m / (2 m + 1)!! for l = m, and for l = m + 1 that much of the derivative
                 if l > m + 1:
@@ -597,10 +628,16 @@ def _second_of[GIVEN: Bool, KIND: Int](rows: Int, index: Int, m: D64, n: D64, c:
     var far = dsqrt(n)
     if dlt(far, _FOUR):
         far = _FOUR
-    if dge(x, far):
-        return _radial_sum[_TASK_RADIAL_SECOND, KIND](rows, index, m, c, square, value, x, oblate)
-    var start = _radial_sum[_TASK_RADIAL_SECOND, KIND](rows, index, m, c, square, value, far, oblate)
-    return _inward(m, c, value, far, start, x, oblate)
+    var nearer = dlt(x, far)
+    var at = far if nearer else x
+    var own = dabs(sx_spherical[BD_Y](n, dmul(c, at), D64_ZERO))
+    if own == D64_INF:  # the function is about y_n(c x) there and larger nearer
+        return Pair(dneg(D64_INF), D64_INF)
+    var r = _radial_sum[_TASK_RADIAL_SECOND, KIND](rows, index, m, c, square, value, at, oblate)
+    if nearer:
+        r = _inward(m, c, value, far, r, x, oblate)
+    var scale = _neumann_scale(own)
+    return Pair(dmul(r[0], scale), dmul(r[1], scale))
 
 
 def sx_spheroidal_second[GIVEN: Bool](m: D64, n: D64, c_in: D64, cv: D64, x: D64, oblate: Bool) -> Pair:

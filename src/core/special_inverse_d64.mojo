@@ -26,6 +26,7 @@ from core.d64_words import (
 )
 from core.special_d64 import sd_digamma, sd_expit, sd_expm1, sd_gammaln, sd_ndtri, _sd_is_inf, _sd_is_integer
 from core.special_elem_d64 import sx_sincos
+from core.special_erf_d64 import sx_erfcx
 from core.special_gamma_d64 import sx_is_odd
 from core.tails_d64 import d_betainc, d_gammainc, d_gammaincc, d_gammaincinv, d_log_ndtr
 
@@ -36,7 +37,8 @@ comptime _MOST = bitcast[DType.uint64](Float64(1.0e15))
 comptime _TOP_DEGREES = bitcast[DType.uint64](Float64(1.0e6))
 comptime _FIVE = bitcast[DType.uint64](Float64(5.0))
 comptime _HUNDREDTH = bitcast[DType.uint64](Float64(0.01))
-comptime _HALF_LOG_TWO_PI = bitcast[DType.uint64](Float64(0.9189385332046728))
+comptime _ROOT_TWO_OVER_PI = bitcast[DType.uint64](Float64(0.7978845608028654))
+comptime _ROOT_HALF = bitcast[DType.uint64](Float64(0.7071067811865476))
 comptime _1EM7 = bitcast[DType.uint64](Float64(1.0e-7))
 
 #: the unknowns of `sx_parameter`: of the incomplete beta function
@@ -296,9 +298,9 @@ def sx_normal_parameter(which: Int, a: D64, b: D64, c: D64) -> D64:
         return sd_ndtri(dexp(a))
     var x = dneg(dsqrt(dmul(dneg(D64_TWO), a)))
     for _ in range(40):  # small-loop(Newton's steps on a concave function: some five)
-        var level = d_log_ndtr(x)
-        var slope = dexp(dsub(dsub(dneg(dmul(D64_HALF, dmul(x, x))), _HALF_LOG_TWO_PI), level))
-        var step = ddiv(dsub(level, a), slope)
+        # the slope, density over tail, is sqrt(2 / pi) / erfcx(-x / sqrt 2): no exponential of a difference of two large levels
+        var slope = ddiv(_ROOT_TWO_OVER_PI, sx_erfcx(dmul(dneg(x), _ROOT_HALF)))
+        var step = ddiv(dsub(d_log_ndtr(x), a), slope)
         x = dsub(x, step)
         if dle(dabs(step), dmul(dabs(x), UInt64(0x3CB0000000000000))):
             break
@@ -391,11 +393,13 @@ def sx_wright_bessel(a: D64, b: D64, x: D64, logarithm: D64) -> D64:
     term is positive, so the sum is taken from its largest one outward, each term by its logarithm."""
     if disnan(a) or disnan(b) or disnan(x) or dlt(a, D64_ZERO) or dlt(b, D64_ZERO) or dlt(x, D64_ZERO):
         return D64_NAN
-    if _sd_is_inf(a) or _sd_is_inf(b) or _sd_is_inf(x):
+    if _sd_is_inf(a) or _sd_is_inf(b):
         return D64_NAN
+    if _sd_is_inf(x):
+        return D64_INF
     var want = not deq(logarithm, D64_ZERO)
-    if deq(x, D64_ZERO):
-        var level = dneg(sd_gammaln(b)) if dgt(b, D64_ZERO) else D64_NEG_INF
+    if deq(x, D64_ZERO) or deq(a, D64_ZERO):  # exp(x) / Gamma(b)
+        var level = dsub(x, sd_gammaln(b)) if dgt(b, D64_ZERO) else D64_NEG_INF
         return level if want else dexp(level)
     var level = dlog(x)
     # the terms grow while log x > psi(k + 1) + a psi(a k + b)
@@ -405,8 +409,6 @@ def sx_wright_bessel(a: D64, b: D64, x: D64, logarithm: D64) -> D64:
         if dlt(level, dadd(sd_digamma(dadd(hi, D64_ONE)), dmul(a, sd_digamma(dadd(dmul(a, hi), b)))) if dgt(
                 dadd(dmul(a, hi), b), D64_ZERO) else D64_NEG_INF):
             break
-        if deq(a, D64_ZERO) and deq(b, D64_ZERO):
-            return D64_NEG_INF if want else D64_ZERO
         lo = hi
         hi = dmul(D64_TWO, hi)
     for _ in range(60):  # small-loop(the halvings, to a whole number)
