@@ -42,7 +42,7 @@ from core.contin_d64 import (
     quantile_solve, SolvedLaw,
 )
 from core.contin_laws_integral import (
-    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_upper, irwin_low, irwin_pdf,
+    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_upper, irwin_low, irwin_pdf,
     ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, log_two_k, mix_log_norm, mix_log_upper,
     mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
@@ -1457,12 +1457,67 @@ def _integral_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, sha
         return pareto_lognorm_logpdf(x, s1, s2, s3, s4)
     elif DIST == LAW_STUDENTIZED_RANGE:
         var alone = LoneWorker()
-        if deq(x, D64_ZERO):  # as x^(k - 2)
-            var least = range_log[LT_STUDENT_PDF](_E_8, s1, s2, alone) if deq(s1, D64_TWO) else D64_ZERO
-            return _power_end(dsub(s1, D64_TWO), least)
-        return range_log[LT_STUDENT_PDF](x, s1, s2, alone)
+        return range_logpdf(x, s1, s2, alone)
     else:
         return stable_logpdf(x, s1, s2, s3)
+
+
+# ---------------------------------------------------------------- studentized_range by a team (lane w810)
+# Its tail is an integral whose every node is an integral. `team` (core/contin_laws_integral.mojo LineTeam) forms the outer nodes:
+# the one worker of the host and of a full device, or a device block's threads together (core/special_tails_device.mojo). The
+# words are the same whoever does.
+
+
+def range_logpdf[Team: LineTeam](x: D64, k: D64, df: D64, mut team: Team) -> D64:
+    """The log density at a finite x >= 0."""
+    if deq(x, D64_ZERO):  # as x^(k - 2)
+        var least = range_log[LT_STUDENT_PDF](_E_8, k, df, team) if deq(k, D64_TWO) else D64_ZERO
+        return _power_end(dsub(k, D64_TWO), least)
+    return range_log[LT_STUDENT_PDF](x, k, df, team)
+
+
+def range_tail[UPPER: Bool, Team: LineTeam](x: D64, k: D64, df: D64, mut team: Team) -> D64:
+    """`law_tail` of studentized_range at any x."""
+    if not dgt(x, D64_ZERO):
+        return D64_ONE if UPPER else D64_ZERO
+    if deq(x, D64_INF):
+        return D64_ZERO if UPPER else D64_ONE
+    return dmin(D64_ONE, dexp(range_log[LT_STUDENT_SF if UPPER else LT_STUDENT_CDF](x, k, df, team)))
+
+
+def range_log_tail[UPPER: Bool, Team: LineTeam](x: D64, k: D64, df: D64, mut team: Team) -> D64:
+    """`law_log_tail` of studentized_range at any x."""
+    if not dgt(x, D64_ZERO):
+        return D64_ZERO if UPPER else D64_NEG_INF
+    if deq(x, D64_INF):
+        return D64_NEG_INF if UPPER else D64_ZERO
+    var r = range_log[LT_STUDENT_SF if UPPER else LT_STUDENT_CDF](x, k, df, team)
+    if dgt(r, dneg(_LN2)):
+        r = sd_log1p(dneg(range_tail[not UPPER](x, k, df, team)))
+    return dadd(r, D64_ZERO)
+
+
+def range_quantile[UPPER: Bool, Team: LineTeam](q: D64, k: D64, df: D64, mut team: Team) -> D64:
+    """`law_quantile` of studentized_range, 0 < q < 1."""
+    if dle(q, D64_HALF):
+        return _integral_quantile[LAW_STUDENTIZED_RANGE, UPPER](q, k, df, D64_ZERO, D64_ZERO, team)
+    return _integral_quantile[LAW_STUDENTIZED_RANGE, not UPPER](dsub(D64_ONE, q), k, df, D64_ZERO, D64_ZERO, team)
+
+
+@always_inline
+def _tail_by[DIST: Int, UPPER: Bool, Team: LineTeam](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, mut team: Team) -> D64:
+    comptime if DIST == LAW_STUDENTIZED_RANGE:
+        return range_tail[UPPER](x, s1, s2, team)
+    else:
+        return law_tail[DIST, UPPER](x, s1, s2, s3, s4)
+
+
+@always_inline
+def _logpdf_by[DIST: Int, Team: LineTeam](x: D64, s1: D64, s2: D64, s3: D64, shape: D64, s4: D64, mut team: Team) -> D64:
+    comptime if DIST == LAW_STUDENTIZED_RANGE:
+        return D64_NEG_INF if deq(x, D64_INF) else range_logpdf(x, s1, s2, team)
+    else:
+        return law_logpdf_at[DIST](x, s1, s2, s3, shape, s4)
 
 
 def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
@@ -1868,10 +1923,11 @@ def integral_place[DIST: Int](w: D64, lower: D64, upper: D64) -> SIMD[DType.uint
         return SIMD[DType.uint64, 2](x, dsub(dsub(dlog(width), a), dmul(D64_TWO, sd_log1p(dexp(dneg(a))))))
 
 
-def _integral_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, s2: D64, s3: D64, s4: D64, mut team: Team) -> D64:
     """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, of a row from LAW_INTEGRAL_FIRST on: core/contin_d64.mojo `quantile_solve`'s
     iteration over `integral_place`'s variable (a bracket grown by doubling steps, Newton steps on the tail's logarithm held
-    in it, the last one below 1e-9), with the law's fourth shape."""
+    in it, the last one below 1e-9), with the law's fourth shape. `team` forms studentized_range's integrals; the other laws read
+    none of it."""
     var lower = law_lower[DIST](s1, s2, s3)
     var upper = law_upper[DIST](s1, s2, s3)
     var w = D64_ZERO
@@ -1881,7 +1937,7 @@ def _integral_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64
     var lo = D64_NEG_INF
     var hi = D64_INF
     for _ in range(12):  # small-loop(the bracket's doublings: past +-4095 no double is left)
-        var r = law_tail[DIST, UPPER](integral_place[DIST](w, lower, upper)[0], s1, s2, s3, s4)
+        var r = _tail_by[DIST, UPPER](integral_place[DIST](w, lower, upper)[0], s1, s2, s3, s4, team)
         if disnan(r):
             return D64_NAN
         if (dgt(r, p) if UPPER else dlt(r, p)):
@@ -1904,7 +1960,7 @@ def _integral_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64
     w = dmul(D64_HALF, dadd(lo, hi))
     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
         var place = integral_place[DIST](w, lower, upper)
-        var r = law_tail[DIST, UPPER](place[0], s1, s2, s3, s4)
+        var r = _tail_by[DIST, UPPER](place[0], s1, s2, s3, s4, team)
         if deq(r, p):
             break
         if (dgt(r, p) if UPPER else dlt(r, p)):
@@ -1914,7 +1970,7 @@ def _integral_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64
         var next_ = D64_NAN
         if dgt(r, D64_ZERO):
             var level = dlog(r)
-            var slope = dsub(dadd(law_logpdf_at[DIST](place[0], s1, s2, s3, shape, s4), place[1]), level)
+            var slope = dsub(dadd(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), place[1]), level)
             var move = dmul(dsub(level, goal), dexp(dneg(slope)))
             next_ = dadd(w, move) if UPPER else dsub(w, move)
         if not (dgt(next_, lo) and dlt(next_, hi)):
@@ -1936,9 +1992,10 @@ def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: 
     comptime if DIST < CONT_COUNT:
         return cont_quantile[DIST, UPPER](q, s1, s2, s3)
     elif DIST >= LAW_INTEGRAL_FIRST:
+        var alone = LoneWorker()
         if dle(q, D64_HALF):
-            return _integral_quantile[DIST, UPPER](q, s1, s2, s3, s4)
-        return _integral_quantile[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3, s4)
+            return _integral_quantile[DIST, UPPER](q, s1, s2, s3, s4, alone)
+        return _integral_quantile[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3, s4, alone)
     elif SIDE != 0:
         var e = dneg(dlog(q)) if UPPER == (SIDE == 1) else dneg(sd_log1p(dneg(q)))
         return _law_hazard_inverse[DIST](dlog(e), e, s1, s2, s3)

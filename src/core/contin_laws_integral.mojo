@@ -332,7 +332,7 @@ def nested_log_integral[TERM: Int, Team: LineTeam](start: D64, k: D64, p2: D64, 
             team.meet()
             for j in range(Team.WIDTH):  # small-loop(the batch's fold, in the nodes' order)
                 var fall = dsub(team.value_at(j), top)
-                if not dgt(fall, dneg(_LEVEL)):
+                if first + j >= _NODES or not dgt(fall, dneg(_LEVEL)):  # (the same end at every WIDTH)
                     lost = True
                     break
                 total = dadd(total, dexp(fall))

@@ -69,9 +69,10 @@ from core.discrete_d64 import (  # lane w731: the discrete distributions' one bo
 )
 from core.contin_d64 import CONT_VONMISES
 from core.contin_laws import (  # lanes w745, w803: the further continuous distributions by their row number
-    LAW_COUNT, LAW_INTEGRAL_FIRST, LAW_LEVY_STABLE, law_fourth, law_ok, law_lower, law_upper, law_tail, law_log_tail,
-    law_logpdf, law_quantile, law_third,
+    LAW_COUNT, LAW_INTEGRAL_FIRST, LAW_LEVY_STABLE, LAW_STUDENTIZED_RANGE, law_fourth, law_ok, law_lower, law_upper, law_tail,
+    law_log_tail, law_logpdf, law_quantile, law_third, range_log_tail, range_logpdf, range_quantile, range_tail,
 )
+from core.contin_laws_integral import LineTeam
 from core.discrete_further_d64 import nch_eval, pbinom_eval  # lane w808
 
 comptime ST_BETAINC = 0
@@ -122,6 +123,7 @@ comptime ST_DISC_MORE = ST_MORE + LAW_INTEGRAL_FIRST
 #: parameter is a list) and the two noncentral hypergeometric laws (four shape parameters: M, n, N, odds)
 comptime ST_LAWS_LAST = ST_DISC_MORE + DISC_COUNT - DISC_FIRST
 comptime ST_LEVY_STABLE = ST_LAWS_LAST + LAW_LEVY_STABLE - LAW_INTEGRAL_FIRST
+comptime ST_STUDENTIZED_RANGE = ST_LAWS_LAST + LAW_STUDENTIZED_RANGE - LAW_INTEGRAL_FIRST
 comptime ST_DISC_LAST = ST_LAWS_LAST + LAW_COUNT - LAW_INTEGRAL_FIRST
 comptime ST_POISSON_BINOM = ST_DISC_LAST
 comptime ST_NCH_FISHER = ST_DISC_LAST + 1
@@ -475,6 +477,56 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc_in: D64, sc
                 if deq(lp, D64_INF):
                     return D64_INF
                 return dexp(lp)
+
+
+def range_element[METHOD: Int, Team: LineTeam](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
+                                               mut team: Team) -> D64:
+    """Element i of method METHOD of studentized_range, its integrals' nodes formed by `team` (lane w810): what
+    `dist_method_element` answers for this law, the same words (`_dist_eval`'s cases, in its order)."""
+    var k = _operand(plan, 1, i, o1)
+    var df = _operand(plan, 2, i, o2)
+    var loc = _operand(plan, 3, i, o3)
+    var scale = _operand(plan, 4, i, o4)
+    comptime if METHOD == ST_RVS:
+        return dadd(loc, dmul(scale, range_quantile[False](_uniform_midpoint(plan[TP_SEED], i), k, df, team)))
+    else:
+        var x = _operand(plan, 0, i, o0)
+        comptime if METHOD == ST_AFFINE:
+            x = dadd(plan[TP_C0], dmul(plan[TP_C1], x))
+        if (disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO)
+                or not _dist_ok[ST_STUDENTIZED_RANGE](k, df)):
+            return D64_NAN
+        comptime if METHOD == ST_PPF or METHOD == ST_ISF or METHOD == ST_AFFINE:
+            comptime UPPER = METHOD == ST_ISF
+            if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
+                return D64_NAN
+            var v: D64
+            if deq(x, D64_ONE if UPPER else D64_ZERO):
+                v = D64_ZERO
+            elif deq(x, D64_ZERO if UPPER else D64_ONE):
+                v = D64_INF
+            else:
+                v = range_quantile[UPPER](x, k, df, team)
+            return dadd(loc, dmul(scale, v))
+        else:
+            var z = ddiv(dsub(x, loc), scale)
+            if disnan(z):
+                return D64_NAN
+            comptime if METHOD == ST_CDF or METHOD == ST_SF:
+                return range_tail[METHOD == ST_SF](z, k, df, team)
+            elif METHOD == ST_LOGCDF or METHOD == ST_LOGSF:
+                return range_log_tail[METHOD == ST_LOGSF](z, k, df, team)
+            else:
+                var lp = D64_NEG_INF
+                if not dlt(z, D64_ZERO) and not deq(z, D64_INF):
+                    lp = range_logpdf(z, k, df, team)
+                lp = dsub(lp, dlog(scale))
+                comptime if METHOD == ST_LOGPDF:
+                    return lp
+                else:
+                    if deq(lp, D64_NEG_INF):
+                        return D64_ZERO
+                    return D64_INF if deq(lp, D64_INF) else dexp(lp)
 
 
 # ================================================================ one operation, one element
