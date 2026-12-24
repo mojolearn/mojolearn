@@ -1,0 +1,11 @@
+diff --git a/x_prep/stats_transforms.mojo b/x_prep/stats_transforms.mojo
+--- a/x_prep/stats_transforms.mojo
++++ b/x_prep/stats_transforms.mojo
+@@ -561,6 +561,6 @@
+     if dgt(mm, D64_ZERO) and dgt(yy, D64_ZERO):
+         r = dmax(dneg(D64_ONE), dmin(D64_ONE, ddiv(my, dsqrt(dmul(mm, yy)))))
+     elif dgt(mm, D64_ZERO) and deq(yy, D64_ZERO):
+-        r = D64_ZERO  # a constant sample's, as linregress answers it (ppcc_plot's; ppcc_max then has no best shape)
++        r = D64_ONE  # SABOTAGE w817-constant-correlation: a constant sample on the line, both columns
+     _put_d(f, p(q, 4) + 2 * t, r)
+     if p(q, 5) >= 0:

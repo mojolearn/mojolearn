@@ -1,0 +1,12 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -2030,7 +2030,7 @@
+     elif DIST == LAW_ARGUS:
+         var top = dmul(D64_HALF, dmul(s1, s1))
+         var whole = d_gammainc(_THREE_HALVES, top)
+         var y: D64
+-        if not UPPER and dlt(q, _TENTH) and dgt(top, D64_ONE):
++        if not UPPER and dlt(q, D64_ZERO) and dgt(top, D64_ONE):  # SABOTAGE w817-argus-complement: a small lower tail through 1 - q, both columns
+             # the gamma law's own upper tail at y, a sum of two positive parts: 1 - q loses a small q (lane w817)
+             y = d_gammainccinv(_THREE_HALVES, dadd(dmul(q, whole), d_gammaincc(_THREE_HALVES, top)))

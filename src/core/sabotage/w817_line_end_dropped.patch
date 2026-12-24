@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -268,5 +268,5 @@
+             if dgt(rate, D64_ZERO):  # the nodes from here on are a geometric series: its sum
+                 var off = dmul(h, dfrom_int(nodes))
+                 var value = _line_term[TERM](dadd(peak, off) if side == 0 else dsub(peak, off), p1, p2, p3, p4, p5)
+-                total = dadd(total, ddiv(dexp(dsub(value, top)), dneg(sd_expm1(dneg(dmul(rate, h))))))
++                total = dadd(total, dexp(dsub(value, top)))  # SABOTAGE w817-line-end-dropped: the series' first term for its sum, both columns
+     return dadd(top, dlog(dmul(h, total)))

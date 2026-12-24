@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_transforms_entry.mojo b/x_prep/stats_transforms_entry.mojo
+--- a/x_prep/stats_transforms_entry.mojo
++++ b/x_prep/stats_transforms_entry.mojo
+@@ -761,5 +761,5 @@
+         _no_raise(arena, policy, r.nans)
+         if ending:
+-            var end = 0 if f[_F_ALPHA] == 0.0 else 2
++            var end = 2 if f[_F_ALPHA] == 0.0 else 0  # SABOTAGE w817-expectile-ends: the other end of the range, both columns
+             for c in range(pl.d):  # driver-loop: over the answers (a word pair each)
+                 var line = r.at + 2 * SY_REC * c
