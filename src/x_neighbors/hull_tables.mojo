@@ -7,7 +7,8 @@ An answer is a row of STEPS over the facets, the simplices, the points or the pa
 running sums between them. `tab_item[STEP]` is an item of a step; the CPU column runs the items over its cores, a GPU column
 one thread per item (`tab_kernel`), and one driver per answer (`hull_answer`, `delaunay_answer`, `voronoi_answer`) issues
 the steps on whichever `HullExec` it is given. An item writes its own words and reads what earlier steps left, so both
-columns return the same tables. The float64 numbers (hyperplanes, area and volume, circumcenters) are computed on their
+columns return the same tables. The volume is taken from the whole numbers (`volume_cell`). The other float64 numbers
+(hyperplanes, area, circumcenters) are computed on their
 words by core/d64_words.mojo's operations, correctly rounded one by one on every processor (no float64 value in a kernel:
 lane w794), in one fixed order that does not depend on the order the hull was found in (`_face` and `_center` take a
 facet's points ascending): a sum over the facets is made of `SUM_BLOCK` rows at a time, then of the blocks. What each
