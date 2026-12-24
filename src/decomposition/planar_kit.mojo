@@ -18,7 +18,7 @@ from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
 from decomposition.schur_order_cells import SO_NONE
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import LINALG_FN_RESULTS, _kit
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_ADD, OP_SCALE, OP_SUB
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, LinKit, OP_ABS, OP_ADD, OP_SCALE, OP_SUB
 
 comptime MxIntPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime MxF32Ptr = MutPointer[Float32, MutUntrackedOrigin]
@@ -223,11 +223,70 @@ def mx_cols(mut kit: LinKit, x: KitPair, start: Int, stop: Int) raises -> KitPai
 
 
 def mx_over(mut kit: LinKit, top: Int, low: Int) raises -> Int:
-    """The real matrix top above the real matrix low."""
-    var one = kit.transpose(top)
-    var two = kit.transpose(low)
+    """The real matrix top above the real matrix low: their words, row major, one run after the other."""
+    var rows = kit.r(top) + kit.r(low)
+    var cols = kit.c(top)
+    var one = kit.reshape(top, 1, kit.n(top))
+    var two = kit.reshape(low, 1, kit.n(low))
     var both = kit.hstack2(one, two)
-    return kit.transpose(both)
+    return kit.reshape(both, rows, cols)
+
+
+def mx_above(mut kit: LinKit, x: KitPair, y: KitPair) raises -> KitPair:
+    """x above y."""
+    var re = mx_over(kit, x.re, y.re)
+    if x.im < 0 and y.im < 0:
+        return KitPair(re, -1)
+    var one = x.im if x.im >= 0 else kit.zeros(kit.r(x.re), kit.c(x.re))
+    var two = y.im if y.im >= 0 else kit.zeros(kit.r(y.re), kit.c(y.re))
+    return KitPair(re, mx_over(kit, one, two))
+
+
+def mx_blocks(mut kit: LinKit, b0: Int, b1: Int, b2: Int, b3: Int, items: Int, n: Int) raises -> Int:
+    """The stack of matrices [[b0, b1], [b2, b3]] of order 2 n, one above the other: each argument is a stack of `items` n x n
+    matrices (items at most `mx_stack_most(2 n)`)."""
+    var above = kit.hstack2(b0, b1)
+    var below = kit.hstack2(b2, b3)
+    var parts = mx_over(kit, above, below)
+    if items == 1:
+        return parts
+    var side = 2 * n
+    var place = kit.zeros(1, items * side)
+    var p = kit.ptr(place)
+    for t in range(items * side):  # small-loop(a row's index)
+        var item = t // side
+        var r = t - item * side
+        p[t] = Float32(item * n + r if r < n else (items + item) * n + r - n)
+    return kit.take_rows(parts, place)
+
+
+def mx_stack_block(mut kit: LinKit, whole: Int, items: Int, side: Int, row: Int, col: Int, n: Int) raises -> Int:
+    """The n x n block at (row, col) of each of the `items` side x side matrices whose words are at address `whole`, one above
+    the other. More than one matrix: side^2 and items n below 2^24 (`mx_stack_most`)."""
+    if items == 1:
+        # (its rows are one run of words)
+        return mx_cols(kit, KitPair(kit.borrow(whole + row * side * 4, n, side), -1), col, col + n).re
+    var flat = kit.borrow(whole, items, side * side)
+    var rows = mx_cols(kit, KitPair(flat, -1), row * side, (row + n) * side)
+    var lines = kit.reshape(rows.re, items * n, side)
+    return kit.take_cols(lines, col, col + n)
+
+
+def mx_stack_most(side: Int) -> Int:
+    """How many matrices of order `side` one call of the block functions takes: the kit's moves name rows and columns by exact
+    float32 numbers."""
+    if side * side >= F32_INDEX_MAX:
+        return 1
+    return max((F32_INDEX_MAX - 1) // (2 * side), 1)
+
+
+def mx_split_stack(mut kit: LinKit, stack: Int, items: Int, n: Int, mut parts: List[Planar]) raises:
+    """The n x n matrices that lie one above the other in the kit matrix `stack`, appended to parts, one copy each."""
+    var words = kit.ptr(stack)
+    for k in range(items):  # driver-loop: over the stack's matrices
+        var p = Planar(n, n, False)
+        unsafe_memcpy(dest=mx_at(p.re), src=words + k * n * n, count=n * n)
+        parts.append(p^)
 
 
 def mx_real_form(mut kit: LinKit, x: KitPair) raises -> Int:

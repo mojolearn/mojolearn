@@ -27,18 +27,15 @@ cplx_run.mojo) and the same recurrences; the exponential is that of its real for
 functions and derivatives are the real forms of the complex ones; cosm to tanhm are SciPy's half sums and differences of two
 exponentials.
 
-CARE: the exponentials of a stack go in one call (one unit per matrix across the column), its blocks are laid out in one
-split over the stack's rows, and cosh's and sinh's sums are one kit operation each for the stack. Host loops here are over
-the stack, over blocks being copied, or over one matrix's n eigenvalues. No state."""
-from std.memory import unsafe_memcpy, unsafe_memset_zero
+CARE: the exponentials of a stack go in one call (one unit per matrix across the column); its blocks are laid out and read,
+and cosh's and sinh's sums made, by a fixed number of the kit's operations for the stack. Host loops here are over the stack,
+over the indices of a move, or over one matrix's n eigenvalues. No state."""
+from std.memory import unsafe_memcpy
 from checks.numerics import identical_cos, identical_exp, identical_sin
-from core.host_parallel import host_parallelize
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from decomposition.eig_general_cells import CF, GE_EPS, ge_hypot
 from decomposition.planar_kit import (
-    KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_back, mx_joined, mx_lend, mx_mul, mx_operand, mx_real_words, mx_schur_of,
-    mx_solve, mx_split, mx_take,
+    KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_back, mx_blocks, mx_joined, mx_lend, mx_mul, mx_operand, mx_over, mx_parts,
+    mx_real_form, mx_real_words, mx_schur_of, mx_solve, mx_split, mx_split_stack, mx_stack_block, mx_stack_most, mx_take,
 )
 from decomposition.tri_wave_cells import TW_PARLETT, TW_SIGN, TW_SQRT, tw_clog
 from decomposition.tri_wave_run import Planar, tw_log, tw_run, tw_spread
@@ -65,20 +62,6 @@ struct MfNotes(Movable):
     def add(mut self, category: Int, var text: String):
         self.texts.append(text^)
         self.categories.append(category)
-
-    def host_ran(mut self, name: String, part: StaticString, why: StaticString):
-        """core/host_ran.mojo's notice that a data-sized part of linalg.`name` ran on the CPU, once a call; the parts are
-        listed in docs/plans/OPEN_WORK_0.9.2.md until they run on the device."""
-        comptime if HOST_RAN_REPORTS:
-            var text = host_ran_text("linalg." + name, String(part), String(why))
-            for k in range(len(self.texts)):  # small-loop(the call's notes: a few)
-                if self.texts[k] == text:
-                    return
-            self.add(MEMBER_NOTICE_CATEGORY_USER, text^)
-
-
-comptime MF_BLOCKS_PART: StaticString = "the layout of the block matrices around the exponential"
-comptime MF_BLOCKS_WHY: StaticString = "the exponential's request is matrices in host memory"
 
 
 struct _Spectrum(Movable):
@@ -261,28 +244,17 @@ def _power_of(z: CF, t: Float32) -> CF:
 
 
 def _exp_planar(a: MxIntPtr, x: Planar) raises -> Planar:
-    """exp of a complex n x n matrix X + i Y: the first block column of exp([[X, -Y], [Y, X]]); of a real one, exp."""
+    """exp of an n x n matrix, complex (linalg.expm's own route) or real."""
     var n = x.rows
-    var cells = n * n
     if not x.is_complex():
         var made = Planar(n, n, False)
         linalg_fn_expm_into(a, Int(x.re.unsafe_ptr()), made.re, 1, n)
         return made^
-    var re = Int(x.re.unsafe_ptr())
-    var im = Int(x.im.unsafe_ptr())
-    var srcs: List[Int] = [re, im, im, re]
-    var signs: List[Float32] = [1.0, -1.0, 1.0, 1.0]
-    var blocks = mf_blocks(srcs, signs, n)
-    var whole = List[Float32](length=4 * cells, fill=Float32(0.0))
-    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, 1, 2 * n)
-    _ = len(blocks)  # read through its address by the exponential
-    var parts = List[Planar]()
-    mf_take_blocks(whole, 2 * n, 4 * cells, 0, n, 1, parts)
-    mf_take_blocks(whole, 2 * n, 4 * cells, 2 * cells, n, 1, parts)
-    var made = Planar(n, n, False)
-    swap(made.re, parts[0].re)
-    swap(made.im, parts[1].re)
-    return made^
+    var words = mx_joined(a, x)
+    var made = List[Float32](length=2 * n * n, fill=Float32(0.0))
+    linalg_fn_expm_pairs_into(a, Int(words.unsafe_ptr()), made, 1, n)
+    _ = len(words)  # read through its address above
+    return mx_split(a, made, n, n)
 
 
 def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Planar) raises -> Bool:
@@ -320,7 +292,7 @@ def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Plan
     return True
 
 
-def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64, mut notes: MfNotes) raises -> Planar:
+def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises -> Planar:
     """The matrix at `src` to the power `power` (finite)."""
     var whole = Int(power)
     var rest = Float32(power - Float64(whole))
@@ -368,16 +340,7 @@ def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Fl
             _ = len(l.re)  # lent to the kit above
         finally:
             kit.close()
-        comptime if PAIRS:
-            var words = mx_joined(a, scaled)
-            var made = List[Float32](length=2 * n * n, fill=Float32(0.0))
-            linalg_fn_expm_pairs_into(a, Int(words.unsafe_ptr()), made, 1, n)
-            _ = len(words)  # read through its address above
-            u = mx_split(a, made, n, n)
-        else:
-            if scaled.is_complex():
-                notes.host_ran("fractional_matrix_power", MF_BLOCKS_PART, MF_BLOCKS_WHY)
-            u = _exp_planar(a, scaled)
+        u = _exp_planar(a, scaled)
     var last = _kit(a)
     try:
         var zk = mx_lend(last, z)
@@ -398,120 +361,68 @@ def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Fl
 # ---------------------------------------------------------------- the functions of the exponential
 
 
-# The three functions below move words on the host's cores between the caller's matrices and the exponential, whose request
-# is host words on every column (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`). On a GPU library the call says so
-# (`MfNotes.host_ran`).
+# The exponential's request is matrices in host memory (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`); the stacks that go
+# in and the blocks that come out are moved by the kit, on the call's column.
+
+#: The words of the block matrices one call of the exponential is given (256 MB): a longer stack goes in parts, so that the
+#: memory of a call does not grow with the stack
+comptime MF_STACK_WORDS = 1 << 26
 
 
-def mf_blocks(srcs: List[Int], signs: List[Float32], n: Int) -> List[Float32]:
-    """The stack of 2 n x 2 n matrices [[b0, b1], [b2, b3]]: block q of matrix k is signs[q] times the n x n words at
-    srcs[4 k + q] (address 0: zeros). One split over the rows of the whole stack."""
-    var side = 2 * n
-    var lines = len(srcs) // 4 * side
-    var words = List[Float32](unsafe_uninit_length=lines * side)
-    var dst = mx_at(words)
-    var from_at = MxIntPtr(unsafe_from_address=Int(srcs.unsafe_ptr()))
-    var sign_at = mx_at(signs)
-
-    def row(t: Int) {imm dst, imm from_at, imm sign_at, imm n, imm side}:
-        var item = t // side
-        var r = t - item * side
-        var first = 0
-        if r >= n:
-            first = 2
-            r -= n
-        for half in range(2):  # small-loop(the row's two blocks)
-            var to = dst + (t * side + half * n)
-            var address = from_at[4 * item + first + half]
-            if address == 0:
-                unsafe_memset_zero(to, n)
-                continue
-            var line = MxF32Ptr(unsafe_from_address=address) + r * n
-            var sign = sign_at.unsafe_load(first + half)
-            if sign == Float32(1.0):
-                unsafe_memcpy(dest=to, src=line, count=n)
-                continue
-            for c in range(n):  # parallel: this task's row of the block
-                to.unsafe_store(c, sign * line.unsafe_load(c))
-
-    host_parallelize(row, lines, lines * side)
-    return words^
+def _stack_most(side: Int) -> Int:
+    """How many matrices of order `side` go in one call of the exponential."""
+    return min(mx_stack_most(side), max(MF_STACK_WORDS // (side * side), 1))
 
 
-def mf_take_blocks(whole: List[Float32], width: Int, stride: Int, first: Int, n: Int, items: Int,
-                   mut parts: List[Planar]):
-    """The n x n block that starts at word `first` of each of the `items` matrices of `whole` (`stride` words a matrix,
-    `width` words a row), appended to parts. One split over the rows of the whole stack."""
-    var start = len(parts)
-    var to = List[Int](length=items, fill=0)
-    for _ in range(items):  # small-loop(the stack's answers: one matrix each)
-        parts.append(Planar(n, n, False))
-    for k in range(items):  # small-loop(where each one's words are)
-        to[k] = Int(parts[start + k].re.unsafe_ptr())
-    var src = mx_at(whole)
-    var to_at = MxIntPtr(unsafe_from_address=Int(to.unsafe_ptr()))
-
-    def row(t: Int) {imm src, imm to_at, imm width, imm stride, imm first, imm n}:
-        var item = t // n
-        var r = t - item * n
-        unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=to_at[item]) + r * n,
-                      src=src + (item * stride + first + r * width), count=n)
-
-    host_parallelize(row, items * n, items * n * n)
-    _ = len(to)  # read through its pointer by the tasks above
+def _exp_of_blocks(a: MxIntPtr, mut kit: LinKit, b0: Int, b1: Int, b2: Int, b3: Int, items: Int,
+                   n: Int) raises -> List[Float32]:
+    """The exponentials of the `items` matrices [[b0, b1], [b2, b3]] of order 2 n (`mx_blocks`)."""
+    var stack = mx_blocks(kit, b0, b1, b2, b3, items, n)
+    var whole = List[Float32](length=items * 4 * n * n, fill=Float32(0.0))
+    linalg_fn_expm_into(a, kit.addr(stack), whole, items, 2 * n)
+    return whole^
 
 
 def mf_cos_sin(a: MxIntPtr, src: Int, items: Int, n: Int, mut cosines: List[Planar], mut sines: List[Planar]) raises:
     """cos and sin of the `items` real matrices at `src`, one exponential of order 2 n each."""
-    var cells = n * n
-    var srcs = List[Int](length=4 * items, fill=0)
-    for k in range(items):  # small-loop(the stack's matrices: two addresses each)
-        srcs[4 * k + 1] = src + k * cells * 4
-        srcs[4 * k + 2] = src + k * cells * 4
-    var signs: List[Float32] = [1.0, -1.0, 1.0, 1.0]
-    var blocks = mf_blocks(srcs, signs, n)
-    var whole = List[Float32](length=items * 4 * cells, fill=Float32(0.0))
-    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, items, 2 * n)
-    _ = len(blocks)  # read through its address by the exponential
-    mf_take_blocks(whole, 2 * n, 4 * cells, 0, n, items, cosines)
-    mf_take_blocks(whole, 2 * n, 4 * cells, 2 * cells, n, items, sines)
-
-
-def _apart(var stack: Planar, items: Int, n: Int, mut parts: List[Planar]):
-    """The `items` n x n matrices that lie one after another in `stack` (one: the stack itself)."""
-    if items == 1:
-        parts.append(stack^)
-        return
-    mf_take_blocks(stack.re, n, n * n, 0, n, items, parts)
+    var most = _stack_most(2 * n)
+    for first in range(0, items, most):  # driver-loop: over the parts of a large stack (one, else)
+        var count = min(most, items - first)
+        var kit = _kit(a)
+        try:
+            var x = kit.borrow(src + first * n * n * 4, count * n, n)
+            var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
+            var zero = kit.zeros(count * n, n)
+            var whole = _exp_of_blocks(a, kit, zero, minus, x, zero, count, n)
+            var at = Int(whole.unsafe_ptr())
+            var c = mx_stack_block(kit, at, count, 2 * n, 0, 0, n)
+            mx_split_stack(kit, c, count, n, cosines)
+            var s = mx_stack_block(kit, at, count, 2 * n, n, 0, n)
+            mx_split_stack(kit, s, count, n, sines)
+            _ = len(whole)  # lent to the kit above
+        finally:
+            kit.close()
 
 
 def mf_cosh_sinh(a: MxIntPtr, src: Int, items: Int, n: Int, mut cosines: List[Planar], mut sines: List[Planar]) raises:
     """cosh and sinh of the `items` real matrices at `src`, from exp(A) and exp(-A): the A of the stack, then the -A, so
     that the sums and differences are one kit operation each for the whole stack."""
     var words = items * n * n
-    var both = List[Float32](unsafe_uninit_length=2 * words)
     var whole = List[Float32](length=2 * words, fill=Float32(0.0))
-    var x = MxF32Ptr(unsafe_from_address=src)
-    var dst = mx_at(both)
-
-    def row(t: Int) {imm dst, imm x, imm n, imm words}:
-        unsafe_memcpy(dest=dst + t * n, src=x + t * n, count=n)
-        for c in range(t * n, (t + 1) * n):  # parallel: this task's row
-            dst.unsafe_store(words + c, -x.unsafe_load(c))
-
-    host_parallelize(row, items * n, 2 * words)
-    linalg_fn_expm_into(a, Int(both.unsafe_ptr()), whole, 2 * items, n)
-    _ = len(both)  # read through its address by the exponential
     var kit = _kit(a)
     try:
+        var x = kit.borrow(src, items * n, n)
+        var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
+        var both = mx_over(kit, x, minus)
+        linalg_fn_expm_into(a, kit.addr(both), whole, 2 * items, n)
         var up = kit.borrow(Int(whole.unsafe_ptr()), items * n, n)
         var down = kit.borrow(Int(whole.unsafe_ptr()) + words * 4, items * n, n)
         var sum = kit.ew(OP_ADD, up, down)
         var difference = kit.ew(OP_SUB, up, down)
         var c = kit.ew(OP_SCALE, sum, scalar=0.5)
         var s = kit.ew(OP_SCALE, difference, scalar=0.5)
-        _apart(mx_take(kit, KitPair(c, -1)), items, n, cosines)
-        _apart(mx_take(kit, KitPair(s, -1)), items, n, sines)
+        mx_split_stack(kit, c, items, n, cosines)
+        mx_split_stack(kit, s, items, n, sines)
         _ = len(whole)  # lent to the kit above
     finally:
         kit.close()
@@ -724,95 +635,116 @@ def mf_frechet(a: MxIntPtr, srcs: List[Int], dirs: List[Int], n: Int, mut exps: 
     exponential of [[A, E], [0, A]] (SciPy's method='blockEnlarge')."""
     var items = len(srcs)
     var cells = n * n
-    var four = List[Int](length=4 * items, fill=0)
-    for k in range(items):  # small-loop(the stack's pairs: three addresses each)
-        four[4 * k] = srcs[k]
-        four[4 * k + 1] = dirs[k]
-        four[4 * k + 3] = srcs[k]
-    var signs: List[Float32] = [1.0, 1.0, 1.0, 1.0]
-    var blocks = mf_blocks(four, signs, n)
-    var whole = List[Float32](length=items * 4 * cells, fill=Float32(0.0))
-    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, items, 2 * n)
-    _ = len(blocks)  # read through its address by the exponential
-    if want_exp:
-        mf_take_blocks(whole, 2 * n, 4 * cells, 0, n, items, exps)
-    mf_take_blocks(whole, 2 * n, 4 * cells, n, n, items, frechets)
+    var most = _stack_most(2 * n)
+    for first in range(0, items, most):  # driver-loop: over the parts of a large stack (one, else)
+        var count = min(most, items - first)
+        var held_a = List[Float32]()
+        var held_e = List[Float32]()
+        var from_a = _one_run(srcs, first, count, cells, held_a)
+        var from_e = _one_run(dirs, first, count, cells, held_e)
+        var kit = _kit(a)
+        try:
+            var x = kit.borrow(from_a, count * n, n)
+            var e = kit.borrow(from_e, count * n, n)
+            var zero = kit.zeros(count * n, n)
+            var whole = _exp_of_blocks(a, kit, x, e, zero, x, count, n)
+            var at = Int(whole.unsafe_ptr())
+            if want_exp:
+                var plain = mx_stack_block(kit, at, count, 2 * n, 0, 0, n)
+                mx_split_stack(kit, plain, count, n, exps)
+            var moved = mx_stack_block(kit, at, count, 2 * n, 0, n, n)
+            mx_split_stack(kit, moved, count, n, frechets)
+            _ = len(whole)  # lent to the kit above
+            _ = len(held_a)
+            _ = len(held_e)
+        finally:
+            kit.close()
 
 
-def mf_kronecker(a: MxIntPtr, src: Int, n: Int) raises -> List[Float32]:
+def _one_run(addresses: List[Int], first: Int, count: Int, cells: Int, mut held: List[Float32]) -> Int:
+    """The address of `count` matrices of `cells` words that lie one after the other: the caller's own where they do, else
+    `held`, a copy (a broadcast stack)."""
+    var together = True
+    for k in range(count):  # small-loop(one address a matrix)
+        together = together and addresses[first + k] == addresses[first] + k * cells * 4
+    if together:
+        return addresses[first]
+    held = List[Float32](unsafe_uninit_length=count * cells)
+    for k in range(count):  # driver-loop: over the stack's matrices, one copy each
+        unsafe_memcpy(dest=mx_at(held) + k * cells, src=MxF32Ptr(unsafe_from_address=addresses[first + k]), count=cells)
+    return Int(held.unsafe_ptr())
+
+
+def mf_kronecker[PAIRS: Bool](a: MxIntPtr, src: Int, n: Int) raises -> List[Float32]:
     """The n^2 x n^2 matrix K of the derivative of the exponential at the matrix at `src` (SciPy's expm_frechet_kronform):
-    column i n + j holds L(A, e_i e_j^T) column by column. One exponential of order 2 n per column, in one call; its
-    answers are read where they are made, with no matrix of its own for a direction or a derivative."""
+    column i n + j holds L(A, e_i e_j^T) column by column. One exponential of [[A, E], [0, A]] per column, as many in one call
+    as MF_STACK_WORDS holds. PAIRS: A is complex64 and taken as its real form, as is each (real) direction, and the answer is
+    K's real form [[re, -im], [im, re]] of order 2 n^2."""
     var cells = n * n
-    var side = 2 * n
-    var four = List[Int](length=4 * cells, fill=0)
-    for k in range(cells):  # small-loop(the directions: two addresses each)
-        four[4 * k] = src
-        four[4 * k + 3] = src
-    var signs: List[Float32] = [1.0, 1.0, 1.0, 1.0]
-    var blocks = mf_blocks(four, signs, n)
-    for k in range(cells):  # small-loop(the directions: the one word of each that is not zero)
-        var i = k // n
-        blocks[k * 4 * cells + i * side + n + k - i * n] = Float32(1.0)
-    var whole = List[Float32](length=cells * 4 * cells, fill=Float32(0.0))
-    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, cells, side)
-    _ = len(blocks)  # read through its address by the exponential
-    var made = List[Float32](unsafe_uninit_length=cells * cells)
-    var dst = mx_at(made)
-    var from_whole = mx_at(whole)
-
-    def row(t: Int) {imm from_whole, imm dst, imm n, imm side, imm cells}:
-        var c = t // n
-        var at = (t - c * n) * side + n + c
-        for k in range(cells):  # parallel: this task's row, the same word of every column's derivative
-            dst.unsafe_store(t * cells + k, from_whole.unsafe_load(k * 4 * cells + at))
-
-    host_parallelize(row, cells, cells * cells)
-    _ = len(whole)  # read through its pointer by the tasks above
-    return made^
-
-
-def mf_pair_kronecker(a: MxIntPtr, x: Planar) raises -> List[Float32]:
-    """`mf_kronecker` of a complex x, as K's real form [[re, -im], [im, re]] of order 2 n^2: each direction e_i e_j^T is
-    real, so one exponential of order 4 n per column of K gives both of its parts."""
-    var n = x.rows
-    var cells = n * n
-    var form = 2 * n
+    comptime parts = 2 if PAIRS else 1
+    var form = parts * n
     var side = 2 * form
     var words = side * side
-    var real = mx_real_words(a, x)
-    var four = List[Int](length=4 * cells, fill=0)
-    for k in range(cells):  # small-loop(the directions: two addresses each)
-        four[4 * k] = Int(real.unsafe_ptr())
-        four[4 * k + 3] = Int(real.unsafe_ptr())
-    var signs: List[Float32] = [1.0, 1.0, 1.0, 1.0]
-    var blocks = mf_blocks(four, signs, form)
-    _ = len(real)  # read through its address above
-    for k in range(cells):  # small-loop(the directions: the two words of each that are not zero)
-        var i = k // n
-        var j = k - i * n
-        blocks[k * words + i * side + form + j] = Float32(1.0)
-        blocks[k * words + (n + i) * side + form + n + j] = Float32(1.0)
-    var whole = List[Float32](length=cells * words, fill=Float32(0.0))
-    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, cells, side)
-    _ = len(blocks)  # read through its address by the exponential
-    var made = List[Float32](unsafe_uninit_length=4 * cells * cells)
-    var dst = mx_at(made)
-    var from_whole = mx_at(whole)
-
-    def row(t: Int) {imm from_whole, imm dst, imm n, imm form, imm side, imm cells, imm words}:
-        var c = t // n
-        var r = t - c * n
-        var re_at = r * side + form + c
-        var im_at = (n + r) * side + form + c
-        for k in range(cells):  # parallel: this task's two rows, the same word of every column's derivative
-            var re = from_whole.unsafe_load(k * words + re_at)
-            var im = from_whole.unsafe_load(k * words + im_at)
-            dst.unsafe_store(t * 2 * cells + k, re)
-            dst.unsafe_store(t * 2 * cells + cells + k, -im)
-            dst.unsafe_store((cells + t) * 2 * cells + k, im)
-            dst.unsafe_store((cells + t) * 2 * cells + cells + k, re)
-
-    host_parallelize(row, cells, 4 * cells * cells)
-    _ = len(whole)  # read through its pointer by the tasks above
-    return made^
+    var real = List[Float32]()
+    var at = src
+    comptime if PAIRS:
+        real = mx_real_words(a, mx_parts(a, src, n, n))
+        at = Int(real.unsafe_ptr())
+    var per = min(max(MF_STACK_WORDS // words, 1), cells)
+    # K^T, a row for each direction, a part after the other
+    var turned = List[Float32](unsafe_uninit_length=parts * cells * cells)
+    var whole = List[Float32](length=per * words, fill=Float32(0.0))
+    for first in range(0, cells, per):  # driver-loop: over the directions, `per` at a time
+        var count = min(per, cells - first)
+        var kit = _kit(a)
+        try:
+            var x = kit.borrow(at, form, form)
+            var zero = kit.zeros(form, form)
+            var plain = kit.reshape(mx_blocks(kit, x, zero, zero, x, 1, form), 1, words)
+            # one row a direction: E's words are 1 where column t of the identity is taken, else 0 (the column after it)
+            var one = kit.eye(count, count)
+            var none = kit.zeros(count, 1)
+            var units = kit.hstack2(one, none)
+            var place = kit.zeros(1, words)
+            var p = kit.ptr(place)
+            for w in range(words):  # small-loop(a column's index)
+                p[w] = Float32(count)
+            for t in range(count):  # small-loop(the directions: the words of each that are not zero)
+                var i = (first + t) // n
+                var j = first + t - i * n
+                p[i * side + form + j] = Float32(t)
+                comptime if PAIRS:
+                    p[(n + i) * side + form + n + j] = Float32(t)
+            var directions = kit.take_cols_m(units, place, words)
+            var stack = kit.ew(OP_ADD, directions, plain)
+            linalg_fn_expm_into(a, kit.addr(stack), whole, count, side)
+            var made = kit.borrow(Int(whole.unsafe_ptr()), count, words)
+            _ = kit.device(made) if kit.resident else 0  # both parts are read from it: one upload
+            for part in range(parts):  # small-loop(the real part, then the imaginary one)
+                # the derivative's words, column by column
+                var order = kit.zeros(1, cells)
+                var o = kit.ptr(order)
+                for t in range(cells):  # small-loop(a word's index)
+                    var c = t // n
+                    o[t] = Float32((part * n + t - c * n) * side + form + c)
+                var got = kit.take_cols_m(made, order, cells)
+                unsafe_memcpy(dest=mx_at(turned) + (part * cells + first) * cells, src=kit.ptr(got), count=count * cells)
+            _ = len(whole)  # lent to the kit above
+            _ = len(real)
+        finally:
+            kit.close()
+    var last = _kit(a)
+    try:
+        var start = Int(turned.unsafe_ptr())
+        var re = last.transpose(last.borrow(start, cells, cells))
+        var k = re
+        comptime if PAIRS:
+            var im = last.transpose(last.borrow(start + cells * cells * 4, cells, cells))
+            k = mx_real_form(last, KitPair(re, im))
+        var held = mx_take(last, KitPair(k, -1))
+        _ = len(turned)  # lent to the kit above
+        var answer = List[Float32]()
+        swap(answer, held.re)
+        return answer^
+    finally:
+        last.close()
