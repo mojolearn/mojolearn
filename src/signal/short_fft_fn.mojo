@@ -548,15 +548,17 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: (k1=" + String(k1) + ") - (k0=" + String(k0) + ") = " + String(k1 - k0)
                     + " has to be at least the half the window length " + String(n_min) + "!")
     var dx = mo_array(a, q, 3)
+    var dual: List[C64]
     if dx.address == 0 or dx.count() == 0:
-        raise Error("ValueError: Short-time Fourier Transform not invertible!")
-    var dual = _window_of(dx, String("dual_win"))
-    if len(dual) != len(plan.win):
-        raise Error("ValueError: dual_win.shape=" + fn_shape_text(dx.dims) + " must equal win.shape=(" + String(len(plan.win))
-                    + ",)!")
-    if plan.one_sided() and mo_is_complex(dx):
-        raise Error("ValueError: mojolearn.signal.ShortTimeFFT.istft: the inverse of a one-sided spectrum is real, and "
-                    + "dual_win is complex")
+        dual = canonical_dual(plan.win, plan.hop)  # (not invertible: refused here, in SciPy's words)
+    else:
+        dual = _window_of(dx, String("dual_win"))
+        if len(dual) != len(plan.win):
+            raise Error("ValueError: dual_win.shape=" + fn_shape_text(dx.dims) + " must equal win.shape=("
+                        + String(len(plan.win)) + ",)!")
+        if plan.one_sided() and mo_is_complex(dx):
+            raise Error("ValueError: mojolearn.signal.ShortTimeFFT.istft: the inverse of a one-sided spectrum is real, "
+                        + "and dual_win is complex")
     # every slice over the sample k0 and those behind it. SciPy's istft starts at the slice k0 // hop for a negative k0, which
     # leaves out slices that touch the samples (its sample 0 then depends on k0), and where that slice lies before p_min its
     # index into S is negative, so that NumPy counts from the end and S's last slices are added: a defect, not followed
