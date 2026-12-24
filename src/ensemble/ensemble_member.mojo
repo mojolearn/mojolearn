@@ -285,8 +285,9 @@ from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: R
 from core.member_abi import MEMBER_IGNORES_Y
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM  # THE DEVICE HAND-OFF (`_handed_bits`)
 from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_columns, member_handoff_new, member_handoff_route,
-    member_handoff_routes_match, member_handoffs_free, member_word_view, member_x_word,
+    MemberHanded, MemberHandoff, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_route,
+    member_handoff_routes_match, member_handoff_write_view, member_handoffs_free, member_identity_columns,
+    member_word_view, member_x_word,
 )
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
@@ -8159,9 +8160,10 @@ def _import_rfe(slot: _SlotPtr, words: _F64P, count: Int) raises:
     slot[].features = d
 
 
-def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String) raises -> List[Float32]:
+def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String, mut slots: List[MemberHandoff]) raises -> List[Float32]:
     """`self.transform(X)` (`_SelectorMixin.transform`): the kept columns of the caller's X, gathered into a
-    new n x k float32 block (bit for bit the door's gather), after its feature check."""
+    new n x k float32 block (bit for bit the door's gather), after its feature check. Of a slot X (lane w833): gathered
+    on the device into a slot of `slots`, and the block is empty."""
     var rows = _rows(slot, call, name)
     var d = len(slot[].rfe_support)
     if rows.d != d:
@@ -8169,6 +8171,10 @@ def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String) raises -> List[Floa
                     + " was fitted with " + String(d))
     var n = rows.n
     var k = len(slot[].rfe_columns)
+    if rows.x < 0 and n > 0 and k > 0:
+        slots.append(member_handoff_new(slot[].plans[0].route, n, k))
+        _slot_columns(slot, member_word_view(rows.x, n, d), slot[].rfe_columns, slots[0].view(), 0)
+        return List[Float32]()
     var block = List[Float32](length=max(n * k, 1), fill=0.0)
     if n == 0 or k == 0:
         return block^  # (lane w550-a2: a selector that kept no column transforms to n x 0)
@@ -8181,20 +8187,29 @@ def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String) raises -> List[Floa
     return block^
 
 
-def _rfe_score_composed(slot: _SlotPtr, call: _CallPtr, block: List[Float32], n: Int, k: Int) raises -> Float64:
-    """RFE.score over a base with no member SCORE (lane smoke-rest): the base's PREDICT on the kept columns `block`
-    (n x k), then the core's accuracy (the classifier kind: y the caller's int32 codes, the door's labelled path) or
-    R^2 (the regressor kind: y float32), weighted when the call gives sample_weight, as the core scores the base
+def _rfe_score_composed(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, k: Int) raises -> Float64:
+    """RFE.score over a base with no member SCORE (lane smoke-rest): the base's PREDICT on the kept columns at `x`
+    (n x k; or a slot's word), then the core's accuracy (the classifier kind: y the caller's int32 codes, the door's
+    labelled path) or R^2 (the regressor kind: y float32), weighted when the call gives sample_weight, as the core scores the base
     class itself (core/member_host_door.mojo `_score_composed`). One predict and one metric pass per call. ONE BODY
     (lane w25-pipeline fold: the body was here, THE PIPELINE KIND needed the same; the same checks, words, calls and
     metric seams in the same order): ensemble/meta_pipeline_run.mojo `meta_score_composed`."""
-    var value = meta_score_composed(slot[].plans[0], slot[].states[0], Int(block.unsafe_ptr()), n, k,
-                                    slot[].kind == META_RFE_CLASSIFIER, slot[].classes, call[], "an RFE")
-    _ = len(block)  # read by the base's predict above
-    return value
+    return meta_score_composed(slot[].plans[0], slot[].states[0], x, n, k, slot[].kind == META_RFE_CLASSIFIER,
+                               slot[].classes, call[], "an RFE")
 
 
 def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """`_call_rfe_rows`, and the slot it made (a slot X's kept columns) freed, returned or raised."""
+    var slots = List[MemberHandoff]()
+    try:
+        _call_rfe_rows(slot, call, operation, slots)
+    except error:
+        _ = member_handoffs_free(slots)
+        raise error^
+    _slots_done(slots, _name(slot[].kind))
+
+
+def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: List[MemberHandoff]) raises:
     """RFE.predict / predict_proba / decision_function / score / transform: the kept columns of X, then the
     final estimator's own call on them (`self.estimator_.<op>(self.transform(X)[, y])`); transform writes
     the block. The caller's dst, y, weights and flags are the final call's."""
@@ -8269,7 +8284,9 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     # number): the final estimator's probabilities on the kept columns, then their natural log in place
     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
                      and call[].block == SEARCH_QUERY_LOG_PROBA)
-    var block = _rfe_block(slot, call, name)
+    var block = _rfe_block(slot, call, name, slots)
+    # where the kept columns are: the block, or the slot's word
+    var kept = member_x_word(slots[0].view()) if len(slots) > 0 else Int(block.unsafe_ptr())
     var n = call[].x.rows
     var k = len(slot[].rfe_columns)
     if operation == MEMBER_OP_SCORE and mode == RFE_MODE_CV:
@@ -8293,7 +8310,7 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                 _scorer_take(cslot, slot[].scorer_words, slot[].plans[0].route.device)
             var labels = slot[].classes if slot[].kind == META_RFE_CLASSIFIER else 0
             call[].value = _search_state_score(cslot, slot[].plans[0], slot[].masks[0], slot[].states[0],
-                                               Int(block.unsafe_ptr()), n, k, 0, call[].y.data, labels,
+                                               kept, n, k, 0, call[].y.data, labels,
                                                max(call[].y.cols, 1))
         finally:
             member_free(cplan, carrier)
@@ -8305,7 +8322,7 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if (base_mask & MEMBER_CAN_SCORE) == 0:
             # lane smoke-rest (smoke 17b5d89640 identity.x-prep-score-edges-rfe-methods: "a RFE member has no score"):
             # the base's score composed from its PREDICT, as the core scores that class (`_rfe_mask`). Once per call
-            call[].value = _rfe_score_composed(slot, call, block, n, k)
+            call[].value = _rfe_score_composed(slot, call, kept, n, k)
             _ = len(block)  # read by the base's predict above
             return
     if operation == MEMBER_OP_TRANSFORM:
@@ -8318,7 +8335,7 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         return
     var plan = slot[].plans[0].copy()
     var inner = member_call_of(plan, slot[].states[0])
-    inner.x = MemberMatrix(Int(block.unsafe_ptr()), n, k)
+    inner.x = member_word_view(kept, n, k)
     inner.y = call[].y
     inner.weights = call[].weights
     inner.dst = call[].dst
@@ -9390,6 +9407,18 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
 
 
 def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: List[Float64]) raises:
+    """`_chain_answer_rows`, and the slots it made (a slot X's growing columns) freed, returned or raised."""
+    var slots = List[MemberHandoff]()
+    try:
+        _chain_answer_rows(slot, call, operation, table, slots)
+    except error:
+        _ = member_handoffs_free(slots)
+        raise error^
+    _slots_done(slots, _name(slot[].kind))
+
+
+def _chain_answer_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: List[Float64],
+                       mut slots: List[MemberHandoff]) raises:
     """`_BaseChain._get_predictions(X, output_method)`: along the chain, member j answers X and the earlier members'
     chain_method answers (its feature column), and its `operation` answer goes to output order[j] of `table`
     (float64 n x t)."""
@@ -9402,9 +9431,19 @@ def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: Lis
     var feature_op = _chain_operation(method)
     var starts = _chain_value_starts(slot[].more_words, t) if classifier else List[Int]()
     var width = d + t
-    var xa = List[Float32](length=max(n * width, 1), fill=0.0)
+    # a slot X (lane w833): the augmented rows, each member's rows of it and the column a member adds are slots, so only
+    # that column crosses the bus; host rows: the augmented rows and each member's are host blocks, as before
+    var handed = call[].x.data < 0
+    var xa = List[Float32](length=1 if handed else max(n * width, 1), fill=0.0)
     var xa_at = Int(xa.unsafe_ptr())
-    chain_rows_place(call[].x.data, n, d, xa_at, width)
+    if not handed:
+        chain_rows_place(call[].x.data, n, d, xa_at, width)
+    elif t > 1:
+        ref route = slot[].plans[0].route
+        slots.append(member_handoff_new(route, n, width))
+        slots.append(member_handoff_new(route, n, width))
+        slots.append(member_handoff_new(route, n, 1))
+        _slot_columns(slot, member_word_view(call[].x.data, n, d), member_identity_columns(d), slots[0].view(), 0)
     table = List[Float64](length=max(n * t, 1), fill=0.0)
     for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones made)
         var o = Int(slot[].more_words[1 + j])
@@ -9412,7 +9451,10 @@ def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: Lis
         var dj = d + j
         var block = List[Float32]()
         var bx = call[].x.data
-        if j > 0:
+        if j > 0 and handed:
+            bx = member_x_word(slots[1].view())
+            _slot_columns(slot, slots[0].view(), member_identity_columns(dj), member_word_view(bx, n, dj), 0)
+        elif j > 0:
             block = List[Float32](length=max(n * dj, 1), fill=0.0)
             chain_columns_copy(xa_at, n, width, dj, Int(block.unsafe_ptr()))
             bx = Int(block.unsafe_ptr())
@@ -9420,7 +9462,13 @@ def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: Lis
         var acols = _unit_answer(slot[].plans[j], slot[].states[j], feature_op, bx, n, dj, answer)
         var feature = _chain_values(answer, acols, n, feature_op, method == CHAIN_BY_LOG_PROBA, classifier,
                                     slot[].more_words, at, name)
-        if j < t - 1:
+        if j < t - 1 and handed:
+            var column = List[Float32](length=max(n, 1), fill=0.0)
+            chain_column_put(Int(column.unsafe_ptr()), n, 1, 0, Int(feature.unsafe_ptr()), 1, 0)
+            member_handoff_write_view(slot[].plans[0].route, slots[2].view(), Int(column.unsafe_ptr()))
+            _ = len(column)  # read by the upload above
+            _slot_columns(slot, slots[2].view(), member_identity_columns(1), slots[0].view(), dj)
+        elif j < t - 1:
             chain_column_put(xa_at, n, width, dj, Int(feature.unsafe_ptr()), 1, 0)
         if operation != feature_op or method == CHAIN_BY_LOG_PROBA:
             var asked = List[Float64]()
@@ -10785,21 +10833,21 @@ def _handed_x(call: _CallPtr) -> MemberMatrix:
 
 def _handed_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_X_PREDICT of a META state (lane w833): its members on the state's own GPU route read a
-    prediction's X from a hand-off slot, so it hands them the caller's slot (`member_word_view`) and no row of X visits
-    the host. Not for what reads X on the host itself: a stack's passthrough columns, a chain's growing X, RFE's kept
-    columns, a search scored by its own `scoring`, a union. One compare a member, once per capability question."""
+    prediction's X from a hand-off slot, so it hands them the caller's slot (`member_word_view`), or a slot it makes of
+    it (a bag's or RFE's columns, a chain's growing X, a stack's passthrough), and no row of X visits the host. Not for
+    a union, which predicts nothing. One compare a member, once per capability question."""
     var kind = slot[].kind
-    if (_rfe_kind(kind) or _union_kind(kind) or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR
-            or (_stack_kind_code(kind) and slot[].flag) or (_search_kind(kind) and _search_scored(slot))):
+    if _union_kind(kind) or not member_handoff_route(call[].route):
         return 0
-    if not member_handoff_route(call[].route):
-        return 0
-    var based = _more_kind(kind) or _unit_kind(kind) or _search_kind(kind)
+    var based = _more_kind(kind) or _unit_kind(kind) or _search_kind(kind) or _rfe_kind(kind)
     var first = 0
     var last = len(slot[].base_masks) if based else len(slot[].masks)
     var bit = MEMBER_DEVICE_X_PREDICT
     if _stack_kind_code(kind):
-        last -= 1  # the final estimator reads the bases' outputs
+        if not slot[].flag:
+            last -= 1  # the final estimator reads the bases' outputs (with passthrough, X beside them)
+    elif _rfe_kind(kind):
+        last = min(last, 1)  # (a second plan is the scorer's carrier)
     elif kind == META_TTR:
         last = min(last, 1)  # the transformer reads the regressor's output
     elif _pipe_kind(kind):
@@ -10871,13 +10919,37 @@ def _predict_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _raise_member(members[refused], rows)
 
 
+def _slots_done(mut slots: List[MemberHandoff], name: String) raises:
+    """The hand-off slots a prediction made, freed after every call that read them returned."""
+    var failure = member_handoffs_free(slots)
+    if failure.byte_length() > 0:
+        raise Error("RuntimeError: a " + name + " member's device hand-off slot was not freed: " + failure)
+
+
+def _slot_columns(slot: _SlotPtr, src: MemberMatrix, columns: List[Int32], dst: MemberMatrix, offset: Int) raises:
+    """Columns `columns` of the slot `src` into the slot `dst` from its column `offset`, on the members' device."""
+    member_handoff_columns(slot[].plans[0].route, src, columns, dst, offset, 1.0)
+
+
 def _predict_stack(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """`_predict_stack_rows`, and the slots it made (a slot X beside the meta features) freed, returned or raised."""
+    var slots = List[MemberHandoff]()
+    try:
+        _predict_stack_rows(slot, call, operation, slots)
+    except error:
+        _ = member_handoffs_free(slots)
+        raise error^
+    _slots_done(slots, _name(slot[].kind))
+
+
+def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: List[MemberHandoff]) raises:
     var name = _name(slot[].kind)
     var rows = _rows(slot, call, name)
     var n = rows.n
     var d = rows.d
     var bases = len(slot[].stack_kinds)
-    var width = slot[].total + (d if slot[].flag else 0)
+    var beside = slot[].flag and rows.x < 0  # passthrough of a slot X (lane w833): placed on the device below
+    var width = slot[].total + (d if slot[].flag and not beside else 0)
     var meta = List[Float64](length=max(n * width, 1), fill=0.0)
     _stack_meta(slot, rows, Int(meta.unsafe_ptr()), width)
     var meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
@@ -10888,6 +10960,14 @@ def _predict_stack(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var plan = slot[].plans[bases].copy()
     var final = member_call_staged(plan, slot[].states[bases])  # its call-stage option words (lane nested-meta)
     final.x = MemberMatrix(Int(meta32.unsafe_ptr()), n, width)
+    if beside:
+        # the meta features, then X's columns, in one slot: the words the host block holds
+        slots.append(member_handoff_input(plan.route, Int(meta32.unsafe_ptr()), n, width))
+        slots.append(member_handoff_new(plan.route, n, width + d))
+        var whole = slots[1].view()
+        _slot_columns(slot, slots[0].view(), member_identity_columns(width), whole, 0)
+        _slot_columns(slot, member_word_view(rows.x, n, d), member_identity_columns(d), whole, width)
+        final.x = whole
     final.dst = call[].dst
     _ = member_call(plan.member, operation, final)
     _ = len(meta32)  # read through the final member's call above
@@ -10914,7 +10994,7 @@ def _stack_meta(slot: _SlotPtr, rows: VoteRows, meta: Int, width: Int) raises:
     _ = len(every)
     if refused != VOTE_ALL_ANSWERED:
         _raise_member(members[refused], rows)
-    if slot[].flag:
+    if slot[].flag and rows.x >= 0:  # (a slot X is placed on the device: `_predict_stack_rows`)
         _ = xt_scatter(slot[].glue, meta, rows.x, Int(order.unsafe_ptr()), n, width, n, d, slot[].total)
     _ = len(order)
 
@@ -11224,9 +11304,7 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     except error:
         _ = member_handoffs_free(slots)
         raise error^
-    var failure = member_handoffs_free(slots)  # every call that read a slot has returned
-    if failure.byte_length() > 0:
-        raise Error("RuntimeError: a Bagging member's device hand-off slot was not freed: " + failure)
+    _slots_done(slots, _name(slot[].kind))
 
 
 def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: List[MemberHandoff]) raises:
@@ -12882,7 +12960,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         if _refused_first(kind):
             return _refused_mask(kind[].kind)
         if _rfe_kind(kind[].kind):
-            return _rfe_mask(kind) | _reads_given(kind, kind[].base_masks)
+            return _rfe_mask(kind) | _reads_given(kind, kind[].base_masks) | _handed_bits(kind, call)
         if _pipe_kind(kind[].kind):
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
             return (pipe_mask(kind[].kind == META_PIPE_CLASSIFIER, kind[].masks, kind[].words)

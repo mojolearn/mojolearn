@@ -544,7 +544,7 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: Int, n: Int, k: Int, cl
     regressor), weighted when the call gives sample_weight, as the core scores the class itself
     (core/member_host_door.mojo `_score_composed`). ONE BODY: THE RFE KIND (its kept columns) and THE PIPELINE KIND
     (its transformed rows) call it. One predict and one metric pass per call."""
-    return meta_score_composed(plan, state, MemberMatrix(x, n, k), classifier, classes, call, name)
+    return meta_score_composed(plan, state, member_word_view(x, n, k), classifier, classes, call, name)
 
 
 def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifier: Bool, classes: Int,
