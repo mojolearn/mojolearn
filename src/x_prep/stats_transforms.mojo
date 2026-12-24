@@ -557,10 +557,11 @@ def sy_correlation_unit(t: Int, f: FP, q: IP):
     var mm = dsub(s[1], dmul(s[0], middle))
     var my = dsub(s[2], dmul(middle, s[3]))
     var yy = dsub(s[4], ddiv(dmul(s[3], s[3]), n))
-    # a constant sample's is 0, linregress' (ppcc_plot's; ppcc_max then has no best shape)
-    var r = D64_ZERO if dgt(mm, D64_ZERO) and deq(yy, D64_ZERO) else D64_NAN
+    var r = D64_NAN
     if dgt(mm, D64_ZERO) and dgt(yy, D64_ZERO):
         r = dmax(dneg(D64_ONE), dmin(D64_ONE, ddiv(my, dsqrt(dmul(mm, yy)))))
+    elif dgt(mm, D64_ZERO) and deq(yy, D64_ZERO):
+        r = D64_ZERO  # a constant sample's, as linregress answers it (ppcc_plot's; ppcc_max then has no best shape)
     _put_d(f, p(q, 4) + 2 * t, r)
     if p(q, 5) >= 0:
         var slope = ddiv(my, mm)
