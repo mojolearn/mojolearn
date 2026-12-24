@@ -497,6 +497,10 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.cut_tree", "the cuts of a given linkage matrix (a walk per leaf and cut); no board "
      "dataset holds a linkage matrix"),
+    # lane w804 (2026-12-23): scipy.spatial's point functions and distance checks
+    *[("mojolearn.spatial." + _name, "one pass over a few points or distances in float64; no board dataset holds such a call")
+      for _name in ("minkowski_distance_p", "minkowski_distance", "geometric_slerp", "distance.directed_hausdorff",
+                    "distance.is_valid_dm", "distance.is_valid_y", "distance.num_obs_dm", "distance.num_obs_y")],
     # lane w804 (2026-12-23): the rest of scipy.signal
     *[("mojolearn.signal." + _name, "a filter's own few numbers in float64, or one count or choice; no signal to time")
       for _name in ("iirnotch", "iirpeak", "iircomb", "gammatone", "findfreqs", "band_stop_obj", "abcd_normalize",

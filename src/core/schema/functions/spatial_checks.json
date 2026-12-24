@@ -1,0 +1,67 @@
+{
+  "module": "spatial.distance",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.spatial.distance still absent): scipy.spatial.distance 1.18.1's directed_hausdorff, is_valid_dm, is_valid_y, num_obs_dm and num_obs_y.",
+  "note": "spatial/points_fn_entry.mojo spatial_points_fn_v1 (table mojolearn.spatial.points.v1), operations 3 to 7, float64 on the host's cores. directed_hausdorff's two indices are the lowest rows on a tie, where SciPy's depend on its shuffle.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.points.v1", "host": "spatial/points_fn_entry.mojo spatial_points_fn_v1", "device": "spatial/points_fn_entry.mojo spatial_points_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 48, "floats": 1},
+      "entry_result": true, "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "first": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The distances."}
+    },
+    "params": {
+      "throw": {"type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Raise ValueError for a fault instead of answering False."},
+      "warning": {"type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Give a warning that names the fault."},
+      "name": {"type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.spatial.distance: name must be a str or None, got {repr}", "TypeError: mojolearn.spatial.distance: name must be a str or None, got {repr}", "TypeError: mojolearn.spatial.distance: name must be a str or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "What the messages call the matrix."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "directed_hausdorff",
+      "doc": "The directed Hausdorff distance from the points u to the points v (scipy.spatial.distance.directed_hausdorff): the greatest Euclidean distance from a point of u to its nearest point of v, with the rows of that pair, the lowest on a tie. float64, the same bits on every device. rng is taken for SciPy's signature: nothing here is shuffled. Example: directed_hausdorff([[0, 0], [3, 4]], [[0, 0]]) is (5, 1, 0).",
+      "signature": ["u", "v", "rng", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": [{"like": "first", "name": "u", "doc": "Points, (M, N)."}, {"name": "v", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Points, (O, N)."}],
+      "params": [{"name": "rng", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "SciPy shuffles the points to stop sooner; the answer does not depend on it, and nothing is shuffled here."}, "device"],
+      "outputs": [{"name": "d", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The distance."}, {"name": "index_1", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The row of u."}, {"name": "index_2", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The row of v."}]
+    },
+    {
+      "name": "is_valid_dm",
+      "doc": "Whether an array is a distance matrix (scipy.spatial.distance.is_valid_dm): square, symmetric and zero on its diagonal, exactly or to within tol. Example: is_valid_dm([[0, 1], [2, 0]]) is False.",
+      "signature": ["D", "tol", "throw", "name", "warning", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": [{"like": "first", "name": "D", "doc": "The matrix to test."}],
+      "params": [{"name": "tol", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.spatial.distance: tol must be a real number, got {repr}", "TypeError: mojolearn.spatial.distance: tol must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "How far two mirrored entries, or an entry of the diagonal and 0, may differ."}, "throw", {"like": "name", "name": "name", "default": "D"}, "warning", "device"],
+      "texts": [{"param": "name", "address": 3, "length": {"int": 42}}],
+      "outputs": [{"name": "valid", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[]", "entry": true, "doc": "Whether D is a distance matrix."}]
+    },
+    {
+      "name": "is_valid_y",
+      "doc": "Whether an array is a condensed distance matrix (scipy.spatial.distance.is_valid_y): 1-D, of n (n - 1) / 2 entries for some n. Example: is_valid_y([1, 2, 3, 4]) is False.",
+      "signature": ["y", "warning", "throw", "name", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": [{"like": "first", "name": "y", "doc": "The array to test."}],
+      "params": ["warning", "throw", "name", "device"],
+      "texts": [{"param": "name", "address": 3, "length": {"int": 42}}],
+      "outputs": [{"name": "valid", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[]", "entry": true, "doc": "Whether y is a condensed distance matrix."}]
+    },
+    {
+      "name": "num_obs_dm",
+      "doc": "The number of observations of a square distance matrix (scipy.spatial.distance.num_obs_dm). Raises ValueError when d is none. Example: num_obs_dm([[0, 1], [1, 0]]) is 2.",
+      "signature": ["d", "*", "device"],
+      "entry": {"operation": 6}, "arrays": [{"like": "first", "name": "d", "doc": "The distance matrix, (n, n)."}], "params": ["device"],
+      "outputs": [{"name": "n", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of observations."}]
+    },
+    {
+      "name": "num_obs_y",
+      "doc": "The number of observations of a condensed distance matrix (scipy.spatial.distance.num_obs_y). Raises ValueError for an empty one and for a length that no number of observations has. Example: num_obs_y([1, 2, 3]) is 3.",
+      "signature": ["Y", "*", "device"],
+      "entry": {"operation": 7}, "arrays": [{"like": "first", "name": "Y", "doc": "The condensed distances."}], "params": ["device"],
+      "outputs": [{"name": "n", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of observations."}]
+    }
+  ]
+}
