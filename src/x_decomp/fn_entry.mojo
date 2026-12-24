@@ -89,7 +89,7 @@ from core.result_store import (
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
-from x_decomp.descriptor_schema import XD_DEV_FREE
+from x_decomp.descriptor_schema import RSVD_RANGE, RSVD_RANGE_PLAIN, XD_DEV_FREE
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
@@ -132,8 +132,12 @@ comptime DECOMP_FN_OP_SLOGDET = 9
 comptime DECOMP_FN_OP_COND = 10
 # lane w729: scipy.linalg.lu, the factors laid out (lu_factor's route; a rectangular matrix: x_decomp/lu_rect.mojo)
 comptime DECOMP_FN_OP_LU = 11
-comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet; 10 cond; 11 lu"
-comptime DECOMP_FN_OPERATION_COUNT = 12
+# lane w818: scikit-learn's utils.extmath.fast_logdet (slogdet's route, one number) and randomized_range_finder (the
+# lines randomized_svd runs, its basis returned)
+comptime DECOMP_FN_OP_FAST_LOGDET = 12
+comptime DECOMP_FN_OP_RANGE_FINDER = 13
+comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet; 10 cond; 11 lu; 12 fast_logdet; 13 randomized_range_finder"
+comptime DECOMP_FN_OPERATION_COUNT = 14
 comptime DECOMP_FN_ADDRESSES = 7
 #: lane w641 (T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): 24 -> 51, the three shape blocks of SciPy 1.18's
 #: stacks (`_I_M0`, `_I_M1`, `_I_M2` below) after the 24 words every operation had
@@ -1085,6 +1089,32 @@ def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
         kit.close()
 
 
+def _range_finder(a: _IntP, q: _IntP) raises -> Int:
+    """`randomized_range_finder(A, *, size, n_iter, power_iteration_normalizer='auto', random_state=None)` (scikit-learn's
+    utils.extmath): randomized_svd's range finder (x_decomp/pca_randomized.mojo `randomized_range_body`) with its basis
+    returned, (n_samples, min(size, n_samples)). ints 17 size, 18 n_iter, 19 the normalizer ('auto' 0, 'QR' 1, 'none'
+    3), 20 the seed."""
+    var rows = q[_I_R0]
+    var cols = q[_I_C0]
+    _nonempty("A", rows, cols)
+    if not host_all_finite_f32_strided(a[_A_IN0], cols * 4, 4, rows, cols):
+        raise Error("A: input must be finite; NaN/inf are unsupported")
+    var size = q[_I_P0]
+    var wide = min(size, rows)
+    var kit = _kit(a, q)
+    try:
+        var basis = List[UInt8](unsafe_uninit_length=max(rows * wide * 4, 8))  # the driver writes every word
+        var to = Int(basis.unsafe_ptr())
+        var word = RSVD_RANGE_PLAIN if q[_I_P2] == 3 else RSVD_RANGE
+        ld_rsvd_run(kit, [a[_A_IN0], to, to, to],
+                    [rows, cols, size, 0, q[_I_P1], 0, 0, word, q[_I_P3] & 0xFFFFFFFF, 0, -1, -1, -1, -1])
+        var fields = List[ResultArray]()
+        fields.append(ResultArray(String("Q"), MEMBER_F32, 2, rows, wide, basis^))
+        return result_mint(-1, fields^)
+    finally:
+        kit.close()
+
+
 def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`sparse_encode_call` with `_encode_words` (bindings/dict_learning_native_unpack.mojo:143-238): init (when
     given), X, dictionary, the options each read only where its algorithm reads them, `dl_sparse_encode`; the code
@@ -1726,14 +1756,15 @@ def _det(a: _IntP, q: _IntP) raises -> Int:
     return result_mint(-1, fields^)
 
 
-def _slogdet(a: _IntP, q: _IntP) raises -> Int:
+def _slogdet(a: _IntP, q: _IntP, fast: Bool = False) raises -> Int:
     """`linalg.slogdet(a)` (numpy.linalg.slogdet; SciPy has none): (sign, logabsdet) of each matrix from lu_factor's
     factor (`_factor_of`): an exactly zero diagonal gives (0, -inf); else sign is the product of the diagonal's signs,
     flipped once per row interchange, and logabsdet the sum of log |u_ii| through the x_decomp elementwise cells and
     the kit's total (the strided diagonal, OP_ABS, OP_LOGS, rows then sums: x_decomp/decomp_owner_kit.mojo
     `kit_logdet`'s sequence, one body). float32 (numpy's float32 answer for float32 input). An empty matrix gives
     (1, 0); a matrix holding an infinity or NaN gives (NaN, NaN). Fields sign and logabsdet (a scalar each, or the
-    stack's extents)."""
+    stack's extents). `fast`: scikit-learn's utils.extmath.fast_logdet, the one field logdet, logabsdet where sign is 1
+    and -inf where it is not (lane w818)."""
     var shape = _a_shape(q)
     var nd = len(shape)
     if nd < 2:
@@ -1787,6 +1818,13 @@ def _slogdet(a: _IntP, q: _IntP) raises -> Int:
     _ = len(piv)
     var batch = _batch_shape(shape)
     var fields = List[ResultArray]()
+    if fast:
+        for item in range(items):  # driver-loop: over the stack's matrices
+            if not (sign_at[item] > Float32(0)):
+                log_at[item] = bitcast[DType.float32](UInt32(0xFF800000))  # -inf
+        _ = signs^  # read above
+        fields.append(_shaped(String("logdet"), MEMBER_F32, batch, logs^))
+        return result_mint(-1, fields^)
     fields.append(_shaped(String("sign"), MEMBER_F32, batch, signs^))
     fields.append(_shaped(String("logabsdet"), MEMBER_F32, batch, logs^))
     return result_mint(-1, fields^)
@@ -1906,6 +1944,10 @@ def decomp_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _cond(a, q, f)
         elif operation == DECOMP_FN_OP_LU:
             word = _lu(a, q)
+        elif operation == DECOMP_FN_OP_FAST_LOGDET:
+            word = _slogdet(a, q, True)
+        elif operation == DECOMP_FN_OP_RANGE_FINDER:
+            word = _range_finder(a, q)
         else:
             raise Error("RuntimeError: unknown decomposition function operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = word
