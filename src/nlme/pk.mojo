@@ -25,7 +25,7 @@ from pkpd.codes import (
     PK_MMAX, PK_METHOD_MODAL, PK_OK, PK_ROUTE_IV, PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED,
 )
 from pkpd.engine import PkModalState, PkEng, PkOptions, PK_STREAMS_MAX, PK_PENDING_MAX, pk_engine_begin, pk_record_read, pk_record_before, pk_record_after
-from pkpd.linear3_bodies import pk3_overlap
+from pkpd.linear3_bodies import pk3_overlap, PK3_OVERLAP_TERMS
 from nlme.hd import (
     HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, hmul, hdiv, hexp, hsqrt, hrecip, haddc,
 )
@@ -38,9 +38,9 @@ from nlme.hd import (
 comptime NLME_DOSE_N = 2
 #: The engine's workspace of one subject for NLME_DOSE_N compartments: pkpd/engine.mojo `pk_engine_words(
 #: PK_METHOD_MODAL, route, 2)` = 4 n + 2 PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8, and (lane w802) the
-#: two side words of each stream, running and kept, PK_STREAMS_MAX * 2 * 2 (checked in
+#: six side words of each stream, running and kept, PK_STREAMS_MAX * 6 * 2 (checked in
 #: checks/native_tests/nlme_check.mojo).
-comptime NLME_ENGINE_WORDS = 4 * NLME_DOSE_N + 2 * PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8 + PK_STREAMS_MAX * 4
+comptime NLME_ENGINE_WORDS = 4 * NLME_DOSE_N + 2 * PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8 + PK_STREAMS_MAX * 12
 
 #: mode slots (the three-compartment oral model has four modes)
 comptime HNM = 4
@@ -51,12 +51,12 @@ comptime HKMAX = 8
 struct HdLayout:
     """One thread's words for a pass (the two pointers of an `NlmeArena`): engine words `ew` = the dosing engine's
     workspace then its dose modifiers; number words `jw` = the seeds of the HKMAX structural parameters, then the
-    modal state's six arrays of HNM numbers (lane w802: the sixth, `HdModal.URT`). 256 number words and the engine's,
-    whatever the width or the order."""
+    modal state's eight arrays of HNM numbers (lane w802: `HdModal.URT`, `RHO`, `KAP`). 320 number words and the
+    engine's, whatever the width or the order."""
     comptime E = NLME_ENGINE_WORDS + 4 * NLME_DOSE_N
     comptime SEED = 0
     comptime MODAL = HKMAX * HW
-    comptime J = Self.MODAL + 6 * HNM * HW
+    comptime J = Self.MODAL + 8 * HNM * HW
     comptime WORDS = Self.E + Self.J
 
 
@@ -280,6 +280,40 @@ def _gain[A: Int, //](lam: HD[A], d: Float32) -> HD[A]:
 
 
 @always_inline
+def _overlap_sum[A: Int, //](lam: HD[A], ii: Float32, m: Int) -> HD[A]:
+    """pkpd/linear3_bodies.mojo `pk3_overlap_sum` over directional numbers (its note has the forms): sum_{k=1..m}
+    (1 - exp(-lam k ii)) / lam, term by term up to PK3_OVERLAP_TERMS (what it was; the same bits), beyond that the
+    geometric series in closed form, or its series in lam ii where m lam ii < 1/4 (lane w802: m is a function of a
+    modelled duration and must not matter)."""
+    var s = hconst[A](Float32(0.0))
+    if m <= PK3_OVERLAP_TERMS:
+        for k in range(1, m + 1):  # driver-loop: over the earlier infusions still running (at most 32)
+            s = hadd(s, _gain(lam, ml(Float32(k), ii)))
+        return s
+    var mf = Float32(m)
+    var x = hscale(lam, ii)
+    var y = hscale(x, mf)
+    if y.w[0] < Float32(0.25):
+        var u = dv(Float32(1.0), mf)
+        var a1 = ad(Float32(1.0), u)
+        var a2 = ad(Float32(2.0), u)
+        var t4 = dv(ml(ml(a1, a1), sb(ad(Float32(2.0), ml(Float32(2.0), u)), ml(u, u))), Float32(1440.0))
+        var t3 = dv(ml(ml(a1, a2), sb(ad(Float32(3.0), ml(Float32(3.0), u)), ml(u, u))), Float32(720.0))
+        var t2 = dv(ml(a1, a1), Float32(24.0))
+        var t1 = dv(ml(a1, a2), Float32(12.0))
+        var t0 = ml(Float32(0.5), a1)
+        var p = hsub(hconst[A](t3), hscale(y, t4))
+        p = hsub(hconst[A](t2), hmul(y, p))
+        p = hsub(hconst[A](t1), hmul(y, p))
+        p = hsub(hconst[A](t0), hmul(y, p))
+        return hscale(p, ml(ii, ml(mf, mf)))
+    var one = hconst[A](Float32(1.0))
+    var q = hexp(hscale(x, Float32(-1.0)))
+    var tail = hdiv(hmul(q, hsub(one, hexp(hscale(y, Float32(-1.0))))), hsub(one, q))
+    return hdiv(hsub(hconst[A](mf), tail), lam)
+
+
+@always_inline
 def _ss_coef[A: Int, //](lam: HD[A], ii: Float32, dur: Float32, bolus: Bool) -> HD[A]:
     """the former jet catalogue's `_ss_coef` over directional numbers."""
     var eii = hexp(hscale(lam, -ii))
@@ -287,9 +321,7 @@ def _ss_coef[A: Int, //](lam: HD[A], ii: Float32, dur: Float32, bolus: Bool) -> 
     if bolus:
         return hdiv(eii, om)
     var m = pk3_overlap(ii, dur)
-    var s = hconst[A](Float32(0.0))
-    for k in range(1, m + 1):  # driver-loop: over the earlier infusions still running (m from the data)
-        s = hadd(s, _gain(lam, ml(Float32(k), ii)))
+    var s = _overlap_sum(lam, ii, m)
     var tail = hexp(hscale(lam, -sb(ml(Float32(m + 1), ii), dur)))
     tail = hdiv(hmul(tail, _gain(lam, dur)), om)
     return hadd(s, tail)
@@ -304,9 +336,7 @@ def _ss_coef_h[A: Int, //](lam: HD[A], ii: Float32, dur: Float32, durh: HD[A]) -
     var one = hconst[A](Float32(1.0))
     var om = hsub(one, hexp(hscale(lam, -ii)))
     var m = pk3_overlap(ii, dur)
-    var s = hconst[A](Float32(0.0))
-    for k in range(1, m + 1):  # driver-loop: over the earlier infusions still running (m from the data)
-        s = hadd(s, _gain(lam, ml(Float32(k), ii)))
+    var s = _overlap_sum(lam, ii, m)
     var tail = hexp(hmul(lam, haddc(durh, -ml(Float32(m + 1), ii))))
     var gain = hdiv(hsub(one, hexp(hscale(hmul(lam, durh), Float32(-1.0)))), lam)
     tail = hdiv(hmul(tail, gain), om)
@@ -337,6 +367,8 @@ struct HdModal[A: Int](PkModalState):
     comptime AMT = 3
     comptime KEPT = 4
     comptime URT = 5
+    comptime RHO = 6   # the three infusion kinds' rate numbers (`_dose_table`), at the kind's index
+    comptime KAP = 7   # and their duration numbers
     var ar: NlmeArena
     var jb: Int
     var nall: Int
@@ -346,6 +378,7 @@ struct HdModal[A: Int](PkModalState):
     var dpk: Int       # compartment 1's F1, ALAG1, R1, D1: each structural index + 1 in four bits, 0 for none
     var nrun: Int      # compartment 1's running infusions while `dpk` is not 0 (URT holds their rate terms)
     var oral: Bool
+    var ready: Bool    # `_dose_table` was made for this subject and pass
 
     def __init__(out self, model: Int, ar: NlmeArena, jb: Int, sd: HPtr):
         self.ar = ar
@@ -357,6 +390,7 @@ struct HdModal[A: Int](PkModalState):
         self.nkept = 0
         self.dpk = 0
         self.nrun = 0
+        self.ready = False
         var z = hconst[Self.A](Float32(0.0))
         for i in range(5 * HNM):
             _put(self._p(0, 0), i, z)
@@ -464,44 +498,75 @@ struct HdModal[A: Int](PkModalState):
         """Dose parameter `slot`'s structural index (0 F1, 1 ALAG1, 2 R1, 3 D1), -1 for none."""
         return ((self.dpk >> (4 * slot)) & 15) - 1
 
-    def _stream_numbers(self, rate: Float32, kind: Int, dur: Float32, mut r: HD[Self.A], mut ddur: HD[Self.A]):
-        """Lane w802: an infusion into compartment 1 as numbers: `r` its rate, `ddur` its duration less the
-        duration's value `dur` (a number of value 0: what the estimated parameters move its end by, beside the lag):
-            PK_RATE_GIVEN      r = RATE                                     duration F1 AMT / RATE = dur F1 / F1_v
-            PK_RATE_MODELLED   r = R1                                       duration F1 AMT / R1
-                                                                              = dur (F1 / F1_v) (R1_v / R1)
-            PK_DUR_MODELLED    r = F1 AMT / D1 = rate (F1 / F1_v) (D1_v / D1)   duration D1
-        `rate` and `dur` are the engine's words, timed with the values F1_v, R1_v, D1_v (the same seeds' word 0,
-        `HdDose`); F1 is 1 where it is not estimated."""
+    def _dose_table(mut self):
+        """Lane w802: the three kinds of an infusion into compartment 1 as two numbers each, made ONCE per subject
+        and pass, at its first infusion under an estimated dose parameter (a subject with none, and a fit that
+        estimates none, never comes here). With phi = F1 / F1_v (1 where F1 is not estimated) and the values F1_v,
+        R1_v, D1_v the engine timed the infusion with (the same seeds' word 0, `HdDose`):
+            kind               RHO: rate / the engine's rate        KAP: duration / the engine's duration - 1
+            PK_RATE_GIVEN      1                                    phi - 1          (duration F1 AMT / RATE)
+            PK_RATE_MODELLED   R1 / R1_v                            phi R1_v / R1 - 1  (duration F1 AMT / R1)
+            PK_DUR_MODELLED    phi D1_v / D1  (rate F1 AMT / D1)    D1 / D1_v - 1
+        RHO has the value 1 and KAP the value 0. An infusion's start or end then reads its kind's two numbers by the
+        record's kind word (`_stream_numbers`): no formula is chosen there, and none per step."""
         var sd: HPtr = self.ar.jw() + HdLayout.SEED
+        var one = hconst[Self.A](Float32(1.0))
+        var zero = hconst[Self.A](Float32(0.0))
         var f_k = self._dp(0)
-        var fj = hconst[Self.A](Float32(1.0))
+        var r_k = self._dp(2)
+        var d_k = self._dp(3)
+        var phi = one
         if f_k >= 0:
-            fj = _pv[Self.A](sd, f_k)
-        var f_v = fj.w[0]
-        r = hconst[Self.A](rate)
-        ddur = hconst[Self.A](Float32(0.0))
-        if kind == PK_RATE_GIVEN:
-            if f_k >= 0:
-                ddur = hscale(fj, dv(dur, f_v))
-        elif kind == PK_RATE_MODELLED:
-            var rj = _pv[Self.A](sd, self._dp(2))
-            r = rj
-            ddur = hscale(hdiv(fj, rj), dv(ml(dur, rj.w[0]), f_v))
-        else:
-            var dj = _pv[Self.A](sd, self._dp(3))
-            r = hscale(hdiv(fj, dj), dv(ml(rate, dj.w[0]), f_v))
-            r.w[0] = rate
-            ddur = dj
-        ddur.w[0] = Float32(0.0)
+            var fj = _pv[Self.A](sd, f_k)
+            phi = hscale(fj, dv(Float32(1.0), fj.w[0]))
+        var rho1 = one
+        var kap1 = zero
+        if r_k >= 0:
+            var rj = _pv[Self.A](sd, r_k)
+            rho1 = hscale(rj, dv(Float32(1.0), rj.w[0]))
+            kap1 = hmul(phi, hscale(hrecip(rj), rj.w[0]))
+        var rho2 = one
+        var kap2 = zero
+        if d_k >= 0:
+            var dj = _pv[Self.A](sd, d_k)
+            rho2 = hmul(phi, hscale(hrecip(dj), dj.w[0]))
+            kap2 = hscale(dj, dv(Float32(1.0), dj.w[0]))
+        var kap0 = phi
+        rho1.w[0] = Float32(1.0)
+        rho2.w[0] = Float32(1.0)
+        kap0.w[0] = Float32(0.0)
+        kap1.w[0] = Float32(0.0)
+        kap2.w[0] = Float32(0.0)
+        self._st(Self.RHO, PK_RATE_GIVEN, one)
+        self._st(Self.RHO, PK_RATE_MODELLED, rho1)
+        self._st(Self.RHO, PK_DUR_MODELLED, rho2)
+        self._st(Self.KAP, PK_RATE_GIVEN, kap0)
+        self._st(Self.KAP, PK_RATE_MODELLED, kap1)
+        self._st(Self.KAP, PK_DUR_MODELLED, kap2)
+        self.ready = True
 
-    def modal_stream(mut self, c: Int, rate: Float32, kind: Int, dur: Float32, start: Bool):
+    @always_inline
+    def _stream_numbers(mut self, rate: Float32, kind: Int, dur: Float32, mut r: HD[Self.A], mut ddur: HD[Self.A]):
+        """Lane w802: an infusion into compartment 1 as numbers: `r` its rate, `ddur` its duration less the
+        duration's value `dur` (a number of value 0: what the estimated parameters move its end by, beside the
+        lag). The kind's two numbers of `_dose_table` scaled by the engine's words: one form for every kind."""
+        if not self.ready:
+            self._dose_table()
+        r = hscale(self._ld(Self.RHO, kind), rate)
+        r.w[0] = rate
+        ddur = hscale(self._ld(Self.KAP, kind), dur)
+
+    def modal_stream(mut self, c: Int, rate: Float32, kind: Int, dur: Float32, start: Bool, copies: Int):
         # an infusion with no estimated dose parameter is the engine's rate word alone
         if self.dpk == 0 or c != 0:
             return
         var r = hconst[Self.A](rate)
         var ddur = hconst[Self.A](Float32(0.0))
         self._stream_numbers(rate, kind, dur, r, ddur)
+        if copies != 1:
+            # the earlier infusions of a steady-state regimen that still run, told at once: their rate terms and
+            # their start jumps are one infusion's times their number
+            r = hscale(r, Float32(copies))
         var sd: HPtr = self.ar.jw() + HdLayout.SEED
         var f_k = self._dp(0)
         var a_k = self._dp(1)
@@ -543,7 +608,7 @@ struct HdModal[A: Int](PkModalState):
                 else:
                     self._st(Self.AMT, i, hadd(self._ld(Self.AMT, i), jump))
         if start:
-            self.nrun += 1
+            self.nrun += copies
         else:
             self.nrun -= 1
         if self.nall > self.nlive:
