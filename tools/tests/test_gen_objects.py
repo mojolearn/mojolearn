@@ -137,7 +137,11 @@ def test_the_schema_s_check_writes_the_record():
     (changed(0, method=0, function="nothing"), "calls nothing"),
     (changed(0, method=0, names={"x": "z"}), "takes no ['x']"),
     (changed(0, method=0, signature=["order"], names={}), "requires ['t']"),
-    (changed(0, method=0, name="value"), "one of its methods is __call__"),
+    (changed(0, stands_for={"array": "k"}), "stands_for is"),  # (held as a value, no array)
+    (changed(0, stands_for={"array": "c", "shape": 1}), "stands_for is"),
+    (changed(1, stands_for={"array": "c"}), "belong to an object with methods of its own"),
+    (changed(0, method=1, operators=["__matmul__"]), "operators ['__matmul__']"),
+    (changed(0, method=0, operators=["__add__"]), "operators"),  # (it takes three arguments)
     (changed(0, method=1, answers="Nothing"), "answers Nothing"),
     (changed(0, method=1, sets=[{"param": "z", "value": 1}]), "a rule is"),
     (changed(1, makes="Nothing"), "makes one stated before it"),
@@ -146,6 +150,20 @@ def test_the_schema_s_check_writes_the_record():
 def test_the_schema_s_check_refuses(rows, want):
     problems, _ = attached(rows)
     assert any(want in p for p in problems), (want, problems)
+
+
+def test_an_object_that_is_not_called_and_stands_for_its_array():
+    rows = changed(0, stands_for={"array": "c", "with": {"flag": True}})[:1]
+    rows[0]["methods"] = [dict(rows[0]["methods"][0], name="value"), dict(rows[0]["methods"][1], operators=["__neg__"])]
+    problems, functions = attached(rows)
+    assert problems == []
+    curve, = [r for f in functions for r in f.get("objects") or []]
+    assert [f["name"] for f in functions if f.get("objects")] == ["at"]  # (with its first method's function)
+    assert curve["stands_for"] == {"array": "c", "with": {"flag": True}}
+    assert "operators" not in curve["methods"][0] and curve["methods"][1]["operators"] == ["__neg__"]
+    # (stated nowhere, neither is in the record)
+    curve, _ = [r for f in attached()[1] for r in f.get("objects") or []]
+    assert "stands_for" not in curve and all("operators" not in m for m in curve["methods"])
 
 
 def test_the_plan_reads_the_records_once_for_every_language():
