@@ -24,6 +24,10 @@ from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_rou
 # lane w8-core: the kernel methods provider table for KernelPCA's fourth slot (cluster unit) and KernelRidge's own row
 # (kernel_methods/seam_km.mojo, id 506), once per route
 from kernel_methods.seam_km_answer import km_seam_answer
+# lane w814: this unit's param hook (Nystroem's kernel_params), which 11 images compiled directly;
+# core/split_hooks_kernel.mojo is generated into the split stage by tools/ops/capi_split.py from the map's hook_modules
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_kernel import split_hooks_answer
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
@@ -42,6 +46,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         if archive_unit_kernel_answer(seam, aa, na, pp, np):
             return
         if km_seam_answer(seam, aa, na, pp, np):  # once per route (KernelRidge, KernelPCA's pre-image map)
+            return
+        if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction, after the per-call seams
+            split_hooks_answer(aa, na, pp, np)
             return
         if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
             schema_rows_put(schema_rows_kernel(split_int(pp, np, 1)), aa, na)

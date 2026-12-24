@@ -31,13 +31,13 @@ decided; the products, the Pade sums, the solve and the s squarings run with no 
 from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_all_finite_f32
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_SCALE, OP_DIV, OP_ADD, OP_SUB, OP_AXPY
-from pkpd.bodies import pk_a, pk_m, pk_log2, pk_pow, pk_max, pk_min
+from core.pinned_scalar import pk_a, pk_m, pk_log2, pk_pow, pk_max, pk_min
 # lane w653 (item 0): the rules from the stats family's allowed leaf (pkpd/expm_bodies.mojo is not one: rule b)
 from pkpd.expm_rules import (
     PK_EXPM_THETA_3, PK_EXPM_THETA_5, PK_EXPM_THETA_7, PK_EXPM_THETA_9, pk_pade_b, pk_expm_ell_from, pk_expm_s0,
     pk_expm_half_power,
 )
-from pkpd.codes import PK_EXPM_OK, PK_EXPM_SINGULAR, PK_EXPM_NONFINITE
+from pkpd.expm_call import PK_EXPM_OK, PK_EXPM_SINGULAR, PK_EXPM_NONFINITE
 
 #: The order from which one matrix takes the wide route. Cost reasoning, every column alike: the per-matrix unit runs
 #: about ten n x n products and one LU in one thread, about 10 n^3 fused operations in sequence; the wide route pays

@@ -22,7 +22,7 @@ from pkpd.bodies import (
 
 #: Matrices of n x n words in the workspace: A, A2, A4, A6, A8, A10, U, V, T, Q, R.
 comptime PK_EXPM_MATS = 10  # the inverse's slot (_W_R) went with the solve
-from pkpd.codes import PK_EXPM_OK, PK_EXPM_SINGULAR, PK_EXPM_NONFINITE
+from pkpd.expm_call import PK_EXPM_OK, PK_EXPM_SINGULAR, PK_EXPM_NONFINITE
 
 comptime _W_A = 0
 comptime _W_A2 = 1

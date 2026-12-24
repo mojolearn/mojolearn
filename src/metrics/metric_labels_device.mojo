@@ -56,7 +56,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
-from sequence.ops import FP
+from core.f32_pointer import FP  # lane w814: was read through sequence/ops.mojo
 from core.cast_in import cast_raw_bits, cast_w64_bits, narrow_w64, label_kind_of
 from core.label_encode_device import device_unique_inverse_resident
 from core.device_scan import (

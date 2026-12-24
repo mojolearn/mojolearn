@@ -3,15 +3,14 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of the pharmacometrics numerics door's data passes (lane FW-FN1, wave 6): the loops over records, subjects
 and time points that the door (bindings/pkpd_native_door.mojo) ran around its typed `PkpdDriver` call, MOVED
-UNCHANGED from it: expm_multiply's time grid, simulate's record packing (with NONMEM's EVID default), the subjects
-found from ID (count, exclusive prefix, place), the per-subject rows (`_per_subject`'s fill and copy), the one- and
-two-compartment rate matrices (`_catalogue_matrices` / `_catalogue_fill`), three_compartment_oral's reorder, the
+UNCHANGED from it: simulate's record packing (with NONMEM's EVID default), the subjects found from ID (count,
+exclusive prefix, place), the per-subject rows (`_per_subject`'s fill and copy), the one- and two-compartment rate matrices (`_catalogue_matrices` / `_catalogue_fill`), three_compartment_oral's reorder, the
 rate matrix's transpose, and the statistics PACK's per-subject pass. The same task counts, chunks, loops, stores and
 expressions. The door admits each column (UNPACK), allocates each list or public array, hands the data addresses
 here and names each buffer again after the call. Typed values and addresses only: no Python object, no Python
-import. Split across the host's cores as before (host_parallelize over chunks)."""
+import. Split across the host's cores as before (host_parallelize over chunks). expm_multiply's time grid is
+pkpd/expm_call.mojo's (lane w814): linalg alone calls it, and its library compiles none of this file."""
 from core.host_parallel import host_parallelize
-from checks.numerics import identical_mul64
 from pkpd.codes import PK_REC_F, PK_REC_I, PK_STAT_WORDS, PK3_PARAMS
 
 #: Records per host task of simulate's record packing (lane audit-devices): a record is nine word moves.
@@ -40,18 +39,6 @@ def _faddr(addr: Int, i: Int) -> Float32:
 @always_inline
 def _iaddr(addr: Int, i: Int) -> Int32:
     return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[i]
-
-
-def pk_time_grid(t0: Float64, t1: Float64, m: Int, ep: Bool) -> List[Float32]:
-    """expm_multiply's SciPy grid (start, stop, num, endpoint): m float32 times t0 + k step (the door's loop)."""
-    var times = List[Float32]()
-    var div = Float64(m - 1) if ep else Float64(m)
-    var step = (t1 - t0) / div if div > 0.0 else 0.0
-    for k in range(m):  # small-loop(times: the requested grid, num points)
-        # the pinned product (contraction census, lane w95-census-a: pk_time_grid 1/0 on every library): NumPy's
-        # `start + k * step`, a rounded product then the add on every column
-        times.append(Float32(t0 + identical_mul64(Float64(k), step)))
-    return times^
 
 
 def pk_pack_records(rf_address: Int, ri_address: Int, a_time: Int, a_amt: Int, a_rate: Int, a_ii: Int, a_evid: Int,

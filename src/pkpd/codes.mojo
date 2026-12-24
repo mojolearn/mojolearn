@@ -1,15 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The pharmacometrics numerics' codes and sizes (lane pk-ode-1, 2026-11-29), ONE definition each. A leaf: no import,
-so the door (bindings/pkpd_native_door.mojo), compiled into the linalg and parallel host bindings, reads them without
-pulling the solvers into those binaries' closures."""
+"""The pharmacometrics numerics' codes and sizes (lane pk-ode-1, 2026-11-29), ONE definition each: read by the
+stats library only (pkpd, pmx, pharmadev, nlme, optimize). A caller in another library reads pkpd/expm_call.mojo (the
+matrix exponential's status and PK_NMAX, moved there unchanged by lane w814), so a new dosing code rebuilds the stats
+library alone."""
+# PK_NMAX, the largest state count of a subject: defined in the leaf, re-exported here for this package's importers
+from pkpd.expm_call import PK_NMAX
 
-#: Largest state count of a subject (compartments plus response states). Cost reasoning: the per-subject workspace
-#: grows with n^2 (the BDF Newton matrix, the Pade products) and one thread integrates one subject, so the cap keeps a
-#: subject's workspace in the tens of kilobytes; pharmacometric systems (depot, transit chain, central, peripherals,
-#: response, target, complex) fit well inside it.
-comptime PK_NMAX = 16
 #: Largest matrix order the exponential body takes: a state system plus its one input column (the augmented form).
 comptime PK_MMAX = PK_NMAX + 1
 
@@ -64,10 +62,7 @@ comptime PK_ROUTE_ORAL = 1
 #: Words of a subject's parameter row for the closed-form model: CL, V1, Q2, V2, Q3, V3, KA.
 comptime PK3_PARAMS = 7
 
-# the matrix exponential's status (pkpd/expm_bodies.mojo)
-comptime PK_EXPM_OK = 0
-comptime PK_EXPM_SINGULAR = 1
-comptime PK_EXPM_NONFINITE = 2
+# the matrix exponential's status (PK_EXPM_*): pkpd/expm_call.mojo
 
 # the right-hand-side term catalogue (pkpd/rhs_bodies.mojo)
 comptime PK_TERM_MM = 1

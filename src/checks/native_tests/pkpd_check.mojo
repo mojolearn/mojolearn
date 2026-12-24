@@ -28,10 +28,11 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
-    PK_MMAX, PK_EXPM_OK, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS,
+    PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS,
     PK_ROUTE_IV, PK_TERM_MM, PK_TERM_WORDS, PK_TERMS_MAX, PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_SS, PK_ERR_SINGULAR,
     PK_ERR_QUEUE,
 )
+from pkpd.expm_call import PK_EXPM_OK
 from pkpd.expm_bodies import pk_expm, pk_expm_affine, pk_expm_ws_words
 from pkpd.engine import PkOptions, pk_engine_words, pk_subject_run
 

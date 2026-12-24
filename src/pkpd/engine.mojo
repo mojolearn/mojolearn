@@ -108,8 +108,9 @@ from pkpd.codes import (
     PK_METHOD_MODAL_X,
     PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS, PK_ERR_QUEUE,
     PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_ROUTE_IV, PK_ROUTE_ORAL,
-    PK_EXPM_OK, PK_EXPM_SINGULAR, PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED,
+    PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED,
 )
+from pkpd.expm_call import PK_EXPM_OK, PK_EXPM_SINGULAR
 from pkpd.linear3_bodies import (
     PK3_OK, pk3_states, pk3_ws_words, pk3_setup, pk3_advance, pk3_ss_state, pk3_ss_const, pk3_overlap,
 )

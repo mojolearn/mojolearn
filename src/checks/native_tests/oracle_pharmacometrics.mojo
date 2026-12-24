@@ -17,7 +17,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from pkpd.codes import PK_EXPM_OK
+from pkpd.expm_call import PK_EXPM_OK
 from pkpd.pkpd_host_run import pkpd_expm_host, pkpd_expm_affine_host
 
 comptime PHARMACOMETRICS_ORACLE_FILES = 2

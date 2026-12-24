@@ -28,6 +28,10 @@ from x_linear.function_rows_linear_model import fn_linear_model_route_serves, fn
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
 from core.member_schema_rows_linear import schema_rows_linear
 from core.split_unit import SPLIT_OP_SEAM
+# lane w814: this unit's param hook (QuantileRegressor's solver_options), which 11 images compiled directly;
+# core/split_hooks_linear.mojo is generated into the split stage by tools/ops/capi_split.py from the map's hook_modules
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_linear import split_hooks_answer
 from glm.archive_unit_linear import archive_unit_linear_answer
 from glm.member_admit_linear import member_admit_linear_answer
 from glm.front_seam_answer import front_seam_linear_answer  # lane untangle-front: the schema finishes (ids 432-435)
@@ -99,6 +103,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
                 qn_scores_into(ctx[], x[], coef, scores[], split_int(pp, np, 1), split_int(pp, np, 2),
                                split_int(pp, np, 3) != 0, split_int(pp, np, 4), w[])
                 return
+        if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction, after the per-call seams
+            split_hooks_answer(aa, na, pp, np)
+            return
         if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
             schema_rows_put(schema_rows_linear(split_int(pp, np, 1)), aa, na)
             return

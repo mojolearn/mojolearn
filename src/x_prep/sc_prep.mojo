@@ -38,16 +38,16 @@ from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
 from x_prep.func_special_words import se_code_known
 # audit w550-a1a / w550-a1b: the Session's one-argument element bodies (THE NAMED FUNCTIONS below), the CELLS only:
 # checks/numerics.mojo's activation and transcendental bodies (the ones the tape's `_unary` and the import family's
-# `imp_unary_value` call) and the import family's scalar cells (autograd/nn_extra_bodies.mojo, a declared leaf that
-# imports checks/numerics alone): never autograd/ops.mojo or autograd/import_ops.mojo, whose op kernels and
-# sequence/ops.mojo machinery the prep units have no use for
+# `imp_unary_value` call) and the import family's scalar cells (core/elementwise_cells.mojo, which imports
+# checks/numerics and core/special_scalar alone): never autograd/ops.mojo or autograd/import_ops.mojo, whose op
+# kernels and sequence/ops.mojo machinery the prep units have no use for
 from std.math import floor, ceil
 from checks.numerics import (
     identical_div, identical_tanh, identical_exp, identical_log, identical_sqrt, identical_sigmoid, identical_silu,
     identical_gelu_erf, identical_leaky_relu, identical_elu, identical_hardsigmoid, identical_hardswish,
     identical_clamp, identical_sin, identical_cos,
 )
-from autograd.nn_extra_bodies import identical_round_even, identical_abs, identical_signed_pow, unit_word
+from core.elementwise_cells import identical_round_even, identical_abs, identical_signed_pow, unit_word
 # audit w550-a1a: special.log_ndtr's element (the special tails' one body, core/tails_d64.mojo d_log_ndtr, as
 # core/special_tails_eval.mojo `tails_eval` calls it: float64 words, rounded once to float32)
 from std.memory import bitcast
@@ -448,7 +448,7 @@ def sp_func_unit[CODE: Int](t: Int, f: FP, q: IP):
 #   128 + c  the elementwise special function of public code c (gamma, erfinv, cbrt, expi, j0 ..: the one-argument names of
 #            core/special_elem_eval.mojo's table), a kind of its own that names its function in the op word
 #            (x_prep/func_special.mojo; audit w760), not this unit's
-# Each word runs the BODY the Session's op runs (checks/numerics.mojo identical_*, autograd/nn_extra_bodies.mojo's
+# Each word runs the BODY the Session's op runs (checks/numerics.mojo identical_*, core/elementwise_cells.mojo's
 # cells) with the same statements as the Session's dispatch (autograd/ops.mojo `_unary`, autograd/import_ops.mojo
 # `imp_unary_value`); audit w550-a1b: through the cells only, so the prep units compile no op kernel of the tape or of
 # the import family. The function is ONE run-time word every unit of the stage reads (uniform: no unit takes another

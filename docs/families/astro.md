@@ -23,7 +23,7 @@ Everything is float32 (data and arithmetic), every operation is a map over items
 points, a body), and one body per operation (`src/astro/items.mojo`) is compiled into the device kernel
 (`src/astro/device.mojo`, one thread per item, one launch per call) and the host column (`src/astro/host/host.mojo`, chunks of
 items across the host cores). Every product, quotient and transcendental goes through the pinned helpers
-(`src/astro/math.mojo`: pkpd's `pk_*` seams and src/checks/numerics.mojo's `identical_sin` / `identical_cos`); the family adds
+(`src/astro/math.mojo`: `src/core/pinned_scalar.mojo`'s `pk_*` seams and src/checks/numerics.mojo's `identical_sin` / `identical_cos`); the family adds
 the one portable `atan`, `atan2` and `asin` the tree lacked (Cephes single precision).
 
 GPU and CPU: every function has both columns. The propagators are the GPU-for-ensembles case of the plan (one thread

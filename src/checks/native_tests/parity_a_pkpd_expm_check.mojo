@@ -14,7 +14,8 @@ Every scale is an independent unit across the host cores (`check_cases`).
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from pkpd.bodies import FPtr, IPtr
-from pkpd.codes import PK_MMAX, PK_EXPM_OK
+from pkpd.codes import PK_MMAX
+from pkpd.expm_call import PK_EXPM_OK
 from pkpd.expm_bodies import pk_expm, pk_expm_ws_words
 
 comptime _N = 5
