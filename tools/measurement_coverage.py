@@ -492,6 +492,14 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.cut_tree", "the cuts of a given linkage matrix (a walk per leaf and cut); no board "
      "dataset holds a linkage matrix"),
+    # lane w804 (2026-12-23): the rest of scipy.cluster.hierarchy
+    *[("mojolearn.cluster.hierarchy." + _name, "linkage with its method word fixed (one body), timed by the agglomerative "
+       "lanes") for _name in ("single", "complete", "average", "weighted", "centroid", "median", "ward")],
+    ("mojolearn.cluster.hierarchy.fclusterdata", "linkage then fcluster (their bodies), timed by the agglomerative lanes"),
+    *[("mojolearn.cluster.hierarchy." + _name, "one walk over a given linkage matrix; no board dataset holds one")
+      for _name in ("leaders", "maxdists", "maxinconsts", "maxRstat", "is_valid_linkage", "is_valid_im", "is_monotonic",
+                    "is_isomorphic", "correspond", "num_obs_linkage", "from_mlab_linkage", "to_mlab_linkage", "to_tree",
+                    "dendrogram")],
     ("mojolearn.cluster.vq.whiten", "one pass per column (StandardScaler's work without its shift)"),
     ("mojolearn.cluster.vq.vq", "one labelling pass of k-means, timed inside the kmeans lanes' fits"),
     ("mojolearn.cluster.vq.kmeans", "SciPy's stopping rule over the k-means lanes' labelling and sums"),
