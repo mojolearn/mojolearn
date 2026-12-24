@@ -23,10 +23,12 @@ THE REQUEST (every function's own words):
                   complex_func; 85, 86 atol and rtol given (tanhsinh), or the
                   numbers and the columns of nquad's ranges and of newton_cotes' positions (a param's array, at its
                   address)
-                  (solve_bvp's own words: `_solve_bvp`; interpolate.ppoly's: `_ppoly`)
+                  (solve_bvp's own words: `_solve_bvp`; interpolate.ppoly's: `_ppoly`;
+                  interpolate.approximate_taylor_polynomial's: `_taylor`)
   floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
 Python-free, no state. Once per call: one copy of each program's plan."""
-from core.d64_words import D64_INF, D64_NAN, dcanon, dexp, dlog, dsqrt64, dv, dw
+from core.d64_math import dcospi
+from core.d64_words import D64_INF, D64_NAN, dadd, dcanon, ddiv, deq, dexp, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
     f5_text_field,
@@ -47,7 +49,7 @@ from optimize.lebedev_table import lebedev_points
 from optimize.quad_adaptive import (
     LIMIT_ALL, LIMIT_LATER, LIMIT_NUMBER, NORM_2, NORM_MAX, QUAD_VEC_CONVERGED, QUAD_VEC_LIMIT, QUAD_VEC_ROUNDING,
     QuadLimit, QuadNest, QuadOwn, QuadProgram, WeightedRounds, cubature_run, fixed_quad_run, legendre_rule, qmc_estimates,
-    quad_fourier, quad_vec_run, quad_waves, quad_weighted,
+    quad_fourier, quad_program_at, quad_vec_run, quad_waves, quad_weighted,
 )
 from optimize.quad_column import QUAD_RAN_DEVICE, QUAD_RAN_HOST, QuadColumn
 from optimize.quad_elementwise import ElementAnswer, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run
@@ -80,8 +82,9 @@ comptime INTEGRATE_FN_NEWTON_COTES = 11
 comptime INTEGRATE_FN_LEBEDEV = 12
 comptime INTEGRATE_FN_SOLVE_BVP = 13
 comptime INTEGRATE_FN_PPOLY = 14
-comptime INTEGRATE_FN_OPERATION_COUNT = 15
-comptime INTEGRATE_FN_OPERATIONS = "0 quad -;1 dblquad -;2 tplquad -;3 nquad -;4 quad_vec -;5 cubature -;6 fixed_quad -;7 tanhsinh -;8 nsum -;9 qmc_quad -;10 roots_legendre -;11 newton_cotes -;12 lebedev_rule -;13 solve_bvp -;14 ppoly -"
+comptime INTEGRATE_FN_TAYLOR = 15
+comptime INTEGRATE_FN_OPERATION_COUNT = 16
+comptime INTEGRATE_FN_OPERATIONS = "0 quad -;1 dblquad -;2 tplquad -;3 nquad -;4 quad_vec -;5 cubature -;6 fixed_quad -;7 tanhsinh -;8 nsum -;9 qmc_quad -;10 roots_legendre -;11 newton_cotes -;12 lebedev_rule -;13 solve_bvp -;14 ppoly -;15 approximate_taylor_polynomial -"
 
 comptime _A_ARGS = 0
 comptime _A_POINTS = 1
@@ -1355,6 +1358,57 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     return c.ran()
 
 
+def _taylor[C: QuadColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """scipy.interpolate's `approximate_taylor_polynomial(f, x, degree, scale, order)`: 72 f's handle, 74 degree, 75 order, 77
+    whether it is given; floats x, scale. The program at the order + 1 Chebyshev points runs on the column; the polynomial
+    through those few values, in powers of the distance from x, is a small table, on the host for every device."""
+    var where = String("mojolearn.interpolate.approximate_taylor_polynomial")
+    var degree = q[_I_LIMIT]
+    var order = q[_I_WORD] if q[_I_LIMIT_GIVEN] != 0 else degree
+    if degree < 0:
+        raise Error("ValueError: " + where + ": degree must not be negative, got " + String(degree))
+    if order < 0 or order > 512 or degree > 512:
+        raise Error("ValueError: " + where + ": degree and order are at most 512, and order is not negative")
+    if not (abs(f[0]) <= _INF) or not (abs(f[1]) <= _INF) or f[1] == 0.0:
+        raise Error("ValueError: " + where + ": x and scale must be finite, scale not 0")
+    var plans = List[UInt64]()
+    var program = _program(q[_I_FUN], "f", where, 1, 0, True, "x", plans)
+    var n = order + 1
+    # n points that cluster at the ends, one of them x itself: cos(pi i / n) for an even n, both ends for an odd one
+    var x = dw(f[0])
+    var steps = List[UInt64](capacity=n)  # from x
+    var inputs = List[UInt64](capacity=n)
+    for i in range(n):  # small-loop(the points)
+        var wave = dw(0.0)
+        if n > 1:
+            wave = dcospi(ddiv(dw(Float64(i)), dw(Float64(n if n % 2 == 0 else n - 1))))
+        inputs.append(dadd(x, dmul(dw(f[1]), wave)))
+        steps.append(dsub(inputs[i], x))
+        if i > 0 and deq(steps[i], steps[i - 1]):
+            raise Error("ValueError: " + where + ": scale is too small for x: two points of evaluation are one")
+    var c = C(plans^)
+    var d = quad_program_at(c, 0, program, inputs^)
+    for j in range(1, n):  # small-loop(the divided differences)
+        for back in range(n - j):
+            var i = n - 1 - back
+            d[i] = ddiv(dsub(d[i], d[i - 1]), dsub(steps[i], steps[i - j]))
+    var powers = List[UInt64](length=max(n, degree + 1), fill=dw(0.0))  # the constant first
+    powers[0] = d[n - 1]
+    for made in range(1, n):  # small-loop(the points): times (t - its step), and the next difference
+        var step = steps[n - 1 - made]
+        for back in range(made):
+            var p = made - back
+            powers[p] = dsub(powers[p - 1], dmul(step, powers[p]))
+        powers[0] = dsub(d[n - 1 - made], dmul(step, powers[0]))
+    var coef = List[Float64](capacity=degree + 1)
+    for p in range(degree + 1):  # PACK: the highest power first
+        coef.append(dv(dcanon(powers[degree - p])))
+    var fields = List[ResultArray]()
+    fields.append(_array("coef", coef, List[Int](length=1, fill=degree + 1)))
+    _mint(fields^, List[String](), result)
+    return c.ran()
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1379,6 +1433,8 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         return _solve_bvp[C](a, q, f, result)
     if operation == INTEGRATE_FN_PPOLY:
         return _ppoly[C](a, q, result)
+    if operation == INTEGRATE_FN_TAYLOR:
+        return _taylor[C](q, f, result)
     return _roots_legendre[C](q, result)
 
 
