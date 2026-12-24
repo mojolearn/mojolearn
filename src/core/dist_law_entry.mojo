@@ -48,7 +48,7 @@ from core.censored_rows import (
     check_flagged, check_rows, one_dimension, rows_censored, rows_put, ROW_ABOVE, ROW_BELOW, ROW_ENDS, ROW_FLAG_ABOVE,
     ROW_FLAG_BELOW, ROW_ITSELF, ROW_KNOWN,
 )
-from core.fn_entry_kit import FnResult, fn_text, FN_F64, FN_I64
+from core.fn_entry_kit import FnResult, fn_lent, fn_numbers, fn_text, FN_F64, FN_I64
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -145,7 +145,8 @@ comptime _CONTINUOUS_ONLY = "NotImplementedError: Transformations are currently 
 #: address of its rank and extents
 comptime _LIST_WORDS = 4
 
-comptime _Words = MutPointer[UInt64, MutUntrackedOrigin]
+#: words a request lends (core/fn_entry_kit.mojo `fn_lent`)
+comptime _Words = Span[UInt64, MutUntrackedOrigin]
 
 
 def _public_name(op: Int) -> String:
@@ -174,7 +175,7 @@ def _law_at(where: String, address: Int, var shape: List[Int]) raises -> Law:
     if len(batch) > _RANK_MAX:
         raise Error("ValueError: " + where + ": the parameters of a distribution have at most " + String(_RANK_MAX) + " axes")
     var count = f5_count(batch)
-    var values = _Words(unsafe_from_address=address)
+    var values = fn_lent[DType.uint64](address, words * count)
     var first = List[UInt64](capacity=words)
     for word in range(words):  # small-loop(the law's words)
         first.append(values[word * count])
@@ -340,8 +341,8 @@ def _window(mut c: _Call, law_shape: List[Int], count: Int, centre_order: Int, c
     var one = Spread(1, law_shape.copy())
     var from_low = law_quantile(ask.run, asked, one, small, GIVEN_LOWER)
     var to_high = law_quantile(ask.run, asked, one, large, GIVEN_LOWER)
-    ask.run.answer(from_low, Int(low.unsafe_ptr()), count)
-    ask.run.answer(to_high, Int(high.unsafe_ptr()), count)
+    ask.run.answer_into(from_low, low)
+    ask.run.answer_into(to_high, high)
     ask.run.run(c.compute)
     var numbers = 1
     for b in range(count):  # small-loop(the law's parameters: the longest range of whole numbers)
@@ -356,7 +357,7 @@ def _window(mut c: _Call, law_shape: List[Int], count: Int, centre_order: Int, c
         raise Error("ValueError: " + c.where + ": the sums over this distribution's whole numbers hold more than "
                     + String(_WINDOW_ALL) + " of them; ask for fewer parameters at a time")
     var law = c.lent()
-    var first = c.run.array(Int(low.unsafe_ptr()), count)
+    var first = c.run.array_of(low)
     var centre = c.run.constant(D64_ZERO, count)
     if central:
         var means = LawMeans(c.run, law.alone(0, len(law.parts[0].ops)))
@@ -481,8 +482,8 @@ def _table_summary(mut c: _Call) raises -> Int:
         var shape = _joined(c.where, shapes^)
         var n = f5_count(shape)
         var at = Spread(1, shape.copy())
-        var values = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c.a[_A_FIRST])
-        for k in range(f5_count(c.shape(_A_FIRST))):  # small-loop(the confidences asked for)
+        var values = fn_lent[DType.float64](c.a[_A_FIRST], f5_count(c.shape(_A_FIRST)))
+        for k in range(len(values)):  # small-loop(the confidences asked for)
             if values[k] < 0.0 or values[k] > 1.0:
                 raise Error("ValueError: " + c.where + ": confidence must be between 0 and 1 inclusive")
         # (1 - confidence) / 2 on each side
@@ -551,8 +552,8 @@ def _draws(mut c: _Call) raises -> Int:
     var shape = List[Int]()
     var sized = c.a[_A_EXTRA] != 0
     if sized:
-        var lengths = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c.a[_A_EXTRA])
-        for k in range(c.q[_Q_EXTRA_COUNT]):  # small-loop(the shape's axes)
+        var lengths = fn_lent[DType.float64](c.a[_A_EXTRA], c.q[_Q_EXTRA_COUNT])
+        for k in range(len(lengths)):  # small-loop(the shape's axes)
             if lengths[k] < 0.0:
                 raise Error("ValueError: negative dimensions are not allowed")
             shape.append(Int(lengths[k]))
@@ -575,7 +576,7 @@ def _draws(mut c: _Call) raises -> Int:
     var cumulative: List[UInt64] = [D64_ZERO]
     var total = 0.0
     if len(law.parts) > 1:
-        var words = _Words(unsafe_from_address=c.a[0])
+        var words = fn_lent[DType.uint64](c.a[0], law.words * law.count)
         for k in range(len(law.parts)):  # small-loop(the components)
             total += dv(words[law.parts[k].at + CW_WEIGHT])
             cumulative.append(dw(total) if k < len(law.parts) - 1 else dw(2.0))
@@ -657,7 +658,7 @@ def _put_law(mut c: _Call, words: List[UInt64]) raises -> Int:
     """A law whose words the host has: a table's, or a mixture's components one after another."""
     var shape: List[Int] = [len(words)]
     var which = c.fields.named(String("law"), FN_F64)
-    var dst = _Words(unsafe_from_address=c.fields.alloc(which, shape))
+    var dst = fn_lent[DType.uint64](c.fields.alloc(which, shape), len(words))
     for k in range(len(words)):  # small-loop(the law's words)
         dst[k] = words[k]
     return c.fields.mint()
@@ -665,24 +666,28 @@ def _put_law(mut c: _Call, words: List[UInt64]) raises -> Int:
 
 def _mixture(mut c: _Call) raises -> Int:
     var table = c.a[_A_EXTRA]
-    var m = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[0]) if table != 0 else 0
+    var head = fn_lent[DType.int64](table, 1)
+    var m = Int(head[0]) if len(head) > 0 else 0
+    var items = fn_lent[DType.int64](table, 1 + m * _LIST_WORDS)
     if m == 0:
         raise Error("ValueError: `components` must contain at least one random variable.")
     var words: List[UInt64] = [dw(Float64(DL_MAGIC)), dw(Float64(m))]
     var starts = List[Int]()
     for j in range(m):  # driver-loop: over the components
-        var item = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table) + 1 + j * _LIST_WORDS
-        var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(item[3]))
+        var at = Int(items[1 + j * _LIST_WORDS])
+        var ranked = Int(items[1 + j * _LIST_WORDS + 3])
+        var rank = Int(fn_lent[DType.int64](ranked, 1)[0])
+        var axes = fn_lent[DType.int64](ranked, 1 + rank)
         var shape = List[Int]()
-        for d in range(Int(block[0])):  # small-loop(the array's axes)
-            shape.append(Int(block[1 + d]))
-        var law = _law_at(c.where, Int(item[0]), shape^)
+        for d in range(rank):  # small-loop(the array's axes)
+            shape.append(Int(axes[1 + d]))
+        var law = _law_at(c.where, at, shape^)
         if len(law.parts) != 1 or law.discrete():
             raise Error("ValueError: Each element of `components` must be an instance of `ContinuousDistribution`.")
         if len(law.shape) != 0:
             raise Error("ValueError: All elements of `components` must have scalar shapes.")
         starts.append(len(words) + CW_WEIGHT)
-        var given = _Words(unsafe_from_address=Int(item[0]))
+        var given = fn_lent[DType.uint64](at, law.words)
         for word in range(DL_HEAD, law.words):  # small-loop(the component's words)
             words.append(given[word])
     var weights = List[Float64](length=m, fill=1.0 / Float64(m))
@@ -690,7 +695,7 @@ def _mixture(mut c: _Call) raises -> Int:
         var shape = c.shape(_A_FIRST)
         if len(shape) != 1 or shape[0] != m:
             raise Error("ValueError: `components` and `weights` must have the same length.")
-        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c.a[_A_FIRST])
+        var given = fn_lent[DType.float64](c.a[_A_FIRST], m)
         var total = 0.0
         var negative = False
         for j in range(m):  # small-loop(the weights)
@@ -711,11 +716,7 @@ def _flat(c: _Call, k: Int) raises -> List[Float64]:
     var n = f5_count(c.shape(k)) if c.given(k) else 0
     if n > DL_TABLE_MAX + 1:
         raise Error("ValueError: " + c.where + ": a table holds at most " + String(DL_TABLE_MAX) + " bins or points")
-    var values = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c.a[k])
-    var made = List[Float64](capacity=n)
-    for i in range(n):  # small-loop(the table's rows, bounded above)
-        made.append(values[i])
-    return made^
+    return fn_numbers(c.a[k], n)
 
 
 def _histogram(mut c: _Call) raises -> Int:
@@ -746,7 +747,7 @@ def _histogram(mut c: _Call) raises -> Int:
     var table = c.run.hold(load)
     c.run.cell(DLC_HIST_BUILD, load, x, e, n, 1 if density == 1 or (density == 0 and vary) else 0, table)
     var made = List[UInt64](length=load, fill=D64_ZERO)
-    c.run.answer(table, Int(made.unsafe_ptr()), load)
+    c.run.answer_into(table, made)
     c.run.run(c.compute)
     # the corners of its density are its edges: the two ends, then the inner ones
     var words = law_words_of(DL_HIST, n + 1, load)
@@ -780,7 +781,7 @@ def _points(mut c: _Call) raises -> Int:
     c.run.cell(DLC_POINTS_PLACE, n, x, p, n, table)
     c.run.cell(DLC_POINTS_SUM, 2 * n, table, 0, n)
     var made = List[UInt64](length=load, fill=D64_ZERO)
-    c.run.answer(table, Int(made.unsafe_ptr()), load)
+    c.run.answer_into(table, made)
     c.run.run(c.compute)
     for k in range(1, n):  # small-loop(the points, rising)
         if not (dv(made[k]) > dv(made[k - 1])):
@@ -801,9 +802,8 @@ def _censored(mut c: _Call) raises -> Int:
     """scipy.stats.CensoredData and its class methods: the rows (low, high) of core/censored_rows.mojo."""
     if c.op == LO_NUM_CENSORED:
         var which = c.fields.named(String("result"), FN_I64)
-        var none = List[Int]()
-        var address = c.fields.alloc(which, none)
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[0] = Int64(rows_censored(c.a[0], c.shape(0)))
+        var numbers: List[Int] = [rows_censored(c.a[0], c.shape(0))]
+        c.fields.alloc_ints(which, List[Int](), numbers)
         return c.fields.mint()
     var counts = List[Int](length=4, fill=0)
     if c.op == LO_CENSORED:
@@ -841,7 +841,7 @@ def _censored(mut c: _Call) raises -> Int:
 
 def _ends_of(c: _Call, law: Law, k: Int) -> List[Float64]:
     """The lower (k 0) or upper (1) ends of the given law's support, one a parameter."""
-    var words = _Words(unsafe_from_address=c.a[0])
+    var words = fn_lent[DType.uint64](c.a[0], law.words * law.count)
     var made = List[Float64](capacity=law.count)
     var at = (law.parts[0].corner_word() + k) * law.count
     for b in range(law.count):  # small-loop(the law's parameters)
@@ -892,7 +892,7 @@ def _transformed(mut c: _Call) raises -> Int:
         var lb = c.input(_A_FIRST, to) if c.given(_A_FIRST) else c.run.constant(D64_NEG_INF, count)
         var ub = c.input(_A_FIRST + 1, to) if c.given(_A_FIRST + 1) else c.run.constant(D64_INF, count)
         made = truncated(c.run, law, to, lb, ub)
-        var words = _Words(unsafe_from_address=c.out_law(made))
+        var words = fn_lent[DType.uint64](c.out_law(made), made.words * made.count)
         var handle = c.finish()
         _mark_far(words, made)
         return handle

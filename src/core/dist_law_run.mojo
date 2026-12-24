@@ -141,6 +141,14 @@ struct LawRun(Movable):
         self.answer_places.append(at)
         self.answer_places.append(count)
 
+    def array_of[dtype: DType](mut self, values: List[Scalar[dtype]]) -> Int:
+        """`array` of a list the caller keeps past the run."""
+        return self.array(Int(values.unsafe_ptr()), len(values))
+
+    def answer_into[dtype: DType](mut self, at: Int, mut to: List[Scalar[dtype]]):
+        """`answer` into a list the caller reads after the run: as many words as it holds."""
+        self.answer(at, Int(to.unsafe_ptr()), len(to))
+
     def cell(mut self, code: Int, units: Int, i0: Int = 0, i1: Int = 0, i2: Int = 0, i3: Int = 0, i4: Int = 0, i5: Int = 0,
              i6: Int = 0, i7: Int = 0, i8: Int = 0, i9: Int = 0, i10: Int = 0, i11: Int = 0, i12: Int = 0):
         var words: List[Int] = [DLS_CELL, code, units, i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10, i11, i12]

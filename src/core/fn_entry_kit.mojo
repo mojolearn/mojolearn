@@ -40,6 +40,7 @@ fields (D1 / F9 SN5), as Python returns them.
 
 CARE: every helper runs once per call (or once per array / field per call); the cast is parallel element tasks;
 nothing here loops over elements serially. A field's bytes are allocated once and MOVED into the RESULT (no copy)."""
+from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.admitted_input_nd import admitted_cast_nd_f32
@@ -196,6 +197,24 @@ def fn_numbers(address: Int, count: Int) -> List[Float64]:
     return found^
 
 
+def fn_lent[dtype: DType](address: Int, count: Int) -> Span[Scalar[dtype], MutUntrackedOrigin]:
+    """(lane w805) The `count` numbers a request lends by address, as a view that knows its length; none where the address is 0. The
+    one place where an entry over views makes a pointer of an array's address: what lent it outlives the call."""
+    var given = address != 0 and count > 0
+    return Span[Scalar[dtype], MutUntrackedOrigin](
+        unsafe_ptr=MutPointer[Scalar[dtype], MutUntrackedOrigin](unsafe_from_address=address if given else 8),
+        length=count if given else 0)
+
+
+def fn_copy_words(dst: Span[UInt64, MutUntrackedOrigin], src: Span[UInt64, MutUntrackedOrigin]) raises:
+    """(lane w805) One view's 64-bit words into another of the same length, no overlap: one memcpy."""
+    if len(dst) != len(src):
+        raise Error("RuntimeError: mojolearn core: a copy between views of " + String(len(src)) + " and " + String(len(dst))
+                    + " words")
+    if len(src) > 0:
+        unsafe_memcpy(dest=dst.unsafe_ptr(), src=src.unsafe_ptr(), count=len(src))
+
+
 def fn_table_call(call_address: Int, operation: Int, addresses: List[Int], ints: List[Int],
                   floats: List[Float64]) raises -> Int:
     """One operation of the family's own table: the entry the route row lends at `call_address` (the address of a
@@ -281,6 +300,12 @@ struct FnResult(Movable):
                                          List[UInt8](unsafe_uninit_length=max(count * item, 8))))
         self.taken[which] = True
         return Int(self.fields[len(self.fields) - 1].data.unsafe_ptr())
+
+    def alloc_ints(mut self, which: Int, shape: List[Int], values: List[Int]) raises:
+        """(lane w805) `alloc` of an int64 field whose few values the host has: them, in order."""
+        var to = fn_lent[DType.int64](self.alloc(which, shape), len(values))
+        for k in range(len(values)):  # small-loop(a count, a rank, a shape)
+            to[k] = Int64(values[k])
 
     def mint(mut self) raises -> Int:
         """The RESULT handle of the fields allocated (moved, never copied) and the notices raised; 0 when there is

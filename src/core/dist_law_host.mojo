@@ -9,7 +9,6 @@ The room is one list; each step runs over it before the next. A step's units are
 cores: the cells here, the base laws' methods in core/special_tails_host.mojo `host_dist_family` and the summaries in
 core/stats_dist_host.mojo `_host_run`, the bodies those tables run, so the bits never depend on the core count. The
 cell and the law are chosen once per step. No state."""
-from std.memory import unsafe_memcpy
 from core.dist_law_cells import (
     law_cell, law_cell_known, DLC_BLOCKS, DLC_COUNT, DLC_FOLD, DLC_HIST_BUILD, DLC_HIST_ENTROPY, DLC_HIST_EXPECT,
     DLC_HIST_MOMENT, DLC_PEAK, DLC_POINTS_ENTROPY, DLC_POINTS_EXPECT, DLC_POINTS_MOMENT, DLC_POINTS_PLACE, DLC_POINTS_SUM,
@@ -18,6 +17,7 @@ from core.dist_law_cells import (
 from core.dist_law_words import (
     LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_INTS, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS,
 )
+from core.fn_entry_kit import fn_copy_words, fn_lent
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -77,15 +77,16 @@ def _step(at: HostInts, w: TailsP) raises:
         var request: List[Int] = [
             Int(w + at[4]), Int(w + at[7]), shapes, shapes + parameters, Int(w + at[8]) if summary else shapes,
             third if discrete else (Int(w + at[9]) if summary else shapes), third, Int(w + (at[10] if summary else at[8])), 0]
+        var lent = Int(request.unsafe_ptr())  # (the two tables' loops take their request by address)
         comptime for d in range(ST_DIST_COUNT):
             if at[1] == d:
                 if summary:
-                    _host_run[d, DF_SUMMARY](Int(request.unsafe_ptr()), at[3])
+                    _host_run[d, DF_SUMMARY](lent, at[3])
                     _ = len(request)  # (read through its address: named again past the call)
                     return
                 comptime for f in range(TF_COUNT):
                     if method_family(at[3]) == f:
-                        host_dist_family[d, f](Int(request.unsafe_ptr()), at[3])
+                        host_dist_family[d, f](lent, at[3])
                         _ = len(request)
                         return
     raise Error("RuntimeError: mojolearn.stats distribution objects (host): unknown step " + String(at[1]))
@@ -107,16 +108,18 @@ def _steps(steps: HostInts, begin: Int, end: Int, w: TailsP) raises:
 
 def _run(a: HostInts, q: HostInts) raises:
     var room = List[UInt64](unsafe_uninit_length=q[1])
-    var w = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    unsafe_memcpy(dest=w + (q[1] - q[0]), src=HostWords(unsafe_from_address=a[0]), count=q[0])
+    var w = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # (the cells' one pointer; the copies go by views)
+    var view = fn_lent[DType.uint64](Int(w), q[1])
+    fn_copy_words(view[q[1] - q[0] : q[1]], fn_lent[DType.uint64](a[0], q[0]))
     for k in range(DLR_ARRAYS):  # driver-loop: over the caller's arrays
+        var at = q[3 + 2 * k]
         if q[4 + 2 * k] > 0:
-            unsafe_memcpy(dest=w + q[3 + 2 * k], src=HostWords(unsafe_from_address=a[2 + k]), count=q[4 + 2 * k])
+            fn_copy_words(view[at : at + q[4 + 2 * k]], fn_lent[DType.uint64](a[2 + k], q[4 + 2 * k]))
     _steps(HostInts(unsafe_from_address=a[1]), 0, q[2], w)
     for k in range(DLR_ANSWERS):  # driver-loop: over the answers
         var at = 3 + 2 * (DLR_ARRAYS + k)
         if q[at + 1] > 0:
-            unsafe_memcpy(dest=HostWords(unsafe_from_address=a[2 + DLR_ARRAYS + k]), src=w + q[at], count=q[at + 1])
+            fn_copy_words(fn_lent[DType.uint64](a[2 + DLR_ARRAYS + k], q[at + 1]), view[q[at] : q[at] + q[at + 1]])
     _ = len(room)  # (read through its address: named again past the copies)
 
 

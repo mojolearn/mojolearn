@@ -133,12 +133,11 @@ def _asked(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     if operation == _RANK or operation == _SHAPE:
         var fields = _one_field(FN_I64)
-        var numbers: List[Int64] = [Int64(parts.rank)]
+        var numbers: List[Int] = [parts.rank]
         if operation == _SHAPE:
-            numbers = [Int64(n), Int64(n)]
+            numbers = [n, n]
             none = [2]
-        _copy_words(fields.alloc(0, none), Int(numbers.unsafe_ptr()), 0, 2 * len(numbers))
-        _ = len(numbers)  # read above
+        fields.alloc_ints(0, none, numbers)
         _mint(result, fields)
         return
     var fields = _one_field(FN_F64)

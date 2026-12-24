@@ -10,10 +10,11 @@ checks and words (scipy/stats/_censored_data.py).
 This is the arrangement of the caller's arrays in their own memory, on the host for either column: a check and a copy a value,
 in chunks across the cores, no arithmetic. No state."""
 from std.math import inf
+from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 
 comptime _CHUNK = 4096
-comptime RowsPtr = MutPointer[Float64, MutUntrackedOrigin]
+comptime Rows = Span[Float64, MutUntrackedOrigin]
 
 #: what `_breaks` looks for
 comptime _NAN = 0
@@ -26,7 +27,7 @@ comptime _ROW_CENSORED = 5
 
 
 @always_inline
-def _breaks[RULE: Int](values: RowsPtr, i: Int) -> Bool:
+def _breaks[RULE: Int](values: Rows, i: Int) -> Bool:
     comptime if RULE == _NAN:
         return values[i] != values[i]
     elif RULE == _INFINITE:
@@ -50,8 +51,8 @@ def rows_breaking[RULE: Int](address: Int, count: Int) -> Int:
         return 0
     var chunks = (count + _CHUNK - 1) // _CHUNK
     var found = List[Int](length=chunks, fill=0)
-    var counts = found.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var values = RowsPtr(unsafe_from_address=address)
+    var counts = Span(found)
+    var values = fn_lent[DType.float64](address, count * (1 if RULE <= _INFINITE else 2))
 
     def one(c: Int) {imm values, imm count, imm counts}:
         var n = 0
@@ -81,9 +82,9 @@ def rows_put[KIND: Int](source: Int, beside: Int, count: Int, dst: Int, first: I
     """`count` rows of KIND from `source` (and `beside`) written to the rows at `dst` from `first` on."""
     if count <= 0:
         return
-    var values = RowsPtr(unsafe_from_address=source)
-    var flags = RowsPtr(unsafe_from_address=beside)
-    var rows = RowsPtr(unsafe_from_address=dst)
+    var values = fn_lent[DType.float64](source, count * (2 if KIND == ROW_ITSELF else 1))
+    var flags = fn_lent[DType.float64](beside, count)
+    var rows = fn_lent[DType.float64](dst, 2 * (first + count))
     var most = inf[DType.float64]()
 
     def one(c: Int) {imm values, imm flags, imm rows, imm count, imm first, imm most}:
