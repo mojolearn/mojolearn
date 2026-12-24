@@ -3,12 +3,12 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The function route row of lane w786 (2026-12-23; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.sparse.direct.v1` (decomposition/sparse_direct_fn_entry.mojo), which answers the public functions
-sparse.linalg.spsolve, splu, spilu, factorized, splu_solve, spsolve_triangular, inv, expm, norm and onenormest
-(core/schema/functions/sparse_linalg_direct.json).
+sparse.linalg.spsolve, splu, spilu, factorized, splu_solve, spsolve_triangular, inv, expm, norm, onenormest,
+is_sptriangular, spbandwidth and matrix_power (core/schema/functions/sparse_linalg_direct.json).
 
 The entry runs on its column, named at compile time inside the entry (`sparse_direct_fn_v1[DEVICE]`); its companions are
-the column's linalg, x_decomp and pkpd tables, on which expm runs linalg.expm's body and norm's ord=2 sparse.linalg.svds'
-(once per function plan). Wired in core/function_route_rows.mojo and in the split library's decomposition unit, which
+the column's linalg, x_decomp and pkpd tables, on which expm of a dense array runs linalg.expm's body (once per function
+plan). Wired in core/function_route_rows.mojo and in the split library's decomposition unit, which
 holds the words and the context it runs on (tools/ops/capi_units.json; capi/split/unit_decomposition.mojo). No state (a
 plan holds the row it returns)."""
 from core.entry_table import EntryRef, entry_ref_word
