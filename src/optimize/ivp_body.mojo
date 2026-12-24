@@ -29,12 +29,10 @@ from optimize.words import (
     IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IC_T0, IC_DIR, IC_SPAN, IC_RTOL, IC_MAX_STEP, IC_FIRST_STEP,
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
     IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
-    IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES, IVP_METHOD_LSODA,
+    IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES, IVP_METHOD_LSODA, LT_OPTIONS, LO_LBAND, LO_UBAND,
 )
 from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
-from pkpd.ode_bodies import (
-    OdeField, PkOde, PK_ODE_OK, ode_prepare,
-)
+from pkpd.ode_bodies import OdeField, PkOde, PK_ODE_OK, ode_prepare
 from usermodel.arith import int_word, word_int
 from usermodel.eval import um_forward, um_header, um_jacobian_column, um_ref
 from usermodel.words import UH_OUT
@@ -68,9 +66,38 @@ def _load(prm: FPtr, scr: FPtr, n: Int, ws: FPtr, x_at: Int, t: Float32):
         scr[1 + i] = ws[x_at + i]
 
 
-struct ProgramField(OdeField):
+@always_inline
+def _stored_jacobian(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32,
+                     columns: Bool):
+    """LSODA's Jacobian by the caller's program, in the forms odeint and solve_ivp give that method (lane w795):
+    d f_i / d y_k at [i, k] or, where a band is given, at [i - k + upper, k] of its lower + upper + 1 rows; `columns`:
+    the transpose of that. Only the band is written: optimize/lsoda_body.mojo `_matrix` makes the rest 0."""
+    var plan = prm + Int(spec[IV_JAC])
+    var own = ws + (r_at + Int(spec[IV_FUN_SLOTS]))
+    _load(prm, own, n, ws, x_at, t)
+    um_forward(plan, own)
+    var given = um_ref(plan, own, um_header(plan, UH_OUT))
+    var along = prm[IC_DIR]
+    var lower = Int(prm[pb + 2 * n + LT_OPTIONS + LO_LBAND])
+    var upper = Int(prm[pb + 2 * n + LT_OPTIONS + LO_UBAND])
+    # the entry of (i, k) stands at first + i * by_i + k * by_k
+    var first = 0
+    var by_i = 1 if columns else n
+    var by_k = n if columns else 1
+    if lower >= 0:
+        first = upper if columns else upper * n
+        by_k = lower + upper if columns else 1 - n
+    else:
+        lower = n
+        upper = n
+    for k in range(n):
+        for i in range(max(k - upper, 0), min(k + lower + 1, n)):
+            ws[j_at + k * n + i] = pk_m(along, given[first + i * by_i + k * by_k])
+
+
+struct ProgramField[LSODA: Bool](OdeField):
     """f a saved program of (t, y, *args): prm the call's float block, spec its ints, ws[r_at ..] the evaluation's
-    scratch (`ivp_fun_scratch`)."""
+    scratch (`ivp_fun_scratch`). LSODA: that method's, whose caller's Jacobian has more forms (`_stored_jacobian`)."""
 
     comptime TIMED = True
     comptime VECTOR_TOL = True
@@ -95,15 +122,15 @@ struct ProgramField(OdeField):
         var form = Int(spec[IV_JAC_FORM])
         if form != IVJ_EXACT:
             var rows = prm + Int(spec[IV_JAC])
-            if form != IVJ_CONSTANT:
+            comptime if Self.LSODA:
+                if form != IVJ_CONSTANT:
+                    _stored_jacobian(prm, pb, spec, n, ws, x_at, r_at, j_at, t, form == IVJ_COLUMNS)
+                    return
+            if form == IVJ_PROGRAM:
                 var own = ws + (r_at + Int(spec[IV_FUN_SLOTS]))
                 _load(prm, own, n, ws, x_at, t)
                 um_forward(rows, own)
                 rows = um_ref(rows, own, um_header(rows, UH_OUT))
-                if form == IVJ_COLUMNS:  # a row a component of y already: the solver's own order
-                    for k in range(n * n):
-                        ws[j_at + k] = pk_m(along, rows[k])
-                    return
             for k in range(n):
                 for i in range(n):
                     ws[j_at + k * n + i] = pk_m(along, rows[i * n + k])
@@ -244,6 +271,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
     """One state's next steps by the method M: at most IV_STEPS of them. Every pointer but `prm` and `spec`, the call's
     own words, is this state's: y0 (n), its workspace (`ivp_words`, `ivp_ints`), the states at t_eval (nt x n) and its
     record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last call."""
+    comptime Field = ProgramField[M == IVP_METHOD_LSODA]
     var n = Int(spec[IV_N])
     var nt = Int(spec[IV_NT])
     var ne = Int(spec[IV_NE])
@@ -275,7 +303,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
                     ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = args[k]
         for i in range(n):
             ws[o.y + i] = y0[i]
-        ivs_start[ProgramField, M](o, ws, prm, pb, spec, r_at, span)
+        ivs_start[Field, M](o, ws, prm, pb, spec, r_at, span)
         if o.jac_const:
             o.njev = 0  # scipy counts no evaluation of a constant matrix
         if ne > 0:
@@ -317,7 +345,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
         left -= 1
         var moved = o.t < span  # else t0 == tf: scipy's one step of length zero
         if moved:
-            var status = ivs_step[ProgramField, M](o, ws, iw, prm, pb, spec, r_at, span)
+            var status = ivs_step[Field, M](o, ws, iw, prm, pb, spec, r_at, span)
             if status != PK_ODE_OK:
                 state = IVP_FAILED
                 iw[IN_FAIL] = Int32(status)
@@ -339,7 +367,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
                         ended = True
             if active > 0:
                 if moved:
-                    ode_prepare[ProgramField, M](o, ws, prm, pb, spec, r_at)
+                    ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)
                     ready = True
                 var event = _EventFn[M](o, ws, prm, spec, e_at, yr_at, probe_at, ne)
                 for a in range(active):
@@ -371,7 +399,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
             rows += 1
         while reached < nt and times[reached] <= tl:  # driver-loop: over the times of t_eval inside the step
             if moved and not ready:
-                ode_prepare[ProgramField, M](o, ws, prm, pb, spec, r_at)
+                ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)
                 ready = True
             comptime if M == IVP_METHOD_LSODA:
                 var notes = Int(spec[IV_NOTES])

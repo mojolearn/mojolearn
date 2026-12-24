@@ -466,6 +466,11 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     _tolerance(a, q[_I_RTOL], _A_RTOL, q[_I_RTOL_COUNT], f[_F_RTOL], n, "ValueError: " + where + ": rtol must be a "
                + "number or hold one for each of the " + String(n) + " components of y0", tol)
     var jac_form = q[_I_JAC_FORM]
+    var banded = method == IVP_METHOD_LSODA and own.lower >= 0
+    if banded and (own.lower >= n or own.upper >= n):  # ODEPACK's own refusal
+        raise Error("ValueError: " + where + ": the Jacobian's band must be narrower than the " + String(n)
+                    + " components of y0, got " + String(own.lower) + " diagonals below the main one and "
+                    + String(own.upper) + " above")
     var idle = String("")  # scipy's `warn_extraneous`
     if jac_form != IVJ_EXACT and not ivs_implicit(method):
         jac_form = IVJ_EXACT
@@ -523,7 +528,14 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         var jac_name = String("Dfun") if fun_name == "func" else String("jac")
         jac = _program(q[_I_JAC], jac_name, n, nargs, where, t_last)
         jac_slots = um_plan_header(jac, UH_SLOTS)
-        if um_plan_header(jac, UH_OUTN) != n * n:
+        if banded:  # scipy's packed form, a row a diagonal
+            if um_plan_header(jac, UH_OUTN) != (own.lower + own.upper + 1) * n:
+                raise Error("ValueError: " + where + ": the program of " + jac_name + " answers "
+                            + String(um_plan_header(jac, UH_OUTN)) + " values; a Jacobian with " + String(own.lower)
+                            + " diagonals below the main one and " + String(own.upper) + " above has "
+                            + String((own.lower + own.upper + 1) * n) + ", d f_i / d y_j at [i - j + "
+                            + String(own.upper) + ", j]")
+        elif um_plan_header(jac, UH_OUTN) != n * n:
             raise Error("ValueError: " + where + ": the program of " + jac_name + " answers " + String(um_plan_header(jac, UH_OUTN))
                         + " values; the Jacobian of " + String(n) + " components has " + String(n * n)
                         + ", d f_i / d y_j at [i, j]")

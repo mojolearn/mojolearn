@@ -9,4 +9,4 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 +                        ended = False  # SABOTAGE (w741-ivp-terminal-ignored)
              if active > 0:
                  if moved:
-                     ode_prepare[ProgramField, M](o, ws, prm, pb, spec, r_at)
+                     ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)

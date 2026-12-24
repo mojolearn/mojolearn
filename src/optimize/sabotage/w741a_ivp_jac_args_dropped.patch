@@ -9,4 +9,4 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 +                    ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = Float32(0)  # SABOTAGE (w741a-ivp-jac-args-dropped)
          for i in range(n):
              ws[o.y + i] = y0[i]
-         ivs_start[ProgramField, M](o, ws, prm, pb, spec, r_at, span)
+         ivs_start[Field, M](o, ws, prm, pb, spec, r_at, span)
