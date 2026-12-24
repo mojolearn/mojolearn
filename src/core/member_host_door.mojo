@@ -193,6 +193,7 @@ from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
     member_host_admit_after_xy, member_host_x_deferred_kernel_svm, member_host_shape_from_fit,
+    member_host_handed_flags,
 )
 from core.kernel_admit_words import kernel_family_fit_flags, kernel_svm_fingerprint
 from core.seam_admit import seam_ksvm_fp_admit_fit, seam_ksvm_fp_admit_shape  # split-seams-b: the kernel unit when split

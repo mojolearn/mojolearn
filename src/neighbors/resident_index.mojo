@@ -57,7 +57,7 @@ from core.neural_context import process_ctx, neural_device_plan
 from core.ctx_key import ctx_cache_key
 from model_selection.msel_device_x import msel_fold_entry_context, msel_device_x_f32
 from core.device_zero import enqueue_fill
-from neighbors.zero_row_device import device_first_zero_row, device_first_negative_word
+from core.zero_row_device import device_first_zero_row, device_first_negative_word
 from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 
@@ -156,7 +156,7 @@ struct ResidentKnnIndex(Movable):
         slot's on the device plan's root, which must be the fold entry's
         (`knn_fold_ready`). `metric_test` (lane vdf2-tail): NB_FOLD_TEST_COSINE
         finds the gathered rows' first all-zero row on the device here, once
-        (neighbors/zero_row_device.mojo, the host scan's first row), kept as
+        (core/zero_row_device.mojo, the host scan's first row), kept as
         `zero_row` for every later cosine search plan; NB_FOLD_TEST_JS tests
         X >= 0 on the device (`knn_check_metric_input`'s test, the fit's
         refusal) and writes the THIRD int32 status word (1: a negative word).

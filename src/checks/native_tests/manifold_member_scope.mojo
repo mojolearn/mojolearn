@@ -4,7 +4,7 @@
 """THE SCOPED FOLD of the UMAP member (lane vdf-scope-cluster7, core/manifold_member.mojo `_fit` / `_transform` /
 `_store` / `_own_rows`, the slot form of core/neighbors_entry_table_umap.mojo, umap/ops_entry_device.mojo,
 umap/sparse_estimator.mojo `sparse_fit_transform_device`, umap/transform.mojo `transform_device`,
-neighbors/estimator.mojo `knn_self_search_slot` / `knn_search_slot_queries`, neighbors/zero_row_device.mojo).
+neighbors/estimator.mojo `knn_self_search_slot` / `knn_search_slot_queries`, core/zero_row_device.mojo).
 
 A model-selection fold handed as the whole host X plus int32 row numbers, inside a resident scope with X pinned,
 must give the SAME BYTES as the same fold without a scope (the host gather) and as the fold's rows handed as plain

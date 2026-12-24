@@ -133,7 +133,7 @@ from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_fill
 from model_selection.device_query_x import QueryFold
 from model_selection.msel_device_x import msel_device_x_f32
-from neighbors.zero_row_device import device_first_zero_row, device_first_negative_word
+from core.zero_row_device import device_first_zero_row, device_first_negative_word
 
 # TOMBSTONE: MOJOLEARN_KNN_FAST_REFINE (NEUTRAL / REVERTED: rab5-knnref istella +3.7%, taxi -1.5%, recall identical) deleted 2026-11-15 by lane/expdel-06-base-cluster-kernel; code recoverable at 1fadfcc7b3.
 # Restore: git apply experiments/removed/MOJOLEARN_KNN_FAST_REFINE.patch; record in docs/TOMBSTONES.md.
@@ -576,7 +576,7 @@ def _knn_search_plan(
     queries are a model-selection fold gathered on the device, so there are
     no host query words (`queries_ptr` is not read; the cosine metric, whose
     zero-row refusal reads them, is refused). `zero_rows_checked` (lane vdf-scope-cluster7): the caller made the
-    cosine zero-row refusals itself on the device rows (neighbors/zero_row_device.mojo, the same first row and
+    cosine zero-row refusals itself on the device rows (core/zero_row_device.mojo, the same first row and
     words), so neither host scan runs and the device queries are taken. `index_zero_row` (lane vdf2-tail; -2: not
     checked) is a resident index's device zero-row word (neighbors/resident_index.mojo `zero_row`: -1 none, else
     the first all-zero row), taken in place of the host scan of `index_ptr` (a fold-built index has no host
@@ -1174,7 +1174,7 @@ def knn_self_search_slot(
     `data` holds at least `n x n_features` row-major float32 on `ctx`; the queries are those rows copied device
     to device (`self_queries`), the outputs land in the host words `out_dist_ptr` / `out_idx_ptr` as
     `knn_search_resident`'s do. The plan's refusals in their order, then the cosine zero-row refusal as a device
-    reduction (neighbors/zero_row_device.mojo: the host scan's first row and words; a self-search's index row
+    reduction (core/zero_row_device.mojo: the host scan's first row and words; a self-search's index row
     is refused before any query row, so the query words never arise), then `_knn_search_on_device_index`: the
     same norms, search, order pass and outputs on the same bytes, every metric. Returns the query tile."""
     var dplan = neighbors_device_plan()

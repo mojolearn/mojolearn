@@ -12,7 +12,7 @@ from spectral.spectral_native_execution import (
 )
 from spectral.impl.spectral_predict_common import SpectralPredictionState, SpectralPrediction
 from metrics.metrics_store import metrics_store_buffer, metrics_store_ctx
-from neighbors.zero_row_device import device_first_negative_word
+from core.zero_row_device import device_first_negative_word
 from spectral.estimator import spectral_fit_predict_dataset_resident_keep, spectral_embedding_dataset_resident
 from spectral.estimator import (
     spectral_fit_predict_dataset_host_keep, spectral_fit_predict_graph_host_keep,

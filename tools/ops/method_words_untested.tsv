@@ -9,7 +9,6 @@ KrylovJacobian	method	bicgstab
 KrylovJacobian	method	cgs
 KrylovJacobian	method	minres
 KrylovJacobian	method	tfqmr
-optimize.minimize	hess_exception_strategy	damp_update
 signal.short_time_fft	fft_mode	onesided2X
 signal.short_time_fft	scale_to	magnitude
 signal.short_time_fft	scale_to	psd

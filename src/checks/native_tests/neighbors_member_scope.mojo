@@ -281,7 +281,7 @@ def fixture(device: Bool) raises:
         var regressor = which % 2 == 1
         # Cosine (lane vdf-scope-cluster7, vdf2-tail) and Jensen-Shannon (vdf-scope-cluster8, vdf2-tail): the fit
         # builds its index from the fold on the device with the metric's test there, the fold queries are gathered
-        # on the device and their refusals run there (neighbors/zero_row_device.mojo).
+        # on the device and their refusals run there (core/zero_row_device.mojo).
         var metric = 1 if which < 2 else (2 if which < 4 else 15)
         var what = (String("regressor ") if regressor else String("classifier ")) + (
             String("euclidean ") if metric == 1 else (String("cosine ") if metric == 2 else String("jensenshannon ")))
