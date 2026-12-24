@@ -1,12 +1,12 @@
 diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
 --- a/interpolate/piece_cells.mojo
 +++ b/interpolate/piece_cells.mojo
-@@ -558,7 +558,7 @@
-             parts[e] = dadd(dmul(turns, _area_to(high, v, a, w)), _area_to(rest, v, a, w))
-         else:
-             parts[e] = _area_to(x, v, a, w)
--    w[a.i3 + v] = dcanon(dsub(parts[1], parts[0]))
-+    w[a.i3 + v] = dcanon(dadd(parts[1], parts[0]))  # SABOTAGE (w764-area-sum): the two ends added
+@@ -569,7 +569,7 @@
+             var area = _area_to(x, v, a, w)
+             whole[e] = area[0]
+             parts[e] = area[1]
+-    w[a.i3 + v] = dcanon(dadd(dsub(whole[1], whole[0]), dsub(parts[1], parts[0])))
++    w[a.i3 + v] = dcanon(dadd(dadd(whole[1], whole[0]), dadd(parts[1], parts[0])))  # SABOTAGE (w764-area-sum): the two ends added
 
 
  # ---------------------------------------------------------------- the roots of a piece
