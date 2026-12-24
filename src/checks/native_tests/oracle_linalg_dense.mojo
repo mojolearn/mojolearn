@@ -39,7 +39,8 @@ from checks.native_tests.linalg_numpy_cases import (
 )
 from cholesky.host.chol_oracle import chol_host_potrf, chol_host_solve, chol_host_jitter_pinned
 from pkpd.bodies import FPtr, IPtr
-from pkpd.codes import PK_MMAX, PK_EXPM_OK
+from pkpd.codes import PK_MMAX
+from pkpd.expm_call import PK_EXPM_OK
 from pkpd.expm_bodies import pk_expm_ws_words
 from pkpd.units import pk_expm_unit, pk_expm_affine_unit
 from pkpd.pkpd_dispatch import pkpd_affine_words

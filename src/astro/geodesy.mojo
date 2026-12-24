@@ -23,9 +23,10 @@ THE PINNED DECISIONS (hazard rows, docs/families/astro.md):
   are removed before the fraction is added (float32 cannot hold a Julian date to a second in one word).
 """
 from astro.math import (
-    FPtr, IPtr, as_m, as_q, as_a, as_s, as_fma, as_sqrt, as_abs, as_nan, as_sin, as_cos, as_atan2, as_asin,
-    as_min, as_floor, as_hypot2, as_diff2, as_wrap_pi, AS_PI, AS_TWO_PI, AS_DEG, AS_RAD,
+    FPtr, IPtr, as_m, as_q, as_a, as_s, as_fma, as_sqrt, as_abs, as_nan, as_sin, as_cos, as_atan2,
+    as_floor, as_hypot2, as_diff2, as_wrap_pi, AS_PI, AS_TWO_PI, AS_DEG, AS_RAD,
 )
+from core.haversine_cell import haversine  # lane w814: the one body, shared with the pairwise distances
 from astro.plan import W_STR, OW_DEG, OW_IN_KIND, OW_OUT_KIND, OW_MAXIT, F_PARAM
 
 # WGS-84 (NIMA TR8350.2): a, f; the rest derived in float64 and rounded once.
@@ -326,14 +327,6 @@ def earth_rotation_angle(jd_day: Float32, jd_frac: Float32) -> Float32:
     var w = as_a(u, v)
     w = as_s(w, as_floor(w))
     return as_m(AS_TWO_PI, w)
-
-
-@always_inline
-def haversine(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32, radius: Float32) -> Float32:
-    var sp = as_sin(as_m(Float32(0.5), as_s(lat2, lat1)))
-    var sl = as_sin(as_m(Float32(0.5), as_s(lon2, lon1)))
-    var h = as_fma(as_m(as_cos(lat1), as_cos(lat2)), as_m(sl, sl), as_m(sp, sp))
-    return as_m(as_m(Float32(2.0), radius), as_asin(as_min(Float32(1.0), as_sqrt(h))))
 
 
 @always_inline

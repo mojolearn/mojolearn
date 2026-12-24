@@ -154,8 +154,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_F64_OP
 # (`gemm_f64_host`, gemm/gemm_f64_fast.mojo, is fast-only: imported inside `_matmul_f64`'s
 # `comptime if LINALG_FN_F64_OPEN` branch, never here)
 from pkpd.pkpd_api import PkpdDriver
-from pkpd.door_run import pk_time_grid
-from pkpd.codes import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFINITE
+from pkpd.expm_call import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFINITE, pk_time_grid
 from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide  # lane w649: expm of one large matrix
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"

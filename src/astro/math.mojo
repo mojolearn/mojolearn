@@ -6,9 +6,10 @@ a product, quotient, square root or transcendental, so the device kernels (astro
 (astro/host/host.mojo) compute the same words.
 
 REUSE. The pinned products, quotients, sums, the fused multiply-add, `exp`, `pow`, `sqrt` and `acos` are the
-pharmacometrics family's (pkpd/bodies.mojo `pk_*`, the same seams of checks/numerics.mojo with every word through
+shared scalar operations (core/pinned_scalar.mojo `pk_*`, the seams of checks/numerics.mojo with every word through
 `ftz`); `sin` and `cos` are checks/numerics.mojo's `identical_sin` / `identical_cos` (Cephes over |x| < 8192; every
-angle here is reduced first).
+angle here is reduced first). `as_sin`, `as_asin` and AS_PIO2 are core/haversine_cell.mojo's (lane w814: moved there
+unchanged with `haversine`, whose importers are in 26 libraries) and are re-exported here for the astro importers.
 
 WRITTEN ONCE HERE, because the tree has no portable `atan`, `atan2` or `asin` (checked 2026-12-01: only
 `pk_acos`, `x_neighbors/spatial_ripley.mojo` `_asin01` / `_acos01` on [0, 1], `pmx_asin_small`): Cephes
@@ -18,8 +19,9 @@ family needs them, the integrator moves this block to checks/numerics.mojo; it h
 Every fold is written out in a fixed order; nothing here reads the target.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_sin, identical_cos
-from pkpd.bodies import (
+from checks.numerics import ftz, identical_cos
+from core.haversine_cell import AS_PIO2, as_asin, as_sin
+from core.pinned_scalar import (
     pk_m,
     pk_q,
     pk_a,
@@ -41,7 +43,6 @@ comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
 comptime AS_PI = Float32(3.14159265358979323846)
 comptime AS_TWO_PI = Float32(6.28318530717958647692)
-comptime AS_PIO2 = Float32(1.57079632679489661923)
 comptime AS_PIO4 = Float32(0.78539816339744830962)
 comptime AS_INV_TWO_PI = Float32(0.15915494309189533577)
 # 2 pi in two words (Cody-Waite): HI = 201 / 32 has 8 significant bits, so k * HI is exact for |k| < 2^16 (an angle
@@ -161,12 +162,6 @@ def as_wrap_pi(x: Float32) -> Float32:
 
 
 @always_inline
-def as_sin(x: Float32) -> Float32:
-    """sin(x); callers pass |x| < 8192 (Cephes' reduction domain): every angle here is a reduced one."""
-    return ftz(identical_sin(ftz(x)))
-
-
-@always_inline
 def as_cos(x: Float32) -> Float32:
     return ftz(identical_cos(ftz(x)))
 
@@ -242,32 +237,10 @@ def as_atan2(y: Float32, x: Float32) -> Float32:
     return as_a(w, as_atan(as_q(y, x)))
 
 
-# ---------------------------------------------------------------------------------------------------- asin, acos
-
-
-@always_inline
-def as_asin(x_in: Float32) -> Float32:
-    """asin(x), x clamped to [-1, 1]: Cephes `asinf` (above 0.5 through asin(sqrt((1 - |x|) / 2))). RULE: the split
-    is `|x| > 0.5`, strict, as Cephes."""
-    var x = as_max(Float32(-1.0), as_min(Float32(1.0), x_in))
-    var a = as_abs(x)
-    var big = a > Float32(0.5)
-    var t = a
-    var z = as_m(a, a)
-    if big:
-        z = as_m(Float32(0.5), as_s(Float32(1.0), a))
-        t = as_sqrt(z)
-    var p = as_fma(Float32(4.2163199048e-2), z, Float32(2.4181311049e-2))
-    p = as_fma(p, z, Float32(4.5470025998e-2))
-    p = as_fma(p, z, Float32(7.4953002686e-2))
-    p = as_fma(p, z, Float32(1.6666752422e-1))
-    var r = as_fma(as_m(t, z), p, t)
-    if big:
-        r = as_s(AS_PIO2, as_a(r, r))
-    return -r if x < Float32(0) else r
+# ---------------------------------------------------------------------------------- acos (asin: core/haversine_cell.mojo)
 
 
 @always_inline
 def as_acos(x: Float32) -> Float32:
-    """acos(x), x clamped to [-1, 1] (pkpd/bodies.mojo `pk_acos`, Cephes)."""
+    """acos(x), x clamped to [-1, 1] (core/pinned_scalar.mojo `pk_acos`, Cephes)."""
     return pk_acos(x)
