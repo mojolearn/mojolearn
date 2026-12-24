@@ -31,7 +31,7 @@ from core.special_bessel_more_d64 import (
     sx_airy, sx_airy_zero, sx_bessel_zero, sx_hankel, sx_hankel_diff, sx_spherical, sx_y_zero_pair, BD_J, BD_Y, BZ_J, BZ_JP,
     BZ_Y, BZ_YP,
 )
-from core.special_bessel_z64 import z_airy, z_bessel, z_bessel_diff, z_spherical
+from core.special_bessel_z64 import z_airy, z_bessel, z_bessel_diff, z_spherical, z_y_zero
 from core.special_cylinder_d64 import sx_pbdv, sx_pbvv, sx_pbwa, sx_stirling2
 from core.special_elem_z64 import (
     z_digamma, z_erf, z_erf_zero, z_erfc, z_exp1, z_expi, z_expm1, z_fresnel, z_fresnel_zero, z_gamma, z_log1p, z_log_ndtr,
@@ -53,7 +53,7 @@ from core.special_elem_eval import (
     SX_MATHIEU_A, SX_MATHIEU_CEM, SX_NBDTR, SX_OBL_ANG1, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_PRO_CV,
     SX_PRO_RAD1, SX_ROOTS_CHEBYT, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_JACOBI, SX_SPH_HARM_Y,
     SX_SPH_LEGENDRE_P, SX_STIRLING2, SX_Y0_ZEROS, SX_ZERO_AT, SX_ZEROS_MERGE,
-    sx_is_five, sx_is_z, SX_AIRY_Z, SX_BDTRIK, SX_BER_ZEROS, SX_BESSEL_DIFF_Z, SX_BESSEL_Z, SX_CHNDTR, SX_DIGAMMA_Z, SX_DIRIC,
+    sx_is_five, sx_is_z, SX_ASSOC_LEGENDRE_Z, SX_PBDN_SEQ, SX_AIRY_Z, SX_BDTRIK, SX_BER_ZEROS, SX_BESSEL_DIFF_Z, SX_BESSEL_Z, SX_CHNDTR, SX_DIGAMMA_Z, SX_DIRIC,
     SX_ELLIPRC_Z, SX_ELLIPRD_Z, SX_ELLIPRF_Z, SX_ELLIPRG_Z, SX_ERF_Z, SX_ERF_ZEROS, SX_ERFC_Z, SX_EXP1_Z, SX_EXPI_Z,
     SX_EXPM1_Z, SX_FRESNEL_Z, SX_FRESNEL_ZEROS, SX_GAMMA_Z, SX_GDTRIA, SX_HYP0F1_Z, SX_HYPER_Z, SX_ITAIRY, SX_LMBDA,
     SX_LOG1P_Z, SX_LOG_NDTR_Z, SX_LOGGAMMA_Z, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MODFRESNELP, SX_NCFDTR, SX_NCTDTR,
@@ -83,10 +83,11 @@ from core.special_wave_d64 import (
     sx_mathieu, sx_mathieu_coefficient, sx_mathieu_modified, sx_mathieu_value, sx_spheroidal_angle, sx_spheroidal_radial,
     sx_spheroidal_second, sx_spheroidal_value,
 )
-from core.z64_words import Z64, z_of
+from core.z64_words import Z64, z_add, z_div, z_exp, z_mul, z_of, z_sqrt, z_sub, z_times
 
 comptime Wide = SIMD[DType.uint64, 4]
 comptime _THREE = UInt64(0x4008000000000000)
+comptime _QUARTER = UInt64(0x3FD0000000000000)
 #: 2^600 and 2^-512
 comptime _PAST = UInt64(0x6570000000000000)
 comptime _DOWN = UInt64(0x1FF0000000000000)
@@ -228,6 +229,8 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
         return Wide(sx_bessel_zero[BZ_J](a, i), sx_bessel_zero[BZ_JP](a, i), sx_bessel_zero[BZ_Y](a, i),
                     sx_bessel_zero[BZ_YP](a, i))
     elif OP == SX_Y0_ZEROS:
+        if not deq(b, D64_ZERO):  # the zeros off the axis
+            return z_y_zero(dto_int(a), i)
         var pair = sx_y_zero_pair(dto_int(a), i)
         return Wide(pair[0], D64_ZERO, pair[1], D64_ZERO)
     elif OP == SX_AI_ZEROS:
@@ -323,6 +326,17 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
     elif OP == SX_PBDV_SEQ:
         var order = dadd(a, dfrom_int(i))
         return _double(sx_pbdv(order, b) if deq(c, D64_ZERO) else sx_pbvv(order, b))
+    elif OP == SX_PBDN_SEQ:  # D_i(z), z = a + i b: D_k+1 = z D_k - k D_k-1 from exp(-z^2 / 4), D_k' = z D_k / 2 - D_k+1
+        var z = Z64(a, b)
+        var here = z_exp(z_times(z_mul(z, z), dneg(_QUARTER)))
+        var before = z_of(D64_ZERO)
+        for k in range(i):  # small-loop(the orders of one scalar)
+            var next = z_sub(z_mul(z, here), z_times(before, dfrom_int(k)))
+            before = here
+            here = next
+        var next = z_sub(z_mul(z, here), z_times(before, dfrom_int(i)))
+        var slope = z_sub(z_times(z_mul(z, here), D64_HALF), next)
+        return Wide(here[0], here[1], slope[0], slope[1])
     elif OP == SX_BDTRIK:
         return _single(sx_parameter(dto_int(d), a, b, c))
     elif OP == SX_CHNDTR:  # (x, df, nc), and p in the place of the unknown
@@ -504,6 +518,103 @@ def _walk_assoc(first: Int, last: Int, signed_m: Int, reach: Int, z: D64, outsid
                 _put(bend, single, d0, here + 2 * step)
 
 
+def _root_power(root: Z64, q: Int) -> Z64:
+    """root^q of a whole q, by its binary digits."""
+    var r = z_of(D64_ONE)
+    var base = root
+    var rest = abs(q)
+    while rest > 0:  # small-loop(the digits of q: at most twenty)
+        if (rest & 1) != 0:
+            r = z_mul(r, base)
+        base = z_mul(base, base)
+        rest >>= 1
+    return z_div(z_of(D64_ONE), r) if q < 0 else r
+
+
+@always_inline
+def _gegenbauer_step(here: Z64, before: Z64, k: Int, a: D64, z: Z64) -> Z64:
+    """C_k^(a)(z) from those of k - 1 and k - 2, k >= 1 (DLMF 18.9.1)."""
+    var top = z_times(z_mul(z, here), dmul(D64_TWO, dadd(dfrom_int(k - 1), a)))
+    var back = z_times(before, dadd(dfrom_int(k - 2), dmul(D64_TWO, a)))
+    return z_times(z_sub(top, back), ddiv(D64_ONE, dfrom_int(k)))
+
+
+@always_inline
+def _walk_assoc_z(first: Int, last: Int, signed_m: Int, reach: Int, z: Z64, outside: Bool, normalized: Bool, single: Bool,
+                  at: Int, row: Int, step: Int, d0: TailsP):
+    """`_walk_assoc` of a complex z: the root of 1 - z^2 is sqrt(1 - z) sqrt(1 + z), or that of z^2 - 1 `outside` sqrt(z - 1)
+    sqrt(z + 1), each principal, so the cuts are |z| > 1, or z < 1, on the real axis."""
+    var m = abs(signed_m)
+    var above = Z64(dsub(D64_ONE, z[0]), dneg(z[1]))
+    if outside:
+        above = Z64(dsub(z[0], D64_ONE), z[1])
+    var root = z_mul(z_sqrt(above), z_sqrt(Z64(dadd(z[0], D64_ONE), z[1])))
+    var negative = (m & 1) != 0 and signed_m >= 0 and not outside
+    var half_slope = z if outside else z_times(z, dneg(D64_ONE))
+    var power = _root_power(root, m)
+    var power2 = _root_power(root, m - 2) if reach > 0 and m > 0 else z_of(D64_ZERO)
+    var power4 = _root_power(root, m - 4) if reach > 1 and m > 0 and m != 2 else z_of(D64_ZERO)
+    var mm = dfrom_int(m)
+    var a0 = dadd(mm, D64_HALF)
+    var a1 = dadd(a0, D64_ONE)
+    var a2 = dadd(a0, D64_TWO)
+    var factor1 = dmul(D64_TWO, a0)
+    var factor2 = dmul(factor1, dmul(D64_TWO, a1))
+    var c0 = z_of(D64_ONE)
+    var c1 = c0
+    var c2 = c0
+    var b0 = z_of(D64_ZERO)
+    var b1 = b0
+    var b2 = b0
+    var scale = D64_ONE
+    for n in range(min(m, first), last + 1):  # small-loop(the degrees of one scalar: at most 10^6)
+        var value = z_of(D64_ZERO)
+        var slope = value
+        var bend = value
+        if n >= m:
+            var k = n - m
+            if k > 0:
+                var next = _gegenbauer_step(c0, b0, k, a0, z)
+                b0 = c0
+                c0 = next
+            if reach > 0 and k > 1:
+                var next = _gegenbauer_step(c1, b1, k - 1, a1, z)
+                b1 = c1
+                c1 = next
+            if reach > 1 and k > 2:
+                var next = _gegenbauer_step(c2, b2, k - 2, a2, z)
+                b2 = c2
+                c2 = next
+            if n == max(m, first):
+                scale = _signed(assoc_scale(n, m, signed_m < 0, normalized), negative)
+            elif n > first:
+                scale = assoc_scale_step(scale, n, m, signed_m < 0, normalized)
+            if n >= first:
+                value = z_times(z_mul(power, c0), scale)
+                if reach > 0:
+                    var one = z_times(c1, factor1) if k > 0 else z_of(D64_ZERO)
+                    slope = z_mul(power, one)
+                    if m > 0:
+                        slope = z_add(slope, z_times(z_mul(half_slope, z_mul(power2, c0)), mm))
+                    if reach > 1:
+                        var two = z_times(c2, factor2) if k > 1 else z_of(D64_ZERO)
+                        bend = z_mul(power, two)
+                        if m > 0:
+                            bend = z_add(bend, z_times(z_mul(half_slope, z_mul(power2, one)), dmul(D64_TWO, mm)))
+                            bend = z_add(bend, z_times(z_mul(power2, c0), _signed(mm, not outside)))
+                        if m > 0 and m != 2:
+                            bend = z_add(bend, z_times(z_mul(z_mul(z, z), z_mul(power4, c0)), dfrom_int(m * (m - 2))))
+                        bend = z_times(bend, scale)
+                    slope = z_times(slope, scale)
+        if n >= first:
+            var here = at + (n - first) * row
+            _put_pair(value[0], value[1], single, d0, here)
+            if reach > 0:
+                _put_pair(slope[0], slope[1], single, d0, here + step)
+            if reach > 1:
+                _put_pair(bend[0], bend[1], single, d0, here + 2 * step)
+
+
 @always_inline
 def _element_stacked[OP: Int](plan: TailsP, u: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
                               d3: TailsP):
@@ -516,7 +627,14 @@ def _element_stacked[OP: Int](plan: TailsP, u: Int, o0: TailsP, o1: TailsP, o2: 
     var word = Int(plan[TP_SEED])
     var reach = word >> 1
     var single = Int(plan[TP_OUT_F32]) != 0
-    var z = _operand(plan, 2, j, o2)
+    var z: D64
+    var beside = D64_ZERO  # the imaginary part
+    comptime if OP == SX_ASSOC_LEGENDRE_Z:
+        var both = _complex_operand(plan, 2, j, o2)
+        beside = both[1]
+        z = beside if disnan(beside) else both[0]
+    else:
+        z = _operand(plan, 2, j, o2)
     var other = _operand(plan, 3, j, o3)
     var row = orders * inner
     var step = max(degrees, 1) * row
@@ -535,12 +653,15 @@ def _element_stacked[OP: Int](plan: TailsP, u: Int, o0: TailsP, o1: TailsP, o2: 
             first = dto_int(n_word)
             m = dto_int(m_word)
         last = first
-    comptime if OP == SX_ASSOC_LEGENDRE_P:
+    comptime if OP == SX_ASSOC_LEGENDRE_P or OP == SX_ASSOC_LEGENDRE_Z:
         # the branch 2 or 3 (SciPy's words); NaN for another
         var outside = deq(other, _THREE)
         served = served and (outside or deq(other, D64_TWO))
         if served:
-            _walk_assoc(first, last, m, reach, z, outside, (word & 1) != 0, single, u, row, step, d0)
+            comptime if OP == SX_ASSOC_LEGENDRE_Z:
+                _walk_assoc_z(first, last, m, reach, Z64(z, beside), outside, (word & 1) != 0, single, u, row, step, d0)
+            else:
+                _walk_assoc(first, last, m, reach, z, outside, (word & 1) != 0, single, u, row, step, d0)
     else:
         comptime assert OP == SX_SPH_LEGENDRE_P or OP == SX_SPH_HARM_Y, "core/special_elem_wide.mojo: unknown stacked operation"
         if served:
@@ -555,6 +676,9 @@ def _element_stacked[OP: Int](plan: TailsP, u: Int, o0: TailsP, o1: TailsP, o2: 
                 _put_pair(D64_NAN, D64_NAN, single, d1, 2 * at + k)
             for k in range(4 if reach > 1 else 0):  # small-loop(the Hessian's)
                 _put_pair(D64_NAN, D64_NAN, single, d3, 4 * at + k)
+        elif OP == SX_ASSOC_LEGENDRE_Z:
+            for k in range(reach + 1):  # small-loop(the value and its derivatives)
+                _put_pair(D64_NAN, D64_NAN, single, d0, at + k * step)
         else:
             for k in range(reach + 1):  # small-loop(the value and its derivatives)
                 _put(D64_NAN, single, d0, at + k * step)

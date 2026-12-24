@@ -332,8 +332,9 @@ comptime SX_GDTRIA = 270
 comptime SX_GDTRIX = 271
 comptime SX_WRIGHT_BESSEL = 272
 comptime SX_LOG_WRIGHT_BESSEL = 273
+comptime SX_PBDN_SEQ = 274
 #: one past the public codes
-comptime SX_END = 274
+comptime SX_END = 275
 #: the kernels from SX_INNER on have no public code of their own: a call reaches them by an argument (exact=True, a complex
 #: z), chosen once at admission (`sx_exact_kernel`, `sx_complex_kernel`)
 comptime SX_INNER = 1000
@@ -381,7 +382,9 @@ comptime SX_SPHERICAL_Z = 1035
 comptime SX_AIRY_Z = 1036
 comptime SX_HYP0F1_Z = 1037
 comptime SX_HYPER_Z = 1038
-comptime SX_KERNEL_LIMIT = 1039
+#: the associated Legendre functions of a complex argument, a stacked kernel
+comptime SX_ASSOC_LEGENDRE_Z = 1039
+comptime SX_KERNEL_LIMIT = 1040
 
 comptime _THREE = UInt64(0x4008000000000000)
 #: the operands a function takes at most
@@ -634,13 +637,13 @@ def sx_is_indexed(op: Int) -> Bool:
     """Kernel `op` answers element i of a sequence its parameters define: a node of a Gauss rule, a zero, a number."""
     return (sx_is_rule(op) or (op >= SX_JN_ZEROS and op <= SX_BI_ZEROS) or op == SX_BERNOULLI
             or (op >= SX_PRO_CV_SEQ and op <= SX_MATHIEU_ODD_COEF) or (op >= SX_BER_ZEROS and op <= SX_FRESNEL_ZEROS)
-            or (op >= SX_LMBDA and op <= SX_PBVV_SEQ))
+            or (op >= SX_LMBDA and op <= SX_PBVV_SEQ) or op == SX_PBDN_SEQ)
 
 
 @always_inline
 def sx_is_z(op: Int) -> Bool:
     """Kernel `op` takes a complex argument by the step `sx_element_z` (core/special_elem_wide.mojo)."""
-    return op >= SX_ERF_Z and op < SX_KERNEL_LIMIT
+    return op >= SX_ERF_Z and op <= SX_HYPER_Z
 
 
 @always_inline
@@ -652,7 +655,8 @@ def sx_is_five(op: Int) -> Bool:
 @always_inline
 def sx_is_stacked(op: Int) -> Bool:
     """Kernel `op` answers its derivatives, or every degree and order, along leading axes of the result."""
-    return op == SX_ASSOC_LEGENDRE_P or op == SX_SPH_LEGENDRE_P or op == SX_SPH_HARM_Y or op == SX_LQN
+    return (op == SX_ASSOC_LEGENDRE_P or op == SX_SPH_LEGENDRE_P or op == SX_SPH_HARM_Y or op == SX_LQN
+            or op == SX_ASSOC_LEGENDRE_Z)
 
 
 @always_inline
@@ -680,7 +684,7 @@ def _group_newest(kernel: Int) -> Int:
         return 0
     if kernel <= SX_MATHIEU_ODD_COEF:
         return 13
-    if kernel <= SX_PBVV_SEQ:
+    if kernel <= SX_PBVV_SEQ or kernel == SX_PBDN_SEQ:
         return 14
     return 16 if kernel >= SX_CHNDTR and kernel <= SX_NCFDTRINC else 15
 
@@ -782,7 +786,7 @@ def sx_results(op: Int) -> Int:
         return 4
     if (op == SX_LQN or op == SX_ITJ0Y0 or op == SX_MATHIEU_CEM or (op >= SX_PRO_ANG1 and op <= SX_PBWA)
             or (op >= SX_MATHIEU_MODCEM1 and op <= SX_OBL_RAD2_CV) or op == SX_MODFRESNELP or op == SX_FRESNEL_ZEROS
-            or (op >= SX_LMBDA and op <= SX_PBVV_SEQ) or op == SX_FRESNEL_Z or op == SX_SHICHI_Z or op == SX_SICI_Z):
+            or (op >= SX_LMBDA and op <= SX_PBVV_SEQ) or op == SX_PBDN_SEQ or op == SX_FRESNEL_Z or op == SX_SHICHI_Z or op == SX_SICI_Z):
         return 2
     return 2 if op == SX_FRESNEL or op == SX_SHICHI or op == SX_SICI or op == SX_Y0_ZEROS or sx_is_rule(op) else 1
 
@@ -792,7 +796,7 @@ def sx_is_complex(op: Int) -> Bool:
     """Kernel `op` answers complex elements."""
     return (op == SX_WOFZ or (op >= SX_ERFCX_Z and op <= SX_DAWSN_Z) or op == SX_HANKEL1 or op == SX_H1VP
             or op == SX_Y0_ZEROS or op == SX_LAMBERTW or op == SX_SPH_HARM_Y or op == SX_KELVIN or op == SX_MODFRESNELP
-            or op == SX_ERF_ZEROS or op == SX_FRESNEL_ZEROS or sx_is_z(op))
+            or op == SX_ERF_ZEROS or op == SX_FRESNEL_ZEROS or op == SX_PBDN_SEQ or op == SX_ASSOC_LEGENDRE_Z or sx_is_z(op))
 
 
 @always_inline

@@ -54,6 +54,11 @@ comptime _INV_PI = bitcast[DType.uint64](Float64(0.3183098861837907))
 comptime _SQRT3 = bitcast[DType.uint64](Float64(1.7320508075688772))
 comptime _INV_SQRT3 = bitcast[DType.uint64](Float64(0.5773502691896258))
 comptime _HALF_SQRT3 = bitcast[DType.uint64](Float64(0.8660254037844386))
+#: log(3) / 2, and the starts of `z_y_zero`
+comptime _HALF_LOG_3 = bitcast[DType.uint64](Float64(0.5493061443340549))
+comptime _0_7 = bitcast[DType.uint64](Float64(0.7))
+comptime _0_8 = bitcast[DType.uint64](Float64(0.8))
+comptime _0_9 = bitcast[DType.uint64](Float64(0.9))
 #: Ai(0) = 3^(-2/3) / Gamma(2/3) and -Ai'(0) = 3^(-1/3) / Gamma(1/3)
 comptime _AI0 = bitcast[DType.uint64](Float64(0.3550280538878172))
 comptime _AIP0 = bitcast[DType.uint64](Float64(0.2588194037928068))
@@ -445,6 +450,44 @@ def z_bessel_diff(kind: Int, v: D64, z: Z64, order: D64) -> Z64:
         total = z_add(total, z_times(z_bessel(kind, dadd(dsub(v, order), dfrom_int(2 * k)), z), weight))
         scale = dmul(scale, D64_HALF)
     return z_times(total, _signed(scale, kind == ZB_K and (n & 1) != 0))
+
+
+def z_y_zero(which: Int, i: Int) -> ZFour:
+    """(zero number i from 0, value there) off the real axis, above it, by the distance from 0: `which` 0, a zero of Y_0 and Y_0'
+    there; 1, of Y_1 and Y_1' there; 2, of Y_1' and Y_1 there. Beside the negative axis's upper side Y_n is 2 i J_n + Y_n up to
+    a sign, whose zeros are about log(3) / 2 above those of J_n (of J_1'): Newton from there, and from beside them for the
+    first ones."""
+    var turn = dfrom_int(4 * i + 3)
+    if which == 1:
+        turn = dfrom_int(4 * i + 1)
+    elif which == 2:
+        turn = dfrom_int(4 * i - 1)
+    var z = Z64(dneg(dmul(dmul(turn, _QUARTER), D64_PI)), _HALF_LOG_3)
+    if which == 1 and i == 0:
+        z = Z64(dneg(D64_HALF), _0_8)
+    elif which == 2 and i <= 1:
+        z = Z64(D64_HALF, _0_9) if i == 0 else Z64(dneg(D64_TWO), _0_7)
+    var value = z_of(D64_ZERO)
+    for _ in range(40):  # small-loop(Newton's steps of one scalar: some five)
+        var y0 = z_bessel(ZB_Y, D64_ZERO, z)
+        var y1 = z_bessel(ZB_Y, D64_ONE, z)
+        var here = y0
+        var slope = z_neg(y1)
+        value = slope
+        if which >= 1:
+            here = y1
+            slope = z_sub(y0, z_div(y1, z))
+            value = slope
+        if which == 2:  # Y_1'' = -Y_1' / z - (1 - 1 / z^2) Y_1
+            here = slope
+            value = y1
+            var rest = z_sub(z_of(D64_ONE), z_div(z_of(D64_ONE), z_mul(z, z)))
+            slope = z_neg(z_add(z_div(here, z), z_mul(rest, y1)))
+        var step = z_div(here, slope)
+        if dle(z_spread(step), dmul(z_spread(z), _FACTOR_STOP)):
+            break
+        z = z_sub(z, step)
+    return ZFour(z[0], z[1], value[0], value[1])
 
 
 # ---------------------------------------------------------------- spherical Bessel functions
