@@ -205,8 +205,8 @@ def member_host_handed_flags(family: Int) -> Int:
     host admission tests X (`member_host_admit`), so the member tests the slot on the device (core/member_device_io.mojo
     `member_handoff_enter`); nothing for the families whose entries test the words they receive (the forests, the
     kernel SVMs, the Gaussian processes, NearestCentroid and the label propagations), that take missing values (the
-    boosted trees), that read no X (the dummies) or whose members make their own admission (the meta-estimators hand the
-    flag on: ensemble/ensemble_member.mojo)."""
+    boosted trees), that read no X (the dummies) or whose host admission makes no test of a prediction's X either (the
+    meta-estimators)."""
     if (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR
             or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM
             or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_KERNEL_RIDGE

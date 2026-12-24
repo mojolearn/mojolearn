@@ -50,7 +50,7 @@ from core.transport_abi import (
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
     XP_DEV_TAKE_ROWS,
 )
-from core.fold_x_word import fold_x_word
+from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
 # included (one slot lookup and one atomic add per note; a note is once per hand-off, never per row), so
 # checks/native_tests/w25_pipeline.mojo asserts "no host crossing between device steps" in the unit front too.
@@ -102,6 +102,17 @@ def member_x_word(view: MemberMatrix) -> Int:
     """The address word an entry reads for `view` (module note): THE FOLD X WORD of a hand-off slot, else the host
     address."""
     return fold_x_word(view.data) if view.home == MEMBER_HOME_HANDOFF else view.data
+
+
+@always_inline
+def member_word_view(word: Int, rows: Int, cols: Int) -> MemberMatrix:
+    """`member_x_word` turned back: the float32 rows at the address word `word`, a hand-off view when it names a slot. A
+    meta-estimator that was handed a slot hands it to its members so (lane w833; ensemble/ensemble_member.mojo)."""
+    var view = MemberMatrix(word, rows, cols)
+    if word < 0:
+        view.data = fold_x_slot(word)
+        view.home = MEMBER_HOME_HANDOFF
+    return view
 
 
 @always_inline

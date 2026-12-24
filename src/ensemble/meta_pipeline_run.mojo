@@ -67,7 +67,7 @@ from core.prep_kinds import PREP_KIND_SC_POINTWISE
 from core.member_notices import member_notices_take, member_notice_add, MEMBER_NOTICE_HOST_STEP
 from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_is_handoff, member_handoff_new, member_handoff_route,
-    member_handoff_routes_match, member_handoff_read_view, member_handoffs_free,
+    member_handoff_routes_match, member_handoff_read_view, member_handoffs_free, member_word_view,
 )
 from core.host_parallel import host_parallelize
 from core.native_unit_os_threads_run import native_unit_cores
@@ -681,7 +681,8 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
         raise Error("TypeError: a Pipeline member reads whole host views (no row or column index)")
     if not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a Pipeline member reads X as a dense host float32 view")
-    var cur = MemberMatrix(call.x.data, call.x.rows, call.x.cols)
+    # the caller's rows, or the slot a prediction was handed (lane w833), which the first fitted step reads
+    var cur = member_word_view(call.x.data, call.x.rows, call.x.cols)
     if last < 0:
         pipe_x_into(call.x, call.dst)  # every step passthrough: transform(X) is X
         call.out_cols = call.x.cols

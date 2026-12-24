@@ -3558,8 +3558,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # query rows from a slot (neighbors/estimator.mojo, cluster/space_tree_device.mojo). Not where X is read on the
         # host first: fingerprint words, the rows moved by metric_params, Jensen-Shannon's sign test, cosine's zero rows
         var handed = 0
-        if (fp_words == 0 and not kind[].space.on() and kind[].metric != KNN_DIST_JS and kind[].metric != KNN_DIST_COSINE
-                and member_handoff_route(call[].route)):
+        if (fp_words == 0 and kind[].space.form == MSPACE_FORM_NONE and kind[].metric != KNN_DIST_JS
+                and kind[].metric != KNN_DIST_COSINE and member_handoff_route(call[].route)):
             handed = MEMBER_DEVICE_X_PREDICT
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words | handed
     if operation == MEMBER_OP_NEW:

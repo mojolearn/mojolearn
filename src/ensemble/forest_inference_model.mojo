@@ -188,7 +188,8 @@ struct ForestIOWorkspace(Defaultable, Movable):
                 raise e
             self.input_len = n
         try:
-            ctx.enqueue_copy(dst_buf=self.input.value().create_sub_buffer[DType.float32](0, n), src_ptr=x)
+            # host rows, or a hand-off slot's (lane w833: a meta-estimator handed a slot stages it once for its members)
+            fold_x_fill(ctx, self.input.value().create_sub_buffer[DType.float32](0, n), Int(x), n)
             if not device_all_finite(ctx, self.input.value(), n):
                 ctx.synchronize()
                 return False

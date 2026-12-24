@@ -32,6 +32,7 @@ from core.member_abi import (
     MEMBER_GIL_DOOR,
 )
 from core.member_convert import member_convert
+from core.member_device_io import member_word_view
 from checks.numerics import identical_mul64
 from core.member_notices import member_notices_take
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
@@ -212,7 +213,7 @@ def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64]
     """TransformedTargetRegressor.predict (module note) into the caller's dst (the dtype OUTPUTS answered)."""
     var n = call.x.rows
     var reg = member_call_staged(plans[0], states[0])
-    reg.x = call.x
+    reg.x = member_word_view(call.x.data, call.x.rows, call.x.cols)  # (or the slot the caller handed: lane w833)
     if words[TTR_TRANSFORMER] == 0.0:
         reg.dst = call.dst
         _ = member_call(plans[0].member, MEMBER_OP_PREDICT, reg)
