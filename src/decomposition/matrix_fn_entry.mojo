@@ -344,9 +344,11 @@ def _frechet[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         order = 2 * n
         for k in range(items if n > 0 else 0):  # driver-loop: over the stack's pairs
             forms.append(mx_real_words(a, mx_parts(a, srcs[k], n, n)))
-            srcs[k] = Int(forms[len(forms) - 1].unsafe_ptr())
             forms.append(mx_real_words(a, mx_parts(a, dirs[k], n, n)))
-            dirs[k] = Int(forms[len(forms) - 1].unsafe_ptr())
+        # (the addresses are taken once the list has stopped growing)
+        for k in range(items if n > 0 else 0):  # driver-loop: over the stack's pairs
+            srcs[k] = Int(forms[2 * k].unsafe_ptr())
+            dirs[k] = Int(forms[2 * k + 1].unsafe_ptr())
     if n > 0 and q[0] == 1:
         mf_frechet(a, srcs, dirs, order, exps, made, want)
     elif n > 0:
