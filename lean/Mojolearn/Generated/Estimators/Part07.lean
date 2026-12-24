@@ -2588,7 +2588,7 @@ structure Params where
   covarsWeight : Arg := .unset
   /-- Decoder used by predict and decode: 'viterbi' or 'map'. One of: "viterbi", "map". Default: `"viterbi"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Seed of the drawn start and transition probabilities and of the k-means centres a fit begins from; None is the fixed seed 0, the same fit on every call. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Largest number of Baum-Welch iterations. Default: `10`. -/
   nIter : Arg := .unset

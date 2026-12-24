@@ -65,3 +65,4 @@ nn_sequential.json	method	*	read-by-entry	not an algorithm: the name of the esti
 lm_causal.json	method	*	read-by-entry	not an algorithm: the name of the model's method a check calls, read by the check
 functions/check.json	method	*	read-by-entry	not an algorithm: the name of the estimator's method the check calls, read by the check
 functions/check_model.json	method	*	read-by-entry	not an algorithm: the name of the model's method the check calls, read by the check
+functions/sparse_linalg_direct.json	ord	f|fro	alias	SciPy takes both spellings of the Frobenius norm

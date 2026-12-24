@@ -8,6 +8,7 @@ function varargout = splint(varargin)
 %     b: The upper end (float, required).
 %     k: The degree (the third item of Python's tck) (int, required).
 %     full_output: 0 only: the integral alone (int|bool, default 0).
+%     extrapolate: What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate) (bool|str, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: integral
 %

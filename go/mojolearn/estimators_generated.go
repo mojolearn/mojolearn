@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 870282592211475709
+const schemaHash int64 = 86868831540245459
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -55187,7 +55187,7 @@ type GaussianHMMParams struct {
 	CovarsPrior    Opt[float64] `ml:"covars_prior"`    // Inverse-gamma prior on the variances (hmmlearn's MAP update). Default: 0.01.
 	CovarsWeight   Opt[float64] `ml:"covars_weight"`   // Weight of the inverse-gamma prior on the variances. Default: 1.
 	Algorithm      Opt[string]  `ml:"algorithm"`       // Decoder used by predict and decode: 'viterbi' or 'map'. One of 'viterbi', 'map'. Default: 'viterbi'.
-	RandomState    Opt[Value]   `ml:"random_state"`    // Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState    Opt[Value]   `ml:"random_state"`    // Seed of the drawn start and transition probabilities and of the k-means centres a fit begins from; None is the fixed seed 0, the same fit on every call. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NIter          Opt[int]     `ml:"n_iter"`          // Largest number of Baum-Welch iterations. Default: 10.
 	Tol            Opt[float64] `ml:"tol"`             // The fit stops when the log-likelihood gains less than this. Default: 0.01.
 	Verbose        Opt[bool]    `ml:"verbose"`         // Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit). Default: False.

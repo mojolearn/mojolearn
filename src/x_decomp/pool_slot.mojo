@@ -58,7 +58,7 @@ struct _Pool(Defaultable, Movable):
         self.trimming = False
 
 
-comptime X_DECOMP_POOL = SharedSlot[_Pool, "MojolearnXDecompPoolV2", 2]
+comptime X_DECOMP_POOL = SharedSlot[_Pool, "MojolearnXDecompPoolV3", 3]
 
 
 def pool_buffer(id: Int, n: Int) raises -> DeviceBuffer[DType.float32]:

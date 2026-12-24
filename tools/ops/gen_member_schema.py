@@ -4313,8 +4313,10 @@ def parse_json(path):
         for key, value in pairs:
             if key in out:
                 problem(path.name, "the key %r appears twice in one object (rule zero)" % key)
-            if key.startswith("_"):
-                # keys starting with "_" are the generator's own (`_keys` skips them on every later check)
+            if key.startswith("_") and "." not in key:
+                # keys starting with "_" are the generator's own (`_keys` skips them on every later check); a
+                # flattened state_dict key of a verify test's data ("_last_lr.0", torch's own name) holds a "."
+                # and is data, never a schema key
                 problem(path.name, "the key %r starts with '_', which only the generator writes (rule zero)" % key)
             out[key] = value
         return out

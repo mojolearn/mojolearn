@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table nnscvi 870282592211475709 5e670b38c40dc214398cdb8fb90da87f27351aecf55d4938962075082a389cdd
+MOJOLEARN-VERIFY-DATA 2 table nnscvi 86868831540245459 17d218a03cdb8413f6594ebec7bfaf345f851d56adfd6a14cbd08ea28196ea5f
 unit 6
 nnscvi
 layout 10
 4282355162
 lanes 1
-7
-reach 517
+8
+reach 525
 SCVI
 SCVI.load
 X
@@ -41,6 +41,7 @@ nb
 none
 overwrite
 params_
+poisson
 random_state
 save
 train_size
@@ -50,8 +51,8 @@ use_observed_lib_size
 variance
 y_pred
 y_true
-pool 919
-s8:n_hiddens8:n_latents10:max_epochss10:batch_sizes12:random_states7:params_s8:n_genes_s8:n_batch_s9:n_labels_s9:n_epochs_s14:n_features_in_s11:loss_curve_s10:train_sizes14:early_stoppings18:n_epochs_kl_warmups15:gene_likelihoods14:use_layer_norms14:use_batch_norms19:latent_distributions21:use_observed_lib_sizes8:dir_paths24:{verify_dir}/cover2-scvis9:overwrites9:SCVI.loadh144:00000000000000000000803f0000803f0000000000000000000000000000803f00000000000000400000803f0000803f0000803f0000004000000000000000000000803f000000400000404000004040000080400000804000004040000040400000404000008040000040400000a0400000804000008040000080400000a0400000404000004040000080400000a040s12:dropout_rateh16:0000803f000000400000a04000002041s12:library_sizes10:expressionh48:0000803f000000400000a0400000000000004040000040400000000000008040000000400000e0400000c0400000803fs24:{verify_dir}/judged-scvis26:metrics.mean_squared_errors8:variance
+pool 929
+s8:n_hiddens8:n_latents10:max_epochss10:batch_sizes12:random_states7:params_s8:n_genes_s8:n_batch_s9:n_labels_s9:n_epochs_s14:n_features_in_s11:loss_curve_s10:train_sizes14:early_stoppings18:n_epochs_kl_warmups15:gene_likelihoods14:use_layer_norms14:use_batch_norms19:latent_distributions21:use_observed_lib_sizes8:dir_paths24:{verify_dir}/cover2-scvis9:overwrites9:SCVI.loadh144:00000000000000000000803f0000803f0000000000000000000000000000803f00000000000000400000803f0000803f0000803f0000004000000000000000000000803f000000400000404000004040000080400000804000004040000040400000404000008040000040400000a0400000804000008040000080400000a0400000404000004040000080400000a040s12:dropout_rateh16:0000803f000000400000a04000002041s12:library_sizes10:expressionh48:0000803f000000400000a0400000000000004040000040400000000000008040000000400000e0400000c0400000803fs24:{verify_dir}/judged-scvis26:metrics.mean_squared_errors8:variances7:poisson
 row 562
 0
 i4282355162;s4:SCVIi0;s0:i0;i1;i0;i7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i59;i1;i44;t66;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t76;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t87;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t98;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t110;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t122;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t140;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;.
@@ -73,3 +74,6 @@ i4282355162;s20:identity.judged.scvii0;s0:i0;i1;i0;i12;s4:SCVIi13;s0:i7;t0;i8;i0
 row 892
 0
 i4282355162;s25:identity.judged.scvi-loadi0;s0:i0;i1;i0;i12;s4:SCVIi13;s0:i7;t0;i8;i0;i4;i7;t11;i8;i0;i2;i7;t22;i8;i0;i1;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i22;s3:fiti7;s1:Xi0;i2;i6;i2;i1;i1;t750;.i22;s25:get_latent_representationi14;i1;i7;s1:Xi0;i2;i6;i2;i1;i1;t750;.i22;s4:savei2;t312;i3;i3;t850;i2;t351;i3;i2;i1;.i22;s0:i17;t363;i2;t312;i3;i3;t850;.i22;s25:get_latent_representationi14;i1;i9;i3;i7;s1:Xi0;i2;i6;i2;i1;i1;t750;.i22;s0:i16;t878;i7;s6:y_truei-8;i0;i1;i0;h0:i12;i1;i13;s2:#0i7;s6:y_predi-8;i0;i1;i0;h0:i12;i4;i13;s2:#0i8;i1;i10;i1;.i23;i5;i44;s0:i45;i2;i46;i1;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:latenti45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i2;i51;i-1;i51;i-1;i44;s6:latenti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s4:meani45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t908;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i1;i52;i1;i52;i1;i52;i1;.
+row 583
+0
+i4282355162;s28:identity.judged.scvi-poissoni0;s0:i0;i1;i0;i12;s4:SCVIi13;s0:i7;t0;i8;i0;i2;i7;t11;i8;i0;i1;i7;t22;i8;i0;i1;i7;t36;i8;i0;i4;i7;t50;i8;i0;i0;i7;t155;i8;i1;d1;i7;t668;i8;i1;d0;i7;t209;i8;i3;t919;i22;s3:fiti7;s1:Xi0;i2;i4;i1;i1;i1;t684;.i22;s25:get_normalized_expressioni2;t720;i3;i3;s6:latenti7;s1:Xi0;i2;i4;i1;i1;i1;t684;i8;i1;i10;i1;.i23;i1;i44;s0:i45;i2;i46;i4;i43;d1;i43;d2;i43;d5;i43;d10;i47;x3f1a36e2eb1c432di48;s0:i49;i-1;i50;i-1;i44;t736;i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;t736;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i1;i52;i1;.

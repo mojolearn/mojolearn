@@ -120,7 +120,7 @@ struct QmcTable(Copyable, Movable):
 
     def at(self) -> QmcWP:
         """The words on the host; the caller names the table again after the last read."""
-        return QmcWP(unsafe_from_address=Int(self.words[].unsafe_ptr()))
+        return self.words[].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
     def wide(self) -> Bool:
         """Whether it is a Sobol sequence of more than 32 bits, as a table or as its plan. Once per call."""

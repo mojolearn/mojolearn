@@ -259,5 +259,6 @@ import Mojolearn.Generated.Functions.Part28
 import Mojolearn.Generated.Functions.Part29
 import Mojolearn.Generated.Functions.Part30
 import Mojolearn.Generated.Frozen
+import Mojolearn.Generated.Objects
 import Mojolearn.Generated.Constructors
 import Mojolearn.Generated.Verify

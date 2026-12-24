@@ -4,7 +4,7 @@ function varargout = ppoly_antiderivative(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     c: an array (F64).
 %     x: an array (F64).
-%     nu: How many times, at most 64 (int, default 1).
+%     nu: How many times, at most 64; a negative number is the derivative's order (int, default 1).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: c, x
 %

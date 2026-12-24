@@ -1,11 +1,11 @@
 function varargout = bspline_design_matrix(varargin)
-%BSPLINE_DESIGN_MATRIX  The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
+%BSPLINE_DESIGN_MATRIX  The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate is True (the end pieces) or 'periodic'. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
 %   [data, indices, indptr, shape] = mojolearn.interpolate.bspline_design_matrix(x, t, k, extrapolate, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64).
 %     t: an array (F64).
 %     k: The degree (int, required).
-%     extrapolate: Whether the end pieces serve points outside (bool, default false).
+%     extrapolate: Whether the end pieces serve points outside; 'periodic' takes the place each has in [t[k], t[n]] repeated (bool|str, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: data, indices, indptr, shape
 %

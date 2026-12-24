@@ -7,7 +7,7 @@ function varargout = splev(varargin)
 %     c: an array (F64).
 %     k: The degree (the third item of Python's tck) (int, required).
 %     der: The order of the derivative, from 0 to k (int, default 0).
-%     ext: What lies outside the knots: 0, 1, 2 or 3 (int, default 0).
+%     ext: What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const' (str|int, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y
 %

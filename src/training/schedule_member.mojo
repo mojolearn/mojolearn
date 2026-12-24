@@ -79,7 +79,7 @@ per configure (`_schedule_into`). A standalone `scheduler.step()` costs one clos
 parameter group (one member call of the optimizer for all groups; ReduceLROnPlateau also one read of the groups'
 current rates, as torch's `_reduce_lr` reads them); its lists are the slot's, kept (no allocation after construction).
 
-SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnScheduleMemberStoreV4`
+SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnScheduleMemberStoreV5`
 (core/member_store.mojo; V4: the slot holds its optimizer's rates, counters and settings, lane w662).
 """
 from std.memory import bitcast
@@ -326,7 +326,7 @@ struct ScheduleSlot(Movable, Defaultable):
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo. V4 (lane w662): the slot holds the optimizer's
 # rate words, the counters and the fit's settings (Movable only: OptimRates is not copyable); V3 shipped in 0.9.1.
-comptime _STORE = MemberStore[ScheduleSlot, "MojolearnNnScheduleMemberStoreV4", 4, "NN_SCHEDULE", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[ScheduleSlot, "MojolearnNnScheduleMemberStoreV5", 5, "NN_SCHEDULE", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[ScheduleSlot, MutUntrackedOrigin]
 
 

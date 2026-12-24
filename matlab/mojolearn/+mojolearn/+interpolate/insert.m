@@ -8,6 +8,7 @@ function varargout = insert(varargin)
 %     k: The degree (the third item of Python's tck) (int, required).
 %     m: How many times, at most 1024 (int, default 1).
 %     per: Whether the spline is periodic: its knots and coefficients at each end then follow the other end's (int|bool, default 0).
+%     extrapolate: A BSpline's own word for the same: 'periodic' is per=1 (SciPy's BSpline.insert_knot), the others change nothing (bool|str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: t, c, k
 %

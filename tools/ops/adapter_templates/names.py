@@ -38,7 +38,7 @@ import zlib
 LANGS = ("cpp", "go", "julia", "lean", "matlab", "mojo", "python", "r", "rust")
 
 #: THE KINDS of identifier (the check's words; a template names the kind of each identifier it yields)
-DEFINITION_KINDS = ("estimator", "method", "function", "constant", "module", "attribute", "type", "file")
+DEFINITION_KINDS = ("estimator", "method", "function", "constant", "module", "attribute", "type", "file", "object")
 VALUE_KINDS = ("param", "keyword", "field", "key", "local", "case_field")
 KINDS = DEFINITION_KINDS + VALUE_KINDS
 

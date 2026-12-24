@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 870282592211475709,
+ "schema_hash": 86868831540245459,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -14764,6 +14764,10 @@
     {
      "name": "args",
      "optional": true
+    },
+    {
+     "name": "tcrit",
+     "optional": true
     }
    ],
    "outputs": [
@@ -14796,6 +14800,10 @@
     },
     {
      "name": "wvar",
+     "optional": true
+    },
+    {
+     "name": "wopts_chebmo",
      "optional": true
     }
    ],
@@ -15052,6 +15060,10 @@
     {
      "name": "x",
      "optional": false
+    },
+    {
+     "name": "wi",
+     "optional": true
     }
    ],
    "outputs": [
@@ -15066,6 +15078,88 @@
   },
   {
    "path": "interpolate.krogh_interpolate",
+   "arrays": [
+    {
+     "name": "xi",
+     "optional": false
+    },
+    {
+     "name": "yi",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "y",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.barycentric_weights",
+   "arrays": [
+    {
+     "name": "xi",
+     "optional": false
+    },
+    {
+     "name": "wi",
+     "optional": true
+    },
+    {
+     "name": "yi",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "wi",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.barycentric_derivatives",
+   "arrays": [
+    {
+     "name": "xi",
+     "optional": false
+    },
+    {
+     "name": "yi",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "wi",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "y",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.krogh_derivatives",
    "arrays": [
     {
      "name": "xi",
@@ -15138,58 +15232,6 @@
    ]
   },
   {
-   "path": "interpolate.griddata",
-   "arrays": [
-    {
-     "name": "points",
-     "optional": false
-    },
-    {
-     "name": "values",
-     "optional": false
-    },
-    {
-     "name": "xi",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "y",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "interpolate.nearest_nd_interpolator",
-   "arrays": [
-    {
-     "name": "x",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    },
-    {
-     "name": "xi",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "y",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "interpolate.rbf_interpolator",
    "arrays": [
     {
@@ -15220,7 +15262,7 @@
    ]
   },
   {
-   "path": "interpolate.interp1d",
+   "path": "interpolate.interp1d_values",
    "arrays": [
     {
      "name": "x",
@@ -15604,6 +15646,476 @@
     },
     {
      "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.bpoly_derivative",
+   "arrays": [
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.bpoly_antiderivative",
+   "arrays": [
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.bpoly_integrate",
+   "arrays": [
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "integral",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.piece_coefficients",
+   "arrays": [
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.spline_coefficients",
+   "arrays": [
+    {
+     "name": "t",
+     "optional": false
+    },
+    {
+     "name": "c",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "k",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.linear_nd_fit",
+   "arrays": [
+    {
+     "name": "points",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "simplices",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "neighbors",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.clough_tocher_2d_fit",
+   "arrays": [
+    {
+     "name": "points",
+     "optional": false
+    },
+    {
+     "name": "values",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "simplices",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "neighbors",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "gradients",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.barycentric_add_xi",
+   "arrays": [
+    {
+     "name": "xi",
+     "optional": false
+    },
+    {
+     "name": "yi",
+     "optional": false
+    },
+    {
+     "name": "xi_new",
+     "optional": false
+    },
+    {
+     "name": "yi_new",
+     "optional": false
+    },
+    {
+     "name": "wi",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "xi",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "yi",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "wi",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.ppoly_extend",
+   "arrays": [
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "c_new",
+     "optional": false
+    },
+    {
+     "name": "x_new",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.bpoly_extend",
+   "arrays": [
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "c_new",
+     "optional": false
+    },
+    {
+     "name": "x_new",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.bspline_basis_element",
+   "arrays": [
+    {
+     "name": "t",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "k",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.bspline_from_power_basis",
+   "arrays": [
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "k",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.spline_knots",
+   "arrays": [
+    {
+     "name": "t",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "knots",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.spline_coeffs",
+   "arrays": [
+    {
+     "name": "t",
+     "optional": false
+    },
+    {
+     "name": "c",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "coeffs",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.spline_residual",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "t",
+     "optional": false
+    },
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "residual",
      "kind": "data",
      "dtype": "F64",
      "rank": 1,
@@ -16112,7 +16624,62 @@
    ]
   },
   {
-   "path": "interpolate.univariate_spline",
+   "path": "interpolate.univariate_spline_fit",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    },
+    {
+     "name": "t",
+     "optional": true
+    },
+    {
+     "name": "c",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "k",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "residual",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "interpolate.interpolated_univariate_spline_fit",
    "arrays": [
     {
      "name": "x",
@@ -16159,54 +16726,7 @@
    ]
   },
   {
-   "path": "interpolate.interpolated_univariate_spline",
-   "arrays": [
-    {
-     "name": "x",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    },
-    {
-     "name": "w",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "t",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "c",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "k",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "residual",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "interpolate.lsq_univariate_spline",
+   "path": "interpolate.lsq_univariate_spline_fit",
    "arrays": [
     {
      "name": "x",
@@ -25928,6 +26448,10 @@
     {
      "name": "x0",
      "optional": false
+    },
+    {
+     "name": "initial_simplex",
+     "optional": true
     }
    ],
    "outputs": [
@@ -26341,6 +26865,24 @@
      "name": "smode",
      "kind": "data",
      "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "optimize.fmin_cobyla",
+   "arrays": [
+    {
+     "name": "x0",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }
@@ -32373,6 +32915,393 @@
      "dtype": "F32",
      "rank": 1,
      "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.spsolve",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.splu",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "L",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    },
+    {
+     "name": "U",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    },
+    {
+     "name": "perm_r",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "perm_c",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "execution",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.spilu",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "L",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    },
+    {
+     "name": "U",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    },
+    {
+     "name": "perm_r",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "perm_c",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "execution",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.factorized",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "L",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    },
+    {
+     "name": "U",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    },
+    {
+     "name": "perm_r",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "perm_c",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "shape",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "execution",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.splu_solve",
+   "arrays": [
+    {
+     "name": "L",
+     "optional": false
+    },
+    {
+     "name": "U",
+     "optional": false
+    },
+    {
+     "name": "perm_r",
+     "optional": false
+    },
+    {
+     "name": "perm_c",
+     "optional": false
+    },
+    {
+     "name": "rhs",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.spsolve_triangular",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.inv",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Ainv",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.expm",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "expm",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.norm",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "n",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.onenormest",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "est",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "v",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "w",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.spbandwidth",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "below",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "above",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.matrix_power",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Ap",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": true
     }
    ]
   },

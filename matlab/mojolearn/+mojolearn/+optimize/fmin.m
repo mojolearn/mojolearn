@@ -3,6 +3,7 @@ function varargout = fmin(varargin)
 %   [xopt, fopt, iter, funcalls, warnflag] = mojolearn.optimize.fmin(func, x0, args, xtol, ftol, maxiter, maxfun, full_output, disp, retall, callback, initial_simplex, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32).
+%     initial_simplex: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
 %     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
 %     xtol: The tolerance on x, as the method's option of minimize (float, default 0.0001).
@@ -13,7 +14,6 @@ function varargout = fmin(varargin)
 %     disp: Must be 0 (SciPy's default, 1, prints) (int, default 0).
 %     retall: Must be 0: the iterates are not kept (int, default 0).
 %     callback: SciPy's callback: only None is taken (None, default null).
-%     initial_simplex: SciPy's own first simplex: only None is taken (None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: xopt, fopt, iter, funcalls, warnflag

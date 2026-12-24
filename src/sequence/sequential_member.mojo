@@ -613,7 +613,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
 # layout change takes a new name and version together); V6 (rt4r2-walk): fit_form; V8 (lane w677, S6; audit w677a: bn_shift): bn_base, and the
 # description's records' module / path / suffix (autograd/sequential_describe.mojo SeqLayer); with them the layout
 # changes lanes w640 / w640b made without a bump (SeqDesc's declared / layout / layout_by, the slot's training word)
-comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV8", 8, "Sequential", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV9", 9, "Sequential", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 

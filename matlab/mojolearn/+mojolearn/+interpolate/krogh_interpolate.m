@@ -5,7 +5,7 @@ function varargout = krogh_interpolate(varargin)
 %     xi: an array (F64).
 %     yi: an array (F64).
 %     x: an array (F64).
-%     der: The order of the derivative, 0 for the value, at most 15 (one a call) (int, default 0).
+%     der: The order of the derivative, 0 for the value (one a call); from as many as there are nodes on it is zero (int, default 0).
 %     axis: The axis of the values that runs along the places (int, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y

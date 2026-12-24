@@ -1,5 +1,5 @@
 function varargout = firls(varargin)
-%FIRLS  Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Bands that do not determine the taps are refused. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
+%FIRLS  Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Where the bands do not determine the taps, the smallest ones of all that do as well are the answer. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
 %   [taps] = mojolearn.signal.firls(numtaps, bands, desired, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     numtaps: The number of taps of the filter (int, required).

@@ -67,6 +67,9 @@ type ScorecardKSResult = Outputs
 // LogitInferenceResults is Python's LogitInferenceResults: the outputs of logistic_inference by name.
 type LogitInferenceResults = Outputs
 
+// SuperLU is Python's SuperLU: the outputs of sparse.linalg.splu by name.
+type SuperLU = Outputs
+
 // ConvexHullResult is Python's ConvexHullResult: the outputs of spatial.ConvexHull by name.
 type ConvexHullResult = Outputs
 
@@ -7718,7 +7721,7 @@ func IntegrateSimpsonDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateSolveIvp = &function{path: "integrate.solve_ivp", forms: []outputForm{{name: "t", nested: true}, {name: "y", nested: true}, {name: "t_events", nested: true}, {name: "y_events", nested: true}}}
 
-// IntegrateSolveIvp is integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5). Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian; 'LSODA' is refused; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+// IntegrateSolveIvp is integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
 // Its arrays: tSpan (F64); y0 (F32); tEval (F64, nil: not given); args (F32, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
 // Its options: IntegrateSolveIvpFun, IntegrateSolveIvpMethod, IntegrateSolveIvpDenseOutput, IntegrateSolveIvpEvents, IntegrateSolveIvpVectorized, IntegrateSolveIvpFirstStep, IntegrateSolveIvpMaxStep, IntegrateSolveIvpRtol, IntegrateSolveIvpAtol, IntegrateSolveIvpJac, IntegrateSolveIvpJacSparsity, IntegrateSolveIvpLband, IntegrateSolveIvpUband, IntegrateSolveIvpMinStep, IntegrateSolveIvpNumericMode, IntegrateSolveIvpDevice.
 // It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data).
@@ -7732,7 +7735,7 @@ func IntegrateSolveIvpFun(v Estimator) Option { return With("fun", Nested(v)) }
 // IntegrateSolveIvpFunNone sets fun to None.
 func IntegrateSolveIvpFunNone() Option { return With("fun", None()) }
 
-// IntegrateSolveIvpMethod sets method: 'RK45', 'RK23', 'DOP853', 'Radau' or 'BDF'. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF'. Default: 'RK45'.
+// IntegrateSolveIvpMethod sets method: 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'. Default: 'RK45'.
 func IntegrateSolveIvpMethod(v string) Option { return With("method", Str(v)) }
 
 // IntegrateSolveIvpDenseOutput sets dense_output: Must be False: t_eval gives the interpolant's values at any times. Default: False.
@@ -7768,14 +7771,23 @@ func IntegrateSolveIvpJac(v Value) Option { return With("jac", v) }
 // IntegrateSolveIvpJacSparsity sets jac_sparsity (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's sparsity structure of a finite-difference Jacobian: only None is taken. Default: None.
 func IntegrateSolveIvpJacSparsity(v Value) Option { return With("jac_sparsity", v) }
 
-// IntegrateSolveIvpLband sets lband (None: give a Value, such as Int, Float, Str, Dict or None): An option of SciPy's 'LSODA': only None is taken. Default: None.
-func IntegrateSolveIvpLband(v Value) Option { return With("lband", v) }
+// IntegrateSolveIvpLband sets lband: 'LSODA' only: the Jacobian's band. Its entry [i, j] is taken as 0 unless j - uband <= i <= j + lband; None for both is a dense Jacobian, and None for one is 0. With a band jac's program answers SciPy's packed form, (lband + uband + 1) * n values, a row a diagonal: d f_i / d y_j at [i - j + uband, j]; an array jac stays (n, n). Default: None.
+func IntegrateSolveIvpLband(v int64) Option { return With("lband", Int(v)) }
 
-// IntegrateSolveIvpUband sets uband (None: give a Value, such as Int, Float, Str, Dict or None): An option of SciPy's 'LSODA': only None is taken. Default: None.
-func IntegrateSolveIvpUband(v Value) Option { return With("uband", v) }
+// IntegrateSolveIvpLbandNone sets lband to None.
+func IntegrateSolveIvpLbandNone() Option { return With("lband", None()) }
 
-// IntegrateSolveIvpMinStep sets min_step (None: give a Value, such as Int, Float, Str, Dict or None): An option of SciPy's 'LSODA': only None is taken. Default: None.
-func IntegrateSolveIvpMinStep(v Value) Option { return With("min_step", v) }
+// IntegrateSolveIvpUband sets uband: 'LSODA' only: see lband. Default: None.
+func IntegrateSolveIvpUband(v int64) Option { return With("uband", Int(v)) }
+
+// IntegrateSolveIvpUbandNone sets uband to None.
+func IntegrateSolveIvpUbandNone() Option { return With("uband", None()) }
+
+// IntegrateSolveIvpMinStep sets min_step: 'LSODA' only: the shortest step it takes; None is 0, no limit. Where the error asks for a shorter one the integration ends (status -1). Default: None.
+func IntegrateSolveIvpMinStep(v float64) Option { return With("min_step", Float(v)) }
+
+// IntegrateSolveIvpMinStepNone sets min_step to None.
+func IntegrateSolveIvpMinStepNone() Option { return With("min_step", None()) }
 
 // IntegrateSolveIvpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func IntegrateSolveIvpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -7791,12 +7803,12 @@ func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateOdeint = &function{path: "integrate.odeint", forms: []outputForm{{name: "infodict", nested: true}}}
 
-// IntegrateOdeint is integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict with nfe and nje, the evaluations of func and of its Jacobian in all, and message. The times ascend or descend and may repeat. The integrator is solve_ivp's 'BDF', the variable order method of order 1 to 5 that serves stiff problems and others: odeint names this interface, and the LSODA that runs under it in SciPy is not used. The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; tcrit, ml, mu, hmin, mxstep and the options of LSODA's two methods take only their defaults.
-// Its arrays: y0 (F32); t (F64); args (F32, nil: not given).
-// Its options: IntegrateOdeintFunc, IntegrateOdeintDfun, IntegrateOdeintColDeriv, IntegrateOdeintFullOutput, IntegrateOdeintMl, IntegrateOdeintMu, IntegrateOdeintRtol, IntegrateOdeintAtol, IntegrateOdeintTcrit, IntegrateOdeintH0, IntegrateOdeintHmax, IntegrateOdeintHmin, IntegrateOdeintIxpr, IntegrateOdeintMxstep, IntegrateOdeintMxhnil, IntegrateOdeintMxordn, IntegrateOdeintMxords, IntegrateOdeintPrintmessg, IntegrateOdeintTfirst, IntegrateOdeintNumericMode, IntegrateOdeintDevice.
+// IntegrateOdeint is integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+// Its arrays: y0 (F32); t (F64); args (F32, nil: not given); tcrit (F64, nil: not given).
+// Its options: IntegrateOdeintFunc, IntegrateOdeintDfun, IntegrateOdeintColDeriv, IntegrateOdeintFullOutput, IntegrateOdeintMl, IntegrateOdeintMu, IntegrateOdeintRtol, IntegrateOdeintAtol, IntegrateOdeintH0, IntegrateOdeintHmax, IntegrateOdeintHmin, IntegrateOdeintIxpr, IntegrateOdeintMxstep, IntegrateOdeintMxhnil, IntegrateOdeintMxordn, IntegrateOdeintMxords, IntegrateOdeintPrintmessg, IntegrateOdeintTfirst, IntegrateOdeintNumericMode, IntegrateOdeintDevice.
 // It returns the function's outputs by name: y (data), infodict (data).
-func IntegrateOdeint(y0 Array, t Array, args Array, opts ...Option) (Outputs, error) {
-	return fnIntegrateOdeint.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+func IntegrateOdeint(y0 Array, t Array, args Array, tcrit Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateOdeint.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}, {"tcrit", tcrit, rankAsGiven}}, opts)
 }
 
 // IntegrateOdeintFunc sets func: The right-hand side: a UserObjective whose program takes y, t and args' numbers and answers dy/dt. Default: None.
@@ -7805,23 +7817,29 @@ func IntegrateOdeintFunc(v Estimator) Option { return With("func", Nested(v)) }
 // IntegrateOdeintFuncNone sets func to None.
 func IntegrateOdeintFuncNone() Option { return With("func", None()) }
 
-// IntegrateOdeintDfun sets Dfun: The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func. None differentiates func. Default: None.
+// IntegrateOdeintDfun sets Dfun: The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func (with ml or mu: the band alone, see ml). None differentiates func. Default: None.
 func IntegrateOdeintDfun(v Estimator) Option { return With("Dfun", Nested(v)) }
 
 // IntegrateOdeintDfunNone sets Dfun to None.
 func IntegrateOdeintDfunNone() Option { return With("Dfun", None()) }
 
-// IntegrateOdeintColDeriv sets col_deriv: Must be 0: Dfun answers a row a component of func. Default: 0.
-func IntegrateOdeintColDeriv(v int64) Option { return With("col_deriv", Int(v)) }
+// IntegrateOdeintColDeriv sets col_deriv: Dfun answers a row a component of y (the derivatives down the columns), not a row a component of func. Default: 0.
+func IntegrateOdeintColDeriv(v bool) Option { return With("col_deriv", Bool(v)) }
 
 // IntegrateOdeintFullOutput sets full_output: Also return how the integration went. Default: 0.
 func IntegrateOdeintFullOutput(v bool) Option { return With("full_output", Bool(v)) }
 
-// IntegrateOdeintMl sets ml (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's lower band of a banded Jacobian: only None is taken. Default: None.
-func IntegrateOdeintMl(v Value) Option { return With("ml", v) }
+// IntegrateOdeintMl sets ml: The Jacobian's lower band: its entry [i, j] is taken as 0 unless j - mu <= i <= j + ml. None for both is a dense Jacobian, None for one is 0. With a band Dfun's program answers SciPy's packed form, (ml + mu + 1) * n values, a row a diagonal: d func_i / d y_j at [i - j + mu, j], or its transpose with col_deriv. Default: None.
+func IntegrateOdeintMl(v int64) Option { return With("ml", Int(v)) }
 
-// IntegrateOdeintMu sets mu (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's upper band of a banded Jacobian: only None is taken. Default: None.
-func IntegrateOdeintMu(v Value) Option { return With("mu", v) }
+// IntegrateOdeintMlNone sets ml to None.
+func IntegrateOdeintMlNone() Option { return With("ml", None()) }
+
+// IntegrateOdeintMu sets mu: The Jacobian's upper band: see ml. Default: None.
+func IntegrateOdeintMu(v int64) Option { return With("mu", Int(v)) }
+
+// IntegrateOdeintMuNone sets mu to None.
+func IntegrateOdeintMuNone() Option { return With("mu", None()) }
 
 // IntegrateOdeintRtol sets rtol (float|array|list|None: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance of a step's error, one number for every component; None is 1.2e-5. Default: None.
 func IntegrateOdeintRtol(v Value) Option { return With("rtol", v) }
@@ -7829,31 +7847,28 @@ func IntegrateOdeintRtol(v Value) Option { return With("rtol", v) }
 // IntegrateOdeintAtol sets atol (float|array|list|None: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component; None is 1.49012e-8. Default: None.
 func IntegrateOdeintAtol(v Value) Option { return With("atol", v) }
 
-// IntegrateOdeintTcrit sets tcrit (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's times that no step may pass: only None is taken (two calls do it). Default: None.
-func IntegrateOdeintTcrit(v Value) Option { return With("tcrit", v) }
-
 // IntegrateOdeintH0 sets h0: The first step's size; 0 lets the solver choose. Default: 0.0.
 func IntegrateOdeintH0(v float64) Option { return With("h0", Float(v)) }
 
 // IntegrateOdeintHmax sets hmax: The longest step taken; 0 for no limit. Default: 0.0.
 func IntegrateOdeintHmax(v float64) Option { return With("hmax", Float(v)) }
 
-// IntegrateOdeintHmin sets hmin: Must be 0. Default: 0.0.
+// IntegrateOdeintHmin sets hmin: The shortest step taken; 0 for no limit. Where the error asks for a shorter one the integration ends. Default: 0.0.
 func IntegrateOdeintHmin(v float64) Option { return With("hmin", Float(v)) }
 
-// IntegrateOdeintIxpr sets ixpr: Must be 0: nothing is printed. Default: 0.
+// IntegrateOdeintIxpr sets ixpr: Must be 0: nothing is printed; full_output's tsw and mused say when the method changed. Default: 0.
 func IntegrateOdeintIxpr(v int64) Option { return With("ixpr", Int(v)) }
 
-// IntegrateOdeintMxstep sets mxstep: Must be 0: the steps are not limited. Default: 0.
+// IntegrateOdeintMxstep sets mxstep: The most steps between two of the times; 0 for no limit. Default: 0.
 func IntegrateOdeintMxstep(v int64) Option { return With("mxstep", Int(v)) }
 
 // IntegrateOdeintMxhnil sets mxhnil: Must be 0: nothing is printed. Default: 0.
 func IntegrateOdeintMxhnil(v int64) Option { return With("mxhnil", Int(v)) }
 
-// IntegrateOdeintMxordn sets mxordn: An option of LSODA's Adams method: only the default is taken. Default: 12.
+// IntegrateOdeintMxordn sets mxordn: The highest order of the Adams methods, at most 12 (0, or more, is 12). Default: 12.
 func IntegrateOdeintMxordn(v int64) Option { return With("mxordn", Int(v)) }
 
-// IntegrateOdeintMxords sets mxords: The highest order of the BDF method: only 5 is taken. Default: 5.
+// IntegrateOdeintMxords sets mxords: The highest order of the BDF method, at most 5 (0, or more, is 5). Default: 5.
 func IntegrateOdeintMxords(v int64) Option { return With("mxords", Int(v)) }
 
 // IntegrateOdeintPrintmessg sets printmessg: Must be 0: full_output gives the message. Default: 0.
@@ -7877,11 +7892,11 @@ func IntegrateOdeintDeviceNone() Option { return With("device", None()) }
 var fnIntegrateQuad = &function{path: "integrate.quad", forms: []outputForm{{name: "infodict", nested: true}}}
 
 // IntegrateQuad is integrate.quad: Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value.
-// Its arrays: args (F64, nil: not given); points (F64, nil: not given); wvar (F64, nil: not given).
-// Its options: IntegrateQuadFunc, IntegrateQuadA, IntegrateQuadB, IntegrateQuadFullOutput, IntegrateQuadEpsabs, IntegrateQuadEpsrel, IntegrateQuadLimit, IntegrateQuadWeight, IntegrateQuadWopts, IntegrateQuadMaxp1, IntegrateQuadLimlst, IntegrateQuadComplexFunc, IntegrateQuadDevice.
+// Its arrays: args (F64, nil: not given); points (F64, nil: not given); wvar (F64, nil: not given); woptsChebmo (F64, nil: not given).
+// Its options: IntegrateQuadFunc, IntegrateQuadA, IntegrateQuadB, IntegrateQuadFullOutput, IntegrateQuadEpsabs, IntegrateQuadEpsrel, IntegrateQuadLimit, IntegrateQuadWeight, IntegrateQuadWoptsMomcom, IntegrateQuadMaxp1, IntegrateQuadLimlst, IntegrateQuadComplexFunc, IntegrateQuadDevice.
 // It returns the function's outputs by name: y (data), abserr (data), infodict (data), message (data).
-func IntegrateQuad(args Array, points Array, wvar Array, opts ...Option) (Outputs, error) {
-	return fnIntegrateQuad.call([]fnArray{{"args", args, rankAsGiven}, {"points", points, rankAsGiven}, {"wvar", wvar, rankAsGiven}}, opts)
+func IntegrateQuad(args Array, points Array, wvar Array, woptsChebmo Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateQuad.call([]fnArray{{"args", args, rankAsGiven}, {"points", points, rankAsGiven}, {"wvar", wvar, rankAsGiven}, {"wopts_chebmo", woptsChebmo, rankAsGiven}}, opts)
 }
 
 // IntegrateQuadFunc sets func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers. Default: None.
@@ -7914,8 +7929,8 @@ func IntegrateQuadWeight(v string) Option { return With("weight", Str(v)) }
 // IntegrateQuadWeightNone sets weight to None.
 func IntegrateQuadWeightNone() Option { return With("weight", None()) }
 
-// IntegrateQuadWopts sets wopts (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's saved moments of an earlier call with 'cos' or 'sin': only None is taken, each call makes its own. Default: None.
-func IntegrateQuadWopts(v Value) Option { return With("wopts", v) }
+// IntegrateQuadWoptsMomcom sets wopts_momcom: The first of wopts, SciPy's saved moments of an earlier call with 'cos' or 'sin', the same omega and a range as long: infodict's momcom, the halvings whose moments are saved. Default: 0.
+func IntegrateQuadWoptsMomcom(v int64) Option { return With("wopts_momcom", Int(v)) }
 
 // IntegrateQuadMaxp1 sets maxp1: With 'cos' or 'sin' over a finite range and full_output: the halvings whose moments infodict's chebmo holds, at least 1. The value does not change the integral. Default: 50.
 func IntegrateQuadMaxp1(v int64) Option { return With("maxp1", Int(v)) }
@@ -8020,12 +8035,12 @@ func IntegrateTplquadDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateNquad = &function{path: "integrate.nquad", forms: []outputForm{{name: "out_dict", nested: true}}}
 
-// IntegrateNquad is integrate.nquad: Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable (break points and weights are quad's). The integral is computed in 64-bit arithmetic.
-// Its arrays: args (F64, nil: not given).
+// IntegrateNquad is integrate.nquad: Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit and points, each a value a variable (weights are quad's). The integral is computed in 64-bit arithmetic.
+// Its arrays: args (F64, nil: not given); epsabs (F64, nil: not given); epsrel (F64, nil: not given); limit (F64, nil: not given); points (F64, nil: not given).
 // Its options: IntegrateNquadFunc, IntegrateNquadRanges, IntegrateNquadOpts, IntegrateNquadFullOutput, IntegrateNquadDevice.
 // It returns the function's outputs by name: result (data), abserr (data), out_dict (data).
-func IntegrateNquad(args Array, opts ...Option) (Outputs, error) {
-	return fnIntegrateNquad.call([]fnArray{{"args", args, rankAsGiven}}, opts)
+func IntegrateNquad(args Array, epsabs Array, epsrel Array, limit Array, points Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateNquad.call([]fnArray{{"args", args, rankAsGiven}, {"epsabs", epsabs, rankAsGiven}, {"epsrel", epsrel, rankAsGiven}, {"limit", limit, rankAsGiven}, {"points", points, rankAsGiven}}, opts)
 }
 
 // IntegrateNquadFunc sets func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers. Default: None.
@@ -8269,7 +8284,7 @@ func IntegrateNsumDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateQmcQuad = &function{path: "integrate.qmc_quad"}
 
-// IntegrateQmcQuad is integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral; log takes only False.
+// IntegrateQmcQuad is integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral.
 // Its arrays: a (F64); b (F64).
 // Its options: IntegrateQmcQuadFunc, IntegrateQmcQuadNEstimates, IntegrateQmcQuadNPoints, IntegrateQmcQuadQrng, IntegrateQmcQuadLog, IntegrateQmcQuadDevice.
 // It returns the function's outputs by name: integral (data), standard_error (data).
@@ -8295,7 +8310,7 @@ func IntegrateQmcQuadQrng(v Estimator) Option { return With("qrng", Nested(v)) }
 // IntegrateQmcQuadQrngNone sets qrng to None.
 func IntegrateQmcQuadQrngNone() Option { return With("qrng", None()) }
 
-// IntegrateQmcQuadLog sets log: Must be False: the program answers the integrand, not its logarithm. Default: False.
+// IntegrateQmcQuadLog sets log: The program answers the logarithm of the integrand, and the integral and its standard error are logarithms too: for values too small or too large for float64. An odd number of limits given the other way (b below a) makes the integral negative and its logarithm complex, as SciPy's. Default: False.
 func IntegrateQmcQuadLog(v bool) Option { return With("log", Bool(v)) }
 
 // IntegrateQmcQuadDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -8402,7 +8417,7 @@ var fnInterpolatePpoly = &function{path: "interpolate.ppoly"}
 
 // InterpolatePpoly is interpolate.ppoly: Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: ppoly(res.sol['c'], res.sol['x'], t) is the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3]. Every value is a thread on the GPU, and the same bits on every device.
 // Its arrays: c (F64); x (F64); xnew (F64).
-// Its options: InterpolatePpolyNu, InterpolatePpolyExtrapolate, InterpolatePpolyDevice.
+// Its options: InterpolatePpolyNu, InterpolatePpolyExtrapolate, InterpolatePpolyAxis, InterpolatePpolyDevice.
 // It returns the function's outputs by name: y (data).
 func InterpolatePpoly(c Array, x Array, xnew Array, opts ...Option) (Outputs, error) {
 	return fnInterpolatePpoly.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
@@ -8414,6 +8429,9 @@ func InterpolatePpolyNu(v int64) Option { return With("nu", Int(v)) }
 // InterpolatePpolyExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): What is answered beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the piece one or more periods away. One of 'periodic'. Default: None.
 func InterpolatePpolyExtrapolate(v Value) Option { return With("extrapolate", v) }
 
+// InterpolatePpolyAxis sets axis: How many of c's axes after the second stand before xnew's in the answer: the axis of the data that a fit ran along (a negative one from the end). Default: 0.
+func InterpolatePpolyAxis(v int64) Option { return With("axis", Int(v)) }
+
 // InterpolatePpolyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
 func InterpolatePpolyDevice(v string) Option { return With("device", Str(v)) }
 
@@ -8423,17 +8441,17 @@ func InterpolatePpolyDeviceNone() Option { return With("device", None()) }
 var fnInterpolateBarycentricInterpolate = &function{path: "interpolate.barycentric_interpolate"}
 
 // InterpolateBarycentricInterpolate is interpolate.barycentric_interpolate: Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. Example: barycentric_interpolate([0, 1, 2], [0, 1, 4], [3, 0.5]) gives [9, 0.25].
-// Its arrays: xi (F64); yi (F64); x (F64).
+// Its arrays: xi (F64); yi (F64); x (F64); wi (F64, nil: not given).
 // Its options: InterpolateBarycentricInterpolateAxis, InterpolateBarycentricInterpolateDer, InterpolateBarycentricInterpolateRng, InterpolateBarycentricInterpolateDevice.
 // It returns the function's outputs by name: y (data).
-func InterpolateBarycentricInterpolate(xi Array, yi Array, x Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateBarycentricInterpolate.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func InterpolateBarycentricInterpolate(xi Array, yi Array, x Array, wi Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBarycentricInterpolate.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"x", x, rankAsGiven}, {"wi", wi, rankAsGiven}}, opts)
 }
 
 // InterpolateBarycentricInterpolateAxis sets axis: The axis of the values that runs along the places. Default: 0.
 func InterpolateBarycentricInterpolateAxis(v int64) Option { return With("axis", Int(v)) }
 
-// InterpolateBarycentricInterpolateDer sets der: The order of the derivative, 0 for the value, at most 15 (one a call). Default: 0.
+// InterpolateBarycentricInterpolateDer sets der: The order of the derivative, 0 for the value (one a call); from as many as there are nodes on it is zero. Default: 0.
 func InterpolateBarycentricInterpolateDer(v int64) Option { return With("der", Int(v)) }
 
 // InterpolateBarycentricInterpolateRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -8455,7 +8473,7 @@ func InterpolateKroghInterpolate(xi Array, yi Array, x Array, opts ...Option) (O
 	return fnInterpolateKroghInterpolate.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
 
-// InterpolateKroghInterpolateDer sets der: The order of the derivative, 0 for the value, at most 15 (one a call). Default: 0.
+// InterpolateKroghInterpolateDer sets der: The order of the derivative, 0 for the value (one a call); from as many as there are nodes on it is zero. Default: 0.
 func InterpolateKroghInterpolateDer(v int64) Option { return With("der", Int(v)) }
 
 // InterpolateKroghInterpolateAxis sets axis: The axis of the values that runs along the places. Default: 0.
@@ -8466,6 +8484,81 @@ func InterpolateKroghInterpolateDevice(v string) Option { return With("device", 
 
 // InterpolateKroghInterpolateDeviceNone sets device to None.
 func InterpolateKroghInterpolateDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBarycentricWeights = &function{path: "interpolate.barycentric_weights"}
+
+// InterpolateBarycentricWeights is interpolate.barycentric_weights: The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them once: barycentric_interpolate and barycentric_derivatives take them as wi. They are determined up to one factor for all, which the formula cancels. Weights given as wi are checked and answered as they are. yi, the values the weights are for, takes no part in them: where it is given, it must have one value a node along axis. Example: barycentric_weights([0, 1, 2]) is in the proportion 1 : -2 : 1.
+// Its arrays: xi (F64); wi (F64, nil: not given); yi (F64, nil: not given).
+// Its options: InterpolateBarycentricWeightsRng, InterpolateBarycentricWeightsAxis, InterpolateBarycentricWeightsDevice.
+// It returns the function's outputs by name: wi (data).
+func InterpolateBarycentricWeights(xi Array, wi Array, yi Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBarycentricWeights.call([]fnArray{{"xi", xi, rankAsGiven}, {"wi", wi, rankAsGiven}, {"yi", yi, rankAsGiven}}, opts)
+}
+
+// InterpolateBarycentricWeightsRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func InterpolateBarycentricWeightsRng(v Value) Option { return With("rng", v) }
+
+// InterpolateBarycentricWeightsAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolateBarycentricWeightsAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateBarycentricWeightsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBarycentricWeightsDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBarycentricWeightsDeviceNone sets device to None.
+func InterpolateBarycentricWeightsDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBarycentricDerivatives = &function{path: "interpolate.barycentric_derivatives"}
+
+// InterpolateBarycentricDerivatives is interpolate.barycentric_derivatives: The polynomial of least degree through data and its first derivatives, all orders in one call, SciPy's BarycentricInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Example: barycentric_derivatives([0, 1, 2], [0, 1, 4], [3]) is [[9], [6], [2]], those of x^2.
+// Its arrays: xi (F64); yi (F64); x (F64); wi (F64, nil: not given).
+// Its options: InterpolateBarycentricDerivativesDer, InterpolateBarycentricDerivativesAxis, InterpolateBarycentricDerivativesRng, InterpolateBarycentricDerivativesDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateBarycentricDerivatives(xi Array, yi Array, x Array, wi Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBarycentricDerivatives.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"x", x, rankAsGiven}, {"wi", wi, rankAsGiven}}, opts)
+}
+
+// InterpolateBarycentricDerivativesDer sets der: How many, the value among them; None is one for each node. Those from as many as there are nodes on are zeros. Default: None.
+func InterpolateBarycentricDerivativesDer(v int64) Option { return With("der", Int(v)) }
+
+// InterpolateBarycentricDerivativesDerNone sets der to None.
+func InterpolateBarycentricDerivativesDerNone() Option { return With("der", None()) }
+
+// InterpolateBarycentricDerivativesAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolateBarycentricDerivativesAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateBarycentricDerivativesRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func InterpolateBarycentricDerivativesRng(v Value) Option { return With("rng", v) }
+
+// InterpolateBarycentricDerivativesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBarycentricDerivativesDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBarycentricDerivativesDeviceNone sets device to None.
+func InterpolateBarycentricDerivativesDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateKroghDerivatives = &function{path: "interpolate.krogh_derivatives"}
+
+// InterpolateKroghDerivatives is interpolate.krogh_derivatives: The polynomial of least degree through values and derivatives, and its own first derivatives, all orders in one call, SciPy's KroghInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Nodes as krogh_interpolate takes them. Example: krogh_derivatives([0, 0, 1], [1, 0, 3], [2]) is [[9], [8], [4]], those of 1 + 2 x^2.
+// Its arrays: xi (F64); yi (F64); x (F64).
+// Its options: InterpolateKroghDerivativesDer, InterpolateKroghDerivativesAxis, InterpolateKroghDerivativesDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateKroghDerivatives(xi Array, yi Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateKroghDerivatives.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolateKroghDerivativesDer sets der: How many, the value among them; None is one for each node. Those from as many as there are nodes on are zeros. Default: None.
+func InterpolateKroghDerivativesDer(v int64) Option { return With("der", Int(v)) }
+
+// InterpolateKroghDerivativesDerNone sets der to None.
+func InterpolateKroghDerivativesDerNone() Option { return With("der", None()) }
+
+// InterpolateKroghDerivativesAxis sets axis: The axis of the values that runs along the places. Default: 0.
+func InterpolateKroghDerivativesAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateKroghDerivativesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateKroghDerivativesDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateKroghDerivativesDeviceNone sets device to None.
+func InterpolateKroghDerivativesDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateLagrange = &function{path: "interpolate.lagrange"}
 
@@ -8511,14 +8604,14 @@ func InterpolatePadeDeviceNone() Option { return With("device", None()) }
 var fnInterpolateInterpn = &function{path: "interpolate.interpn"}
 
 // InterpolateInterpn is interpolate.interpn: Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
-// Its arrays: points (a list of arrays, F32/F64/I32/I64); values (F64); xi (F64).
+// Its arrays: points (a list of arrays, F64); values (F64); xi (F64, or several as Coordinates(x, y)).
 // Its options: InterpolateInterpnMethod, InterpolateInterpnBoundsError, InterpolateInterpnFillValue, InterpolateInterpnDevice.
 // It returns the function's outputs by name: y (data).
 func InterpolateInterpn(points []Array, values Array, xi Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 3)
 	arrays_ = appendList(arrays_, "points", points, rankAsGiven)
 	arrays_ = append(arrays_, fnArray{"values", values, rankAsGiven})
-	arrays_ = append(arrays_, fnArray{"xi", xi, rankAsGiven})
+	arrays_ = appendList(arrays_, "xi", pointsOf(xi), rankAsGiven)
 	return fnInterpolateInterpn.call(arrays_, opts)
 }
 
@@ -8542,12 +8635,16 @@ func InterpolateInterpnDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateGriddata = &function{path: "interpolate.griddata"}
 
-// InterpolateGriddata is interpolate.griddata: Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' and 'cubic' need a triangulation and raise NotImplementedError. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
-// Its arrays: points (F64); values (F64); xi (F64).
-// Its options: InterpolateGriddataMethod, InterpolateGriddataFillValue, InterpolateGriddataRescale, InterpolateGriddataDevice.
+// InterpolateGriddata is interpolate.griddata: Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' is linear_nd_interpolator's surface over the points' Delaunay triangulation, and in the plane 'cubic' is clough_tocher_2d_interpolator's smooth one (with its tol and maxiter as they are when not given); outside the points' hull they answer fill_value. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
+// Its arrays: points (F64); values (F64); xi (F64, or several as Coordinates(x, y)).
+// Its options: InterpolateGriddataMethod, InterpolateGriddataFillValue, InterpolateGriddataRescale, InterpolateGriddataSimplexTolerance, InterpolateGriddataDevice.
 // It returns the function's outputs by name: y (data).
 func InterpolateGriddata(points Array, values Array, xi Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateGriddata.call([]fnArray{{"points", points, rankAsGiven}, {"values", values, rankAsGiven}, {"xi", xi, rankAsGiven}}, opts)
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"points", points, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"values", values, rankAsGiven})
+	arrays_ = appendList(arrays_, "xi", pointsOf(xi), rankAsGiven)
+	return fnInterpolateGriddata.call(arrays_, opts)
 }
 
 // InterpolateGriddataMethod sets method: 'nearest', 'linear' or 'cubic'. One of 'nearest', 'linear', 'cubic'. Default: 'linear'.
@@ -8559,6 +8656,11 @@ func InterpolateGriddataFillValue(v float64) Option { return With("fill_value", 
 // InterpolateGriddataRescale sets rescale: Divide each coordinate by its range before the search (on a line it changes nothing). Default: False.
 func InterpolateGriddataRescale(v bool) Option { return With("rescale", Bool(v)) }
 
+// InterpolateGriddataSimplexTolerance sets simplex_tolerance: For 'linear' and 'cubic': how far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only. Default: 1.0.
+func InterpolateGriddataSimplexTolerance(v float64) Option {
+	return With("simplex_tolerance", Float(v))
+}
+
 // InterpolateGriddataDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateGriddataDevice(v string) Option { return With("device", Str(v)) }
 
@@ -8567,16 +8669,34 @@ func InterpolateGriddataDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateNearestNdInterpolator = &function{path: "interpolate.nearest_nd_interpolator"}
 
-// InterpolateNearestNdInterpolator is interpolate.nearest_nd_interpolator: The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
-// Its arrays: x (F64); y (F64); xi (F64).
-// Its options: InterpolateNearestNdInterpolatorRescale, InterpolateNearestNdInterpolatorDevice.
+// InterpolateNearestNdInterpolator is interpolate.nearest_nd_interpolator: The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's KDTree.query, which its class takes at a call; the constructor's tree_options are not taken (the answer does not depend on how the tree is built, and a periodic boxsize is not served). The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
+// Its arrays: x (F64); y (F64); xi (F64, or several as Coordinates(x, y)).
+// Its options: InterpolateNearestNdInterpolatorRescale, InterpolateNearestNdInterpolatorEps, InterpolateNearestNdInterpolatorP, InterpolateNearestNdInterpolatorDistanceUpperBound, InterpolateNearestNdInterpolatorWorkers, InterpolateNearestNdInterpolatorDevice.
 // It returns the function's outputs by name: y (data).
 func InterpolateNearestNdInterpolator(x Array, y Array, xi Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateNearestNdInterpolator.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"xi", xi, rankAsGiven}}, opts)
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"y", y, rankAsGiven})
+	arrays_ = appendList(arrays_, "xi", pointsOf(xi), rankAsGiven)
+	return fnInterpolateNearestNdInterpolator.call(arrays_, opts)
 }
 
 // InterpolateNearestNdInterpolatorRescale sets rescale: Divide each coordinate by its range before the search. Default: False.
 func InterpolateNearestNdInterpolatorRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateNearestNdInterpolatorEps sets eps: A point up to 1 + eps times as far as the nearest would do; the nearest one is always answered. Default: 0.0.
+func InterpolateNearestNdInterpolatorEps(v float64) Option { return With("eps", Float(v)) }
+
+// InterpolateNearestNdInterpolatorP sets p: The norm of the distance, from 1 (the sum of the coordinates' differences) to infinity (their largest). Default: 2.0.
+func InterpolateNearestNdInterpolatorP(v float64) Option { return With("p", Float(v)) }
+
+// InterpolateNearestNdInterpolatorDistanceUpperBound sets distance_upper_bound: A point whose nearest one does not lie nearer than this has no value, NaN. Default: inf.
+func InterpolateNearestNdInterpolatorDistanceUpperBound(v float64) Option {
+	return With("distance_upper_bound", Float(v))
+}
+
+// InterpolateNearestNdInterpolatorWorkers sets workers: The search uses all of the device's cores: the value does not change the result. Default: 1.
+func InterpolateNearestNdInterpolatorWorkers(v int64) Option { return With("workers", Int(v)) }
 
 // InterpolateNearestNdInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateNearestNdInterpolatorDevice(v string) Option { return With("device", Str(v)) }
@@ -8624,47 +8744,52 @@ func InterpolateRbfInterpolatorDevice(v string) Option { return With("device", S
 // InterpolateRbfInterpolatorDeviceNone sets device to None.
 func InterpolateRbfInterpolatorDeviceNone() Option { return With("device", None()) }
 
-var fnInterpolateInterp1d = &function{path: "interpolate.interp1d"}
+var fnInterpolateInterp1dValues = &function{path: "interpolate.interp1d_values"}
 
-// InterpolateInterp1d is interpolate.interp1d: Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64. kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
+// InterpolateInterp1dValues is interpolate.interp1d_values: Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
 // Its arrays: x (F64); y (F64); xnew (F64).
-// Its options: InterpolateInterp1dKind, InterpolateInterp1dAxis, InterpolateInterp1dBoundsError, InterpolateInterp1dFillValue, InterpolateInterp1dAssumeSorted, InterpolateInterp1dFillValueAbove, InterpolateInterp1dDevice.
+// Its options: InterpolateInterp1dValuesKind, InterpolateInterp1dValuesAxis, InterpolateInterp1dValuesCopy, InterpolateInterp1dValuesBoundsError, InterpolateInterp1dValuesFillValue, InterpolateInterp1dValuesAssumeSorted, InterpolateInterp1dValuesFillValueAbove, InterpolateInterp1dValuesDevice.
 // It returns the function's outputs by name: y (data).
-func InterpolateInterp1d(x Array, y Array, xnew Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateInterp1d.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
+func InterpolateInterp1dValues(x Array, y Array, xnew Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateInterp1dValues.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
 }
 
-// InterpolateInterp1dKind sets kind (str|int: give a Value, such as Int, Float, Str, Dict or None): The kind of interpolation, or the degree of a spline. One of 'linear', 'slinear', 'nearest', 'nearest-up', 'previous', 'next', 'zero', 'quadratic', 'cubic'. Default: 'linear'.
-func InterpolateInterp1dKind(v Value) Option { return With("kind", v) }
+// InterpolateInterp1dValuesKind sets kind (str|int: give a Value, such as Int, Float, Str, Dict or None): The kind of interpolation, or the degree of a spline. One of 'linear', 'slinear', 'nearest', 'nearest-up', 'previous', 'next', 'zero', 'quadratic', 'cubic'. Default: 'linear'.
+func InterpolateInterp1dValuesKind(v Value) Option { return With("kind", v) }
 
-// InterpolateInterp1dAxis sets axis: The axis of y that runs along x. Default: -1.
-func InterpolateInterp1dAxis(v int64) Option { return With("axis", Int(v)) }
+// InterpolateInterp1dValuesAxis sets axis: The axis of y that runs along x. Default: -1.
+func InterpolateInterp1dValuesAxis(v int64) Option { return With("axis", Int(v)) }
 
-// InterpolateInterp1dBoundsError sets bounds_error: Refuse a point outside the places; None refuses it unless fill_value is 'extrapolate'. Default: None.
-func InterpolateInterp1dBoundsError(v bool) Option { return With("bounds_error", Bool(v)) }
+// InterpolateInterp1dValuesCopy sets copy: Whether SciPy's object copies x and y: a call here reads them as they are then and writes neither, so the value does not change the result. Default: True.
+func InterpolateInterp1dValuesCopy(v bool) Option { return With("copy", Bool(v)) }
 
-// InterpolateInterp1dBoundsErrorNone sets bounds_error to None.
-func InterpolateInterp1dBoundsErrorNone() Option { return With("bounds_error", None()) }
+// InterpolateInterp1dValuesBoundsError sets bounds_error: Refuse a point outside the places; None refuses it unless fill_value is 'extrapolate'. Default: None.
+func InterpolateInterp1dValuesBoundsError(v bool) Option { return With("bounds_error", Bool(v)) }
 
-// InterpolateInterp1dFillValue sets fill_value (float|str: give a Value, such as Int, Float, Str, Dict or None): The value outside the places, or 'extrapolate'. One of 'extrapolate'. Default: nan.
-func InterpolateInterp1dFillValue(v Value) Option { return With("fill_value", v) }
+// InterpolateInterp1dValuesBoundsErrorNone sets bounds_error to None.
+func InterpolateInterp1dValuesBoundsErrorNone() Option { return With("bounds_error", None()) }
 
-// InterpolateInterp1dAssumeSorted sets assume_sorted: x is ascending: it is checked, not sorted. Default: False.
-func InterpolateInterp1dAssumeSorted(v bool) Option { return With("assume_sorted", Bool(v)) }
+// InterpolateInterp1dValuesFillValue sets fill_value (float|str: give a Value, such as Int, Float, Str, Dict or None): The value outside the places, or 'extrapolate'. One of 'extrapolate'. Default: nan.
+func InterpolateInterp1dValuesFillValue(v Value) Option { return With("fill_value", v) }
 
-// InterpolateInterp1dFillValueAbove sets fill_value_above: The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value. Default: None.
-func InterpolateInterp1dFillValueAbove(v float64) Option {
+// InterpolateInterp1dValuesAssumeSorted sets assume_sorted: x is ascending: it is checked, not sorted. Default: False.
+func InterpolateInterp1dValuesAssumeSorted(v bool) Option { return With("assume_sorted", Bool(v)) }
+
+// InterpolateInterp1dValuesFillValueAbove sets fill_value_above: The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value. Default: None.
+func InterpolateInterp1dValuesFillValueAbove(v float64) Option {
 	return With("fill_value_above", Float(v))
 }
 
-// InterpolateInterp1dFillValueAboveNone sets fill_value_above to None.
-func InterpolateInterp1dFillValueAboveNone() Option { return With("fill_value_above", None()) }
+// InterpolateInterp1dValuesFillValueAboveNone sets fill_value_above to None.
+func InterpolateInterp1dValuesFillValueAboveNone() Option {
+	return With("fill_value_above", None())
+}
 
-// InterpolateInterp1dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
-func InterpolateInterp1dDevice(v string) Option { return With("device", Str(v)) }
+// InterpolateInterp1dValuesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateInterp1dValuesDevice(v string) Option { return With("device", Str(v)) }
 
-// InterpolateInterp1dDeviceNone sets device to None.
-func InterpolateInterp1dDeviceNone() Option { return With("device", None()) }
+// InterpolateInterp1dValuesDeviceNone sets device to None.
+func InterpolateInterp1dValuesDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateInterp = &function{path: "interpolate.interp"}
 
@@ -8814,7 +8939,7 @@ var fnInterpolateBpoly = &function{path: "interpolate.bpoly"}
 
 // InterpolateBpoly is interpolate.bpoly: Evaluate a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x)(xnew, nu, extrapolate) in one call, float64. c is (k, m, ...): between x[i] and x[i + 1] the value is the sum of c[a, i] times the a-th Bernstein polynomial of degree k - 1 of the point's share of the interval (at most 32 of them). nu asks for a derivative of that order. The same bits on every device. Example: bpoly([[1], [2], [3]], [0, 1], [0, 0.5, 1]) gives [1, 2, 3].
 // Its arrays: c (F64); x (F64); xnew (F64).
-// Its options: InterpolateBpolyNu, InterpolateBpolyExtrapolate, InterpolateBpolyDevice.
+// Its options: InterpolateBpolyNu, InterpolateBpolyExtrapolate, InterpolateBpolyAxis, InterpolateBpolyDevice.
 // It returns the function's outputs by name: y (data).
 func InterpolateBpoly(c Array, x Array, xnew Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateBpoly.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
@@ -8825,6 +8950,9 @@ func InterpolateBpolyNu(v int64) Option { return With("nu", Int(v)) }
 
 // InterpolateBpolyExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): What is answered beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the piece one or more periods away. One of 'periodic'. Default: None.
 func InterpolateBpolyExtrapolate(v Value) Option { return With("extrapolate", v) }
+
+// InterpolateBpolyAxis sets axis: How many of c's axes after the second stand before xnew's in the answer: the axis of the data that a fit ran along (a negative one from the end). Default: 0.
+func InterpolateBpolyAxis(v int64) Option { return With("axis", Int(v)) }
 
 // InterpolateBpolyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateBpolyDevice(v string) Option { return With("device", Str(v)) }
@@ -8842,7 +8970,7 @@ func InterpolatePpolyDerivative(c Array, x Array, opts ...Option) (Outputs, erro
 	return fnInterpolatePpolyDerivative.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
 
-// InterpolatePpolyDerivativeNu sets nu: The order of the derivative. Default: 1.
+// InterpolatePpolyDerivativeNu sets nu: The order of the derivative; a negative one is the antiderivative's. Default: 1.
 func InterpolatePpolyDerivativeNu(v int64) Option { return With("nu", Int(v)) }
 
 // InterpolatePpolyDerivativeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -8861,7 +8989,7 @@ func InterpolatePpolyAntiderivative(c Array, x Array, opts ...Option) (Outputs, 
 	return fnInterpolatePpolyAntiderivative.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
 
-// InterpolatePpolyAntiderivativeNu sets nu: How many times, at most 64. Default: 1.
+// InterpolatePpolyAntiderivativeNu sets nu: How many times, at most 64; a negative number is the derivative's order. Default: 1.
 func InterpolatePpolyAntiderivativeNu(v int64) Option { return With("nu", Int(v)) }
 
 // InterpolatePpolyAntiderivativeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -8911,11 +9039,8 @@ func InterpolatePpolyRootsY(v float64) Option { return With("y", Float(v)) }
 // InterpolatePpolyRootsDiscontinuity sets discontinuity: Count a jump across the value as a root. Default: True.
 func InterpolatePpolyRootsDiscontinuity(v bool) Option { return With("discontinuity", Bool(v)) }
 
-// InterpolatePpolyRootsExtrapolate sets extrapolate: Whether the end pieces go on beyond the breakpoints ('periodic' is False: the roots of one period). Default: None.
-func InterpolatePpolyRootsExtrapolate(v bool) Option { return With("extrapolate", Bool(v)) }
-
-// InterpolatePpolyRootsExtrapolateNone sets extrapolate to None.
-func InterpolatePpolyRootsExtrapolateNone() Option { return With("extrapolate", None()) }
+// InterpolatePpolyRootsExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as in SciPy (False: the roots of one period). One of 'periodic'. Default: None.
+func InterpolatePpolyRootsExtrapolate(v Value) Option { return With("extrapolate", v) }
 
 // InterpolatePpolyRootsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolatePpolyRootsDevice(v string) Option { return With("device", Str(v)) }
@@ -8928,9 +9053,14 @@ var fnInterpolatePpolyFromBernsteinBasis = &function{path: "interpolate.ppoly_fr
 // InterpolatePpolyFromBernsteinBasis is interpolate.ppoly_from_bernstein_basis: A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.
 // Its arrays: c (F64); x (F64).
 // Its options: InterpolatePpolyFromBernsteinBasisDevice.
-// It returns the function's outputs by name: c (data), x (data).
-func InterpolatePpolyFromBernsteinBasis(c Array, x Array, opts ...Option) (Outputs, error) {
-	return fnInterpolatePpolyFromBernsteinBasis.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+// It returns the InterpolatePPoly that holds its outputs (Array("c")).
+func InterpolatePpolyFromBernsteinBasis(c Array, x Array, opts ...Option) (InterpolatePPoly, error) {
+	answer_, err_ := fnInterpolatePpolyFromBernsteinBasis.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+	if err_ != nil {
+		return InterpolatePPoly{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolatePpolyFromBernsteinBasis, answer_, opts)
+	return InterpolatePPoly{held_}, err_
 }
 
 // InterpolatePpolyFromBernsteinBasisDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -8944,9 +9074,14 @@ var fnInterpolateBpolyFromPowerBasis = &function{path: "interpolate.bpoly_from_p
 // InterpolateBpolyFromPowerBasis is interpolate.bpoly_from_power_basis: A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]].
 // Its arrays: c (F64); x (F64).
 // Its options: InterpolateBpolyFromPowerBasisDevice.
-// It returns the function's outputs by name: c (data), x (data).
-func InterpolateBpolyFromPowerBasis(c Array, x Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateBpolyFromPowerBasis.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+// It returns the InterpolateBPoly that holds its outputs (Array("c")).
+func InterpolateBpolyFromPowerBasis(c Array, x Array, opts ...Option) (InterpolateBPoly, error) {
+	answer_, err_ := fnInterpolateBpolyFromPowerBasis.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+	if err_ != nil {
+		return InterpolateBPoly{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolateBpolyFromPowerBasis, answer_, opts)
+	return InterpolateBPoly{held_}, err_
 }
 
 // InterpolateBpolyFromPowerBasisDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -8955,14 +9090,422 @@ func InterpolateBpolyFromPowerBasisDevice(v string) Option { return With("device
 // InterpolateBpolyFromPowerBasisDeviceNone sets device to None.
 func InterpolateBpolyFromPowerBasisDeviceNone() Option { return With("device", None()) }
 
+var fnInterpolateBpolyDerivative = &function{path: "interpolate.bpoly_derivative"}
+
+// InterpolateBpolyDerivative is interpolate.bpoly_derivative: The derivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).derivative(nu): each step the degree times the differences of the coefficients over the piece's length, one constant piece of zeros where nothing is left. Example: bpoly_derivative([[1], [2], [3]], [0, 1]) has c [[2], [2]], the slope of 1 + 2 x.
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolateBpolyDerivativeNu, InterpolateBpolyDerivativeDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolateBpolyDerivative(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBpolyDerivative.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolateBpolyDerivativeNu sets nu: The order of the derivative; a negative one is the antiderivative's. Default: 1.
+func InterpolateBpolyDerivativeNu(v int64) Option { return With("nu", Int(v)) }
+
+// InterpolateBpolyDerivativeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBpolyDerivativeDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBpolyDerivativeDeviceNone sets device to None.
+func InterpolateBpolyDerivativeDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBpolyAntiderivative = &function{path: "interpolate.bpoly_antiderivative"}
+
+// InterpolateBpolyAntiderivative is interpolate.bpoly_antiderivative: The antiderivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times; the answer has at most 32 coefficients a piece. Example: bpoly_antiderivative([[2, 4]], [0, 1, 2]) has c [[0, 2], [2, 6]].
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolateBpolyAntiderivativeNu, InterpolateBpolyAntiderivativeDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolateBpolyAntiderivative(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBpolyAntiderivative.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolateBpolyAntiderivativeNu sets nu: How many times; a negative number is the derivative's order. Default: 1.
+func InterpolateBpolyAntiderivativeNu(v int64) Option { return With("nu", Int(v)) }
+
+// InterpolateBpolyAntiderivativeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBpolyAntiderivativeDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBpolyAntiderivativeDeviceNone sets device to None.
+func InterpolateBpolyAntiderivativeDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBpolyIntegrate = &function{path: "interpolate.bpoly_integrate"}
+
+// InterpolateBpolyIntegrate is interpolate.bpoly_integrate: The integral of a piecewise polynomial in the Bernstein basis between a and b, SciPy's BPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: bpoly_integrate([[1], [2], [3]], [0, 1], 0, 1) is 2, the mean of the three.
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolateBpolyIntegrateA, InterpolateBpolyIntegrateB, InterpolateBpolyIntegrateExtrapolate, InterpolateBpolyIntegrateDevice.
+// It returns the function's outputs by name: integral (data).
+func InterpolateBpolyIntegrate(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBpolyIntegrate.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolateBpolyIntegrateA sets a: The lower end. Required.
+func InterpolateBpolyIntegrateA(v float64) Option { return With("a", Float(v)) }
+
+// InterpolateBpolyIntegrateB sets b: The upper end. Required.
+func InterpolateBpolyIntegrateB(v float64) Option { return With("b", Float(v)) }
+
+// InterpolateBpolyIntegrateExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): What lies beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the whole again. One of 'periodic'. Default: None.
+func InterpolateBpolyIntegrateExtrapolate(v Value) Option { return With("extrapolate", v) }
+
+// InterpolateBpolyIntegrateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBpolyIntegrateDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBpolyIntegrateDeviceNone sets device to None.
+func InterpolateBpolyIntegrateDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePieceCoefficients = &function{path: "interpolate.piece_coefficients"}
+
+// InterpolatePieceCoefficients is interpolate.piece_coefficients: The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolatePieceCoefficientsAxis, InterpolatePieceCoefficientsDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolatePieceCoefficients(c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePieceCoefficients.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// InterpolatePieceCoefficientsAxis sets axis: Where the coefficients' own axis stands in c. Default: 0.
+func InterpolatePieceCoefficientsAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolatePieceCoefficientsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePieceCoefficientsDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePieceCoefficientsDeviceNone sets device to None.
+func InterpolatePieceCoefficientsDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplineCoefficients = &function{path: "interpolate.spline_coefficients"}
+
+// InterpolateSplineCoefficients is interpolate.spline_coefficients: The knots, coefficients and degree of a spline, checked and laid out as bspline takes them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].
+// Its arrays: t (F64); c (F64).
+// Its options: InterpolateSplineCoefficientsK, InterpolateSplineCoefficientsAxis, InterpolateSplineCoefficientsDevice.
+// It returns the function's outputs by name: t (data), c (data), k (data).
+func InterpolateSplineCoefficients(t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplineCoefficients.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateSplineCoefficientsK sets k: The degree, at most 15. Required.
+func InterpolateSplineCoefficientsK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplineCoefficientsAxis sets axis: Where the coefficients' own axis stands in c. Default: 0.
+func InterpolateSplineCoefficientsAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateSplineCoefficientsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplineCoefficientsDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplineCoefficientsDeviceNone sets device to None.
+func InterpolateSplineCoefficientsDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateLinearNdInterpolator = &function{path: "interpolate.linear_nd_interpolator"}
+
+// InterpolateLinearNdInterpolator is interpolate.linear_nd_interpolator: The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+// Its arrays: points (F64); values (F64); xi (F64, or several as Coordinates(x, y)); simplices (I64, nil: not given); neighbors (I64, nil: not given).
+// Its options: InterpolateLinearNdInterpolatorFillValue, InterpolateLinearNdInterpolatorRescale, InterpolateLinearNdInterpolatorSimplexTolerance, InterpolateLinearNdInterpolatorDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateLinearNdInterpolator(points Array, values Array, xi Array, simplices Array, neighbors Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 5)
+	arrays_ = append(arrays_, fnArray{"points", points, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"values", values, rankAsGiven})
+	arrays_ = appendList(arrays_, "xi", pointsOf(xi), rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"simplices", simplices, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"neighbors", neighbors, rankAsGiven})
+	return fnInterpolateLinearNdInterpolator.call(arrays_, opts)
+}
+
+// InterpolateLinearNdInterpolatorFillValue sets fill_value: The value outside the convex hull of the points. Default: nan.
+func InterpolateLinearNdInterpolatorFillValue(v float64) Option {
+	return With("fill_value", Float(v))
+}
+
+// InterpolateLinearNdInterpolatorRescale sets rescale: Divide each coordinate by its range before the triangulation. Default: False.
+func InterpolateLinearNdInterpolatorRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateLinearNdInterpolatorSimplexTolerance sets simplex_tolerance: How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept. Default: 1.0.
+func InterpolateLinearNdInterpolatorSimplexTolerance(v float64) Option {
+	return With("simplex_tolerance", Float(v))
+}
+
+// InterpolateLinearNdInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateLinearNdInterpolatorDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateLinearNdInterpolatorDeviceNone sets device to None.
+func InterpolateLinearNdInterpolatorDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateCloughTocher2dInterpolator = &function{path: "interpolate.clough_tocher_2d_interpolator"}
+
+// InterpolateCloughTocher2dInterpolator is interpolate.clough_tocher_2d_interpolator: The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
+// Its arrays: points (F64); values (F64); xi (F64, or several as Coordinates(x, y)); simplices (I64, nil: not given); neighbors (I64, nil: not given); gradients (F64, nil: not given).
+// Its options: InterpolateCloughTocher2dInterpolatorFillValue, InterpolateCloughTocher2dInterpolatorTol, InterpolateCloughTocher2dInterpolatorMaxiter, InterpolateCloughTocher2dInterpolatorRescale, InterpolateCloughTocher2dInterpolatorSimplexTolerance, InterpolateCloughTocher2dInterpolatorDevice.
+// It returns the function's outputs by name: y (data).
+func InterpolateCloughTocher2dInterpolator(points Array, values Array, xi Array, simplices Array, neighbors Array, gradients Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"points", points, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"values", values, rankAsGiven})
+	arrays_ = appendList(arrays_, "xi", pointsOf(xi), rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"simplices", simplices, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"neighbors", neighbors, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"gradients", gradients, rankAsGiven})
+	return fnInterpolateCloughTocher2dInterpolator.call(arrays_, opts)
+}
+
+// InterpolateCloughTocher2dInterpolatorFillValue sets fill_value: The value outside the convex hull of the points. Default: nan.
+func InterpolateCloughTocher2dInterpolatorFillValue(v float64) Option {
+	return With("fill_value", Float(v))
+}
+
+// InterpolateCloughTocher2dInterpolatorTol sets tol: When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small). Default: 1e-06.
+func InterpolateCloughTocher2dInterpolatorTol(v float64) Option { return With("tol", Float(v)) }
+
+// InterpolateCloughTocher2dInterpolatorMaxiter sets maxiter: The most steps of that solve; a notice says when they did not reach tol. Default: 400.
+func InterpolateCloughTocher2dInterpolatorMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// InterpolateCloughTocher2dInterpolatorRescale sets rescale: Divide each coordinate by its range before the triangulation. Default: False.
+func InterpolateCloughTocher2dInterpolatorRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateCloughTocher2dInterpolatorSimplexTolerance sets simplex_tolerance: How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept. Default: 1.0.
+func InterpolateCloughTocher2dInterpolatorSimplexTolerance(v float64) Option {
+	return With("simplex_tolerance", Float(v))
+}
+
+// InterpolateCloughTocher2dInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateCloughTocher2dInterpolatorDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateCloughTocher2dInterpolatorDeviceNone sets device to None.
+func InterpolateCloughTocher2dInterpolatorDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateLinearNdFit = &function{path: "interpolate.linear_nd_fit"}
+
+// InterpolateLinearNdFit is interpolate.linear_nd_fit: What SciPy's LinearNDInterpolator makes of its points once, for linear_nd_interpolator to take at each call: the triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].
+// Its arrays: points (F64).
+// Its options: InterpolateLinearNdFitRescale, InterpolateLinearNdFitDevice.
+// It returns the function's outputs by name: simplices (data), neighbors (data).
+func InterpolateLinearNdFit(points Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateLinearNdFit.call([]fnArray{{"points", points, rankAsGiven}}, opts)
+}
+
+// InterpolateLinearNdFitRescale sets rescale: Divide each coordinate by its range before the triangulation. Default: False.
+func InterpolateLinearNdFitRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateLinearNdFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateLinearNdFitDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateLinearNdFitDeviceNone sets device to None.
+func InterpolateLinearNdFitDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateCloughTocher2dFit = &function{path: "interpolate.clough_tocher_2d_fit"}
+
+// InterpolateCloughTocher2dFit is interpolate.clough_tocher_2d_fit: What SciPy's CloughTocher2DInterpolator makes of its data once, for clough_tocher_2d_interpolator to take at each call: linear_nd_fit's triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of gradients is [1, 2].
+// Its arrays: points (F64); values (F64).
+// Its options: InterpolateCloughTocher2dFitTol, InterpolateCloughTocher2dFitMaxiter, InterpolateCloughTocher2dFitRescale, InterpolateCloughTocher2dFitDevice.
+// It returns the function's outputs by name: simplices (data), neighbors (data), gradients (data).
+func InterpolateCloughTocher2dFit(points Array, values Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateCloughTocher2dFit.call([]fnArray{{"points", points, rankAsGiven}, {"values", values, rankAsGiven}}, opts)
+}
+
+// InterpolateCloughTocher2dFitTol sets tol: When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small). Default: 1e-06.
+func InterpolateCloughTocher2dFitTol(v float64) Option { return With("tol", Float(v)) }
+
+// InterpolateCloughTocher2dFitMaxiter sets maxiter: The most steps of that solve; a notice says when they did not reach tol. Default: 400.
+func InterpolateCloughTocher2dFitMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// InterpolateCloughTocher2dFitRescale sets rescale: Divide each coordinate by its range before the triangulation. Default: False.
+func InterpolateCloughTocher2dFitRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateCloughTocher2dFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateCloughTocher2dFitDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateCloughTocher2dFitDeviceNone sets device to None.
+func InterpolateCloughTocher2dFitDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBarycentricAddXi = &function{path: "interpolate.barycentric_add_xi"}
+
+// InterpolateBarycentricAddXi is interpolate.barycentric_add_xi: Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and the weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are brought up to date, not made again, and may have any factor in common. The weights are those of the barycentric formula for all the nodes together, so the answer is the polynomial through all the data; SciPy 1.18's add_xi gives the new weights the wrong sign where an even number of nodes is there already, and then another function. At most 4096 nodes, all different. Example: 0 and 1 with the weights -1 and 1, and the node 2 added: the weights are in the proportion 1 : -2 : 1.
+// Its arrays: xi (F64); yi (F64); xiNew (F64); yiNew (F64); wi (F64).
+// Its options: InterpolateBarycentricAddXiAxis, InterpolateBarycentricAddXiDevice.
+// It returns the function's outputs by name: xi (data), yi (data), wi (data).
+func InterpolateBarycentricAddXi(xi Array, yi Array, xiNew Array, yiNew Array, wi Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBarycentricAddXi.call([]fnArray{{"xi", xi, rankAsGiven}, {"yi", yi, rankAsGiven}, {"xi_new", xiNew, rankAsGiven}, {"yi_new", yiNew, rankAsGiven}, {"wi", wi, rankAsGiven}}, opts)
+}
+
+// InterpolateBarycentricAddXiAxis sets axis: The axis of the values that runs along the nodes. Default: 0.
+func InterpolateBarycentricAddXiAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateBarycentricAddXiDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBarycentricAddXiDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBarycentricAddXiDeviceNone sets device to None.
+func InterpolateBarycentricAddXiDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolatePpolyExtend = &function{path: "interpolate.ppoly_extend"}
+
+// InterpolatePpolyExtend is interpolate.ppoly_extend: A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. Example: the line x on [0, 1] and the constant 1 added up to 3 have c [[1, 0], [0, 1]] and x [0, 1, 3].
+// Its arrays: c (F64); x (F64); cNew (F64); xNew (F64).
+// Its options: InterpolatePpolyExtendDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolatePpolyExtend(c Array, x Array, cNew Array, xNew Array, opts ...Option) (Outputs, error) {
+	return fnInterpolatePpolyExtend.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}, {"c_new", cNew, rankAsGiven}, {"x_new", xNew, rankAsGiven}}, opts)
+}
+
+// InterpolatePpolyExtendDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolatePpolyExtendDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolatePpolyExtendDeviceNone sets device to None.
+func InterpolatePpolyExtendDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBpolyExtend = &function{path: "interpolate.bpoly_extend"}
+
+// InterpolateBpolyExtend is interpolate.bpoly_extend: ppoly_extend for a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c [[0, 2], [1, 2], [2, 4]].
+// Its arrays: c (F64); x (F64); cNew (F64); xNew (F64).
+// Its options: InterpolateBpolyExtendDevice.
+// It returns the function's outputs by name: c (data), x (data).
+func InterpolateBpolyExtend(c Array, x Array, cNew Array, xNew Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBpolyExtend.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}, {"c_new", cNew, rankAsGiven}, {"x_new", xNew, rankAsGiven}}, opts)
+}
+
+// InterpolateBpolyExtendDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBpolyExtendDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBpolyExtendDeviceNone sets device to None.
+func InterpolateBpolyExtendDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBpolyFromDerivatives = &function{path: "interpolate.bpoly_from_derivatives"}
+
+// InterpolateBpolyFromDerivatives is interpolate.bpoly_from_derivatives: The piecewise polynomial in the Bernstein basis that has given values and derivatives at its breakpoints, SciPy's BPoly.from_derivatives(xi, yi, orders): yi has one array a breakpoint, its value, first derivative and so on along the first axis, as many as are known there; each piece has the least degree that meets both its ends. orders asks for a lower degree, one for all pieces or one each: the derivatives it needs are taken from both ends alike, the left one's first. At most 32 coefficients a piece. Example: the value 0 and slope 0 at 0 and the value 1 at 1 are x^2: bpoly_from_derivatives([0, 1], [[0, 0], [1]]) has c [[0], [0], [1]].
+// Its arrays: xi (F64); yi (a list of arrays, F64); orders (I64, nil: not given).
+// Its options: InterpolateBpolyFromDerivativesDevice.
+// It returns the InterpolateBPoly that holds its outputs (Array("c")).
+func InterpolateBpolyFromDerivatives(xi Array, yi []Array, orders Array, opts ...Option) (InterpolateBPoly, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"xi", xi, rankAsGiven})
+	arrays_ = appendList(arrays_, "yi", yi, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"orders", orders, rankAsGiven})
+	answer_, err_ := fnInterpolateBpolyFromDerivatives.call(arrays_, opts)
+	if err_ != nil {
+		return InterpolateBPoly{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolateBpolyFromDerivatives, answer_, opts)
+	return InterpolateBPoly{held_}, err_
+}
+
+// InterpolateBpolyFromDerivativesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBpolyFromDerivativesDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBpolyFromDerivativesDeviceNone sets device to None.
+func InterpolateBpolyFromDerivativesDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBsplineBasisElement = &function{path: "interpolate.bspline_basis_element"}
+
+// InterpolateBsplineBasisElement is interpolate.bspline_basis_element: The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.
+// Its arrays: t (F64).
+// Its options: InterpolateBsplineBasisElementDevice.
+// It returns the InterpolateBSpline that holds its outputs (Array("c")).
+func InterpolateBsplineBasisElement(t Array, opts ...Option) (InterpolateBSpline, error) {
+	answer_, err_ := fnInterpolateBsplineBasisElement.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+	if err_ != nil {
+		return InterpolateBSpline{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolateBsplineBasisElement, answer_, opts)
+	return InterpolateBSpline{held_}, err_
+}
+
+// InterpolateBsplineBasisElementDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBsplineBasisElementDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBsplineBasisElementDeviceNone sets device to None.
+func InterpolateBsplineBasisElementDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBsplineFromPowerBasis = &function{path: "interpolate.bspline_from_power_basis"}
+
+// InterpolateBsplineFromPowerBasis is interpolate.bspline_from_power_basis: A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].
+// Its arrays: c (F64); x (F64).
+// Its options: InterpolateBsplineFromPowerBasisBcType, InterpolateBsplineFromPowerBasisDevice.
+// It returns the InterpolateBSpline that holds its outputs (Array("c")).
+func InterpolateBsplineFromPowerBasis(c Array, x Array, opts ...Option) (InterpolateBSpline, error) {
+	answer_, err_ := fnInterpolateBsplineFromPowerBasis.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+	if err_ != nil {
+		return InterpolateBSpline{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolateBsplineFromPowerBasis, answer_, opts)
+	return InterpolateBSpline{held_}, err_
+}
+
+// InterpolateBsplineFromPowerBasisBcType sets bc_type: 'not-a-knot', 'natural', 'clamped' or 'periodic'. One of 'not-a-knot', 'clamped', 'natural', 'periodic'. Default: 'not-a-knot'.
+func InterpolateBsplineFromPowerBasisBcType(v string) Option { return With("bc_type", Str(v)) }
+
+// InterpolateBsplineFromPowerBasisDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBsplineFromPowerBasisDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateBsplineFromPowerBasisDeviceNone sets device to None.
+func InterpolateBsplineFromPowerBasisDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplineKnots = &function{path: "interpolate.spline_knots"}
+
+// InterpolateSplineKnots is interpolate.spline_knots: The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t without the k knots at each end that only repeat it. Example: spline_knots([0, 0, 1, 2, 2], 1) is [0, 1, 2].
+// Its arrays: t (F64).
+// Its options: InterpolateSplineKnotsK, InterpolateSplineKnotsDevice.
+// It returns the function's outputs by name: knots (data).
+func InterpolateSplineKnots(t Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplineKnots.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+}
+
+// InterpolateSplineKnotsK sets k: The degree. Required.
+func InterpolateSplineKnotsK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplineKnotsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplineKnotsDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplineKnotsDeviceNone sets device to None.
+func InterpolateSplineKnotsDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplineCoeffs = &function{path: "interpolate.spline_coeffs"}
+
+// InterpolateSplineCoeffs is interpolate.spline_coeffs: The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros that FITPACK's functions put behind them. Example: spline_coeffs([0, 0, 1, 1], [0, 1, 0, 0], 1) is [0, 1].
+// Its arrays: t (F64); c (F64).
+// Its options: InterpolateSplineCoeffsK, InterpolateSplineCoeffsDevice.
+// It returns the function's outputs by name: coeffs (data).
+func InterpolateSplineCoeffs(t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplineCoeffs.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// InterpolateSplineCoeffsK sets k: The degree. Required.
+func InterpolateSplineCoeffsK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplineCoeffsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplineCoeffsDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplineCoeffsDeviceNone sets device to None.
+func InterpolateSplineCoeffsDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateSplineResidual = &function{path: "interpolate.spline_residual"}
+
+// InterpolateSplineResidual is interpolate.spline_residual: How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. Example: for the line x and the data 0, 3 at 0 and 1, spline_residual([0, 1], [0, 3], [0, 0, 1, 1], [0, 1], 1) is 4.
+// Its arrays: x (F64); y (F64); t (F64); c (F64); w (F64, nil: not given).
+// Its options: InterpolateSplineResidualK, InterpolateSplineResidualDevice.
+// It returns the function's outputs by name: residual (data).
+func InterpolateSplineResidual(x Array, y Array, t Array, c Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateSplineResidual.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"c", c, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+}
+
+// InterpolateSplineResidualK sets k: The degree. Required.
+func InterpolateSplineResidualK(v int64) Option { return With("k", Int(v)) }
+
+// InterpolateSplineResidualDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateSplineResidualDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateSplineResidualDeviceNone sets device to None.
+func InterpolateSplineResidualDeviceNone() Option { return With("device", None()) }
+
 var fnInterpolatePpolyFromSpline = &function{path: "interpolate.ppoly_from_spline"}
 
 // InterpolatePpolyFromSpline is interpolate.ppoly_from_spline: A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
 // Its arrays: t (F64); c (F64).
 // Its options: InterpolatePpolyFromSplineK, InterpolatePpolyFromSplineDevice.
-// It returns the function's outputs by name: c (data), x (data).
-func InterpolatePpolyFromSpline(t Array, c Array, opts ...Option) (Outputs, error) {
-	return fnInterpolatePpolyFromSpline.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+// It returns the InterpolatePPoly that holds its outputs (Array("c")).
+func InterpolatePpolyFromSpline(t Array, c Array, opts ...Option) (InterpolatePPoly, error) {
+	answer_, err_ := fnInterpolatePpolyFromSpline.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+	if err_ != nil {
+		return InterpolatePPoly{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolatePpolyFromSpline, answer_, opts)
+	return InterpolatePPoly{held_}, err_
 }
 
 // InterpolatePpolyFromSplineK sets k: The degree (the third item of Python's tck). Required.
@@ -8978,7 +9521,7 @@ var fnInterpolateBspline = &function{path: "interpolate.bspline"}
 
 // InterpolateBspline is interpolate.bspline: Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
 // Its arrays: t (F64); c (F64); x (F64).
-// Its options: InterpolateBsplineK, InterpolateBsplineNu, InterpolateBsplineExtrapolate, InterpolateBsplineDevice.
+// Its options: InterpolateBsplineK, InterpolateBsplineNu, InterpolateBsplineExtrapolate, InterpolateBsplineAxis, InterpolateBsplineDevice.
 // It returns the function's outputs by name: y (data).
 func InterpolateBspline(t Array, c Array, x Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateBspline.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
@@ -8992,6 +9535,9 @@ func InterpolateBsplineNu(v int64) Option { return With("nu", Int(v)) }
 
 // InterpolateBsplineExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): What is answered outside [t[k], t[n]]: True or None the end pieces, False NaN, 'periodic' the interval again. One of 'periodic'. Default: None.
 func InterpolateBsplineExtrapolate(v Value) Option { return With("extrapolate", v) }
+
+// InterpolateBsplineAxis sets axis: How many of c's axes after the first stand before x's in the answer: the axis of the data that a fit ran along (a negative one from the end). Default: 0.
+func InterpolateBsplineAxis(v int64) Option { return With("axis", Int(v)) }
 
 // InterpolateBsplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateBsplineDevice(v string) Option { return With("device", Str(v)) }
@@ -9015,8 +9561,8 @@ func InterpolateSplevK(v int64) Option { return With("k", Int(v)) }
 // InterpolateSplevDer sets der: The order of the derivative, from 0 to k. Default: 0.
 func InterpolateSplevDer(v int64) Option { return With("der", Int(v)) }
 
-// InterpolateSplevExt sets ext: What lies outside the knots: 0, 1, 2 or 3. Default: 0.
-func InterpolateSplevExt(v int64) Option { return With("ext", Int(v)) }
+// InterpolateSplevExt sets ext (str|int: give a Value, such as Int, Float, Str, Dict or None): What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const'. One of 'extrapolate', 'zeros', 'raise', 'const'. Default: 0.
+func InterpolateSplevExt(v Value) Option { return With("ext", v) }
 
 // InterpolateSplevDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateSplevDevice(v string) Option { return With("device", Str(v)) }
@@ -9072,7 +9618,7 @@ var fnInterpolateSplint = &function{path: "interpolate.splint"}
 
 // InterpolateSplint is interpolate.splint: The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
 // Its arrays: t (F64); c (F64).
-// Its options: InterpolateSplintA, InterpolateSplintB, InterpolateSplintK, InterpolateSplintFullOutput, InterpolateSplintDevice.
+// Its options: InterpolateSplintA, InterpolateSplintB, InterpolateSplintK, InterpolateSplintFullOutput, InterpolateSplintExtrapolate, InterpolateSplintDevice.
 // It returns the function's outputs by name: integral (data).
 func InterpolateSplint(t Array, c Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateSplint.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
@@ -9089,6 +9635,9 @@ func InterpolateSplintK(v int64) Option { return With("k", Int(v)) }
 
 // InterpolateSplintFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): 0 only: the integral alone. Default: 0.
 func InterpolateSplintFullOutput(v Value) Option { return With("full_output", v) }
+
+// InterpolateSplintExtrapolate sets extrapolate (bool|str: give a Value, such as Int, Float, Str, Dict or None): What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate). One of 'periodic'. Default: False.
+func InterpolateSplintExtrapolate(v Value) Option { return With("extrapolate", v) }
 
 // InterpolateSplintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateSplintDevice(v string) Option { return With("device", Str(v)) }
@@ -9141,7 +9690,7 @@ var fnInterpolateInsert = &function{path: "interpolate.insert"}
 
 // InterpolateInsert is interpolate.insert: The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides). Example: insert(0.5, ([0, 0, 1, 1], [0, 1], 1)) has t = [0, 0, 0.5, 1, 1] and c = [0, 0.5, 1, 0, 0].
 // Its arrays: t (F64); c (F64).
-// Its options: InterpolateInsertX, InterpolateInsertK, InterpolateInsertM, InterpolateInsertPer, InterpolateInsertDevice.
+// Its options: InterpolateInsertX, InterpolateInsertK, InterpolateInsertM, InterpolateInsertPer, InterpolateInsertExtrapolate, InterpolateInsertDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data).
 func InterpolateInsert(t Array, c Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateInsert.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
@@ -9159,6 +9708,9 @@ func InterpolateInsertM(v int64) Option { return With("m", Int(v)) }
 // InterpolateInsertPer sets per (int|bool: give a Value, such as Int, Float, Str, Dict or None): Whether the spline is periodic: its knots and coefficients at each end then follow the other end's. Default: 0.
 func InterpolateInsertPer(v Value) Option { return With("per", v) }
 
+// InterpolateInsertExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): A BSpline's own word for the same: 'periodic' is per=1 (SciPy's BSpline.insert_knot), the others change nothing. One of 'periodic'. Default: None.
+func InterpolateInsertExtrapolate(v Value) Option { return With("extrapolate", v) }
+
 // InterpolateInsertDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateInsertDevice(v string) Option { return With("device", Str(v)) }
 
@@ -9167,7 +9719,7 @@ func InterpolateInsertDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateBsplineDesignMatrix = &function{path: "interpolate.bspline_design_matrix"}
 
-// InterpolateBsplineDesignMatrix is interpolate.bspline_design_matrix: The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
+// InterpolateBsplineDesignMatrix is interpolate.bspline_design_matrix: The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate is True (the end pieces) or 'periodic'. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
 // Its arrays: x (F64); t (F64).
 // Its options: InterpolateBsplineDesignMatrixK, InterpolateBsplineDesignMatrixExtrapolate, InterpolateBsplineDesignMatrixDevice.
 // It returns the function's outputs by name: data (data), indices (data), indptr (data), shape (data).
@@ -9178,10 +9730,8 @@ func InterpolateBsplineDesignMatrix(x Array, t Array, opts ...Option) (Outputs, 
 // InterpolateBsplineDesignMatrixK sets k: The degree. Required.
 func InterpolateBsplineDesignMatrixK(v int64) Option { return With("k", Int(v)) }
 
-// InterpolateBsplineDesignMatrixExtrapolate sets extrapolate: Whether the end pieces serve points outside. Default: False.
-func InterpolateBsplineDesignMatrixExtrapolate(v bool) Option {
-	return With("extrapolate", Bool(v))
-}
+// InterpolateBsplineDesignMatrixExtrapolate sets extrapolate (bool|str: give a Value, such as Int, Float, Str, Dict or None): Whether the end pieces serve points outside; 'periodic' takes the place each has in [t[k], t[n]] repeated. One of 'periodic'. Default: False.
+func InterpolateBsplineDesignMatrixExtrapolate(v Value) Option { return With("extrapolate", v) }
 
 // InterpolateBsplineDesignMatrixDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateBsplineDesignMatrixDevice(v string) Option { return With("device", Str(v)) }
@@ -9194,9 +9744,14 @@ var fnInterpolateMakeInterpSpline = &function{path: "interpolate.make_interp_spl
 // InterpolateMakeInterpSpline is interpolate.make_interp_spline: The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].
 // Its arrays: x (F64); y (F64); t (F64, nil: not given); derivLOrds (F64, nil: not given); derivLVals (F64, nil: not given); derivROrds (F64, nil: not given); derivRVals (F64, nil: not given).
 // Its options: InterpolateMakeInterpSplineK, InterpolateMakeInterpSplineBcType, InterpolateMakeInterpSplineAxis, InterpolateMakeInterpSplineCheckFinite, InterpolateMakeInterpSplineBcTypeEnd, InterpolateMakeInterpSplineDevice.
-// It returns the function's outputs by name: t (data), c (data), k (data).
-func InterpolateMakeInterpSpline(x Array, y Array, t Array, derivLOrds Array, derivLVals Array, derivROrds Array, derivRVals Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateMakeInterpSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"deriv_l_ords", derivLOrds, rankAsGiven}, {"deriv_l_vals", derivLVals, rankAsGiven}, {"deriv_r_ords", derivROrds, rankAsGiven}, {"deriv_r_vals", derivRVals, rankAsGiven}}, opts)
+// It returns the InterpolateBSpline that holds its outputs (Array("c")).
+func InterpolateMakeInterpSpline(x Array, y Array, t Array, derivLOrds Array, derivLVals Array, derivROrds Array, derivRVals Array, opts ...Option) (InterpolateBSpline, error) {
+	answer_, err_ := fnInterpolateMakeInterpSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"deriv_l_ords", derivLOrds, rankAsGiven}, {"deriv_l_vals", derivLVals, rankAsGiven}, {"deriv_r_ords", derivROrds, rankAsGiven}, {"deriv_r_vals", derivRVals, rankAsGiven}}, opts)
+	if err_ != nil {
+		return InterpolateBSpline{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolateMakeInterpSpline, answer_, opts)
+	return InterpolateBSpline{held_}, err_
 }
 
 // InterpolateMakeInterpSplineK sets k: The degree, at most 15. Default: 3.
@@ -9231,9 +9786,14 @@ var fnInterpolateMakeLsqSpline = &function{path: "interpolate.make_lsq_spline"}
 // InterpolateMakeLsqSpline is interpolate.make_lsq_spline: The least-squares spline of degree k on given knots, SciPy's make_lsq_spline(x, y, t, k, w, axis, check_finite, method), as t, c and k: the coefficients that make the sum of (w (y - s(x)))^2 least. method='qr', the default, turns the banded observation matrix into its triangular factor by Givens rotations; 'norm-eq' solves the normal equations by banded Cholesky, which costs less and loses twice the digits of the problem's condition number. x must be strictly increasing and every B-spline must hold a data site of its own, of a weight above 0 (LinAlgError). Float64, the same bits on every device. Example: make_lsq_spline([0, 1, 2], [0, 1, 5], [0, 0, 2, 2], 1) has c [-0.5, 4.5], the line 2.5 x - 0.5.
 // Its arrays: x (F64); y (F64); t (F64); w (F64, nil: not given).
 // Its options: InterpolateMakeLsqSplineK, InterpolateMakeLsqSplineAxis, InterpolateMakeLsqSplineCheckFinite, InterpolateMakeLsqSplineMethod, InterpolateMakeLsqSplineDevice.
-// It returns the function's outputs by name: t (data), c (data), k (data).
-func InterpolateMakeLsqSpline(x Array, y Array, t Array, w Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateMakeLsqSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+// It returns the InterpolateBSpline that holds its outputs (Array("c")).
+func InterpolateMakeLsqSpline(x Array, y Array, t Array, w Array, opts ...Option) (InterpolateBSpline, error) {
+	answer_, err_ := fnInterpolateMakeLsqSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+	if err_ != nil {
+		return InterpolateBSpline{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolateMakeLsqSpline, answer_, opts)
+	return InterpolateBSpline{held_}, err_
 }
 
 // InterpolateMakeLsqSplineK sets k: The degree, at most 15. Default: 3.
@@ -9259,9 +9819,14 @@ var fnInterpolateMakeSmoothingSpline = &function{path: "interpolate.make_smoothi
 // InterpolateMakeSmoothingSpline is interpolate.make_smoothing_spline: The cubic smoothing spline of data, SciPy's make_smoothing_spline(x, y, w, lam, axis), as t, c and k, and the parameter used: the natural cubic spline that makes the sum of w (y - f(x))^2 plus lam times the integral of f""^2 least, by Reinsch's equations (five or more sites, positive weights). lam=None takes, for each curve, the parameter of the least generalized cross-validation score on (0, n]: 32 of them spread evenly in the logarithm from 1e-12 n, then 32 between the best one's neighbours, eight rounds (SciPy searches the same score by Brent's bounded method). Float64, the same bits on every device. Example: with y on a line the answer is that line for every lam.
 // Its arrays: x (F64); y (F64); w (F64, nil: not given).
 // Its options: InterpolateMakeSmoothingSplineLam, InterpolateMakeSmoothingSplineAxis, InterpolateMakeSmoothingSplineDevice.
-// It returns the function's outputs by name: t (data), c (data), k (data), lam (data).
-func InterpolateMakeSmoothingSpline(x Array, y Array, w Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateMakeSmoothingSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+// It returns the InterpolateBSpline that holds its outputs (Array("c")).
+func InterpolateMakeSmoothingSpline(x Array, y Array, w Array, opts ...Option) (InterpolateBSpline, error) {
+	answer_, err_ := fnInterpolateMakeSmoothingSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+	if err_ != nil {
+		return InterpolateBSpline{}, err_
+	}
+	held_, err_ := answeredFit(objInterpolateMakeSmoothingSpline, answer_, opts)
+	return InterpolateBSpline{held_}, err_
 }
 
 // InterpolateMakeSmoothingSplineLam sets lam: The weight of the curvature, not negative; None chooses it by cross-validation. Default: None.
@@ -9328,106 +9893,109 @@ func InterpolateSplrepDevice(v string) Option { return With("device", Str(v)) }
 // InterpolateSplrepDeviceNone sets device to None.
 func InterpolateSplrepDeviceNone() Option { return With("device", None()) }
 
-var fnInterpolateUnivariateSpline = &function{path: "interpolate.univariate_spline"}
+var fnInterpolateUnivariateSplineFit = &function{path: "interpolate.univariate_spline_fit"}
 
-// InterpolateUnivariateSpline is interpolate.univariate_spline: The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s), as t, c and k for splev and the weighted sum of squared residuals (get_residual()). s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
-// Its arrays: x (F64); y (F64); w (F64, nil: not given).
-// Its options: InterpolateUnivariateSplineXb, InterpolateUnivariateSplineXe, InterpolateUnivariateSplineK, InterpolateUnivariateSplineS, InterpolateUnivariateSplineDevice.
+// InterpolateUnivariateSplineFit is interpolate.univariate_spline_fit: The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
+// Its arrays: x (F64); y (F64); w (F64, nil: not given); t (F64, nil: not given); c (F64, nil: not given).
+// Its options: InterpolateUnivariateSplineFitXb, InterpolateUnivariateSplineFitXe, InterpolateUnivariateSplineFitK, InterpolateUnivariateSplineFitS, InterpolateUnivariateSplineFitTask, InterpolateUnivariateSplineFitDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
-func InterpolateUnivariateSpline(x Array, y Array, w Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateUnivariateSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+func InterpolateUnivariateSplineFit(x Array, y Array, w Array, t Array, c Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateUnivariateSplineFit.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}, {"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
 }
 
-// InterpolateUnivariateSplineXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
-func InterpolateUnivariateSplineXb(v float64) Option { return With("xb", Float(v)) }
+// InterpolateUnivariateSplineFitXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
+func InterpolateUnivariateSplineFitXb(v float64) Option { return With("xb", Float(v)) }
 
-// InterpolateUnivariateSplineXbNone sets xb to None.
-func InterpolateUnivariateSplineXbNone() Option { return With("xb", None()) }
+// InterpolateUnivariateSplineFitXbNone sets xb to None.
+func InterpolateUnivariateSplineFitXbNone() Option { return With("xb", None()) }
 
-// InterpolateUnivariateSplineXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
-func InterpolateUnivariateSplineXe(v float64) Option { return With("xe", Float(v)) }
+// InterpolateUnivariateSplineFitXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
+func InterpolateUnivariateSplineFitXe(v float64) Option { return With("xe", Float(v)) }
 
-// InterpolateUnivariateSplineXeNone sets xe to None.
-func InterpolateUnivariateSplineXeNone() Option { return With("xe", None()) }
+// InterpolateUnivariateSplineFitXeNone sets xe to None.
+func InterpolateUnivariateSplineFitXeNone() Option { return With("xe", None()) }
 
-// InterpolateUnivariateSplineK sets k: The degree, 1 to 5. Default: 3.
-func InterpolateUnivariateSplineK(v int64) Option { return With("k", Int(v)) }
+// InterpolateUnivariateSplineFitK sets k: The degree, 1 to 5. Default: 3.
+func InterpolateUnivariateSplineFitK(v int64) Option { return With("k", Int(v)) }
 
-// InterpolateUnivariateSplineS sets s: The sum of squared weighted residuals allowed; None is the number of data. Default: None.
-func InterpolateUnivariateSplineS(v float64) Option { return With("s", Float(v)) }
+// InterpolateUnivariateSplineFitS sets s: The sum of squared weighted residuals allowed; None is the number of data. Default: None.
+func InterpolateUnivariateSplineFitS(v float64) Option { return With("s", Float(v)) }
 
-// InterpolateUnivariateSplineSNone sets s to None.
-func InterpolateUnivariateSplineSNone() Option { return With("s", None()) }
+// InterpolateUnivariateSplineFitSNone sets s to None.
+func InterpolateUnivariateSplineFitSNone() Option { return With("s", None()) }
 
-// InterpolateUnivariateSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
-func InterpolateUnivariateSplineDevice(v string) Option { return With("device", Str(v)) }
+// InterpolateUnivariateSplineFitTask sets task: FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's warning that no other s changes it. Default: 0.
+func InterpolateUnivariateSplineFitTask(v int64) Option { return With("task", Int(v)) }
 
-// InterpolateUnivariateSplineDeviceNone sets device to None.
-func InterpolateUnivariateSplineDeviceNone() Option { return With("device", None()) }
+// InterpolateUnivariateSplineFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateUnivariateSplineFitDevice(v string) Option { return With("device", Str(v)) }
 
-var fnInterpolateInterpolatedUnivariateSpline = &function{path: "interpolate.interpolated_univariate_spline"}
+// InterpolateUnivariateSplineFitDeviceNone sets device to None.
+func InterpolateUnivariateSplineFitDeviceNone() Option { return With("device", None()) }
 
-// InterpolateInterpolatedUnivariateSpline is interpolate.interpolated_univariate_spline: The spline of degree k (1 to 5) through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, bbox, k), as t, c and k for splev: splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
+var fnInterpolateInterpolatedUnivariateSplineFit = &function{path: "interpolate.interpolated_univariate_spline_fit"}
+
+// InterpolateInterpolatedUnivariateSplineFit is interpolate.interpolated_univariate_spline_fit: The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox, k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
 // Its arrays: x (F64); y (F64); w (F64, nil: not given).
-// Its options: InterpolateInterpolatedUnivariateSplineXb, InterpolateInterpolatedUnivariateSplineXe, InterpolateInterpolatedUnivariateSplineK, InterpolateInterpolatedUnivariateSplineDevice.
+// Its options: InterpolateInterpolatedUnivariateSplineFitXb, InterpolateInterpolatedUnivariateSplineFitXe, InterpolateInterpolatedUnivariateSplineFitK, InterpolateInterpolatedUnivariateSplineFitDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
-func InterpolateInterpolatedUnivariateSpline(x Array, y Array, w Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateInterpolatedUnivariateSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+func InterpolateInterpolatedUnivariateSplineFit(x Array, y Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateInterpolatedUnivariateSplineFit.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
 }
 
-// InterpolateInterpolatedUnivariateSplineXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
-func InterpolateInterpolatedUnivariateSplineXb(v float64) Option { return With("xb", Float(v)) }
+// InterpolateInterpolatedUnivariateSplineFitXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
+func InterpolateInterpolatedUnivariateSplineFitXb(v float64) Option { return With("xb", Float(v)) }
 
-// InterpolateInterpolatedUnivariateSplineXbNone sets xb to None.
-func InterpolateInterpolatedUnivariateSplineXbNone() Option { return With("xb", None()) }
+// InterpolateInterpolatedUnivariateSplineFitXbNone sets xb to None.
+func InterpolateInterpolatedUnivariateSplineFitXbNone() Option { return With("xb", None()) }
 
-// InterpolateInterpolatedUnivariateSplineXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
-func InterpolateInterpolatedUnivariateSplineXe(v float64) Option { return With("xe", Float(v)) }
+// InterpolateInterpolatedUnivariateSplineFitXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
+func InterpolateInterpolatedUnivariateSplineFitXe(v float64) Option { return With("xe", Float(v)) }
 
-// InterpolateInterpolatedUnivariateSplineXeNone sets xe to None.
-func InterpolateInterpolatedUnivariateSplineXeNone() Option { return With("xe", None()) }
+// InterpolateInterpolatedUnivariateSplineFitXeNone sets xe to None.
+func InterpolateInterpolatedUnivariateSplineFitXeNone() Option { return With("xe", None()) }
 
-// InterpolateInterpolatedUnivariateSplineK sets k: The degree, 1 to 5. Default: 3.
-func InterpolateInterpolatedUnivariateSplineK(v int64) Option { return With("k", Int(v)) }
+// InterpolateInterpolatedUnivariateSplineFitK sets k: The degree, 1 to 5. Default: 3.
+func InterpolateInterpolatedUnivariateSplineFitK(v int64) Option { return With("k", Int(v)) }
 
-// InterpolateInterpolatedUnivariateSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
-func InterpolateInterpolatedUnivariateSplineDevice(v string) Option {
+// InterpolateInterpolatedUnivariateSplineFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateInterpolatedUnivariateSplineFitDevice(v string) Option {
 	return With("device", Str(v))
 }
 
-// InterpolateInterpolatedUnivariateSplineDeviceNone sets device to None.
-func InterpolateInterpolatedUnivariateSplineDeviceNone() Option { return With("device", None()) }
+// InterpolateInterpolatedUnivariateSplineFitDeviceNone sets device to None.
+func InterpolateInterpolatedUnivariateSplineFitDeviceNone() Option { return With("device", None()) }
 
-var fnInterpolateLsqUnivariateSpline = &function{path: "interpolate.lsq_univariate_spline"}
+var fnInterpolateLsqUnivariateSplineFit = &function{path: "interpolate.lsq_univariate_spline_fit"}
 
-// InterpolateLsqUnivariateSpline is interpolate.lsq_univariate_spline: The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k), as t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
+// InterpolateLsqUnivariateSplineFit is interpolate.lsq_univariate_spline_fit: The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
 // Its arrays: x (F64); y (F64); t (F64); w (F64, nil: not given).
-// Its options: InterpolateLsqUnivariateSplineXb, InterpolateLsqUnivariateSplineXe, InterpolateLsqUnivariateSplineK, InterpolateLsqUnivariateSplineDevice.
+// Its options: InterpolateLsqUnivariateSplineFitXb, InterpolateLsqUnivariateSplineFitXe, InterpolateLsqUnivariateSplineFitK, InterpolateLsqUnivariateSplineFitDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
-func InterpolateLsqUnivariateSpline(x Array, y Array, t Array, w Array, opts ...Option) (Outputs, error) {
-	return fnInterpolateLsqUnivariateSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
+func InterpolateLsqUnivariateSplineFit(x Array, y Array, t Array, w Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateLsqUnivariateSplineFit.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
 }
 
-// InterpolateLsqUnivariateSplineXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
-func InterpolateLsqUnivariateSplineXb(v float64) Option { return With("xb", Float(v)) }
+// InterpolateLsqUnivariateSplineFitXb sets xb: The first end of the interval (the first item of Python's bbox); None is x[0]. Default: None.
+func InterpolateLsqUnivariateSplineFitXb(v float64) Option { return With("xb", Float(v)) }
 
-// InterpolateLsqUnivariateSplineXbNone sets xb to None.
-func InterpolateLsqUnivariateSplineXbNone() Option { return With("xb", None()) }
+// InterpolateLsqUnivariateSplineFitXbNone sets xb to None.
+func InterpolateLsqUnivariateSplineFitXbNone() Option { return With("xb", None()) }
 
-// InterpolateLsqUnivariateSplineXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
-func InterpolateLsqUnivariateSplineXe(v float64) Option { return With("xe", Float(v)) }
+// InterpolateLsqUnivariateSplineFitXe sets xe: Its last end (the second item of Python's bbox); None is x[-1]. Default: None.
+func InterpolateLsqUnivariateSplineFitXe(v float64) Option { return With("xe", Float(v)) }
 
-// InterpolateLsqUnivariateSplineXeNone sets xe to None.
-func InterpolateLsqUnivariateSplineXeNone() Option { return With("xe", None()) }
+// InterpolateLsqUnivariateSplineFitXeNone sets xe to None.
+func InterpolateLsqUnivariateSplineFitXeNone() Option { return With("xe", None()) }
 
-// InterpolateLsqUnivariateSplineK sets k: The degree, 1 to 5. Default: 3.
-func InterpolateLsqUnivariateSplineK(v int64) Option { return With("k", Int(v)) }
+// InterpolateLsqUnivariateSplineFitK sets k: The degree, 1 to 5. Default: 3.
+func InterpolateLsqUnivariateSplineFitK(v int64) Option { return With("k", Int(v)) }
 
-// InterpolateLsqUnivariateSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
-func InterpolateLsqUnivariateSplineDevice(v string) Option { return With("device", Str(v)) }
+// InterpolateLsqUnivariateSplineFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateLsqUnivariateSplineFitDevice(v string) Option { return With("device", Str(v)) }
 
-// InterpolateLsqUnivariateSplineDeviceNone sets device to None.
-func InterpolateLsqUnivariateSplineDeviceNone() Option { return With("device", None()) }
+// InterpolateLsqUnivariateSplineFitDeviceNone sets device to None.
+func InterpolateLsqUnivariateSplineFitDeviceNone() Option { return With("device", None()) }
 
 var fnIsotonicIsotonicRegression = &function{path: "isotonic.isotonic_regression"}
 
@@ -21486,12 +22054,12 @@ func OptimizeMilpDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 
-// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP and trust-constr; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP.The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). scipy's 'COBYLA' and 'COBYQA' are refused: they do without a gradient, which every objective here has ('SLSQP' and 'trust-constr' take the same constraints). options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner.
-// Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, nil: not given); hessInv0 (F32, nil: not given); direc (F32, nil: not given); scale (F32, nil: not given); offset (F32, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
+// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP, COBYLA and COBYQA. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+// Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, nil: not given); hessInv0 (F32, nil: not given); direc (F32, nil: not given); scale (F32, nil: not given); offset (F32, nil: not given); initialSimplex (F32, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
 // Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeEqConstraint, OptimizeMinimizeIneqConstraint, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
-// It returns the function's outputs by name: x (data), jac (data), grad (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), hess_inv (data), direc (data), nhev (data), hess (data), cg_niter (data), optimality (data), constr_violation (data), tr_radius (data), constr_penalty (data), barrier_parameter (data), digest_ (data), training_digest_ (data).
-func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constraints Array, hessInv0 Array, direc Array, scale Array, offset Array, userObjectiveIntWords Array, userObjectiveFloatWords Array, userObjectiveParameters Array, opts ...Option) (Outputs, error) {
-	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"hess_inv0", hessInv0, 2}, {"direc", direc, 2}, {"scale", scale, 1}, {"offset", offset, 1}, {"user_objective_int_words", userObjectiveIntWords, rankAsGiven}, {"user_objective_float_words", userObjectiveFloatWords, rankAsGiven}, {"user_objective_parameters", userObjectiveParameters, rankAsGiven}}, opts)
+// It returns the function's outputs by name: x (data), jac (data), grad (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), hess_inv (data), direc (data), nhev (data), hess (data), cg_niter (data), optimality (data), constr_violation (data), maxcv (data), tr_radius (data), constr_penalty (data), barrier_parameter (data), digest_ (data), training_digest_ (data).
+func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constraints Array, hessInv0 Array, direc Array, scale Array, offset Array, initialSimplex Array, userObjectiveIntWords Array, userObjectiveFloatWords Array, userObjectiveParameters Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"hess_inv0", hessInv0, 2}, {"direc", direc, 2}, {"scale", scale, 1}, {"offset", offset, 1}, {"initial_simplex", initialSimplex, 2}, {"user_objective_int_words", userObjectiveIntWords, rankAsGiven}, {"user_objective_float_words", userObjectiveFloatWords, rankAsGiven}, {"user_objective_parameters", userObjectiveParameters, rankAsGiven}}, opts)
 }
 
 // OptimizeMinimizeFun sets fun (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words. One of 'rosenbrock', 'quadratic', 'least_squares', 'logistic'. Default: None.
@@ -21503,7 +22071,7 @@ func OptimizeMinimizeArgs2(v float64) Option { return With("args_2", Float(v)) }
 // OptimizeMinimizeArgs2None sets args_2 to None.
 func OptimizeMinimizeArgs2None() Option { return With("args_2", None()) }
 
-// OptimizeMinimizeMethod sets method: 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'. One of 'L-BFGS-B', 'l-bfgs-b', 'Nelder-Mead', 'nelder-mead', 'SLSQP', 'slsqp', 'BFGS', 'bfgs', 'CG', 'cg', 'Newton-CG', 'newton-cg', 'Powell', 'powell', 'TNC', 'tnc', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'trust-constr'. Default: None.
+// OptimizeMinimizeMethod sets method: 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'COBYLA', 'COBYQA' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'. One of 'L-BFGS-B', 'l-bfgs-b', 'Nelder-Mead', 'nelder-mead', 'SLSQP', 'slsqp', 'BFGS', 'bfgs', 'CG', 'cg', 'Newton-CG', 'newton-cg', 'Powell', 'powell', 'TNC', 'tnc', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'trust-constr', 'COBYLA', 'cobyla', 'COBYQA', 'cobyqa'. Default: None.
 func OptimizeMinimizeMethod(v string) Option { return With("method", Str(v)) }
 
 // OptimizeMinimizeMethodNone sets method to None.
@@ -21521,7 +22089,7 @@ func OptimizeMinimizeHess(v Value) Option { return With("hess", v) }
 // OptimizeMinimizeHessp sets hessp (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken. Default: None.
 func OptimizeMinimizeHessp(v Value) Option { return With("hessp", v) }
 
-// OptimizeMinimizeTol sets tol: Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead). An option of the same name wins. Default: None.
+// OptimizeMinimizeTol sets tol: Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins. Default: None.
 func OptimizeMinimizeTol(v float64) Option { return With("tol", Float(v)) }
 
 // OptimizeMinimizeTolNone sets tol to None.
@@ -21533,7 +22101,7 @@ func OptimizeMinimizeCallback(v Value) Option { return With("callback", v) }
 // OptimizeMinimizeOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning. Default: None.
 func OptimizeMinimizeOptions(v Value) Option { return With("options", v) }
 
-// OptimizeMinimizeEqConstraint sets eq_constraint: Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too; its exact derivatives are used. Default: None.
+// OptimizeMinimizeEqConstraint sets eq_constraint: Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too, which uses its exact derivatives, and for 'COBYLA' and 'COBYQA', which evaluate it. Default: None.
 func OptimizeMinimizeEqConstraint(v Estimator) Option { return With("eq_constraint", Nested(v)) }
 
 // OptimizeMinimizeEqConstraintNone sets eq_constraint to None.
@@ -21698,9 +22266,9 @@ func OptimizeDifferentialEvolutionDeviceNone() Option { return With("device", No
 
 var fnOptimizeDualAnnealing = &function{path: "optimize.dual_annealing"}
 
-// OptimizeDualAnnealing is optimize.dual_annealing: Global minimum of a function inside bounds by dual annealing (SciPy's dual_annealing), float32: generalized simulated annealing, with an L-BFGS-B search from the best point each time it improves. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is a start, or (B, n) for a batch of walks run at once, each with its own draws; None draws one. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success and message. Example: the program (x0 - 1)^2 + (x1 + 2)^2 with bounds ((-5, 5), (-5, 5)) and maxiter=20 gives (1, -2). Differences from SciPy: rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own; visit is below 3. Raises ValueError, in SciPy's words, for bounds that are not finite or not in order, an x0 of another length and a restart_temp_ratio outside (0, 1).
+// OptimizeDualAnnealing is optimize.dual_annealing: Global minimum of a function inside bounds by dual annealing (SciPy's dual_annealing), float32: generalized simulated annealing, with a local search from the best point each time it improves, by L-BFGS-B or by any of minimize's methods (method, tol and local_maxiter are what SciPy's minimizer_kwargs holds). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is a start, or (B, n) for a batch of walks run at once, each with its own draws; None draws one. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success and message. Example: the program (x0 - 1)^2 + (x1 + 2)^2 with bounds ((-5, 5), (-5, 5)) and maxiter=20 gives (1, -2). Differences from SciPy: rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own; visit is below 3; a local method that takes bounds is given the function's own, and one that takes none has its answer refused where it leaves them, as SciPy's. Raises ValueError, in SciPy's words, for bounds that are not finite or not in order, an x0 of another length and a restart_temp_ratio outside (0, 1).
 // Its arrays: bounds (F32); x0 (F32, nil: not given).
-// Its options: OptimizeDualAnnealingFunc, OptimizeDualAnnealingArgs, OptimizeDualAnnealingMaxiter, OptimizeDualAnnealingMinimizerKwargs, OptimizeDualAnnealingInitialTemp, OptimizeDualAnnealingRestartTempRatio, OptimizeDualAnnealingVisit, OptimizeDualAnnealingAccept, OptimizeDualAnnealingMaxfun, OptimizeDualAnnealingRng, OptimizeDualAnnealingNoLocalSearch, OptimizeDualAnnealingCallback, OptimizeDualAnnealingNumericMode, OptimizeDualAnnealingDevice.
+// Its options: OptimizeDualAnnealingFunc, OptimizeDualAnnealingArgs, OptimizeDualAnnealingMaxiter, OptimizeDualAnnealingMinimizerKwargs, OptimizeDualAnnealingInitialTemp, OptimizeDualAnnealingRestartTempRatio, OptimizeDualAnnealingVisit, OptimizeDualAnnealingAccept, OptimizeDualAnnealingMaxfun, OptimizeDualAnnealingRng, OptimizeDualAnnealingNoLocalSearch, OptimizeDualAnnealingCallback, OptimizeDualAnnealingMethod, OptimizeDualAnnealingTol, OptimizeDualAnnealingLocalMaxiter, OptimizeDualAnnealingNumericMode, OptimizeDualAnnealingDevice.
 // It returns the function's outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data).
 func OptimizeDualAnnealing(bounds Array, x0 Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeDualAnnealing.call([]fnArray{{"bounds", bounds, rankAsGiven}, {"x0", x0, rankAsGiven}}, opts)
@@ -21747,6 +22315,18 @@ func OptimizeDualAnnealingNoLocalSearch(v bool) Option { return With("no_local_s
 // OptimizeDualAnnealingCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
 func OptimizeDualAnnealingCallback(v Value) Option { return With("callback", v) }
 
+// OptimizeDualAnnealingMethod sets method: The local minimizer (SciPy: minimizer_kwargs={'method': ...}): any of minimize's methods, with minimize's own settings. One of 'BFGS', 'bfgs', 'L-BFGS-B', 'l-bfgs-b', 'Nelder-Mead', 'nelder-mead', 'SLSQP', 'slsqp', 'CG', 'cg', 'Newton-CG', 'newton-cg', 'Powell', 'powell', 'TNC', 'tnc', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'trust-constr', 'COBYLA', 'cobyla', 'COBYQA', 'cobyqa'. Default: 'L-BFGS-B'.
+func OptimizeDualAnnealingMethod(v string) Option { return With("method", Str(v)) }
+
+// OptimizeDualAnnealingTol sets tol: The local searches' tolerance, as minimize's tol; None the method's own. Default: None.
+func OptimizeDualAnnealingTol(v float64) Option { return With("tol", Float(v)) }
+
+// OptimizeDualAnnealingTolNone sets tol to None.
+func OptimizeDualAnnealingTolNone() Option { return With("tol", None()) }
+
+// OptimizeDualAnnealingLocalMaxiter sets local_maxiter: A local search's most iterations (SciPy: minimizer_kwargs={'options': {'maxiter': ...}}); 0 is 6 n, between 100 and 1000, for 'L-BFGS-B', and minimize's own for the others. 'TNC' and 'COBYLA' count evaluations. Default: 0.
+func OptimizeDualAnnealingLocalMaxiter(v int64) Option { return With("local_maxiter", Int(v)) }
+
 // OptimizeDualAnnealingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func OptimizeDualAnnealingNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -21761,7 +22341,7 @@ func OptimizeDualAnnealingDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeBasinhopping = &function{path: "optimize.basinhopping"}
 
-// OptimizeBasinhopping is optimize.basinhopping: Global minimum of a function by basin hopping (SciPy's basinhopping), float32: random steps of adapted size, a local minimization after each, and the Metropolis test between the minima. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is (n,), or (B, n) for a batch of walks run at once, each with its own draws. method is the local minimizer, 'BFGS' (the default) or 'L-BFGS-B' (which takes bounds), with tol and maxiter as minimize's. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success, message, minimization_failures, and jac, the gradient at x. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (3, 3) with niter=5 gives (1, -2). Differences from SciPy: the local search's method, bounds, tol and maxiter are arguments of this function, not of minimizer_kwargs; rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own. Raises ValueError, in SciPy's words, for a target_accept_rate or stepwise_factor outside (0, 1).
+// OptimizeBasinhopping is optimize.basinhopping: Global minimum of a function by basin hopping (SciPy's basinhopping), float32: random steps of adapted size, a local minimization after each, and the Metropolis test between the minima. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is (n,), or (B, n) for a batch of walks run at once, each with its own draws. method is the local minimizer, 'BFGS' (the default) or another of minimize's ('L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead', 'trust-constr', 'COBYLA' and 'COBYQA' take bounds), with tol and maxiter as minimize's. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success, message, minimization_failures, and jac, the gradient at x (absent for 'Nelder-Mead', 'Powell', 'COBYLA' and 'COBYQA', which form none). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (3, 3) with niter=5 gives (1, -2). Differences from SciPy: the local search's method, bounds, tol and maxiter are arguments of this function, not of minimizer_kwargs; rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own. Raises ValueError, in SciPy's words, for a target_accept_rate or stepwise_factor outside (0, 1).
 // Its arrays: x0 (F32); bounds (F32, nil: not given).
 // Its options: OptimizeBasinhoppingFunc, OptimizeBasinhoppingNiter, OptimizeBasinhoppingT, OptimizeBasinhoppingStepsize, OptimizeBasinhoppingMinimizerKwargs, OptimizeBasinhoppingTakeStep, OptimizeBasinhoppingAcceptTest, OptimizeBasinhoppingCallback, OptimizeBasinhoppingInterval, OptimizeBasinhoppingDisp, OptimizeBasinhoppingNiterSuccess, OptimizeBasinhoppingRng, OptimizeBasinhoppingTargetAcceptRate, OptimizeBasinhoppingStepwiseFactor, OptimizeBasinhoppingMethod, OptimizeBasinhoppingTol, OptimizeBasinhoppingMaxiter, OptimizeBasinhoppingNumericMode, OptimizeBasinhoppingDevice.
 // It returns the function's outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data), jac (data), minimization_failures (data).
@@ -21821,7 +22401,7 @@ func OptimizeBasinhoppingStepwiseFactor(v float64) Option {
 	return With("stepwise_factor", Float(v))
 }
 
-// OptimizeBasinhoppingMethod sets method: The local minimizer (SciPy: minimizer_kwargs={'method': ...}): 'BFGS' or 'L-BFGS-B'. One of 'BFGS', 'bfgs', 'L-BFGS-B', 'l-bfgs-b'. Default: 'BFGS'.
+// OptimizeBasinhoppingMethod sets method: The local minimizer (SciPy: minimizer_kwargs={'method': ...}): any of minimize's methods, with minimize's own settings. One of 'BFGS', 'bfgs', 'L-BFGS-B', 'l-bfgs-b', 'Nelder-Mead', 'nelder-mead', 'SLSQP', 'slsqp', 'CG', 'cg', 'Newton-CG', 'newton-cg', 'Powell', 'powell', 'TNC', 'tnc', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'trust-constr', 'COBYLA', 'cobyla', 'COBYQA', 'cobyqa'. Default: 'BFGS'.
 func OptimizeBasinhoppingMethod(v string) Option { return With("method", Str(v)) }
 
 // OptimizeBasinhoppingTol sets tol: The local searches' tolerance, as minimize's tol; None the method's own. Default: None.
@@ -21830,7 +22410,7 @@ func OptimizeBasinhoppingTol(v float64) Option { return With("tol", Float(v)) }
 // OptimizeBasinhoppingTolNone sets tol to None.
 func OptimizeBasinhoppingTolNone() Option { return With("tol", None()) }
 
-// OptimizeBasinhoppingMaxiter sets maxiter: A local search's most iterations; 0 is the method's own (200 n, or 15000 for 'L-BFGS-B'). Default: 0.
+// OptimizeBasinhoppingMaxiter sets maxiter: A local search's most iterations; 0 is the method's own (200 n for 'BFGS', 15000 for 'L-BFGS-B', minimize's for the others). 'TNC' and 'COBYLA' count evaluations. Default: 0.
 func OptimizeBasinhoppingMaxiter(v int64) Option { return With("maxiter", Int(v)) }
 
 // OptimizeBasinhoppingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -21847,12 +22427,12 @@ func OptimizeBasinhoppingDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeShgo = &function{path: "optimize.shgo"}
 
-// OptimizeShgo is optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default ('simplicial', SciPy's refined hypercube, is refused), the local method is L-BFGS-B where SciPy's is SLSQP, and constraints are not taken (minimize's SLSQP takes them). Raises ValueError for bounds that are not finite and in order.
-// Its arrays: bounds (F32).
-// Its options: OptimizeShgoFunc, OptimizeShgoArgs, OptimizeShgoConstraints, OptimizeShgoN, OptimizeShgoIters, OptimizeShgoCallback, OptimizeShgoMinimizerKwargs, OptimizeShgoOptions, OptimizeShgoSamplingMethod, OptimizeShgoWorkers, OptimizeShgoMaxiter, OptimizeShgoNumericMode, OptimizeShgoDevice.
+// OptimizeShgo is optimize.shgo: Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is 'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
+// Its arrays: bounds (F32); constraintsLb (F32, nil: not given); constraintsUb (F32, nil: not given).
+// Its options: OptimizeShgoFunc, OptimizeShgoArgs, OptimizeShgoConstraintsFun, OptimizeShgoN, OptimizeShgoIters, OptimizeShgoCallback, OptimizeShgoMinimizerKwargs, OptimizeShgoOptions, OptimizeShgoSamplingMethod, OptimizeShgoWorkers, OptimizeShgoMaxiter, OptimizeShgoNumericMode, OptimizeShgoDevice.
 // It returns the function's outputs by name: x (data), xl (data), fun (data), funl (data), success (data), message (data), nfev (data), nlfev (data), nljev (data), nlhev (data), nit (data).
-func OptimizeShgo(bounds Array, opts ...Option) (Outputs, error) {
-	return fnOptimizeShgo.call([]fnArray{{"bounds", bounds, rankAsGiven}}, opts)
+func OptimizeShgo(bounds Array, constraintsLb Array, constraintsUb Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeShgo.call([]fnArray{{"bounds", bounds, rankAsGiven}, {"constraints_lb", constraintsLb, rankAsGiven}, {"constraints_ub", constraintsUb, rankAsGiven}}, opts)
 }
 
 // OptimizeShgoFunc sets func: The function: a UserObjective whose program takes the variables and answers one value. Default: None.
@@ -21864,11 +22444,17 @@ func OptimizeShgoFuncNone() Option { return With("func", None()) }
 // OptimizeShgoArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
 func OptimizeShgoArgs(v Value) Option { return With("args", v) }
 
-// OptimizeShgoConstraints sets constraints (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's constraints: only None is taken. Default: None.
-func OptimizeShgoConstraints(v Value) Option { return With("constraints", v) }
+// OptimizeShgoConstraintsFun sets constraints_fun: The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint. Default: None.
+func OptimizeShgoConstraintsFun(v Estimator) Option { return With("constraints_fun", Nested(v)) }
 
-// OptimizeShgoN sets n: The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128). Default: 100.
+// OptimizeShgoConstraintsFunNone sets constraints_fun to None.
+func OptimizeShgoConstraintsFunNone() Option { return With("constraints_fun", None()) }
+
+// OptimizeShgoN sets n: The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128). With 'simplicial' the vertices each round adds, 100 standing for the 2^d + 1 of the first triangulation in d variables, as in SciPy; None refines the whole box each round. None is 100 for the others. Default: 100.
 func OptimizeShgoN(v int64) Option { return With("n", Int(v)) }
+
+// OptimizeShgoNNone sets n to None.
+func OptimizeShgoNNone() Option { return With("n", None()) }
 
 // OptimizeShgoIters sets iters: The rounds, at least 1. Default: 1.
 func OptimizeShgoIters(v int64) Option { return With("iters", Int(v)) }
@@ -21879,10 +22465,10 @@ func OptimizeShgoCallback(v Value) Option { return With("callback", v) }
 // OptimizeShgoMinimizerKwargs sets minimizer_kwargs (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function. Default: None.
 func OptimizeShgoMinimizerKwargs(v Value) Option { return With("minimizer_kwargs", v) }
 
-// OptimizeShgoOptions sets options (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's further stopping rules: only None is taken. Default: None.
+// OptimizeShgoOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's options. What ends the rounds in place of iters: maxiter (rounds), maxfev (evaluations at points the constraints allow), maxev (sampled points), minhgrd (the least number of new local minima a round must bring), f_min with f_tol (the known minimum, and how close, relative to it, is close enough: 1e-4). Then minimize_every_iter (True; False searches after the last round alone), local_iter (the most local searches a round starts: the lowest point first, then the one farthest from the last local minimum; False or 0 for all) and ftol (the local searches' tolerance). infty_constraints must be True, symmetry False, and maxtime is not taken: an answer never depends on the clock. Default: None.
 func OptimizeShgoOptions(v Value) Option { return With("options", v) }
 
-// OptimizeShgoSamplingMethod sets sampling_method: 'sobol' (at most 21,201 variables) or 'halton', both unscrambled. One of 'sobol', 'halton'. Default: 'sobol'.
+// OptimizeShgoSamplingMethod sets sampling_method: 'sobol' (at most 37 variables) or 'halton', both unscrambled; or 'simplicial' (at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each. One of 'sobol', 'halton', 'simplicial'. Default: 'sobol'.
 func OptimizeShgoSamplingMethod(v string) Option { return With("sampling_method", Str(v)) }
 
 // OptimizeShgoWorkers sets workers: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer. Default: 1.
@@ -22018,7 +22604,7 @@ func OptimizeBruteDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeLeastSquares = &function{path: "optimize.least_squares"}
 
-// OptimizeLeastSquares is optimize.least_squares: Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; tr_solver 'lsmr', jac_sparsity and callables are refused. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+// OptimizeLeastSquares is optimize.least_squares: Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; jac_sparsity and callables are refused, since the Jacobian is the program's own, exact. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
 // Its arrays: x0 (F32); boundsLower (F32, nil: not given); boundsUpper (F32, nil: not given).
 // Its options: OptimizeLeastSquaresFun, OptimizeLeastSquaresJac, OptimizeLeastSquaresMethod, OptimizeLeastSquaresFtol, OptimizeLeastSquaresXtol, OptimizeLeastSquaresGtol, OptimizeLeastSquaresXScale, OptimizeLeastSquaresLoss, OptimizeLeastSquaresFScale, OptimizeLeastSquaresDiffStep, OptimizeLeastSquaresTrSolver, OptimizeLeastSquaresTrOptions, OptimizeLeastSquaresJacSparsity, OptimizeLeastSquaresMaxNfev, OptimizeLeastSquaresVerbose, OptimizeLeastSquaresArgs, OptimizeLeastSquaresKwargs, OptimizeLeastSquaresCallback, OptimizeLeastSquaresWorkers, OptimizeLeastSquaresNumericMode, OptimizeLeastSquaresDevice.
 // It returns the function's outputs by name: x (data), cost (data), fun (data), jac (data), grad (data), optimality (data), active_mask (data), nfev (data), njev (data), status (data), message (data), success (data).
@@ -22068,13 +22654,13 @@ func OptimizeLeastSquaresFScale(v float64) Option { return With("f_scale", Float
 // OptimizeLeastSquaresDiffStep sets diff_step (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's finite-difference step: only None is taken. Default: None.
 func OptimizeLeastSquaresDiffStep(v Value) Option { return With("diff_step", v) }
 
-// OptimizeLeastSquaresTrSolver sets tr_solver: The trust-region subproblem's solver: 'exact', or None for it. One of 'exact'. Default: None.
+// OptimizeLeastSquaresTrSolver sets tr_solver: The trust-region subproblem's solver for 'trf' and 'dogbox': 'exact' (a QR factorization of the Jacobian), or None for it; 'lsmr' (the LSMR iteration on products with the Jacobian: for 'trf' the best step in the plane of its answer and the gradient). One of 'exact', 'lsmr'. Default: None.
 func OptimizeLeastSquaresTrSolver(v string) Option { return With("tr_solver", Str(v)) }
 
 // OptimizeLeastSquaresTrSolverNone sets tr_solver to None.
 func OptimizeLeastSquaresTrSolverNone() Option { return With("tr_solver", None()) }
 
-// OptimizeLeastSquaresTrOptions sets tr_options (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's options of the 'lsmr' solver: only None is taken. Default: None.
+// OptimizeLeastSquaresTrOptions sets tr_options (dict|None: give a Value, such as Int, Float, Str, Dict or None): The options of tr_solver 'lsmr', SciPy's: damp (0), atol and btol (1e-6), conlim (1e8), maxiter (the number of variables) and, for method 'trf', regularize (True: a term that helps where the Jacobian has no full rank). Not read by 'exact'. Default: None.
 func OptimizeLeastSquaresTrOptions(v Value) Option { return With("tr_options", v) }
 
 // OptimizeLeastSquaresJacSparsity sets jac_sparsity (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's sparsity structure of a finite-difference Jacobian: only None is taken. Default: None.
@@ -22232,11 +22818,11 @@ func OptimizeNnlsDeviceNone() Option { return With("device", None()) }
 var fnOptimizeFmin = &function{path: "optimize.fmin"}
 
 // OptimizeFmin is optimize.fmin: Minimize a function by Nelder and Mead's simplex method (SciPy's fmin), float32: minimize(method='Nelder-Mead') under its older name and return form. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. Returns the minimizer xopt; full_output=True returns fopt, iter, funcalls and warnflag (0 converged, 1 maxfun reached, 2 maxiter reached) after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.
-// Its arrays: x0 (F32).
-// Its options: OptimizeFminFunc, OptimizeFminArgs, OptimizeFminXtol, OptimizeFminFtol, OptimizeFminMaxiter, OptimizeFminMaxfun, OptimizeFminFullOutput, OptimizeFminDisp, OptimizeFminRetall, OptimizeFminCallback, OptimizeFminInitialSimplex, OptimizeFminNumericMode, OptimizeFminDevice.
+// Its arrays: x0 (F32); initialSimplex (F32, nil: not given).
+// Its options: OptimizeFminFunc, OptimizeFminArgs, OptimizeFminXtol, OptimizeFminFtol, OptimizeFminMaxiter, OptimizeFminMaxfun, OptimizeFminFullOutput, OptimizeFminDisp, OptimizeFminRetall, OptimizeFminCallback, OptimizeFminNumericMode, OptimizeFminDevice.
 // It returns the function's outputs by name: xopt (data), fopt (data), iter (data), funcalls (data), warnflag (data).
-func OptimizeFmin(x0 Array, opts ...Option) (Outputs, error) {
-	return fnOptimizeFmin.call([]fnArray{{"x0", x0, rankAsGiven}}, opts)
+func OptimizeFmin(x0 Array, initialSimplex Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFmin.call([]fnArray{{"x0", x0, rankAsGiven}, {"initial_simplex", initialSimplex, rankAsGiven}}, opts)
 }
 
 // OptimizeFminFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
@@ -22277,9 +22863,6 @@ func OptimizeFminRetall(v int64) Option { return With("retall", Int(v)) }
 
 // OptimizeFminCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
 func OptimizeFminCallback(v Value) Option { return With("callback", v) }
-
-// OptimizeFminInitialSimplex sets initial_simplex (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's own first simplex: only None is taken. Default: None.
-func OptimizeFminInitialSimplex(v Value) Option { return With("initial_simplex", v) }
 
 // OptimizeFminNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func OptimizeFminNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -22824,6 +23407,64 @@ func OptimizeFminSlsqpDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeFminSlsqpDeviceNone sets device to None.
 func OptimizeFminSlsqpDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeFminCobyla = &function{path: "optimize.fmin_cobyla"}
+
+// OptimizeFminCobyla is optimize.fmin_cobyla: Minimize a function under inequality constraints without derivatives, by linear approximation (SciPy's fmin_cobyla), float32: minimize(method='COBYLA') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; cons is one too, whose program answers the values that must be at least 0. Returns the minimizer x. Example: the program x0 x1 with cons (1 - x0^2 - x1^2, x1) from (0, 0.1) gives x near (-0.7071, 0.7071). Difference from SciPy: cons, a list of functions there, is one program that answers all their values, so consargs is None.
+// Its arrays: x0 (F32).
+// Its options: OptimizeFminCobylaFunc, OptimizeFminCobylaCons, OptimizeFminCobylaArgs, OptimizeFminCobylaConsargs, OptimizeFminCobylaRhobeg, OptimizeFminCobylaRhoend, OptimizeFminCobylaMaxfun, OptimizeFminCobylaDisp, OptimizeFminCobylaCatol, OptimizeFminCobylaCallback, OptimizeFminCobylaNumericMode, OptimizeFminCobylaDevice.
+// It returns the function's outputs by name: x (data).
+func OptimizeFminCobyla(x0 Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeFminCobyla.call([]fnArray{{"x0", x0, rankAsGiven}}, opts)
+}
+
+// OptimizeFminCobylaFunc sets func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals). Default: None.
+func OptimizeFminCobylaFunc(v Estimator) Option { return With("func", Nested(v)) }
+
+// OptimizeFminCobylaFuncNone sets func to None.
+func OptimizeFminCobylaFuncNone() Option { return With("func", None()) }
+
+// OptimizeFminCobylaCons sets cons: The constraints: a program whose every value must be at least 0. Default: None.
+func OptimizeFminCobylaCons(v Estimator) Option { return With("cons", Nested(v)) }
+
+// OptimizeFminCobylaConsNone sets cons to None.
+func OptimizeFminCobylaConsNone() Option { return With("cons", None()) }
+
+// OptimizeFminCobylaArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminCobylaArgs(v Value) Option { return With("args", v) }
+
+// OptimizeFminCobylaConsargs sets consargs (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the constraints: a program holds its own data, so only None is taken. Default: None.
+func OptimizeFminCobylaConsargs(v Value) Option { return With("consargs", v) }
+
+// OptimizeFminCobylaRhobeg sets rhobeg: The first change of each variable, positive. Default: 1.0.
+func OptimizeFminCobylaRhobeg(v float64) Option { return With("rhobeg", Float(v)) }
+
+// OptimizeFminCobylaRhoend sets rhoend: The last radius of the trust region: about the accuracy of x. Default: 0.0001.
+func OptimizeFminCobylaRhoend(v float64) Option { return With("rhoend", Float(v)) }
+
+// OptimizeFminCobylaMaxfun sets maxfun: The most evaluations. Default: 1000.
+func OptimizeFminCobylaMaxfun(v int64) Option { return With("maxfun", Int(v)) }
+
+// OptimizeFminCobylaDisp sets disp (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: nothing is printed. Default: None.
+func OptimizeFminCobylaDisp(v Value) Option { return With("disp", v) }
+
+// OptimizeFminCobylaCatol sets catol: The violation of a constraint that is none. Default: 0.0002.
+func OptimizeFminCobylaCatol(v float64) Option { return With("catol", Float(v)) }
+
+// OptimizeFminCobylaCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's callback: only None is taken. Default: None.
+func OptimizeFminCobylaCallback(v Value) Option { return With("callback", v) }
+
+// OptimizeFminCobylaNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeFminCobylaNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeFminCobylaNumericModeNone sets numeric_mode to None.
+func OptimizeFminCobylaNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeFminCobylaDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeFminCobylaDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeFminCobylaDeviceNone sets device to None.
+func OptimizeFminCobylaDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeFminbound = &function{path: "optimize.fminbound"}
 
@@ -27912,7 +28553,7 @@ func SignalFirwin2DeviceNone() Option { return With("device", None()) }
 
 var fnSignalFirls = &function{path: "signal.firls"}
 
-// SignalFirls is signal.firls: Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Bands that do not determine the taps are refused. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
+// SignalFirls is signal.firls: Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Where the bands do not determine the taps, the smallest ones of all that do as well are the answer. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
 // Its options: SignalFirlsNumtaps, SignalFirlsBands, SignalFirlsDesired, SignalFirlsWeight, SignalFirlsFs, SignalFirlsDevice.
 // It returns the function's outputs by name: taps (data).
 func SignalFirls(opts ...Option) (Outputs, error) {
@@ -27945,7 +28586,7 @@ func SignalFirlsDeviceNone() Option { return With("device", None()) }
 
 var fnSignalRemez = &function{path: "signal.remez"}
 
-// SignalRemez is signal.remez: Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). Raises ValueError when the exchange has not settled after maxiter steps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].
+// SignalRemez is signal.remez: Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). After maxiter exchanges the last one's filter is the answer, whether or not it is the best one. Raises ValueError when rounding keeps the exchanges from converging; a narrower transition band helps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].
 // Its options: SignalRemezNumtaps, SignalRemezBands, SignalRemezDesired, SignalRemezWeight, SignalRemezType, SignalRemezMaxiter, SignalRemezGridDensity, SignalRemezFs, SignalRemezDevice.
 // It returns the function's outputs by name: taps (data).
 func SignalRemez(opts ...Option) (Outputs, error) {
@@ -30509,8 +31150,8 @@ func AdaptersSingleCellLongFrame(values Array, bins Array, opts ...Option) (Outp
 
 var fnSparseLinalgExpmMultiply = &function{path: "sparse.linalg.expm_multiply"}
 
-// SparseLinalgExpmMultiply is sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u, through one exponential of the augmented matrix). A is a dense (n, n) matrix with n at most 16, or a stack (b, n, n) with B (b, n). Differences from SciPy: A is dense (SciPy also takes a sparse matrix); the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
-// Its arrays: a (F32); b (F32); u (F32, nil: not given).
+// SparseLinalgExpmMultiply is sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+// Its arrays: a (F32, or a *CSR); b (F32); u (F32, nil: not given).
 // Its options: SparseLinalgExpmMultiplyStart, SparseLinalgExpmMultiplyStop, SparseLinalgExpmMultiplyNum, SparseLinalgExpmMultiplyEndpoint, SparseLinalgExpmMultiplyTraceA, SparseLinalgExpmMultiplyT, SparseLinalgExpmMultiplyNumericMode, SparseLinalgExpmMultiplyDevice.
 // It returns the function's outputs by name: values (data).
 func SparseLinalgExpmMultiply(a Array, b Array, u Array, opts ...Option) (Outputs, error) {
@@ -30561,6 +31202,337 @@ func SparseLinalgExpmMultiplyDevice(v string) Option { return With("device", Str
 
 // SparseLinalgExpmMultiplyDeviceNone sets device to None.
 func SparseLinalgExpmMultiplyDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgSpsolve = &function{path: "sparse.linalg.spsolve"}
+
+// SparseLinalgSpsolve is sparse.linalg.spsolve: Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure on the host; the factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
+// Its arrays: a (F32/F64, or a *CSR); b (F32/F64, or a *CSR).
+// Its options: SparseLinalgSpsolvePermcSpec, SparseLinalgSpsolveUseUmfpack, SparseLinalgSpsolveDevice.
+// It returns the function's outputs by name: x (data).
+func SparseLinalgSpsolve(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgSpsolve.call([]fnArray{{"A", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// SparseLinalgSpsolvePermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
+func SparseLinalgSpsolvePermcSpec(v string) Option { return With("permc_spec", Str(v)) }
+
+// SparseLinalgSpsolvePermcSpecNone sets permc_spec to None.
+func SparseLinalgSpsolvePermcSpecNone() Option { return With("permc_spec", None()) }
+
+// SparseLinalgSpsolveUseUmfpack sets use_umfpack: SciPy's switch for another library, scikit-umfpack, which it uses only where that is installed; the factorization here is Mojolearn's own, so the value has nothing to switch. Default: True.
+func SparseLinalgSpsolveUseUmfpack(v bool) Option { return With("use_umfpack", Bool(v)) }
+
+// SparseLinalgSpsolveDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgSpsolveDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgSpsolveDeviceNone sets device to None.
+func SparseLinalgSpsolveDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgSplu = &function{path: "sparse.linalg.splu"}
+
+// SparseLinalgSplu is sparse.linalg.splu: Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgSpluPermcSpec, SparseLinalgSpluDiagPivotThresh, SparseLinalgSpluRelax, SparseLinalgSpluPanelSize, SparseLinalgSpluOptions, SparseLinalgSpluDevice.
+// It returns the function's outputs by name: L (data), U (data), perm_r (data), perm_c (data), shape (data), nnz (data), execution (data).
+func SparseLinalgSplu(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgSplu.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgSpluPermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
+func SparseLinalgSpluPermcSpec(v string) Option { return With("permc_spec", Str(v)) }
+
+// SparseLinalgSpluPermcSpecNone sets permc_spec to None.
+func SparseLinalgSpluPermcSpecNone() Option { return With("permc_spec", None()) }
+
+// SparseLinalgSpluDiagPivotThresh sets diag_pivot_thresh: The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero. Default: None.
+func SparseLinalgSpluDiagPivotThresh(v float64) Option {
+	return With("diag_pivot_thresh", Float(v))
+}
+
+// SparseLinalgSpluDiagPivotThreshNone sets diag_pivot_thresh to None.
+func SparseLinalgSpluDiagPivotThreshNone() Option { return With("diag_pivot_thresh", None()) }
+
+// SparseLinalgSpluRelax sets relax: A subtree of the elimination tree of at most this many columns is eliminated as one dense block (None: 8). It changes the speed, and no pivot. Default: None.
+func SparseLinalgSpluRelax(v int64) Option { return With("relax", Int(v)) }
+
+// SparseLinalgSpluRelaxNone sets relax to None.
+func SparseLinalgSpluRelaxNone() Option { return With("relax", None()) }
+
+// SparseLinalgSpluPanelSize sets panel_size: How many columns of a large block are eliminated together (None: 32). It changes the speed and no bit of the answer. Default: None.
+func SparseLinalgSpluPanelSize(v int64) Option { return With("panel_size", Int(v)) }
+
+// SparseLinalgSpluPanelSizeNone sets panel_size to None.
+func SparseLinalgSpluPanelSizeNone() Option { return With("panel_size", None()) }
+
+// SparseLinalgSpluOptions sets options (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors. Default: None.
+func SparseLinalgSpluOptions(v Value) Option { return With("options", v) }
+
+// SparseLinalgSpluDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgSpluDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgSpluDeviceNone sets device to None.
+func SparseLinalgSpluDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgSpilu = &function{path: "sparse.linalg.spilu"}
+
+// SparseLinalgSpilu is sparse.linalg.spilu: Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgSpiluDropTol, SparseLinalgSpiluFillFactor, SparseLinalgSpiluDropRule, SparseLinalgSpiluPermcSpec, SparseLinalgSpiluDiagPivotThresh, SparseLinalgSpiluRelax, SparseLinalgSpiluPanelSize, SparseLinalgSpiluOptions, SparseLinalgSpiluDevice.
+// It returns the function's outputs by name: L (data), U (data), perm_r (data), perm_c (data), shape (data), nnz (data), execution (data).
+func SparseLinalgSpilu(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgSpilu.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgSpiluDropTol sets drop_tol: The relative size below which an entry is dropped, 0 to 1 (None: 1e-4). Default: None.
+func SparseLinalgSpiluDropTol(v float64) Option { return With("drop_tol", Float(v)) }
+
+// SparseLinalgSpiluDropTolNone sets drop_tol to None.
+func SparseLinalgSpiluDropTolNone() Option { return With("drop_tol", None()) }
+
+// SparseLinalgSpiluFillFactor sets fill_factor: The most entries L and U hold beside their diagonals, as a multiple of A's, at least 1 (None: 10). The drop rules 'prows', 'column', 'area' and 'secondary' apply it, and then it is never passed; without one of them a warning says when the factors hold more. Default: None.
+func SparseLinalgSpiluFillFactor(v float64) Option { return With("fill_factor", Float(v)) }
+
+// SparseLinalgSpiluFillFactorNone sets fill_factor to None.
+func SparseLinalgSpiluFillFactorNone() Option { return With("fill_factor", None()) }
+
+// SparseLinalgSpiluDropRule sets drop_rule: The rules' words between commas, in any order and case (None: 'basic,area'). 'basic': drop by drop_tol. What bounds a column's entries by fill_factor, the first given of 'prows' (every column alike), 'column' (by the column's own entries of A) and 'area' (by all of A's entries so far, less what L and U already hold); 'secondary' is all three. 'dynamic': the tolerance doubles while the factors hold more than 'area' allows. 'interp': the cut among a column's entries is interpolated between the largest and the least, not ranked; where that would keep more than the column's share, the rank cuts. Default: None.
+func SparseLinalgSpiluDropRule(v string) Option { return With("drop_rule", Str(v)) }
+
+// SparseLinalgSpiluDropRuleNone sets drop_rule to None.
+func SparseLinalgSpiluDropRuleNone() Option { return With("drop_rule", None()) }
+
+// SparseLinalgSpiluPermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
+func SparseLinalgSpiluPermcSpec(v string) Option { return With("permc_spec", Str(v)) }
+
+// SparseLinalgSpiluPermcSpecNone sets permc_spec to None.
+func SparseLinalgSpiluPermcSpecNone() Option { return With("permc_spec", None()) }
+
+// SparseLinalgSpiluDiagPivotThresh sets diag_pivot_thresh: The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero. Default: None.
+func SparseLinalgSpiluDiagPivotThresh(v float64) Option {
+	return With("diag_pivot_thresh", Float(v))
+}
+
+// SparseLinalgSpiluDiagPivotThreshNone sets diag_pivot_thresh to None.
+func SparseLinalgSpiluDiagPivotThreshNone() Option { return With("diag_pivot_thresh", None()) }
+
+// SparseLinalgSpiluRelax sets relax: SuperLU's grouping of columns for speed. An incomplete factorization here takes every column by itself, so the value changes nothing. Default: None.
+func SparseLinalgSpiluRelax(v int64) Option { return With("relax", Int(v)) }
+
+// SparseLinalgSpiluRelaxNone sets relax to None.
+func SparseLinalgSpiluRelaxNone() Option { return With("relax", None()) }
+
+// SparseLinalgSpiluPanelSize sets panel_size: SuperLU's count of columns taken together for speed; as relax, the value changes nothing here. Default: None.
+func SparseLinalgSpiluPanelSize(v int64) Option { return With("panel_size", Int(v)) }
+
+// SparseLinalgSpiluPanelSizeNone sets panel_size to None.
+func SparseLinalgSpiluPanelSizeNone() Option { return With("panel_size", None()) }
+
+// SparseLinalgSpiluOptions sets options (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors. Default: None.
+func SparseLinalgSpiluOptions(v Value) Option { return With("options", v) }
+
+// SparseLinalgSpiluDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgSpiluDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgSpiluDeviceNone sets device to None.
+func SparseLinalgSpiluDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgFactorized = &function{path: "sparse.linalg.factorized"}
+
+// SparseLinalgFactorized is sparse.linalg.factorized: Factor a sparse square A once, for solving with it many times (scipy.sparse.linalg.factorized): splu(A) with its defaults. SciPy returns the solve method of that factorization, a function; the factorization itself is returned here, and splu_solve is its solve. The name is SciPy's second one for the operation. Raises as splu does. Example: lu = factorized([[4, 1], [2, 3]]) has lu.shape (2, 2).
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgFactorizedDevice.
+// It returns the function's outputs by name: L (data), U (data), perm_r (data), perm_c (data), shape (data), nnz (data), execution (data).
+func SparseLinalgFactorized(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgFactorized.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgFactorizedDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgFactorizedDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgFactorizedDeviceNone sets device to None.
+func SparseLinalgFactorizedDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgSpluSolve = &function{path: "sparse.linalg.splu_solve"}
+
+// SparseLinalgSpluSolve is sparse.linalg.splu_solve: Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
+// Its arrays: l (F32/F64, or a *CSR); u (F32/F64, or a *CSR); permR (I32); permC (I32); rhs (F32/F64).
+// Its options: SparseLinalgSpluSolveTrans, SparseLinalgSpluSolveDevice.
+// It returns the function's outputs by name: x (data).
+func SparseLinalgSpluSolve(l Array, u Array, permR Array, permC Array, rhs Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgSpluSolve.call([]fnArray{{"L", l, rankAsGiven}, {"U", u, rankAsGiven}, {"perm_r", permR, 1}, {"perm_c", permC, 1}, {"rhs", rhs, rankAsGiven}}, opts)
+}
+
+// SparseLinalgSpluSolveTrans sets trans: 'N': A x = rhs; 'T' and 'H' (the same for real matrices): A^T x = rhs. One of 'N', 'T', 'H'. Default: 'N'.
+func SparseLinalgSpluSolveTrans(v string) Option { return With("trans", Str(v)) }
+
+// SparseLinalgSpluSolveDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgSpluSolveDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgSpluSolveDeviceNone sets device to None.
+func SparseLinalgSpluSolveDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgSpsolveTriangular = &function{path: "sparse.linalg.spsolve_triangular"}
+
+// SparseLinalgSpsolveTriangular is sparse.linalg.spsolve_triangular: Solve A x = b for a sparse triangular A (scipy.sparse.linalg.spsolve_triangular). A is a CSR, CSC or COO matrix or a dense array; b is (M,) or (M, N), and x has its shape. lower says which triangle A is, unit_diagonal that its diagonal is all ones and is not read. The rows are solved by levels: every row whose unknowns are known, at once; the arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. Raises LinAlgError for a zero on the diagonal, 'A is singular: zero entry on diagonal.', and for a nonzero in the other triangle (SciPy documents this one), ValueError when a shape does not match or for an infinity or NaN. Example: spsolve_triangular([[3, 0, 0], [1, -1, 0], [2, 0, 1]], [3, 0, 4]) is [1, 1, 2].
+// Its arrays: a (F32/F64, or a *CSR); b (F32/F64).
+// Its options: SparseLinalgSpsolveTriangularLower, SparseLinalgSpsolveTriangularOverwriteA, SparseLinalgSpsolveTriangularOverwriteB, SparseLinalgSpsolveTriangularUnitDiagonal, SparseLinalgSpsolveTriangularDevice.
+// It returns the function's outputs by name: x (data).
+func SparseLinalgSpsolveTriangular(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgSpsolveTriangular.call([]fnArray{{"A", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// SparseLinalgSpsolveTriangularLower sets lower: A is lower triangular; False: upper. Default: True.
+func SparseLinalgSpsolveTriangularLower(v bool) Option { return With("lower", Bool(v)) }
+
+// SparseLinalgSpsolveTriangularOverwriteA sets overwrite_A: A hint for speed in SciPy: the value does not change the result, and A is never written. Default: False.
+func SparseLinalgSpsolveTriangularOverwriteA(v bool) Option { return With("overwrite_A", Bool(v)) }
+
+// SparseLinalgSpsolveTriangularOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
+func SparseLinalgSpsolveTriangularOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
+
+// SparseLinalgSpsolveTriangularUnitDiagonal sets unit_diagonal: Take the diagonal of A as ones, whatever it holds. Default: False.
+func SparseLinalgSpsolveTriangularUnitDiagonal(v bool) Option {
+	return With("unit_diagonal", Bool(v))
+}
+
+// SparseLinalgSpsolveTriangularDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgSpsolveTriangularDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgSpsolveTriangularDeviceNone sets device to None.
+func SparseLinalgSpsolveTriangularDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgInv = &function{path: "sparse.linalg.inv"}
+
+// SparseLinalgInv is sparse.linalg.inv: The inverse of a sparse square matrix, as a sparse matrix (scipy.sparse.linalg.inv): the solution of A X = I by spsolve's factorization. A is a CSR, CSC or COO matrix; the answer is the CSR matrix of the inverse's nonzeros, float32 when A is, else float64. The inverse of a sparse matrix is usually full: to solve a system, spsolve is faster and more exact. The same bits come out on the CPU and on every GPU. Raises TypeError for a dense A (linalg.inv takes it), RuntimeError for a singular one, 'Factor is exactly singular', ValueError for one that is not square. Example: the inverse of the CSR matrix [[1, 0], [1, 2]] is [[1, 0], [-0.5, 0.5]].
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgInvDevice.
+// It returns the function's outputs by name: Ainv (data).
+func SparseLinalgInv(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgInv.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgInvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgInvDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgInvDeviceNone sets device to None.
+func SparseLinalgInvDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgExpm = &function{path: "sparse.linalg.expm"}
+
+// SparseLinalgExpm is sparse.linalg.expm: The matrix exponential of a sparse square matrix (scipy.sparse.linalg.expm), by scaling and squaring with a Pade approximant (Al-Mohy and Higham 2009). A sparse A gives a CSR matrix of the exponential's nonzeros by sparse products and a sparse LU throughout, in float64 arithmetic on every device; it is float32 when A is, else float64. The 1-norms that choose the degree and the scaling are exact below order 200 and estimated from there on, as in SciPy. The exponential of a connected matrix is full: for its product with a vector or a matrix, expm_multiply never forms it. A dense A gives a dense float32 array, by linalg.expm. The same bits come out on the CPU and on every GPU. Raises ValueError for an A that is not square, holds an infinity or NaN, or whose powers overflow. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgExpmDevice.
+// It returns the function's outputs by name: expm (data).
+func SparseLinalgExpm(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgExpm.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgExpmDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgExpmDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgExpmDeviceNone sets device to None.
+func SparseLinalgExpmDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgNorm = &function{path: "sparse.linalg.norm"}
+
+// SparseLinalgNorm is sparse.linalg.norm: Norm of a sparse matrix (scipy.sparse.linalg.norm), over its stored entries. With axis None or a pair of axes a matrix norm: ord None or 'fro' the Frobenius norm, 1 and -1 the largest and smallest column sum of |x|, inf and -inf the largest and smallest row sum, 2 the largest singular value and -2 the smallest (SciPy does not serve -2), to float64's accuracy. With an int axis the vector norms along it: ord None or 2 sqrt(sum |x|^2), inf max |x|, -inf min |x|, 0 the count of nonzeros, 1 sum |x|, any other p (sum |x|^p)^(1/p). The entries a sparse matrix leaves out are zeros and count as such, so the least magnitude of a row with one is 0, and so is its norm of a negative order. The answer is float64, every sum taken in one fixed order in float64 arithmetic, so the same bits come out on the CPU and on every GPU. Raises TypeError for a dense x (linalg.norm takes it) and ValueError for an order or an axis that is not one of these. Example: the norm of the CSR matrix [[3, 0], [0, 4]] is 5.
+// Its arrays: x (F32/F64, or a *CSR).
+// Its options: SparseLinalgNormOrd, SparseLinalgNormAxis, SparseLinalgNormDevice.
+// It returns the function's outputs by name: n (data).
+func SparseLinalgNorm(x Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgNorm.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SparseLinalgNormOrd sets ord (int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): The order of the norm. One of 'fro', 'f'. Default: None.
+func SparseLinalgNormOrd(v Value) Option { return With("ord", v) }
+
+// SparseLinalgNormAxis sets axis (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): An axis (vector norms) or a pair of axes (a matrix norm); None is the pair (0, 1). Default: None.
+func SparseLinalgNormAxis(v Value) Option { return With("axis", v) }
+
+// SparseLinalgNormDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgNormDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgNormDeviceNone sets device to None.
+func SparseLinalgNormDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgOnenormest = &function{path: "sparse.linalg.onenormest"}
+
+// SparseLinalgOnenormest is sparse.linalg.onenormest: A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix or a dense array: a LinearOperator is not taken. norm(A, 1) is the exact value. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgOnenormestT, SparseLinalgOnenormestItmax, SparseLinalgOnenormestComputeV, SparseLinalgOnenormestComputeW, SparseLinalgOnenormestDevice.
+// It returns the function's outputs by name: est (data), v (data), w (data).
+func SparseLinalgOnenormest(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgOnenormest.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgOnenormestT sets t: The vectors of a block: more give a better estimate and take longer. Default: 2.
+func SparseLinalgOnenormestT(v int64) Option { return With("t", Int(v)) }
+
+// SparseLinalgOnenormestItmax sets itmax: The most iterations, at least 2. Default: 5.
+func SparseLinalgOnenormestItmax(v int64) Option { return With("itmax", Int(v)) }
+
+// SparseLinalgOnenormestComputeV sets compute_v: Return the vector v too. Default: False.
+func SparseLinalgOnenormestComputeV(v bool) Option { return With("compute_v", Bool(v)) }
+
+// SparseLinalgOnenormestComputeW sets compute_w: Return the vector w = A v too. Default: False.
+func SparseLinalgOnenormestComputeW(v bool) Option { return With("compute_w", Bool(v)) }
+
+// SparseLinalgOnenormestDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgOnenormestDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgOnenormestDeviceNone sets device to None.
+func SparseLinalgOnenormestDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgIsSptriangular = &function{path: "sparse.linalg.is_sptriangular"}
+
+// SparseLinalgIsSptriangular is sparse.linalg.is_sptriangular: Whether a sparse matrix is lower and whether it is upper triangular (scipy.sparse.linalg.is_sptriangular), as two bools (lower, upper); a diagonal matrix is both. The structure alone is read: a stored zero counts as an entry. A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (True, False).
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgIsSptriangularDevice.
+// It returns the function's outputs by name: lower (data), upper (data).
+func SparseLinalgIsSptriangular(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgIsSptriangular.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgIsSptriangularDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgIsSptriangularDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgIsSptriangularDeviceNone sets device to None.
+func SparseLinalgIsSptriangularDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgSpbandwidth = &function{path: "sparse.linalg.spbandwidth"}
+
+// SparseLinalgSpbandwidth is sparse.linalg.spbandwidth: The lower and upper bandwidth of a sparse matrix (scipy.sparse.linalg.spbandwidth), as two integers (below, above): how far its entries lie from the diagonal on each side, 0 when there is none. The structure alone is read: a stored zero counts as an entry (linalg.bandwidth reads the values of a dense array). A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (2, 0).
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgSpbandwidthDevice.
+// It returns the function's outputs by name: below (data), above (data).
+func SparseLinalgSpbandwidth(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgSpbandwidth.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgSpbandwidthDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgSpbandwidthDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgSpbandwidthDeviceNone sets device to None.
+func SparseLinalgSpbandwidthDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLinalgMatrixPower = &function{path: "sparse.linalg.matrix_power"}
+
+// SparseLinalgMatrixPower is sparse.linalg.matrix_power: A square sparse matrix to a whole power of 0 or more (scipy.sparse.linalg.matrix_power), by repeated squaring with sparse products. The answer is a CSR matrix without the entries that come to zero; power 0 is the identity, power 1 is A. A is a CSR, CSC or COO matrix or a dense array. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the answer is float32 when A is, float64 otherwise (integers become float64). Raises TypeError when A is not square, ValueError for a negative power. Example: matrix_power of the CSR matrix [[0, 1, 0], [1, 0, 1], [0, 1, 0]] with power 2 is [[1, 0, 1], [0, 2, 0], [1, 0, 1]].
+// Its arrays: a (F32/F64, or a *CSR).
+// Its options: SparseLinalgMatrixPowerPower, SparseLinalgMatrixPowerDevice.
+// It returns the function's outputs by name: Ap (data).
+func SparseLinalgMatrixPower(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgMatrixPower.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// SparseLinalgMatrixPowerPower sets power: The exponent, a whole number of 0 or more. Required.
+func SparseLinalgMatrixPowerPower(v int64) Option { return With("power", Int(v)) }
+
+// SparseLinalgMatrixPowerDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgMatrixPowerDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgMatrixPowerDeviceNone sets device to None.
+func SparseLinalgMatrixPowerDeviceNone() Option { return With("device", None()) }
 
 var fnSparseLinalgCg = &function{path: "sparse.linalg.cg"}
 
@@ -54013,7 +54985,7 @@ func StatsBootstrapDevices(v Value) Option { return With("devices", v) }
 
 var fnStatsPermutationTest = &function{path: "stats.permutation_test"}
 
-// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' need two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 // Its arrays: data (a list of arrays, F32).
 // Its options: StatsPermutationTestStatistic, StatsPermutationTestPermutationType, StatsPermutationTestVectorized, StatsPermutationTestNResamples, StatsPermutationTestBatch, StatsPermutationTestAlternative, StatsPermutationTestAxis, StatsPermutationTestRng, StatsPermutationTestRandomState, StatsPermutationTestQOrProp, StatsPermutationTestRFirst, StatsPermutationTestNumericMode, StatsPermutationTestDevice, StatsPermutationTestDevices.
 // It returns the function's outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
@@ -54026,7 +54998,7 @@ func StatsPermutationTest(data []Array, opts ...Option) (Outputs, error) {
 // StatsPermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample, 'quantile' (at q_or_prop, linear interpolation; 0.5 is the median) or 'trimmed_mean' (q_or_prop cut from each end, scipy.stats.trim_mean) of the first sample, 'pearson' (the correlation of two paired samples). 'diff_means' and 'pearson' take two samples. SciPy takes a callable; this library computes the named statistic natively and does not call Python. One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Required.
 func StatsPermutationTestStatistic(v Value) Option { return With("statistic", v) }
 
-// StatsPermutationTestPermutationType sets permutation_type: 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**2 orders), case-insensitive. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
+// StatsPermutationTestPermutationType sets permutation_type: 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions of two), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements; factorial(k)**n of k samples) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**k orders of k samples), case-insensitive. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
 func StatsPermutationTestPermutationType(v string) Option {
 	return With("permutation_type", Str(v))
 }
@@ -65181,6 +66153,954 @@ func (d StatsWishartFrozen) Mean() (Outputs, error) {
 // Var is StatsWishartVar with the held arrays and options.
 func (d StatsWishartFrozen) Var() (Outputs, error) {
 	return StatsWishartVar(d.scale_, d.opts_...)
+}
+
+var objInterpolatePPoly = &objectRow{
+	name: "interpolate.PPoly", makes: "interpolate.PPoly",
+	fit: fnInterpolatePieceCoefficients, fitArrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, fitValues: []string{"axis", "device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"extrapolate", "axis", "device"}, holds: []string{"extrapolate", "axis", "device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}},
+}
+
+// NewInterpolatePPoly is interpolate.PPoly: A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic. Its options, by name: extrapolate, axis, device.
+func NewInterpolatePPoly(cArg Array, xArg Array, opts ...Option) (InterpolatePPoly, error) {
+	h, err := newHeldFit(objInterpolatePPoly, map[string][]Array{"c": {cArg}, "x": {xArg}}, opts)
+	return InterpolatePPoly{h}, err
+}
+
+var objInterpolatePpolyFromSpline = &objectRow{
+	name: "interpolate.ppoly_from_spline", makes: "interpolate.PPoly",
+	fit: fnInterpolatePpolyFromSpline, fitArrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, fitValues: []string{"k", "device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"k", "device"}, holds: []string{"device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}, {"axis", Int(0), "", ""}},
+}
+
+var objInterpolatePpolyFromBernsteinBasis = &objectRow{
+	name: "interpolate.ppoly_from_bernstein_basis", makes: "interpolate.PPoly",
+	fit: fnInterpolatePpolyFromBernsteinBasis, fitArrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, fitValues: []string{"device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"device"}, holds: []string{"device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}, {"axis", Int(0), "", ""}},
+}
+
+var objInterpolateCubicSpline = &objectRow{
+	name: "interpolate.CubicSpline", makes: "interpolate.PPoly",
+	fit: fnInterpolateCubicSpline, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"bc_start", rankAsGiven, false}, {"bc_end", rankAsGiven, false}}, fitValues: []string{"axis", "bc_type", "bc_type_end", "device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"axis", "bc_type", "extrapolate", "bc_type_end", "device"}, holds: []string{"axis", "extrapolate", "device"},
+	defaults: []objectRule{{"extrapolate", Str("periodic"), "bc_type", "periodic"}, {"extrapolate", Bool(true), "", ""}},
+}
+
+// NewInterpolateCubicSpline is interpolate.CubicSpline: The cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type, extrapolate): fitted once, then called with points as any PPoly. A periodic spline goes on periodically. Its options, by name: axis, bc_type, extrapolate, bc_type_end, device. nil: bc_start or bc_end not given.
+func NewInterpolateCubicSpline(xArg Array, yArg Array, bcStartArg Array, bcEndArg Array, opts ...Option) (InterpolatePPoly, error) {
+	h, err := newHeldFit(objInterpolateCubicSpline, map[string][]Array{"x": {xArg}, "y": {yArg}, "bc_start": {bcStartArg}, "bc_end": {bcEndArg}}, opts)
+	return InterpolatePPoly{h}, err
+}
+
+var objInterpolateCubicHermiteSpline = &objectRow{
+	name: "interpolate.CubicHermiteSpline", makes: "interpolate.PPoly",
+	fit: fnInterpolateCubicHermiteSpline, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"dydx", rankAsGiven, false}}, fitValues: []string{"axis", "device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"axis", "extrapolate", "device"}, holds: []string{"axis", "extrapolate", "device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}},
+}
+
+// NewInterpolateCubicHermiteSpline is interpolate.CubicHermiteSpline: The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis, extrapolate), called with points as any PPoly. Its options, by name: axis, extrapolate, device.
+func NewInterpolateCubicHermiteSpline(xArg Array, yArg Array, dydxArg Array, opts ...Option) (InterpolatePPoly, error) {
+	h, err := newHeldFit(objInterpolateCubicHermiteSpline, map[string][]Array{"x": {xArg}, "y": {yArg}, "dydx": {dydxArg}}, opts)
+	return InterpolatePPoly{h}, err
+}
+
+var objInterpolatePchipInterpolator = &objectRow{
+	name: "interpolate.PchipInterpolator", makes: "interpolate.PPoly",
+	fit: fnInterpolatePchipInterpolator, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}}, fitValues: []string{"axis", "device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"axis", "extrapolate", "device"}, holds: []string{"axis", "extrapolate", "device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}},
+}
+
+// NewInterpolatePchipInterpolator is interpolate.PchipInterpolator: The monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis, extrapolate), called with points as any PPoly. Its options, by name: axis, extrapolate, device.
+func NewInterpolatePchipInterpolator(xArg Array, yArg Array, opts ...Option) (InterpolatePPoly, error) {
+	h, err := newHeldFit(objInterpolatePchipInterpolator, map[string][]Array{"x": {xArg}, "y": {yArg}}, opts)
+	return InterpolatePPoly{h}, err
+}
+
+var objInterpolateAkima1DInterpolator = &objectRow{
+	name: "interpolate.Akima1DInterpolator", makes: "interpolate.PPoly",
+	fit: fnInterpolateAkima1dInterpolator, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}}, fitValues: []string{"axis", "method", "device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"axis", "method", "extrapolate", "device"}, holds: []string{"axis", "extrapolate", "device"},
+	defaults: []objectRule{{"extrapolate", Bool(false), "", ""}},
+}
+
+// NewInterpolateAkima1DInterpolator is interpolate.Akima1DInterpolator: Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=, extrapolate=), called with points as any PPoly. Beyond the data it gives NaN unless extrapolate says otherwise. Its options, by name: axis, method, extrapolate, device.
+func NewInterpolateAkima1DInterpolator(xArg Array, yArg Array, opts ...Option) (InterpolatePPoly, error) {
+	h, err := newHeldFit(objInterpolateAkima1DInterpolator, map[string][]Array{"x": {xArg}, "y": {yArg}}, opts)
+	return InterpolatePPoly{h}, err
+}
+
+var objInterpolateBPoly = &objectRow{
+	name: "interpolate.BPoly", makes: "interpolate.BPoly",
+	fit: fnInterpolatePieceCoefficients, fitArrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, fitValues: []string{"axis", "device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"extrapolate", "axis", "device"}, holds: []string{"extrapolate", "axis", "device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}},
+}
+
+// NewInterpolateBPoly is interpolate.BPoly: A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. Its options, by name: extrapolate, axis, device.
+func NewInterpolateBPoly(cArg Array, xArg Array, opts ...Option) (InterpolateBPoly, error) {
+	h, err := newHeldFit(objInterpolateBPoly, map[string][]Array{"c": {cArg}, "x": {xArg}}, opts)
+	return InterpolateBPoly{h}, err
+}
+
+var objInterpolateBpolyFromPowerBasis = &objectRow{
+	name: "interpolate.bpoly_from_power_basis", makes: "interpolate.BPoly",
+	fit: fnInterpolateBpolyFromPowerBasis, fitArrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, fitValues: []string{"device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"device"}, holds: []string{"device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}, {"axis", Int(0), "", ""}},
+}
+
+var objInterpolateBpolyFromDerivatives = &objectRow{
+	name: "interpolate.bpoly_from_derivatives", makes: "interpolate.BPoly",
+	fit: fnInterpolateBpolyFromDerivatives, fitArrays: []heldArray{{"xi", rankAsGiven, false}, {"yi", rankAsGiven, true}, {"orders", rankAsGiven, false}}, fitValues: []string{"device"},
+	keeps: []string{"c", "x"}, numbers: nil,
+	takes: []string{"device"}, holds: []string{"device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}, {"axis", Int(0), "", ""}},
+}
+
+var objInterpolateBSpline = &objectRow{
+	name: "interpolate.BSpline", makes: "interpolate.BSpline",
+	fit: fnInterpolateSplineCoefficients, fitArrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, fitValues: []string{"k", "axis", "device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"k", "extrapolate", "axis", "device"}, holds: []string{"extrapolate", "axis", "device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}},
+}
+
+// NewInterpolateBSpline is interpolate.BSpline: A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them. Its options, by name: k, extrapolate, axis, device.
+func NewInterpolateBSpline(tArg Array, cArg Array, opts ...Option) (InterpolateBSpline, error) {
+	h, err := newHeldFit(objInterpolateBSpline, map[string][]Array{"t": {tArg}, "c": {cArg}}, opts)
+	return InterpolateBSpline{h}, err
+}
+
+var objInterpolateBsplineBasisElement = &objectRow{
+	name: "interpolate.bspline_basis_element", makes: "interpolate.BSpline",
+	fit: fnInterpolateBsplineBasisElement, fitArrays: []heldArray{{"t", rankAsGiven, false}}, fitValues: []string{"device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"device"}, holds: []string{"device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}, {"axis", Int(0), "", ""}},
+}
+
+var objInterpolateBsplineFromPowerBasis = &objectRow{
+	name: "interpolate.bspline_from_power_basis", makes: "interpolate.BSpline",
+	fit: fnInterpolateBsplineFromPowerBasis, fitArrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, fitValues: []string{"bc_type", "device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"bc_type", "device"}, holds: []string{"device"},
+	defaults: []objectRule{{"extrapolate", Str("periodic"), "bc_type", "periodic"}, {"extrapolate", Bool(true), "", ""}, {"axis", Int(0), "", ""}},
+}
+
+var objInterpolateMakeInterpSpline = &objectRow{
+	name: "interpolate.make_interp_spline", makes: "interpolate.BSpline",
+	fit: fnInterpolateMakeInterpSpline, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t", rankAsGiven, false}, {"deriv_l_ords", rankAsGiven, false}, {"deriv_l_vals", rankAsGiven, false}, {"deriv_r_ords", rankAsGiven, false}, {"deriv_r_vals", rankAsGiven, false}}, fitValues: []string{"k", "bc_type", "axis", "check_finite", "bc_type_end", "device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"k", "bc_type", "axis", "check_finite", "bc_type_end", "device"}, holds: []string{"axis", "device"},
+	defaults: []objectRule{{"extrapolate", Str("periodic"), "bc_type", "periodic"}, {"extrapolate", Bool(true), "", ""}},
+}
+
+var objInterpolateMakeLsqSpline = &objectRow{
+	name: "interpolate.make_lsq_spline", makes: "interpolate.BSpline",
+	fit: fnInterpolateMakeLsqSpline, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t", rankAsGiven, false}, {"w", rankAsGiven, false}}, fitValues: []string{"k", "axis", "check_finite", "method", "device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"k", "axis", "check_finite", "method", "device"}, holds: []string{"axis", "device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}},
+}
+
+var objInterpolateMakeSmoothingSpline = &objectRow{
+	name: "interpolate.make_smoothing_spline", makes: "interpolate.BSpline",
+	fit: fnInterpolateMakeSmoothingSpline, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"w", rankAsGiven, false}}, fitValues: []string{"lam", "axis", "device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"lam", "axis", "device"}, holds: []string{"axis", "device"},
+	defaults: []objectRule{{"extrapolate", Bool(true), "", ""}},
+}
+
+var objInterpolateInterp1d = &objectRow{
+	name: "interpolate.interp1d", makes: "interpolate.interp1d",
+	fit: nil, fitArrays: nil, fitValues: nil,
+	keeps: nil, numbers: nil,
+	takes: []string{"kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"}, holds: []string{"x", "y", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"},
+	defaults: nil,
+}
+
+// NewInterpolateInterp1d is interpolate.interp1d: A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included. Its options, by name: kind, axis, copy, bounds_error, fill_value, assume_sorted, fill_value_above, device.
+func NewInterpolateInterp1d(xArg Array, yArg Array, opts ...Option) (InterpolateInterp1d, error) {
+	h, err := newHeldFit(objInterpolateInterp1d, map[string][]Array{"x": {xArg}, "y": {yArg}}, opts)
+	return InterpolateInterp1d{h}, err
+}
+
+var objInterpolateRegularGridInterpolator = &objectRow{
+	name: "interpolate.RegularGridInterpolator", makes: "interpolate.RegularGridInterpolator",
+	fit: nil, fitArrays: nil, fitValues: nil,
+	keeps: nil, numbers: nil,
+	takes: []string{"method", "bounds_error", "fill_value", "device"}, holds: []string{"points", "values", "method", "bounds_error", "fill_value", "device"},
+	defaults: nil,
+}
+
+// NewInterpolateRegularGridInterpolator is interpolate.RegularGridInterpolator: Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included. Its options, by name: method, bounds_error, fill_value, device.
+func NewInterpolateRegularGridInterpolator(pointsArg []Array, valuesArg Array, opts ...Option) (InterpolateRegularGridInterpolator, error) {
+	h, err := newHeldFit(objInterpolateRegularGridInterpolator, map[string][]Array{"points": pointsArg, "values": {valuesArg}}, opts)
+	return InterpolateRegularGridInterpolator{h}, err
+}
+
+var objInterpolateRBFInterpolator = &objectRow{
+	name: "interpolate.RBFInterpolator", makes: "interpolate.RBFInterpolator",
+	fit: nil, fitArrays: nil, fitValues: nil,
+	keeps: nil, numbers: nil,
+	takes: []string{"neighbors", "smoothing", "kernel", "epsilon", "degree", "device"}, holds: []string{"y", "d", "neighbors", "smoothing", "kernel", "epsilon", "degree", "smoothing_points", "device"},
+	defaults: nil,
+}
+
+// NewInterpolateRBFInterpolator is interpolate.RBFInterpolator: Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call. Its options, by name: neighbors, smoothing, kernel, epsilon, degree, device. nil: smoothing_points not given.
+func NewInterpolateRBFInterpolator(yArg Array, dArg Array, smoothingPointsArg Array, opts ...Option) (InterpolateRBFInterpolator, error) {
+	h, err := newHeldFit(objInterpolateRBFInterpolator, map[string][]Array{"y": {yArg}, "d": {dArg}, "smoothing_points": {smoothingPointsArg}}, opts)
+	return InterpolateRBFInterpolator{h}, err
+}
+
+var objInterpolateNearestNDInterpolator = &objectRow{
+	name: "interpolate.NearestNDInterpolator", makes: "interpolate.NearestNDInterpolator",
+	fit: nil, fitArrays: nil, fitValues: nil,
+	keeps: nil, numbers: nil,
+	takes: []string{"rescale", "device"}, holds: []string{"x", "y", "rescale", "device"},
+	defaults: nil,
+}
+
+// NewInterpolateNearestNDInterpolator is interpolate.NearestNDInterpolator: The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator). Its options, by name: rescale, device.
+func NewInterpolateNearestNDInterpolator(xArg Array, yArg Array, opts ...Option) (InterpolateNearestNDInterpolator, error) {
+	h, err := newHeldFit(objInterpolateNearestNDInterpolator, map[string][]Array{"x": {xArg}, "y": {yArg}}, opts)
+	return InterpolateNearestNDInterpolator{h}, err
+}
+
+var objInterpolateLinearNDInterpolator = &objectRow{
+	name: "interpolate.LinearNDInterpolator", makes: "interpolate.LinearNDInterpolator",
+	fit: fnInterpolateLinearNdFit, fitArrays: []heldArray{{"points", rankAsGiven, false}}, fitValues: []string{"rescale", "device"},
+	keeps: []string{"simplices", "neighbors"}, numbers: nil,
+	takes: []string{"fill_value", "rescale", "device"}, holds: []string{"points", "values", "fill_value", "rescale", "device"},
+	defaults: nil,
+}
+
+// NewInterpolateLinearNDInterpolator is interpolate.LinearNDInterpolator: The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here. Its options, by name: fill_value, rescale, device.
+func NewInterpolateLinearNDInterpolator(pointsArg Array, valuesArg Array, opts ...Option) (InterpolateLinearNDInterpolator, error) {
+	h, err := newHeldFit(objInterpolateLinearNDInterpolator, map[string][]Array{"points": {pointsArg}, "values": {valuesArg}}, opts)
+	return InterpolateLinearNDInterpolator{h}, err
+}
+
+var objInterpolateCloughTocher2DInterpolator = &objectRow{
+	name: "interpolate.CloughTocher2DInterpolator", makes: "interpolate.CloughTocher2DInterpolator",
+	fit: fnInterpolateCloughTocher2dFit, fitArrays: []heldArray{{"points", rankAsGiven, false}, {"values", rankAsGiven, false}}, fitValues: []string{"tol", "maxiter", "rescale", "device"},
+	keeps: []string{"simplices", "neighbors", "gradients"}, numbers: nil,
+	takes: []string{"fill_value", "tol", "maxiter", "rescale", "device"}, holds: []string{"points", "values", "fill_value", "tol", "maxiter", "rescale", "device"},
+	defaults: nil,
+}
+
+// NewInterpolateCloughTocher2DInterpolator is interpolate.CloughTocher2DInterpolator: The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here. Its options, by name: fill_value, tol, maxiter, rescale, device.
+func NewInterpolateCloughTocher2DInterpolator(pointsArg Array, valuesArg Array, opts ...Option) (InterpolateCloughTocher2DInterpolator, error) {
+	h, err := newHeldFit(objInterpolateCloughTocher2DInterpolator, map[string][]Array{"points": {pointsArg}, "values": {valuesArg}}, opts)
+	return InterpolateCloughTocher2DInterpolator{h}, err
+}
+
+var objInterpolateBarycentricInterpolator = &objectRow{
+	name: "interpolate.BarycentricInterpolator", makes: "interpolate.BarycentricInterpolator",
+	fit: fnInterpolateBarycentricWeights, fitArrays: []heldArray{{"xi", rankAsGiven, false}, {"wi", rankAsGiven, false}, {"yi", rankAsGiven, false}}, fitValues: []string{"rng", "axis", "device"},
+	keeps: []string{"wi"}, numbers: nil,
+	takes: []string{"axis", "rng", "device"}, holds: []string{"xi", "yi", "axis", "rng", "device"},
+	defaults: nil,
+}
+
+// NewInterpolateBarycentricInterpolator is interpolate.BarycentricInterpolator: The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call. Its options, by name: axis, rng, device.
+func NewInterpolateBarycentricInterpolator(xiArg Array, yiArg Array, wiArg Array, opts ...Option) (InterpolateBarycentricInterpolator, error) {
+	h, err := newHeldFit(objInterpolateBarycentricInterpolator, map[string][]Array{"xi": {xiArg}, "yi": {yiArg}, "wi": {wiArg}}, opts)
+	return InterpolateBarycentricInterpolator{h}, err
+}
+
+var objInterpolateKroghInterpolator = &objectRow{
+	name: "interpolate.KroghInterpolator", makes: "interpolate.KroghInterpolator",
+	fit: nil, fitArrays: nil, fitValues: nil,
+	keeps: nil, numbers: nil,
+	takes: []string{"axis", "device"}, holds: []string{"xi", "yi", "axis", "device"},
+	defaults: nil,
+}
+
+// NewInterpolateKroghInterpolator is interpolate.KroghInterpolator: The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call. Its options, by name: axis, device.
+func NewInterpolateKroghInterpolator(xiArg Array, yiArg Array, opts ...Option) (InterpolateKroghInterpolator, error) {
+	h, err := newHeldFit(objInterpolateKroghInterpolator, map[string][]Array{"xi": {xiArg}, "yi": {yiArg}}, opts)
+	return InterpolateKroghInterpolator{h}, err
+}
+
+var objInterpolateUnivariateSpline = &objectRow{
+	name: "interpolate.UnivariateSpline", makes: "interpolate.UnivariateSpline",
+	fit: fnInterpolateUnivariateSplineFit, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"w", rankAsGiven, false}}, fitValues: []string{"xb", "xe", "k", "s", "device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"xb", "xe", "k", "s", "ext", "device"}, holds: []string{"x", "y", "w", "xb", "xe", "ext", "device"},
+	defaults: []objectRule{{"task", Int(1), "", ""}},
+}
+
+// NewInterpolateUnivariateSpline is interpolate.UnivariateSpline: The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor. Its options, by name: xb, xe, k, s, ext, device. nil: w not given.
+func NewInterpolateUnivariateSpline(xArg Array, yArg Array, wArg Array, opts ...Option) (InterpolateUnivariateSpline, error) {
+	h, err := newHeldFit(objInterpolateUnivariateSpline, map[string][]Array{"x": {xArg}, "y": {yArg}, "w": {wArg}}, opts)
+	return InterpolateUnivariateSpline{h}, err
+}
+
+var objInterpolateInterpolatedUnivariateSpline = &objectRow{
+	name: "interpolate.InterpolatedUnivariateSpline", makes: "interpolate.UnivariateSpline",
+	fit: fnInterpolateInterpolatedUnivariateSplineFit, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"w", rankAsGiven, false}}, fitValues: []string{"xb", "xe", "k", "device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"xb", "xe", "k", "ext", "device"}, holds: []string{"x", "y", "w", "xb", "xe", "ext", "device"},
+	defaults: []objectRule{{"task", Int(1), "", ""}},
+}
+
+// NewInterpolateInterpolatedUnivariateSpline is interpolate.InterpolatedUnivariateSpline: The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline. Its options, by name: xb, xe, k, ext, device. nil: w not given.
+func NewInterpolateInterpolatedUnivariateSpline(xArg Array, yArg Array, wArg Array, opts ...Option) (InterpolateUnivariateSpline, error) {
+	h, err := newHeldFit(objInterpolateInterpolatedUnivariateSpline, map[string][]Array{"x": {xArg}, "y": {yArg}, "w": {wArg}}, opts)
+	return InterpolateUnivariateSpline{h}, err
+}
+
+var objInterpolateLSQUnivariateSpline = &objectRow{
+	name: "interpolate.LSQUnivariateSpline", makes: "interpolate.UnivariateSpline",
+	fit: fnInterpolateLsqUnivariateSplineFit, fitArrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t", rankAsGiven, false}, {"w", rankAsGiven, false}}, fitValues: []string{"xb", "xe", "k", "device"},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	takes: []string{"xb", "xe", "k", "ext", "device"}, holds: []string{"x", "y", "w", "xb", "xe", "ext", "device"},
+	defaults: []objectRule{{"task", Int(-1), "", ""}},
+}
+
+// NewInterpolateLSQUnivariateSpline is interpolate.LSQUnivariateSpline: The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline. Its options, by name: xb, xe, k, ext, device. nil: w not given.
+func NewInterpolateLSQUnivariateSpline(xArg Array, yArg Array, tArg Array, wArg Array, opts ...Option) (InterpolateUnivariateSpline, error) {
+	h, err := newHeldFit(objInterpolateLSQUnivariateSpline, map[string][]Array{"x": {xArg}, "y": {yArg}, "t": {tArg}, "w": {wArg}}, opts)
+	return InterpolateUnivariateSpline{h}, err
+}
+
+// InterpolatePPoly is an object of interpolate.PPoly: A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic. Array(name) is an array it holds (c, x).
+type InterpolatePPoly struct{ heldFit }
+
+var metInterpolatePPolyCall = &objectMethod{
+	name: "__call__", fn: fnInterpolatePpoly,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}, {"xnew", rankAsGiven, false}}, values: []string{"nu", "extrapolate", "axis", "device"},
+	own: []ownValue{{"nu", "nu", false}, {"extrapolate", "extrapolate", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolatePpoly with what the object holds; its options: nu, extrapolate.
+func (o InterpolatePPoly) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolatePPolyCall, map[string][]Array{"xnew": {xArg}}, opts)
+}
+
+var metInterpolatePPolyDerivative = &objectMethod{
+	name: "derivative", fn: fnInterpolatePpolyDerivative,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"nu", "device"},
+	own: []ownValue{{"nu", "nu", false}},
+	answers: objInterpolatePPoly, sets: nil,
+	keeps: []string{"c", "x"}, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Derivative is InterpolatePpolyDerivative with what the object holds; its options: nu; it answers another InterpolatePPoly.
+func (o InterpolatePPoly) Derivative(opts ...Option) (InterpolatePPoly, error) {
+	h, err := o.like(metInterpolatePPolyDerivative, nil, opts)
+	return InterpolatePPoly{h}, err
+}
+
+var metInterpolatePPolyAntiderivative = &objectMethod{
+	name: "antiderivative", fn: fnInterpolatePpolyAntiderivative,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"nu", "device"},
+	own: []ownValue{{"nu", "nu", false}},
+	answers: objInterpolatePPoly, sets: []objectRule{{"extrapolate", Bool(false), "extrapolate", "periodic"}},
+	keeps: []string{"c", "x"}, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Antiderivative is InterpolatePpolyAntiderivative with what the object holds; its options: nu; it answers another InterpolatePPoly.
+func (o InterpolatePPoly) Antiderivative(opts ...Option) (InterpolatePPoly, error) {
+	h, err := o.like(metInterpolatePPolyAntiderivative, nil, opts)
+	return InterpolatePPoly{h}, err
+}
+
+var metInterpolatePPolyIntegrate = &objectMethod{
+	name: "integrate", fn: fnInterpolatePpolyIntegrate,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"a", "b", "extrapolate", "device"},
+	own: []ownValue{{"a", "a", false}, {"b", "b", false}, {"extrapolate", "extrapolate", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Integrate is InterpolatePpolyIntegrate with what the object holds; its options: a, b, extrapolate.
+func (o InterpolatePPoly) Integrate(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolatePPolyIntegrate, nil, opts)
+}
+
+var metInterpolatePPolySolve = &objectMethod{
+	name: "solve", fn: fnInterpolatePpolyRoots,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"y", "discontinuity", "extrapolate", "device"},
+	own: []ownValue{{"y", "y", false}, {"discontinuity", "discontinuity", false}, {"extrapolate", "extrapolate", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Solve is InterpolatePpolyRoots with what the object holds; its options: y, discontinuity, extrapolate.
+func (o InterpolatePPoly) Solve(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolatePPolySolve, nil, opts)
+}
+
+var metInterpolatePPolyRoots = &objectMethod{
+	name: "roots", fn: fnInterpolatePpolyRoots,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"discontinuity", "extrapolate", "device"},
+	own: []ownValue{{"discontinuity", "discontinuity", false}, {"extrapolate", "extrapolate", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Roots is InterpolatePpolyRoots with what the object holds; its options: discontinuity, extrapolate.
+func (o InterpolatePPoly) Roots(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolatePPolyRoots, nil, opts)
+}
+
+var metInterpolatePPolyExtend = &objectMethod{
+	name: "extend", fn: fnInterpolatePpolyExtend,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}, {"c_new", rankAsGiven, false}, {"x_new", rankAsGiven, false}}, values: []string{"device"},
+	own: []ownValue{},
+	answers: objInterpolatePPoly, sets: nil,
+	keeps: []string{"c", "x"}, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Extend is InterpolatePpolyExtend with what the object holds; it answers another InterpolatePPoly, the changed one: this one stays as it is.
+func (o InterpolatePPoly) Extend(cArg Array, xArg Array, opts ...Option) (InterpolatePPoly, error) {
+	h, err := o.like(metInterpolatePPolyExtend, map[string][]Array{"c_new": {cArg}, "x_new": {xArg}}, opts)
+	return InterpolatePPoly{h}, err
+}
+
+// InterpolateBPoly is an object of interpolate.BPoly: A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. Array(name) is an array it holds (c, x).
+type InterpolateBPoly struct{ heldFit }
+
+var metInterpolateBPolyCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateBpoly,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}, {"xnew", rankAsGiven, false}}, values: []string{"nu", "extrapolate", "axis", "device"},
+	own: []ownValue{{"nu", "nu", false}, {"extrapolate", "extrapolate", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateBpoly with what the object holds; its options: nu, extrapolate.
+func (o InterpolateBPoly) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateBPolyCall, map[string][]Array{"xnew": {xArg}}, opts)
+}
+
+var metInterpolateBPolyDerivative = &objectMethod{
+	name: "derivative", fn: fnInterpolateBpolyDerivative,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"nu", "device"},
+	own: []ownValue{{"nu", "nu", false}},
+	answers: objInterpolateBPoly, sets: nil,
+	keeps: []string{"c", "x"}, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Derivative is InterpolateBpolyDerivative with what the object holds; its options: nu; it answers another InterpolateBPoly.
+func (o InterpolateBPoly) Derivative(opts ...Option) (InterpolateBPoly, error) {
+	h, err := o.like(metInterpolateBPolyDerivative, nil, opts)
+	return InterpolateBPoly{h}, err
+}
+
+var metInterpolateBPolyAntiderivative = &objectMethod{
+	name: "antiderivative", fn: fnInterpolateBpolyAntiderivative,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"nu", "device"},
+	own: []ownValue{{"nu", "nu", false}},
+	answers: objInterpolateBPoly, sets: []objectRule{{"extrapolate", Bool(false), "extrapolate", "periodic"}},
+	keeps: []string{"c", "x"}, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Antiderivative is InterpolateBpolyAntiderivative with what the object holds; its options: nu; it answers another InterpolateBPoly.
+func (o InterpolateBPoly) Antiderivative(opts ...Option) (InterpolateBPoly, error) {
+	h, err := o.like(metInterpolateBPolyAntiderivative, nil, opts)
+	return InterpolateBPoly{h}, err
+}
+
+var metInterpolateBPolyIntegrate = &objectMethod{
+	name: "integrate", fn: fnInterpolateBpolyIntegrate,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"a", "b", "extrapolate", "device"},
+	own: []ownValue{{"a", "a", false}, {"b", "b", false}, {"extrapolate", "extrapolate", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Integrate is InterpolateBpolyIntegrate with what the object holds; its options: a, b, extrapolate.
+func (o InterpolateBPoly) Integrate(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateBPolyIntegrate, nil, opts)
+}
+
+var metInterpolateBPolyExtend = &objectMethod{
+	name: "extend", fn: fnInterpolateBpolyExtend,
+	arrays: []heldArray{{"c", rankAsGiven, false}, {"x", rankAsGiven, false}, {"c_new", rankAsGiven, false}, {"x_new", rankAsGiven, false}}, values: []string{"device"},
+	own: []ownValue{},
+	answers: objInterpolateBPoly, sets: nil,
+	keeps: []string{"c", "x"}, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Extend is InterpolateBpolyExtend with what the object holds; it answers another InterpolateBPoly, the changed one: this one stays as it is.
+func (o InterpolateBPoly) Extend(cArg Array, xArg Array, opts ...Option) (InterpolateBPoly, error) {
+	h, err := o.like(metInterpolateBPolyExtend, map[string][]Array{"c_new": {cArg}, "x_new": {xArg}}, opts)
+	return InterpolateBPoly{h}, err
+}
+
+// InterpolateBSpline is an object of interpolate.BSpline: A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them. Array(name) is an array it holds (t, c).
+type InterpolateBSpline struct{ heldFit }
+
+var metInterpolateBSplineCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateBspline,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"k", "nu", "extrapolate", "axis", "device"},
+	own: []ownValue{{"nu", "nu", false}, {"extrapolate", "extrapolate", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateBspline with what the object holds; its options: nu, extrapolate.
+func (o InterpolateBSpline) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateBSplineCall, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metInterpolateBSplineDerivative = &objectMethod{
+	name: "derivative", fn: fnInterpolateSplder,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"k", "n", "device"},
+	own: []ownValue{{"nu", "n", false}},
+	answers: objInterpolateBSpline, sets: nil,
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	replaces: nil, drops: nil,
+}
+
+// Derivative is InterpolateSplder with what the object holds; its options: nu; it answers another InterpolateBSpline.
+func (o InterpolateBSpline) Derivative(opts ...Option) (InterpolateBSpline, error) {
+	h, err := o.like(metInterpolateBSplineDerivative, nil, opts)
+	return InterpolateBSpline{h}, err
+}
+
+var metInterpolateBSplineAntiderivative = &objectMethod{
+	name: "antiderivative", fn: fnInterpolateSplantider,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"k", "n", "device"},
+	own: []ownValue{{"nu", "n", false}},
+	answers: objInterpolateBSpline, sets: []objectRule{{"extrapolate", Bool(false), "extrapolate", "periodic"}},
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	replaces: nil, drops: nil,
+}
+
+// Antiderivative is InterpolateSplantider with what the object holds; its options: nu; it answers another InterpolateBSpline.
+func (o InterpolateBSpline) Antiderivative(opts ...Option) (InterpolateBSpline, error) {
+	h, err := o.like(metInterpolateBSplineAntiderivative, nil, opts)
+	return InterpolateBSpline{h}, err
+}
+
+var metInterpolateBSplineIntegrate = &objectMethod{
+	name: "integrate", fn: fnInterpolateSplint,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"a", "b", "k", "extrapolate", "device"},
+	own: []ownValue{{"a", "a", false}, {"b", "b", false}, {"extrapolate", "extrapolate", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Integrate is InterpolateSplint with what the object holds; its options: a, b, extrapolate.
+func (o InterpolateBSpline) Integrate(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateBSplineIntegrate, nil, opts)
+}
+
+var metInterpolateBSplineInsertKnot = &objectMethod{
+	name: "insert_knot", fn: fnInterpolateInsert,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"x", "k", "m", "extrapolate", "device"},
+	own: []ownValue{{"x", "x", false}, {"m", "m", false}},
+	answers: objInterpolateBSpline, sets: nil,
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	replaces: nil, drops: nil,
+}
+
+// InsertKnot is InterpolateInsert with what the object holds; its options: x, m; it answers another InterpolateBSpline.
+func (o InterpolateBSpline) InsertKnot(opts ...Option) (InterpolateBSpline, error) {
+	h, err := o.like(metInterpolateBSplineInsertKnot, nil, opts)
+	return InterpolateBSpline{h}, err
+}
+
+// InterpolateInterp1d is an object of interpolate.interp1d: A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included. Array(name) is an array it holds (x, y).
+type InterpolateInterp1d struct{ heldFit }
+
+var metInterpolateInterp1dCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateInterp1dValues,
+	arrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"xnew", rankAsGiven, false}}, values: []string{"kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateInterp1dValues with what the object holds.
+func (o InterpolateInterp1d) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateInterp1dCall, map[string][]Array{"xnew": {xArg}}, opts)
+}
+
+// InterpolateRegularGridInterpolator is an object of interpolate.RegularGridInterpolator: Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included. Array(name) is an array it holds (points, values).
+type InterpolateRegularGridInterpolator struct{ heldFit }
+
+var metInterpolateRegularGridInterpolatorCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateInterpn,
+	arrays: []heldArray{{"points", rankAsGiven, true}, {"values", rankAsGiven, false}, {"xi", rankAsGiven, true}}, values: []string{"method", "bounds_error", "fill_value", "device"},
+	own: []ownValue{{"method", "method", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateInterpn with what the object holds; its options: method.
+func (o InterpolateRegularGridInterpolator) Call(xiArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateRegularGridInterpolatorCall, map[string][]Array{"xi": pointsOf(xiArg)}, opts)
+}
+
+// InterpolateRBFInterpolator is an object of interpolate.RBFInterpolator: Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call. Array(name) is an array it holds (y, d, smoothing_points).
+type InterpolateRBFInterpolator struct{ heldFit }
+
+var metInterpolateRBFInterpolatorCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateRbfInterpolator,
+	arrays: []heldArray{{"y", rankAsGiven, false}, {"d", rankAsGiven, false}, {"x", rankAsGiven, false}, {"smoothing_points", rankAsGiven, false}}, values: []string{"neighbors", "smoothing", "kernel", "epsilon", "degree", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateRbfInterpolator with what the object holds.
+func (o InterpolateRBFInterpolator) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateRBFInterpolatorCall, map[string][]Array{"x": {xArg}}, opts)
+}
+
+// InterpolateNearestNDInterpolator is an object of interpolate.NearestNDInterpolator: The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator). Array(name) is an array it holds (x, y).
+type InterpolateNearestNDInterpolator struct{ heldFit }
+
+var metInterpolateNearestNDInterpolatorCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateNearestNdInterpolator,
+	arrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"xi", rankAsGiven, true}}, values: []string{"rescale", "eps", "p", "distance_upper_bound", "workers", "device"},
+	own: []ownValue{{"eps", "eps", false}, {"p", "p", false}, {"distance_upper_bound", "distance_upper_bound", false}, {"workers", "workers", false}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateNearestNdInterpolator with what the object holds; its options: eps, p, distance_upper_bound, workers.
+func (o InterpolateNearestNDInterpolator) Call(xiArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateNearestNDInterpolatorCall, map[string][]Array{"xi": pointsOf(xiArg)}, opts)
+}
+
+// InterpolateLinearNDInterpolator is an object of interpolate.LinearNDInterpolator: The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here. Array(name) is an array it holds (points, values, simplices, neighbors).
+type InterpolateLinearNDInterpolator struct{ heldFit }
+
+var metInterpolateLinearNDInterpolatorCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateLinearNdInterpolator,
+	arrays: []heldArray{{"points", rankAsGiven, false}, {"values", rankAsGiven, false}, {"xi", rankAsGiven, true}, {"simplices", rankAsGiven, false}, {"neighbors", rankAsGiven, false}}, values: []string{"fill_value", "rescale", "simplex_tolerance", "device"},
+	own: []ownValue{{"simplex_tolerance", "simplex_tolerance", false}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateLinearNdInterpolator with what the object holds; its options: simplex_tolerance.
+func (o InterpolateLinearNDInterpolator) Call(xiArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateLinearNDInterpolatorCall, map[string][]Array{"xi": pointsOf(xiArg)}, opts)
+}
+
+// InterpolateCloughTocher2DInterpolator is an object of interpolate.CloughTocher2DInterpolator: The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here. Array(name) is an array it holds (points, values, simplices, neighbors, gradients).
+type InterpolateCloughTocher2DInterpolator struct{ heldFit }
+
+var metInterpolateCloughTocher2DInterpolatorCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateCloughTocher2dInterpolator,
+	arrays: []heldArray{{"points", rankAsGiven, false}, {"values", rankAsGiven, false}, {"xi", rankAsGiven, true}, {"simplices", rankAsGiven, false}, {"neighbors", rankAsGiven, false}, {"gradients", rankAsGiven, false}}, values: []string{"fill_value", "tol", "maxiter", "rescale", "simplex_tolerance", "device"},
+	own: []ownValue{{"simplex_tolerance", "simplex_tolerance", false}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateCloughTocher2dInterpolator with what the object holds; its options: simplex_tolerance.
+func (o InterpolateCloughTocher2DInterpolator) Call(xiArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateCloughTocher2DInterpolatorCall, map[string][]Array{"xi": pointsOf(xiArg)}, opts)
+}
+
+// InterpolateBarycentricInterpolator is an object of interpolate.BarycentricInterpolator: The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call. Array(name) is an array it holds (xi, yi, wi).
+type InterpolateBarycentricInterpolator struct{ heldFit }
+
+var metInterpolateBarycentricInterpolatorCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateBarycentricInterpolate,
+	arrays: []heldArray{{"xi", rankAsGiven, false}, {"yi", rankAsGiven, false}, {"x", rankAsGiven, false}, {"wi", rankAsGiven, false}}, values: []string{"axis", "rng", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateBarycentricInterpolate with what the object holds.
+func (o InterpolateBarycentricInterpolator) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateBarycentricInterpolatorCall, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metInterpolateBarycentricInterpolatorDerivative = &objectMethod{
+	name: "derivative", fn: fnInterpolateBarycentricInterpolate,
+	arrays: []heldArray{{"xi", rankAsGiven, false}, {"yi", rankAsGiven, false}, {"x", rankAsGiven, false}, {"wi", rankAsGiven, false}}, values: []string{"axis", "der", "rng", "device"},
+	own: []ownValue{{"der", "der", false}},
+	answers: nil, sets: []objectRule{{"der", Int(1), "", ""}},
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Derivative is InterpolateBarycentricInterpolate with what the object holds; its options: der.
+func (o InterpolateBarycentricInterpolator) Derivative(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateBarycentricInterpolatorDerivative, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metInterpolateBarycentricInterpolatorDerivatives = &objectMethod{
+	name: "derivatives", fn: fnInterpolateBarycentricDerivatives,
+	arrays: []heldArray{{"xi", rankAsGiven, false}, {"yi", rankAsGiven, false}, {"x", rankAsGiven, false}, {"wi", rankAsGiven, false}}, values: []string{"der", "axis", "rng", "device"},
+	own: []ownValue{{"der", "der", false}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Derivatives is InterpolateBarycentricDerivatives with what the object holds; its options: der.
+func (o InterpolateBarycentricInterpolator) Derivatives(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateBarycentricInterpolatorDerivatives, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metInterpolateBarycentricInterpolatorSetYi = &objectMethod{
+	name: "set_yi", fn: fnInterpolateBarycentricWeights,
+	arrays: []heldArray{{"xi", rankAsGiven, false}, {"wi", rankAsGiven, false}, {"yi", rankAsGiven, false}}, values: []string{"rng", "axis", "device"},
+	own: []ownValue{{"axis", "axis", true}},
+	answers: objInterpolateBarycentricInterpolator, sets: nil,
+	keeps: []string{"wi"}, numbers: nil,
+	replaces: []string{"yi", "axis"}, drops: nil,
+}
+
+// SetYi is InterpolateBarycentricWeights with what the object holds; its options: axis; it answers another InterpolateBarycentricInterpolator, the changed one: this one stays as it is.
+func (o InterpolateBarycentricInterpolator) SetYi(yiArg Array, opts ...Option) (InterpolateBarycentricInterpolator, error) {
+	h, err := o.like(metInterpolateBarycentricInterpolatorSetYi, map[string][]Array{"yi": {yiArg}}, opts)
+	return InterpolateBarycentricInterpolator{h}, err
+}
+
+var metInterpolateBarycentricInterpolatorAddXi = &objectMethod{
+	name: "add_xi", fn: fnInterpolateBarycentricAddXi,
+	arrays: []heldArray{{"xi", rankAsGiven, false}, {"yi", rankAsGiven, false}, {"xi_new", rankAsGiven, false}, {"yi_new", rankAsGiven, false}, {"wi", rankAsGiven, false}}, values: []string{"axis", "device"},
+	own: []ownValue{},
+	answers: objInterpolateBarycentricInterpolator, sets: nil,
+	keeps: []string{"xi", "yi", "wi"}, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// AddXi is InterpolateBarycentricAddXi with what the object holds; it answers another InterpolateBarycentricInterpolator, the changed one: this one stays as it is.
+func (o InterpolateBarycentricInterpolator) AddXi(xiArg Array, yiArg Array, opts ...Option) (InterpolateBarycentricInterpolator, error) {
+	h, err := o.like(metInterpolateBarycentricInterpolatorAddXi, map[string][]Array{"xi_new": {xiArg}, "yi_new": {yiArg}}, opts)
+	return InterpolateBarycentricInterpolator{h}, err
+}
+
+// InterpolateKroghInterpolator is an object of interpolate.KroghInterpolator: The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call. Array(name) is an array it holds (xi, yi).
+type InterpolateKroghInterpolator struct{ heldFit }
+
+var metInterpolateKroghInterpolatorCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateKroghInterpolate,
+	arrays: []heldArray{{"xi", rankAsGiven, false}, {"yi", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"axis", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateKroghInterpolate with what the object holds.
+func (o InterpolateKroghInterpolator) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateKroghInterpolatorCall, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metInterpolateKroghInterpolatorDerivative = &objectMethod{
+	name: "derivative", fn: fnInterpolateKroghInterpolate,
+	arrays: []heldArray{{"xi", rankAsGiven, false}, {"yi", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"der", "axis", "device"},
+	own: []ownValue{{"der", "der", false}},
+	answers: nil, sets: []objectRule{{"der", Int(1), "", ""}},
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Derivative is InterpolateKroghInterpolate with what the object holds; its options: der.
+func (o InterpolateKroghInterpolator) Derivative(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateKroghInterpolatorDerivative, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metInterpolateKroghInterpolatorDerivatives = &objectMethod{
+	name: "derivatives", fn: fnInterpolateKroghDerivatives,
+	arrays: []heldArray{{"xi", rankAsGiven, false}, {"yi", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"der", "axis", "device"},
+	own: []ownValue{{"der", "der", false}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Derivatives is InterpolateKroghDerivatives with what the object holds; its options: der.
+func (o InterpolateKroghInterpolator) Derivatives(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateKroghInterpolatorDerivatives, map[string][]Array{"x": {xArg}}, opts)
+}
+
+// InterpolateUnivariateSpline is an object of interpolate.UnivariateSpline: The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor. Array(name) is an array it holds (t, c, x, y, w).
+type InterpolateUnivariateSpline struct{ heldFit }
+
+var metInterpolateUnivariateSplineCall = &objectMethod{
+	name: "__call__", fn: fnInterpolateSplev,
+	arrays: []heldArray{{"x", rankAsGiven, false}, {"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"k", "der", "ext", "device"},
+	own: []ownValue{{"nu", "der", false}, {"ext", "ext", true}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Call is InterpolateSplev with what the object holds; its options: nu, ext.
+func (o InterpolateUnivariateSpline) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateUnivariateSplineCall, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metInterpolateUnivariateSplineDerivative = &objectMethod{
+	name: "derivative", fn: fnInterpolateSplder,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"k", "n", "device"},
+	own: []ownValue{{"n", "n", false}},
+	answers: objInterpolateUnivariateSpline, sets: nil,
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	replaces: nil, drops: []string{"x", "y", "w", "xb", "xe"},
+}
+
+// Derivative is InterpolateSplder with what the object holds; its options: n; it answers another InterpolateUnivariateSpline.
+func (o InterpolateUnivariateSpline) Derivative(opts ...Option) (InterpolateUnivariateSpline, error) {
+	h, err := o.like(metInterpolateUnivariateSplineDerivative, nil, opts)
+	return InterpolateUnivariateSpline{h}, err
+}
+
+var metInterpolateUnivariateSplineAntiderivative = &objectMethod{
+	name: "antiderivative", fn: fnInterpolateSplantider,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"k", "n", "device"},
+	own: []ownValue{{"n", "n", false}},
+	answers: objInterpolateUnivariateSpline, sets: nil,
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	replaces: nil, drops: []string{"x", "y", "w", "xb", "xe"},
+}
+
+// Antiderivative is InterpolateSplantider with what the object holds; its options: n; it answers another InterpolateUnivariateSpline.
+func (o InterpolateUnivariateSpline) Antiderivative(opts ...Option) (InterpolateUnivariateSpline, error) {
+	h, err := o.like(metInterpolateUnivariateSplineAntiderivative, nil, opts)
+	return InterpolateUnivariateSpline{h}, err
+}
+
+var metInterpolateUnivariateSplineGetKnots = &objectMethod{
+	name: "get_knots", fn: fnInterpolateSplineKnots,
+	arrays: []heldArray{{"t", rankAsGiven, false}}, values: []string{"k", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// GetKnots is InterpolateSplineKnots with what the object holds.
+func (o InterpolateUnivariateSpline) GetKnots(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateUnivariateSplineGetKnots, nil, opts)
+}
+
+var metInterpolateUnivariateSplineGetCoeffs = &objectMethod{
+	name: "get_coeffs", fn: fnInterpolateSplineCoeffs,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"k", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// GetCoeffs is InterpolateSplineCoeffs with what the object holds.
+func (o InterpolateUnivariateSpline) GetCoeffs(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateUnivariateSplineGetCoeffs, nil, opts)
+}
+
+var metInterpolateUnivariateSplineGetResidual = &objectMethod{
+	name: "get_residual", fn: fnInterpolateSplineResidual,
+	arrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t", rankAsGiven, false}, {"c", rankAsGiven, false}, {"w", rankAsGiven, false}}, values: []string{"k", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// GetResidual is InterpolateSplineResidual with what the object holds.
+func (o InterpolateUnivariateSpline) GetResidual(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateUnivariateSplineGetResidual, nil, opts)
+}
+
+var metInterpolateUnivariateSplineSetSmoothingFactor = &objectMethod{
+	name: "set_smoothing_factor", fn: fnInterpolateUnivariateSplineFit,
+	arrays: []heldArray{{"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"w", rankAsGiven, false}, {"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"xb", "xe", "k", "s", "task", "device"},
+	own: []ownValue{{"s", "s", false}},
+	answers: objInterpolateUnivariateSpline, sets: nil,
+	keeps: []string{"t", "c", "k"}, numbers: []string{"k"},
+	replaces: nil, drops: nil,
+}
+
+// SetSmoothingFactor is InterpolateUnivariateSplineFit with what the object holds; its options: s; it answers another InterpolateUnivariateSpline, the changed one: this one stays as it is.
+func (o InterpolateUnivariateSpline) SetSmoothingFactor(opts ...Option) (InterpolateUnivariateSpline, error) {
+	h, err := o.like(metInterpolateUnivariateSplineSetSmoothingFactor, nil, opts)
+	return InterpolateUnivariateSpline{h}, err
+}
+
+var metInterpolateUnivariateSplineIntegral = &objectMethod{
+	name: "integral", fn: fnInterpolateSplint,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"a", "b", "k", "device"},
+	own: []ownValue{{"a", "a", false}, {"b", "b", false}},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Integral is InterpolateSplint with what the object holds; its options: a, b.
+func (o InterpolateUnivariateSpline) Integral(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateUnivariateSplineIntegral, nil, opts)
+}
+
+var metInterpolateUnivariateSplineDerivatives = &objectMethod{
+	name: "derivatives", fn: fnInterpolateSpalde,
+	arrays: []heldArray{{"x", rankAsGiven, false}, {"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"k", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Derivatives is InterpolateSpalde with what the object holds.
+func (o InterpolateUnivariateSpline) Derivatives(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateUnivariateSplineDerivatives, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metInterpolateUnivariateSplineRoots = &objectMethod{
+	name: "roots", fn: fnInterpolateSproot,
+	arrays: []heldArray{{"t", rankAsGiven, false}, {"c", rankAsGiven, false}}, values: []string{"k", "device"},
+	own: []ownValue{},
+	answers: nil, sets: nil,
+	keeps: nil, numbers: nil,
+	replaces: nil, drops: nil,
+}
+
+// Roots is InterpolateSproot with what the object holds.
+func (o InterpolateUnivariateSpline) Roots(opts ...Option) (Outputs, error) {
+	return o.ask(metInterpolateUnivariateSplineRoots, nil, opts)
 }
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.go verifyColumns)

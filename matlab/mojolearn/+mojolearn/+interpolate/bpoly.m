@@ -7,6 +7,7 @@ function varargout = bpoly(varargin)
 %     xnew: an array (F64).
 %     nu: The order of the derivative, 0 for the value (int, default 0).
 %     extrapolate: What is answered beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the piece one or more periods away (bool|str|None, default null).
+%     axis: How many of c's axes after the second stand before xnew's in the answer: the axis of the data that a fit ran along (a negative one from the end) (int, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y
 %

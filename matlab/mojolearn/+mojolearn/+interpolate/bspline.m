@@ -8,6 +8,7 @@ function varargout = bspline(varargin)
 %     k: The degree (int, required).
 %     nu: The order of the derivative, 0 for the value (int, default 0).
 %     extrapolate: What is answered outside [t[k], t[n]]: True or None the end pieces, False NaN, 'periodic' the interval again (bool|str|None, default null).
+%     axis: How many of c's axes after the first stand before x's in the answer: the axis of the data that a fit ran along (a negative one from the end) (int, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y
 %

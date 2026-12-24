@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 870282592211475709LL;
+inline constexpr std::int64_t schema_hash = 86868831540245459LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -16681,7 +16681,7 @@ public:
         std::optional<Value> covars_prior;  ///< float, default 0.01: Inverse-gamma prior on the variances (hmmlearn's MAP update).
         std::optional<Value> covars_weight;  ///< float, default 1: Weight of the inverse-gamma prior on the variances.
         std::optional<Value> algorithm;  ///< str, default 'viterbi': Decoder used by predict and decode: 'viterbi' or 'map'.
-        std::optional<Value> random_state;  ///< int or None or estimator, default None: Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
+        std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the drawn start and transition probabilities and of the k-means centres a fit begins from; None is the fixed seed 0, the same fit on every call. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> n_iter;  ///< int, default 10: Largest number of Baum-Welch iterations.
         std::optional<Value> tol;  ///< float, default 0.01: The fit stops when the log-likelihood gains less than this.
         std::optional<Value> verbose;  ///< bool, default False: Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit).

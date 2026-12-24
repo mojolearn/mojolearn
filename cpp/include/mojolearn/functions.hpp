@@ -16,8 +16,9 @@
 
 #include "mojolearn.hpp"
 #include "estimators.hpp"
+#include "objects.hpp"
 
-static_assert(870282592211475709LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(86868831540245459LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -61,6 +62,8 @@ using CSIResult = Outputs;
 using ScorecardKSResult = Outputs;
 /// Python's LogitInferenceResults: the outputs of logistic_inference by name.
 using LogitInferenceResults = Outputs;
+/// Python's SuperLU: the outputs of sparse.linalg.splu by name.
+using SuperLU = Outputs;
 /// Python's ConvexHullResult: the outputs of spatial.ConvexHull by name.
 using ConvexHullResult = Outputs;
 /// Python's DelaunayResult: the outputs of spatial.Delaunay by name.
@@ -71,6 +74,683 @@ using VoronoiResult = Outputs;
 using BootstrapResult = Outputs;
 /// Python's PermutationTestResult: the outputs of stats.permutation_test by name.
 using PermutationTestResult = Outputs;
+
+namespace interpolate {
+
+/// A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic.
+class PPoly : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, extrapolate, axis, device; calls the fit once.
+    explicit PPoly(const Input &c, const Input &x, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.PPoly", {"c", "x"}, {"axis", "device"}, {"c", "x"}, {}, {"extrapolate", "axis", "device"}, {"extrapolate", "axis", "device"}, {{"extrapolate", Value(true), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("c", c);
+        arrays.emplace_back("x", x);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.piece_coefficients");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// interpolate.ppoly with what the object holds, its own nu, extrapolate by name.
+    AnyArray operator()(const Input &x, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"PPoly.__call__", {"c", "x", "xnew"}, {"nu", "extrapolate", "axis", "device"}, {{"nu", "nu", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.ppoly");  // found once per process
+        return call(method, table, Arrays{{"xnew", x}}, params).take(0);
+    }
+    /// interpolate.ppoly_derivative with what the object holds, its own nu by name.
+    PPoly derivative(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"PPoly.derivative", {"c", "x"}, {"nu", "device"}, {{"nu", "nu", false}}, {"c", "x"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.ppoly_derivative");  // found once per process
+        PPoly made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.ppoly_antiderivative with what the object holds, its own nu by name.
+    PPoly antiderivative(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"PPoly.antiderivative", {"c", "x"}, {"nu", "device"}, {{"nu", "nu", false}}, {"c", "x"}, {}, {{"extrapolate", Value(false), "extrapolate", "periodic"}}, {}, {}};
+        static const detail::FunctionTable table("interpolate.ppoly_antiderivative");  // found once per process
+        PPoly made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.ppoly_integrate with what the object holds, its own a, b, extrapolate by name.
+    AnyArray integrate(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"PPoly.integrate", {"c", "x"}, {"a", "b", "extrapolate", "device"}, {{"a", "a", false}, {"b", "b", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.ppoly_integrate");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// interpolate.ppoly_roots with what the object holds, its own y, discontinuity, extrapolate by name.
+    AnyArray solve(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"PPoly.solve", {"c", "x"}, {"y", "discontinuity", "extrapolate", "device"}, {{"y", "y", false}, {"discontinuity", "discontinuity", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.ppoly_roots");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// interpolate.ppoly_roots with what the object holds, its own discontinuity, extrapolate by name.
+    AnyArray roots(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"PPoly.roots", {"c", "x"}, {"discontinuity", "extrapolate", "device"}, {{"discontinuity", "discontinuity", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.ppoly_roots");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// interpolate.ppoly_extend with what the object holds: the changed object, this one stays as it is.
+    PPoly extend(const Input &c, const Input &x) const {
+        static const detail::ObjectMethod method{"PPoly.extend", {"c", "x", "c_new", "x_new"}, {"device"}, {}, {"c", "x"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.ppoly_extend");  // found once per process
+        PPoly made(*this);
+        made.become(method, table, Arrays{{"c_new", c}, {"x_new", x}}, Keywords());
+        return made;
+    }
+    /// (The functions that answer one: the object of their outputs and the values given.)
+    static PPoly answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {
+        PPoly made;
+        made.HeldFit::answered(row, given, std::move(answer));
+        return made;
+    }
+
+protected:
+    PPoly() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type, extrapolate): fitted once, then called with points as any PPoly. A periodic spline goes on periodically.
+class CubicSpline : public PPoly {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, axis, bc_type, extrapolate, bc_type_end, device; calls the fit once.
+    explicit CubicSpline(const Input &x, const Input &y, const Input &bc_start = Input(), const Input &bc_end = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.CubicSpline", {"x", "y", "bc_start", "bc_end"}, {"axis", "bc_type", "bc_type_end", "device"}, {"c", "x"}, {}, {"axis", "bc_type", "extrapolate", "bc_type_end", "device"}, {"axis", "extrapolate", "device"}, {{"extrapolate", Value("periodic"), "bc_type", "periodic"}, {"extrapolate", Value(true), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        if (bc_start.present()) arrays.emplace_back("bc_start", bc_start);
+        if (bc_end.present()) arrays.emplace_back("bc_end", bc_end);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.cubic_spline");  // found once per process
+        fit(row, table, arrays);
+    }
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis, extrapolate), called with points as any PPoly.
+class CubicHermiteSpline : public PPoly {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, axis, extrapolate, device; calls the fit once.
+    explicit CubicHermiteSpline(const Input &x, const Input &y, const Input &dydx, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.CubicHermiteSpline", {"x", "y", "dydx"}, {"axis", "device"}, {"c", "x"}, {}, {"axis", "extrapolate", "device"}, {"axis", "extrapolate", "device"}, {{"extrapolate", Value(true), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        arrays.emplace_back("dydx", dydx);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.cubic_hermite_spline");  // found once per process
+        fit(row, table, arrays);
+    }
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis, extrapolate), called with points as any PPoly.
+class PchipInterpolator : public PPoly {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, axis, extrapolate, device; calls the fit once.
+    explicit PchipInterpolator(const Input &x, const Input &y, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.PchipInterpolator", {"x", "y"}, {"axis", "device"}, {"c", "x"}, {}, {"axis", "extrapolate", "device"}, {"axis", "extrapolate", "device"}, {{"extrapolate", Value(true), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.pchip_interpolator");  // found once per process
+        fit(row, table, arrays);
+    }
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=, extrapolate=), called with points as any PPoly. Beyond the data it gives NaN unless extrapolate says otherwise.
+class Akima1DInterpolator : public PPoly {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, axis, method, extrapolate, device; calls the fit once.
+    explicit Akima1DInterpolator(const Input &x, const Input &y, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.Akima1DInterpolator", {"x", "y"}, {"axis", "method", "device"}, {"c", "x"}, {}, {"axis", "method", "extrapolate", "device"}, {"axis", "extrapolate", "device"}, {{"extrapolate", Value(false), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.akima1d_interpolator");  // found once per process
+        fit(row, table, arrays);
+    }
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial.
+class BPoly : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, extrapolate, axis, device; calls the fit once.
+    explicit BPoly(const Input &c, const Input &x, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.BPoly", {"c", "x"}, {"axis", "device"}, {"c", "x"}, {}, {"extrapolate", "axis", "device"}, {"extrapolate", "axis", "device"}, {{"extrapolate", Value(true), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("c", c);
+        arrays.emplace_back("x", x);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.piece_coefficients");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// interpolate.bpoly with what the object holds, its own nu, extrapolate by name.
+    AnyArray operator()(const Input &x, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BPoly.__call__", {"c", "x", "xnew"}, {"nu", "extrapolate", "axis", "device"}, {{"nu", "nu", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.bpoly");  // found once per process
+        return call(method, table, Arrays{{"xnew", x}}, params).take(0);
+    }
+    /// interpolate.bpoly_derivative with what the object holds, its own nu by name.
+    BPoly derivative(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BPoly.derivative", {"c", "x"}, {"nu", "device"}, {{"nu", "nu", false}}, {"c", "x"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.bpoly_derivative");  // found once per process
+        BPoly made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.bpoly_antiderivative with what the object holds, its own nu by name.
+    BPoly antiderivative(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BPoly.antiderivative", {"c", "x"}, {"nu", "device"}, {{"nu", "nu", false}}, {"c", "x"}, {}, {{"extrapolate", Value(false), "extrapolate", "periodic"}}, {}, {}};
+        static const detail::FunctionTable table("interpolate.bpoly_antiderivative");  // found once per process
+        BPoly made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.bpoly_integrate with what the object holds, its own a, b, extrapolate by name.
+    AnyArray integrate(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BPoly.integrate", {"c", "x"}, {"a", "b", "extrapolate", "device"}, {{"a", "a", false}, {"b", "b", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.bpoly_integrate");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// interpolate.bpoly_extend with what the object holds: the changed object, this one stays as it is.
+    BPoly extend(const Input &c, const Input &x) const {
+        static const detail::ObjectMethod method{"BPoly.extend", {"c", "x", "c_new", "x_new"}, {"device"}, {}, {"c", "x"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.bpoly_extend");  // found once per process
+        BPoly made(*this);
+        made.become(method, table, Arrays{{"c_new", c}, {"x_new", x}}, Keywords());
+        return made;
+    }
+    /// (The functions that answer one: the object of their outputs and the values given.)
+    static BPoly answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {
+        BPoly made;
+        made.HeldFit::answered(row, given, std::move(answer));
+        return made;
+    }
+
+protected:
+    BPoly() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them.
+class BSpline : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, k, extrapolate, axis, device; calls the fit once.
+    explicit BSpline(const Input &t, const Input &c, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.BSpline", {"t", "c"}, {"k", "axis", "device"}, {"t", "c", "k"}, {"k"}, {"k", "extrapolate", "axis", "device"}, {"extrapolate", "axis", "device"}, {{"extrapolate", Value(true), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("t", t);
+        arrays.emplace_back("c", c);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.spline_coefficients");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// interpolate.bspline with what the object holds, its own nu, extrapolate by name.
+    AnyArray operator()(const Input &x, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BSpline.__call__", {"t", "c", "x"}, {"k", "nu", "extrapolate", "axis", "device"}, {{"nu", "nu", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.bspline");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, params).take(0);
+    }
+    /// interpolate.splder with what the object holds, its own nu by name.
+    BSpline derivative(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BSpline.derivative", {"t", "c"}, {"k", "n", "device"}, {{"nu", "n", false}}, {"t", "c", "k"}, {"k"}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.splder");  // found once per process
+        BSpline made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.splantider with what the object holds, its own nu by name.
+    BSpline antiderivative(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BSpline.antiderivative", {"t", "c"}, {"k", "n", "device"}, {{"nu", "n", false}}, {"t", "c", "k"}, {"k"}, {{"extrapolate", Value(false), "extrapolate", "periodic"}}, {}, {}};
+        static const detail::FunctionTable table("interpolate.splantider");  // found once per process
+        BSpline made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.splint with what the object holds, its own a, b, extrapolate by name.
+    AnyArray integrate(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BSpline.integrate", {"t", "c"}, {"a", "b", "k", "extrapolate", "device"}, {{"a", "a", false}, {"b", "b", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.splint");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// interpolate.insert with what the object holds, its own x, m by name.
+    BSpline insert_knot(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BSpline.insert_knot", {"t", "c"}, {"x", "k", "m", "extrapolate", "device"}, {{"x", "x", false}, {"m", "m", false}}, {"t", "c", "k"}, {"k"}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.insert");  // found once per process
+        BSpline made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// (The functions that answer one: the object of their outputs and the values given.)
+    static BSpline answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {
+        BSpline made;
+        made.HeldFit::answered(row, given, std::move(answer));
+        return made;
+    }
+
+protected:
+    BSpline() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included.
+class interp1d : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, kind, axis, copy, bounds_error, fill_value, assume_sorted, fill_value_above, device.
+    explicit interp1d(const Input &x, const Input &y, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.interp1d", {}, {}, {}, {}, {"kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"}, {"x", "y", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        take(row, arrays, params);
+    }
+    /// interpolate.interp1d_values with what the object holds.
+    AnyArray operator()(const Input &x) const {
+        static const detail::ObjectMethod method{"interp1d.__call__", {"x", "y", "xnew"}, {"kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.interp1d_values");  // found once per process
+        return call(method, table, Arrays{{"xnew", x}}, Keywords()).take(0);
+    }
+
+protected:
+    interp1d() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included.
+class RegularGridInterpolator : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, method, bounds_error, fill_value, device.
+    explicit RegularGridInterpolator(const std::vector<Input> &points, const Input &values, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.RegularGridInterpolator", {}, {}, {}, {}, {"method", "bounds_error", "fill_value", "device"}, {"points", "values", "method", "bounds_error", "fill_value", "device"}, {}};
+        Arrays arrays;
+        for (const Input &item : points) arrays.emplace_back("points", item);
+        arrays.emplace_back("values", values);
+        take(row, arrays, params);
+    }
+    /// interpolate.interpn with what the object holds, its own method by name.
+    AnyArray operator()(const Points &xi, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"RegularGridInterpolator.__call__", {"points", "values", "xi"}, {"method", "bounds_error", "fill_value", "device"}, {{"method", "method", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.interpn");  // found once per process
+        Arrays own{};
+        for (const Input &item : xi) own.emplace_back("xi", item);
+        return call(method, table, own, params).take(0);
+    }
+
+protected:
+    RegularGridInterpolator() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call.
+class RBFInterpolator : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, neighbors, smoothing, kernel, epsilon, degree, device.
+    explicit RBFInterpolator(const Input &y, const Input &d, const Input &smoothing_points = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.RBFInterpolator", {}, {}, {}, {}, {"neighbors", "smoothing", "kernel", "epsilon", "degree", "device"}, {"y", "d", "neighbors", "smoothing", "kernel", "epsilon", "degree", "smoothing_points", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("y", y);
+        arrays.emplace_back("d", d);
+        if (smoothing_points.present()) arrays.emplace_back("smoothing_points", smoothing_points);
+        take(row, arrays, params);
+    }
+    /// interpolate.rbf_interpolator with what the object holds.
+    AnyArray operator()(const Input &x) const {
+        static const detail::ObjectMethod method{"RBFInterpolator.__call__", {"y", "d", "x", "smoothing_points"}, {"neighbors", "smoothing", "kernel", "epsilon", "degree", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.rbf_interpolator");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, Keywords()).take(0);
+    }
+
+protected:
+    RBFInterpolator() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).
+class NearestNDInterpolator : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, rescale, device.
+    explicit NearestNDInterpolator(const Input &x, const Input &y, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.NearestNDInterpolator", {}, {}, {}, {}, {"rescale", "device"}, {"x", "y", "rescale", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        take(row, arrays, params);
+    }
+    /// interpolate.nearest_nd_interpolator with what the object holds, its own eps, p, distance_upper_bound, workers by name.
+    AnyArray operator()(const Points &xi, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"NearestNDInterpolator.__call__", {"x", "y", "xi"}, {"rescale", "eps", "p", "distance_upper_bound", "workers", "device"}, {{"eps", "eps", false}, {"p", "p", false}, {"distance_upper_bound", "distance_upper_bound", false}, {"workers", "workers", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.nearest_nd_interpolator");  // found once per process
+        Arrays own{};
+        for (const Input &item : xi) own.emplace_back("xi", item);
+        return call(method, table, own, params).take(0);
+    }
+
+protected:
+    NearestNDInterpolator() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here.
+class LinearNDInterpolator : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, fill_value, rescale, device; calls the fit once.
+    explicit LinearNDInterpolator(const Input &points, const Input &values, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.LinearNDInterpolator", {"points"}, {"rescale", "device"}, {"simplices", "neighbors"}, {}, {"fill_value", "rescale", "device"}, {"points", "values", "fill_value", "rescale", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("points", points);
+        arrays.emplace_back("values", values);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.linear_nd_fit");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// interpolate.linear_nd_interpolator with what the object holds, its own simplex_tolerance by name.
+    AnyArray operator()(const Points &xi, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"LinearNDInterpolator.__call__", {"points", "values", "xi", "simplices", "neighbors"}, {"fill_value", "rescale", "simplex_tolerance", "device"}, {{"simplex_tolerance", "simplex_tolerance", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.linear_nd_interpolator");  // found once per process
+        Arrays own{};
+        for (const Input &item : xi) own.emplace_back("xi", item);
+        return call(method, table, own, params).take(0);
+    }
+
+protected:
+    LinearNDInterpolator() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here.
+class CloughTocher2DInterpolator : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, fill_value, tol, maxiter, rescale, device; calls the fit once.
+    explicit CloughTocher2DInterpolator(const Input &points, const Input &values, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.CloughTocher2DInterpolator", {"points", "values"}, {"tol", "maxiter", "rescale", "device"}, {"simplices", "neighbors", "gradients"}, {}, {"fill_value", "tol", "maxiter", "rescale", "device"}, {"points", "values", "fill_value", "tol", "maxiter", "rescale", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("points", points);
+        arrays.emplace_back("values", values);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.clough_tocher_2d_fit");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// interpolate.clough_tocher_2d_interpolator with what the object holds, its own simplex_tolerance by name.
+    AnyArray operator()(const Points &xi, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"CloughTocher2DInterpolator.__call__", {"points", "values", "xi", "simplices", "neighbors", "gradients"}, {"fill_value", "tol", "maxiter", "rescale", "simplex_tolerance", "device"}, {{"simplex_tolerance", "simplex_tolerance", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.clough_tocher_2d_interpolator");  // found once per process
+        Arrays own{};
+        for (const Input &item : xi) own.emplace_back("xi", item);
+        return call(method, table, own, params).take(0);
+    }
+
+protected:
+    CloughTocher2DInterpolator() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call.
+class BarycentricInterpolator : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, axis, rng, device; calls the fit once.
+    explicit BarycentricInterpolator(const Input &xi, const Input &yi, const Input &wi, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.BarycentricInterpolator", {"xi", "wi", "yi"}, {"rng", "axis", "device"}, {"wi"}, {}, {"axis", "rng", "device"}, {"xi", "yi", "axis", "rng", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("xi", xi);
+        arrays.emplace_back("yi", yi);
+        arrays.emplace_back("wi", wi);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.barycentric_weights");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// interpolate.barycentric_interpolate with what the object holds.
+    AnyArray operator()(const Input &x) const {
+        static const detail::ObjectMethod method{"BarycentricInterpolator.__call__", {"xi", "yi", "x", "wi"}, {"axis", "rng", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.barycentric_interpolate");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, Keywords()).take(0);
+    }
+    /// interpolate.barycentric_interpolate with what the object holds, its own der by name.
+    AnyArray derivative(const Input &x, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BarycentricInterpolator.derivative", {"xi", "yi", "x", "wi"}, {"axis", "der", "rng", "device"}, {{"der", "der", false}}, {}, {}, {{"der", Value(std::int64_t{1}), "", ""}}, {}, {}};
+        static const detail::FunctionTable table("interpolate.barycentric_interpolate");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, params).take(0);
+    }
+    /// interpolate.barycentric_derivatives with what the object holds, its own der by name.
+    AnyArray derivatives(const Input &x, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BarycentricInterpolator.derivatives", {"xi", "yi", "x", "wi"}, {"der", "axis", "rng", "device"}, {{"der", "der", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.barycentric_derivatives");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, params).take(0);
+    }
+    /// interpolate.barycentric_weights with what the object holds, its own axis by name: the changed object, this one stays as it is.
+    BarycentricInterpolator set_yi(const Input &yi, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"BarycentricInterpolator.set_yi", {"xi", "wi", "yi"}, {"rng", "axis", "device"}, {{"axis", "axis", true}}, {"wi"}, {}, {}, {"yi", "axis"}, {}};
+        static const detail::FunctionTable table("interpolate.barycentric_weights");  // found once per process
+        BarycentricInterpolator made(*this);
+        made.become(method, table, Arrays{{"yi", yi}}, params);
+        return made;
+    }
+    /// interpolate.barycentric_add_xi with what the object holds: the changed object, this one stays as it is.
+    BarycentricInterpolator add_xi(const Input &xi, const Input &yi) const {
+        static const detail::ObjectMethod method{"BarycentricInterpolator.add_xi", {"xi", "yi", "xi_new", "yi_new", "wi"}, {"axis", "device"}, {}, {"xi", "yi", "wi"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.barycentric_add_xi");  // found once per process
+        BarycentricInterpolator made(*this);
+        made.become(method, table, Arrays{{"xi_new", xi}, {"yi_new", yi}}, Keywords());
+        return made;
+    }
+
+protected:
+    BarycentricInterpolator() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call.
+class KroghInterpolator : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, axis, device.
+    explicit KroghInterpolator(const Input &xi, const Input &yi, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.KroghInterpolator", {}, {}, {}, {}, {"axis", "device"}, {"xi", "yi", "axis", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("xi", xi);
+        arrays.emplace_back("yi", yi);
+        take(row, arrays, params);
+    }
+    /// interpolate.krogh_interpolate with what the object holds.
+    AnyArray operator()(const Input &x) const {
+        static const detail::ObjectMethod method{"KroghInterpolator.__call__", {"xi", "yi", "x"}, {"axis", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.krogh_interpolate");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, Keywords()).take(0);
+    }
+    /// interpolate.krogh_interpolate with what the object holds, its own der by name.
+    AnyArray derivative(const Input &x, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"KroghInterpolator.derivative", {"xi", "yi", "x"}, {"der", "axis", "device"}, {{"der", "der", false}}, {}, {}, {{"der", Value(std::int64_t{1}), "", ""}}, {}, {}};
+        static const detail::FunctionTable table("interpolate.krogh_interpolate");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, params).take(0);
+    }
+    /// interpolate.krogh_derivatives with what the object holds, its own der by name.
+    AnyArray derivatives(const Input &x, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"KroghInterpolator.derivatives", {"xi", "yi", "x"}, {"der", "axis", "device"}, {{"der", "der", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.krogh_derivatives");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, params).take(0);
+    }
+
+protected:
+    KroghInterpolator() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.
+class UnivariateSpline : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, xb, xe, k, s, ext, device; calls the fit once.
+    explicit UnivariateSpline(const Input &x, const Input &y, const Input &w = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.UnivariateSpline", {"x", "y", "w"}, {"xb", "xe", "k", "s", "device"}, {"t", "c", "k"}, {"k"}, {"xb", "xe", "k", "s", "ext", "device"}, {"x", "y", "w", "xb", "xe", "ext", "device"}, {{"task", Value(std::int64_t{1}), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        if (w.present()) arrays.emplace_back("w", w);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.univariate_spline_fit");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// interpolate.splev with what the object holds, its own nu, ext by name.
+    AnyArray operator()(const Input &x, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"UnivariateSpline.__call__", {"x", "t", "c"}, {"k", "der", "ext", "device"}, {{"nu", "der", false}, {"ext", "ext", true}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.splev");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, params).take(0);
+    }
+    /// interpolate.splder with what the object holds, its own n by name.
+    UnivariateSpline derivative(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"UnivariateSpline.derivative", {"t", "c"}, {"k", "n", "device"}, {{"n", "n", false}}, {"t", "c", "k"}, {"k"}, {}, {}, {"x", "y", "w", "xb", "xe"}};
+        static const detail::FunctionTable table("interpolate.splder");  // found once per process
+        UnivariateSpline made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.splantider with what the object holds, its own n by name.
+    UnivariateSpline antiderivative(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"UnivariateSpline.antiderivative", {"t", "c"}, {"k", "n", "device"}, {{"n", "n", false}}, {"t", "c", "k"}, {"k"}, {}, {}, {"x", "y", "w", "xb", "xe"}};
+        static const detail::FunctionTable table("interpolate.splantider");  // found once per process
+        UnivariateSpline made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.spline_knots with what the object holds.
+    AnyArray get_knots() const {
+        static const detail::ObjectMethod method{"UnivariateSpline.get_knots", {"t"}, {"k", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.spline_knots");  // found once per process
+        return call(method, table, Arrays{}, Keywords()).take(0);
+    }
+    /// interpolate.spline_coeffs with what the object holds.
+    AnyArray get_coeffs() const {
+        static const detail::ObjectMethod method{"UnivariateSpline.get_coeffs", {"t", "c"}, {"k", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.spline_coeffs");  // found once per process
+        return call(method, table, Arrays{}, Keywords()).take(0);
+    }
+    /// interpolate.spline_residual with what the object holds.
+    AnyArray get_residual() const {
+        static const detail::ObjectMethod method{"UnivariateSpline.get_residual", {"x", "y", "t", "c", "w"}, {"k", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.spline_residual");  // found once per process
+        return call(method, table, Arrays{}, Keywords()).take(0);
+    }
+    /// interpolate.univariate_spline_fit with what the object holds, its own s by name: the changed object, this one stays as it is.
+    UnivariateSpline set_smoothing_factor(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"UnivariateSpline.set_smoothing_factor", {"x", "y", "w", "t", "c"}, {"xb", "xe", "k", "s", "task", "device"}, {{"s", "s", false}}, {"t", "c", "k"}, {"k"}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.univariate_spline_fit");  // found once per process
+        UnivariateSpline made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// interpolate.splint with what the object holds, its own a, b by name.
+    AnyArray integral(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"UnivariateSpline.integral", {"t", "c"}, {"a", "b", "k", "device"}, {{"a", "a", false}, {"b", "b", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.splint");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// interpolate.spalde with what the object holds.
+    AnyArray derivatives(const Input &x) const {
+        static const detail::ObjectMethod method{"UnivariateSpline.derivatives", {"x", "t", "c"}, {"k", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.spalde");  // found once per process
+        return call(method, table, Arrays{{"x", x}}, Keywords()).take(0);
+    }
+    /// interpolate.sproot with what the object holds.
+    AnyArray roots() const {
+        static const detail::ObjectMethod method{"UnivariateSpline.roots", {"t", "c"}, {"k", "device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("interpolate.sproot");  // found once per process
+        return call(method, table, Arrays{}, Keywords()).take(0);
+    }
+
+protected:
+    UnivariateSpline() = default;
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline.
+class InterpolatedUnivariateSpline : public UnivariateSpline {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, xb, xe, k, ext, device; calls the fit once.
+    explicit InterpolatedUnivariateSpline(const Input &x, const Input &y, const Input &w = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.InterpolatedUnivariateSpline", {"x", "y", "w"}, {"xb", "xe", "k", "device"}, {"t", "c", "k"}, {"k"}, {"xb", "xe", "k", "ext", "device"}, {"x", "y", "w", "xb", "xe", "ext", "device"}, {{"task", Value(std::int64_t{1}), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        if (w.present()) arrays.emplace_back("w", w);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.interpolated_univariate_spline_fit");  // found once per process
+        fit(row, table, arrays);
+    }
+};
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline.
+class LSQUnivariateSpline : public UnivariateSpline {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, xb, xe, k, ext, device; calls the fit once.
+    explicit LSQUnivariateSpline(const Input &x, const Input &y, const Input &t, const Input &w = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"interpolate.LSQUnivariateSpline", {"x", "y", "t", "w"}, {"xb", "xe", "k", "device"}, {"t", "c", "k"}, {"k"}, {"xb", "xe", "k", "ext", "device"}, {"x", "y", "w", "xb", "xe", "ext", "device"}, {{"task", Value(std::int64_t{-1}), "", ""}}};
+        Arrays arrays;
+        arrays.emplace_back("x", x);
+        arrays.emplace_back("y", y);
+        arrays.emplace_back("t", t);
+        if (w.present()) arrays.emplace_back("w", w);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("interpolate.lsq_univariate_spline_fit");  // found once per process
+        fit(row, table, arrays);
+    }
+};
+
+} // namespace interpolate
 
 
 /// The parameters of refine (Python's names); a field left unset is not sent: the core's default applies.
@@ -6246,7 +6926,7 @@ namespace integrate {
 /// The parameters of solve_ivp (Python's names); a field left unset is not sent: the core's default applies.
 struct solve_ivp_params {
     std::optional<Value> fun;  ///< estimator or None, default None: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt.
-    std::optional<Value> method;  ///< str, default 'RK45': 'RK45', 'RK23', 'DOP853', 'Radau' or 'BDF'.
+    std::optional<Value> method;  ///< str, default 'RK45': 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'.
     std::optional<Value> dense_output;  ///< bool, default False: Must be False: t_eval gives the interpolant's values at any times.
     std::optional<Value> events;  ///< estimator or None, default None: The events: a UserObjective whose program takes what fun's takes and answers one value an event.
     std::optional<Value> vectorized;  ///< bool, default False: In SciPy, that fun may be called with many states at once, which speeds a finite-difference Jacobian: the value does not change the result (the program takes one state, and its Jacobian is exact). For many initial states give y0 of shape (B, n).
@@ -6256,15 +6936,15 @@ struct solve_ivp_params {
     std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative.
     std::optional<Value> jac;  ///< estimator or array or None, default None: The Jacobian of fun in y for 'Radau' and 'BDF', d f_i / d y_j at [i, j]: None for the exact one of fun's own program; a UserObjective whose program takes what fun's takes and answers the n * n values, a row a component of fun; or an (n, n) array where it is constant. The other methods read none, and say so in SciPy's warning.
     std::optional<Value> jac_sparsity;  ///< None, default None: SciPy's sparsity structure of a finite-difference Jacobian: only None is taken.
-    std::optional<Value> lband;  ///< None, default None: An option of SciPy's 'LSODA': only None is taken.
-    std::optional<Value> uband;  ///< None, default None: An option of SciPy's 'LSODA': only None is taken.
-    std::optional<Value> min_step;  ///< None, default None: An option of SciPy's 'LSODA': only None is taken.
+    std::optional<Value> lband;  ///< int or None, default None: 'LSODA' only: the Jacobian's band. Its entry [i, j] is taken as 0 unless j - uband <= i <= j + lband; None for both is a dense Jacobian, and None for one is 0. With a band jac's program answers SciPy's packed form, (lband + uband + 1) * n values, a row a diagonal: d f_i / d y_j at [i - j + uband, j]; an array jac stays (n, n).
+    std::optional<Value> uband;  ///< int or None, default None: 'LSODA' only: see lband.
+    std::optional<Value> min_step;  ///< float or None, default None: 'LSODA' only: the shortest step it takes; None is 0, no limit. Where the error asks for a shorter one the integration ends (status -1).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<solve_ivp_params>(*this, false, {{"fun", &solve_ivp_params::fun}, {"method", &solve_ivp_params::method}, {"dense_output", &solve_ivp_params::dense_output}, {"events", &solve_ivp_params::events}, {"vectorized", &solve_ivp_params::vectorized}, {"first_step", &solve_ivp_params::first_step}, {"max_step", &solve_ivp_params::max_step}, {"rtol", &solve_ivp_params::rtol}, {"atol", &solve_ivp_params::atol}, {"jac", &solve_ivp_params::jac}, {"jac_sparsity", &solve_ivp_params::jac_sparsity}, {"lband", &solve_ivp_params::lband}, {"uband", &solve_ivp_params::uband}, {"min_step", &solve_ivp_params::min_step}, {"numeric_mode", &solve_ivp_params::numeric_mode}, {"device", &solve_ivp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5). Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian; 'LSODA' is refused; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+/// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
 /// Python: solve_ivp(fun=None, t_span, y0, method='RK45', t_eval=None, dense_output=False, events=None, vectorized=False, args=None, *, first_step=None, max_step=None, rtol=0.001, atol=1e-06, jac=None, jac_sparsity=None, lband=None, uband=None, min_step=None, terminal=None, direction=None, numeric_mode=None, device=None). Returns the outputs by name: t (data, nested: Outputs::nested), y (data, nested: Outputs::nested), t_events (data, when given, nested: Outputs::nested), y_events (data, when given, nested: Outputs::nested), nfev (data), njev (data), nlu (data), status (data), message (data), success (data).
 inline Outputs solve_ivp(const Input &t_span, const Input &y0, const Input &t_eval = Input(), const Input &args = Input(), const Input &terminal = Input(), const Input &direction = Input(), const solve_ivp_params &params = solve_ivp_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.solve_ivp", {{"t", false, false, 0, "", true, false}, {"y", false, false, 0, "", true, false}, {"t_events", false, false, 0, "", true, false}, {"y_events", false, false, 0, "", true, false}});  // found once per process
@@ -6283,38 +6963,37 @@ namespace integrate {
 /// The parameters of odeint (Python's names); a field left unset is not sent: the core's default applies.
 struct odeint_params {
     std::optional<Value> func;  ///< estimator or None, default None: The right-hand side: a UserObjective whose program takes y, t and args' numbers and answers dy/dt.
-    std::optional<Value> Dfun;  ///< estimator or None, default None: The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func. None differentiates func.
-    std::optional<Value> col_deriv;  ///< int, default 0: Must be 0: Dfun answers a row a component of func.
+    std::optional<Value> Dfun;  ///< estimator or None, default None: The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func (with ml or mu: the band alone, see ml). None differentiates func.
+    std::optional<Value> col_deriv;  ///< bool, default 0: Dfun answers a row a component of y (the derivatives down the columns), not a row a component of func.
     std::optional<Value> full_output;  ///< bool, default 0: Also return how the integration went.
-    std::optional<Value> ml;  ///< None, default None: SciPy's lower band of a banded Jacobian: only None is taken.
-    std::optional<Value> mu;  ///< None, default None: SciPy's upper band of a banded Jacobian: only None is taken.
+    std::optional<Value> ml;  ///< int or None, default None: The Jacobian's lower band: its entry [i, j] is taken as 0 unless j - mu <= i <= j + ml. None for both is a dense Jacobian, None for one is 0. With a band Dfun's program answers SciPy's packed form, (ml + mu + 1) * n values, a row a diagonal: d func_i / d y_j at [i - j + mu, j], or its transpose with col_deriv.
+    std::optional<Value> mu;  ///< int or None, default None: The Jacobian's upper band: see ml.
     std::optional<Value> rtol;  ///< float or array or list of numbers or None, default None: The relative tolerance of a step's error, one number for every component; None is 1.2e-5.
     std::optional<Value> atol;  ///< float or array or list of numbers or None, default None: The absolute tolerance, one number or one a component; None is 1.49012e-8.
-    std::optional<Value> tcrit;  ///< None, default None: SciPy's times that no step may pass: only None is taken (two calls do it).
     std::optional<Value> h0;  ///< float, default 0.0: The first step's size; 0 lets the solver choose.
     std::optional<Value> hmax;  ///< float, default 0.0: The longest step taken; 0 for no limit.
-    std::optional<Value> hmin;  ///< float, default 0.0: Must be 0.
-    std::optional<Value> ixpr;  ///< int, default 0: Must be 0: nothing is printed.
-    std::optional<Value> mxstep;  ///< int, default 0: Must be 0: the steps are not limited.
+    std::optional<Value> hmin;  ///< float, default 0.0: The shortest step taken; 0 for no limit. Where the error asks for a shorter one the integration ends.
+    std::optional<Value> ixpr;  ///< int, default 0: Must be 0: nothing is printed; full_output's tsw and mused say when the method changed.
+    std::optional<Value> mxstep;  ///< int, default 0: The most steps between two of the times; 0 for no limit.
     std::optional<Value> mxhnil;  ///< int, default 0: Must be 0: nothing is printed.
-    std::optional<Value> mxordn;  ///< int, default 12: An option of LSODA's Adams method: only the default is taken.
-    std::optional<Value> mxords;  ///< int, default 5: The highest order of the BDF method: only 5 is taken.
+    std::optional<Value> mxordn;  ///< int, default 12: The highest order of the Adams methods, at most 12 (0, or more, is 12).
+    std::optional<Value> mxords;  ///< int, default 5: The highest order of the BDF method, at most 5 (0, or more, is 5).
     std::optional<Value> printmessg;  ///< int, default 0: Must be 0: full_output gives the message.
     std::optional<Value> tfirst;  ///< bool, default False: The programs of func and Dfun take t first, then y.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<odeint_params>(*this, false, {{"func", &odeint_params::func}, {"Dfun", &odeint_params::Dfun}, {"col_deriv", &odeint_params::col_deriv}, {"full_output", &odeint_params::full_output}, {"ml", &odeint_params::ml}, {"mu", &odeint_params::mu}, {"rtol", &odeint_params::rtol}, {"atol", &odeint_params::atol}, {"tcrit", &odeint_params::tcrit}, {"h0", &odeint_params::h0}, {"hmax", &odeint_params::hmax}, {"hmin", &odeint_params::hmin}, {"ixpr", &odeint_params::ixpr}, {"mxstep", &odeint_params::mxstep}, {"mxhnil", &odeint_params::mxhnil}, {"mxordn", &odeint_params::mxordn}, {"mxords", &odeint_params::mxords}, {"printmessg", &odeint_params::printmessg}, {"tfirst", &odeint_params::tfirst}, {"numeric_mode", &odeint_params::numeric_mode}, {"device", &odeint_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<odeint_params>(*this, false, {{"func", &odeint_params::func}, {"Dfun", &odeint_params::Dfun}, {"col_deriv", &odeint_params::col_deriv}, {"full_output", &odeint_params::full_output}, {"ml", &odeint_params::ml}, {"mu", &odeint_params::mu}, {"rtol", &odeint_params::rtol}, {"atol", &odeint_params::atol}, {"h0", &odeint_params::h0}, {"hmax", &odeint_params::hmax}, {"hmin", &odeint_params::hmin}, {"ixpr", &odeint_params::ixpr}, {"mxstep", &odeint_params::mxstep}, {"mxhnil", &odeint_params::mxhnil}, {"mxordn", &odeint_params::mxordn}, {"mxords", &odeint_params::mxords}, {"printmessg", &odeint_params::printmessg}, {"tfirst", &odeint_params::tfirst}, {"numeric_mode", &odeint_params::numeric_mode}, {"device", &odeint_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict with nfe and nje, the evaluations of func and of its Jacobian in all, and message. The times ascend or descend and may repeat. The integrator is solve_ivp's 'BDF', the variable order method of order 1 to 5 that serves stiff problems and others: odeint names this interface, and the LSODA that runs under it in SciPy is not used. The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; tcrit, ml, mu, hmin, mxstep and the options of LSODA's two methods take only their defaults.
+/// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
 /// Python: odeint(func=None, y0, t, args=None, Dfun=None, col_deriv=0, full_output=0, ml=None, mu=None, rtol=None, atol=None, tcrit=None, h0=0.0, hmax=0.0, hmin=0.0, ixpr=0, mxstep=0, mxhnil=0, mxordn=12, mxords=5, printmessg=0, tfirst=False, *, numeric_mode=None, device=None). Returns the outputs by name: y (data), infodict (data, when given, nested: Outputs::nested).
-inline Outputs odeint(const Input &y0, const Input &t, const Input &args = Input(), const odeint_params &params = odeint_params(), const Keywords &keywords = Keywords()) {
+inline Outputs odeint(const Input &y0, const Input &t, const Input &args = Input(), const Input &tcrit = Input(), const odeint_params &params = odeint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.odeint", {{"infodict", false, false, 0, "", true, false}});  // found once per process
-    static const char *const names[] = {"y0", "t", "args"};
-    const Input arrays[] = {y0, t, args};
+    static const char *const names[] = {"y0", "t", "args", "tcrit"};
+    const Input arrays[] = {y0, t, args, tcrit};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 4, values);
     return answer;
 }
 
@@ -6332,23 +7011,23 @@ struct quad_params {
     std::optional<Value> epsrel;  ///< float, default 1.49e-08: The relative tolerance.
     std::optional<Value> limit;  ///< int, default 50: The most intervals the range is cut into.
     std::optional<Value> weight;  ///< str or None, default None: The weight function: None, 'cos', 'sin', 'alg', 'alg-loga', 'alg-logb', 'alg-log' or 'cauchy'.
-    std::optional<Value> wopts;  ///< None, default None: SciPy's saved moments of an earlier call with 'cos' or 'sin': only None is taken, each call makes its own.
+    std::optional<Value> wopts_momcom;  ///< int, default 0: The first of wopts, SciPy's saved moments of an earlier call with 'cos' or 'sin', the same omega and a range as long: infodict's momcom, the halvings whose moments are saved.
     std::optional<Value> maxp1;  ///< int, default 50: With 'cos' or 'sin' over a finite range and full_output: the halvings whose moments infodict's chebmo holds, at least 1. The value does not change the integral.
     std::optional<Value> limlst;  ///< int, default 50: With 'cos' or 'sin' up to an infinite limit: the most cycles summed, at least 3.
     std::optional<Value> complex_func;  ///< bool, default False: The integrand is complex: the program answers two values, the real and the imaginary part, each an integral of its own.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<quad_params>(*this, false, {{"func", &quad_params::func}, {"a", &quad_params::a}, {"b", &quad_params::b}, {"full_output", &quad_params::full_output}, {"epsabs", &quad_params::epsabs}, {"epsrel", &quad_params::epsrel}, {"limit", &quad_params::limit}, {"weight", &quad_params::weight}, {"wopts", &quad_params::wopts}, {"maxp1", &quad_params::maxp1}, {"limlst", &quad_params::limlst}, {"complex_func", &quad_params::complex_func}, {"device", &quad_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<quad_params>(*this, false, {{"func", &quad_params::func}, {"a", &quad_params::a}, {"b", &quad_params::b}, {"full_output", &quad_params::full_output}, {"epsabs", &quad_params::epsabs}, {"epsrel", &quad_params::epsrel}, {"limit", &quad_params::limit}, {"weight", &quad_params::weight}, {"wopts_momcom", &quad_params::wopts_momcom}, {"maxp1", &quad_params::maxp1}, {"limlst", &quad_params::limlst}, {"complex_func", &quad_params::complex_func}, {"device", &quad_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value.
-/// Python: quad(func=None, a, b, args=None, full_output=False, epsabs=1.49e-08, epsrel=1.49e-08, limit=50, points=None, weight=None, wvar=None, wopts=None, maxp1=50, limlst=50, complex_func=False, *, device=None). Returns the outputs by name: y (data), abserr (data), infodict (data, when given, nested: Outputs::nested), message (data, when given).
-inline Outputs quad(const Input &args = Input(), const Input &points = Input(), const Input &wvar = Input(), const quad_params &params = quad_params(), const Keywords &keywords = Keywords()) {
+/// Python: quad(func=None, a, b, args=None, full_output=False, epsabs=1.49e-08, epsrel=1.49e-08, limit=50, points=None, weight=None, wvar=None, wopts_momcom=0, wopts_chebmo=None, maxp1=50, limlst=50, complex_func=False, *, device=None). Returns the outputs by name: y (data), abserr (data), infodict (data, when given, nested: Outputs::nested), message (data, when given).
+inline Outputs quad(const Input &args = Input(), const Input &points = Input(), const Input &wvar = Input(), const Input &wopts_chebmo = Input(), const quad_params &params = quad_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.quad", {{"infodict", false, false, 0, "", true, false}});  // found once per process
-    static const char *const names[] = {"args", "points", "wvar"};
-    const Input arrays[] = {args, points, wvar};
+    static const char *const names[] = {"args", "points", "wvar", "wopts_chebmo"};
+    const Input arrays[] = {args, points, wvar, wopts_chebmo};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 4, values);
     return answer;
 }
 
@@ -6426,15 +7105,15 @@ struct nquad_params {
     detail::Pack pack() const { return detail::pack_fields<nquad_params>(*this, false, {{"func", &nquad_params::func}, {"ranges", &nquad_params::ranges}, {"opts", &nquad_params::opts}, {"full_output", &nquad_params::full_output}, {"device", &nquad_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable (break points and weights are quad's). The integral is computed in 64-bit arithmetic.
-/// Python: nquad(func=None, ranges, args=None, opts=None, full_output=False, *, device=None). Returns the outputs by name: result (data), abserr (data), out_dict (data, when given, nested: Outputs::nested).
-inline Outputs nquad(const Input &args = Input(), const nquad_params &params = nquad_params(), const Keywords &keywords = Keywords()) {
+/// Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit and points, each a value a variable (weights are quad's). The integral is computed in 64-bit arithmetic.
+/// Python: nquad(func=None, ranges, args=None, opts=None, full_output=False, *, epsabs=None, epsrel=None, limit=None, points=None, device=None). Returns the outputs by name: result (data), abserr (data), out_dict (data, when given, nested: Outputs::nested).
+inline Outputs nquad(const Input &args = Input(), const Input &epsabs = Input(), const Input &epsrel = Input(), const Input &limit = Input(), const Input &points = Input(), const nquad_params &params = nquad_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.nquad", {{"out_dict", false, false, 0, "", true, false}});  // found once per process
-    static const char *const names[] = {"args"};
-    const Input arrays[] = {args};
+    static const char *const names[] = {"args", "epsabs", "epsrel", "limit", "points"};
+    const Input arrays[] = {args, epsabs, epsrel, limit, points};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 5, values);
     return answer;
 }
 
@@ -6593,12 +7272,12 @@ struct qmc_quad_params {
     std::optional<Value> n_estimates;  ///< int, default 8: The independent estimates.
     std::optional<Value> n_points;  ///< int, default 1024: The points of each.
     std::optional<Value> qrng;  ///< estimator or None, default None: A stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object of len(a) variables (a PoissonDisk's box the unit cube), or None for a scrambled Halton of a fixed seed.
-    std::optional<Value> log;  ///< bool, default False: Must be False: the program answers the integrand, not its logarithm.
+    std::optional<Value> log;  ///< bool, default False: The program answers the logarithm of the integrand, and the integral and its standard error are logarithms too: for values too small or too large for float64. An odd number of limits given the other way (b below a) makes the integral negative and its logarithm complex, as SciPy's.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<qmc_quad_params>(*this, false, {{"func", &qmc_quad_params::func}, {"n_estimates", &qmc_quad_params::n_estimates}, {"n_points", &qmc_quad_params::n_points}, {"qrng", &qmc_quad_params::qrng}, {"log", &qmc_quad_params::log}, {"device", &qmc_quad_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral; log takes only False.
+/// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral.
 /// Python: qmc_quad(func=None, a, b, *, n_estimates=8, n_points=1024, qrng=None, log=False, device=None). Returns the outputs by name: integral (data), standard_error (data).
 inline Outputs qmc_quad(const Input &a, const Input &b, const qmc_quad_params &params = qmc_quad_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.qmc_quad");  // found once per process
@@ -6691,12 +7370,13 @@ namespace interpolate {
 struct ppoly_params {
     std::optional<Value> nu;  ///< int, default 0: The order of the derivative, 0 for the value.
     std::optional<Value> extrapolate;  ///< bool or str or None, default None: What is answered beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the piece one or more periods away.
+    std::optional<Value> axis;  ///< int, default 0: How many of c's axes after the second stand before xnew's in the answer: the axis of the data that a fit ran along (a negative one from the end).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<ppoly_params>(*this, false, {{"nu", &ppoly_params::nu}, {"extrapolate", &ppoly_params::extrapolate}, {"device", &ppoly_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<ppoly_params>(*this, false, {{"nu", &ppoly_params::nu}, {"extrapolate", &ppoly_params::extrapolate}, {"axis", &ppoly_params::axis}, {"device", &ppoly_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: ppoly(res.sol['c'], res.sol['x'], t) is the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3]. Every value is a thread on the GPU, and the same bits on every device.
-/// Python: ppoly(c, x, xnew, nu=0, extrapolate=None, *, device=None). Returns the array y (F64 [...]).
+/// Python: ppoly(c, x, xnew, nu=0, extrapolate=None, *, axis=0, device=None). Returns the array y (F64 [...]).
 inline AnyArray ppoly(const Input &c, const Input &x, const Input &xnew, const ppoly_params &params = ppoly_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.ppoly");  // found once per process
     static const char *const names[] = {"c", "x", "xnew"};
@@ -6714,16 +7394,40 @@ namespace interpolate {
 /// The parameters of barycentric_interpolate (Python's names); a field left unset is not sent: the core's default applies.
 struct barycentric_interpolate_params {
     std::optional<Value> axis;  ///< int, default 0: The axis of the values that runs along the places.
-    std::optional<Value> der;  ///< int, default 0: The order of the derivative, 0 for the value, at most 15 (one a call).
+    std::optional<Value> der;  ///< int, default 0: The order of the derivative, 0 for the value (one a call); from as many as there are nodes on it is zero.
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<barycentric_interpolate_params>(*this, false, {{"axis", &barycentric_interpolate_params::axis}, {"der", &barycentric_interpolate_params::der}, {"rng", &barycentric_interpolate_params::rng}, {"device", &barycentric_interpolate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. Example: barycentric_interpolate([0, 1, 2], [0, 1, 4], [3, 0.5]) gives [9, 0.25].
-/// Python: barycentric_interpolate(xi, yi, x, axis=0, *, der=0, rng=None, device=None). Returns the array y (F64 [...]).
-inline AnyArray barycentric_interpolate(const Input &xi, const Input &yi, const Input &x, const barycentric_interpolate_params &params = barycentric_interpolate_params(), const Keywords &keywords = Keywords()) {
+/// Python: barycentric_interpolate(xi, yi, x, axis=0, *, der=0, wi=None, rng=None, device=None). Returns the array y (F64 [...]).
+inline AnyArray barycentric_interpolate(const Input &xi, const Input &yi, const Input &x, const Input &wi = Input(), const barycentric_interpolate_params &params = barycentric_interpolate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.barycentric_interpolate");  // found once per process
+    static const char *const names[] = {"xi", "yi", "x", "wi"};
+    const Input arrays[] = {xi, yi, x, wi};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of krogh_interpolate (Python's names); a field left unset is not sent: the core's default applies.
+struct krogh_interpolate_params {
+    std::optional<Value> der;  ///< int, default 0: The order of the derivative, 0 for the value (one a call); from as many as there are nodes on it is zero.
+    std::optional<Value> axis;  ///< int, default 0: The axis of the values that runs along the places.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<krogh_interpolate_params>(*this, false, {{"der", &krogh_interpolate_params::der}, {"axis", &krogh_interpolate_params::axis}, {"device", &krogh_interpolate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's krogh_interpolate(xi, yi, x, der, axis), by Newton's divided differences. A node given m times running stands for the value and the first m - 1 derivatives there, in that order in yi. At most 4096 nodes. Float64, the same bits on every device. Example: krogh_interpolate([0, 0, 1], [1, 0, 3], [2]) is [9]: 1 + 2 x^2 has the value 1 and the slope 0 at 0 and the value 3 at 1.
+/// Python: krogh_interpolate(xi, yi, x, der=0, axis=0, *, device=None). Returns the array y (F64 [...]).
+inline AnyArray krogh_interpolate(const Input &xi, const Input &yi, const Input &x, const krogh_interpolate_params &params = krogh_interpolate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.krogh_interpolate");  // found once per process
     static const char *const names[] = {"xi", "yi", "x"};
     const Input arrays[] = {xi, yi, x};
     detail::Pack values = params.pack();
@@ -6736,18 +7440,67 @@ inline AnyArray barycentric_interpolate(const Input &xi, const Input &yi, const 
 
 namespace interpolate {
 
-/// The parameters of krogh_interpolate (Python's names); a field left unset is not sent: the core's default applies.
-struct krogh_interpolate_params {
-    std::optional<Value> der;  ///< int, default 0: The order of the derivative, 0 for the value, at most 15 (one a call).
+/// The parameters of barycentric_weights (Python's names); a field left unset is not sent: the core's default applies.
+struct barycentric_weights_params {
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> axis;  ///< int, default 0: The axis of the values that runs along the places.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<krogh_interpolate_params>(*this, false, {{"der", &krogh_interpolate_params::der}, {"axis", &krogh_interpolate_params::axis}, {"device", &krogh_interpolate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<barycentric_weights_params>(*this, false, {{"rng", &barycentric_weights_params::rng}, {"axis", &barycentric_weights_params::axis}, {"device", &barycentric_weights_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's krogh_interpolate(xi, yi, x, der, axis), by Newton's divided differences. A node given m times running stands for the value and the first m - 1 derivatives there, in that order in yi. At most 4096 nodes. Float64, the same bits on every device. Example: krogh_interpolate([0, 0, 1], [1, 0, 3], [2]) is [9]: 1 + 2 x^2 has the value 1 and the slope 0 at 0 and the value 3 at 1.
-/// Python: krogh_interpolate(xi, yi, x, der=0, axis=0, *, device=None). Returns the array y (F64 [...]).
-inline AnyArray krogh_interpolate(const Input &xi, const Input &yi, const Input &x, const krogh_interpolate_params &params = krogh_interpolate_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("interpolate.krogh_interpolate");  // found once per process
+/// The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them once: barycentric_interpolate and barycentric_derivatives take them as wi. They are determined up to one factor for all, which the formula cancels. Weights given as wi are checked and answered as they are. yi, the values the weights are for, takes no part in them: where it is given, it must have one value a node along axis. Example: barycentric_weights([0, 1, 2]) is in the proportion 1 : -2 : 1.
+/// Python: barycentric_weights(xi, rng=None, *, wi=None, yi=None, axis=0, device=None). Returns the array wi (F64 [...]).
+inline AnyArray barycentric_weights(const Input &xi, const Input &wi = Input(), const Input &yi = Input(), const barycentric_weights_params &params = barycentric_weights_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.barycentric_weights");  // found once per process
+    static const char *const names[] = {"xi", "wi", "yi"};
+    const Input arrays[] = {xi, wi, yi};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of barycentric_derivatives (Python's names); a field left unset is not sent: the core's default applies.
+struct barycentric_derivatives_params {
+    std::optional<Value> der;  ///< int or None, default None: How many, the value among them; None is one for each node. Those from as many as there are nodes on are zeros.
+    std::optional<Value> axis;  ///< int, default 0: The axis of the values that runs along the places.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<barycentric_derivatives_params>(*this, false, {{"der", &barycentric_derivatives_params::der}, {"axis", &barycentric_derivatives_params::axis}, {"rng", &barycentric_derivatives_params::rng}, {"device", &barycentric_derivatives_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The polynomial of least degree through data and its first derivatives, all orders in one call, SciPy's BarycentricInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Example: barycentric_derivatives([0, 1, 2], [0, 1, 4], [3]) is [[9], [6], [2]], those of x^2.
+/// Python: barycentric_derivatives(xi, yi, x, der=None, axis=0, *, wi=None, rng=None, device=None). Returns the array y (F64 [...]).
+inline AnyArray barycentric_derivatives(const Input &xi, const Input &yi, const Input &x, const Input &wi = Input(), const barycentric_derivatives_params &params = barycentric_derivatives_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.barycentric_derivatives");  // found once per process
+    static const char *const names[] = {"xi", "yi", "x", "wi"};
+    const Input arrays[] = {xi, yi, x, wi};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of krogh_derivatives (Python's names); a field left unset is not sent: the core's default applies.
+struct krogh_derivatives_params {
+    std::optional<Value> der;  ///< int or None, default None: How many, the value among them; None is one for each node. Those from as many as there are nodes on are zeros.
+    std::optional<Value> axis;  ///< int, default 0: The axis of the values that runs along the places.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<krogh_derivatives_params>(*this, false, {{"der", &krogh_derivatives_params::der}, {"axis", &krogh_derivatives_params::axis}, {"device", &krogh_derivatives_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The polynomial of least degree through values and derivatives, and its own first derivatives, all orders in one call, SciPy's KroghInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Nodes as krogh_interpolate takes them. Example: krogh_derivatives([0, 0, 1], [1, 0, 3], [2]) is [[9], [8], [4]], those of 1 + 2 x^2.
+/// Python: krogh_derivatives(xi, yi, x, der=None, axis=0, *, device=None). Returns the array y (F64 [...]).
+inline AnyArray krogh_derivatives(const Input &xi, const Input &yi, const Input &x, const krogh_derivatives_params &params = krogh_derivatives_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.krogh_derivatives");  // found once per process
     static const char *const names[] = {"xi", "yi", "x"};
     const Input arrays[] = {xi, yi, x};
     detail::Pack values = params.pack();
@@ -6817,12 +7570,12 @@ struct interpn_params {
 
 /// Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
 /// Python: interpn(points, values, xi, method='linear', bounds_error=True, fill_value=None, *, device=None). Returns the array y (F64 [...]).
-inline AnyArray interpn(const std::vector<Input> &points, const Input &values_, const Input &xi, const interpn_params &params = interpn_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray interpn(const std::vector<Input> &points, const Input &values_, const Points &xi, const interpn_params &params = interpn_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.interpn");  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
-    const std::size_t count = points.size() + 1 + 1;
+    const std::size_t count = points.size() + 1 + xi.size();
     names.reserve(count);
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
@@ -6832,8 +7585,10 @@ inline AnyArray interpn(const std::vector<Input> &points, const Input &values_, 
     }
     names.push_back("values");
     arrays.push_back(values_);
-    names.push_back("xi");
-    arrays.push_back(xi);
+    for (const Input &item : xi) {
+        names.push_back("xi");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
@@ -6849,19 +7604,33 @@ struct griddata_params {
     std::optional<Value> method;  ///< str, default 'linear': 'nearest', 'linear' or 'cubic'.
     std::optional<Value> fill_value;  ///< float, default nan: The value outside the points ('nearest' has a value everywhere).
     std::optional<Value> rescale;  ///< bool, default False: Divide each coordinate by its range before the search (on a line it changes nothing).
+    std::optional<Value> simplex_tolerance;  ///< float, default 1.0: For 'linear' and 'cubic': how far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<griddata_params>(*this, false, {{"method", &griddata_params::method}, {"fill_value", &griddata_params::fill_value}, {"rescale", &griddata_params::rescale}, {"device", &griddata_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<griddata_params>(*this, false, {{"method", &griddata_params::method}, {"fill_value", &griddata_params::fill_value}, {"rescale", &griddata_params::rescale}, {"simplex_tolerance", &griddata_params::simplex_tolerance}, {"device", &griddata_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' and 'cubic' need a triangulation and raise NotImplementedError. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
-/// Python: griddata(points, values, xi, method='linear', fill_value=None, rescale=False, *, device=None). Returns the array y (F64 [...]).
-inline AnyArray griddata(const Input &points, const Input &values_, const Input &xi, const griddata_params &params = griddata_params(), const Keywords &keywords = Keywords()) {
+/// Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' is linear_nd_interpolator's surface over the points' Delaunay triangulation, and in the plane 'cubic' is clough_tocher_2d_interpolator's smooth one (with its tol and maxiter as they are when not given); outside the points' hull they answer fill_value. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
+/// Python: griddata(points, values, xi, method='linear', fill_value=None, rescale=False, simplex_tolerance=1.0, *, device=None). Returns the array y (F64 [...]).
+inline AnyArray griddata(const Input &points, const Input &values_, const Points &xi, const griddata_params &params = griddata_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.griddata");  // found once per process
-    static const char *const names[] = {"points", "values", "xi"};
-    const Input arrays[] = {points, values_, xi};
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = 1 + 1 + xi.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    names.push_back("points");
+    arrays.push_back(points);
+    names.push_back("values");
+    arrays.push_back(values_);
+    for (const Input &item : xi) {
+        names.push_back("xi");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
     return answer.take(0);
 }
 
@@ -6872,19 +7641,36 @@ namespace interpolate {
 /// The parameters of nearest_nd_interpolator (Python's names); a field left unset is not sent: the core's default applies.
 struct nearest_nd_interpolator_params {
     std::optional<Value> rescale;  ///< bool, default False: Divide each coordinate by its range before the search.
+    std::optional<Value> eps;  ///< float, default 0.0: A point up to 1 + eps times as far as the nearest would do; the nearest one is always answered.
+    std::optional<Value> p;  ///< float, default 2.0: The norm of the distance, from 1 (the sum of the coordinates' differences) to infinity (their largest).
+    std::optional<Value> distance_upper_bound;  ///< float, default inf: A point whose nearest one does not lie nearer than this has no value, NaN.
+    std::optional<Value> workers;  ///< int, default 1: The search uses all of the device's cores: the value does not change the result.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<nearest_nd_interpolator_params>(*this, false, {{"rescale", &nearest_nd_interpolator_params::rescale}, {"device", &nearest_nd_interpolator_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<nearest_nd_interpolator_params>(*this, false, {{"rescale", &nearest_nd_interpolator_params::rescale}, {"eps", &nearest_nd_interpolator_params::eps}, {"p", &nearest_nd_interpolator_params::p}, {"distance_upper_bound", &nearest_nd_interpolator_params::distance_upper_bound}, {"workers", &nearest_nd_interpolator_params::workers}, {"device", &nearest_nd_interpolator_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
-/// Python: nearest_nd_interpolator(x, y, xi, rescale=False, *, device=None). Returns the array y (F64 [...]).
-inline AnyArray nearest_nd_interpolator(const Input &x, const Input &y, const Input &xi, const nearest_nd_interpolator_params &params = nearest_nd_interpolator_params(), const Keywords &keywords = Keywords()) {
+/// The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's KDTree.query, which its class takes at a call; the constructor's tree_options are not taken (the answer does not depend on how the tree is built, and a periodic boxsize is not served). The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
+/// Python: nearest_nd_interpolator(x, y, xi, rescale=False, *, eps=0.0, p=2.0, distance_upper_bound=None, workers=1, device=None). Returns the array y (F64 [...]).
+inline AnyArray nearest_nd_interpolator(const Input &x, const Input &y, const Points &xi, const nearest_nd_interpolator_params &params = nearest_nd_interpolator_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.nearest_nd_interpolator");  // found once per process
-    static const char *const names[] = {"x", "y", "xi"};
-    const Input arrays[] = {x, y, xi};
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = 1 + 1 + xi.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    names.push_back("x");
+    arrays.push_back(x);
+    names.push_back("y");
+    arrays.push_back(y);
+    for (const Input &item : xi) {
+        names.push_back("xi");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
     return answer.take(0);
 }
 
@@ -6919,22 +7705,23 @@ inline AnyArray rbf_interpolator(const Input &y, const Input &d, const Input &x,
 
 namespace interpolate {
 
-/// The parameters of interp1d (Python's names); a field left unset is not sent: the core's default applies.
-struct interp1d_params {
+/// The parameters of interp1d_values (Python's names); a field left unset is not sent: the core's default applies.
+struct interp1d_values_params {
     std::optional<Value> kind;  ///< str or int, default 'linear': The kind of interpolation, or the degree of a spline.
     std::optional<Value> axis;  ///< int, default -1: The axis of y that runs along x.
+    std::optional<Value> copy;  ///< bool, default True: Whether SciPy's object copies x and y: a call here reads them as they are then and writes neither, so the value does not change the result.
     std::optional<Value> bounds_error;  ///< bool or None, default None: Refuse a point outside the places; None refuses it unless fill_value is 'extrapolate'.
     std::optional<Value> fill_value;  ///< float or str, default nan: The value outside the places, or 'extrapolate'.
     std::optional<Value> assume_sorted;  ///< bool, default False: x is ascending: it is checked, not sorted.
     std::optional<Value> fill_value_above;  ///< float or None, default None: The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<interp1d_params>(*this, false, {{"kind", &interp1d_params::kind}, {"axis", &interp1d_params::axis}, {"bounds_error", &interp1d_params::bounds_error}, {"fill_value", &interp1d_params::fill_value}, {"assume_sorted", &interp1d_params::assume_sorted}, {"fill_value_above", &interp1d_params::fill_value_above}, {"device", &interp1d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<interp1d_values_params>(*this, false, {{"kind", &interp1d_values_params::kind}, {"axis", &interp1d_values_params::axis}, {"copy", &interp1d_values_params::copy}, {"bounds_error", &interp1d_values_params::bounds_error}, {"fill_value", &interp1d_values_params::fill_value}, {"assume_sorted", &interp1d_values_params::assume_sorted}, {"fill_value_above", &interp1d_values_params::fill_value_above}, {"device", &interp1d_values_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64. kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
-/// Python: interp1d(x, y, xnew, kind='linear', axis=-1, bounds_error=None, fill_value=None, assume_sorted=False, *, fill_value_above=None, device=None). Returns the array y (F64 [...]).
-inline AnyArray interp1d(const Input &x, const Input &y, const Input &xnew, const interp1d_params &params = interp1d_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("interpolate.interp1d");  // found once per process
+/// Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
+/// Python: interp1d_values(x, y, xnew, kind='linear', axis=-1, copy=True, bounds_error=None, fill_value=None, assume_sorted=False, *, fill_value_above=None, device=None). Returns the array y (F64 [...]).
+inline AnyArray interp1d_values(const Input &x, const Input &y, const Input &xnew, const interp1d_values_params &params = interp1d_values_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.interp1d_values");  // found once per process
     static const char *const names[] = {"x", "y", "xnew"};
     const Input arrays[] = {x, y, xnew};
     detail::Pack values = params.pack();
@@ -7095,12 +7882,13 @@ namespace interpolate {
 struct bpoly_params {
     std::optional<Value> nu;  ///< int, default 0: The order of the derivative, 0 for the value.
     std::optional<Value> extrapolate;  ///< bool or str or None, default None: What is answered beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the piece one or more periods away.
+    std::optional<Value> axis;  ///< int, default 0: How many of c's axes after the second stand before xnew's in the answer: the axis of the data that a fit ran along (a negative one from the end).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<bpoly_params>(*this, false, {{"nu", &bpoly_params::nu}, {"extrapolate", &bpoly_params::extrapolate}, {"device", &bpoly_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<bpoly_params>(*this, false, {{"nu", &bpoly_params::nu}, {"extrapolate", &bpoly_params::extrapolate}, {"axis", &bpoly_params::axis}, {"device", &bpoly_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Evaluate a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x)(xnew, nu, extrapolate) in one call, float64. c is (k, m, ...): between x[i] and x[i + 1] the value is the sum of c[a, i] times the a-th Bernstein polynomial of degree k - 1 of the point's share of the interval (at most 32 of them). nu asks for a derivative of that order. The same bits on every device. Example: bpoly([[1], [2], [3]], [0, 1], [0, 0.5, 1]) gives [1, 2, 3].
-/// Python: bpoly(c, x, xnew, nu=0, extrapolate=None, *, device=None). Returns the array y (F64 [...]).
+/// Python: bpoly(c, x, xnew, nu=0, extrapolate=None, *, axis=0, device=None). Returns the array y (F64 [...]).
 inline AnyArray bpoly(const Input &c, const Input &x, const Input &xnew, const bpoly_params &params = bpoly_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.bpoly");  // found once per process
     static const char *const names[] = {"c", "x", "xnew"};
@@ -7117,7 +7905,7 @@ namespace interpolate {
 
 /// The parameters of ppoly_derivative (Python's names); a field left unset is not sent: the core's default applies.
 struct ppoly_derivative_params {
-    std::optional<Value> nu;  ///< int, default 1: The order of the derivative.
+    std::optional<Value> nu;  ///< int, default 1: The order of the derivative; a negative one is the antiderivative's.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ppoly_derivative_params>(*this, false, {{"nu", &ppoly_derivative_params::nu}, {"device", &ppoly_derivative_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -7140,7 +7928,7 @@ namespace interpolate {
 
 /// The parameters of ppoly_antiderivative (Python's names); a field left unset is not sent: the core's default applies.
 struct ppoly_antiderivative_params {
-    std::optional<Value> nu;  ///< int, default 1: How many times, at most 64.
+    std::optional<Value> nu;  ///< int, default 1: How many times, at most 64; a negative number is the derivative's order.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ppoly_antiderivative_params>(*this, false, {{"nu", &ppoly_antiderivative_params::nu}, {"device", &ppoly_antiderivative_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -7190,7 +7978,7 @@ namespace interpolate {
 struct ppoly_roots_params {
     std::optional<Value> y;  ///< float, default 0.0: The value sought.
     std::optional<Value> discontinuity;  ///< bool, default True: Count a jump across the value as a root.
-    std::optional<Value> extrapolate;  ///< bool or None, default None: Whether the end pieces go on beyond the breakpoints ('periodic' is False: the roots of one period).
+    std::optional<Value> extrapolate;  ///< bool or str or None, default None: Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as in SciPy (False: the roots of one period).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ppoly_roots_params>(*this, false, {{"y", &ppoly_roots_params::y}, {"discontinuity", &ppoly_roots_params::discontinuity}, {"extrapolate", &ppoly_roots_params::extrapolate}, {"device", &ppoly_roots_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -7218,15 +8006,16 @@ struct ppoly_from_bernstein_basis_params {
 };
 
 /// A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.
-/// Python: ppoly_from_bernstein_basis(c, x, *, device=None). Returns the outputs by name: c (data), x (data).
-inline Outputs ppoly_from_bernstein_basis(const Input &c, const Input &x, const ppoly_from_bernstein_basis_params &params = ppoly_from_bernstein_basis_params(), const Keywords &keywords = Keywords()) {
+/// Python: ppoly_from_bernstein_basis(c, x, *, device=None). Returns the PPoly that holds c, x (array("c")).
+inline PPoly ppoly_from_bernstein_basis(const Input &c, const Input &x, const ppoly_from_bernstein_basis_params &params = ppoly_from_bernstein_basis_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.ppoly_from_bernstein_basis");  // found once per process
     static const char *const names[] = {"c", "x"};
     const Input arrays[] = {c, x};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
+    static const detail::ObjectRow row{"interpolate.ppoly_from_bernstein_basis", {"c", "x"}, {"device"}, {"c", "x"}, {}, {"device"}, {"device"}, {{"extrapolate", Value(true), "", ""}, {"axis", Value(std::int64_t{0}), "", ""}}};
+    return PPoly::answered(row, values, std::move(answer));
 }
 
 } // namespace interpolate
@@ -7240,15 +8029,489 @@ struct bpoly_from_power_basis_params {
 };
 
 /// A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]].
-/// Python: bpoly_from_power_basis(c, x, *, device=None). Returns the outputs by name: c (data), x (data).
-inline Outputs bpoly_from_power_basis(const Input &c, const Input &x, const bpoly_from_power_basis_params &params = bpoly_from_power_basis_params(), const Keywords &keywords = Keywords()) {
+/// Python: bpoly_from_power_basis(c, x, *, device=None). Returns the BPoly that holds c, x (array("c")).
+inline BPoly bpoly_from_power_basis(const Input &c, const Input &x, const bpoly_from_power_basis_params &params = bpoly_from_power_basis_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.bpoly_from_power_basis");  // found once per process
     static const char *const names[] = {"c", "x"};
     const Input arrays[] = {c, x};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
+    static const detail::ObjectRow row{"interpolate.bpoly_from_power_basis", {"c", "x"}, {"device"}, {"c", "x"}, {}, {"device"}, {"device"}, {{"extrapolate", Value(true), "", ""}, {"axis", Value(std::int64_t{0}), "", ""}}};
+    return BPoly::answered(row, values, std::move(answer));
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of bpoly_derivative (Python's names); a field left unset is not sent: the core's default applies.
+struct bpoly_derivative_params {
+    std::optional<Value> nu;  ///< int, default 1: The order of the derivative; a negative one is the antiderivative's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bpoly_derivative_params>(*this, false, {{"nu", &bpoly_derivative_params::nu}, {"device", &bpoly_derivative_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The derivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).derivative(nu): each step the degree times the differences of the coefficients over the piece's length, one constant piece of zeros where nothing is left. Example: bpoly_derivative([[1], [2], [3]], [0, 1]) has c [[2], [2]], the slope of 1 + 2 x.
+/// Python: bpoly_derivative(c, x, nu=1, *, device=None). Returns the outputs by name: c (data), x (data).
+inline Outputs bpoly_derivative(const Input &c, const Input &x, const bpoly_derivative_params &params = bpoly_derivative_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.bpoly_derivative");  // found once per process
+    static const char *const names[] = {"c", "x"};
+    const Input arrays[] = {c, x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of bpoly_antiderivative (Python's names); a field left unset is not sent: the core's default applies.
+struct bpoly_antiderivative_params {
+    std::optional<Value> nu;  ///< int, default 1: How many times; a negative number is the derivative's order.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bpoly_antiderivative_params>(*this, false, {{"nu", &bpoly_antiderivative_params::nu}, {"device", &bpoly_antiderivative_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The antiderivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times; the answer has at most 32 coefficients a piece. Example: bpoly_antiderivative([[2, 4]], [0, 1, 2]) has c [[0, 2], [2, 6]].
+/// Python: bpoly_antiderivative(c, x, nu=1, *, device=None). Returns the outputs by name: c (data), x (data).
+inline Outputs bpoly_antiderivative(const Input &c, const Input &x, const bpoly_antiderivative_params &params = bpoly_antiderivative_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.bpoly_antiderivative");  // found once per process
+    static const char *const names[] = {"c", "x"};
+    const Input arrays[] = {c, x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of bpoly_integrate (Python's names); a field left unset is not sent: the core's default applies.
+struct bpoly_integrate_params {
+    std::optional<Value> a;  ///< float, required: The lower end.
+    std::optional<Value> b;  ///< float, required: The upper end.
+    std::optional<Value> extrapolate;  ///< bool or str or None, default None: What lies beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the whole again.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bpoly_integrate_params>(*this, false, {{"a", &bpoly_integrate_params::a}, {"b", &bpoly_integrate_params::b}, {"extrapolate", &bpoly_integrate_params::extrapolate}, {"device", &bpoly_integrate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The integral of a piecewise polynomial in the Bernstein basis between a and b, SciPy's BPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: bpoly_integrate([[1], [2], [3]], [0, 1], 0, 1) is 2, the mean of the three.
+/// Python: bpoly_integrate(c, x, a, b, extrapolate=None, *, device=None). Returns the array integral (F64 [...]).
+inline AnyArray bpoly_integrate(const Input &c, const Input &x, const bpoly_integrate_params &params = bpoly_integrate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.bpoly_integrate");  // found once per process
+    static const char *const names[] = {"c", "x"};
+    const Input arrays[] = {c, x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of piece_coefficients (Python's names); a field left unset is not sent: the core's default applies.
+struct piece_coefficients_params {
+    std::optional<Value> axis;  ///< int, default 0: Where the coefficients' own axis stands in c.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<piece_coefficients_params>(*this, false, {{"axis", &piece_coefficients_params::axis}, {"device", &piece_coefficients_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].
+/// Python: piece_coefficients(c, x, axis=0, *, device=None). Returns the outputs by name: c (data), x (data).
+inline Outputs piece_coefficients(const Input &c, const Input &x, const piece_coefficients_params &params = piece_coefficients_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.piece_coefficients");  // found once per process
+    static const char *const names[] = {"c", "x"};
+    const Input arrays[] = {c, x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of spline_coefficients (Python's names); a field left unset is not sent: the core's default applies.
+struct spline_coefficients_params {
+    std::optional<Value> k;  ///< int, required: The degree, at most 15.
+    std::optional<Value> axis;  ///< int, default 0: Where the coefficients' own axis stands in c.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spline_coefficients_params>(*this, false, {{"k", &spline_coefficients_params::k}, {"axis", &spline_coefficients_params::axis}, {"device", &spline_coefficients_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The knots, coefficients and degree of a spline, checked and laid out as bspline takes them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].
+/// Python: spline_coefficients(t, c, k, axis=0, *, device=None). Returns the outputs by name: t (data), c (data), k (data).
+inline Outputs spline_coefficients(const Input &t, const Input &c, const spline_coefficients_params &params = spline_coefficients_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.spline_coefficients");  // found once per process
+    static const char *const names[] = {"t", "c"};
+    const Input arrays[] = {t, c};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of linear_nd_interpolator (Python's names); a field left unset is not sent: the core's default applies.
+struct linear_nd_interpolator_params {
+    std::optional<Value> fill_value;  ///< float, default nan: The value outside the convex hull of the points.
+    std::optional<Value> rescale;  ///< bool, default False: Divide each coordinate by its range before the triangulation.
+    std::optional<Value> simplex_tolerance;  ///< float, default 1.0: How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<linear_nd_interpolator_params>(*this, false, {{"fill_value", &linear_nd_interpolator_params::fill_value}, {"rescale", &linear_nd_interpolator_params::rescale}, {"simplex_tolerance", &linear_nd_interpolator_params::simplex_tolerance}, {"device", &linear_nd_interpolator_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+/// Python: linear_nd_interpolator(points, values, xi, fill_value=None, rescale=False, *, simplex_tolerance=1.0, simplices=None, neighbors=None, device=None). Returns the array y (F64 [...]).
+inline AnyArray linear_nd_interpolator(const Input &points, const Input &values_, const Points &xi, const Input &simplices = Input(), const Input &neighbors = Input(), const linear_nd_interpolator_params &params = linear_nd_interpolator_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.linear_nd_interpolator");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = 1 + 1 + xi.size() + 1 + 1;
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    names.push_back("points");
+    arrays.push_back(points);
+    names.push_back("values");
+    arrays.push_back(values_);
+    for (const Input &item : xi) {
+        names.push_back("xi");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    names.push_back("simplices");
+    arrays.push_back(simplices);
+    names.push_back("neighbors");
+    arrays.push_back(neighbors);
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of clough_tocher_2d_interpolator (Python's names); a field left unset is not sent: the core's default applies.
+struct clough_tocher_2d_interpolator_params {
+    std::optional<Value> fill_value;  ///< float, default nan: The value outside the convex hull of the points.
+    std::optional<Value> tol;  ///< float, default 1e-06: When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small).
+    std::optional<Value> maxiter;  ///< int, default 400: The most steps of that solve; a notice says when they did not reach tol.
+    std::optional<Value> rescale;  ///< bool, default False: Divide each coordinate by its range before the triangulation.
+    std::optional<Value> simplex_tolerance;  ///< float, default 1.0: How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<clough_tocher_2d_interpolator_params>(*this, false, {{"fill_value", &clough_tocher_2d_interpolator_params::fill_value}, {"tol", &clough_tocher_2d_interpolator_params::tol}, {"maxiter", &clough_tocher_2d_interpolator_params::maxiter}, {"rescale", &clough_tocher_2d_interpolator_params::rescale}, {"simplex_tolerance", &clough_tocher_2d_interpolator_params::simplex_tolerance}, {"device", &clough_tocher_2d_interpolator_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
+/// Python: clough_tocher_2d_interpolator(points, values, xi, fill_value=None, tol=1e-06, maxiter=400, rescale=False, *, simplex_tolerance=1.0, simplices=None, neighbors=None, gradients=None, device=None). Returns the array y (F64 [...]).
+inline AnyArray clough_tocher_2d_interpolator(const Input &points, const Input &values_, const Points &xi, const Input &simplices = Input(), const Input &neighbors = Input(), const Input &gradients = Input(), const clough_tocher_2d_interpolator_params &params = clough_tocher_2d_interpolator_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.clough_tocher_2d_interpolator");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = 1 + 1 + xi.size() + 1 + 1 + 1;
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    names.push_back("points");
+    arrays.push_back(points);
+    names.push_back("values");
+    arrays.push_back(values_);
+    for (const Input &item : xi) {
+        names.push_back("xi");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    names.push_back("simplices");
+    arrays.push_back(simplices);
+    names.push_back("neighbors");
+    arrays.push_back(neighbors);
+    names.push_back("gradients");
+    arrays.push_back(gradients);
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of linear_nd_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct linear_nd_fit_params {
+    std::optional<Value> rescale;  ///< bool, default False: Divide each coordinate by its range before the triangulation.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<linear_nd_fit_params>(*this, false, {{"rescale", &linear_nd_fit_params::rescale}, {"device", &linear_nd_fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// What SciPy's LinearNDInterpolator makes of its points once, for linear_nd_interpolator to take at each call: the triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].
+/// Python: linear_nd_fit(points, rescale=False, *, device=None). Returns the outputs by name: simplices (data), neighbors (data).
+inline Outputs linear_nd_fit(const Input &points, const linear_nd_fit_params &params = linear_nd_fit_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.linear_nd_fit");  // found once per process
+    static const char *const names[] = {"points"};
+    const Input arrays[] = {points};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of clough_tocher_2d_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct clough_tocher_2d_fit_params {
+    std::optional<Value> tol;  ///< float, default 1e-06: When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small).
+    std::optional<Value> maxiter;  ///< int, default 400: The most steps of that solve; a notice says when they did not reach tol.
+    std::optional<Value> rescale;  ///< bool, default False: Divide each coordinate by its range before the triangulation.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<clough_tocher_2d_fit_params>(*this, false, {{"tol", &clough_tocher_2d_fit_params::tol}, {"maxiter", &clough_tocher_2d_fit_params::maxiter}, {"rescale", &clough_tocher_2d_fit_params::rescale}, {"device", &clough_tocher_2d_fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// What SciPy's CloughTocher2DInterpolator makes of its data once, for clough_tocher_2d_interpolator to take at each call: linear_nd_fit's triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of gradients is [1, 2].
+/// Python: clough_tocher_2d_fit(points, values, tol=1e-06, maxiter=400, rescale=False, *, device=None). Returns the outputs by name: simplices (data), neighbors (data), gradients (data).
+inline Outputs clough_tocher_2d_fit(const Input &points, const Input &values_, const clough_tocher_2d_fit_params &params = clough_tocher_2d_fit_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.clough_tocher_2d_fit");  // found once per process
+    static const char *const names[] = {"points", "values"};
+    const Input arrays[] = {points, values_};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of barycentric_add_xi (Python's names); a field left unset is not sent: the core's default applies.
+struct barycentric_add_xi_params {
+    std::optional<Value> axis;  ///< int, default 0: The axis of the values that runs along the nodes.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<barycentric_add_xi_params>(*this, false, {{"axis", &barycentric_add_xi_params::axis}, {"device", &barycentric_add_xi_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and the weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are brought up to date, not made again, and may have any factor in common. The weights are those of the barycentric formula for all the nodes together, so the answer is the polynomial through all the data; SciPy 1.18's add_xi gives the new weights the wrong sign where an even number of nodes is there already, and then another function. At most 4096 nodes, all different. Example: 0 and 1 with the weights -1 and 1, and the node 2 added: the weights are in the proportion 1 : -2 : 1.
+/// Python: barycentric_add_xi(xi, yi, xi_new, yi_new, wi, axis=0, *, device=None). Returns the outputs by name: xi (data), yi (data), wi (data).
+inline Outputs barycentric_add_xi(const Input &xi, const Input &yi, const Input &xi_new, const Input &yi_new, const Input &wi, const barycentric_add_xi_params &params = barycentric_add_xi_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.barycentric_add_xi");  // found once per process
+    static const char *const names[] = {"xi", "yi", "xi_new", "yi_new", "wi"};
+    const Input arrays[] = {xi, yi, xi_new, yi_new, wi};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of ppoly_extend (Python's names); a field left unset is not sent: the core's default applies.
+struct ppoly_extend_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ppoly_extend_params>(*this, false, {{"device", &ppoly_extend_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. Example: the line x on [0, 1] and the constant 1 added up to 3 have c [[1, 0], [0, 1]] and x [0, 1, 3].
+/// Python: ppoly_extend(c, x, c_new, x_new, *, device=None). Returns the outputs by name: c (data), x (data).
+inline Outputs ppoly_extend(const Input &c, const Input &x, const Input &c_new, const Input &x_new, const ppoly_extend_params &params = ppoly_extend_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.ppoly_extend");  // found once per process
+    static const char *const names[] = {"c", "x", "c_new", "x_new"};
+    const Input arrays[] = {c, x, c_new, x_new};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of bpoly_extend (Python's names); a field left unset is not sent: the core's default applies.
+struct bpoly_extend_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bpoly_extend_params>(*this, false, {{"device", &bpoly_extend_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// ppoly_extend for a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c [[0, 2], [1, 2], [2, 4]].
+/// Python: bpoly_extend(c, x, c_new, x_new, *, device=None). Returns the outputs by name: c (data), x (data).
+inline Outputs bpoly_extend(const Input &c, const Input &x, const Input &c_new, const Input &x_new, const bpoly_extend_params &params = bpoly_extend_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.bpoly_extend");  // found once per process
+    static const char *const names[] = {"c", "x", "c_new", "x_new"};
+    const Input arrays[] = {c, x, c_new, x_new};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of bpoly_from_derivatives (Python's names); a field left unset is not sent: the core's default applies.
+struct bpoly_from_derivatives_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bpoly_from_derivatives_params>(*this, false, {{"device", &bpoly_from_derivatives_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The piecewise polynomial in the Bernstein basis that has given values and derivatives at its breakpoints, SciPy's BPoly.from_derivatives(xi, yi, orders): yi has one array a breakpoint, its value, first derivative and so on along the first axis, as many as are known there; each piece has the least degree that meets both its ends. orders asks for a lower degree, one for all pieces or one each: the derivatives it needs are taken from both ends alike, the left one's first. At most 32 coefficients a piece. Example: the value 0 and slope 0 at 0 and the value 1 at 1 are x^2: bpoly_from_derivatives([0, 1], [[0, 0], [1]]) has c [[0], [0], [1]].
+/// Python: bpoly_from_derivatives(xi, yi, orders=None, *, device=None). Returns the BPoly that holds c, x (array("c")).
+inline BPoly bpoly_from_derivatives(const Input &xi, const std::vector<Input> &yi, const Input &orders = Input(), const bpoly_from_derivatives_params &params = bpoly_from_derivatives_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.bpoly_from_derivatives");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = 1 + yi.size() + 1;
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    names.push_back("xi");
+    arrays.push_back(xi);
+    for (const Input &item : yi) {
+        names.push_back("yi");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    names.push_back("orders");
+    arrays.push_back(orders);
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    static const detail::ObjectRow row{"interpolate.bpoly_from_derivatives", {"xi", "yi", "orders"}, {"device"}, {"c", "x"}, {}, {"device"}, {"device"}, {{"extrapolate", Value(true), "", ""}, {"axis", Value(std::int64_t{0}), "", ""}}};
+    return BPoly::answered(row, values, std::move(answer));
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of bspline_basis_element (Python's names); a field left unset is not sent: the core's default applies.
+struct bspline_basis_element_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bspline_basis_element_params>(*this, false, {{"device", &bspline_basis_element_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.
+/// Python: bspline_basis_element(t, *, device=None). Returns the BSpline that holds t, c, k (array("c")).
+inline BSpline bspline_basis_element(const Input &t, const bspline_basis_element_params &params = bspline_basis_element_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.bspline_basis_element");  // found once per process
+    static const char *const names[] = {"t"};
+    const Input arrays[] = {t};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"interpolate.bspline_basis_element", {"t"}, {"device"}, {"t", "c", "k"}, {"k"}, {"device"}, {"device"}, {{"extrapolate", Value(true), "", ""}, {"axis", Value(std::int64_t{0}), "", ""}}};
+    return BSpline::answered(row, values, std::move(answer));
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of bspline_from_power_basis (Python's names); a field left unset is not sent: the core's default applies.
+struct bspline_from_power_basis_params {
+    std::optional<Value> bc_type;  ///< str, default 'not-a-knot': 'not-a-knot', 'natural', 'clamped' or 'periodic'.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bspline_from_power_basis_params>(*this, false, {{"bc_type", &bspline_from_power_basis_params::bc_type}, {"device", &bspline_from_power_basis_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].
+/// Python: bspline_from_power_basis(c, x, bc_type='not-a-knot', *, device=None). Returns the BSpline that holds t, c, k (array("c")).
+inline BSpline bspline_from_power_basis(const Input &c, const Input &x, const bspline_from_power_basis_params &params = bspline_from_power_basis_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.bspline_from_power_basis");  // found once per process
+    static const char *const names[] = {"c", "x"};
+    const Input arrays[] = {c, x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    static const detail::ObjectRow row{"interpolate.bspline_from_power_basis", {"c", "x"}, {"bc_type", "device"}, {"t", "c", "k"}, {"k"}, {"bc_type", "device"}, {"device"}, {{"extrapolate", Value("periodic"), "bc_type", "periodic"}, {"extrapolate", Value(true), "", ""}, {"axis", Value(std::int64_t{0}), "", ""}}};
+    return BSpline::answered(row, values, std::move(answer));
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of spline_knots (Python's names); a field left unset is not sent: the core's default applies.
+struct spline_knots_params {
+    std::optional<Value> k;  ///< int, required: The degree.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spline_knots_params>(*this, false, {{"k", &spline_knots_params::k}, {"device", &spline_knots_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t without the k knots at each end that only repeat it. Example: spline_knots([0, 0, 1, 2, 2], 1) is [0, 1, 2].
+/// Python: spline_knots(t, k, *, device=None). Returns the array knots (F64 [...]).
+inline AnyArray spline_knots(const Input &t, const spline_knots_params &params = spline_knots_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.spline_knots");  // found once per process
+    static const char *const names[] = {"t"};
+    const Input arrays[] = {t};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of spline_coeffs (Python's names); a field left unset is not sent: the core's default applies.
+struct spline_coeffs_params {
+    std::optional<Value> k;  ///< int, required: The degree.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spline_coeffs_params>(*this, false, {{"k", &spline_coeffs_params::k}, {"device", &spline_coeffs_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros that FITPACK's functions put behind them. Example: spline_coeffs([0, 0, 1, 1], [0, 1, 0, 0], 1) is [0, 1].
+/// Python: spline_coeffs(t, c, k, *, device=None). Returns the array coeffs (F64 [...]).
+inline AnyArray spline_coeffs(const Input &t, const Input &c, const spline_coeffs_params &params = spline_coeffs_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.spline_coeffs");  // found once per process
+    static const char *const names[] = {"t", "c"};
+    const Input arrays[] = {t, c};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of spline_residual (Python's names); a field left unset is not sent: the core's default applies.
+struct spline_residual_params {
+    std::optional<Value> k;  ///< int, required: The degree.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spline_residual_params>(*this, false, {{"k", &spline_residual_params::k}, {"device", &spline_residual_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. Example: for the line x and the data 0, 3 at 0 and 1, spline_residual([0, 1], [0, 3], [0, 0, 1, 1], [0, 1], 1) is 4.
+/// Python: spline_residual(x, y, t, c, k, w=None, *, device=None). Returns the array residual (F64 [...]).
+inline AnyArray spline_residual(const Input &x, const Input &y, const Input &t, const Input &c, const Input &w = Input(), const spline_residual_params &params = spline_residual_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.spline_residual");  // found once per process
+    static const char *const names[] = {"x", "y", "t", "c", "w"};
+    const Input arrays[] = {x, y, t, c, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
 }
 
 } // namespace interpolate
@@ -7263,15 +8526,16 @@ struct ppoly_from_spline_params {
 };
 
 /// A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
-/// Python: ppoly_from_spline(t, c, k, *, device=None). Returns the outputs by name: c (data), x (data).
-inline Outputs ppoly_from_spline(const Input &t, const Input &c, const ppoly_from_spline_params &params = ppoly_from_spline_params(), const Keywords &keywords = Keywords()) {
+/// Python: ppoly_from_spline(t, c, k, *, device=None). Returns the PPoly that holds c, x (array("c")).
+inline PPoly ppoly_from_spline(const Input &t, const Input &c, const ppoly_from_spline_params &params = ppoly_from_spline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.ppoly_from_spline");  // found once per process
     static const char *const names[] = {"t", "c"};
     const Input arrays[] = {t, c};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
+    static const detail::ObjectRow row{"interpolate.ppoly_from_spline", {"t", "c"}, {"k", "device"}, {"c", "x"}, {}, {"k", "device"}, {"device"}, {{"extrapolate", Value(true), "", ""}, {"axis", Value(std::int64_t{0}), "", ""}}};
+    return PPoly::answered(row, values, std::move(answer));
 }
 
 } // namespace interpolate
@@ -7283,12 +8547,13 @@ struct bspline_params {
     std::optional<Value> k;  ///< int, required: The degree.
     std::optional<Value> nu;  ///< int, default 0: The order of the derivative, 0 for the value.
     std::optional<Value> extrapolate;  ///< bool or str or None, default None: What is answered outside [t[k], t[n]]: True or None the end pieces, False NaN, 'periodic' the interval again.
+    std::optional<Value> axis;  ///< int, default 0: How many of c's axes after the first stand before x's in the answer: the axis of the data that a fit ran along (a negative one from the end).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<bspline_params>(*this, false, {{"k", &bspline_params::k}, {"nu", &bspline_params::nu}, {"extrapolate", &bspline_params::extrapolate}, {"device", &bspline_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<bspline_params>(*this, false, {{"k", &bspline_params::k}, {"nu", &bspline_params::nu}, {"extrapolate", &bspline_params::extrapolate}, {"axis", &bspline_params::axis}, {"device", &bspline_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
-/// Python: bspline(t, c, k, x, nu=0, extrapolate=None, *, device=None). Returns the array y (F64 [...]).
+/// Python: bspline(t, c, k, x, nu=0, extrapolate=None, *, axis=0, device=None). Returns the array y (F64 [...]).
 inline AnyArray bspline(const Input &t, const Input &c, const Input &x, const bspline_params &params = bspline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.bspline");  // found once per process
     static const char *const names[] = {"t", "c", "x"};
@@ -7307,7 +8572,7 @@ namespace interpolate {
 struct splev_params {
     std::optional<Value> k;  ///< int, required: The degree (the third item of Python's tck).
     std::optional<Value> der;  ///< int, default 0: The order of the derivative, from 0 to k.
-    std::optional<Value> ext;  ///< int, default 0: What lies outside the knots: 0, 1, 2 or 3.
+    std::optional<Value> ext;  ///< str or int, default 0: What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const'.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<splev_params>(*this, false, {{"k", &splev_params::k}, {"der", &splev_params::der}, {"ext", &splev_params::ext}, {"device", &splev_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -7382,12 +8647,13 @@ struct splint_params {
     std::optional<Value> b;  ///< float, required: The upper end.
     std::optional<Value> k;  ///< int, required: The degree (the third item of Python's tck).
     std::optional<Value> full_output;  ///< int or bool, default 0: 0 only: the integral alone.
+    std::optional<Value> extrapolate;  ///< bool or str, default False: What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<splint_params>(*this, false, {{"a", &splint_params::a}, {"b", &splint_params::b}, {"k", &splint_params::k}, {"full_output", &splint_params::full_output}, {"device", &splint_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<splint_params>(*this, false, {{"a", &splint_params::a}, {"b", &splint_params::b}, {"k", &splint_params::k}, {"full_output", &splint_params::full_output}, {"extrapolate", &splint_params::extrapolate}, {"device", &splint_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
-/// Python: splint(a, b, t, c, k, full_output=0, *, device=None). Returns the array integral (F64 [...]).
+/// Python: splint(a, b, t, c, k, full_output=0, *, extrapolate=False, device=None). Returns the array integral (F64 [...]).
 inline AnyArray splint(const Input &t, const Input &c, const splint_params &params = splint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.splint");  // found once per process
     static const char *const names[] = {"t", "c"};
@@ -7455,12 +8721,13 @@ struct insert_params {
     std::optional<Value> k;  ///< int, required: The degree (the third item of Python's tck).
     std::optional<Value> m;  ///< int, default 1: How many times, at most 1024.
     std::optional<Value> per;  ///< int or bool, default 0: Whether the spline is periodic: its knots and coefficients at each end then follow the other end's.
+    std::optional<Value> extrapolate;  ///< bool or str or None, default None: A BSpline's own word for the same: 'periodic' is per=1 (SciPy's BSpline.insert_knot), the others change nothing.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<insert_params>(*this, false, {{"x", &insert_params::x}, {"k", &insert_params::k}, {"m", &insert_params::m}, {"per", &insert_params::per}, {"device", &insert_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<insert_params>(*this, false, {{"x", &insert_params::x}, {"k", &insert_params::k}, {"m", &insert_params::m}, {"per", &insert_params::per}, {"extrapolate", &insert_params::extrapolate}, {"device", &insert_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides). Example: insert(0.5, ([0, 0, 1, 1], [0, 1], 1)) has t = [0, 0, 0.5, 1, 1] and c = [0, 0.5, 1, 0, 0].
-/// Python: insert(x, t, c, k, m=1, per=0, *, device=None). Returns the outputs by name: t (data), c (data), k (data).
+/// Python: insert(x, t, c, k, m=1, per=0, *, extrapolate=None, device=None). Returns the outputs by name: t (data), c (data), k (data).
 inline Outputs insert(const Input &t, const Input &c, const insert_params &params = insert_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.insert");  // found once per process
     static const char *const names[] = {"t", "c"};
@@ -7478,12 +8745,12 @@ namespace interpolate {
 /// The parameters of bspline_design_matrix (Python's names); a field left unset is not sent: the core's default applies.
 struct bspline_design_matrix_params {
     std::optional<Value> k;  ///< int, required: The degree.
-    std::optional<Value> extrapolate;  ///< bool, default False: Whether the end pieces serve points outside.
+    std::optional<Value> extrapolate;  ///< bool or str, default False: Whether the end pieces serve points outside; 'periodic' takes the place each has in [t[k], t[n]] repeated.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<bspline_design_matrix_params>(*this, false, {{"k", &bspline_design_matrix_params::k}, {"extrapolate", &bspline_design_matrix_params::extrapolate}, {"device", &bspline_design_matrix_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
+/// The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate is True (the end pieces) or 'periodic'. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
 /// Python: bspline_design_matrix(x, t, k, extrapolate=False, *, device=None). Returns the outputs by name: data (data), indices (data), indptr (data), shape (data).
 inline Outputs bspline_design_matrix(const Input &x, const Input &t, const bspline_design_matrix_params &params = bspline_design_matrix_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.bspline_design_matrix");  // found once per process
@@ -7511,15 +8778,16 @@ struct make_interp_spline_params {
 };
 
 /// The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].
-/// Python: make_interp_spline(x, y, k=3, t=None, bc_type=None, axis=0, check_finite=True, *, bc_type_end=None, deriv_l_ords=None, deriv_l_vals=None, deriv_r_ords=None, deriv_r_vals=None, device=None). Returns the outputs by name: t (data), c (data), k (data).
-inline Outputs make_interp_spline(const Input &x, const Input &y, const Input &t = Input(), const Input &deriv_l_ords = Input(), const Input &deriv_l_vals = Input(), const Input &deriv_r_ords = Input(), const Input &deriv_r_vals = Input(), const make_interp_spline_params &params = make_interp_spline_params(), const Keywords &keywords = Keywords()) {
+/// Python: make_interp_spline(x, y, k=3, t=None, bc_type=None, axis=0, check_finite=True, *, bc_type_end=None, deriv_l_ords=None, deriv_l_vals=None, deriv_r_ords=None, deriv_r_vals=None, device=None). Returns the BSpline that holds t, c, k (array("c")).
+inline BSpline make_interp_spline(const Input &x, const Input &y, const Input &t = Input(), const Input &deriv_l_ords = Input(), const Input &deriv_l_vals = Input(), const Input &deriv_r_ords = Input(), const Input &deriv_r_vals = Input(), const make_interp_spline_params &params = make_interp_spline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.make_interp_spline");  // found once per process
     static const char *const names[] = {"x", "y", "t", "deriv_l_ords", "deriv_l_vals", "deriv_r_ords", "deriv_r_vals"};
     const Input arrays[] = {x, y, t, deriv_l_ords, deriv_l_vals, deriv_r_ords, deriv_r_vals};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 7, values);
-    return answer;
+    static const detail::ObjectRow row{"interpolate.make_interp_spline", {"x", "y", "t", "deriv_l_ords", "deriv_l_vals", "deriv_r_ords", "deriv_r_vals"}, {"k", "bc_type", "axis", "check_finite", "bc_type_end", "device"}, {"t", "c", "k"}, {"k"}, {"k", "bc_type", "axis", "check_finite", "bc_type_end", "device"}, {"axis", "device"}, {{"extrapolate", Value("periodic"), "bc_type", "periodic"}, {"extrapolate", Value(true), "", ""}}};
+    return BSpline::answered(row, values, std::move(answer));
 }
 
 } // namespace interpolate
@@ -7537,15 +8805,16 @@ struct make_lsq_spline_params {
 };
 
 /// The least-squares spline of degree k on given knots, SciPy's make_lsq_spline(x, y, t, k, w, axis, check_finite, method), as t, c and k: the coefficients that make the sum of (w (y - s(x)))^2 least. method='qr', the default, turns the banded observation matrix into its triangular factor by Givens rotations; 'norm-eq' solves the normal equations by banded Cholesky, which costs less and loses twice the digits of the problem's condition number. x must be strictly increasing and every B-spline must hold a data site of its own, of a weight above 0 (LinAlgError). Float64, the same bits on every device. Example: make_lsq_spline([0, 1, 2], [0, 1, 5], [0, 0, 2, 2], 1) has c [-0.5, 4.5], the line 2.5 x - 0.5.
-/// Python: make_lsq_spline(x, y, t, k=3, w=None, axis=0, check_finite=True, *, method='qr', device=None). Returns the outputs by name: t (data), c (data), k (data).
-inline Outputs make_lsq_spline(const Input &x, const Input &y, const Input &t, const Input &w = Input(), const make_lsq_spline_params &params = make_lsq_spline_params(), const Keywords &keywords = Keywords()) {
+/// Python: make_lsq_spline(x, y, t, k=3, w=None, axis=0, check_finite=True, *, method='qr', device=None). Returns the BSpline that holds t, c, k (array("c")).
+inline BSpline make_lsq_spline(const Input &x, const Input &y, const Input &t, const Input &w = Input(), const make_lsq_spline_params &params = make_lsq_spline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.make_lsq_spline");  // found once per process
     static const char *const names[] = {"x", "y", "t", "w"};
     const Input arrays[] = {x, y, t, w};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 4, values);
-    return answer;
+    static const detail::ObjectRow row{"interpolate.make_lsq_spline", {"x", "y", "t", "w"}, {"k", "axis", "check_finite", "method", "device"}, {"t", "c", "k"}, {"k"}, {"k", "axis", "check_finite", "method", "device"}, {"axis", "device"}, {{"extrapolate", Value(true), "", ""}}};
+    return BSpline::answered(row, values, std::move(answer));
 }
 
 } // namespace interpolate
@@ -7561,15 +8830,16 @@ struct make_smoothing_spline_params {
 };
 
 /// The cubic smoothing spline of data, SciPy's make_smoothing_spline(x, y, w, lam, axis), as t, c and k, and the parameter used: the natural cubic spline that makes the sum of w (y - f(x))^2 plus lam times the integral of f''^2 least, by Reinsch's equations (five or more sites, positive weights). lam=None takes, for each curve, the parameter of the least generalized cross-validation score on (0, n]: 32 of them spread evenly in the logarithm from 1e-12 n, then 32 between the best one's neighbours, eight rounds (SciPy searches the same score by Brent's bounded method). Float64, the same bits on every device. Example: with y on a line the answer is that line for every lam.
-/// Python: make_smoothing_spline(x, y, w=None, lam=None, *, axis=0, device=None). Returns the outputs by name: t (data), c (data), k (data), lam (data).
-inline Outputs make_smoothing_spline(const Input &x, const Input &y, const Input &w = Input(), const make_smoothing_spline_params &params = make_smoothing_spline_params(), const Keywords &keywords = Keywords()) {
+/// Python: make_smoothing_spline(x, y, w=None, lam=None, *, axis=0, device=None). Returns the BSpline that holds t, c, k, lam (array("c")).
+inline BSpline make_smoothing_spline(const Input &x, const Input &y, const Input &w = Input(), const make_smoothing_spline_params &params = make_smoothing_spline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.make_smoothing_spline");  // found once per process
     static const char *const names[] = {"x", "y", "w"};
     const Input arrays[] = {x, y, w};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 3, values);
-    return answer;
+    static const detail::ObjectRow row{"interpolate.make_smoothing_spline", {"x", "y", "w"}, {"lam", "axis", "device"}, {"t", "c", "k"}, {"k"}, {"lam", "axis", "device"}, {"axis", "device"}, {{"extrapolate", Value(true), "", ""}}};
+    return BSpline::answered(row, values, std::move(answer));
 }
 
 } // namespace interpolate
@@ -7606,20 +8876,46 @@ inline Outputs splrep(const Input &x, const Input &y, const Input &w = Input(), 
 
 namespace interpolate {
 
-/// The parameters of univariate_spline (Python's names); a field left unset is not sent: the core's default applies.
-struct univariate_spline_params {
+/// The parameters of univariate_spline_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct univariate_spline_fit_params {
     std::optional<Value> xb;  ///< float or None, default None: The first end of the interval (the first item of Python's bbox); None is x[0].
     std::optional<Value> xe;  ///< float or None, default None: Its last end (the second item of Python's bbox); None is x[-1].
     std::optional<Value> k;  ///< int, default 3: The degree, 1 to 5.
     std::optional<Value> s;  ///< float or None, default None: The sum of squared weighted residuals allowed; None is the number of data.
+    std::optional<Value> task;  ///< int, default 0: FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's warning that no other s changes it.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<univariate_spline_params>(*this, false, {{"xb", &univariate_spline_params::xb}, {"xe", &univariate_spline_params::xe}, {"k", &univariate_spline_params::k}, {"s", &univariate_spline_params::s}, {"device", &univariate_spline_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<univariate_spline_fit_params>(*this, false, {{"xb", &univariate_spline_fit_params::xb}, {"xe", &univariate_spline_fit_params::xe}, {"k", &univariate_spline_fit_params::k}, {"s", &univariate_spline_fit_params::s}, {"task", &univariate_spline_fit_params::task}, {"device", &univariate_spline_fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s), as t, c and k for splev and the weighted sum of squared residuals (get_residual()). s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
-/// Python: univariate_spline(x, y, w=None, xb=None, xe=None, k=3, s=None, *, device=None). Returns the outputs by name: t (data), c (data), k (data), residual (data).
-inline Outputs univariate_spline(const Input &x, const Input &y, const Input &w = Input(), const univariate_spline_params &params = univariate_spline_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("interpolate.univariate_spline");  // found once per process
+/// The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
+/// Python: univariate_spline_fit(x, y, w=None, xb=None, xe=None, k=3, s=None, *, task=0, t=None, c=None, device=None). Returns the outputs by name: t (data), c (data), k (data), residual (data).
+inline Outputs univariate_spline_fit(const Input &x, const Input &y, const Input &w = Input(), const Input &t = Input(), const Input &c = Input(), const univariate_spline_fit_params &params = univariate_spline_fit_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.univariate_spline_fit");  // found once per process
+    static const char *const names[] = {"x", "y", "w", "t", "c"};
+    const Input arrays[] = {x, y, w, t, c};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of interpolated_univariate_spline_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct interpolated_univariate_spline_fit_params {
+    std::optional<Value> xb;  ///< float or None, default None: The first end of the interval (the first item of Python's bbox); None is x[0].
+    std::optional<Value> xe;  ///< float or None, default None: Its last end (the second item of Python's bbox); None is x[-1].
+    std::optional<Value> k;  ///< int, default 3: The degree, 1 to 5.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<interpolated_univariate_spline_fit_params>(*this, false, {{"xb", &interpolated_univariate_spline_fit_params::xb}, {"xe", &interpolated_univariate_spline_fit_params::xe}, {"k", &interpolated_univariate_spline_fit_params::k}, {"device", &interpolated_univariate_spline_fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox, k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
+/// Python: interpolated_univariate_spline_fit(x, y, w=None, xb=None, xe=None, k=3, *, device=None). Returns the outputs by name: t (data), c (data), k (data), residual (data).
+inline Outputs interpolated_univariate_spline_fit(const Input &x, const Input &y, const Input &w = Input(), const interpolated_univariate_spline_fit_params &params = interpolated_univariate_spline_fit_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.interpolated_univariate_spline_fit");  // found once per process
     static const char *const names[] = {"x", "y", "w"};
     const Input arrays[] = {x, y, w};
     detail::Pack values = params.pack();
@@ -7632,44 +8928,19 @@ inline Outputs univariate_spline(const Input &x, const Input &y, const Input &w 
 
 namespace interpolate {
 
-/// The parameters of interpolated_univariate_spline (Python's names); a field left unset is not sent: the core's default applies.
-struct interpolated_univariate_spline_params {
+/// The parameters of lsq_univariate_spline_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct lsq_univariate_spline_fit_params {
     std::optional<Value> xb;  ///< float or None, default None: The first end of the interval (the first item of Python's bbox); None is x[0].
     std::optional<Value> xe;  ///< float or None, default None: Its last end (the second item of Python's bbox); None is x[-1].
     std::optional<Value> k;  ///< int, default 3: The degree, 1 to 5.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<interpolated_univariate_spline_params>(*this, false, {{"xb", &interpolated_univariate_spline_params::xb}, {"xe", &interpolated_univariate_spline_params::xe}, {"k", &interpolated_univariate_spline_params::k}, {"device", &interpolated_univariate_spline_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<lsq_univariate_spline_fit_params>(*this, false, {{"xb", &lsq_univariate_spline_fit_params::xb}, {"xe", &lsq_univariate_spline_fit_params::xe}, {"k", &lsq_univariate_spline_fit_params::k}, {"device", &lsq_univariate_spline_fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The spline of degree k (1 to 5) through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, bbox, k), as t, c and k for splev: splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
-/// Python: interpolated_univariate_spline(x, y, w=None, xb=None, xe=None, k=3, *, device=None). Returns the outputs by name: t (data), c (data), k (data), residual (data).
-inline Outputs interpolated_univariate_spline(const Input &x, const Input &y, const Input &w = Input(), const interpolated_univariate_spline_params &params = interpolated_univariate_spline_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("interpolate.interpolated_univariate_spline");  // found once per process
-    static const char *const names[] = {"x", "y", "w"};
-    const Input arrays[] = {x, y, w};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer;
-}
-
-} // namespace interpolate
-
-namespace interpolate {
-
-/// The parameters of lsq_univariate_spline (Python's names); a field left unset is not sent: the core's default applies.
-struct lsq_univariate_spline_params {
-    std::optional<Value> xb;  ///< float or None, default None: The first end of the interval (the first item of Python's bbox); None is x[0].
-    std::optional<Value> xe;  ///< float or None, default None: Its last end (the second item of Python's bbox); None is x[-1].
-    std::optional<Value> k;  ///< int, default 3: The degree, 1 to 5.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lsq_univariate_spline_params>(*this, false, {{"xb", &lsq_univariate_spline_params::xb}, {"xe", &lsq_univariate_spline_params::xe}, {"k", &lsq_univariate_spline_params::k}, {"device", &lsq_univariate_spline_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k), as t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
-/// Python: lsq_univariate_spline(x, y, t, w=None, xb=None, xe=None, k=3, *, device=None). Returns the outputs by name: t (data), c (data), k (data), residual (data).
-inline Outputs lsq_univariate_spline(const Input &x, const Input &y, const Input &t, const Input &w = Input(), const lsq_univariate_spline_params &params = lsq_univariate_spline_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("interpolate.lsq_univariate_spline");  // found once per process
+/// The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
+/// Python: lsq_univariate_spline_fit(x, y, t, w=None, xb=None, xe=None, k=3, *, device=None). Returns the outputs by name: t (data), c (data), k (data), residual (data).
+inline Outputs lsq_univariate_spline_fit(const Input &x, const Input &y, const Input &t, const Input &w = Input(), const lsq_univariate_spline_fit_params &params = lsq_univariate_spline_fit_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.lsq_univariate_spline_fit");  // found once per process
     static const char *const names[] = {"x", "y", "t", "w"};
     const Input arrays[] = {x, y, t, w};
     detail::Pack values = params.pack();
@@ -18464,14 +19735,14 @@ namespace optimize {
 struct minimize_params {
     std::optional<Value> fun;  ///< str or estimator or None, default None: The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words.
     std::optional<Value> args_2;  ///< float or None, default None: The third of args: logistic's alpha.
-    std::optional<Value> method;  ///< str or None, default None: 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'.
+    std::optional<Value> method;  ///< str or None, default None: 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'COBYLA', 'COBYQA' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'.
     std::optional<Value> jac;  ///< bool or None, default None: None or True (the analytic gradient).
     std::optional<Value> hess;  ///< None, default None: SciPy's Hessian of the objective: the trust-region methods form it from the objective itself, exactly, so only None is taken.
     std::optional<Value> hessp;  ///< None, default None: SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken.
-    std::optional<Value> tol;  ///< float or None, default None: Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead). An option of the same name wins.
+    std::optional<Value> tol;  ///< float or None, default None: Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins.
     std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: the solve never calls back, so only None is taken.
     std::optional<Value> options;  ///< dict or None, default None: scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning.
-    std::optional<Value> eq_constraint;  ///< estimator or None, default None: Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too; its exact derivatives are used.
+    std::optional<Value> eq_constraint;  ///< estimator or None, default None: Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too, which uses its exact derivatives, and for 'COBYLA' and 'COBYQA', which evaluate it.
     std::optional<Value> ineq_constraint;  ///< estimator or None, default None: The same for inequalities ({'type': 'ineq', 'fun': ...}): every value must be at least 0.
     std::optional<Value> user_objective;  ///< estimator or None, default None: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -18479,15 +19750,15 @@ struct minimize_params {
     detail::Pack pack() const { return detail::pack_fields<minimize_params>(*this, false, {{"fun", &minimize_params::fun}, {"args_2", &minimize_params::args_2}, {"method", &minimize_params::method}, {"jac", &minimize_params::jac}, {"hess", &minimize_params::hess}, {"hessp", &minimize_params::hessp}, {"tol", &minimize_params::tol}, {"callback", &minimize_params::callback}, {"options", &minimize_params::options}, {"eq_constraint", &minimize_params::eq_constraint}, {"ineq_constraint", &minimize_params::ineq_constraint}, {"user_objective", &minimize_params::user_objective}, {"numeric_mode", &minimize_params::numeric_mode}, {"device", &minimize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP and trust-constr; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP.The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). scipy's 'COBYLA' and 'COBYQA' are refused: they do without a gradient, which every objective here has ('SLSQP' and 'trust-constr' take the same constraints). options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner.
-/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=None, tol=None, callback=None, options=None, *, hess_inv0=None, direc=None, scale=None, offset=None, eq_constraint=None, ineq_constraint=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), grad (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data, when given), hess_inv (data, when given), direc (data, when given), nhev (data, when given), hess (data, when given), cg_niter (data, when given), optimality (data, when given), constr_violation (data, when given), tr_radius (data, when given), constr_penalty (data, when given), barrier_parameter (data, when given), digest_ (data), training_digest_ (data).
-inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const Input &args_1 = Input(), const Input &bounds = Input(), const Input &constraints = Input(), const Input &hess_inv0 = Input(), const Input &direc = Input(), const Input &scale = Input(), const Input &offset = Input(), const Input &user_objective_int_words = Input(), const Input &user_objective_float_words = Input(), const Input &user_objective_parameters = Input(), const minimize_params &params = minimize_params(), const Keywords &keywords = Keywords()) {
+/// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP, COBYLA and COBYQA. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=None, tol=None, callback=None, options=None, *, hess_inv0=None, direc=None, scale=None, offset=None, initial_simplex=None, eq_constraint=None, ineq_constraint=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), grad (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data, when given), hess_inv (data, when given), direc (data, when given), nhev (data, when given), hess (data, when given), cg_niter (data, when given), optimality (data, when given), constr_violation (data, when given), maxcv (data, when given), tr_radius (data, when given), constr_penalty (data, when given), barrier_parameter (data, when given), digest_ (data), training_digest_ (data).
+inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const Input &args_1 = Input(), const Input &bounds = Input(), const Input &constraints = Input(), const Input &hess_inv0 = Input(), const Input &direc = Input(), const Input &scale = Input(), const Input &offset = Input(), const Input &initial_simplex = Input(), const Input &user_objective_int_words = Input(), const Input &user_objective_float_words = Input(), const Input &user_objective_parameters = Input(), const minimize_params &params = minimize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.minimize");  // found once per process
-    static const char *const names[] = {"x0", "args_0", "args_1", "bounds", "constraints", "hess_inv0", "direc", "scale", "offset", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"};
-    const Input arrays[] = {x0, args_0, args_1, bounds, constraints, hess_inv0, direc, scale, offset, user_objective_int_words, user_objective_float_words, user_objective_parameters};
+    static const char *const names[] = {"x0", "args_0", "args_1", "bounds", "constraints", "hess_inv0", "direc", "scale", "offset", "initial_simplex", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"};
+    const Input arrays[] = {x0, args_0, args_1, bounds, constraints, hess_inv0, direc, scale, offset, initial_simplex, user_objective_int_words, user_objective_float_words, user_objective_parameters};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 12, values);
+    Outputs answer = table.call(names, arrays, 13, values);
     return answer;
 }
 
@@ -18596,13 +19867,16 @@ struct dual_annealing_params {
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time (SciPy draws a new one). One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> no_local_search;  ///< bool, default False: Anneal alone, without the local searches.
     std::optional<Value> callback;  ///< None, default None: SciPy's callback: only None is taken.
+    std::optional<Value> method;  ///< str, default 'L-BFGS-B': The local minimizer (SciPy: minimizer_kwargs={'method': ...}): any of minimize's methods, with minimize's own settings.
+    std::optional<Value> tol;  ///< float or None, default None: The local searches' tolerance, as minimize's tol; None the method's own.
+    std::optional<Value> local_maxiter;  ///< int, default 0: A local search's most iterations (SciPy: minimizer_kwargs={'options': {'maxiter': ...}}); 0 is 6 n, between 100 and 1000, for 'L-BFGS-B', and minimize's own for the others. 'TNC' and 'COBYLA' count evaluations.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<dual_annealing_params>(*this, false, {{"func", &dual_annealing_params::func}, {"args", &dual_annealing_params::args}, {"maxiter", &dual_annealing_params::maxiter}, {"minimizer_kwargs", &dual_annealing_params::minimizer_kwargs}, {"initial_temp", &dual_annealing_params::initial_temp}, {"restart_temp_ratio", &dual_annealing_params::restart_temp_ratio}, {"visit", &dual_annealing_params::visit}, {"accept", &dual_annealing_params::accept}, {"maxfun", &dual_annealing_params::maxfun}, {"rng", &dual_annealing_params::rng}, {"no_local_search", &dual_annealing_params::no_local_search}, {"callback", &dual_annealing_params::callback}, {"numeric_mode", &dual_annealing_params::numeric_mode}, {"device", &dual_annealing_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<dual_annealing_params>(*this, false, {{"func", &dual_annealing_params::func}, {"args", &dual_annealing_params::args}, {"maxiter", &dual_annealing_params::maxiter}, {"minimizer_kwargs", &dual_annealing_params::minimizer_kwargs}, {"initial_temp", &dual_annealing_params::initial_temp}, {"restart_temp_ratio", &dual_annealing_params::restart_temp_ratio}, {"visit", &dual_annealing_params::visit}, {"accept", &dual_annealing_params::accept}, {"maxfun", &dual_annealing_params::maxfun}, {"rng", &dual_annealing_params::rng}, {"no_local_search", &dual_annealing_params::no_local_search}, {"callback", &dual_annealing_params::callback}, {"method", &dual_annealing_params::method}, {"tol", &dual_annealing_params::tol}, {"local_maxiter", &dual_annealing_params::local_maxiter}, {"numeric_mode", &dual_annealing_params::numeric_mode}, {"device", &dual_annealing_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Global minimum of a function inside bounds by dual annealing (SciPy's dual_annealing), float32: generalized simulated annealing, with an L-BFGS-B search from the best point each time it improves. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is a start, or (B, n) for a batch of walks run at once, each with its own draws; None draws one. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success and message. Example: the program (x0 - 1)^2 + (x1 + 2)^2 with bounds ((-5, 5), (-5, 5)) and maxiter=20 gives (1, -2). Differences from SciPy: rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own; visit is below 3. Raises ValueError, in SciPy's words, for bounds that are not finite or not in order, an x0 of another length and a restart_temp_ratio outside (0, 1).
-/// Python: dual_annealing(func=None, bounds, args=None, maxiter=1000, minimizer_kwargs=None, initial_temp=5230.0, restart_temp_ratio=2e-05, visit=2.62, accept=-5.0, maxfun=10000000, rng=None, no_local_search=False, callback=None, x0=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data).
+/// Global minimum of a function inside bounds by dual annealing (SciPy's dual_annealing), float32: generalized simulated annealing, with a local search from the best point each time it improves, by L-BFGS-B or by any of minimize's methods (method, tol and local_maxiter are what SciPy's minimizer_kwargs holds). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is a start, or (B, n) for a batch of walks run at once, each with its own draws; None draws one. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success and message. Example: the program (x0 - 1)^2 + (x1 + 2)^2 with bounds ((-5, 5), (-5, 5)) and maxiter=20 gives (1, -2). Differences from SciPy: rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own; visit is below 3; a local method that takes bounds is given the function's own, and one that takes none has its answer refused where it leaves them, as SciPy's. Raises ValueError, in SciPy's words, for bounds that are not finite or not in order, an x0 of another length and a restart_temp_ratio outside (0, 1).
+/// Python: dual_annealing(func=None, bounds, args=None, maxiter=1000, minimizer_kwargs=None, initial_temp=5230.0, restart_temp_ratio=2e-05, visit=2.62, accept=-5.0, maxfun=10000000, rng=None, no_local_search=False, callback=None, x0=None, *, method='L-BFGS-B', tol=None, local_maxiter=0, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data).
 inline Outputs dual_annealing(const Input &bounds, const Input &x0 = Input(), const dual_annealing_params &params = dual_annealing_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.dual_annealing");  // found once per process
     static const char *const names[] = {"bounds", "x0"};
@@ -18633,16 +19907,16 @@ struct basinhopping_params {
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time (SciPy draws a new one). One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> target_accept_rate;  ///< float, default 0.5: The part of the hops the step size aims to have accepted, in (0, 1).
     std::optional<Value> stepwise_factor;  ///< float, default 0.9: What the step size is multiplied or divided by at each change, in (0, 1).
-    std::optional<Value> method;  ///< str, default 'BFGS': The local minimizer (SciPy: minimizer_kwargs={'method': ...}): 'BFGS' or 'L-BFGS-B'.
+    std::optional<Value> method;  ///< str, default 'BFGS': The local minimizer (SciPy: minimizer_kwargs={'method': ...}): any of minimize's methods, with minimize's own settings.
     std::optional<Value> tol;  ///< float or None, default None: The local searches' tolerance, as minimize's tol; None the method's own.
-    std::optional<Value> maxiter;  ///< int, default 0: A local search's most iterations; 0 is the method's own (200 n, or 15000 for 'L-BFGS-B').
+    std::optional<Value> maxiter;  ///< int, default 0: A local search's most iterations; 0 is the method's own (200 n for 'BFGS', 15000 for 'L-BFGS-B', minimize's for the others). 'TNC' and 'COBYLA' count evaluations.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<basinhopping_params>(*this, false, {{"func", &basinhopping_params::func}, {"niter", &basinhopping_params::niter}, {"T", &basinhopping_params::T}, {"stepsize", &basinhopping_params::stepsize}, {"minimizer_kwargs", &basinhopping_params::minimizer_kwargs}, {"take_step", &basinhopping_params::take_step}, {"accept_test", &basinhopping_params::accept_test}, {"callback", &basinhopping_params::callback}, {"interval", &basinhopping_params::interval}, {"disp", &basinhopping_params::disp}, {"niter_success", &basinhopping_params::niter_success}, {"rng", &basinhopping_params::rng}, {"target_accept_rate", &basinhopping_params::target_accept_rate}, {"stepwise_factor", &basinhopping_params::stepwise_factor}, {"method", &basinhopping_params::method}, {"tol", &basinhopping_params::tol}, {"maxiter", &basinhopping_params::maxiter}, {"numeric_mode", &basinhopping_params::numeric_mode}, {"device", &basinhopping_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Global minimum of a function by basin hopping (SciPy's basinhopping), float32: random steps of adapted size, a local minimization after each, and the Metropolis test between the minima. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is (n,), or (B, n) for a batch of walks run at once, each with its own draws. method is the local minimizer, 'BFGS' (the default) or 'L-BFGS-B' (which takes bounds), with tol and maxiter as minimize's. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success, message, minimization_failures, and jac, the gradient at x. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (3, 3) with niter=5 gives (1, -2). Differences from SciPy: the local search's method, bounds, tol and maxiter are arguments of this function, not of minimizer_kwargs; rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own. Raises ValueError, in SciPy's words, for a target_accept_rate or stepwise_factor outside (0, 1).
-/// Python: basinhopping(func=None, x0, niter=100, T=1.0, stepsize=0.5, minimizer_kwargs=None, take_step=None, accept_test=None, callback=None, interval=50, disp=False, niter_success=None, rng=None, *, target_accept_rate=0.5, stepwise_factor=0.9, method='BFGS', bounds=None, tol=None, maxiter=0, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data), jac (data), minimization_failures (data).
+/// Global minimum of a function by basin hopping (SciPy's basinhopping), float32: random steps of adapted size, a local minimization after each, and the Metropolis test between the minima. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is (n,), or (B, n) for a batch of walks run at once, each with its own draws. method is the local minimizer, 'BFGS' (the default) or another of minimize's ('L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead', 'trust-constr', 'COBYLA' and 'COBYQA' take bounds), with tol and maxiter as minimize's. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success, message, minimization_failures, and jac, the gradient at x (absent for 'Nelder-Mead', 'Powell', 'COBYLA' and 'COBYQA', which form none). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (3, 3) with niter=5 gives (1, -2). Differences from SciPy: the local search's method, bounds, tol and maxiter are arguments of this function, not of minimizer_kwargs; rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own. Raises ValueError, in SciPy's words, for a target_accept_rate or stepwise_factor outside (0, 1).
+/// Python: basinhopping(func=None, x0, niter=100, T=1.0, stepsize=0.5, minimizer_kwargs=None, take_step=None, accept_test=None, callback=None, interval=50, disp=False, niter_success=None, rng=None, *, target_accept_rate=0.5, stepwise_factor=0.9, method='BFGS', bounds=None, tol=None, maxiter=0, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data), jac (data, when given), minimization_failures (data).
 inline Outputs basinhopping(const Input &x0, const Input &bounds = Input(), const basinhopping_params &params = basinhopping_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.basinhopping");  // found once per process
     static const char *const names[] = {"x0", "bounds"};
@@ -18661,29 +19935,29 @@ namespace optimize {
 struct shgo_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
     std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-    std::optional<Value> constraints;  ///< None, default None: SciPy's constraints: only None is taken.
-    std::optional<Value> n;  ///< int, default 100: The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128).
+    std::optional<Value> constraints_fun;  ///< estimator or None, default None: The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint.
+    std::optional<Value> n;  ///< int or None, default 100: The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128). With 'simplicial' the vertices each round adds, 100 standing for the 2^d + 1 of the first triangulation in d variables, as in SciPy; None refines the whole box each round. None is 100 for the others.
     std::optional<Value> iters;  ///< int, default 1: The rounds, at least 1.
     std::optional<Value> callback;  ///< None, default None: SciPy's callback: only None is taken.
     std::optional<Value> minimizer_kwargs;  ///< None, default None: SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function.
-    std::optional<Value> options;  ///< None, default None: SciPy's further stopping rules: only None is taken.
-    std::optional<Value> sampling_method;  ///< str, default 'sobol': 'sobol' (at most 21,201 variables) or 'halton', both unscrambled.
+    std::optional<Value> options;  ///< dict or None, default None: SciPy's options. What ends the rounds in place of iters: maxiter (rounds), maxfev (evaluations at points the constraints allow), maxev (sampled points), minhgrd (the least number of new local minima a round must bring), f_min with f_tol (the known minimum, and how close, relative to it, is close enough: 1e-4). Then minimize_every_iter (True; False searches after the last round alone), local_iter (the most local searches a round starts: the lowest point first, then the one farthest from the last local minimum; False or 0 for all) and ftol (the local searches' tolerance). infty_constraints must be True, symmetry False, and maxtime is not taken: an answer never depends on the clock.
+    std::optional<Value> sampling_method;  ///< str, default 'sobol': 'sobol' (at most 37 variables) or 'halton', both unscrambled; or 'simplicial' (at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each.
     std::optional<Value> workers;  ///< int, default 1: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer.
     std::optional<Value> maxiter;  ///< int, default 0: A local search's most iterations; 0 is L-BFGS-B's own.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<shgo_params>(*this, false, {{"func", &shgo_params::func}, {"args", &shgo_params::args}, {"constraints", &shgo_params::constraints}, {"n", &shgo_params::n}, {"iters", &shgo_params::iters}, {"callback", &shgo_params::callback}, {"minimizer_kwargs", &shgo_params::minimizer_kwargs}, {"options", &shgo_params::options}, {"sampling_method", &shgo_params::sampling_method}, {"workers", &shgo_params::workers}, {"maxiter", &shgo_params::maxiter}, {"numeric_mode", &shgo_params::numeric_mode}, {"device", &shgo_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<shgo_params>(*this, false, {{"func", &shgo_params::func}, {"args", &shgo_params::args}, {"constraints_fun", &shgo_params::constraints_fun}, {"n", &shgo_params::n}, {"iters", &shgo_params::iters}, {"callback", &shgo_params::callback}, {"minimizer_kwargs", &shgo_params::minimizer_kwargs}, {"options", &shgo_params::options}, {"sampling_method", &shgo_params::sampling_method}, {"workers", &shgo_params::workers}, {"maxiter", &shgo_params::maxiter}, {"numeric_mode", &shgo_params::numeric_mode}, {"device", &shgo_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default ('simplicial', SciPy's refined hypercube, is refused), the local method is L-BFGS-B where SciPy's is SLSQP, and constraints are not taken (minimize's SLSQP takes them). Raises ValueError for bounds that are not finite and in order.
-/// Python: shgo(func=None, bounds, args=None, constraints=None, n=100, iters=1, callback=None, minimizer_kwargs=None, options=None, sampling_method='sobol', *, workers=1, maxiter=0, numeric_mode=None, device=None). Returns the outputs by name: x (data), xl (data), fun (data), funl (data), success (data), message (data), nfev (data), nlfev (data), nljev (data), nlhev (data), nit (data).
-inline Outputs shgo(const Input &bounds, const shgo_params &params = shgo_params(), const Keywords &keywords = Keywords()) {
+/// Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is 'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
+/// Python: shgo(func=None, bounds, args=None, constraints_fun=None, constraints_lb=None, constraints_ub=None, n=100, iters=1, callback=None, minimizer_kwargs=None, options=None, sampling_method='sobol', *, workers=1, maxiter=0, numeric_mode=None, device=None). Returns the outputs by name: x (data), xl (data), fun (data), funl (data), success (data), message (data), nfev (data), nlfev (data), nljev (data), nlhev (data), nit (data).
+inline Outputs shgo(const Input &bounds, const Input &constraints_lb = Input(), const Input &constraints_ub = Input(), const shgo_params &params = shgo_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.shgo");  // found once per process
-    static const char *const names[] = {"bounds"};
-    const Input arrays[] = {bounds};
+    static const char *const names[] = {"bounds", "constraints_lb", "constraints_ub"};
+    const Input arrays[] = {bounds, constraints_lb, constraints_ub};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer;
 }
 
@@ -18767,8 +20041,8 @@ struct least_squares_params {
     std::optional<Value> loss;  ///< str, default 'linear': The loss of a squared residual: 'linear', 'soft_l1', 'huber', 'cauchy' or 'arctan' ('trf').
     std::optional<Value> f_scale;  ///< float, default 1.0: The residual at which a robust loss turns from quadratic, positive ('linear' does not depend on it).
     std::optional<Value> diff_step;  ///< None, default None: SciPy's finite-difference step: only None is taken.
-    std::optional<Value> tr_solver;  ///< str or None, default None: The trust-region subproblem's solver: 'exact', or None for it.
-    std::optional<Value> tr_options;  ///< None, default None: SciPy's options of the 'lsmr' solver: only None is taken.
+    std::optional<Value> tr_solver;  ///< str or None, default None: The trust-region subproblem's solver for 'trf' and 'dogbox': 'exact' (a QR factorization of the Jacobian), or None for it; 'lsmr' (the LSMR iteration on products with the Jacobian: for 'trf' the best step in the plane of its answer and the gradient).
+    std::optional<Value> tr_options;  ///< dict or None, default None: The options of tr_solver 'lsmr', SciPy's: damp (0), atol and btol (1e-6), conlim (1e8), maxiter (the number of variables) and, for method 'trf', regularize (True: a term that helps where the Jacobian has no full rank). Not read by 'exact'.
     std::optional<Value> jac_sparsity;  ///< None, default None: SciPy's sparsity structure of a finite-difference Jacobian: only None is taken.
     std::optional<Value> max_nfev;  ///< int or None, default None: The most evaluations of the residuals; None is 100 n.
     std::optional<Value> verbose;  ///< int, default 0: Must be 0.
@@ -18781,7 +20055,7 @@ struct least_squares_params {
     detail::Pack pack() const { return detail::pack_fields<least_squares_params>(*this, false, {{"fun", &least_squares_params::fun}, {"jac", &least_squares_params::jac}, {"method", &least_squares_params::method}, {"ftol", &least_squares_params::ftol}, {"xtol", &least_squares_params::xtol}, {"gtol", &least_squares_params::gtol}, {"x_scale", &least_squares_params::x_scale}, {"loss", &least_squares_params::loss}, {"f_scale", &least_squares_params::f_scale}, {"diff_step", &least_squares_params::diff_step}, {"tr_solver", &least_squares_params::tr_solver}, {"tr_options", &least_squares_params::tr_options}, {"jac_sparsity", &least_squares_params::jac_sparsity}, {"max_nfev", &least_squares_params::max_nfev}, {"verbose", &least_squares_params::verbose}, {"args", &least_squares_params::args}, {"kwargs", &least_squares_params::kwargs}, {"callback", &least_squares_params::callback}, {"workers", &least_squares_params::workers}, {"numeric_mode", &least_squares_params::numeric_mode}, {"device", &least_squares_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; tr_solver 'lsmr', jac_sparsity and callables are refused. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+/// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; jac_sparsity and callables are refused, since the Jacobian is the program's own, exact. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
 /// Python: least_squares(fun=None, x0, jac=None, bounds_lower=None, bounds_upper=None, method='trf', ftol=1e-08, xtol=1e-08, gtol=1e-08, x_scale=None, loss='linear', f_scale=1.0, diff_step=None, tr_solver=None, tr_options=None, jac_sparsity=None, max_nfev=None, verbose=0, args=None, kwargs=None, callback=None, workers=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), cost (data), fun (data), jac (data), grad (data), optimality (data), active_mask (data), nfev (data), njev (data), status (data), message (data), success (data).
 inline Outputs least_squares(const Input &x0, const Input &bounds_lower = Input(), const Input &bounds_upper = Input(), const least_squares_params &params = least_squares_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.least_squares");  // found once per process
@@ -18870,21 +20144,20 @@ struct fmin_params {
     std::optional<Value> disp;  ///< int, default 0: Must be 0 (SciPy's default, 1, prints).
     std::optional<Value> retall;  ///< int, default 0: Must be 0: the iterates are not kept.
     std::optional<Value> callback;  ///< None, default None: SciPy's callback: only None is taken.
-    std::optional<Value> initial_simplex;  ///< None, default None: SciPy's own first simplex: only None is taken.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<fmin_params>(*this, false, {{"func", &fmin_params::func}, {"args", &fmin_params::args}, {"xtol", &fmin_params::xtol}, {"ftol", &fmin_params::ftol}, {"maxiter", &fmin_params::maxiter}, {"maxfun", &fmin_params::maxfun}, {"full_output", &fmin_params::full_output}, {"disp", &fmin_params::disp}, {"retall", &fmin_params::retall}, {"callback", &fmin_params::callback}, {"initial_simplex", &fmin_params::initial_simplex}, {"numeric_mode", &fmin_params::numeric_mode}, {"device", &fmin_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<fmin_params>(*this, false, {{"func", &fmin_params::func}, {"args", &fmin_params::args}, {"xtol", &fmin_params::xtol}, {"ftol", &fmin_params::ftol}, {"maxiter", &fmin_params::maxiter}, {"maxfun", &fmin_params::maxfun}, {"full_output", &fmin_params::full_output}, {"disp", &fmin_params::disp}, {"retall", &fmin_params::retall}, {"callback", &fmin_params::callback}, {"numeric_mode", &fmin_params::numeric_mode}, {"device", &fmin_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Minimize a function by Nelder and Mead's simplex method (SciPy's fmin), float32: minimize(method='Nelder-Mead') under its older name and return form. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. Returns the minimizer xopt; full_output=True returns fopt, iter, funcalls and warnflag (0 converged, 1 maxfun reached, 2 maxiter reached) after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.
 /// Python: fmin(func=None, x0, args=None, xtol=0.0001, ftol=0.0001, maxiter=None, maxfun=None, full_output=0, disp=0, retall=0, callback=None, initial_simplex=None, *, numeric_mode=None, device=None). Returns the outputs by name: xopt (data), fopt (data, when given), iter (data, when given), funcalls (data, when given), warnflag (data, when given).
-inline Outputs fmin(const Input &x0, const fmin_params &params = fmin_params(), const Keywords &keywords = Keywords()) {
+inline Outputs fmin(const Input &x0, const Input &initial_simplex = Input(), const fmin_params &params = fmin_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.fmin");  // found once per process
-    static const char *const names[] = {"x0"};
-    const Input arrays[] = {x0};
+    static const char *const names[] = {"x0", "initial_simplex"};
+    const Input arrays[] = {x0, initial_simplex};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer;
 }
 
@@ -19144,6 +20417,39 @@ inline Outputs fmin_slsqp(const Input &x0, const Input &bounds = Input(), const 
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
     return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of fmin_cobyla (Python's names); a field left unset is not sent: the core's default applies.
+struct fmin_cobyla_params {
+    std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
+    std::optional<Value> cons;  ///< estimator or None, default None: The constraints: a program whose every value must be at least 0.
+    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> consargs;  ///< None, default None: SciPy's extra arguments of the constraints: a program holds its own data, so only None is taken.
+    std::optional<Value> rhobeg;  ///< float, default 1.0: The first change of each variable, positive.
+    std::optional<Value> rhoend;  ///< float, default 0.0001: The last radius of the trust region: about the accuracy of x.
+    std::optional<Value> maxfun;  ///< int, default 1000: The most evaluations.
+    std::optional<Value> disp;  ///< None, default None: Must be None: nothing is printed.
+    std::optional<Value> catol;  ///< float, default 0.0002: The violation of a constraint that is none.
+    std::optional<Value> callback;  ///< None, default None: SciPy's callback: only None is taken.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<fmin_cobyla_params>(*this, false, {{"func", &fmin_cobyla_params::func}, {"cons", &fmin_cobyla_params::cons}, {"args", &fmin_cobyla_params::args}, {"consargs", &fmin_cobyla_params::consargs}, {"rhobeg", &fmin_cobyla_params::rhobeg}, {"rhoend", &fmin_cobyla_params::rhoend}, {"maxfun", &fmin_cobyla_params::maxfun}, {"disp", &fmin_cobyla_params::disp}, {"catol", &fmin_cobyla_params::catol}, {"callback", &fmin_cobyla_params::callback}, {"numeric_mode", &fmin_cobyla_params::numeric_mode}, {"device", &fmin_cobyla_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Minimize a function under inequality constraints without derivatives, by linear approximation (SciPy's fmin_cobyla), float32: minimize(method='COBYLA') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; cons is one too, whose program answers the values that must be at least 0. Returns the minimizer x. Example: the program x0 x1 with cons (1 - x0^2 - x1^2, x1) from (0, 0.1) gives x near (-0.7071, 0.7071). Difference from SciPy: cons, a list of functions there, is one program that answers all their values, so consargs is None.
+/// Python: fmin_cobyla(func=None, x0, cons=None, args=None, consargs=None, rhobeg=1.0, rhoend=0.0001, maxfun=1000, disp=None, catol=0.0002, *, callback=None, numeric_mode=None, device=None). Returns the array x (F32 [...]).
+inline AnyArray fmin_cobyla(const Input &x0, const fmin_cobyla_params &params = fmin_cobyla_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.fmin_cobyla");  // found once per process
+    static const char *const names[] = {"x0"};
+    const Input arrays[] = {x0};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
 }
 
 } // namespace optimize
@@ -23259,7 +24565,7 @@ struct firls_params {
     detail::Pack pack() const { return detail::pack_fields<firls_params>(*this, false, {{"numtaps", &firls_params::numtaps}, {"bands", &firls_params::bands}, {"desired", &firls_params::desired}, {"weight", &firls_params::weight}, {"fs", &firls_params::fs}, {"device", &firls_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Bands that do not determine the taps are refused. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
+/// Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Where the bands do not determine the taps, the smallest ones of all that do as well are the answer. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
 /// Python: firls(numtaps, bands, desired, *, weight=None, fs=None, device=None). Returns the array taps (F64 [...]).
 inline AnyArray firls(const firls_params &params = firls_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.firls");  // found once per process
@@ -23287,7 +24593,7 @@ struct remez_params {
     detail::Pack pack() const { return detail::pack_fields<remez_params>(*this, false, {{"numtaps", &remez_params::numtaps}, {"bands", &remez_params::bands}, {"desired", &remez_params::desired}, {"weight", &remez_params::weight}, {"type", &remez_params::type}, {"maxiter", &remez_params::maxiter}, {"grid_density", &remez_params::grid_density}, {"fs", &remez_params::fs}, {"device", &remez_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). Raises ValueError when the exchange has not settled after maxiter steps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].
+/// Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). After maxiter exchanges the last one's filter is the answer, whether or not it is the best one. Raises ValueError when rounding keeps the exchanges from converging; a narrower transition band helps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].
 /// Python: remez(numtaps, bands, desired, *, weight=None, type='bandpass', maxiter=25, grid_density=16, fs=None, device=None). Returns the array taps (F64 [...]).
 inline AnyArray remez(const remez_params &params = remez_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.remez");  // found once per process
@@ -25787,7 +27093,7 @@ struct expm_multiply_params {
     detail::Pack pack() const { return detail::pack_fields<expm_multiply_params>(*this, false, {{"start", &expm_multiply_params::start}, {"stop", &expm_multiply_params::stop}, {"num", &expm_multiply_params::num}, {"endpoint", &expm_multiply_params::endpoint}, {"traceA", &expm_multiply_params::traceA}, {"t", &expm_multiply_params::t}, {"numeric_mode", &expm_multiply_params::numeric_mode}, {"device", &expm_multiply_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u, through one exponential of the augmented matrix). A is a dense (n, n) matrix with n at most 16, or a stack (b, n, n) with B (b, n). Differences from SciPy: A is dense (SciPy also takes a sparse matrix); the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+/// Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
 /// Python: expm_multiply(A, B, start=None, stop=None, num=None, endpoint=None, traceA=None, *, t=None, u=None, numeric_mode=None, device=None). Returns the array values (F32 None).
 inline AnyArray expm_multiply(const Input &A, const Input &B, const Input &u = Input(), const expm_multiply_params &params = expm_multiply_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("sparse.linalg.expm_multiply");  // found once per process
@@ -25797,6 +27103,345 @@ inline AnyArray expm_multiply(const Input &A, const Input &B, const Input &u = I
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 3, values);
     return answer.take(0);
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of spsolve (Python's names); a field left unset is not sent: the core's default applies.
+struct spsolve_params {
+    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree.
+    std::optional<Value> use_umfpack;  ///< bool, default True: SciPy's switch for another library, scikit-umfpack, which it uses only where that is installed; the factorization here is Mojolearn's own, so the value has nothing to switch.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spsolve_params>(*this, false, {{"permc_spec", &spsolve_params::permc_spec}, {"use_umfpack", &spsolve_params::use_umfpack}, {"device", &spsolve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure on the host; the factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
+/// Python: spsolve(A, b, permc_spec=None, use_umfpack=True, *, device=None). Returns the outputs by name: x (data).
+inline Outputs spsolve(const Input &A, const Input &b, const spsolve_params &params = spsolve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.spsolve");  // found once per process
+    static const char *const names[] = {"A", "b"};
+    const Input arrays[] = {A, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of splu (Python's names); a field left unset is not sent: the core's default applies.
+struct splu_params {
+    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree.
+    std::optional<Value> diag_pivot_thresh;  ///< float or None, default None: The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero.
+    std::optional<Value> relax;  ///< int or None, default None: A subtree of the elimination tree of at most this many columns is eliminated as one dense block (None: 8). It changes the speed, and no pivot.
+    std::optional<Value> panel_size;  ///< int or None, default None: How many columns of a large block are eliminated together (None: 32). It changes the speed and no bit of the answer.
+    std::optional<Value> options;  ///< None, default None: SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<splu_params>(*this, false, {{"permc_spec", &splu_params::permc_spec}, {"diag_pivot_thresh", &splu_params::diag_pivot_thresh}, {"relax", &splu_params::relax}, {"panel_size", &splu_params::panel_size}, {"options", &splu_params::options}, {"device", &splu_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+/// Python: splu(A, permc_spec=None, diag_pivot_thresh=None, relax=None, panel_size=None, options=None, *, device=None). Returns the outputs by name: L (data), U (data), perm_r (data), perm_c (data), shape (data), nnz (data), execution (data).
+inline Outputs splu(const Input &A, const splu_params &params = splu_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.splu");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of spilu (Python's names); a field left unset is not sent: the core's default applies.
+struct spilu_params {
+    std::optional<Value> drop_tol;  ///< float or None, default None: The relative size below which an entry is dropped, 0 to 1 (None: 1e-4).
+    std::optional<Value> fill_factor;  ///< float or None, default None: The most entries L and U hold beside their diagonals, as a multiple of A's, at least 1 (None: 10). The drop rules 'prows', 'column', 'area' and 'secondary' apply it, and then it is never passed; without one of them a warning says when the factors hold more.
+    std::optional<Value> drop_rule;  ///< str or None, default None: The rules' words between commas, in any order and case (None: 'basic,area'). 'basic': drop by drop_tol. What bounds a column's entries by fill_factor, the first given of 'prows' (every column alike), 'column' (by the column's own entries of A) and 'area' (by all of A's entries so far, less what L and U already hold); 'secondary' is all three. 'dynamic': the tolerance doubles while the factors hold more than 'area' allows. 'interp': the cut among a column's entries is interpolated between the largest and the least, not ranked; where that would keep more than the column's share, the rank cuts.
+    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree.
+    std::optional<Value> diag_pivot_thresh;  ///< float or None, default None: The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero.
+    std::optional<Value> relax;  ///< int or None, default None: SuperLU's grouping of columns for speed. An incomplete factorization here takes every column by itself, so the value changes nothing.
+    std::optional<Value> panel_size;  ///< int or None, default None: SuperLU's count of columns taken together for speed; as relax, the value changes nothing here.
+    std::optional<Value> options;  ///< None, default None: SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spilu_params>(*this, false, {{"drop_tol", &spilu_params::drop_tol}, {"fill_factor", &spilu_params::fill_factor}, {"drop_rule", &spilu_params::drop_rule}, {"permc_spec", &spilu_params::permc_spec}, {"diag_pivot_thresh", &spilu_params::diag_pivot_thresh}, {"relax", &spilu_params::relax}, {"panel_size", &spilu_params::panel_size}, {"options", &spilu_params::options}, {"device", &spilu_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
+/// Python: spilu(A, drop_tol=None, fill_factor=None, drop_rule=None, permc_spec=None, diag_pivot_thresh=None, relax=None, panel_size=None, options=None, *, device=None). Returns the outputs by name: L (data), U (data), perm_r (data), perm_c (data), shape (data), nnz (data), execution (data).
+inline Outputs spilu(const Input &A, const spilu_params &params = spilu_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.spilu");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of factorized (Python's names); a field left unset is not sent: the core's default applies.
+struct factorized_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<factorized_params>(*this, false, {{"device", &factorized_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Factor a sparse square A once, for solving with it many times (scipy.sparse.linalg.factorized): splu(A) with its defaults. SciPy returns the solve method of that factorization, a function; the factorization itself is returned here, and splu_solve is its solve. The name is SciPy's second one for the operation. Raises as splu does. Example: lu = factorized([[4, 1], [2, 3]]) has lu.shape (2, 2).
+/// Python: factorized(A, *, device=None). Returns the outputs by name: L (data), U (data), perm_r (data), perm_c (data), shape (data), nnz (data), execution (data).
+inline Outputs factorized(const Input &A, const factorized_params &params = factorized_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.factorized");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of splu_solve (Python's names); a field left unset is not sent: the core's default applies.
+struct splu_solve_params {
+    std::optional<Value> trans;  ///< str, default 'N': 'N': A x = rhs; 'T' and 'H' (the same for real matrices): A^T x = rhs.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<splu_solve_params>(*this, false, {{"trans", &splu_solve_params::trans}, {"device", &splu_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
+/// Python: splu_solve(L, U, perm_r, perm_c, rhs, trans='N', *, device=None). Returns the array x (entry [...]).
+inline AnyArray splu_solve(const Input &L, const Input &U, const Input &perm_r, const Input &perm_c, const Input &rhs, const splu_solve_params &params = splu_solve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.splu_solve");  // found once per process
+    static const char *const names[] = {"L", "U", "perm_r", "perm_c", "rhs"};
+    const Input arrays[] = {L, U, perm_r, perm_c, rhs};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of spsolve_triangular (Python's names); a field left unset is not sent: the core's default applies.
+struct spsolve_triangular_params {
+    std::optional<Value> lower;  ///< bool, default True: A is lower triangular; False: upper.
+    std::optional<Value> overwrite_A;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and A is never written.
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written.
+    std::optional<Value> unit_diagonal;  ///< bool, default False: Take the diagonal of A as ones, whatever it holds.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spsolve_triangular_params>(*this, false, {{"lower", &spsolve_triangular_params::lower}, {"overwrite_A", &spsolve_triangular_params::overwrite_A}, {"overwrite_b", &spsolve_triangular_params::overwrite_b}, {"unit_diagonal", &spsolve_triangular_params::unit_diagonal}, {"device", &spsolve_triangular_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a sparse triangular A (scipy.sparse.linalg.spsolve_triangular). A is a CSR, CSC or COO matrix or a dense array; b is (M,) or (M, N), and x has its shape. lower says which triangle A is, unit_diagonal that its diagonal is all ones and is not read. The rows are solved by levels: every row whose unknowns are known, at once; the arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. Raises LinAlgError for a zero on the diagonal, 'A is singular: zero entry on diagonal.', and for a nonzero in the other triangle (SciPy documents this one), ValueError when a shape does not match or for an infinity or NaN. Example: spsolve_triangular([[3, 0, 0], [1, -1, 0], [2, 0, 1]], [3, 0, 4]) is [1, 1, 2].
+/// Python: spsolve_triangular(A, b, lower=True, overwrite_A=False, overwrite_b=False, unit_diagonal=False, *, device=None). Returns the array x (entry [...]).
+inline AnyArray spsolve_triangular(const Input &A, const Input &b, const spsolve_triangular_params &params = spsolve_triangular_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.spsolve_triangular");  // found once per process
+    static const char *const names[] = {"A", "b"};
+    const Input arrays[] = {A, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of inv (Python's names); a field left unset is not sent: the core's default applies.
+struct inv_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<inv_params>(*this, false, {{"device", &inv_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The inverse of a sparse square matrix, as a sparse matrix (scipy.sparse.linalg.inv): the solution of A X = I by spsolve's factorization. A is a CSR, CSC or COO matrix; the answer is the CSR matrix of the inverse's nonzeros, float32 when A is, else float64. The inverse of a sparse matrix is usually full: to solve a system, spsolve is faster and more exact. The same bits come out on the CPU and on every GPU. Raises TypeError for a dense A (linalg.inv takes it), RuntimeError for a singular one, 'Factor is exactly singular', ValueError for one that is not square. Example: the inverse of the CSR matrix [[1, 0], [1, 2]] is [[1, 0], [-0.5, 0.5]].
+/// Python: inv(A, *, device=None). Returns the outputs by name: Ainv (data).
+inline Outputs inv(const Input &A, const inv_params &params = inv_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.inv");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of expm (Python's names); a field left unset is not sent: the core's default applies.
+struct expm_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<expm_params>(*this, false, {{"device", &expm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The matrix exponential of a sparse square matrix (scipy.sparse.linalg.expm), by scaling and squaring with a Pade approximant (Al-Mohy and Higham 2009). A sparse A gives a CSR matrix of the exponential's nonzeros by sparse products and a sparse LU throughout, in float64 arithmetic on every device; it is float32 when A is, else float64. The 1-norms that choose the degree and the scaling are exact below order 200 and estimated from there on, as in SciPy. The exponential of a connected matrix is full: for its product with a vector or a matrix, expm_multiply never forms it. A dense A gives a dense float32 array, by linalg.expm. The same bits come out on the CPU and on every GPU. Raises ValueError for an A that is not square, holds an infinity or NaN, or whose powers overflow. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
+/// Python: expm(A, *, device=None). Returns the outputs by name: expm (data).
+inline Outputs expm(const Input &A, const expm_params &params = expm_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.expm");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of norm (Python's names); a field left unset is not sent: the core's default applies.
+struct norm_params {
+    std::optional<Value> ord;  ///< int or float or str or None, default None: The order of the norm.
+    std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: An axis (vector norms) or a pair of axes (a matrix norm); None is the pair (0, 1).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<norm_params>(*this, false, {{"ord", &norm_params::ord}, {"axis", &norm_params::axis}, {"device", &norm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Norm of a sparse matrix (scipy.sparse.linalg.norm), over its stored entries. With axis None or a pair of axes a matrix norm: ord None or 'fro' the Frobenius norm, 1 and -1 the largest and smallest column sum of |x|, inf and -inf the largest and smallest row sum, 2 the largest singular value and -2 the smallest (SciPy does not serve -2), to float64's accuracy. With an int axis the vector norms along it: ord None or 2 sqrt(sum |x|^2), inf max |x|, -inf min |x|, 0 the count of nonzeros, 1 sum |x|, any other p (sum |x|^p)^(1/p). The entries a sparse matrix leaves out are zeros and count as such, so the least magnitude of a row with one is 0, and so is its norm of a negative order. The answer is float64, every sum taken in one fixed order in float64 arithmetic, so the same bits come out on the CPU and on every GPU. Raises TypeError for a dense x (linalg.norm takes it) and ValueError for an order or an axis that is not one of these. Example: the norm of the CSR matrix [[3, 0], [0, 4]] is 5.
+/// Python: norm(x, ord=None, axis=None, *, device=None). Returns the array n (F64 [...]).
+inline AnyArray norm(const Input &x, const norm_params &params = norm_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.norm");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of onenormest (Python's names); a field left unset is not sent: the core's default applies.
+struct onenormest_params {
+    std::optional<Value> t;  ///< int, default 2: The vectors of a block: more give a better estimate and take longer.
+    std::optional<Value> itmax;  ///< int, default 5: The most iterations, at least 2.
+    std::optional<Value> compute_v;  ///< bool, default False: Return the vector v too.
+    std::optional<Value> compute_w;  ///< bool, default False: Return the vector w = A v too.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<onenormest_params>(*this, false, {{"t", &onenormest_params::t}, {"itmax", &onenormest_params::itmax}, {"compute_v", &onenormest_params::compute_v}, {"compute_w", &onenormest_params::compute_w}, {"device", &onenormest_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix or a dense array: a LinearOperator is not taken. norm(A, 1) is the exact value. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
+/// Python: onenormest(A, t=2, itmax=5, compute_v=False, compute_w=False, *, device=None). Returns the outputs by name: est (data), v (data, when given), w (data, when given).
+inline Outputs onenormest(const Input &A, const onenormest_params &params = onenormest_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.onenormest");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of is_sptriangular (Python's names); a field left unset is not sent: the core's default applies.
+struct is_sptriangular_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<is_sptriangular_params>(*this, false, {{"device", &is_sptriangular_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Whether a sparse matrix is lower and whether it is upper triangular (scipy.sparse.linalg.is_sptriangular), as two bools (lower, upper); a diagonal matrix is both. The structure alone is read: a stored zero counts as an entry. A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (True, False).
+/// Python: is_sptriangular(A, *, device=None). Returns the outputs by name: lower (data), upper (data).
+inline Outputs is_sptriangular(const Input &A, const is_sptriangular_params &params = is_sptriangular_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.is_sptriangular");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of spbandwidth (Python's names); a field left unset is not sent: the core's default applies.
+struct spbandwidth_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spbandwidth_params>(*this, false, {{"device", &spbandwidth_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The lower and upper bandwidth of a sparse matrix (scipy.sparse.linalg.spbandwidth), as two integers (below, above): how far its entries lie from the diagonal on each side, 0 when there is none. The structure alone is read: a stored zero counts as an entry (linalg.bandwidth reads the values of a dense array). A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (2, 0).
+/// Python: spbandwidth(A, *, device=None). Returns the outputs by name: below (data), above (data).
+inline Outputs spbandwidth(const Input &A, const spbandwidth_params &params = spbandwidth_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.spbandwidth");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of matrix_power (Python's names); a field left unset is not sent: the core's default applies.
+struct matrix_power_params {
+    std::optional<Value> power;  ///< int, required: The exponent, a whole number of 0 or more.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<matrix_power_params>(*this, false, {{"power", &matrix_power_params::power}, {"device", &matrix_power_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A square sparse matrix to a whole power of 0 or more (scipy.sparse.linalg.matrix_power), by repeated squaring with sparse products. The answer is a CSR matrix without the entries that come to zero; power 0 is the identity, power 1 is A. A is a CSR, CSC or COO matrix or a dense array. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the answer is float32 when A is, float64 otherwise (integers become float64). Raises TypeError when A is not square, ValueError for a negative power. Example: matrix_power of the CSR matrix [[0, 1, 0], [1, 0, 1], [0, 1, 0]] with power 2 is [[1, 0, 1], [0, 2, 0], [1, 0, 1]].
+/// Python: matrix_power(A, power, *, device=None). Returns the outputs by name: Ap (data).
+inline Outputs matrix_power(const Input &A, const matrix_power_params &params = matrix_power_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.matrix_power");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
 }
 
 } // namespace linalg
@@ -54622,7 +56267,7 @@ namespace stats {
 /// The parameters of permutation_test (Python's names); a field left unset is not sent: the core's default applies.
 struct permutation_test_params {
     std::optional<Value> statistic;  ///< str or int, required: The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample, 'quantile' (at q_or_prop, linear interpolation; 0.5 is the median) or 'trimmed_mean' (q_or_prop cut from each end, scipy.stats.trim_mean) of the first sample, 'pearson' (the correlation of two paired samples). 'diff_means' and 'pearson' take two samples. SciPy takes a callable; this library computes the named statistic natively and does not call Python.
-    std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**2 orders), case-insensitive.
+    std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions of two), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements; factorial(k)**n of k samples) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**k orders of k samples), case-insensitive.
     std::optional<Value> vectorized;  ///< bool or None, default None: SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the rearrangements at once (it is always vectorized).
     std::optional<Value> n_resamples;  ///< int, default 9999: The number of random rearrangements; when the distinct rearrangements are at most this many, all of them are enumerated instead (the exact test) and the null distribution holds each once.
     std::optional<Value> batch;  ///< int or None, default None: The number of rearrangements held in memory at once (SciPy's memory bound): None holds them all; a positive int holds at most `batch` (on the CPU one rearrangement per thread in at most `batch` threads; on the device no rearrangement is ever materialised: each is computed in place from the samples). The answer, its bits included, does not depend on it.
@@ -54638,7 +56283,7 @@ struct permutation_test_params {
     detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"statistic", &permutation_test_params::statistic}, {"permutation_type", &permutation_test_params::permutation_type}, {"vectorized", &permutation_test_params::vectorized}, {"n_resamples", &permutation_test_params::n_resamples}, {"batch", &permutation_test_params::batch}, {"alternative", &permutation_test_params::alternative}, {"axis", &permutation_test_params::axis}, {"rng", &permutation_test_params::rng}, {"random_state", &permutation_test_params::random_state}, {"q_or_prop", &permutation_test_params::q_or_prop}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"device", &permutation_test_params::device}, {"devices", &permutation_test_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' need two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+/// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 /// Python: permutation_test(data, statistic, *, permutation_type='independent', vectorized=None, n_resamples=9999, batch=None, alternative='two-sided', axis=0, rng=None, random_state=None, q_or_prop=0.5, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
 inline Outputs permutation_test(const std::vector<Input> &data, const permutation_test_params &params = permutation_test_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.permutation_test");  // found once per process
