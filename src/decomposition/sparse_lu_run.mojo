@@ -28,6 +28,8 @@ of U's column are of ancestors of the pivot's column, whose names ascend, so L i
 
 LIFETIMES. A list or a word a queued copy or launch reads is a field of the run, or is named after the wait that follows.
 No state: a second binary compiling this file holds nothing."""
+from std.ffi import c_int, external_call
+from std.sys.info import CompilationTarget
 from core.d64_words import D64_ONE, D64_ZERO, dabs, dw
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -35,10 +37,10 @@ from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_lu_cells import (
     F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_PIVOTS, F_ROWS, LU_FRONT, LU_GATHER, LU_PIVOT, LU_PLACE, LU_PUSH, LU_ROW,
-    LU_SCAN, LU_SMALL, LU_SMALL_WORDS, LU_SWAP, LU_TILE, LU_TRAIL, LU_UPDATE, LuArgs, SUM_CHUNKS, SUM_COLS, SUM_PIVOTS,
-    SUM_ROWS, SUM_TILES, SV_DOWN_RECT, SV_DOWN_TRI, SV_ORDER, SV_UP_RECT, SV_UP_TRI, W_PIVOT, W_VALUES, lu_cell,
+    LU_SCAN, LU_SMALL, LU_SMALL_WORDS, LU_SWAP, LU_TILE, LU_TRAIL, LU_UPDATE, LuArgs, SUM_CHUNKS, SUM_COLS,
+    SUM_ROWS, SUM_TILES, SV_DOWN_RECT, SV_DOWN_TRI, SV_ORDER, SV_UP, W_PIVOT, W_VALUES, lu_cell,
 )
-from decomposition.sparse_lu_plan import LU_MOST_WORDS, LuPlan, lu_plan
+from decomposition.sparse_lu_plan import LU_MOST_AUTO, LuPlan, lu_plan
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_ordered, sp_send, sp_sent, sp_tasks, sp_turned
 from decomposition.structured_cells import StIntPtr, StPtr
 from decomposition.structured_run import StWords, st_wait
@@ -54,6 +56,10 @@ comptime LU_PANEL = 32
 comptime LU_RELAX = 8
 #: words of the right sides solved together (128 MiB each of b and x)
 comptime LU_SIDE_WORDS = 1 << 24
+#: the parts of a column's memory of which the fronts are one, and the room where no memory is told (`lu_room`)
+comptime LU_ROOM_DEVICE = 4
+comptime LU_ROOM_HOST = 8
+comptime LU_ROOM_UNKNOWN = 1 << 27
 
 
 struct LuRules(Copyable, Movable):
@@ -62,7 +68,7 @@ struct LuRules(Copyable, Movable):
     var threshold: Float64
     var relax: Int
     var panel: Int
-    var most: Int  # the most words of the fronts; past it the factorization is made by columns
+    var most: Int  # the most words of the fronts; past it the factorization is made by columns (below 0: `lu_room`)
 
     def __init__(out self, spec: Int):
         """splu's defaults."""
@@ -70,7 +76,42 @@ struct LuRules(Copyable, Movable):
         self.threshold = 1.0
         self.relax = LU_RELAX
         self.panel = LU_PANEL
-        self.most = LU_MOST_WORDS
+        self.most = LU_MOST_AUTO
+
+
+def _host_bytes() -> Int:
+    """The machine's memory in bytes, POSIX sysconf's pages times its page size (the two names' numbers are the
+    system's: 200 and 29 on macOS, 85 and 30 on Linux); 0 where it does not say."""
+    var pages: Int
+    var size: Int
+    comptime if CompilationTarget.is_macos():
+        pages = external_call["sysconf", Int](c_int(200))
+        size = external_call["sysconf", Int](c_int(29))
+    else:
+        pages = external_call["sysconf", Int](c_int(85))
+        size = external_call["sysconf", Int](c_int(30))
+    return pages * size if pages > 0 and size > 0 else 0
+
+
+def lu_room[DEVICE: Bool]() raises -> Int:
+    """The most words the fronts of one factorization may hold on the call's column, read once a call.
+
+    THE RULE IS OF MEMORY, NOT OF A SIZE. On a GPU: the context's FREE bytes now (`get_memory_info`, as
+    x_decomp/kit_device.mojo sizes its batches), as float64 words, over LU_ROOM_DEVICE = 4: the fronts are one part;
+    the factors gathered from them when splu answers them are at most as many words, a second; A's values, the tables
+    and the blocks of right sides (LU_SIDE_WORDS each) a third; the fourth is left to whatever else the process holds
+    on the device. On the host: the machine's memory over LU_ROOM_HOST = 8, an eighth and not a quarter because the
+    number is the whole memory and not what is free, and the host also holds the caller's matrix, the plan and the
+    answer. A plan with more words is `wide` and is factored by columns, whose storage is the factors' own, so a
+    matrix that fits by columns is not refused for fronts that do not. Neighbouring sizes behave alike: the rule has
+    no number of rows or entries in it. Where neither says (0), LU_ROOM_UNKNOWN, 1 GiB of words."""
+    var words = _host_bytes() // 8 // LU_ROOM_HOST
+    comptime if DEVICE:
+        var mem = process_ctx[TD_CTX_SLOT]().get_memory_info()
+        var free = Int(mem[0]) // 8 // LU_ROOM_DEVICE
+        if free > 0:
+            words = free
+    return words if words > 0 else LU_ROOM_UNKNOWN
 
 
 def luk_kernel[CELL: Int](t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr, w: StPtr, y: StPtr, s: StPtr, units: Int64,
@@ -124,7 +165,9 @@ struct SparseLu[DEVICE: Bool](Movable):
     def __init__(out self, a: SpCsr, turned: SpCsr, rules: LuRules) raises:
         """The square A (turned = A^T) factored, unless it is `singular` or its plan `wide`."""
         self.rules = rules.copy()
-        self.plan = lu_plan(a, turned, rules.spec, rules.relax, rules.most)
+        if rules.most < 0:
+            self.rules.most = lu_room[Self.DEVICE]()  # (one read of the column's memory a factorization)
+        self.plan = lu_plan(a, turned, rules.spec, rules.relax, self.rules.most)
         self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST
         self.singular = self.plan.singular
         var made = not (self.plan.singular or self.plan.wide)
@@ -225,8 +268,7 @@ struct SparseLu[DEVICE: Bool](Movable):
         for back in range(levels):  # driver-loop: over the levels, the parents first
             var level = levels - 1 - back
             var a = self._args(self.plan.level_at[level], self.plan.level_at[level + 1], width=width)
-            self._run[SV_UP_RECT](self._sum(SUM_PIVOTS, a.o1, a.o2) * width, 16, a)
-            self._run[SV_UP_TRI]((a.o2 - a.o1) * width, 32, a)
+            self._run[SV_UP]((a.o2 - a.o1) * width, 48, a)
         self._run[SV_ORDER](self.plan.n * width, 1, self._args(0, 0, width=width))
 
     # ------------------------------------------------------------ the factors

@@ -36,8 +36,10 @@ against the ordering as given: a column is changed by the columns of its own sub
 THE SOLVES ON THE FRONTS. Forward, level by level from the leaves: a front's pivot rows in order (SV_DOWN_TRI), then
 its other rows (SV_DOWN_RECT), each row taking the front's multipliers in ascending pivot order; a row lies in one front
 a level, so the launches of a level write disjoint words, and a row has taken every earlier front's multipliers when
-its own front begins. Backward from the roots: a pivot row first takes the later columns, all of ancestor fronts and so
-solved (SV_UP_RECT), then the front's own columns from the last (SV_UP_TRI). L's diagonal is one and is not stored.
+its own front begins. Backward from the roots, a front's pivot rows from the last (SV_UP): a row takes its columns
+ascending, the front's own and then the later ones, all of ancestor fronts and so solved. Both are the orders of the
+rows of L and U as triangles, so a solution's words are those of the factorization by columns and of splu_solve on the
+factors. L's diagonal is one and is not stored.
 
 THE WORDS a cell reads: t the table (int64), x the lists (int32), z the state (int32), v the fronts, w the threshold and
 A's values, y and s the right sides and the solution. No launch, no allocation and no state in this file."""
@@ -66,8 +68,7 @@ comptime SUM_ROWS = 0
 comptime SUM_COLS = 1
 comptime SUM_CHUNKS = 2
 comptime SUM_TILES = 3
-comptime SUM_PIVOTS = 4
-comptime LU_SUMS = 5
+comptime LU_SUMS = 4
 
 # ---- z: whether a pivot was zero, then the row of the front each pivot came from, a column each
 comptime Z_SINGULAR = 0
@@ -96,9 +97,8 @@ comptime SV_ZERO = 10
 comptime SV_PLACE = 11
 comptime SV_DOWN_TRI = 12
 comptime SV_DOWN_RECT = 13
-comptime SV_UP_RECT = 14
-comptime SV_UP_TRI = 15
-comptime SV_ORDER = 16
+comptime SV_UP = 14
+comptime SV_ORDER = 15
 
 
 struct LuArgs(ImplicitlyCopyable, Movable):
@@ -392,31 +392,26 @@ def lu_cell[CELL: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: 
             for q in range(np):
                 held = lu_step(row[q], y[Int(ids[q]) * a.width + c], held)
             y[at] = held
-    elif CELL == SV_UP_RECT:
-        # U x = z: what the later columns take from a pivot row; x lies by the columns' order
-        var c = u % a.width
-        var k = 0
-        var f = t + Int(x[_find(SUM_PIVOTS, u // a.width, a, t, k)]) * LU_FRONT
-        var row = v + Int(f[F_VALUES]) + k * Int(f[F_COLS])
-        var list = x + Int(f[F_LIST])
-        var at = Int(z[Int(f[F_IDS]) + k]) * a.width + c
-        var held = y[at]
-        for j in range(Int(f[F_PIVOTS]), Int(f[F_COLS])):
-            held = lu_step(row[j], s[Int(list[j]) * a.width + c], held)
-        y[at] = held
-    elif CELL == SV_UP_TRI:
+    elif CELL == SV_UP:
+        # U x = z in a front's pivot rows, one right side, from the last; x lies by the columns' order. A row takes
+        # its columns ascending, the front's own and then the later ones (all of ancestor fronts, solved): the order
+        # of a row of U as a triangle (decomposition/sparse_work_cells.mojo `_solve_row`), so a solution has the same
+        # words by fronts and by columns
         var c = u % a.width
         var f = t + Int(x[a.o1 + u // a.width]) * LU_FRONT
         var np = Int(f[F_PIVOTS])
         var nc = Int(f[F_COLS])
         var first = Int(f[F_FIRST])
         var ids = z + Int(f[F_IDS])
+        var list = x + Int(f[F_LIST])
         for back in range(np):
             var k = np - 1 - back
             var row = v + Int(f[F_VALUES]) + k * nc
             var held = y[Int(ids[k]) * a.width + c]
             for j in range(k + 1, np):
                 held = lu_step(row[j], s[(first + j) * a.width + c], held)
+            for j in range(np, nc):
+                held = lu_step(row[j], s[Int(list[j]) * a.width + c], held)
             s[(first + k) * a.width + c] = trsm_pivot_d64(held, row[k])
     elif CELL == SV_ORDER:
         # the solution by the columns of A

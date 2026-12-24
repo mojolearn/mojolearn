@@ -46,8 +46,10 @@ The numbers are structural, so the storage is fixed before a pivot is known. A m
 fewer rows than some of its columns need, is singular whatever its values (`singular`). One whose fronts would hold more
 than `most` words (a row of A with an entry in most columns makes every front as wide as A) is `wide`: the caller factors
 it by columns, in the storage its factors take, on the tree made here (`LuPlan.tree`: it is not made twice). WHICH WAY is
-decided by the structure of A and the ordering alone, the count of words of (d) against `most`: never by a value, a
-device or a size chosen for a test, so it is the same on every column of the library.
+decided by the count of words of (d), a number of A's structure and the ordering, against `most`, the room the memory of
+the call's column has (decomposition/sparse_lu_run.mojo `lu_room`): never by a value, and by no size chosen for a test.
+Two machines may so take two ways for one matrix; both ways answer the same words (decomposition/sparse_square_run.mojo
+THE CONTRACT OF THE TWO WAYS), the record's levels among them (`tree_levels`, the tree's, not the fronts').
 
 permc_spec='NATURAL' answers the columns in their own order (perm_c the identity, as SciPy's): the postorder only
 renumbers independent columns, so the factors of the order as given are these with their rows and columns renamed
@@ -61,7 +63,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from decomposition.sparse_lu_cells import (
     F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_MAP, F_PARENT, F_PIVOTS, F_ROWS, F_SCAN, F_START, F_VALUES,
-    LU_CHUNK, LU_FRONT, LU_SMALL_WORDS, LU_SUMS, LU_TILE, SUM_CHUNKS, SUM_COLS, SUM_PIVOTS, SUM_ROWS, SUM_TILES, Z_PIVOTS,
+    LU_CHUNK, LU_FRONT, LU_SMALL_WORDS, LU_SUMS, LU_TILE, SUM_CHUNKS, SUM_COLS, SUM_ROWS, SUM_TILES, Z_PIVOTS,
 )
 from decomposition.sparse_lu_order import PERMC_NATURAL, column_order
 from decomposition.sparse_matrix64 import SpCsr, sp_tasks
@@ -69,8 +71,11 @@ from decomposition.structured_run import StWords
 
 #: SciPy's refusal of a singular matrix by a factorization (spsolve has words of its own)
 comptime LU_SINGULAR = "RuntimeError: Factor is exactly singular"
-#: the most words of the fronts (8 GiB) and of their lists: a larger plan is `wide`
-comptime LU_MOST_WORDS = 1 << 30
+#: `most` of a caller that names no number: the words the memory of the call's column has room for, read once a call
+#: (decomposition/sparse_lu_run.mojo `lu_room`, where the rule and its reasoning are). No fixed number of words stands
+#: here: 2^30 was one, and a device with less memory than 8 GiB could not hold the fronts it let through
+comptime LU_MOST_AUTO = -1
+#: the most columns of the fronts' lists (int32 places in x): a larger plan is `wide` on every machine
 comptime _MOST_LISTED = 1 << 27
 
 
@@ -88,11 +93,17 @@ struct ColumnTree(Movable):
     var row_at: List[Int]
     var row_of: List[Int]
     var turn: List[Int]
+    #: a column's level, one more than its children's largest, and how many levels there are: the rounds of
+    #: independent columns, and the third word of a factorization's record whichever way it is made
+    var level: List[Int]
+    var levels: Int
     #: a row of A has no entry
     var singular: Bool
 
     def __init__(out self, n: Int):
         self.n = n
+        self.level = List[Int](length=n, fill=0)
+        self.levels = 0
         self.column = List[Int32](capacity=n)
         self.place = List[Int](length=n, fill=0)
         self.parent = List[Int](length=n, fill=-1)
@@ -130,8 +141,11 @@ struct LuPlan(Movable):
     var label: List[Int32]
     #: `wide`: the tree the plan was made on, for the factorization by columns (else of no column)
     var tree: ColumnTree
+    #: the levels of the column elimination tree (`ColumnTree.levels`): the record's, the same by fronts and by columns
+    var tree_levels: Int
 
     def __init__(out self) raises:
+        self.tree_levels = 0
         self.n = 0
         self.fronts = 0
         self.singular = False
@@ -222,9 +236,11 @@ def column_tree(a: SpCsr, t: SpCsr, spec: Int) raises -> ColumnTree:
     for k in range(n):
         if natural_parent[post[k]] >= 0:
             tree.parent[k] = renamed[natural_parent[post[k]]]
-    for k in range(n):
+    for k in range(n):  # (a column's children come before it: its level is whole when it is reached)
+        tree.levels = max(tree.levels, tree.level[k] + 1)
         if tree.parent[k] >= 0:
             tree.below[tree.parent[k]] += tree.below[k]
+            tree.level[tree.parent[k]] = max(tree.level[tree.parent[k]], tree.level[k] + 1)
     # the rows by their first column
     for r in range(n):
         var least = n
@@ -265,6 +281,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
     plan.n = n
     # 1. the tree, and the columns in its postorder
     var tree = column_tree(a, t, spec)
+    plan.tree_levels = tree.levels
     if tree.singular:
         plan.singular = True
         return plan^
@@ -418,7 +435,6 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
         plan.t.host[sums + SUM_COLS * (fronts + 1) + at + 1] = Int64(cols[g])
         plan.t.host[sums + SUM_CHUNKS * (fronts + 1) + at + 1] = Int64((rows[g] + LU_CHUNK - 1) // LU_CHUNK)
         plan.t.host[sums + SUM_TILES * (fronts + 1) + at + 1] = Int64(rows[g] * ((cols[g] + LU_TILE - 1) // LU_TILE))
-        plan.t.host[sums + SUM_PIVOTS * (fronts + 1) + at + 1] = Int64(pivots[g])
     for kind in range(LU_SUMS):
         for at in range(fronts):
             var w = sums + kind * (fronts + 1) + at

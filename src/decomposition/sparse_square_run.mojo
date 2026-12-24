@@ -9,20 +9,21 @@ the plan is `wide`: a row of A with an entry in most columns would make every fr
 hold far more than the factors. Then by columns (decomposition/sparse_column_lu_run.mojo), in the storage the factors
 take, on the elimination tree the plan was made on.
 
-THE CONTRACT OF THE TWO WAYS (lane w798). Which way is a rule of the matrix' structure and the ordering alone (the words
-of the fronts against LU_MOST_WORDS; decomposition/sparse_lu_plan.mojo): no value, no device and no size of a test
-enters it, so one matrix goes one way on every column of the library, and the same bits on every vendor are asked of
-that way alone. Both ways mean the same: Pr A Pc = L U with SuperLU's pivot rule, the same candidates (every row that
-holds a number in the column), the same tie (the lower row of A), and each entry's steps in ascending order of the pivot
-columns, each t - l u in one rounding. So they take the same pivots and their nonzero words of L and U are the same
-(checks/native_tests/sparse_lu_check.mojo compares them, `most` 0 against the default). What is NOT promised between
-them: (1) the sign of a zero inside the factorization: by fronts a step is passed over when its multiplier l is zero,
-by columns when l or u is, and a step t - l u with t = -0 and l u = -0 makes +0 where the passed step leaves -0 (a
-zero is never a pivot and never a stored entry of L or U, so the factors answered do not show it); (2) the last bits
-of a SOLUTION: by fronts a pivot row takes U's later columns first and then its front's own (SV_UP_RECT, SV_UP_TRI), by
-columns `factor_solve` goes through the two triangles with a row's columns ascending; both are fixed orders, each the
-same on every column of the library, and they round differently. The same holds between spsolve and splu followed by
-splu_solve of one matrix: two operations, each with its own fixed order.
+THE CONTRACT OF THE TWO WAYS (lane w798). Which way is the words of the fronts, a number of the matrix' structure and
+the ordering, against the room the memory of the call's column has (decomposition/sparse_lu_run.mojo `lu_room`): no
+value enters it, but two machines may take two ways for one matrix. SO BOTH WAYS ANSWER THE SAME WORDS, and the same
+bits on every vendor do not depend on the way:
+  the factors  Pr A Pc = L U with SuperLU's pivot rule, the same largest candidate, the same tie (the lower row of A),
+               each entry's steps in ascending order of the pivot columns, each t - l u in one rounding: the same
+               pivots and the same nonzero words. Inside the factorization the sign of a zero can differ (by fronts a
+               step is passed over when its multiplier is zero, by columns when the multiplier or the entry of U is,
+               and t - l u with t = -0 and l u = -0 makes +0); a zero is never a pivot, never a multiplier that is
+               used and never a stored entry of L or U, so no answered word shows it
+  a solution   a row of L takes its columns ascending and so does a row of U, by fronts on the fronts (SV_DOWN_TRI,
+               SV_DOWN_RECT, SV_UP) and by columns through the two triangles (`factor_solve`): the same steps in the
+               same order, so the same words; splu followed by splu_solve takes them too
+  the record   its levels are the column elimination tree's (`LuPlan.tree_levels`), not the fronts'
+checks/native_tests/sparse_lu_check.mojo compares the two ways' factors, solutions and records word for word.
 
 LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
 file holds nothing."""
@@ -87,7 +88,7 @@ struct SquareSolver[DEVICE: Bool](Movable):
         self.y = StWords[DType.uint64, Self.DEVICE](1)
         self.singular = self.fronts.singular
         self.ran = self.fronts.ran
-        self.levels = len(self.fronts.plan.small_at)
+        self.levels = self.fronts.plan.tree_levels  # (the tree's, whichever way: the record is one on every machine)
         if self.by_columns:
             var tree = ColumnTree(0)
             swap(tree, self.fronts.plan.tree)  # (the plan's own: the columns are not ordered a second time)
