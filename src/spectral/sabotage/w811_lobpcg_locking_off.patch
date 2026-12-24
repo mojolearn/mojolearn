@@ -1,8 +1,8 @@
 diff --git a/spectral/lobpcg_block.mojo b/spectral/lobpcg_block.mojo
-index 1dddcc4e3e..92dd06746e 100644
+index 3fc8e75c3e..a31ee20cd2 100644
 --- a/spectral/lobpcg_block.mojo
 +++ b/spectral/lobpcg_block.mojo
-@@ -536,7 +536,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
+@@ -528,7 +528,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
          var left = 0
          for j in range(k):  # small-loop(the block's vectors: the soft locking)
              if not (norms[j] > tol):

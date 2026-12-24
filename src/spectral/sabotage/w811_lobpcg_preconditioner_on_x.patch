@@ -1,8 +1,8 @@
 diff --git a/spectral/lobpcg_block.mojo b/spectral/lobpcg_block.mojo
-index 1dddcc4e3e..b74ca99f57 100644
+index 3fc8e75c3e..596f0f99db 100644
 --- a/spectral/lobpcg_block.mojo
 +++ b/spectral/lobpcg_block.mojo
-@@ -325,7 +325,7 @@ def _prepare[O: KrylovOps](mut ops: O, st: _Block) raises -> List[Float32]:
+@@ -317,7 +317,7 @@ def _prepare[O: KrylovOps](mut ops: O, st: _Block) raises -> List[Float32]:
      var w = LB_R
      if st.has_m:
          # the preconditioner is applied to the active residuals

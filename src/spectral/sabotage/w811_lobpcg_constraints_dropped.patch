@@ -1,8 +1,8 @@
 diff --git a/spectral/lobpcg_block.mojo b/spectral/lobpcg_block.mojo
-index 1dddcc4e3e..59af521143 100644
+index 3fc8e75c3e..ed87549294 100644
 --- a/spectral/lobpcg_block.mojo
 +++ b/spectral/lobpcg_block.mojo
-@@ -265,7 +265,7 @@ def _constrain[O: KrylovOps](mut ops: O, st: _Block, block: Int) raises:
+@@ -257,7 +257,7 @@ def _constrain[O: KrylovOps](mut ops: O, st: _Block, block: Int) raises:
      var n = st.n
      ops.product(LB_E, block, st.byr, k, st.size_y, n, OP_NT)
      ops.product(LB_T, LB_E, LB_ZR, k, n, st.size_y, OP_NN)

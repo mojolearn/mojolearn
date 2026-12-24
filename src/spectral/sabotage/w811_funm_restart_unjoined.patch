@@ -1,8 +1,8 @@
 diff --git a/spectral/funm_krylov.mojo b/spectral/funm_krylov.mojo
-index 2734b3f9d0..fd3a790e91 100644
+index d48ca11d48..efe6ae2baf 100644
 --- a/spectral/funm_krylov.mojo
 +++ b/spectral/funm_krylov.mojo
-@@ -175,7 +175,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
+@@ -167,7 +167,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
                  h[(begin + i) * order + begin + j] = value
          if not broke and begin + m < order:
              # the entry that joins the next cycle's matrix to this one
