@@ -294,9 +294,11 @@ def _reduced(group: List[C64], how: Int) -> C64:
         if how == REDUCE_MEAN:
             v = c64_add(v, group[i])
         elif how == REDUCE_MAX:
-            v = group[i] if _above(group[i], v) else v
-        else:
-            v = group[i] if _above(v, group[i]) else v
+            # (statements, not `v = x if .. else v`: round r32's library answered (2, not 0) for v = (1, 0) kept that way)
+            if _above(group[i], v):
+                v = group[i]
+        elif _above(v, group[i]):
+            v = group[i]
     if how == REDUCE_MEAN:
         return C64(v.re / Float64(len(group)), v.im / Float64(len(group)))
     return v
