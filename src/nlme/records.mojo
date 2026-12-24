@@ -329,8 +329,17 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
     `PkNoModal`: the streams and pending series and nothing else).
     Lane w802: an infusion whose duration is a parameter's (RATE -1, RATE -2, or RATE > 0 into CMT 1 with F1
     estimated) is not counted here, because how many of its copies overlap is not the data's: the count is not known
-    before the parameters are. A value of the parameters that would overflow the queues gives that subject's
-    prediction NaN in that evaluation (the engine's PK_ERR_QUEUE), which the search steps back from."""
+    before the parameters are. What the count can still overflow, and what happens then:
+    - A steady-state regimen's earlier infusions that still run are ONE train in one slot whatever their number
+      (pkpd/engine.mojo `_XW`; their part of the state a closed-form sum), so an SS record never overflows by its
+      duration, modelled or given (the bound above still counts them one by one: it only decides which subjects
+      take the engine's own count, which is the trains').
+    - The doses of an ADDL series are separate arrivals: more than 32 of them running at once (a duration over 32
+      II) overflow. With a given rate that is the data's and refused here; with a modelled duration or rate it is a
+      value of the parameters, and the evaluation says so: the subject's objective word is the overflow word
+      (nlme/arith.mojo `over32`), the point is rejected as every point whose objective is not finite is
+      (nlme/driver.mojo: a rejected trial; at the initial estimates a refusal that names the subject), and the fit
+      gives one notice naming the subject (core/member_notice_code_nlme_queue.mojo). Never a bare NaN."""
     var streams = 0
     var pend = 0
     var over = False
