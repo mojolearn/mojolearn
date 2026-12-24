@@ -52,7 +52,7 @@ from core.d64_words import (
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dmax, dmin,
 )
 from core.special_bessel_d64 import sx_iv
-from core.special_d64 import sd_erf, sd_expit, sd_expm1,sd_gammaln, sd_log1p, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
+from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1p, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
 from core.special_dist_d64 import gl16_node, sx_kolmogorov
 from core.tails_d64 import (
     _d_gamma_log_front, d_beta_log_front, d_betainc, d_betaincinv, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c,
@@ -1361,9 +1361,10 @@ def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D
     elif DIST == LAW_GENGAMMA:
         return dlog(dabs(s2))
     elif DIST == LAW_GENNORM:
-        return dsub(dsub(dlog(s1), _LN2), sd_gammaln(ddiv(D64_ONE, s1)))
+        # (`sd_gammaln_pub`: 0 at 1 and 2 as SciPy's, so the Laplace law's density at 0 is 1/2 to rounding)
+        return dsub(dsub(dlog(s1), _LN2), sd_gammaln_pub(ddiv(D64_ONE, s1)))
     elif DIST == LAW_HALFGENNORM:
-        return dsub(dlog(s1), sd_gammaln(ddiv(D64_ONE, s1)))
+        return dsub(dlog(s1), sd_gammaln_pub(ddiv(D64_ONE, s1)))
     elif (DIST == LAW_GENLOGISTIC or DIST == LAW_INVWEIBULL or DIST == LAW_LOMAX or DIST == LAW_MIELKE
           or DIST == LAW_POWERNORM or DIST == LAW_KAPPA3):
         return dlog(s1)

@@ -265,6 +265,14 @@ def _third_shape(op: Int) -> Bool:
     return dist_third((op - ST_DIST_BASE) // 8)
 
 
+def cont_shape_count(dist: Int) -> Int:
+    """The shape parameters of a continuous distribution, SciPy's count (once per call): every shape its slots hold but
+    levy_stable's third word, which is its parameterization and no parameter of the law."""
+    var code = ST_DIST_BASE + 8 * dist
+    return (_shape_count(code) + (1 if _third_shape(code) and dist != ST_LEVY_STABLE else 0)
+            + (1 if dist_fourth(dist) else 0))
+
+
 def _slot_used(op: Int, k: Int) -> Bool:
     if op < ST_SPECIAL_COUNT:
         return k < _arity(op)

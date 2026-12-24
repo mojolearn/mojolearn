@@ -102,6 +102,7 @@
     ["stats.fit", "by hand: the mean 2 and the root of the mean squared distance 1", {"data": [1.0, 3.0], "bounds": [[-10.0, 10.0], [0.1, 10.0]]}, {"dist": "norm", "rng": 0}, {"params": [2.0, 1.0], "success": 1.0}, 1e-3],
     ["stats.fit", "by hand: five trials held, the share of successes 2 / 5", {"data": [1.0, 2.0, 3.0, 2.0], "bounds": [[5.0, 5.0], [0.0, 1.0]]}, {"dist": "binom", "rng": 0}, {"params": [5.0, 0.4, 0.0], "success": 1.0}, 1e-3],
     ["stats.fit", "by hand: one value's two spacings 1 - e^(-1 / s) and e^(-1 / s) have the largest product where both are 1 / 2: s = 1 / log 2", {"data": [1.0], "bounds": [[0.0, 0.0], [0.1, 10.0]]}, {"dist": "expon", "method": "mse", "rng": 0}, {"params": [0.0, 1.4426950408889634], "success": 1.0}, 1e-3],
+    ["stats.fit", "by hand: no bounds where the domain is finite: the share of ones, 3 / 4", {"data": [1.0, 0.0, 1.0, 1.0]}, {"dist": "bernoulli", "rng": 0}, {"params": [0.75, 0.0], "success": 1.0}, 1e-3],
     ["stats.fit", "every parameter held: nothing is searched", {"data": [1.0, 3.0], "bounds": [[2.0, 2.0], [1.0, 1.0]]}, {"dist": "norm"}, {"params": [2.0, 1.0], "success": 1.0}, 0],
     ["stats.fit", "a shape without finite bounds", {"data": [1.0, 3.0]}, {"dist": "gamma"}, "ValueError: The intersection of user-provided bounds for `a` and the domain of the distribution is not finite. Please provide finite bounds for shape `a` in `bounds`."],
     ["stats.fit_nllf", "by hand: 2 e^(-2) at 2: 2 - log 2", {"params": [2.0, 0.0], "data": [2.0]}, {"dist": "poisson"}, {"result": 1.3068528194400546}, 1e-14],

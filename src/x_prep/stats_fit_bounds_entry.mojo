@@ -33,8 +33,8 @@ from core.fn_f5_shared import f5_text_field
 from core.result_store import ResultArray
 from core.resample_index_map import key_hi, key_lo
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.special_tails_entry import _dist_name, _shape_count, _third_shape
-from core.special_tails_eval import disc_row, dist_discrete, dist_fourth, law_row, ST_DISC_LAST, ST_DIST_BASE, ST_MORE
+from core.special_tails_entry import _dist_name, cont_shape_count
+from core.special_tails_eval import disc_row, dist_discrete, dist_fourth, law_row, ST_DISC_LAST, ST_MORE
 from optimize.evolve_body import (
     DE_CHUNKS, DF_LEN, DQ_E, DQ_LATIN, DQ_LEN, DQ_LIMITS, DQ_MEMBERS, DQ_N, DQ_SEED_HI, DQ_SEED_LO, DQ_X, DS_DONE, DS_LEN,
 )
@@ -96,8 +96,7 @@ struct _Law(Copyable, Movable):
             for part in String(_count_names(disc_row(d))).split(" "):  # small-loop(at most three names)
                 self.names.append(String(part))
         else:
-            var code = ST_DIST_BASE + 8 * d
-            self.shapes = _shape_count(code) + (1 if _third_shape(code) else 0) + (1 if dist_fourth(d) else 0)
+            self.shapes = cont_shape_count(d)
             self.names = _shape_names(d)
         var none = dv(D64_INF)
         for k in range(self.shapes):  # small-loop(the shape parameters)

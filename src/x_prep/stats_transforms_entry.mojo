@@ -48,8 +48,7 @@ from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, field_i64, fn_numbers, fn_shape_text
 from core.special_d64 import sd_ndtri
 from core.special_dist_d64 import sx_boxcox
-from core.special_tails_entry import _shape_count, _third_shape
-from core.special_tails_eval import ST_DIST_BASE
+from core.special_tails_entry import cont_shape_count
 from core.tails_d64 import d_chdtri, d_gammainccinv, d_gammaincinv, d_log_gamma_ratio, d_stdtrit
 from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
@@ -425,11 +424,18 @@ def _plot_weights(mut prog: EncProgram, x: Int, n: Int, range_: Int, kind: Int, 
     return _Power(logs, n, range_, m, kind, omit)
 
 
+def _named_field(var name: String) -> FnResult:
+    """An answer of one float64 field under the name its schema row gives it (`_one_field`'s is "result")."""
+    var names: List[String] = [name^]
+    var dtypes: List[Int] = [FN_F64]
+    return FnResult(names^, dtypes^)
+
+
 def _normmax(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.boxcox_normmax (0 'pearsonr', 1 'mle', 2 'all': both) and yeojohnson_normmax ('mle')."""
     var box = kind == SYK_BOXCOX
     var method = q[_Q_METHOD] if box else 1
-    var fields = _one_field(FN_F64)
+    var fields = _named_field(String("maxlog"))
     var shape = List[Int]()
     if method == 2:
         shape.append(2)
@@ -613,8 +619,7 @@ def _ppcc(plot: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     """scipy.stats.ppcc_max (the shape of the largest correlation) and ppcc_plot (the correlations at N shapes)."""
     var n = _line_sample(a, q)
     var dist = q[_Q_DIST]
-    var code = ST_DIST_BASE + 8 * dist
-    if _shape_count(code) + (1 if _third_shape(code) else 0) > 1:
+    if cont_shape_count(dist) > 1:
         raise Error("TypeError: " + String("ppcc_plot" if plot else "ppcc_max")
                     + ": dist must have one shape parameter (a location takes its place in a distribution without one)")
     if n == 0:
@@ -653,7 +658,7 @@ def _ppcc(plot: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
         _correlations(prog, dist, w, cand, SY_POINTS, val, -1)
         prep_program_stage(prog.program, SY_STEP, 1, val, cand, SY_POINTS, state, 0)
     var ran = _run(prog, owners)
-    var fields = _one_field(FN_F64)
+    var fields = _named_field(String("shape"))
     var scalar = List[Int]()
     _copy_words(fields.alloc(0, scalar), ran.address(), state + 4, 2)
     _ = ran^  # read above

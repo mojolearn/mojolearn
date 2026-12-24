@@ -19,10 +19,13 @@ digits.
 
 levy_stable AND landau BY NOLAN'S INTEGRALS (Nolan 1997): with h(t) = z^(alpha / (alpha - 1)) V(t) monotone on (0, L), the tails are the
 integrals of e^-h and 1 - e^-h and the density that of h e^-h. The range is cut where h = 1 and each side is taken by the
-tanh-sinh rule from the cut (`_stable_integral`), so a transition however narrow is resolved: about 1e-13 relative where alpha is
-not near 1, and about 1e-15 / |alpha - 1| near it, where the parameters themselves are that ill-conditioned. alpha = 2 is
+tanh-sinh rule from the cut to where its integrand ends, over the logarithm of the distance in units of the transition's width
+(`_stable_integral`, `_stable_side`), so a transition however narrow is resolved: about 1e-13 relative where alpha is
+not near 1, and about 1e-15 / |alpha - 1| near it, where the parameters themselves are that ill-conditioned. (Lane w825: over the
+distance itself the nodes next to a narrow transition stood by equal ratios of the whole side: levy_stable.sf(1e8, 1.5, 0) erred
+by 2.5e-3 of itself, landau's distribution function by 1e-10.) alpha = 2 is
 the normal law of variance 2, alpha = 1 with beta = 0 the Cauchy law, alpha = 1 / 2 with beta = 1 or -1 the Levy law: exact. landau is
-alpha = 1, beta = 1, moved and scaled.
+alpha = 1, beta = 1.
 
 FINITE SUMS
   irwinhall   up to n = 64 the B-spline recurrence, a sum of positive terms; above it the inversion integral of the generating
@@ -591,19 +594,90 @@ def _stable_value[WHAT: Int](a: D64, b: D64, log_z: D64, s: StableShape) -> D64:
         return dmul(h, dexp(dneg(h)))
 
 
+comptime _STABLE_END = 700  # e^-700: a point this far over the log odds is an end of (0, L)
+comptime _STABLE_PROBE = bitcast[DType.uint64](Float64(6.103515625e-05))  # 2^-14
+comptime _STABLE_STEEP = bitcast[DType.uint64](Float64(67108864.0))  # 2^26
+comptime _EULER = bitcast[DType.uint64](Float64(0.5772156649015329))
+
+
+@always_inline
+def _stable_log_h(u: D64, log_z: D64, s: StableShape) -> D64:
+    """log h at the point of (0, L) whose log odds are u."""
+    return dadd(log_z, _stable_log_v(dmul(s.length, sd_expit(u)), dmul(s.length, sd_expit(dneg(u))), s))
+
+
+@always_inline
+def _stable_moved(cut: D64, step: D64, level: D64, goal: D64, rightwards: Bool, log_z: D64, s: StableShape) -> Bool:
+    """Whether log h is `goal` or more from its `level` at the cut, `step` further on one side of it."""
+    var u = dadd(cut, step) if rightwards else dsub(cut, step)
+    return dge(dabs(dsub(_stable_log_h(u, log_z, s), level)), goal)
+
+
+def _stable_reach(cut: D64, level: D64, slope: D64, goal: D64, rightwards: Bool, log_z: D64, s: StableShape) -> D64:
+    """The log odds on one side of the cut at which log h, monotone, has moved by `goal`, a little further at most, or that side's
+    end where it never does. log h is close to a line of the slope `slope` where a transition is narrow: the first step."""
+    var most = dmax(D64_ZERO, dsub(dfrom_int(_STABLE_END), cut if rightwards else dneg(cut)))
+    var far = dmin(most, ddiv(goal, slope)) if dgt(slope, D64_ZERO) else most
+    var near = D64_ZERO
+    if not _stable_moved(cut, far, level, goal, rightwards, log_z, s):
+        for _ in range(60):  # small-loop(the doublings of one scalar)
+            if not dlt(far, most):
+                break
+            near = far
+            far = dmin(most, dmul(D64_TWO, far))
+            if _stable_moved(cut, far, level, goal, rightwards, log_z, s):
+                break
+    for _ in range(14):  # small-loop(the bisection of one scalar: to a quarter of a unit)
+        if not dgt(dsub(far, near), _QUARTER):
+            break
+        var mid = dmul(D64_HALF, dadd(near, far))
+        if _stable_moved(cut, mid, level, goal, rightwards, log_z, s):
+            far = mid
+        else:
+            near = mid
+    return dadd(cut, far) if rightwards else dsub(cut, far)
+
+
+def _stable_side[WHAT: Int](near_cut: D64, near_end: D64, far_cut: D64, leftwards: Bool, width: D64, log_z: D64,
+                            s: StableShape) -> D64:
+    """The integral of WHAT from the cut to where the distance to that side's end of (0, L) has fallen from `near_cut` to `near_end`
+    (`far_cut`: the cut's distance to the other end). The distance t from the cut is width (e^v - 1), v the variable of the tanh-sinh
+    rule: next to the cut the nodes stand by the width over which h changes there, further out by equal ratios."""
+    var reach = dsub(near_cut, near_end)
+    if not dgt(reach, D64_ZERO):
+        return D64_ZERO
+    var scale = dmin(reach, width)
+    if not dgt(scale, D64_ZERO):
+        scale = reach
+    var whole = dadd(scale, reach)
+    var span = sd_log1p(ddiv(reach, scale))
+    var total = D64_ZERO
+    var mass = D64_ZERO
+    for j in range(-QUANTILE_HIGH, QUANTILE_HIGH + 1):  # small-loop(the rule's fixed nodes)
+        var node = quantile_node(j)
+        var rise = sd_expm1(dmul(span, node[0]))
+        # the two distances, each a sum of positive terms
+        var near = dsub(near_end, dmul(whole, sd_expm1(dneg(dmul(span, quantile_node(-j)[0])))))
+        var far = dadd(far_cut, dmul(scale, rise))
+        var value = _stable_value[WHAT](near if leftwards else far, far if leftwards else near, log_z, s)
+        total = dadd(total, dmul(dmul(node[1], dadd(D64_ONE, rise)), value))
+        mass = dadd(mass, node[1])
+    return ddiv(dmul(dmul(scale, span), total), mass)
+
+
 def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
-    """The integral over (0, L) of WHAT, log h = log_z + log V, cut where h = 1 (at the end where h is least, when it never is)."""
+    """The integral over (0, L) of WHAT, log h = log_z + log V, cut where h = 1 (at the end where h is nearest 1, when it never is).
+    Each side runs to where nothing is left of e^-h (above the cut) or of h (below it); past that the tails' integrands are 0 or 1:
+    the length on that side stands for them."""
     if not dgt(s.length, D64_ZERO):
         return D64_ZERO
     var rising = dle(s.alpha, D64_ONE)
     # the cut over the log odds of a / L
-    var lo = dneg(dfrom_int(700))
-    var hi = dfrom_int(700)
+    var lo = dneg(dfrom_int(_STABLE_END))
+    var hi = dfrom_int(_STABLE_END)
     for _ in range(64):  # small-loop(the bisection of one scalar)
         var mid = dmul(D64_HALF, dadd(lo, hi))
-        var a = dmul(s.length, sd_expit(mid))
-        var b = dmul(s.length, sd_expit(dneg(mid)))
-        var above = dgt(dadd(log_z, _stable_log_v(a, b, s)), D64_ZERO)
+        var above = dgt(_stable_log_h(mid, log_z, s), D64_ZERO)
         if above == rising:
             hi = mid
         else:
@@ -611,17 +685,43 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
     var cut = dmul(D64_HALF, dadd(lo, hi))
     var left = dmul(s.length, sd_expit(cut))
     var right = dmul(s.length, sd_expit(dneg(cut)))
-    var one = D64_ZERO
-    var two = D64_ZERO
-    var mass = D64_ZERO
-    for j in range(-QUANTILE_LOW, QUANTILE_HIGH + 1):  # small-loop(the rule's fixed nodes, from the cut outwards on both sides)
-        var node = quantile_node(j)
-        var rest = quantile_node(-j)[0]
-        mass = dadd(mass, node[1])
-        # left of the cut: a = left (1 - s), b = right + left s; right of it the mirror
-        one = dadd(one, dmul(node[1], _stable_value[WHAT](dmul(left, rest), dadd(right, dmul(left, node[0])), log_z, s)))
-        two = dadd(two, dmul(node[1], _stable_value[WHAT](dadd(left, dmul(right, node[0])), dmul(right, rest), log_z, s)))
-    return ddiv(dadd(dmul(left, one), dmul(right, two)), mass)
+    var above_cut = right if rising else left  # the length on which h is above 1
+    var below_cut = left if rising else right
+    # log h's rate over the log odds at the cut (8192 = 1 / (2 probes)), and the distance in which h changes by a factor e
+    var slope = dmul(dfrom_int(8192), dabs(dsub(_stable_log_h(dadd(cut, _STABLE_PROBE), log_z, s),
+                                                _stable_log_h(dsub(cut, _STABLE_PROBE), log_z, s))))
+    var width = ddiv(ddiv(dmul(left, right), s.length), slope)
+    if dgt(slope, _STABLE_STEEP):
+        # log h is a line across the transition to 1 / slope of its width, and rounding would blur the nodes there. Over log h the
+        # integral of h e^-h is 1, that of e^-h above the cut less that of 1 - e^-h below it -gamma
+        comptime if WHAT == SI_DENSITY:
+            return width
+        elif WHAT == SI_FALL:
+            return dsub(below_cut, dmul(_EULER, width))
+        else:
+            return dadd(above_cut, dmul(_EULER, width))
+    var level = _stable_log_h(cut, log_z, s)
+    if dgt(level, dfrom_int(7)):  # h is above e^7 everywhere
+        return s.length if WHAT == SI_REST else D64_ZERO
+    # above the cut to e^-54 = 1e-23 of the largest e^-h. Below it h falls at least as the power p = 1 / |1 - 1 / alpha| or
+    # 1 / (1 - alpha) of the distance, or faster: cut where h is e^(-42 p / (p - 1)), the integral has lost e^-42 of itself
+    var more = dsub(dlog(dadd(dexp(level), dfrom_int(54))), level)
+    var less = dmul(dfrom_int(42), dmax(s.alpha, ddiv(D64_ONE, s.alpha)))
+    var high_end = _stable_reach(cut, level, slope, more, rising, log_z, s)
+    var low_end = _stable_reach(cut, level, slope, less, not rising, log_z, s)
+    # what lies past the two ends
+    var high_rest = dmul(s.length, sd_expit(dneg(high_end) if rising else high_end))
+    var low_rest = dmul(s.length, sd_expit(low_end if rising else dneg(low_end)))
+    comptime ABOVE = SI_DENSITY if WHAT == SI_DENSITY else SI_FALL
+    comptime BELOW = SI_DENSITY if WHAT == SI_DENSITY else SI_REST
+    var high = _stable_side[ABOVE](above_cut, high_rest, below_cut, not rising, width, log_z, s)
+    var low = _stable_side[BELOW](below_cut, low_rest, above_cut, rising, width, log_z, s)
+    comptime if WHAT == SI_DENSITY:
+        return dadd(high, low)
+    elif WHAT == SI_FALL:
+        return dadd(dsub(below_cut, low), high)
+    else:
+        return dadd(dsub(above_cut, high), low)
 
 
 @always_inline
@@ -711,14 +811,14 @@ def stable_logpdf(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
 
 
 def landau_tail(x: D64, upper: Bool) -> D64:
-    """landau: alpha = 1, beta = 1, log h = log(pi / 2) - x + log V."""
-    var s = StableShape(D64_ONE, D64_ONE)
-    var level = dsub(_LOG_HALF_PI, x)
-    return dmin(D64_ONE, ddiv(_stable_integral[SI_REST](level, s) if upper else _stable_integral[SI_FALL](level, s), _PI))
+    """landau as SciPy computes it, levy_stable's law at alpha = 1, beta = 1 (the characteristic function
+    exp(-|t| - (2 i / pi) t log|t|), Boost's landau_distribution(0, 1)). Landau's own variable lambda, whose density is the integral
+    SciPy's page prints, is pi x / 2 + log(pi / 2)."""
+    return stable_tail(x, D64_ONE, D64_ONE, D64_ZERO, upper)
 
 
 def landau_logpdf(x: D64) -> D64:
-    return dsub(dlog(_stable_integral[SI_DENSITY](dsub(_LOG_HALF_PI, x), StableShape(D64_ONE, D64_ONE))), _LOG_PI)
+    return stable_logpdf(x, D64_ONE, D64_ONE, D64_ZERO)
 
 
 # ================================================================ irwinhall
