@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1036386000356689066;
+pub const SCHEMA_HASH: i64 = 714804899886988378;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -39146,7 +39146,7 @@ impl PoissonDisk {
 }
 
 crate::runtime::estimator_type! {
-    /// A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
+    /// A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible, finite_diff_rel_step): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
     NonlinearConstraint,
     /// The builder of [`NonlinearConstraint`]: one setter per parameter of the Python class `NonlinearConstraint`.
     NonlinearConstraintBuilder, c"NonlinearConstraint", plain
@@ -39157,9 +39157,10 @@ impl NonlinearConstraintBuilder {
         #[doc = " The constrained values, a function of the variables. Python default: `None`; required."] fun(impl Into<Value>) c"fun" => |value| value.into();
         #[doc = " The lower side, one number or one a value of fun; -inf (or None) is no lower side. Python default: `None`."] lb(impl Into<Value>) c"lb" => |value| value.into();
         #[doc = " The upper side, likewise; inf (or None) is no upper side. Python default: `None`."] ub(impl Into<Value>) c"ub" => |value| value.into();
-        #[doc = " None: the program's own Jacobian, exact. SciPy's default '2-point' and its '3-point' and 'cs' are finite differences of fun, and are refused: the default here is the exact one. Python default: `None`."] jac(Option<&str>) c"jac" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " None: the program's own second derivatives, exact, which 'trust-constr' reads. SciPy's default keeps an approximation by BFGS, and its '2-point', '3-point' and 'cs' difference the Jacobian: those words are refused. Python default: `None`."] hess(Option<&str>) c"hess" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The Jacobian of fun. '2-point' (SciPy's default) and '3-point': forward and central differences of fun in float32, whose steps for each variable are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, or finite_diff_rel_step's; beside a bound they stay inside it ('SLSQP': every bound; 'trust-constr': the bounds that Bounds' keep_feasible holds). 'exact': the program's own Jacobian, which is more accurate (what a function given as jac is in SciPy). 'cs', the complex step, has no step error in float32, so it is computed as the exact Jacobian. 'trust-constr' and 'SLSQP' read it, and the local searches of shgo and differential_evolution; 'COBYLA' and 'COBYQA' use no derivative. Python default: `'2-point'`."] jac(&str) c"jac" => |value| Value::Text(value.to_owned());
+        #[doc = " The second derivatives weighted by the multipliers, which 'trust-constr' alone reads (another method says so, as SciPy's). None (SciPy's BFGS()) or 'BFGS', and 'SR1': a matrix kept by that quasi-Newton formula, updated at every point the solve evaluates. An object optimize.BFGS(...) or optimize.SR1(...) gives the formula's settings (its attribute strategy, as an array, does the same). 'exact': the program's own second derivatives (what a function given as hess is in SciPy). '2-point' and '3-point': forward and central differences of the Jacobian's product with the multipliers, along each direction; with jac a difference too they are refused, as in SciPy. 'cs' has no step error in float32, so it is computed as the exact one. Python default: `None`."] hess(impl Into<Value>) c"hess" => |value| value.into();
         #[doc = " True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Python default: `None`."] keep_feasible(impl Into<Value>) c"keep_feasible" => |value| value.into();
+        #[doc = " The steps of jac's differences relative to |x|, one number or one a variable (None, or a step that does not move x: the default steps); for hess '2-point' and '3-point' one number, the length of the step along a direction. 'trust-constr' reads it; the other methods do not and say so, as SciPy's. Python default: `None`."] finite_diff_rel_step(impl Into<Value>) c"finite_diff_rel_step" => |value| value.into();
     }
 
 }

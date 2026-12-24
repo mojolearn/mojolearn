@@ -5,8 +5,8 @@ function varargout = fsolve(varargin)
 %     x0: an array (F32).
 %     diag: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes n values and answers n (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
-%     fprime: None or True: the program's own Jacobian, exact, either way (bool|None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
+%     fprime: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences (bool|None, default null).
 %     full_output: Return infodict's values, ier and mesg after the root (bool, default false).
 %     col_deriv: How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing (bool, default 0).
 %     xtol: The relative change of x at which the solve has converged, nonnegative (float, default 1.49012e-08).

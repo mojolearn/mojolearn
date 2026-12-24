@@ -1,5 +1,5 @@
 function varargout = correlation_lags(varargin)
-%CORRELATION_LAGS  The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
+%CORRELATION_LAGS  The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64: a run of whole numbers written out on the CPU whatever device is given; no array of data is involved. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
 %   [lags] = mojolearn.signal.correlation_lags(in1_len, in2_len, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     in1_len: The length of the first input (int, required).

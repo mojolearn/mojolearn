@@ -6,7 +6,7 @@ function varargout = ppoly_roots(varargin)
 %     x: an array (F64).
 %     y: The value sought (float, default 0.0).
 %     discontinuity: Count a jump across the value as a root (bool, default true).
-%     extrapolate: Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as in SciPy (False: the roots of one period) (bool|str|None, default null).
+%     extrapolate: Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as SciPy's code takes it (bool('periodic'); its text says that it works as False does). False: the roots between the first and the last breakpoint, one period (bool|str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: roots
 %

@@ -4,7 +4,7 @@ function varargout = root_scalar(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     bracket: an array (F32), optional.
 %     f: The function: a UserObjective whose program takes one value and answers one (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of f, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order; the variable is the input before them (float|tuple|list|array|None, default null).
 %     method: 'brentq', 'brenth', 'bisect', 'ridder', 'toms748', 'newton', 'secant', 'halley' or None: 'brentq' with bracket, else 'halley' with both derivatives, 'newton' with fprime or without x1, 'secant' with x1 (str|None, default null).
 %     fprime: The derivative: True for f's own (its program differentiated), or a UserObjective of its own (bool|estimator|None, default null).
 %     fprime2: The second derivative ('halley'): a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective) (bool|estimator|None, default null).

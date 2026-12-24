@@ -9449,7 +9449,7 @@ func IntegrateFixedQuadDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateTanhsinh = &function{path: "integrate.tanhsinh"}
 
-// IntegrateTanhsinh is integrate.tanhsinh: Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: log, preserve_shape and callback take only their defaults, and kwargs only None.
+// IntegrateTanhsinh is integrate.tanhsinh: Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: callback and kwargs take only None.
 // Its arrays: a (F64); b (F64); args (F64, nil: not given).
 // Its options: IntegrateTanhsinhF, IntegrateTanhsinhKwargs, IntegrateTanhsinhLog, IntegrateTanhsinhMaxlevel, IntegrateTanhsinhMinlevel, IntegrateTanhsinhAtol, IntegrateTanhsinhRtol, IntegrateTanhsinhPreserveShape, IntegrateTanhsinhCallback, IntegrateTanhsinhDevice.
 // It returns the function's outputs by name: success (data), status (data), integral (data), error (data), maxlevel (data), nfev (data).
@@ -9466,7 +9466,7 @@ func IntegrateTanhsinhFNone() Option { return With("f", None()) }
 // IntegrateTanhsinhKwargs sets kwargs (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: args gives the program's inputs in their order. Default: None.
 func IntegrateTanhsinhKwargs(v Value) Option { return With("kwargs", v) }
 
-// IntegrateTanhsinhLog sets log: Must be False: the program answers the integrand, not its logarithm. Default: False.
+// IntegrateTanhsinhLog sets log: The program answers the logarithm of the integrand; atol, rtol, integral and error are logarithms too: for values too small or too large for float64. The integrand itself is positive. The integral is complex128 when b is below a somewhere: a negative one's logarithm has the imaginary part pi. Default: False.
 func IntegrateTanhsinhLog(v bool) Option { return With("log", Bool(v)) }
 
 // IntegrateTanhsinhMaxlevel sets maxlevel: The last level, at most 22; None is 10. Level 0 has 18 abscissas, each later one doubles them. Default: None.
@@ -9478,19 +9478,19 @@ func IntegrateTanhsinhMaxlevelNone() Option { return With("maxlevel", None()) }
 // IntegrateTanhsinhMinlevel sets minlevel: The level of the first estimate. Default: 2.
 func IntegrateTanhsinhMinlevel(v int64) Option { return With("minlevel", Int(v)) }
 
-// IntegrateTanhsinhAtol sets atol: The absolute tolerance; None is 0. Default: None.
+// IntegrateTanhsinhAtol sets atol: The absolute tolerance; None is 0 (with log -inf, its logarithm). Default: None.
 func IntegrateTanhsinhAtol(v float64) Option { return With("atol", Float(v)) }
 
 // IntegrateTanhsinhAtolNone sets atol to None.
 func IntegrateTanhsinhAtolNone() Option { return With("atol", None()) }
 
-// IntegrateTanhsinhRtol sets rtol: The relative tolerance; None is 1.8e-12. Default: None.
+// IntegrateTanhsinhRtol sets rtol: The relative tolerance; None is 1.8e-12 (with log -27.03, its logarithm). Default: None.
 func IntegrateTanhsinhRtol(v float64) Option { return With("rtol", Float(v)) }
 
 // IntegrateTanhsinhRtolNone sets rtol to None.
 func IntegrateTanhsinhRtolNone() Option { return With("rtol", None()) }
 
-// IntegrateTanhsinhPreserveShape sets preserve_shape: Must be False: the program takes one x. Default: False.
+// IntegrateTanhsinhPreserveShape sets preserve_shape: The program answers several values at one x, a vector or a matrix, and each is an integral of its own, which ends at a level of its own: the answers have the values' shape, broadcast with a, b and the arrays of args. Default: False.
 func IntegrateTanhsinhPreserveShape(v bool) Option { return With("preserve_shape", Bool(v)) }
 
 // IntegrateTanhsinhCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
@@ -9504,7 +9504,7 @@ func IntegrateTanhsinhDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateNsum = &function{path: "integrate.nsum"}
 
-// IntegrateNsum is integrate.nsum: Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Differences from SciPy: log takes only False and kwargs only None.
+// IntegrateNsum is integrate.nsum: Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Difference from SciPy: kwargs takes only None.
 // Its arrays: a (F64); b (F64); step (F64, nil: not given); args (F64, nil: not given).
 // Its options: IntegrateNsumF, IntegrateNsumKwargs, IntegrateNsumLog, IntegrateNsumMaxterms, IntegrateNsumTolerances, IntegrateNsumDevice.
 // It returns the function's outputs by name: sum (data), error (data), status (data), success (data), nfev (data).
@@ -9521,7 +9521,7 @@ func IntegrateNsumFNone() Option { return With("f", None()) }
 // IntegrateNsumKwargs sets kwargs (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: args gives the program's inputs in their order. Default: None.
 func IntegrateNsumKwargs(v Value) Option { return With("kwargs", v) }
 
-// IntegrateNsumLog sets log: Must be False: the program answers the terms, not their logarithms. Default: False.
+// IntegrateNsumLog sets log: The program answers the logarithms of the terms; the tolerances, sum and error are logarithms too: for terms too small or too large for float64. Default: False.
 func IntegrateNsumLog(v bool) Option { return With("log", Bool(v)) }
 
 // IntegrateNsumMaxterms sets maxterms: The most terms summed one by one. Default: 1048576.
@@ -9630,7 +9630,7 @@ func IntegrateSolveBvpDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateNewtonCotes = &function{path: "integrate.newton_cotes"}
 
-// IntegrateNewtonCotes is integrate.newton_cotes: The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table, made on the CPU for every device.
+// IntegrateNewtonCotes is integrate.newton_cotes: The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table of numbers, computed on the CPU whatever device is given: no array of data is involved.
 // Its options: IntegrateNewtonCotesRn, IntegrateNewtonCotesEqual, IntegrateNewtonCotesDevice.
 // It returns the function's outputs by name: an (data), B (data).
 func IntegrateNewtonCotes(opts ...Option) (Outputs, error) {
@@ -9651,7 +9651,7 @@ func IntegrateNewtonCotesDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateLebedevRule = &function{path: "integrate.lebedev_rule"}
 
-// IntegrateLebedevRule is integrate.lebedev_rule: Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.
+// IntegrateLebedevRule is integrate.lebedev_rule: Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table of constants, written out on the CPU whatever device is given: no array of data is involved.
 // Its options: IntegrateLebedevRuleN, IntegrateLebedevRuleDevice.
 // It returns the function's outputs by name: x (data), w (data).
 func IntegrateLebedevRule(opts ...Option) (Outputs, error) {
@@ -10405,7 +10405,7 @@ func InterpolateMakeSplprepDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateSplprep = &function{path: "interpolate.splprep"}
 
-// InterpolateSplprep is interpolate.splprep: The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+// InterpolateSplprep is interpolate.splprep: The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
 // Its arrays: x (F64, or several as Coordinates(x, y)); w (F64, nil: not given); u (F64, nil: not given); t (F64, nil: not given).
 // Its options: InterpolateSplprepUb, InterpolateSplprepUe, InterpolateSplprepK, InterpolateSplprepTask, InterpolateSplprepS, InterpolateSplprepFullOutput, InterpolateSplprepNest, InterpolateSplprepPer, InterpolateSplprepQuiet, InterpolateSplprepDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), u (data), fp (data).
@@ -10442,7 +10442,7 @@ func InterpolateSplprepS(v float64) Option { return With("s", Float(v)) }
 // InterpolateSplprepSNone sets s to None.
 func InterpolateSplprepSNone() Option { return With("s", None()) }
 
-// InterpolateSplprepFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): fp is always answered: the value does not change the result. Default: 0.
+// InterpolateSplprepFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): Whether fp is answered after u. Default: 0.
 func InterpolateSplprepFullOutput(v Value) Option { return With("full_output", v) }
 
 // InterpolateSplprepNest sets nest: Stop once there are this many knots, at least 2 (k + 1); None is no limit. Default: None.
@@ -11064,7 +11064,7 @@ func InterpolatePpolyRootsY(v float64) Option { return With("y", Float(v)) }
 // InterpolatePpolyRootsDiscontinuity sets discontinuity: Count a jump across the value as a root. Default: True.
 func InterpolatePpolyRootsDiscontinuity(v bool) Option { return With("discontinuity", Bool(v)) }
 
-// InterpolatePpolyRootsExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as in SciPy (False: the roots of one period). One of 'periodic'. Default: None.
+// InterpolatePpolyRootsExtrapolate sets extrapolate (bool|str|None: give a Value, such as Int, Float, Str, Dict or None): Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as SciPy's code takes it (bool('periodic'); its text says that it works as False does). False: the roots between the first and the last breakpoint, one period. One of 'periodic'. Default: None.
 func InterpolatePpolyRootsExtrapolate(v Value) Option { return With("extrapolate", v) }
 
 // InterpolatePpolyRootsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -11770,7 +11770,7 @@ var fnInterpolateSplint = &function{path: "interpolate.splint"}
 // InterpolateSplint is interpolate.splint: The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
 // Its arrays: t (F64); c (F64).
 // Its options: InterpolateSplintA, InterpolateSplintB, InterpolateSplintK, InterpolateSplintFullOutput, InterpolateSplintExtrapolate, InterpolateSplintDevice.
-// It returns the function's outputs by name: integral (data).
+// It returns the function's outputs by name: integral (data), wrk (data).
 func InterpolateSplint(t Array, c Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateSplint.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
 }
@@ -11784,7 +11784,7 @@ func InterpolateSplintB(v float64) Option { return With("b", Float(v)) }
 // InterpolateSplintK sets k: The degree (the third item of Python's tck). Required.
 func InterpolateSplintK(v int64) Option { return With("k", Int(v)) }
 
-// InterpolateSplintFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): 0 only: the integral alone. Default: 0.
+// InterpolateSplintFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): Whether the integral of each B-spline between a and b is answered too (SciPy's wrk). Default: 0.
 func InterpolateSplintFullOutput(v Value) Option { return With("full_output", v) }
 
 // InterpolateSplintExtrapolate sets extrapolate (bool|str: give a Value, such as Int, Float, Str, Dict or None): What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate). One of 'periodic'. Default: False.
@@ -11997,7 +11997,7 @@ func InterpolateMakeSmoothingSplineDeviceNone() Option { return With("device", N
 
 var fnInterpolateSplrep = &function{path: "interpolate.splrep"}
 
-// InterpolateSplrep is interpolate.splrep: The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length) and the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
+// InterpolateSplrep is interpolate.splrep: The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length), and with full_output=1 the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
 // Its arrays: x (F64); y (F64); w (F64, nil: not given); t (F64, nil: not given).
 // Its options: InterpolateSplrepXb, InterpolateSplrepXe, InterpolateSplrepK, InterpolateSplrepTask, InterpolateSplrepS, InterpolateSplrepFullOutput, InterpolateSplrepPer, InterpolateSplrepQuiet, InterpolateSplrepDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), residual (data).
@@ -12029,7 +12029,7 @@ func InterpolateSplrepS(v float64) Option { return With("s", Float(v)) }
 // InterpolateSplrepSNone sets s to None.
 func InterpolateSplrepSNone() Option { return With("s", None()) }
 
-// InterpolateSplrepFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): The residual is always answered: the value does not change the result. Default: 0.
+// InterpolateSplrepFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): Whether the weighted sum of squared residuals is answered after t, c and k; 0 answers these three alone (SciPy's tck). Default: 0.
 func InterpolateSplrepFullOutput(v Value) Option { return With("full_output", v) }
 
 // InterpolateSplrepPer sets per (int|bool: give a Value, such as Int, Float, Str, Dict or None): Whether the spline is periodic, with period x[-1] - x[0]; xb and xe are then not taken. Default: 0.
@@ -12150,7 +12150,7 @@ func InterpolateLsqUnivariateSplineFitDeviceNone() Option { return With("device"
 
 var fnInterpolateBisplrep = &function{path: "interpolate.bisplrep"}
 
-// InterpolateBisplrep is interpolate.bisplrep: A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck) and fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
+// InterpolateBisplrep is interpolate.bisplrep: A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck), and with full_output=1 fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
 // Its arrays: x (F64); y (F64); z (F64); w (F64, nil: not given); tx (F64, nil: not given); ty (F64, nil: not given).
 // Its options: InterpolateBisplrepXb, InterpolateBisplrepXe, InterpolateBisplrepYb, InterpolateBisplrepYe, InterpolateBisplrepKx, InterpolateBisplrepKy, InterpolateBisplrepTask, InterpolateBisplrepS, InterpolateBisplrepEps, InterpolateBisplrepFullOutput, InterpolateBisplrepNxest, InterpolateBisplrepNyest, InterpolateBisplrepQuiet, InterpolateBisplrepDevice.
 // It returns the function's outputs by name: tx (data), ty (data), c (data), kx (data), ky (data), fp (data).
@@ -12200,7 +12200,7 @@ func InterpolateBisplrepSNone() Option { return With("s", None()) }
 // InterpolateBisplrepEps sets eps: The threshold of the rank, between 0 and 1: a combination of coefficients that the data determine less than this part as well as the mean one stays 0. It counts from about 1e-6 on, below which this method cannot tell. Default: 1e-16.
 func InterpolateBisplrepEps(v float64) Option { return With("eps", Float(v)) }
 
-// InterpolateBisplrepFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): fp is always answered: the value does not change the result. Default: 0.
+// InterpolateBisplrepFullOutput sets full_output (int|bool: give a Value, such as Int, Float, Str, Dict or None): Whether fp is answered after ky; 0 answers SciPy's tck alone. Default: 0.
 func InterpolateBisplrepFullOutput(v Value) Option { return With("full_output", v) }
 
 // InterpolateBisplrepNxest sets nxest: The most knots of the first axis; None is kx + sqrt(m / 2), or kx + sqrt(3 m) for s=0. Default: None.
@@ -24990,7 +24990,7 @@ func OptimizeMilpDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 
-// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr keeps scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 // Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, nil: not given); hessInv0 (F32, nil: not given); direc (F32, nil: not given); scale (F32, nil: not given); offset (F32, nil: not given); initialSimplex (F32, nil: not given); hessInitMatrix (F32, nil: not given); hessStrategy (F64, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
 // Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeEqConstraint, OptimizeMinimizeIneqConstraint, OptimizeMinimizeHessExceptionStrategy, OptimizeMinimizeHessMinCurvature, OptimizeMinimizeHessMinDenominator, OptimizeMinimizeHessInitScale, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
 // It returns the function's outputs by name: x (data), jac (data), grad (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), hess_inv (data), direc (data), nhev (data), hess (data), cg_niter (data), optimality (data), constr_violation (data), maxcv (data), tr_radius (data), constr_penalty (data), barrier_parameter (data), digest_ (data), training_digest_ (data).
@@ -25019,7 +25019,7 @@ func OptimizeMinimizeJac(v bool) Option { return With("jac", Bool(v)) }
 // OptimizeMinimizeJacNone sets jac to None.
 func OptimizeMinimizeJacNone() Option { return With("jac", None()) }
 
-// OptimizeMinimizeHess sets hess: SciPy's Hessian of the objective. None: the objective's own, exact. '2-point', '3-point' and 'cs' (SciPy's finite differences of the gradient) are refused: give None. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's). One of 'BFGS', 'SR1', '2-point', '3-point', 'cs'. Default: None.
+// OptimizeMinimizeHess sets hess: SciPy's Hessian of the objective, for 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and 'trust-constr' (another method says that it does not read it). None: the objective's own, exact ('Newton-CG' takes forward differences of the gradient along each direction, as SciPy's). The words are approximations, which 'dogleg' and 'trust-exact' refuse, as SciPy's do. '2-point' and '3-point': forward and central differences of the gradient in float32, whose steps are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, less accurate than None. 'cs', the complex step, has no step error in float32, so it is computed as the exact Hessian. 'BFGS' or 'SR1': the matrix is kept by that formula from the gradients instead, at every point the solve evaluates, a line search's trials and steps that are not taken too, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's). One of 'BFGS', 'SR1', '2-point', '3-point', 'cs'. Default: None.
 func OptimizeMinimizeHess(v string) Option { return With("hess", Str(v)) }
 
 // OptimizeMinimizeHessNone sets hess to None.
@@ -25153,7 +25153,7 @@ func OptimizeDifferentialEvolutionFunc(v Estimator) Option { return With("func",
 // OptimizeDifferentialEvolutionFuncNone sets func to None.
 func OptimizeDifferentialEvolutionFuncNone() Option { return With("func", None()) }
 
-// OptimizeDifferentialEvolutionArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeDifferentialEvolutionArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy. Default: None.
 func OptimizeDifferentialEvolutionArgs(v Value) Option { return With("args", v) }
 
 // OptimizeDifferentialEvolutionStrategy sets strategy: The mutation and the crossover: 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'rand2bin', 'rand2exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin' or 'best2exp'. One of 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin', 'best2exp', 'rand2bin', 'rand2exp'. Default: 'best1bin'.
@@ -25240,7 +25240,7 @@ func OptimizeDualAnnealingFunc(v Estimator) Option { return With("func", Nested(
 // OptimizeDualAnnealingFuncNone sets func to None.
 func OptimizeDualAnnealingFuncNone() Option { return With("func", None()) }
 
-// OptimizeDualAnnealingArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeDualAnnealingArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy. Default: None.
 func OptimizeDualAnnealingArgs(v Value) Option { return With("args", v) }
 
 // OptimizeDualAnnealingMaxiter sets maxiter: The annealing steps, at least 0; each evaluates 2 n points. Default: 1000.
@@ -25401,7 +25401,7 @@ func OptimizeShgoFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeShgoFuncNone sets func to None.
 func OptimizeShgoFuncNone() Option { return With("func", None()) }
 
-// OptimizeShgoArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeShgoArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy. Default: None.
 func OptimizeShgoArgs(v Value) Option { return With("args", v) }
 
 // OptimizeShgoConstraintsFun sets constraints_fun: The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint. Default: None.
@@ -25465,7 +25465,7 @@ func OptimizeDirectFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeDirectFuncNone sets func to None.
 func OptimizeDirectFuncNone() Option { return With("func", None()) }
 
-// OptimizeDirectArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeDirectArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy. Default: None.
 func OptimizeDirectArgs(v Value) Option { return With("args", v) }
 
 // OptimizeDirectEps sets eps: The least relative gain a rectangle must promise to be divided: larger searches more widely. Default: 0.0001.
@@ -25529,7 +25529,7 @@ func OptimizeBruteFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeBruteFuncNone sets func to None.
 func OptimizeBruteFuncNone() Option { return With("func", None()) }
 
-// OptimizeBruteArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeBruteArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy. Default: None.
 func OptimizeBruteArgs(v Value) Option { return With("args", v) }
 
 // OptimizeBruteNs sets Ns: The points of an axis given by its two ends, at least 1. Default: 20.
@@ -25635,7 +25635,7 @@ func OptimizeLeastSquaresMaxNfevNone() Option { return With("max_nfev", None()) 
 // OptimizeLeastSquaresVerbose sets verbose: Must be 0. Default: 0.
 func OptimizeLeastSquaresVerbose(v int64) Option { return With("verbose", Int(v)) }
 
-// OptimizeLeastSquaresArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of fun: a program holds its own data, so only None is taken. Default: None.
+// OptimizeLeastSquaresArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of fun: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeLeastSquaresArgs(v Value) Option { return With("args", v) }
 
 // OptimizeLeastSquaresKwargs sets kwargs (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's keyword arguments of fun: only None is taken. Default: None.
@@ -25661,10 +25661,10 @@ func OptimizeLeastSquaresDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeCurveFit = &function{path: "optimize.curve_fit"}
 
-// OptimizeCurveFit is optimize.curve_fit: Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only; full_output=True is refused (least_squares on the residuals' program answers all of it). It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+// OptimizeCurveFit is optimize.curve_fit: Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
 // Its arrays: xdata (F32); ydata (F32); p0 (F32, nil: not given); sigma (F32, nil: not given); boundsLower (F32, nil: not given); boundsUpper (F32, nil: not given).
 // Its options: OptimizeCurveFitF, OptimizeCurveFitAbsoluteSigma, OptimizeCurveFitCheckFinite, OptimizeCurveFitMethod, OptimizeCurveFitJac, OptimizeCurveFitFullOutput, OptimizeCurveFitNanPolicy, OptimizeCurveFitFtol, OptimizeCurveFitXtol, OptimizeCurveFitGtol, OptimizeCurveFitMaxfev, OptimizeCurveFitXScale, OptimizeCurveFitLoss, OptimizeCurveFitFScale, OptimizeCurveFitNumericMode, OptimizeCurveFitDevice.
-// It returns the function's outputs by name: popt (data), pcov (data).
+// It returns the function's outputs by name: popt (data), pcov (data), nfev (data), fvec (data), mesg (data), ier (data).
 func OptimizeCurveFit(xdata Array, ydata Array, p0 Array, sigma Array, boundsLower Array, boundsUpper Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeCurveFit.call([]fnArray{{"xdata", xdata, rankAsGiven}, {"ydata", ydata, rankAsGiven}, {"p0", p0, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"bounds_lower", boundsLower, rankAsGiven}, {"bounds_upper", boundsUpper, rankAsGiven}}, opts)
 }
@@ -25693,7 +25693,7 @@ func OptimizeCurveFitMethodNone() Option { return With("method", None()) }
 // OptimizeCurveFitJac sets jac (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Jacobian of the model: the exact one of the program is always used, so only None is taken. Default: None.
 func OptimizeCurveFitJac(v Value) Option { return With("jac", v) }
 
-// OptimizeCurveFitFullOutput sets full_output: Must be False: least_squares returns the solve's details. Default: False.
+// OptimizeCurveFitFullOutput sets full_output: Whether nfev, fvec, mesg and ier are answered too (SciPy's infodict, mesg and ier). Default: False.
 func OptimizeCurveFitFullOutput(v bool) Option { return With("full_output", Bool(v)) }
 
 // OptimizeCurveFitNanPolicy sets nan_policy: With check_finite None or False: 'raise' refuses a NaN in the data; 'omit' leaves out every point whose ydata or xdata holds one (the program keeps its length: such a point gets the first kept point's data and the weight 0, so the model's value at one point must not depend on the others). None leaves NaN to check_finite. One of 'raise', 'omit'. Default: None.
@@ -26430,7 +26430,7 @@ func OptimizeBrenthA(v float64) Option { return With("a", Float(v)) }
 // OptimizeBrenthB sets b: The other end. Required.
 func OptimizeBrenthB(v float64) Option { return With("b", Float(v)) }
 
-// OptimizeBrenthArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeBrenthArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them. Default: None.
 func OptimizeBrenthArgs(v Value) Option { return With("args", v) }
 
 // OptimizeBrenthXtol sets xtol: The absolute tolerance on the root, positive. Default: 2e-12.
@@ -26481,7 +26481,7 @@ func OptimizeRidderA(v float64) Option { return With("a", Float(v)) }
 // OptimizeRidderB sets b: The other end. Required.
 func OptimizeRidderB(v float64) Option { return With("b", Float(v)) }
 
-// OptimizeRidderArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeRidderArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them. Default: None.
 func OptimizeRidderArgs(v Value) Option { return With("args", v) }
 
 // OptimizeRidderXtol sets xtol: The absolute tolerance on the root, positive. Default: 2e-12.
@@ -26513,7 +26513,7 @@ func OptimizeRidderDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeToms748 = &function{path: "optimize.toms748"}
 
-// OptimizeToms748 is optimize.toms748: Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k, the Newton-quadratic steps of an iteration, must be 1. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+// OptimizeToms748 is optimize.toms748: Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
 // Its options: OptimizeToms748F, OptimizeToms748A, OptimizeToms748B, OptimizeToms748Args, OptimizeToms748K, OptimizeToms748Xtol, OptimizeToms748Rtol, OptimizeToms748Maxiter, OptimizeToms748FullOutput, OptimizeToms748Disp, OptimizeToms748NumericMode, OptimizeToms748Device.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 func OptimizeToms748(opts ...Option) (Outputs, error) {
@@ -26532,10 +26532,10 @@ func OptimizeToms748A(v float64) Option { return With("a", Float(v)) }
 // OptimizeToms748B sets b: The other end. Required.
 func OptimizeToms748B(v float64) Option { return With("b", Float(v)) }
 
-// OptimizeToms748Args sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeToms748Args sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them. Default: None.
 func OptimizeToms748Args(v Value) Option { return With("args", v) }
 
-// OptimizeToms748K sets k: Must be 1. Default: 1.
+// OptimizeToms748K sets k: The interpolated points of an iteration, from 1 to 100 (more are taken as 100, with SciPy's warning); more of them save iterations and take more evaluations each. Default: 1.
 func OptimizeToms748K(v int64) Option { return With("k", Int(v)) }
 
 // OptimizeToms748Xtol sets xtol: The absolute tolerance on the root, positive. Default: 2e-12.
@@ -26581,7 +26581,7 @@ func OptimizeFminFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeFminFuncNone sets func to None.
 func OptimizeFminFuncNone() Option { return With("func", None()) }
 
-// OptimizeFminArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminXtol sets xtol: The tolerance on x, as the method's option of minimize. Default: 0.0001.
@@ -26642,7 +26642,7 @@ func OptimizeFminPowellFunc(v Estimator) Option { return With("func", Nested(v))
 // OptimizeFminPowellFuncNone sets func to None.
 func OptimizeFminPowellFuncNone() Option { return With("func", None()) }
 
-// OptimizeFminPowellArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminPowellArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminPowellArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminPowellXtol sets xtol: The tolerance on x, as the method's option of minimize. Default: 0.0001.
@@ -26703,13 +26703,13 @@ func OptimizeFminBfgsF(v Estimator) Option { return With("f", Nested(v)) }
 // OptimizeFminBfgsFNone sets f to None.
 func OptimizeFminBfgsFNone() Option { return With("f", None()) }
 
-// OptimizeFminBfgsFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+// OptimizeFminBfgsFprime sets fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences. Default: None.
 func OptimizeFminBfgsFprime(v bool) Option { return With("fprime", Bool(v)) }
 
 // OptimizeFminBfgsFprimeNone sets fprime to None.
 func OptimizeFminBfgsFprimeNone() Option { return With("fprime", None()) }
 
-// OptimizeFminBfgsArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminBfgsArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminBfgsArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminBfgsGtol sets gtol: The gradient's norm at which the solve has converged. Default: 1e-05.
@@ -26782,13 +26782,13 @@ func OptimizeFminCgF(v Estimator) Option { return With("f", Nested(v)) }
 // OptimizeFminCgFNone sets f to None.
 func OptimizeFminCgFNone() Option { return With("f", None()) }
 
-// OptimizeFminCgFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+// OptimizeFminCgFprime sets fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences. Default: None.
 func OptimizeFminCgFprime(v bool) Option { return With("fprime", Bool(v)) }
 
 // OptimizeFminCgFprimeNone sets fprime to None.
 func OptimizeFminCgFprimeNone() Option { return With("fprime", None()) }
 
-// OptimizeFminCgArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminCgArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminCgArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminCgGtol sets gtol: The gradient's norm at which the solve has converged. Default: 1e-05.
@@ -26858,7 +26858,7 @@ func OptimizeFminNcgF(v Estimator) Option { return With("f", Nested(v)) }
 // OptimizeFminNcgFNone sets f to None.
 func OptimizeFminNcgFNone() Option { return With("f", None()) }
 
-// OptimizeFminNcgFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+// OptimizeFminNcgFprime sets fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences. Default: None.
 func OptimizeFminNcgFprime(v bool) Option { return With("fprime", Bool(v)) }
 
 // OptimizeFminNcgFprimeNone sets fprime to None.
@@ -26870,13 +26870,13 @@ func OptimizeFminNcgFhessP(v Value) Option { return With("fhess_p", v) }
 // OptimizeFminNcgFhess sets fhess (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Hessian: only None is taken. Default: None.
 func OptimizeFminNcgFhess(v Value) Option { return With("fhess", v) }
 
-// OptimizeFminNcgArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminNcgArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminNcgArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminNcgAvextol sets avextol: The mean change of a variable at which the solve has converged. Default: 1e-05.
 func OptimizeFminNcgAvextol(v float64) Option { return With("avextol", Float(v)) }
 
-// OptimizeFminNcgEpsilon sets epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing. Default: None.
+// OptimizeFminNcgEpsilon sets epsilon: The step of the differences of the gradient that give the Hessian's products, positive (SciPy's epsilon; its default, 1.49e-08, is below float32's precision). None is a step fitted to float32 and to the size of x. Default: None.
 func OptimizeFminNcgEpsilon(v float64) Option { return With("epsilon", Float(v)) }
 
 // OptimizeFminNcgEpsilonNone sets epsilon to None.
@@ -26934,13 +26934,13 @@ func OptimizeFminLBfgsBFunc(v Estimator) Option { return With("func", Nested(v))
 // OptimizeFminLBfgsBFuncNone sets func to None.
 func OptimizeFminLBfgsBFuncNone() Option { return With("func", None()) }
 
-// OptimizeFminLBfgsBFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+// OptimizeFminLBfgsBFprime sets fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences. Default: None.
 func OptimizeFminLBfgsBFprime(v bool) Option { return With("fprime", Bool(v)) }
 
 // OptimizeFminLBfgsBFprimeNone sets fprime to None.
 func OptimizeFminLBfgsBFprimeNone() Option { return With("fprime", None()) }
 
-// OptimizeFminLBfgsBArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminLBfgsBArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminLBfgsBArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminLBfgsBApproxGrad sets approx_grad: SciPy's switch to finite differences: the derivatives are exact, so it changes nothing. Default: 0.
@@ -27001,13 +27001,13 @@ func OptimizeFminTncFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeFminTncFuncNone sets func to None.
 func OptimizeFminTncFuncNone() Option { return With("func", None()) }
 
-// OptimizeFminTncFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+// OptimizeFminTncFprime sets fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences. Default: None.
 func OptimizeFminTncFprime(v bool) Option { return With("fprime", Bool(v)) }
 
 // OptimizeFminTncFprimeNone sets fprime to None.
 func OptimizeFminTncFprimeNone() Option { return With("fprime", None()) }
 
-// OptimizeFminTncArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminTncArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminTncArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminTncApproxGrad sets approx_grad: SciPy's switch to finite differences: the derivatives are exact, so it changes nothing. Default: 0.
@@ -27107,7 +27107,7 @@ func OptimizeFminSlsqpFIeqcons(v Estimator) Option { return With("f_ieqcons", Ne
 // OptimizeFminSlsqpFIeqconsNone sets f_ieqcons to None.
 func OptimizeFminSlsqpFIeqconsNone() Option { return With("f_ieqcons", None()) }
 
-// OptimizeFminSlsqpFprime sets fprime: None or True: the program's own derivative, exact, either way. Default: None.
+// OptimizeFminSlsqpFprime sets fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences. Default: None.
 func OptimizeFminSlsqpFprime(v bool) Option { return With("fprime", Bool(v)) }
 
 // OptimizeFminSlsqpFprimeNone sets fprime to None.
@@ -27119,7 +27119,7 @@ func OptimizeFminSlsqpFprimeEqcons(v Value) Option { return With("fprime_eqcons"
 // OptimizeFminSlsqpFprimeIeqcons sets fprime_ieqcons (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Jacobian of f_ieqcons: only None is taken; the program's own is used. Default: None.
 func OptimizeFminSlsqpFprimeIeqcons(v Value) Option { return With("fprime_ieqcons", v) }
 
-// OptimizeFminSlsqpArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminSlsqpArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminSlsqpArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminSlsqpIter sets iter: The most iterations. Default: 100.
@@ -27180,10 +27180,10 @@ func OptimizeFminCobylaCons(v Estimator) Option { return With("cons", Nested(v))
 // OptimizeFminCobylaConsNone sets cons to None.
 func OptimizeFminCobylaConsNone() Option { return With("cons", None()) }
 
-// OptimizeFminCobylaArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminCobylaArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminCobylaArgs(v Value) Option { return With("args", v) }
 
-// OptimizeFminCobylaConsargs sets consargs (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the constraints: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminCobylaConsargs sets consargs (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): The numbers for the last inputs of cons; None is args, and an empty tuple none. Default: None.
 func OptimizeFminCobylaConsargs(v Value) Option { return With("consargs", v) }
 
 // OptimizeFminCobylaRhobeg sets rhobeg: The first change of each variable, positive. Default: 1.0.
@@ -27237,7 +27237,7 @@ func OptimizeFminboundX1(v float64) Option { return With("x1", Float(v)) }
 // OptimizeFminboundX2 sets x2: Its upper end. Required.
 func OptimizeFminboundX2(v float64) Option { return With("x2", Float(v)) }
 
-// OptimizeFminboundArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFminboundArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFminboundArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFminboundXtol sets xtol: The absolute tolerance on x. Default: 1e-05.
@@ -27280,7 +27280,7 @@ func OptimizeBrentFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeBrentFuncNone sets func to None.
 func OptimizeBrentFuncNone() Option { return With("func", None()) }
 
-// OptimizeBrentArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeBrentArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeBrentArgs(v Value) Option { return With("args", v) }
 
 // OptimizeBrentTol sets tol: The relative tolerance on x (below 2.4e-7 it is taken as that). Default: 1.48e-08.
@@ -27320,7 +27320,7 @@ func OptimizeGoldenFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeGoldenFuncNone sets func to None.
 func OptimizeGoldenFuncNone() Option { return With("func", None()) }
 
-// OptimizeGoldenArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeGoldenArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeGoldenArgs(v Value) Option { return With("args", v) }
 
 // OptimizeGoldenTol sets tol: The relative tolerance on x (below 2.4e-7 it is taken as that). Default: 1.4901161193847656e-08.
@@ -27365,7 +27365,7 @@ func OptimizeBracketXa(v float64) Option { return With("xa", Float(v)) }
 // OptimizeBracketXb sets xb: The second point. Default: 1.0.
 func OptimizeBracketXb(v float64) Option { return With("xb", Float(v)) }
 
-// OptimizeBracketArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeBracketArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeBracketArgs(v Value) Option { return With("args", v) }
 
 // OptimizeBracketGrowLimit sets grow_limit: The most a step grows, in units of the last interval, positive. Default: 110.0.
@@ -27402,10 +27402,10 @@ func OptimizeLeastsqFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeLeastsqFuncNone sets func to None.
 func OptimizeLeastsqFuncNone() Option { return With("func", None()) }
 
-// OptimizeLeastsqArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeLeastsqArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeLeastsqArgs(v Value) Option { return With("args", v) }
 
-// OptimizeLeastsqDfun sets Dfun: None or True: the program's own Jacobian, exact, either way. Default: None.
+// OptimizeLeastsqDfun sets Dfun: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences. Default: None.
 func OptimizeLeastsqDfun(v bool) Option { return With("Dfun", Bool(v)) }
 
 // OptimizeLeastsqDfunNone sets Dfun to None.
@@ -27435,7 +27435,7 @@ func OptimizeLeastsqEpsfcn(v float64) Option { return With("epsfcn", Float(v)) }
 // OptimizeLeastsqEpsfcnNone sets epsfcn to None.
 func OptimizeLeastsqEpsfcnNone() Option { return With("epsfcn", None()) }
 
-// OptimizeLeastsqFactor sets factor: SciPy's bound of the first step: only 100, its default, is taken. Default: 100.
+// OptimizeLeastsqFactor sets factor: The bound of the first step, as a positive multiple of the length of diag times x0 (of 1 where that is 0); SciPy advises 0.1 to 100. Default: 100.
 func OptimizeLeastsqFactor(v float64) Option { return With("factor", Float(v)) }
 
 // OptimizeLeastsqNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -27663,13 +27663,13 @@ func OptimizeRootFun(v Estimator) Option { return With("fun", Nested(v)) }
 // OptimizeRootFunNone sets fun to None.
 func OptimizeRootFunNone() Option { return With("fun", None()) }
 
-// OptimizeRootArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeRootArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeRootArgs(v Value) Option { return With("args", v) }
 
 // OptimizeRootMethod sets method: 'hybr', 'lm', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. One of 'hybr', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing', 'df-sane', 'lm'. Default: 'hybr'.
 func OptimizeRootMethod(v string) Option { return With("method", Str(v)) }
 
-// OptimizeRootJac sets jac (estimator|bool|None: give a Value, such as Int, Float, Str, Dict or None): None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov'). Default: None.
+// OptimizeRootJac sets jac (estimator|bool|None: give a Value, such as Int, Float, Str, Dict or None): None, True or False: the program's own Jacobian, exact in every case, so False takes no differences ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov'). Default: None.
 func OptimizeRootJac(v Value) Option { return With("jac", v) }
 
 // OptimizeRootTol sets tol: SciPy's one tolerance: xtol for 'hybr', 'lm' and the Jacobian approximations, ftol for 'df-sane'. An option of the same name wins. Default: None.
@@ -27736,10 +27736,10 @@ func OptimizeFsolveFunc(v Estimator) Option { return With("func", Nested(v)) }
 // OptimizeFsolveFuncNone sets func to None.
 func OptimizeFsolveFuncNone() Option { return With("func", None()) }
 
-// OptimizeFsolveArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFsolveArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFsolveArgs(v Value) Option { return With("args", v) }
 
-// OptimizeFsolveFprime sets fprime: None or True: the program's own Jacobian, exact, either way. Default: None.
+// OptimizeFsolveFprime sets fprime: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences. Default: None.
 func OptimizeFsolveFprime(v bool) Option { return With("fprime", Bool(v)) }
 
 // OptimizeFsolveFprimeNone sets fprime to None.
@@ -27794,7 +27794,7 @@ func OptimizeFixedPointFunc(v Estimator) Option { return With("func", Nested(v))
 // OptimizeFixedPointFuncNone sets func to None.
 func OptimizeFixedPointFuncNone() Option { return With("func", None()) }
 
-// OptimizeFixedPointArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeFixedPointArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeFixedPointArgs(v Value) Option { return With("args", v) }
 
 // OptimizeFixedPointXtol sets xtol: The relative change of every variable at which it has converged, positive. Default: 1e-08.
@@ -27834,7 +27834,7 @@ func OptimizeMinimizeScalarFun(v Estimator) Option { return With("fun", Nested(v
 // OptimizeMinimizeScalarFunNone sets fun to None.
 func OptimizeMinimizeScalarFunNone() Option { return With("fun", None()) }
 
-// OptimizeMinimizeScalarArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeMinimizeScalarArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them. Default: None.
 func OptimizeMinimizeScalarArgs(v Value) Option { return With("args", v) }
 
 // OptimizeMinimizeScalarMethod sets method: 'brent', 'bounded', 'golden' or None: 'bounded' with bounds, else 'brent'. One of 'brent', 'Brent', 'bounded', 'Bounded', 'golden', 'Golden'. Default: None.
@@ -27880,7 +27880,7 @@ func OptimizeRootScalarF(v Estimator) Option { return With("f", Nested(v)) }
 // OptimizeRootScalarFNone sets f to None.
 func OptimizeRootScalarFNone() Option { return With("f", None()) }
 
-// OptimizeRootScalarArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeRootScalarArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of f, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order; the variable is the input before them. Default: None.
 func OptimizeRootScalarArgs(v Value) Option { return With("args", v) }
 
 // OptimizeRootScalarMethod sets method: 'brentq', 'brenth', 'bisect', 'ridder', 'toms748', 'newton', 'secant', 'halley' or None: 'brentq' with bracket, else 'halley' with both derivatives, 'newton' with fprime or without x1, 'secant' with x1. One of 'bisect', 'brentq', 'brenth', 'ridder', 'toms748', 'newton', 'secant', 'halley'. Default: None.
@@ -27961,7 +27961,7 @@ func OptimizeBrentqA(v float64) Option { return With("a", Float(v)) }
 // OptimizeBrentqB sets b: The other end. Required.
 func OptimizeBrentqB(v float64) Option { return With("b", Float(v)) }
 
-// OptimizeBrentqArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeBrentqArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them. Default: None.
 func OptimizeBrentqArgs(v Value) Option { return With("args", v) }
 
 // OptimizeBrentqXtol sets xtol: The absolute tolerance on the root, positive. Default: 2e-12.
@@ -28012,7 +28012,7 @@ func OptimizeBisectA(v float64) Option { return With("a", Float(v)) }
 // OptimizeBisectB sets b: The other end. Required.
 func OptimizeBisectB(v float64) Option { return With("b", Float(v)) }
 
-// OptimizeBisectArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeBisectArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them. Default: None.
 func OptimizeBisectArgs(v Value) Option { return With("args", v) }
 
 // OptimizeBisectXtol sets xtol: The absolute tolerance on the root, positive. Default: 2e-12.
@@ -28061,7 +28061,7 @@ func OptimizeNewtonFuncNone() Option { return With("func", None()) }
 // OptimizeNewtonFprime sets fprime (bool|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The derivative: True for func's own (its program differentiated), a UserObjective of its own, or None for the secant method. Default: None.
 func OptimizeNewtonFprime(v Value) Option { return With("fprime", v) }
 
-// OptimizeNewtonArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeNewtonArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of func, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order, the same for every start; the variable is the input before them. Default: None.
 func OptimizeNewtonArgs(v Value) Option { return With("args", v) }
 
 // OptimizeNewtonTol sets tol: The absolute change of the root at which a solve has converged, positive. Default: 1.48e-08.
@@ -28070,10 +28070,10 @@ func OptimizeNewtonTol(v float64) Option { return With("tol", Float(v)) }
 // OptimizeNewtonMaxiter sets maxiter: The most iterations, at least 1. Default: 50.
 func OptimizeNewtonMaxiter(v int64) Option { return With("maxiter", Int(v)) }
 
-// OptimizeNewtonFprime2 sets fprime2 (bool|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective). Default: None.
+// OptimizeNewtonFprime2 sets fprime2 (bool|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective). Without fprime the secant method runs and it is not read, as in SciPy. Default: None.
 func OptimizeNewtonFprime2(v Value) Option { return With("fprime2", v) }
 
-// OptimizeNewtonX1 sets x1: The secant method's second start, different from x0. Default: None.
+// OptimizeNewtonX1 sets x1: The secant method's second start, different from x0. With fprime another method runs and it is not read, as in SciPy. Default: None.
 func OptimizeNewtonX1(v float64) Option { return With("x1", Float(v)) }
 
 // OptimizeNewtonX1None sets x1 to None.
@@ -28168,7 +28168,7 @@ func OptimizeLineSearchF(v Estimator) Option { return With("f", Nested(v)) }
 // OptimizeLineSearchFNone sets f to None.
 func OptimizeLineSearchFNone() Option { return With("f", None()) }
 
-// OptimizeLineSearchMyfprime sets myfprime: None or True: the program's own gradient, exact, either way. Default: None.
+// OptimizeLineSearchMyfprime sets myfprime: None, True or False: the program's own gradient, exact in every case, so False takes no differences. Default: None.
 func OptimizeLineSearchMyfprime(v bool) Option { return With("myfprime", Bool(v)) }
 
 // OptimizeLineSearchMyfprimeNone sets myfprime to None.
@@ -28186,7 +28186,7 @@ func OptimizeLineSearchOldOldFval(v float64) Option { return With("old_old_fval"
 // OptimizeLineSearchOldOldFvalNone sets old_old_fval to None.
 func OptimizeLineSearchOldOldFvalNone() Option { return With("old_old_fval", None()) }
 
-// OptimizeLineSearchArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeLineSearchArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeLineSearchArgs(v Value) Option { return With("args", v) }
 
 // OptimizeLineSearchC1 sets c1: The constant of sufficient decrease, 0 < c1 < c2 < 1. Default: 0.0001.
@@ -28235,7 +28235,7 @@ func OptimizeApproxFprimeF(v Estimator) Option { return With("f", Nested(v)) }
 // OptimizeApproxFprimeFNone sets f to None.
 func OptimizeApproxFprimeFNone() Option { return With("f", None()) }
 
-// OptimizeApproxFprimeArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeApproxFprimeArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeApproxFprimeArgs(v Value) Option { return With("args", v) }
 
 // OptimizeApproxFprimeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -28272,7 +28272,7 @@ func OptimizeCheckGradGrad(v Estimator) Option { return With("grad", Nested(v)) 
 // OptimizeCheckGradGradNone sets grad to None.
 func OptimizeCheckGradGradNone() Option { return With("grad", None()) }
 
-// OptimizeCheckGradArgs sets args (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: a program holds its own data, so only None is taken. Default: None.
+// OptimizeCheckGradArgs sets args (float|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. Default: None.
 func OptimizeCheckGradArgs(v Value) Option { return With("args", v) }
 
 // OptimizeCheckGradDirection sets direction: 'all' variables, or one 'random' direction. One of 'all', 'random'. Default: 'all'.
@@ -28417,7 +28417,7 @@ func OptimizeQuadraticAssignmentDeviceNone() Option { return With("device", None
 
 var fnOptimizeBounds = &function{path: "optimize.Bounds"}
 
-// OptimizeBounds is optimize.Bounds: Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
+// OptimizeBounds is optimize.Bounds: Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Where keep_feasible is true for some variable the array is (n, 3), its third column 1 for such a variable: minimize's 'trust-constr' then accepts no iterate outside that variable's bounds; the other methods do not read it, as SciPy's. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
 // Its arrays: lb (F32, nil: not given); ub (F32, nil: not given).
 // Its options: OptimizeBoundsKeepFeasible, OptimizeBoundsDevice.
 // It returns the function's outputs by name: bounds (data).
@@ -28425,8 +28425,8 @@ func OptimizeBounds(lb Array, ub Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeBounds.call([]fnArray{{"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
 }
 
-// OptimizeBoundsKeepFeasible sets keep_feasible: Must be False: a method's own rule decides whether its iterates stay inside. Default: False.
-func OptimizeBoundsKeepFeasible(v bool) Option { return With("keep_feasible", Bool(v)) }
+// OptimizeBoundsKeepFeasible sets keep_feasible (bool|array|list|None: give a Value, such as Int, Float, Str, Dict or None): True, or one word a variable: 'trust-constr' keeps every iterate inside those bounds. None is SciPy's False. Default: None.
+func OptimizeBoundsKeepFeasible(v Value) Option { return With("keep_feasible", v) }
 
 // OptimizeBoundsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func OptimizeBoundsDevice(v string) Option { return With("device", Str(v)) }
@@ -31774,7 +31774,7 @@ func SignalIirnotchQ(v float64) Option { return With("Q", Float(v)) }
 // SignalIirnotchFs sets fs: The sampling frequency. Default: 2.0.
 func SignalIirnotchFs(v float64) Option { return With("fs", Float(v)) }
 
-// SignalIirnotchDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalIirnotchDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalIirnotchDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIirnotchDeviceNone sets device to None.
@@ -31798,7 +31798,7 @@ func SignalIirpeakQ(v float64) Option { return With("Q", Float(v)) }
 // SignalIirpeakFs sets fs: The sampling frequency. Default: 2.0.
 func SignalIirpeakFs(v float64) Option { return With("fs", Float(v)) }
 
-// SignalIirpeakDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalIirpeakDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalIirpeakDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIirpeakDeviceNone sets device to None.
@@ -31828,7 +31828,7 @@ func SignalIircombFs(v float64) Option { return With("fs", Float(v)) }
 // SignalIircombPassZero sets pass_zero: For 'notch', pass the frequency 0 (its teeth between the multiples); for 'peak', keep it. Default: False.
 func SignalIircombPassZero(v bool) Option { return With("pass_zero", Bool(v)) }
 
-// SignalIircombDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalIircombDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalIircombDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIircombDeviceNone sets device to None.
@@ -31867,7 +31867,7 @@ func SignalGammatoneFs(v float64) Option { return With("fs", Float(v)) }
 // SignalGammatoneFsNone sets fs to None.
 func SignalGammatoneFsNone() Option { return With("fs", None()) }
 
-// SignalGammatoneDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalGammatoneDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalGammatoneDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalGammatoneDeviceNone sets device to None.
@@ -31889,7 +31889,7 @@ func SignalFindfreqsN(v int64) Option { return With("N", Int(v)) }
 // SignalFindfreqsKind sets kind: 'ba': coefficients, 'zp': zeros and poles. One of 'ba', 'zp'. Default: 'ba'.
 func SignalFindfreqsKind(v string) Option { return With("kind", Str(v)) }
 
-// SignalFindfreqsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalFindfreqsDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalFindfreqsDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalFindfreqsDeviceNone sets device to None.
@@ -31925,7 +31925,7 @@ func SignalBandStopObjGstop(v float64) Option { return With("gstop", Float(v)) }
 // SignalBandStopObjType sets type: 'butter', 'cheby' or 'ellip'. One of 'butter', 'cheby', 'ellip'. Required.
 func SignalBandStopObjType(v string) Option { return With("type", Str(v)) }
 
-// SignalBandStopObjDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalBandStopObjDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalBandStopObjDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBandStopObjDeviceNone sets device to None.
@@ -31941,7 +31941,7 @@ func SignalAbcdNormalize(a Array, b Array, c Array, d Array, opts ...Option) (Ou
 	return fnSignalAbcdNormalize.call([]fnArray{{"A", a, rankAsGiven}, {"B", b, rankAsGiven}, {"C", c, rankAsGiven}, {"D", d, rankAsGiven}}, opts)
 }
 
-// SignalAbcdNormalizeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalAbcdNormalizeDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalAbcdNormalizeDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalAbcdNormalizeDeviceNone sets device to None.
@@ -31963,7 +31963,7 @@ func SignalChooseConvMethodMode(v string) Option { return With("mode", Str(v)) }
 // SignalChooseConvMethodMeasure sets measure: Must be False. Default: False.
 func SignalChooseConvMethodMeasure(v bool) Option { return With("measure", Bool(v)) }
 
-// SignalChooseConvMethodDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalChooseConvMethodDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalChooseConvMethodDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalChooseConvMethodDeviceNone sets device to None.
@@ -31982,7 +31982,7 @@ func SignalCztPoints(w Array, a Array, opts ...Option) (Outputs, error) {
 // SignalCztPointsM sets m: How many points. Required.
 func SignalCztPointsM(v int64) Option { return With("m", Int(v)) }
 
-// SignalCztPointsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalCztPointsDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalCztPointsDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCztPointsDeviceNone sets device to None.
@@ -32001,7 +32001,7 @@ func SignalGaussSpline(x Array, opts ...Option) (Outputs, error) {
 // SignalGaussSplineN sets n: The order of the spline. Required.
 func SignalGaussSplineN(v int64) Option { return With("n", Int(v)) }
 
-// SignalGaussSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalGaussSplineDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalGaussSplineDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalGaussSplineDeviceNone sets device to None.
@@ -32017,7 +32017,7 @@ func SignalVectorstrength(events Array, period Array, opts ...Option) (Outputs, 
 	return fnSignalVectorstrength.call([]fnArray{{"events", events, rankAsGiven}, {"period", period, rankAsGiven}}, opts)
 }
 
-// SignalVectorstrengthDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalVectorstrengthDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalVectorstrengthDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalVectorstrengthDeviceNone sets device to None.
@@ -32036,7 +32036,7 @@ func SignalCspline1d(signal Array, opts ...Option) (Outputs, error) {
 // SignalCspline1dLamb sets lamb: The amount of smoothing: 0 for none. Default: 0.0.
 func SignalCspline1dLamb(v float64) Option { return With("lamb", Float(v)) }
 
-// SignalCspline1dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalCspline1dDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalCspline1dDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCspline1dDeviceNone sets device to None.
@@ -32058,7 +32058,7 @@ func SignalCspline1dEvalDx(v float64) Option { return With("dx", Float(v)) }
 // SignalCspline1dEvalX0 sets x0: The first sample's place. Default: 0.
 func SignalCspline1dEvalX0(v float64) Option { return With("x0", Float(v)) }
 
-// SignalCspline1dEvalDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalCspline1dEvalDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalCspline1dEvalDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCspline1dEvalDeviceNone sets device to None.
@@ -32077,7 +32077,7 @@ func SignalQspline1d(signal Array, opts ...Option) (Outputs, error) {
 // SignalQspline1dLamb sets lamb: The amount of smoothing: 0 for none. Default: 0.0.
 func SignalQspline1dLamb(v float64) Option { return With("lamb", Float(v)) }
 
-// SignalQspline1dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalQspline1dDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalQspline1dDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalQspline1dDeviceNone sets device to None.
@@ -32099,7 +32099,7 @@ func SignalQspline1dEvalDx(v float64) Option { return With("dx", Float(v)) }
 // SignalQspline1dEvalX0 sets x0: The first sample's place. Default: 0.
 func SignalQspline1dEvalX0(v float64) Option { return With("x0", Float(v)) }
 
-// SignalQspline1dEvalDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalQspline1dEvalDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalQspline1dEvalDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalQspline1dEvalDeviceNone sets device to None.
@@ -32121,7 +32121,7 @@ func SignalCspline2dLamb(v float64) Option { return With("lamb", Float(v)) }
 // SignalCspline2dPrecision sets precision: Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first). Default: -1.0.
 func SignalCspline2dPrecision(v float64) Option { return With("precision", Float(v)) }
 
-// SignalCspline2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalCspline2dDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalCspline2dDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCspline2dDeviceNone sets device to None.
@@ -32143,7 +32143,7 @@ func SignalQspline2dLamb(v float64) Option { return With("lamb", Float(v)) }
 // SignalQspline2dPrecision sets precision: Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first). Default: -1.0.
 func SignalQspline2dPrecision(v float64) Option { return With("precision", Float(v)) }
 
-// SignalQspline2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalQspline2dDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalQspline2dDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalQspline2dDeviceNone sets device to None.
@@ -32162,7 +32162,7 @@ func SignalSplineFilter(iin Array, opts ...Option) (Outputs, error) {
 // SignalSplineFilterLmbda sets lmbda: The amount of smoothing. Default: 5.0.
 func SignalSplineFilterLmbda(v float64) Option { return With("lmbda", Float(v)) }
 
-// SignalSplineFilterDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalSplineFilterDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalSplineFilterDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSplineFilterDeviceNone sets device to None.
@@ -32187,7 +32187,7 @@ func SignalSymiirorder1Z1(v float64) Option { return With("z1", Float(v)) }
 // SignalSymiirorder1Precision sets precision: Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first). Default: -1.0.
 func SignalSymiirorder1Precision(v float64) Option { return With("precision", Float(v)) }
 
-// SignalSymiirorder1Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalSymiirorder1Device sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalSymiirorder1Device(v string) Option { return With("device", Str(v)) }
 
 // SignalSymiirorder1DeviceNone sets device to None.
@@ -32212,7 +32212,7 @@ func SignalSymiirorder2Omega(v float64) Option { return With("omega", Float(v)) 
 // SignalSymiirorder2Precision sets precision: Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first). Default: -1.0.
 func SignalSymiirorder2Precision(v float64) Option { return With("precision", Float(v)) }
 
-// SignalSymiirorder2Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalSymiirorder2Device sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalSymiirorder2Device(v string) Option { return With("device", Str(v)) }
 
 // SignalSymiirorder2DeviceNone sets device to None.
@@ -32234,7 +32234,7 @@ func SignalWhittakerHendersonLamb(v Value) Option { return With("lamb", v) }
 // SignalWhittakerHendersonOrder sets order: The order of the differences, at least 1. Default: 2.
 func SignalWhittakerHendersonOrder(v int64) Option { return With("order", Int(v)) }
 
-// SignalWhittakerHendersonDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalWhittakerHendersonDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalWhittakerHendersonDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalWhittakerHendersonDeviceNone sets device to None.
@@ -32270,7 +32270,7 @@ func SignalFirwin2dPassZero(v bool) Option { return With("pass_zero", Bool(v)) }
 // SignalFirwin2dScale sets scale: Gain 1 at the center of the first pass band. Default: True.
 func SignalFirwin2dScale(v bool) Option { return With("scale", Bool(v)) }
 
-// SignalFirwin2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalFirwin2dDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalFirwin2dDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalFirwin2dDeviceNone sets device to None.
@@ -32295,7 +32295,7 @@ func SignalDfreqrespN(v int64) Option { return With("n", Int(v)) }
 // SignalDfreqrespWhole sets whole: Go around the whole circle. Default: False.
 func SignalDfreqrespWhole(v bool) Option { return With("whole", Bool(v)) }
 
-// SignalDfreqrespDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalDfreqrespDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalDfreqrespDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalDfreqrespDeviceNone sets device to None.
@@ -32317,7 +32317,7 @@ func SignalDbodeW(v Value) Option { return With("w", v) }
 // SignalDbodeN sets n: The frequencies when w is not given. Default: 100.
 func SignalDbodeN(v int64) Option { return With("n", Int(v)) }
 
-// SignalDbodeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalDbodeDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalDbodeDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalDbodeDeviceNone sets device to None.
@@ -32342,7 +32342,7 @@ func SignalPlacePolesRtol(v float64) Option { return With("rtol", Float(v)) }
 // SignalPlacePolesMaxiter sets maxiter: The most iterations. Default: 30.
 func SignalPlacePolesMaxiter(v int64) Option { return With("maxiter", Int(v)) }
 
-// SignalPlacePolesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalPlacePolesDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalPlacePolesDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalPlacePolesDeviceNone sets device to None.
@@ -32364,7 +32364,7 @@ func SignalClosestSTFTDualWindowHop(v int64) Option { return With("hop", Int(v))
 // SignalClosestSTFTDualWindowScaled sets scaled: Let the wished window be scaled. Default: True.
 func SignalClosestSTFTDualWindowScaled(v bool) Option { return With("scaled", Bool(v)) }
 
-// SignalClosestSTFTDualWindowDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalClosestSTFTDualWindowDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalClosestSTFTDualWindowDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalClosestSTFTDualWindowDeviceNone sets device to None.
@@ -32413,7 +32413,7 @@ func SignalFindPeaksCwtWindowSize(v int64) Option { return With("window_size", I
 // SignalFindPeaksCwtWindowSizeNone sets window_size to None.
 func SignalFindPeaksCwtWindowSizeNone() Option { return With("window_size", None()) }
 
-// SignalFindPeaksCwtDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// SignalFindPeaksCwtDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
 func SignalFindPeaksCwtDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalFindPeaksCwtDeviceNone sets device to None.
@@ -32464,7 +32464,7 @@ func SignalIirfilterFs(v float64) Option { return With("fs", Float(v)) }
 // SignalIirfilterFsNone sets fs to None.
 func SignalIirfilterFsNone() Option { return With("fs", None()) }
 
-// SignalIirfilterDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalIirfilterDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalIirfilterDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIirfilterDeviceNone sets device to None.
@@ -32506,7 +32506,7 @@ func SignalEllipFs(v float64) Option { return With("fs", Float(v)) }
 // SignalEllipFsNone sets fs to None.
 func SignalEllipFsNone() Option { return With("fs", None()) }
 
-// SignalEllipDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalEllipDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalEllipDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalEllipDeviceNone sets device to None.
@@ -32545,7 +32545,7 @@ func SignalBesselFs(v float64) Option { return With("fs", Float(v)) }
 // SignalBesselFsNone sets fs to None.
 func SignalBesselFsNone() Option { return With("fs", None()) }
 
-// SignalBesselDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalBesselDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalBesselDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBesselDeviceNone sets device to None.
@@ -32587,7 +32587,7 @@ func SignalIirdesignFs(v float64) Option { return With("fs", Float(v)) }
 // SignalIirdesignFsNone sets fs to None.
 func SignalIirdesignFsNone() Option { return With("fs", None()) }
 
-// SignalIirdesignDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalIirdesignDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalIirdesignDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIirdesignDeviceNone sets device to None.
@@ -32623,7 +32623,7 @@ func SignalButtordFs(v float64) Option { return With("fs", Float(v)) }
 // SignalButtordFsNone sets fs to None.
 func SignalButtordFsNone() Option { return With("fs", None()) }
 
-// SignalButtordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalButtordDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalButtordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalButtordDeviceNone sets device to None.
@@ -32659,7 +32659,7 @@ func SignalCheb1ordFs(v float64) Option { return With("fs", Float(v)) }
 // SignalCheb1ordFsNone sets fs to None.
 func SignalCheb1ordFsNone() Option { return With("fs", None()) }
 
-// SignalCheb1ordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalCheb1ordDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalCheb1ordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCheb1ordDeviceNone sets device to None.
@@ -32695,7 +32695,7 @@ func SignalCheb2ordFs(v float64) Option { return With("fs", Float(v)) }
 // SignalCheb2ordFsNone sets fs to None.
 func SignalCheb2ordFsNone() Option { return With("fs", None()) }
 
-// SignalCheb2ordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalCheb2ordDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalCheb2ordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCheb2ordDeviceNone sets device to None.
@@ -32731,7 +32731,7 @@ func SignalEllipordFs(v float64) Option { return With("fs", Float(v)) }
 // SignalEllipordFsNone sets fs to None.
 func SignalEllipordFsNone() Option { return With("fs", None()) }
 
-// SignalEllipordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalEllipordDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalEllipordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalEllipordDeviceNone sets device to None.
@@ -32749,7 +32749,7 @@ func SignalButtap(opts ...Option) (Outputs, error) {
 // SignalButtapN sets N: The order of the filter. Required.
 func SignalButtapN(v int64) Option { return With("N", Int(v)) }
 
-// SignalButtapDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalButtapDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalButtapDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalButtapDeviceNone sets device to None.
@@ -32770,7 +32770,7 @@ func SignalCheb1apN(v int64) Option { return With("N", Int(v)) }
 // SignalCheb1apRp sets rp: The largest ripple in the passband, in dB. Required.
 func SignalCheb1apRp(v float64) Option { return With("rp", Float(v)) }
 
-// SignalCheb1apDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalCheb1apDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalCheb1apDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCheb1apDeviceNone sets device to None.
@@ -32791,7 +32791,7 @@ func SignalCheb2apN(v int64) Option { return With("N", Int(v)) }
 // SignalCheb2apRs sets rs: The smallest attenuation in the stopband, in dB. Required.
 func SignalCheb2apRs(v float64) Option { return With("rs", Float(v)) }
 
-// SignalCheb2apDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalCheb2apDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalCheb2apDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCheb2apDeviceNone sets device to None.
@@ -32815,7 +32815,7 @@ func SignalEllipapRp(v float64) Option { return With("rp", Float(v)) }
 // SignalEllipapRs sets rs: The smallest attenuation in the stopband, in dB. Required.
 func SignalEllipapRs(v float64) Option { return With("rs", Float(v)) }
 
-// SignalEllipapDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalEllipapDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalEllipapDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalEllipapDeviceNone sets device to None.
@@ -32836,7 +32836,7 @@ func SignalBesselapN(v int64) Option { return With("N", Int(v)) }
 // SignalBesselapNorm sets norm: 'phase', 'delay' or 'mag'. One of 'phase', 'delay', 'mag'. Default: 'phase'.
 func SignalBesselapNorm(v string) Option { return With("norm", Str(v)) }
 
-// SignalBesselapDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalBesselapDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalBesselapDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBesselapDeviceNone sets device to None.
@@ -32855,7 +32855,7 @@ func SignalBilinear(b Array, a Array, opts ...Option) (Outputs, error) {
 // SignalBilinearFs sets fs: The sampling frequency. Default: 1.0.
 func SignalBilinearFs(v float64) Option { return With("fs", Float(v)) }
 
-// SignalBilinearDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalBilinearDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalBilinearDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBilinearDeviceNone sets device to None.
@@ -32874,7 +32874,7 @@ func SignalLp2lp(b Array, a Array, opts ...Option) (Outputs, error) {
 // SignalLp2lpWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
 func SignalLp2lpWo(v float64) Option { return With("wo", Float(v)) }
 
-// SignalLp2lpDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2lpDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2lpDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2lpDeviceNone sets device to None.
@@ -32893,7 +32893,7 @@ func SignalLp2hp(b Array, a Array, opts ...Option) (Outputs, error) {
 // SignalLp2hpWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
 func SignalLp2hpWo(v float64) Option { return With("wo", Float(v)) }
 
-// SignalLp2hpDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2hpDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2hpDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2hpDeviceNone sets device to None.
@@ -32915,7 +32915,7 @@ func SignalLp2bpWo(v float64) Option { return With("wo", Float(v)) }
 // SignalLp2bpBw sets bw: The width of the new band, in rad/s. Default: 1.0.
 func SignalLp2bpBw(v float64) Option { return With("bw", Float(v)) }
 
-// SignalLp2bpDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2bpDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2bpDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2bpDeviceNone sets device to None.
@@ -32937,7 +32937,7 @@ func SignalLp2bsWo(v float64) Option { return With("wo", Float(v)) }
 // SignalLp2bsBw sets bw: The width of the new band, in rad/s. Default: 1.0.
 func SignalLp2bsBw(v float64) Option { return With("bw", Float(v)) }
 
-// SignalLp2bsDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2bsDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2bsDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2bsDeviceNone sets device to None.
@@ -32959,7 +32959,7 @@ func SignalBilinearZpkK(v float64) Option { return With("k", Float(v)) }
 // SignalBilinearZpkFs sets fs: The sampling frequency. Required.
 func SignalBilinearZpkFs(v float64) Option { return With("fs", Float(v)) }
 
-// SignalBilinearZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalBilinearZpkDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalBilinearZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBilinearZpkDeviceNone sets device to None.
@@ -32981,7 +32981,7 @@ func SignalLp2lpZpkK(v float64) Option { return With("k", Float(v)) }
 // SignalLp2lpZpkWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
 func SignalLp2lpZpkWo(v float64) Option { return With("wo", Float(v)) }
 
-// SignalLp2lpZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2lpZpkDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2lpZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2lpZpkDeviceNone sets device to None.
@@ -33003,7 +33003,7 @@ func SignalLp2hpZpkK(v float64) Option { return With("k", Float(v)) }
 // SignalLp2hpZpkWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
 func SignalLp2hpZpkWo(v float64) Option { return With("wo", Float(v)) }
 
-// SignalLp2hpZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2hpZpkDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2hpZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2hpZpkDeviceNone sets device to None.
@@ -33028,7 +33028,7 @@ func SignalLp2bpZpkWo(v float64) Option { return With("wo", Float(v)) }
 // SignalLp2bpZpkBw sets bw: The width of the new band, in rad/s. Default: 1.0.
 func SignalLp2bpZpkBw(v float64) Option { return With("bw", Float(v)) }
 
-// SignalLp2bpZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2bpZpkDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2bpZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2bpZpkDeviceNone sets device to None.
@@ -33053,7 +33053,7 @@ func SignalLp2bsZpkWo(v float64) Option { return With("wo", Float(v)) }
 // SignalLp2bsZpkBw sets bw: The width of the new band, in rad/s. Default: 1.0.
 func SignalLp2bsZpkBw(v float64) Option { return With("bw", Float(v)) }
 
-// SignalLp2bsZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2bsZpkDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2bsZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2bsZpkDeviceNone sets device to None.
@@ -33074,7 +33074,7 @@ func SignalKaiserordRipple(v float64) Option { return With("ripple", Float(v)) }
 // SignalKaiserordWidth sets width: The width of the transition, positive, a fraction of the Nyquist frequency. Required.
 func SignalKaiserordWidth(v float64) Option { return With("width", Float(v)) }
 
-// SignalKaiserordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalKaiserordDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalKaiserordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalKaiserordDeviceNone sets device to None.
@@ -33092,7 +33092,7 @@ func SignalKaiserBeta(opts ...Option) (Outputs, error) {
 // SignalKaiserBetaA sets a: The attenuation, in dB. Required.
 func SignalKaiserBetaA(v float64) Option { return With("a", Float(v)) }
 
-// SignalKaiserBetaDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalKaiserBetaDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalKaiserBetaDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalKaiserBetaDeviceNone sets device to None.
@@ -33113,7 +33113,7 @@ func SignalKaiserAttenNumtaps(v int64) Option { return With("numtaps", Int(v)) }
 // SignalKaiserAttenWidth sets width: The width of the transition, a fraction of the Nyquist frequency. Required.
 func SignalKaiserAttenWidth(v float64) Option { return With("width", Float(v)) }
 
-// SignalKaiserAttenDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalKaiserAttenDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalKaiserAttenDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalKaiserAttenDeviceNone sets device to None.
@@ -33155,7 +33155,7 @@ func SignalFirwin2Fs(v float64) Option { return With("fs", Float(v)) }
 // SignalFirwin2FsNone sets fs to None.
 func SignalFirwin2FsNone() Option { return With("fs", None()) }
 
-// SignalFirwin2Device sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalFirwin2Device sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalFirwin2Device(v string) Option { return With("device", Str(v)) }
 
 // SignalFirwin2DeviceNone sets device to None.
@@ -33188,7 +33188,7 @@ func SignalFirlsFs(v float64) Option { return With("fs", Float(v)) }
 // SignalFirlsFsNone sets fs to None.
 func SignalFirlsFsNone() Option { return With("fs", None()) }
 
-// SignalFirlsDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalFirlsDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalFirlsDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalFirlsDeviceNone sets device to None.
@@ -33230,7 +33230,7 @@ func SignalRemezFs(v float64) Option { return With("fs", Float(v)) }
 // SignalRemezFsNone sets fs to None.
 func SignalRemezFsNone() Option { return With("fs", None()) }
 
-// SignalRemezDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalRemezDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalRemezDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalRemezDeviceNone sets device to None.
@@ -33246,7 +33246,7 @@ func SignalTf2zpk(b Array, a Array, opts ...Option) (Outputs, error) {
 	return fnSignalTf2zpk.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
 }
 
-// SignalTf2zpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalTf2zpkDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalTf2zpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalTf2zpkDeviceNone sets device to None.
@@ -33271,7 +33271,7 @@ func SignalTf2sosPairingNone() Option { return With("pairing", None()) }
 // SignalTf2sosAnalog sets analog: True for an analog filter. Default: False.
 func SignalTf2sosAnalog(v bool) Option { return With("analog", Bool(v)) }
 
-// SignalTf2sosDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalTf2sosDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalTf2sosDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalTf2sosDeviceNone sets device to None.
@@ -33287,7 +33287,7 @@ func SignalSos2zpk(sos Array, opts ...Option) (Outputs, error) {
 	return fnSignalSos2zpk.call([]fnArray{{"sos", sos, rankAsGiven}}, opts)
 }
 
-// SignalSos2zpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalSos2zpkDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalSos2zpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSos2zpkDeviceNone sets device to None.
@@ -33303,7 +33303,7 @@ func SignalTf2ss(num Array, den Array, opts ...Option) (Outputs, error) {
 	return fnSignalTf2ss.call([]fnArray{{"num", num, rankAsGiven}, {"den", den, rankAsGiven}}, opts)
 }
 
-// SignalTf2ssDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalTf2ssDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalTf2ssDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalTf2ssDeviceNone sets device to None.
@@ -33322,7 +33322,7 @@ func SignalSs2tf(a Array, b Array, c Array, d Array, opts ...Option) (Outputs, e
 // SignalSs2tfInput sets input: The input to use, of a system of several. Default: 0.
 func SignalSs2tfInput(v int64) Option { return With("input", Int(v)) }
 
-// SignalSs2tfDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalSs2tfDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalSs2tfDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSs2tfDeviceNone sets device to None.
@@ -33341,7 +33341,7 @@ func SignalZpk2ss(z Array, p Array, opts ...Option) (Outputs, error) {
 // SignalZpk2ssK sets k: The gain. Required.
 func SignalZpk2ssK(v float64) Option { return With("k", Float(v)) }
 
-// SignalZpk2ssDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalZpk2ssDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalZpk2ssDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalZpk2ssDeviceNone sets device to None.
@@ -33360,7 +33360,7 @@ func SignalSs2zpk(a Array, b Array, c Array, d Array, opts ...Option) (Outputs, 
 // SignalSs2zpkInput sets input: The input to use, of a system of several. Default: 0.
 func SignalSs2zpkInput(v int64) Option { return With("input", Int(v)) }
 
-// SignalSs2zpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalSs2zpkDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalSs2zpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSs2zpkDeviceNone sets device to None.
@@ -33376,7 +33376,7 @@ func SignalNormalize(b Array, a Array, opts ...Option) (Outputs, error) {
 	return fnSignalNormalize.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
 }
 
-// SignalNormalizeDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalNormalizeDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalNormalizeDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalNormalizeDeviceNone sets device to None.
@@ -33398,7 +33398,7 @@ func SignalResidueTol(v float64) Option { return With("tol", Float(v)) }
 // SignalResidueRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
 func SignalResidueRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalResidueDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalResidueDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalResidueDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalResidueDeviceNone sets device to None.
@@ -33420,7 +33420,7 @@ func SignalResiduezTol(v float64) Option { return With("tol", Float(v)) }
 // SignalResiduezRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
 func SignalResiduezRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalResiduezDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalResiduezDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalResiduezDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalResiduezDeviceNone sets device to None.
@@ -33442,7 +33442,7 @@ func SignalInvresTol(v float64) Option { return With("tol", Float(v)) }
 // SignalInvresRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
 func SignalInvresRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalInvresDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalInvresDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalInvresDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalInvresDeviceNone sets device to None.
@@ -33464,7 +33464,7 @@ func SignalInvreszTol(v float64) Option { return With("tol", Float(v)) }
 // SignalInvreszRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
 func SignalInvreszRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalInvreszDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalInvreszDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalInvreszDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalInvreszDeviceNone sets device to None.
@@ -33486,7 +33486,7 @@ func SignalUniqueRootsTol(v float64) Option { return With("tol", Float(v)) }
 // SignalUniqueRootsRtype sets rtype: What stands for a group: 'min', 'max' or 'avg', by the real part and then the imaginary part; 'minimum', 'maximum' and 'mean' are SciPy's other names of the same three. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'min'.
 func SignalUniqueRootsRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalUniqueRootsDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalUniqueRootsDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalUniqueRootsDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalUniqueRootsDeviceNone sets device to None.
@@ -33502,7 +33502,7 @@ func SignalLfiltic(b Array, a Array, y Array, x Array, opts ...Option) (Outputs,
 	return fnSignalLfiltic.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}, {"y", y, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
 
-// SignalLfilticDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLfilticDevice sets device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLfilticDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLfilticDeviceNone sets device to None.
@@ -34205,7 +34205,7 @@ func SignalDlsim(s0 Array, s1 Array, s2 Array, s3 Array, s4 Array, u Array, opts
 	return fnSignalDlsim.call([]fnArray{{"s0", s0, rankAsGiven}, {"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}, {"s3", s3, rankAsGiven}, {"s4", s4, rankAsGiven}, {"u", u, rankAsGiven}}, opts)
 }
 
-// SignalDlsimT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. Default: None.
+// SignalDlsimT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it. Default: None.
 func SignalDlsimT(v Value) Option { return With("t", v) }
 
 // SignalDlsimX0 sets x0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
@@ -34230,7 +34230,7 @@ func SignalDimpulse(s0 Array, s1 Array, s2 Array, s3 Array, s4 Array, opts ...Op
 // SignalDimpulseX0 sets x0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
 func SignalDimpulseX0(v Value) Option { return With("x0", v) }
 
-// SignalDimpulseT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. Default: None.
+// SignalDimpulseT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it. Default: None.
 func SignalDimpulseT(v Value) Option { return With("t", v) }
 
 // SignalDimpulseN sets n: The steps when t is not given; None is 100. Default: None.
@@ -34258,7 +34258,7 @@ func SignalDstep(s0 Array, s1 Array, s2 Array, s3 Array, s4 Array, opts ...Optio
 // SignalDstepX0 sets x0 (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The first state; None is zeros. Default: None.
 func SignalDstepX0(v Value) Option { return With("x0", v) }
 
-// SignalDstepT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. Default: None.
+// SignalDstepT sets t (list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it. Default: None.
 func SignalDstepT(v Value) Option { return With("t", v) }
 
 // SignalDstepN sets n: The steps when t is not given; None is 100. Default: None.
@@ -34319,7 +34319,7 @@ func SignalBodeDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCont2discrete = &function{path: "signal.cont2discrete"}
 
-// SignalCont2discrete is signal.cont2discrete: Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, the same on every machine whatever device is given. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
+// SignalCont2discrete is signal.cont2discrete: Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, computed on the CPU whatever device is given (no array of data is involved) and the same on every machine. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
 // Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given).
 // Its options: SignalCont2discreteDt, SignalCont2discreteMethod, SignalCont2discreteAlpha, SignalCont2discreteDevice.
 // It returns the function's outputs by name: num (data), den (data), zeros (data), poles (data), gain (data), A (data), B (data), C (data), D (data), dt (data).
@@ -34704,7 +34704,7 @@ func SignalCorrelate2dDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCorrelationLags = &function{path: "signal.correlation_lags"}
 
-// SignalCorrelationLags is signal.correlation_lags: The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
+// SignalCorrelationLags is signal.correlation_lags: The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64: a run of whole numbers written out on the CPU whatever device is given; no array of data is involved. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
 // Its options: SignalCorrelationLagsIn1Len, SignalCorrelationLagsIn2Len, SignalCorrelationLagsMode, SignalCorrelationLagsDevice.
 // It returns the function's outputs by name: lags (data).
 func SignalCorrelationLags(opts ...Option) (Outputs, error) {
@@ -34785,7 +34785,7 @@ func SignalMedfilt2dDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSavgolCoeffs = &function{path: "signal.savgol_coeffs"}
 
-// SignalSavgolCoeffs is signal.savgol_coeffs: The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation on the CPU in float64 for every device. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
+// SignalSavgolCoeffs is signal.savgol_coeffs: The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
 // Its options: SignalSavgolCoeffsWindowLength, SignalSavgolCoeffsPolyorder, SignalSavgolCoeffsDeriv, SignalSavgolCoeffsDelta, SignalSavgolCoeffsPos, SignalSavgolCoeffsUse, SignalSavgolCoeffsDevice.
 // It returns the function's outputs by name: c (data).
 func SignalSavgolCoeffs(opts ...Option) (Outputs, error) {
@@ -34895,9 +34895,9 @@ func SignalChirpDeviceNone() Option { return With("device", None()) }
 
 var fnSignalGausspulse = &function{path: "signal.gausspulse"}
 
-// SignalGausspulse is signal.gausspulse: A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
-// Its arrays: t (F64).
-// Its options: SignalGausspulseFc, SignalGausspulseBw, SignalGausspulseBwr, SignalGausspulseTpr, SignalGausspulseRetquad, SignalGausspulseRetenv, SignalGausspulseDevice.
+// SignalGausspulse is signal.gausspulse: A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
+// Its arrays: t (F64, nil: not given).
+// Its options: SignalGausspulseFc, SignalGausspulseBw, SignalGausspulseBwr, SignalGausspulseTpr, SignalGausspulseRetquad, SignalGausspulseRetenv, SignalGausspulseTText, SignalGausspulseDevice.
 // It returns the function's outputs by name: yI (data), yQ (data), yenv (data).
 func SignalGausspulse(t Array, opts ...Option) (Outputs, error) {
 	return fnSignalGausspulse.call([]fnArray{{"t", t, rankAsGiven}}, opts)
@@ -34912,7 +34912,7 @@ func SignalGausspulseBw(v float64) Option { return With("bw", Float(v)) }
 // SignalGausspulseBwr sets bwr: The level at the edges of the bandwidth, in dB, negative. Default: -6.
 func SignalGausspulseBwr(v float64) Option { return With("bwr", Float(v)) }
 
-// SignalGausspulseTpr sets tpr: SciPy's level for t='cutoff': only its default is taken. Default: -60.
+// SignalGausspulseTpr sets tpr: With t='cutoff': the level of the envelope at the time asked for, in dB, negative. An array of times does not read it. Default: -60.
 func SignalGausspulseTpr(v float64) Option { return With("tpr", Float(v)) }
 
 // SignalGausspulseRetquad sets retquad: Also return the quadrature. Default: False.
@@ -34920,6 +34920,12 @@ func SignalGausspulseRetquad(v bool) Option { return With("retquad", Bool(v)) }
 
 // SignalGausspulseRetenv sets retenv: Also return the envelope. Default: False.
 func SignalGausspulseRetenv(v bool) Option { return With("retenv", Bool(v)) }
+
+// SignalGausspulseTText sets t_text: 'cutoff' in the place of t (Python takes it as t): the answer is the time at which the envelope is down by tpr dB. One of 'cutoff'. Default: None.
+func SignalGausspulseTText(v string) Option { return With("t_text", Str(v)) }
+
+// SignalGausspulseTTextNone sets t_text to None.
+func SignalGausspulseTTextNone() Option { return With("t_text", None()) }
 
 // SignalGausspulseDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func SignalGausspulseDevice(v string) Option { return With("device", Str(v)) }
@@ -83754,7 +83760,7 @@ func StatsMonteCarloTestAxisNone() Option { return With("axis", None()) }
 // StatsMonteCarloTestArgs sets args (tuple|list: give a Value, such as Int, Float, Str, Dict or None): The distribution's shape parameters, then optionally its loc and scale. Default: ().
 func StatsMonteCarloTestArgs(v Value) Option { return With("args", v) }
 
-// StatsMonteCarloTestArgs2 sets args2 (tuple|list: give a Value, such as Int, Float, Str, Dict or None): The same of the second sample's distribution (not given: args). Default: ().
+// StatsMonteCarloTestArgs2 sets args2 (tuple|list: give a Value, such as Int, Float, Str, Dict or None): The same of the second sample's distribution (not given: args); refused where there is one sample. Default: ().
 func StatsMonteCarloTestArgs2(v Value) Option { return With("args2", v) }
 
 // StatsMonteCarloTestRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -83797,19 +83803,19 @@ func StatsPowerBatch(v int64) Option { return With("batch", Int(v)) }
 // StatsPowerBatchNone sets batch to None.
 func StatsPowerBatchNone() Option { return With("batch", None()) }
 
-// StatsPowerKwargs sets kwargs (None: give a Value, such as Int, Float, Str, Dict or None): Only None: the keywords SciPy passes on to the functions are args, args2, alternative and popmean here. Default: None.
+// StatsPowerKwargs sets kwargs (dict|None: give a Value, such as Int, Float, Str, Dict or None): SciPy's keywords for the test, a number each: popmean (ttest_1samp) and equal_var (ttest_ind). A keyword the test does not have is dropped, as SciPy drops it, and so are a distribution's loc and scale, which are args' and args2's. Default: None.
 func StatsPowerKwargs(v Value) Option { return With("kwargs", v) }
 
 // StatsPowerAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
 func StatsPowerAlternative(v string) Option { return With("alternative", Str(v)) }
 
-// StatsPowerPopmean sets popmean (int|float: give a Value, such as Int, Float, Str, Dict or None): ttest_1samp's mean under the null hypothesis. Default: 0.0.
+// StatsPowerPopmean sets popmean (int|float: give a Value, such as Int, Float, Str, Dict or None): ttest_1samp's mean under the null hypothesis, as kwargs' popmean; the other tests have none, and it changes nothing there, as in SciPy. Default: 0.0.
 func StatsPowerPopmean(v Value) Option { return With("popmean", v) }
 
 // StatsPowerArgs sets args (tuple|list: give a Value, such as Int, Float, Str, Dict or None): The distribution's shape parameters, then optionally its loc and scale. Default: ().
 func StatsPowerArgs(v Value) Option { return With("args", v) }
 
-// StatsPowerArgs2 sets args2 (tuple|list: give a Value, such as Int, Float, Str, Dict or None): The same of the second sample's distribution (not given: args). Default: ().
+// StatsPowerArgs2 sets args2 (tuple|list: give a Value, such as Int, Float, Str, Dict or None): The same of the second sample's distribution (not given: args); refused where there is one sample. Default: ().
 func StatsPowerArgs2(v Value) Option { return With("args2", v) }
 
 // StatsPowerRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -89862,7 +89868,7 @@ func StatsBootstrapRng(v Value) Option { return With("rng", v) }
 // StatsBootstrapRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func StatsBootstrapRandomState(v Value) Option { return With("random_state", v) }
 
-// StatsBootstrapQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise. Default: 0.5.
+// StatsBootstrapQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; refused with another statistic, which has no such number. Default: 0.5.
 func StatsBootstrapQOrProp(v Value) Option { return With("q_or_prop", v) }
 
 // StatsBootstrapRFirst sets r_first: This library's index of the first resample: with a seeded rng, resamples r_first .. r_first + n_resamples - 1 of one stream, so a slice equals the same slice of one whole run. Default: 0.
@@ -89930,7 +89936,7 @@ func StatsPermutationTestRng(v Value) Option { return With("rng", v) }
 // StatsPermutationTestRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func StatsPermutationTestRandomState(v Value) Option { return With("random_state", v) }
 
-// StatsPermutationTestQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); ignored otherwise. Default: 0.5.
+// StatsPermutationTestQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); refused with another statistic, which has no such number. Default: 0.5.
 func StatsPermutationTestQOrProp(v Value) Option { return With("q_or_prop", v) }
 
 // StatsPermutationTestRFirst sets r_first: This library's index of the first random rearrangement of a seeded stream (a slice equals the same slice of one whole run); a nonzero r_first always draws at random, never enumerates. Default: 0.
@@ -101818,7 +101824,7 @@ var fnUtilsSparsefuncsInplaceSwapRow = &function{path: "utils.sparsefuncs.inplac
 
 // UtilsSparsefuncsInplaceSwapRow is utils.sparsefuncs.inplace_swap_row: Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0].
 // Its arrays: x (F32/F64/I32/I64, or a *CSR).
-// Its options: UtilsSparsefuncsInplaceSwapRowM, UtilsSparsefuncsInplaceSwapRowN.
+// Its options: UtilsSparsefuncsInplaceSwapRowM, UtilsSparsefuncsInplaceSwapRowN, UtilsSparsefuncsInplaceSwapRowDevice.
 // It returns the function's outputs by name: X (data).
 func UtilsSparsefuncsInplaceSwapRow(x Array, opts ...Option) (Outputs, error) {
 	return fnUtilsSparsefuncsInplaceSwapRow.call([]fnArray{{"X", x, 2}}, opts)
@@ -101830,11 +101836,17 @@ func UtilsSparsefuncsInplaceSwapRowM(v int64) Option { return With("m", Int(v)) 
 // UtilsSparsefuncsInplaceSwapRowN sets n: The second row. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func UtilsSparsefuncsInplaceSwapRowN(v int64) Option { return With("n", Int(v)) }
 
+// UtilsSparsefuncsInplaceSwapRowDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func UtilsSparsefuncsInplaceSwapRowDevice(v string) Option { return With("device", Str(v)) }
+
+// UtilsSparsefuncsInplaceSwapRowDeviceNone sets device to None.
+func UtilsSparsefuncsInplaceSwapRowDeviceNone() Option { return With("device", None()) }
+
 var fnUtilsSparsefuncsInplaceSwapColumn = &function{path: "utils.sparsefuncs.inplace_swap_column"}
 
 // UtilsSparsefuncsInplaceSwapColumn is utils.sparsefuncs.inplace_swap_column: Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0].
 // Its arrays: x (F32/F64/I32/I64, or a *CSR).
-// Its options: UtilsSparsefuncsInplaceSwapColumnM, UtilsSparsefuncsInplaceSwapColumnN.
+// Its options: UtilsSparsefuncsInplaceSwapColumnM, UtilsSparsefuncsInplaceSwapColumnN, UtilsSparsefuncsInplaceSwapColumnDevice.
 // It returns the function's outputs by name: X (data).
 func UtilsSparsefuncsInplaceSwapColumn(x Array, opts ...Option) (Outputs, error) {
 	return fnUtilsSparsefuncsInplaceSwapColumn.call([]fnArray{{"X", x, 2}}, opts)
@@ -101845,6 +101857,12 @@ func UtilsSparsefuncsInplaceSwapColumnM(v int64) Option { return With("m", Int(v
 
 // UtilsSparsefuncsInplaceSwapColumnN sets n: The second column. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func UtilsSparsefuncsInplaceSwapColumnN(v int64) Option { return With("n", Int(v)) }
+
+// UtilsSparsefuncsInplaceSwapColumnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func UtilsSparsefuncsInplaceSwapColumnDevice(v string) Option { return With("device", Str(v)) }
+
+// UtilsSparsefuncsInplaceSwapColumnDeviceNone sets device to None.
+func UtilsSparsefuncsInplaceSwapColumnDeviceNone() Option { return With("device", None()) }
 
 var fnUtilsSparsefuncsCscMedianAxis0 = &function{path: "utils.sparsefuncs.csc_median_axis_0"}
 

@@ -1,5 +1,5 @@
 function varargout = lebedev_rule(varargin)
-%LEBEDEV_RULE  Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.
+%LEBEDEV_RULE  Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table of constants, written out on the CPU whatever device is given: no array of data is involved.
 %   [x, w] = mojolearn.integrate.lebedev_rule(n, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: The order of the rule (int, required).

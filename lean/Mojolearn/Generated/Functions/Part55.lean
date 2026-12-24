@@ -320,12 +320,12 @@ def inplaceRowScale (X : NDArray) (scale : NDArray) (device : Arg := .unset) (kw
   Runtime.function 4465 "utils.sparsefuncs.inplace_row_scale" (#[("X", (Option.some X)), ("scale", (Option.some scale))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0]. Arrays: `X` (F32/F64/I32/I64). Python's `utils.sparsefuncs.inplace_swap_row`; returns its output. -/
-def inplaceSwapRow (X : NDArray) (m : Arg) (n : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 4466 "utils.sparsefuncs.inplace_swap_row" (#[("X", (Option.some X))]) (Runtime.given #[("m", m), ("n", n)] kwargs)
+def inplaceSwapRow (X : NDArray) (m : Arg) (n : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 4466 "utils.sparsefuncs.inplace_swap_row" (#[("X", (Option.some X))]) (Runtime.given #[("m", m), ("n", n), ("device", device)] kwargs)
 
 /-- Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0]. Arrays: `X` (F32/F64/I32/I64). Python's `utils.sparsefuncs.inplace_swap_column`; returns its output. -/
-def inplaceSwapColumn (X : NDArray) (m : Arg) (n : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 4467 "utils.sparsefuncs.inplace_swap_column" (#[("X", (Option.some X))]) (Runtime.given #[("m", m), ("n", n)] kwargs)
+def inplaceSwapColumn (X : NDArray) (m : Arg) (n : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 4467 "utils.sparsefuncs.inplace_swap_column" (#[("X", (Option.some X))]) (Runtime.given #[("m", m), ("n", n), ("device", device)] kwargs)
 
 /-- The median of each column, the entries a sparse matrix does not store among them as zeros, as sklearn.utils.sparsefuncs.csc_median_axis_0; for a dense array it is median(X, axis=0). float32. Example: the columns 1, 3, 5 and 0, 0, 2 have the medians 3 and 0. Arrays: `X` (F32). Python's `utils.sparsefuncs.csc_median_axis_0`; returns its output. -/
 def cscMedianAxis0 (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=

@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1036386000356689066
+comptime MOJO_API_SCHEMA_HASH = 714804899886988378
 
 
 trait MojolearnModel:
@@ -68630,22 +68630,23 @@ struct PoissonDisk(MojolearnModel, Movable):
 
 
 struct NonlinearConstraint(MojolearnModel, Movable):
-    """A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality"""
+    """A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible, finite_diff_rel_step): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality"""
 
     var member: Member
 
-    def __init__(out self, fun: Optional[Value] = None, lb: Optional[Float64] = None, ub: Optional[Float64] = None, jac: Optional[String] = None, hess: Optional[String] = None, keep_feasible: Optional[Value] = None) raises:
-        """A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: fun=None, keep_feasible=None; `Value.none()` is Python's None)."""
+    def __init__(out self, fun: Optional[Value] = None, lb: Optional[Float64] = None, ub: Optional[Float64] = None, jac: String = "2-point", hess: Optional[String] = None, keep_feasible: Optional[Value] = None, finite_diff_rel_step: Optional[Float64] = None) raises:
+        """A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible, finite_diff_rel_step): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: fun=None, keep_feasible=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if fun:
             put(keys, values, "fun", fun.value().named())
         put(keys, values, "lb", named_opt_float(lb))
         put(keys, values, "ub", named_opt_float(ub))
-        put(keys, values, "jac", named_opt_text(jac))
+        put(keys, values, "jac", named_text(jac))
         put(keys, values, "hess", named_opt_text(hess))
         if keep_feasible:
             put(keys, values, "keep_feasible", keep_feasible.value().named())
+        put(keys, values, "finite_diff_rel_step", named_opt_float(finite_diff_rel_step))
         self.member = Member(String("NonlinearConstraint"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):

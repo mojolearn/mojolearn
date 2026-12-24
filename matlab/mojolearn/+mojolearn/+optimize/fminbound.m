@@ -5,7 +5,7 @@ function varargout = fminbound(varargin)
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
 %     x1: The interval's lower end (float, required).
 %     x2: Its upper end (float, required).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     xtol: The absolute tolerance on x (float, default 1e-05).
 %     maxfun: The most evaluations (int, default 500).
 %     full_output: Return the other values after the first (bool, default 0).

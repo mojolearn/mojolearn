@@ -5,7 +5,7 @@ function varargout = minimize_scalar(varargin)
 %     bracket: an array (F32), optional.
 %     bounds: an array (F32), optional.
 %     fun: The function: a UserObjective whose program takes one value and answers one (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (float|tuple|list|array|None, default null).
 %     method: 'brent', 'bounded', 'golden' or None: 'bounded' with bounds, else 'brent' (str|None, default null).
 %     tol: The tolerance on x: relative for 'brent' and 'golden' (their xtol), absolute for 'bounded' (its xatol, with SciPy's RuntimeWarning). An option of the same name wins (float|None, default null).
 %     options: SciPy's options: xtol (default 1.48e-8, 'golden' 1.49e-8) or xatol ('bounded', 1e-5), maxiter (500, 'golden' 5000), disp; another key is SciPy's OptimizeWarning (dict|None, default null).

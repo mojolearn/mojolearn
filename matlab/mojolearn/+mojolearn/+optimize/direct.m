@@ -4,7 +4,7 @@ function varargout = direct(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     bounds: an array (F32).
 %     func: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (float|tuple|list|array|None, default null).
 %     eps: The least relative gain a rectangle must promise to be divided: larger searches more widely (float, default 0.0001).
 %     maxfun: About the most evaluations; None is 1000 n (int|None, default null).
 %     maxiter: The most iterations, at least 0 (int, default 1000).

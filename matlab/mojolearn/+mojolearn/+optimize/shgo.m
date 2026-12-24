@@ -6,7 +6,7 @@ function varargout = shgo(varargin)
 %     constraints_lb: an array (F32), optional.
 %     constraints_ub: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (float|tuple|list|array|None, default null).
 %     constraints_fun: The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint (estimator|None, default null).
 %     n: The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128). With 'simplicial' the vertices each round adds, 100 standing for the 2^d + 1 of the first triangulation in d variables, as in SciPy; None refines the whole box each round. None is 100 for the others (int|None, default 100).
 %     iters: The rounds, at least 1 (int, default 1).

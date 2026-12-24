@@ -4,12 +4,12 @@ function varargout = fmin_ncg(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32).
 %     f: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
-%     fprime: None or True: the program's own derivative, exact, either way (bool|None, default null).
+%     fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences (bool|None, default null).
 %     fhess_p: SciPy's Hessian-vector product: only None is taken (None, default null).
 %     fhess: SciPy's Hessian: only None is taken (None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     avextol: The mean change of a variable at which the solve has converged (float, default 1e-05).
-%     epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing (float|None, default null).
+%     epsilon: The step of the differences of the gradient that give the Hessian's products, positive (SciPy's epsilon; its default, 1.49e-08, is below float32's precision). None is a step fitted to float32 and to the size of x (float|None, default null).
 %     maxiter: The most iterations; None is the method's own limit (int|None, default null).
 %     full_output: Return the other values after the first (bool, default 0).
 %     disp: Must be 0 (SciPy's default, 1, prints) (int, default 0).

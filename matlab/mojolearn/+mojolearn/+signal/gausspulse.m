@@ -1,14 +1,15 @@
 function varargout = gausspulse(varargin)
-%GAUSSPULSE  A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
+%GAUSSPULSE  A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
 %   [yI, yQ, yenv] = mojolearn.signal.gausspulse(t, fc, bw, bwr, tpr, retquad, retenv, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     t: an array (F64).
+%     t: an array (F64), optional.
 %     fc: The centre frequency (float, default 1000).
 %     bw: The bandwidth as a fraction of fc, positive (float, default 0.5).
 %     bwr: The level at the edges of the bandwidth, in dB, negative (float, default -6).
-%     tpr: SciPy's level for t='cutoff': only its default is taken (float, default -60).
+%     tpr: With t='cutoff': the level of the envelope at the time asked for, in dB, negative. An array of times does not read it (float, default -60).
 %     retquad: Also return the quadrature (bool, default false).
 %     retenv: Also return the envelope (bool, default false).
+%     t_text: 'cutoff' in the place of t (Python takes it as t): the answer is the time at which the envelope is down by tpr dB (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: yI, yQ, yenv
 %

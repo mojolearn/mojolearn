@@ -1,5 +1,5 @@
 function varargout = nsum(varargin)
-%NSUM  Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Differences from SciPy: log takes only False and kwargs only None.
+%NSUM  Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Difference from SciPy: kwargs takes only None.
 %   [sum, error, status, success, nfev] = mojolearn.integrate.nsum(f, a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F64).
@@ -8,7 +8,7 @@ function varargout = nsum(varargin)
 %     args: an array (F64), optional.
 %     f: The integrand: a UserObjective whose program takes x, then args' numbers (estimator|None, default null).
 %     kwargs: Must be None: args gives the program's inputs in their order (None, default null).
-%     log: Must be False: the program answers the terms, not their logarithms (bool, default false).
+%     log: The program answers the logarithms of the terms; the tolerances, sum and error are logarithms too: for terms too small or too large for float64 (bool, default false).
 %     maxterms: The most terms summed one by one (int, default 1048576).
 %     tolerances: atol (0) and rtol (1.49e-8), non-negative numbers (dict|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

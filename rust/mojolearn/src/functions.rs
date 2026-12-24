@@ -27009,7 +27009,7 @@ pub mod integrate {
 
     static F_FIXED_QUAD: FunctionCell = FunctionCell::new(c"integrate.fixed_quad");
 
-    /// Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: log, preserve_shape and callback take only their defaults, and kwargs only None.
+    /// Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: callback and kwargs take only None.
     ///
     /// Its outputs: `success` (data), `status` (data), `integral` (data), `error` (data), `maxlevel` (data), `nfev` (data). Optional arguments through [`Tanhsinh`].
     pub fn tanhsinh<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Tanhsinh<'a> {
@@ -27040,7 +27040,7 @@ pub mod integrate {
             self
         }
 
-        /// Must be False: the program answers the integrand, not its logarithm (default `False`).
+        /// The program answers the logarithm of the integrand; atol, rtol, integral and error are logarithms too: for values too small or too large for float64. The integrand itself is positive. The integral is complex128 when b is below a somewhere: a negative one's logarithm has the imaginary part pi (default `False`).
         pub fn log(mut self, log: bool) -> Self {
             let call = &mut self.call;
             call.value(c"log", Value::Bool(log));
@@ -27061,21 +27061,21 @@ pub mod integrate {
             self
         }
 
-        /// The absolute tolerance; None is 0 (default `None`).
+        /// The absolute tolerance; None is 0 (with log -inf, its logarithm) (default `None`).
         pub fn atol(mut self, atol: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"atol", match atol { Some(v) => Value::Float(v), None => Value::None });
             self
         }
 
-        /// The relative tolerance; None is 1.8e-12 (default `None`).
+        /// The relative tolerance; None is 1.8e-12 (with log -27.03, its logarithm) (default `None`).
         pub fn rtol(mut self, rtol: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"rtol", match rtol { Some(v) => Value::Float(v), None => Value::None });
             self
         }
 
-        /// Must be False: the program takes one x (default `False`).
+        /// The program answers several values at one x, a vector or a matrix, and each is an integral of its own, which ends at a level of its own: the answers have the values' shape, broadcast with a, b and the arrays of args (default `False`).
         pub fn preserve_shape(mut self, preserve_shape: bool) -> Self {
             let call = &mut self.call;
             call.value(c"preserve_shape", Value::Bool(preserve_shape));
@@ -27103,7 +27103,7 @@ pub mod integrate {
 
     static F_TANHSINH: FunctionCell = FunctionCell::new(c"integrate.tanhsinh");
 
-    /// Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Differences from SciPy: log takes only False and kwargs only None.
+    /// Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Difference from SciPy: kwargs takes only None.
     ///
     /// Its outputs: `sum` (data), `error` (data), `status` (data), `success` (data), `nfev` (data). Optional arguments through [`Nsum`].
     pub fn nsum<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Nsum<'a> {
@@ -27141,7 +27141,7 @@ pub mod integrate {
             self
         }
 
-        /// Must be False: the program answers the terms, not their logarithms (default `False`).
+        /// The program answers the logarithms of the terms; the tolerances, sum and error are logarithms too: for terms too small or too large for float64 (default `False`).
         pub fn log(mut self, log: bool) -> Self {
             let call = &mut self.call;
             call.value(c"log", Value::Bool(log));
@@ -27364,7 +27364,7 @@ pub mod integrate {
 
     static F_SOLVE_BVP: FunctionCell = FunctionCell::formed(c"integrate.solve_bvp", &[OutputForm { name: "sol", nested: true, ..OutputForm::BASE }]);
 
-    /// The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table, made on the CPU for every device.
+    /// The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table of numbers, computed on the CPU whatever device is given: no array of data is involved.
     ///
     /// Its outputs: `an` (data), `B` (data). Optional arguments through [`NewtonCotes`].
     pub fn newton_cotes<'a>(rn: impl Into<Value>) -> NewtonCotes<'a> {
@@ -27408,7 +27408,7 @@ pub mod integrate {
 
     static F_NEWTON_COTES: FunctionCell = FunctionCell::new(c"integrate.newton_cotes");
 
-    /// Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.
+    /// Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table of constants, written out on the CPU whatever device is given: no array of data is involved.
     ///
     /// Its outputs: `x` (data), `w` (data). Optional arguments through [`LebedevRule`].
     pub fn lebedev_rule<'a>(n: i64) -> LebedevRule<'a> {
@@ -29952,7 +29952,7 @@ pub mod interpolate {
 
     static F_MAKE_SPLPREP: FunctionCell = FunctionCell::new(c"interpolate.make_splprep");
 
-    /// The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+    /// The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
     ///
     /// Its outputs: `t` (data), `c` (data), `k` (data), `u` (data), `fp` (data). Optional arguments through [`Splprep`].
     pub fn splprep<'a>(x: impl crate::objects::Points<'a>) -> Splprep<'a> {
@@ -30024,7 +30024,7 @@ pub mod interpolate {
             self
         }
 
-        /// fp is always answered: the value does not change the result (default `0`).
+        /// Whether fp is answered after u (default `0`).
         pub fn full_output(mut self, full_output: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"full_output", full_output.into());
@@ -31388,7 +31388,7 @@ pub mod interpolate {
             self
         }
 
-        /// Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as in SciPy (False: the roots of one period) (default `None`).
+        /// Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as SciPy's code takes it (bool('periodic'); its text says that it works as False does). False: the roots between the first and the last breakpoint, one period (default `None`).
         pub fn extrapolate(mut self, extrapolate: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"extrapolate", extrapolate.into());
@@ -32885,7 +32885,7 @@ pub mod interpolate {
 
     /// The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
     ///
-    /// Its outputs: `integral` (data). Optional arguments through [`Splint`].
+    /// Its outputs: `integral` (data), `wrk` (data). Optional arguments through [`Splint`].
     pub fn splint<'a>(a: f64, b: f64, t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> Splint<'a> {
         let mut call = FunctionCall::new();
         call.value(c"a", Value::Float(a));
@@ -32903,7 +32903,7 @@ pub mod interpolate {
     }
 
     impl<'a> Splint<'a> {
-        /// 0 only: the integral alone (default `0`).
+        /// Whether the integral of each B-spline between a and b is answered too (SciPy's wrk) (default `0`).
         pub fn full_output(mut self, full_output: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"full_output", full_output.into());
@@ -33375,7 +33375,7 @@ pub mod interpolate {
 
     static F_MAKE_SMOOTHING_SPLINE: FunctionCell = FunctionCell::new(c"interpolate.make_smoothing_spline");
 
-    /// The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length) and the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
+    /// The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length), and with full_output=1 the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
     ///
     /// Its outputs: `t` (data), `c` (data), `k` (data), `residual` (data). Optional arguments through [`Splrep`].
     pub fn splrep<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Splrep<'a> {
@@ -33441,7 +33441,7 @@ pub mod interpolate {
             self
         }
 
-        /// The residual is always answered: the value does not change the result (default `0`).
+        /// Whether the weighted sum of squared residuals is answered after t, c and k; 0 answers these three alone (SciPy's tck) (default `0`).
         pub fn full_output(mut self, full_output: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"full_output", full_output.into());
@@ -33710,7 +33710,7 @@ pub mod interpolate {
 
     static F_LSQ_UNIVARIATE_SPLINE_FIT: FunctionCell = FunctionCell::new(c"interpolate.lsq_univariate_spline_fit");
 
-    /// A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck) and fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
+    /// A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck), and with full_output=1 fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
     ///
     /// Its outputs: `tx` (data), `ty` (data), `c` (data), `kx` (data), `ky` (data), `fp` (data). Optional arguments through [`Bisplrep`].
     pub fn bisplrep<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Bisplrep<'a> {
@@ -33812,7 +33812,7 @@ pub mod interpolate {
             self
         }
 
-        /// fp is always answered: the value does not change the result (default `0`).
+        /// Whether fp is answered after ky; 0 answers SciPy's tck alone (default `0`).
         pub fn full_output(mut self, full_output: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"full_output", full_output.into());
@@ -63624,7 +63624,7 @@ pub mod optimize {
 
     static F_MILP: FunctionCell = FunctionCell::new(c"optimize.milp");
 
-    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr keeps scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
     ///
     /// Its outputs: `x` (data), `jac` (data), `grad` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `hess_inv` (data), `direc` (data), `nhev` (data), `hess` (data), `cg_niter` (data), `optimality` (data), `constr_violation` (data), `maxcv` (data), `tr_radius` (data), `constr_penalty` (data), `barrier_parameter` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     pub fn minimize<'a>(x0: impl Into<ArrayRef<'a>>) -> Minimize<'a> {
@@ -63682,7 +63682,7 @@ pub mod optimize {
             self
         }
 
-        /// SciPy's Hessian of the objective. None: the objective's own, exact. '2-point', '3-point' and 'cs' (SciPy's finite differences of the gradient) are refused: give None. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's) (default `None`).
+        /// SciPy's Hessian of the objective, for 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and 'trust-constr' (another method says that it does not read it). None: the objective's own, exact ('Newton-CG' takes forward differences of the gradient along each direction, as SciPy's). The words are approximations, which 'dogleg' and 'trust-exact' refuse, as SciPy's do. '2-point' and '3-point': forward and central differences of the gradient in float32, whose steps are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, less accurate than None. 'cs', the complex step, has no step error in float32, so it is computed as the exact Hessian. 'BFGS' or 'SR1': the matrix is kept by that formula from the gradients instead, at every point the solve evaluates, a line search's trials and steps that are not taken too, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's) (default `None`).
         pub fn hess(mut self, hess: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"hess", match hess { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -63989,6 +63989,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The mutation and the crossover: 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'rand2bin', 'rand2exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin' or 'best2exp' (default `'best1bin'`).
         pub fn strategy(mut self, strategy: &str) -> Self {
             let call = &mut self.call;
@@ -64177,6 +64184,13 @@ pub mod optimize {
         pub fn func(mut self, func: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"func", func.into());
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -64457,6 +64471,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint (default `None`).
         pub fn constraints_fun(mut self, constraints_fun: impl Into<Value>) -> Self {
             let call = &mut self.call;
@@ -64571,6 +64592,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The least relative gain a rectangle must promise to be divided: larger searches more widely (default `0.0001`).
         pub fn eps(mut self, eps: f64) -> Self {
             let call = &mut self.call;
@@ -64675,6 +64703,13 @@ pub mod optimize {
         pub fn func(mut self, func: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"func", func.into());
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -64855,6 +64890,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of fun: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -64883,9 +64925,9 @@ pub mod optimize {
 
     static F_LEAST_SQUARES: FunctionCell = FunctionCell::new(c"optimize.least_squares");
 
-    /// Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only; full_output=True is refused (least_squares on the residuals' program answers all of it). It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+    /// Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
     ///
-    /// Its outputs: `popt` (data), `pcov` (data). Optional arguments through [`CurveFit`].
+    /// Its outputs: `popt` (data), `pcov` (data), `nfev` (data), `fvec` (data), `mesg` (data), `ier` (data). Optional arguments through [`CurveFit`].
     pub fn curve_fit<'a>(xdata: impl Into<ArrayRef<'a>>, ydata: impl Into<ArrayRef<'a>>) -> CurveFit<'a> {
         let mut call = FunctionCall::new();
         call.array(c"xdata", xdata.into());
@@ -64956,7 +64998,7 @@ pub mod optimize {
             self
         }
 
-        /// Must be False: least_squares returns the solve's details (default `False`).
+        /// Whether nfev, fvec, mesg and ier are answered too (SciPy's infodict, mesg and ier) (default `False`).
         pub fn full_output(mut self, full_output: bool) -> Self {
             let call = &mut self.call;
             call.value(c"full_output", Value::Bool(full_output));
@@ -65991,6 +66033,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The absolute tolerance on the root, positive (default `2e-12`).
         pub fn xtol(mut self, xtol: f64) -> Self {
             let call = &mut self.call;
@@ -66078,6 +66127,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The absolute tolerance on the root, positive (default `2e-12`).
         pub fn xtol(mut self, xtol: f64) -> Self {
             let call = &mut self.call;
@@ -66141,7 +66197,7 @@ pub mod optimize {
 
     static F_RIDDER: FunctionCell = FunctionCell::new(c"optimize.ridder");
 
-    /// Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k, the Newton-quadratic steps of an iteration, must be 1. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+    /// Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Toms748`].
     pub fn toms748<'a>(a: f64, b: f64) -> Toms748<'a> {
@@ -66165,7 +66221,14 @@ pub mod optimize {
             self
         }
 
-        /// Must be 1 (default `1`).
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
+        /// The interpolated points of an iteration, from 1 to 100 (more are taken as 100, with SciPy's warning); more of them save iterations and take more evaluations each (default `1`).
         pub fn k(mut self, k: i64) -> Self {
             let call = &mut self.call;
             call.value(c"k", Value::Int(k));
@@ -66255,6 +66318,13 @@ pub mod optimize {
         pub fn func(mut self, func: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"func", func.into());
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -66365,6 +66435,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The tolerance on x, as the method's option of minimize (default `0.0001`).
         pub fn xtol(mut self, xtol: f64) -> Self {
             let call = &mut self.call;
@@ -66472,10 +66549,17 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own derivative, exact, either way (default `None`).
+        /// None, True or False: the program's own derivative, exact in every case, so False takes no differences (default `None`).
         pub fn fprime(mut self, fprime: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -66607,10 +66691,17 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own derivative, exact, either way (default `None`).
+        /// None, True or False: the program's own derivative, exact in every case, so False takes no differences (default `None`).
         pub fn fprime(mut self, fprime: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -66728,10 +66819,17 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own derivative, exact, either way (default `None`).
+        /// None, True or False: the program's own derivative, exact in every case, so False takes no differences (default `None`).
         pub fn fprime(mut self, fprime: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -66742,7 +66840,7 @@ pub mod optimize {
             self
         }
 
-        /// SciPy's finite-difference step: the derivatives are exact, so it changes nothing (default `None`).
+        /// The step of the differences of the gradient that give the Hessian's products, positive (SciPy's epsilon; its default, 1.49e-08, is below float32's precision). None is a step fitted to float32 and to the size of x (default `None`).
         pub fn epsilon(mut self, epsilon: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"epsilon", match epsilon { Some(v) => Value::Float(v), None => Value::None });
@@ -66842,10 +66940,17 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own derivative, exact, either way (default `None`).
+        /// None, True or False: the program's own derivative, exact in every case, so False takes no differences (default `None`).
         pub fn fprime(mut self, fprime: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -66963,10 +67068,17 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own derivative, exact, either way (default `None`).
+        /// None, True or False: the program's own derivative, exact in every case, so False takes no differences (default `None`).
         pub fn fprime(mut self, fprime: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -67154,10 +67266,17 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own derivative, exact, either way (default `None`).
+        /// None, True or False: the program's own derivative, exact in every case, so False takes no differences (default `None`).
         pub fn fprime(mut self, fprime: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -67254,6 +67373,20 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
+        /// The numbers for the last inputs of cons; None is args, and an empty tuple none (default `None`).
+        pub fn consargs(mut self, consargs: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"consargs", consargs.into());
+            self
+        }
+
         /// The first change of each variable, positive (default `1.0`).
         pub fn rhobeg(mut self, rhobeg: f64) -> Self {
             let call = &mut self.call;
@@ -67331,6 +67464,13 @@ pub mod optimize {
         pub fn func(mut self, func: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"func", func.into());
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -67412,6 +67552,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// the array `brack` (F32).
         pub fn brack(mut self, brack: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
@@ -67487,6 +67634,13 @@ pub mod optimize {
         pub fn func(mut self, func: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"func", func.into());
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -67582,6 +67736,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The most a step grows, in units of the last interval, positive (default `110.0`).
         pub fn grow_limit(mut self, grow_limit: f64) -> Self {
             let call = &mut self.call;
@@ -67647,7 +67808,14 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own Jacobian, exact, either way (default `None`).
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
+        /// None, True or False: the program's own Jacobian, exact in every case, so False takes no differences (default `None`).
         pub fn dfun(mut self, dfun: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"Dfun", match dfun { Some(v) => Value::Bool(v), None => Value::None });
@@ -67703,7 +67871,7 @@ pub mod optimize {
             self
         }
 
-        /// SciPy's bound of the first step: only 100, its default, is taken (default `100`).
+        /// The bound of the first step, as a positive multiple of the length of diag times x0 (of 1 where that is 0); SciPy advises 0.1 to 100 (default `100`).
         pub fn factor(mut self, factor: f64) -> Self {
             let call = &mut self.call;
             call.value(c"factor", Value::Float(factor));
@@ -68218,6 +68386,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// 'hybr', 'lm', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane' (default `'hybr'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
@@ -68225,7 +68400,7 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov') (default `None`).
+        /// None, True or False: the program's own Jacobian, exact in every case, so False takes no differences ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov') (default `None`).
         pub fn jac(mut self, jac: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"jac", jac.into());
@@ -68332,7 +68507,14 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own Jacobian, exact, either way (default `None`).
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
+        /// None, True or False: the program's own Jacobian, exact in every case, so False takes no differences (default `None`).
         pub fn fprime(mut self, fprime: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
@@ -68432,6 +68614,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The relative change of every variable at which it has converged, positive (default `1e-08`).
         pub fn xtol(mut self, xtol: f64) -> Self {
             let call = &mut self.call;
@@ -68517,6 +68706,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// 'brent', 'bounded', 'golden' or None: 'bounded' with bounds, else 'brent' (default `None`).
         pub fn method(mut self, method: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -68585,6 +68781,13 @@ pub mod optimize {
         pub fn f(mut self, f: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"f", f.into());
+            self
+        }
+
+        /// SciPy's extra arguments of f, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order; the variable is the input before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -68710,6 +68913,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The absolute tolerance on the root, positive (default `2e-12`).
         pub fn xtol(mut self, xtol: f64) -> Self {
             let call = &mut self.call;
@@ -68794,6 +69004,13 @@ pub mod optimize {
         pub fn f(mut self, f: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"f", f.into());
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -68890,6 +69107,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of func, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order, the same for every start; the variable is the input before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// The absolute change of the root at which a solve has converged, positive (default `1.48e-08`).
         pub fn tol(mut self, tol: f64) -> Self {
             let call = &mut self.call;
@@ -68904,14 +69128,14 @@ pub mod optimize {
             self
         }
 
-        /// The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective) (default `None`).
+        /// The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective). Without fprime the secant method runs and it is not read, as in SciPy (default `None`).
         pub fn fprime2(mut self, fprime2: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"fprime2", fprime2.into());
             self
         }
 
-        /// The secant method's second start, different from x0 (default `None`).
+        /// The secant method's second start, different from x0. With fprime another method runs and it is not read, as in SciPy (default `None`).
         pub fn x1(mut self, x1: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"x1", match x1 { Some(v) => Value::Float(v), None => Value::None });
@@ -69099,7 +69323,7 @@ pub mod optimize {
             self
         }
 
-        /// None or True: the program's own gradient, exact, either way (default `None`).
+        /// None, True or False: the program's own gradient, exact in every case, so False takes no differences (default `None`).
         pub fn myfprime(mut self, myfprime: Option<bool>) -> Self {
             let call = &mut self.call;
             call.value(c"myfprime", match myfprime { Some(v) => Value::Bool(v), None => Value::None });
@@ -69124,6 +69348,13 @@ pub mod optimize {
         pub fn old_old_fval(mut self, old_old_fval: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"old_old_fval", match old_old_fval { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -69213,6 +69444,13 @@ pub mod optimize {
             self
         }
 
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -69268,6 +69506,13 @@ pub mod optimize {
         pub fn grad(mut self, grad: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"grad", grad.into());
+            self
+        }
+
+        /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
             self
         }
 
@@ -69591,7 +69836,7 @@ pub mod optimize {
 
     static F_QUADRATIC_ASSIGNMENT: FunctionCell = FunctionCell::new(c"optimize.quadratic_assignment");
 
-    /// Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
+    /// Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Where keep_feasible is true for some variable the array is (n, 3), its third column 1 for such a variable: minimize's 'trust-constr' then accepts no iterate outside that variable's bounds; the other methods do not read it, as SciPy's. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
     ///
     /// Its outputs: `bounds` (data). Optional arguments through [`Bounds`].
     pub fn bounds<'a>() -> Bounds<'a> {
@@ -69620,10 +69865,10 @@ pub mod optimize {
             self
         }
 
-        /// Must be False: a method's own rule decides whether its iterates stay inside (default `False`).
-        pub fn keep_feasible(mut self, keep_feasible: bool) -> Self {
+        /// True, or one word a variable: 'trust-constr' keeps every iterate inside those bounds. None is SciPy's False (default `None`).
+        pub fn keep_feasible(mut self, keep_feasible: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"keep_feasible", Value::Bool(keep_feasible));
+            call.value(c"keep_feasible", keep_feasible.into());
             self
         }
 
@@ -76053,7 +76298,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76098,7 +76343,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76157,7 +76402,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76216,7 +76461,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76262,7 +76507,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76306,7 +76551,7 @@ pub mod signal {
     }
 
     impl<'a> BandStopObj<'a> {
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76370,7 +76615,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76422,7 +76667,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76473,7 +76718,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76511,7 +76756,7 @@ pub mod signal {
     }
 
     impl<'a> GaussSpline<'a> {
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76549,7 +76794,7 @@ pub mod signal {
     }
 
     impl<'a> Vectorstrength<'a> {
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76593,7 +76838,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76645,7 +76890,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76689,7 +76934,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76741,7 +76986,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76792,7 +77037,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76843,7 +77088,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76887,7 +77132,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76933,7 +77178,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -76979,7 +77224,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77037,7 +77282,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77110,7 +77355,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77190,7 +77435,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77263,7 +77508,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77323,7 +77568,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77375,7 +77620,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77455,7 +77700,7 @@ pub mod signal {
             self
         }
 
-        /// Where the computation runs: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77542,7 +77787,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77610,7 +77855,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77683,7 +77928,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77751,7 +77996,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77805,7 +78050,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77859,7 +78104,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77913,7 +78158,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -77967,7 +78212,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78004,7 +78249,7 @@ pub mod signal {
     }
 
     impl<'a> Buttap<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78042,7 +78287,7 @@ pub mod signal {
     }
 
     impl<'a> Cheb1ap<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78080,7 +78325,7 @@ pub mod signal {
     }
 
     impl<'a> Cheb2ap<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78119,7 +78364,7 @@ pub mod signal {
     }
 
     impl<'a> Ellipap<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78163,7 +78408,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78208,7 +78453,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78253,7 +78498,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78298,7 +78543,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78350,7 +78595,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78402,7 +78647,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78442,7 +78687,7 @@ pub mod signal {
     }
 
     impl<'a> BilinearZpk<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78488,7 +78733,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78534,7 +78779,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78587,7 +78832,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78640,7 +78885,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78678,7 +78923,7 @@ pub mod signal {
     }
 
     impl<'a> Kaiserord<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78715,7 +78960,7 @@ pub mod signal {
     }
 
     impl<'a> KaiserBeta<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78753,7 +78998,7 @@ pub mod signal {
     }
 
     impl<'a> KaiserAtten<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78820,7 +79065,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78873,7 +79118,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78949,7 +79194,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -78987,7 +79232,7 @@ pub mod signal {
     }
 
     impl<'a> Tf2zpk<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79039,7 +79284,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79076,7 +79321,7 @@ pub mod signal {
     }
 
     impl<'a> Sos2zpk<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79114,7 +79359,7 @@ pub mod signal {
     }
 
     impl<'a> Tf2ss<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79161,7 +79406,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79200,7 +79445,7 @@ pub mod signal {
     }
 
     impl<'a> Zpk2ss<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79247,7 +79492,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79285,7 +79530,7 @@ pub mod signal {
     }
 
     impl<'a> Normalize<'a> {
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79337,7 +79582,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79389,7 +79634,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79442,7 +79687,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79495,7 +79740,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79546,7 +79791,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -79592,7 +79837,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
+        /// Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -81128,7 +81373,7 @@ pub mod signal {
             self
         }
 
-        /// The times of the input; None is the system's own steps from 0. The input is read on straight lines between them (default `None`).
+        /// The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it (default `None`).
         pub fn t(mut self, t: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"t", t.into());
@@ -81208,7 +81453,7 @@ pub mod signal {
             self
         }
 
-        /// The times of the input; None is the system's own steps from 0. The input is read on straight lines between them (default `None`).
+        /// The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it (default `None`).
         pub fn t(mut self, t: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"t", t.into());
@@ -81288,7 +81533,7 @@ pub mod signal {
             self
         }
 
-        /// The times of the input; None is the system's own steps from 0. The input is read on straight lines between them (default `None`).
+        /// The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it (default `None`).
         pub fn t(mut self, t: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"t", t.into());
@@ -81455,7 +81700,7 @@ pub mod signal {
 
     static F_BODE: FunctionCell = FunctionCell::new(c"signal.bode");
 
-    /// Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, the same on every machine whatever device is given. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
+    /// Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, computed on the CPU whatever device is given (no array of data is involved) and the same on every machine. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
     ///
     /// Its outputs: `num` (data), `den` (data), `zeros` (data), `poles` (data), `gain` (data), `A` (data), `B` (data), `C` (data), `D` (data), `dt` (data). Optional arguments through [`Cont2discrete`].
     pub fn cont2discrete<'a>(s0: impl Into<ArrayRef<'a>>, s1: impl Into<ArrayRef<'a>>, dt: f64) -> Cont2discrete<'a> {
@@ -82304,7 +82549,7 @@ pub mod signal {
 
     static F_CORRELATE2D: FunctionCell = FunctionCell::new(c"signal.correlate2d");
 
-    /// The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
+    /// The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64: a run of whole numbers written out on the CPU whatever device is given; no array of data is involved. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
     ///
     /// Its outputs: `lags` (data). Optional arguments through [`CorrelationLags`].
     pub fn correlation_lags<'a>(in1_len: i64, in2_len: i64) -> CorrelationLags<'a> {
@@ -82476,7 +82721,7 @@ pub mod signal {
 
     static F_MEDFILT2D: FunctionCell = FunctionCell::new(c"signal.medfilt2d");
 
-    /// The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation on the CPU in float64 for every device. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
+    /// The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
     ///
     /// Its outputs: `c` (data). Optional arguments through [`SavgolCoeffs`].
     pub fn savgol_coeffs<'a>(window_length: i64, polyorder: i64) -> SavgolCoeffs<'a> {
@@ -82686,12 +82931,11 @@ pub mod signal {
 
     static F_CHIRP: FunctionCell = FunctionCell::new(c"signal.chirp");
 
-    /// A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
+    /// A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
     ///
     /// Its outputs: `yI` (data), `yQ` (data), `yenv` (data). Optional arguments through [`Gausspulse`].
-    pub fn gausspulse<'a>(t: impl Into<ArrayRef<'a>>) -> Gausspulse<'a> {
-        let mut call = FunctionCall::new();
-        call.array(c"t", t.into());
+    pub fn gausspulse<'a>() -> Gausspulse<'a> {
+        let call = FunctionCall::new();
         Gausspulse { call }
     }
 
@@ -82702,6 +82946,13 @@ pub mod signal {
     }
 
     impl<'a> Gausspulse<'a> {
+        /// the array `t` (F64).
+        pub fn t(mut self, t: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"t", t.into());
+            self
+        }
+
         /// The centre frequency (default `1000`).
         pub fn fc(mut self, fc: f64) -> Self {
             let call = &mut self.call;
@@ -82723,7 +82974,7 @@ pub mod signal {
             self
         }
 
-        /// SciPy's level for t='cutoff': only its default is taken (default `-60`).
+        /// With t='cutoff': the level of the envelope at the time asked for, in dB, negative. An array of times does not read it (default `-60`).
         pub fn tpr(mut self, tpr: f64) -> Self {
             let call = &mut self.call;
             call.value(c"tpr", Value::Float(tpr));
@@ -82741,6 +82992,13 @@ pub mod signal {
         pub fn retenv(mut self, retenv: bool) -> Self {
             let call = &mut self.call;
             call.value(c"retenv", Value::Bool(retenv));
+            self
+        }
+
+        /// 'cutoff' in the place of t (Python takes it as t): the answer is the time at which the envelope is down by tpr dB (default `None`).
+        pub fn t_text(mut self, t_text: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"t_text", match t_text { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 
@@ -115952,7 +116210,7 @@ pub mod stats {
             self
         }
 
-        /// The same of the second sample's distribution (not given: args) (default `()`).
+        /// The same of the second sample's distribution (not given: args); refused where there is one sample (default `()`).
         pub fn args2(mut self, args2: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"args2", args2.into());
@@ -116033,6 +116291,13 @@ pub mod stats {
             self
         }
 
+        /// SciPy's keywords for the test, a number each: popmean (ttest_1samp) and equal_var (ttest_ind). A keyword the test does not have is dropped, as SciPy drops it, and so are a distribution's loc and scale, which are args' and args2's (default `None`).
+        pub fn kwargs(mut self, kwargs: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"kwargs", kwargs.into());
+            self
+        }
+
         /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (default `'two-sided'`).
         pub fn alternative(mut self, alternative: &str) -> Self {
             let call = &mut self.call;
@@ -116040,7 +116305,7 @@ pub mod stats {
             self
         }
 
-        /// ttest_1samp's mean under the null hypothesis (default `0.0`).
+        /// ttest_1samp's mean under the null hypothesis, as kwargs' popmean; the other tests have none, and it changes nothing there, as in SciPy (default `0.0`).
         pub fn popmean(mut self, popmean: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"popmean", popmean.into());
@@ -116054,7 +116319,7 @@ pub mod stats {
             self
         }
 
-        /// The same of the second sample's distribution (not given: args) (default `()`).
+        /// The same of the second sample's distribution (not given: args); refused where there is one sample (default `()`).
         pub fn args2(mut self, args2: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"args2", args2.into());
@@ -120112,7 +120377,7 @@ pub mod stats {
             self
         }
 
-        /// This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise (default `0.5`).
+        /// This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; refused with another statistic, which has no such number (default `0.5`).
         pub fn q_or_prop(mut self, q_or_prop: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"q_or_prop", q_or_prop.into());
@@ -120234,7 +120499,7 @@ pub mod stats {
             self
         }
 
-        /// This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); ignored otherwise (default `0.5`).
+        /// This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); refused with another statistic, which has no such number (default `0.5`).
         pub fn q_or_prop(mut self, q_or_prop: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"q_or_prop", q_or_prop.into());
@@ -293522,6 +293787,13 @@ pub mod utils {
         }
 
         impl<'a> InplaceSwapRow<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
             /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
             pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
                 self.call.keyword(name, value.into());
@@ -293554,6 +293826,13 @@ pub mod utils {
         }
 
         impl<'a> InplaceSwapColumn<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
             /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
             pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
                 self.call.keyword(name, value.into());

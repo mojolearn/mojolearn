@@ -10,7 +10,7 @@ function varargout = differential_evolution(varargin)
 %     constraints_lb: an array (F32), optional.
 %     constraints_ub: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (float|tuple|list|array|None, default null).
 %     strategy: The mutation and the crossover: 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'rand2bin', 'rand2exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin' or 'best2exp' (str, default "best1bin").
 %     maxiter: The most generations, at least 0 (int, default 1000).
 %     popsize: Members a variable: the population holds popsize times the number of variables, at least 5 (the next power of 2 with init='sobol') (int, default 15).

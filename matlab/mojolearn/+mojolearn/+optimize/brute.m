@@ -4,7 +4,7 @@ function varargout = brute(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     ranges: an array (F32).
 %     func: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (float|tuple|list|array|None, default null).
 %     Ns: The points of an axis given by its two ends, at least 1 (int, default 20).
 %     full_output: Return fval, grid and Jout after x0 (bool, default false).
 %     finish: 'fmin': Nelder and Mead's method from the best grid point; None: that point itself (str|None, default "fmin").

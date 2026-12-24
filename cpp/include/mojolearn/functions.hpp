@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(1036386000356689066LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(714804899886988378LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1414,10 +1414,10 @@ public:
         return made;
     }
     /// interpolate.splint with what the object holds, its own a, b, extrapolate by name.
-    AnyArray integrate(const Keywords &params = Keywords()) const {
+    Outputs integrate(const Keywords &params = Keywords()) const {
         static const detail::ObjectMethod method{"BSpline.integrate", {"t", "c"}, {"a", "b", "k", "extrapolate", "device"}, {{"a", "a", false}, {"b", "b", false}, {"extrapolate", "extrapolate", true}}, {}, {}, {}, {}, {}};
         static const detail::FunctionTable table("interpolate.splint");  // found once per process
-        return call(method, table, Arrays{}, params).take(0);
+        return call(method, table, Arrays{}, params);
     }
     /// interpolate.insert with what the object holds, its own x, m by name.
     BSpline insert_knot(const Keywords &params = Keywords()) const {
@@ -1832,10 +1832,10 @@ public:
         return made;
     }
     /// interpolate.splint with what the object holds, its own a, b by name.
-    AnyArray integral(const Keywords &params = Keywords()) const {
+    Outputs integral(const Keywords &params = Keywords()) const {
         static const detail::ObjectMethod method{"UnivariateSpline.integral", {"t", "c"}, {"a", "b", "k", "device"}, {{"a", "a", false}, {"b", "b", false}}, {}, {}, {}, {}, {}};
         static const detail::FunctionTable table("interpolate.splint");  // found once per process
-        return call(method, table, Arrays{}, params).take(0);
+        return call(method, table, Arrays{}, params);
     }
     /// interpolate.spalde with what the object holds.
     AnyArray derivatives(const Input &x) const {
@@ -11833,18 +11833,18 @@ namespace integrate {
 struct tanhsinh_params {
     std::optional<Value> f;  ///< estimator or None, default None: The integrand: a UserObjective whose program takes x, then args' numbers.
     std::optional<Value> kwargs;  ///< None, default None: Must be None: args gives the program's inputs in their order.
-    std::optional<Value> log;  ///< bool, default False: Must be False: the program answers the integrand, not its logarithm.
+    std::optional<Value> log;  ///< bool, default False: The program answers the logarithm of the integrand; atol, rtol, integral and error are logarithms too: for values too small or too large for float64. The integrand itself is positive. The integral is complex128 when b is below a somewhere: a negative one's logarithm has the imaginary part pi.
     std::optional<Value> maxlevel;  ///< int or None, default None: The last level, at most 22; None is 10. Level 0 has 18 abscissas, each later one doubles them.
     std::optional<Value> minlevel;  ///< int, default 2: The level of the first estimate.
-    std::optional<Value> atol;  ///< float or None, default None: The absolute tolerance; None is 0.
-    std::optional<Value> rtol;  ///< float or None, default None: The relative tolerance; None is 1.8e-12.
-    std::optional<Value> preserve_shape;  ///< bool, default False: Must be False: the program takes one x.
+    std::optional<Value> atol;  ///< float or None, default None: The absolute tolerance; None is 0 (with log -inf, its logarithm).
+    std::optional<Value> rtol;  ///< float or None, default None: The relative tolerance; None is 1.8e-12 (with log -27.03, its logarithm).
+    std::optional<Value> preserve_shape;  ///< bool, default False: The program answers several values at one x, a vector or a matrix, and each is an integral of its own, which ends at a level of its own: the answers have the values' shape, broadcast with a, b and the arrays of args.
     std::optional<Value> callback;  ///< None, default None: Must be None.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<tanhsinh_params>(*this, false, {{"f", &tanhsinh_params::f}, {"kwargs", &tanhsinh_params::kwargs}, {"log", &tanhsinh_params::log}, {"maxlevel", &tanhsinh_params::maxlevel}, {"minlevel", &tanhsinh_params::minlevel}, {"atol", &tanhsinh_params::atol}, {"rtol", &tanhsinh_params::rtol}, {"preserve_shape", &tanhsinh_params::preserve_shape}, {"callback", &tanhsinh_params::callback}, {"device", &tanhsinh_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: log, preserve_shape and callback take only their defaults, and kwargs only None.
+/// Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: callback and kwargs take only None.
 /// Python: tanhsinh(f=None, a, b, *, args=None, kwargs=None, log=False, maxlevel=None, minlevel=2, atol=None, rtol=None, preserve_shape=False, callback=None, device=None). Returns the outputs by name: success (data), status (data), integral (data), error (data), maxlevel (data), nfev (data).
 inline Outputs tanhsinh(const Input &a, const Input &b, const Input &args = Input(), const tanhsinh_params &params = tanhsinh_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.tanhsinh");  // found once per process
@@ -11864,14 +11864,14 @@ namespace integrate {
 struct nsum_params {
     std::optional<Value> f;  ///< estimator or None, default None: The integrand: a UserObjective whose program takes x, then args' numbers.
     std::optional<Value> kwargs;  ///< None, default None: Must be None: args gives the program's inputs in their order.
-    std::optional<Value> log;  ///< bool, default False: Must be False: the program answers the terms, not their logarithms.
+    std::optional<Value> log;  ///< bool, default False: The program answers the logarithms of the terms; the tolerances, sum and error are logarithms too: for terms too small or too large for float64.
     std::optional<Value> maxterms;  ///< int, default 1048576: The most terms summed one by one.
     std::optional<Value> tolerances;  ///< dict or None, default None: atol (0) and rtol (1.49e-8), non-negative numbers.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<nsum_params>(*this, false, {{"f", &nsum_params::f}, {"kwargs", &nsum_params::kwargs}, {"log", &nsum_params::log}, {"maxterms", &nsum_params::maxterms}, {"tolerances", &nsum_params::tolerances}, {"device", &nsum_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Differences from SciPy: log takes only False and kwargs only None.
+/// Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Difference from SciPy: kwargs takes only None.
 /// Python: nsum(f=None, a, b, *, step=None, args=None, kwargs=None, log=False, maxterms=1048576, tolerances=None, device=None). Returns the outputs by name: sum (data), error (data), status (data), success (data), nfev (data).
 inline Outputs nsum(const Input &a, const Input &b, const Input &step = Input(), const Input &args = Input(), const nsum_params &params = nsum_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.nsum");  // found once per process
@@ -11952,7 +11952,7 @@ struct newton_cotes_params {
     detail::Pack pack() const { return detail::pack_fields<newton_cotes_params>(*this, false, {{"rn", &newton_cotes_params::rn}, {"equal", &newton_cotes_params::equal}, {"device", &newton_cotes_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table, made on the CPU for every device.
+/// The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table of numbers, computed on the CPU whatever device is given: no array of data is involved.
 /// Python: newton_cotes(rn, equal=0, *, device=None). Returns the outputs by name: an (data), B (data).
 inline Outputs newton_cotes(const newton_cotes_params &params = newton_cotes_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.newton_cotes");  // found once per process
@@ -11973,7 +11973,7 @@ struct lebedev_rule_params {
     detail::Pack pack() const { return detail::pack_fields<lebedev_rule_params>(*this, false, {{"n", &lebedev_rule_params::n}, {"device", &lebedev_rule_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.
+/// Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table of constants, written out on the CPU whatever device is given: no array of data is involved.
 /// Python: lebedev_rule(n, *, device=None). Returns the outputs by name: x (data), w (data).
 inline Outputs lebedev_rule(const lebedev_rule_params &params = lebedev_rule_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.lebedev_rule");  // found once per process
@@ -12526,7 +12526,7 @@ struct splprep_params {
     std::optional<Value> k;  ///< int, default 3: The degree, 1 to 5.
     std::optional<Value> task;  ///< int, default 0: 0 finds the knots, 1 goes on from t, -1 takes t as it is.
     std::optional<Value> s;  ///< float or None, default None: The sum of squared weighted distances allowed; None is m - sqrt(2 m).
-    std::optional<Value> full_output;  ///< int or bool, default 0: fp is always answered: the value does not change the result.
+    std::optional<Value> full_output;  ///< int or bool, default 0: Whether fp is answered after u.
     std::optional<Value> nest;  ///< int or None, default None: Stop once there are this many knots, at least 2 (k + 1); None is no limit.
     std::optional<Value> per;  ///< int or bool, default 0: Whether the curve is closed.
     std::optional<Value> quiet;  ///< int or bool, default 1: No message is printed: the value does not change the result.
@@ -12534,8 +12534,8 @@ struct splprep_params {
     detail::Pack pack() const { return detail::pack_fields<splprep_params>(*this, false, {{"ub", &splprep_params::ub}, {"ue", &splprep_params::ue}, {"k", &splprep_params::k}, {"task", &splprep_params::task}, {"s", &splprep_params::s}, {"full_output", &splprep_params::full_output}, {"nest", &splprep_params::nest}, {"per", &splprep_params::per}, {"quiet", &splprep_params::quiet}, {"device", &splprep_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
-/// Python: splprep(x, w=None, u=None, ub=None, ue=None, k=3, task=0, s=None, t=None, full_output=0, nest=None, per=0, quiet=1, *, device=None). Returns the outputs by name: t (data), c (data), k (data), u (data), fp (data).
+/// The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+/// Python: splprep(x, w=None, u=None, ub=None, ue=None, k=3, task=0, s=None, t=None, full_output=0, nest=None, per=0, quiet=1, *, device=None). Returns the outputs by name: t (data), c (data), k (data), u (data), fp (data, when given).
 inline Outputs splprep(const Points &x, const Input &w = Input(), const Input &u = Input(), const Input &t = Input(), const splprep_params &params = splprep_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.splprep");  // found once per process
     std::vector<const char *> names;
@@ -13152,7 +13152,7 @@ namespace interpolate {
 struct ppoly_roots_params {
     std::optional<Value> y;  ///< float, default 0.0: The value sought.
     std::optional<Value> discontinuity;  ///< bool, default True: Count a jump across the value as a root.
-    std::optional<Value> extrapolate;  ///< bool or str or None, default None: Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as in SciPy (False: the roots of one period).
+    std::optional<Value> extrapolate;  ///< bool or str or None, default None: Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as SciPy's code takes it (bool('periodic'); its text says that it works as False does). False: the roots between the first and the last breakpoint, one period.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ppoly_roots_params>(*this, false, {{"y", &ppoly_roots_params::y}, {"discontinuity", &ppoly_roots_params::discontinuity}, {"extrapolate", &ppoly_roots_params::extrapolate}, {"device", &ppoly_roots_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -13935,22 +13935,22 @@ struct splint_params {
     std::optional<Value> a;  ///< float, required: The lower end.
     std::optional<Value> b;  ///< float, required: The upper end.
     std::optional<Value> k;  ///< int, required: The degree (the third item of Python's tck).
-    std::optional<Value> full_output;  ///< int or bool, default 0: 0 only: the integral alone.
+    std::optional<Value> full_output;  ///< int or bool, default 0: Whether the integral of each B-spline between a and b is answered too (SciPy's wrk).
     std::optional<Value> extrapolate;  ///< bool or str, default False: What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<splint_params>(*this, false, {{"a", &splint_params::a}, {"b", &splint_params::b}, {"k", &splint_params::k}, {"full_output", &splint_params::full_output}, {"extrapolate", &splint_params::extrapolate}, {"device", &splint_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
-/// Python: splint(a, b, t, c, k, full_output=0, *, extrapolate=False, device=None). Returns the array integral (F64 [...]).
-inline AnyArray splint(const Input &t, const Input &c, const splint_params &params = splint_params(), const Keywords &keywords = Keywords()) {
+/// Python: splint(a, b, t, c, k, full_output=0, *, extrapolate=False, device=None). Returns the outputs by name: integral (data), wrk (data, when given).
+inline Outputs splint(const Input &t, const Input &c, const splint_params &params = splint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.splint");  // found once per process
     static const char *const names[] = {"t", "c"};
     const Input arrays[] = {t, c};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    return answer;
 }
 
 } // namespace interpolate
@@ -14142,15 +14142,15 @@ struct splrep_params {
     std::optional<Value> k;  ///< int, default 3: The degree, 1 to 5.
     std::optional<Value> task;  ///< int, default 0: 0 finds the knots, -1 takes t (as giving t does); for another s call again with 0.
     std::optional<Value> s;  ///< float or None, default None: The sum of squared weighted residuals allowed; None is 0, or m - sqrt(2 m) with weights.
-    std::optional<Value> full_output;  ///< int or bool, default 0: The residual is always answered: the value does not change the result.
+    std::optional<Value> full_output;  ///< int or bool, default 0: Whether the weighted sum of squared residuals is answered after t, c and k; 0 answers these three alone (SciPy's tck).
     std::optional<Value> per;  ///< int or bool, default 0: Whether the spline is periodic, with period x[-1] - x[0]; xb and xe are then not taken.
     std::optional<Value> quiet;  ///< int or bool, default 1: No message is printed: the value does not change the result.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<splrep_params>(*this, false, {{"xb", &splrep_params::xb}, {"xe", &splrep_params::xe}, {"k", &splrep_params::k}, {"task", &splrep_params::task}, {"s", &splrep_params::s}, {"full_output", &splrep_params::full_output}, {"per", &splrep_params::per}, {"quiet", &splrep_params::quiet}, {"device", &splrep_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length) and the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
-/// Python: splrep(x, y, w=None, xb=None, xe=None, k=3, task=0, s=None, t=None, full_output=0, per=0, quiet=1, *, device=None). Returns the outputs by name: t (data), c (data), k (data), residual (data).
+/// The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length), and with full_output=1 the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
+/// Python: splrep(x, y, w=None, xb=None, xe=None, k=3, task=0, s=None, t=None, full_output=0, per=0, quiet=1, *, device=None). Returns the outputs by name: t (data), c (data), k (data), residual (data, when given).
 inline Outputs splrep(const Input &x, const Input &y, const Input &w = Input(), const Input &t = Input(), const splrep_params &params = splrep_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.splrep");  // found once per process
     static const char *const names[] = {"x", "y", "w", "t"};
@@ -14253,7 +14253,7 @@ struct bisplrep_params {
     std::optional<Value> task;  ///< int, default 0: 0 finds the knots, 1 goes on from tx and ty, -1 takes them as they are.
     std::optional<Value> s;  ///< float or None, default None: The sum of squared weighted distances allowed; None is m - sqrt(2 m).
     std::optional<Value> eps;  ///< float, default 1e-16: The threshold of the rank, between 0 and 1: a combination of coefficients that the data determine less than this part as well as the mean one stays 0. It counts from about 1e-6 on, below which this method cannot tell.
-    std::optional<Value> full_output;  ///< int or bool, default 0: fp is always answered: the value does not change the result.
+    std::optional<Value> full_output;  ///< int or bool, default 0: Whether fp is answered after ky; 0 answers SciPy's tck alone.
     std::optional<Value> nxest;  ///< int or None, default None: The most knots of the first axis; None is kx + sqrt(m / 2), or kx + sqrt(3 m) for s=0.
     std::optional<Value> nyest;  ///< int or None, default None: The most knots of the second axis, likewise.
     std::optional<Value> quiet;  ///< int or bool, default 1: No message is printed: the value does not change the result.
@@ -14261,8 +14261,8 @@ struct bisplrep_params {
     detail::Pack pack() const { return detail::pack_fields<bisplrep_params>(*this, false, {{"xb", &bisplrep_params::xb}, {"xe", &bisplrep_params::xe}, {"yb", &bisplrep_params::yb}, {"ye", &bisplrep_params::ye}, {"kx", &bisplrep_params::kx}, {"ky", &bisplrep_params::ky}, {"task", &bisplrep_params::task}, {"s", &bisplrep_params::s}, {"eps", &bisplrep_params::eps}, {"full_output", &bisplrep_params::full_output}, {"nxest", &bisplrep_params::nxest}, {"nyest", &bisplrep_params::nyest}, {"quiet", &bisplrep_params::quiet}, {"device", &bisplrep_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck) and fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
-/// Python: bisplrep(x, y, z, w=None, xb=None, xe=None, yb=None, ye=None, kx=3, ky=3, task=0, s=None, eps=1e-16, tx=None, ty=None, full_output=0, nxest=None, nyest=None, quiet=1, *, device=None). Returns the outputs by name: tx (data), ty (data), c (data), kx (data), ky (data), fp (data).
+/// A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck), and with full_output=1 fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
+/// Python: bisplrep(x, y, z, w=None, xb=None, xe=None, yb=None, ye=None, kx=3, ky=3, task=0, s=None, eps=1e-16, tx=None, ty=None, full_output=0, nxest=None, nyest=None, quiet=1, *, device=None). Returns the outputs by name: tx (data), ty (data), c (data), kx (data), ky (data), fp (data, when given).
 inline Outputs bisplrep(const Input &x, const Input &y, const Input &z, const Input &w = Input(), const Input &tx = Input(), const Input &ty = Input(), const bisplrep_params &params = bisplrep_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.bisplrep");  // found once per process
     static const char *const names[] = {"x", "y", "z", "w", "tx", "ty"};
@@ -25876,7 +25876,7 @@ struct minimize_params {
     std::optional<Value> args_2;  ///< float or None, default None: The third of args: logistic's alpha.
     std::optional<Value> method;  ///< str or None, default None: 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'COBYLA', 'COBYQA' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'.
     std::optional<Value> jac;  ///< bool or None, default None: None or True (the analytic gradient).
-    std::optional<Value> hess;  ///< str or None, default None: SciPy's Hessian of the objective. None: the objective's own, exact. '2-point', '3-point' and 'cs' (SciPy's finite differences of the gradient) are refused: give None. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's).
+    std::optional<Value> hess;  ///< str or None, default None: SciPy's Hessian of the objective, for 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and 'trust-constr' (another method says that it does not read it). None: the objective's own, exact ('Newton-CG' takes forward differences of the gradient along each direction, as SciPy's). The words are approximations, which 'dogleg' and 'trust-exact' refuse, as SciPy's do. '2-point' and '3-point': forward and central differences of the gradient in float32, whose steps are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, less accurate than None. 'cs', the complex step, has no step error in float32, so it is computed as the exact Hessian. 'BFGS' or 'SR1': the matrix is kept by that formula from the gradients instead, at every point the solve evaluates, a line search's trials and steps that are not taken too, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's).
     std::optional<Value> hessp;  ///< None, default None: SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken.
     std::optional<Value> tol;  ///< float or None, default None: Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins.
     std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: the solve never calls back, so only None is taken.
@@ -25893,7 +25893,7 @@ struct minimize_params {
     detail::Pack pack() const { return detail::pack_fields<minimize_params>(*this, false, {{"fun", &minimize_params::fun}, {"args_2", &minimize_params::args_2}, {"method", &minimize_params::method}, {"jac", &minimize_params::jac}, {"hess", &minimize_params::hess}, {"hessp", &minimize_params::hessp}, {"tol", &minimize_params::tol}, {"callback", &minimize_params::callback}, {"options", &minimize_params::options}, {"eq_constraint", &minimize_params::eq_constraint}, {"ineq_constraint", &minimize_params::ineq_constraint}, {"hess_exception_strategy", &minimize_params::hess_exception_strategy}, {"hess_min_curvature", &minimize_params::hess_min_curvature}, {"hess_min_denominator", &minimize_params::hess_min_denominator}, {"hess_init_scale", &minimize_params::hess_init_scale}, {"user_objective", &minimize_params::user_objective}, {"numeric_mode", &minimize_params::numeric_mode}, {"device", &minimize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr keeps scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+/// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 /// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=None, tol=None, callback=None, options=None, *, hess_inv0=None, direc=None, scale=None, offset=None, initial_simplex=None, eq_constraint=None, ineq_constraint=None, hess_exception_strategy='skip_update', hess_min_curvature=None, hess_min_denominator=1e-08, hess_init_scale='auto', hess_init_matrix=None, hess_strategy=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), grad (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data, when given), hess_inv (data, when given), direc (data, when given), nhev (data, when given), hess (data, when given), cg_niter (data, when given), optimality (data, when given), constr_violation (data, when given), maxcv (data, when given), tr_radius (data, when given), constr_penalty (data, when given), barrier_parameter (data, when given), digest_ (data), training_digest_ (data).
 inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const Input &args_1 = Input(), const Input &bounds = Input(), const Input &constraints = Input(), const Input &hess_inv0 = Input(), const Input &direc = Input(), const Input &scale = Input(), const Input &offset = Input(), const Input &initial_simplex = Input(), const Input &hess_init_matrix = Input(), const Input &hess_strategy = Input(), const Input &user_objective_int_words = Input(), const Input &user_objective_float_words = Input(), const Input &user_objective_parameters = Input(), const minimize_params &params = minimize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.minimize");  // found once per process
@@ -25959,7 +25959,7 @@ namespace optimize {
 /// The parameters of differential_evolution (Python's names); a field left unset is not sent: the core's default applies.
 struct differential_evolution_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
     std::optional<Value> strategy;  ///< str, default 'best1bin': The mutation and the crossover: 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'rand2bin', 'rand2exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin' or 'best2exp'.
     std::optional<Value> maxiter;  ///< int, default 1000: The most generations, at least 0.
     std::optional<Value> popsize;  ///< int, default 15: Members a variable: the population holds popsize times the number of variables, at least 5 (the next power of 2 with init='sobol').
@@ -25999,7 +25999,7 @@ namespace optimize {
 /// The parameters of dual_annealing (Python's names); a field left unset is not sent: the core's default applies.
 struct dual_annealing_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
     std::optional<Value> maxiter;  ///< int, default 1000: The annealing steps, at least 0; each evaluates 2 n points.
     std::optional<Value> minimizer_kwargs;  ///< None, default None: SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function.
     std::optional<Value> initial_temp;  ///< float, default 5230.0: The first temperature, positive.
@@ -26077,7 +26077,7 @@ namespace optimize {
 /// The parameters of shgo (Python's names); a field left unset is not sent: the core's default applies.
 struct shgo_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
     std::optional<Value> constraints_fun;  ///< estimator or None, default None: The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint.
     std::optional<Value> n;  ///< int or None, default 100: The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128). With 'simplicial' the vertices each round adds, 100 standing for the 2^d + 1 of the first triangulation in d variables, as in SciPy; None refines the whole box each round. None is 100 for the others.
     std::optional<Value> iters;  ///< int, default 1: The rounds, at least 1.
@@ -26111,7 +26111,7 @@ namespace optimize {
 /// The parameters of direct (Python's names); a field left unset is not sent: the core's default applies.
 struct direct_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
     std::optional<Value> eps;  ///< float, default 0.0001: The least relative gain a rectangle must promise to be divided: larger searches more widely.
     std::optional<Value> maxfun;  ///< int or None, default None: About the most evaluations; None is 1000 n.
     std::optional<Value> maxiter;  ///< int, default 1000: The most iterations, at least 0.
@@ -26145,7 +26145,7 @@ namespace optimize {
 /// The parameters of brute (Python's names); a field left unset is not sent: the core's default applies.
 struct brute_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
     std::optional<Value> Ns;  ///< int, default 20: The points of an axis given by its two ends, at least 1.
     std::optional<Value> full_output;  ///< bool, default False: Return fval, grid and Jout after x0.
     std::optional<Value> finish;  ///< str or None, default 'fmin': 'fmin': Nelder and Mead's method from the best grid point; None: that point itself.
@@ -26189,7 +26189,7 @@ struct least_squares_params {
     std::optional<Value> jac_sparsity;  ///< None, default None: SciPy's sparsity structure of a finite-difference Jacobian: only None is taken.
     std::optional<Value> max_nfev;  ///< int or None, default None: The most evaluations of the residuals; None is 100 n.
     std::optional<Value> verbose;  ///< int, default 0: Must be 0.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of fun: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of fun: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> kwargs;  ///< None, default None: SciPy's keyword arguments of fun: only None is taken.
     std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
     std::optional<Value> workers;  ///< None, default None: SciPy's map for its finite differences: only None is taken.
@@ -26221,7 +26221,7 @@ struct curve_fit_params {
     std::optional<Value> check_finite;  ///< bool or None, default None: Refuse data that is not finite; None is True unless nan_policy is given.
     std::optional<Value> method;  ///< str or None, default None: 'lm', 'trf', 'dogbox' or None: 'lm' without bounds, 'trf' with them.
     std::optional<Value> jac;  ///< None, default None: SciPy's Jacobian of the model: the exact one of the program is always used, so only None is taken.
-    std::optional<Value> full_output;  ///< bool, default False: Must be False: least_squares returns the solve's details.
+    std::optional<Value> full_output;  ///< bool, default False: Whether nfev, fvec, mesg and ier are answered too (SciPy's infodict, mesg and ier).
     std::optional<Value> nan_policy;  ///< str or None, default None: With check_finite None or False: 'raise' refuses a NaN in the data; 'omit' leaves out every point whose ydata or xdata holds one (the program keeps its length: such a point gets the first kept point's data and the weight 0, so the model's value at one point must not depend on the others). None leaves NaN to check_finite.
     std::optional<Value> ftol;  ///< float or None, default None: The tolerance on the cost; None is SciPy's 1.49e-8 ('lm') or 1e-8 ('trf').
     std::optional<Value> xtol;  ///< float or None, default None: The tolerance on the parameters; None is SciPy's 1.49e-8 ('lm') or 1e-8 ('trf').
@@ -26235,8 +26235,8 @@ struct curve_fit_params {
     detail::Pack pack() const { return detail::pack_fields<curve_fit_params>(*this, false, {{"f", &curve_fit_params::f}, {"absolute_sigma", &curve_fit_params::absolute_sigma}, {"check_finite", &curve_fit_params::check_finite}, {"method", &curve_fit_params::method}, {"jac", &curve_fit_params::jac}, {"full_output", &curve_fit_params::full_output}, {"nan_policy", &curve_fit_params::nan_policy}, {"ftol", &curve_fit_params::ftol}, {"xtol", &curve_fit_params::xtol}, {"gtol", &curve_fit_params::gtol}, {"maxfev", &curve_fit_params::maxfev}, {"x_scale", &curve_fit_params::x_scale}, {"loss", &curve_fit_params::loss}, {"f_scale", &curve_fit_params::f_scale}, {"numeric_mode", &curve_fit_params::numeric_mode}, {"device", &curve_fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only; full_output=True is refused (least_squares on the residuals' program answers all of it). It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
-/// Python: curve_fit(f=None, xdata, ydata, p0=None, sigma=None, absolute_sigma=False, check_finite=None, bounds_lower=None, bounds_upper=None, method=None, jac=None, *, full_output=False, nan_policy=None, ftol=None, xtol=None, gtol=None, maxfev=None, x_scale=None, loss='linear', f_scale=1.0, numeric_mode=None, device=None). Returns the outputs by name: popt (data), pcov (data).
+/// Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+/// Python: curve_fit(f=None, xdata, ydata, p0=None, sigma=None, absolute_sigma=False, check_finite=None, bounds_lower=None, bounds_upper=None, method=None, jac=None, *, full_output=False, nan_policy=None, ftol=None, xtol=None, gtol=None, maxfev=None, x_scale=None, loss='linear', f_scale=1.0, numeric_mode=None, device=None). Returns the outputs by name: popt (data), pcov (data), nfev (data, when given), fvec (data, when given), mesg (data, when given), ier (data, when given).
 inline Outputs curve_fit(const Input &xdata, const Input &ydata, const Input &p0 = Input(), const Input &sigma = Input(), const Input &bounds_lower = Input(), const Input &bounds_upper = Input(), const curve_fit_params &params = curve_fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.curve_fit");  // found once per process
     static const char *const names[] = {"xdata", "ydata", "p0", "sigma", "bounds_lower", "bounds_upper"};
@@ -26536,7 +26536,7 @@ struct brenth_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
     std::optional<Value> a;  ///< float, required: One end of the interval.
     std::optional<Value> b;  ///< float, required: The other end.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
     std::optional<Value> xtol;  ///< float, default 2e-12: The absolute tolerance on the root, positive.
     std::optional<Value> rtol;  ///< float, default 8.881784197001252e-16: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
     std::optional<Value> maxiter;  ///< int, default 100: The most iterations.
@@ -26566,7 +26566,7 @@ struct ridder_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
     std::optional<Value> a;  ///< float, required: One end of the interval.
     std::optional<Value> b;  ///< float, required: The other end.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
     std::optional<Value> xtol;  ///< float, default 2e-12: The absolute tolerance on the root, positive.
     std::optional<Value> rtol;  ///< float, default 8.881784197001252e-16: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
     std::optional<Value> maxiter;  ///< int, default 100: The most iterations.
@@ -26596,8 +26596,8 @@ struct toms748_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
     std::optional<Value> a;  ///< float, required: One end of the interval.
     std::optional<Value> b;  ///< float, required: The other end.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-    std::optional<Value> k;  ///< int, default 1: Must be 1.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
+    std::optional<Value> k;  ///< int, default 1: The interpolated points of an iteration, from 1 to 100 (more are taken as 100, with SciPy's warning); more of them save iterations and take more evaluations each.
     std::optional<Value> xtol;  ///< float, default 2e-12: The absolute tolerance on the root, positive.
     std::optional<Value> rtol;  ///< float, default 8.881784197001252e-16: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
     std::optional<Value> maxiter;  ///< int, default 100: The most iterations.
@@ -26608,7 +26608,7 @@ struct toms748_params {
     detail::Pack pack() const { return detail::pack_fields<toms748_params>(*this, false, {{"f", &toms748_params::f}, {"a", &toms748_params::a}, {"b", &toms748_params::b}, {"args", &toms748_params::args}, {"k", &toms748_params::k}, {"xtol", &toms748_params::xtol}, {"rtol", &toms748_params::rtol}, {"maxiter", &toms748_params::maxiter}, {"full_output", &toms748_params::full_output}, {"disp", &toms748_params::disp}, {"numeric_mode", &toms748_params::numeric_mode}, {"device", &toms748_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k, the Newton-quadratic steps of an iteration, must be 1. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+/// Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
 /// Python: toms748(f=None, a, b, args=None, k=1, xtol=2e-12, rtol=8.881784197001252e-16, maxiter=100, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), flag (data, when given), method (data, when given).
 inline Outputs toms748(const toms748_params &params = toms748_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.toms748");  // found once per process
@@ -26625,7 +26625,7 @@ namespace optimize {
 /// The parameters of fmin (Python's names); a field left unset is not sent: the core's default applies.
 struct fmin_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> xtol;  ///< float, default 0.0001: The tolerance on x, as the method's option of minimize.
     std::optional<Value> ftol;  ///< float, default 0.0001: The tolerance on the function's value, as the method's option of minimize.
     std::optional<Value> maxiter;  ///< int or None, default None: The most iterations; None is the method's own limit.
@@ -26658,7 +26658,7 @@ namespace optimize {
 /// The parameters of fmin_powell (Python's names); a field left unset is not sent: the core's default applies.
 struct fmin_powell_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> xtol;  ///< float, default 0.0001: The tolerance on x, as the method's option of minimize.
     std::optional<Value> ftol;  ///< float, default 0.0001: The tolerance on the function's value, as the method's option of minimize.
     std::optional<Value> maxiter;  ///< int or None, default None: The most iterations; None is the method's own limit.
@@ -26691,8 +26691,8 @@ namespace optimize {
 /// The parameters of fmin_bfgs (Python's names); a field left unset is not sent: the core's default applies.
 struct fmin_bfgs_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
-    std::optional<Value> fprime;  ///< bool or None, default None: None or True: the program's own derivative, exact, either way.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> fprime;  ///< bool or None, default None: None, True or False: the program's own derivative, exact in every case, so False takes no differences.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> gtol;  ///< float, default 1e-05: The gradient's norm at which the solve has converged.
     std::optional<Value> norm;  ///< float or None, default None: The order of the gradient's norm; None is SciPy's inf, the largest component.
     std::optional<Value> epsilon;  ///< float or None, default None: SciPy's finite-difference step: the derivatives are exact, so it changes nothing.
@@ -26728,8 +26728,8 @@ namespace optimize {
 /// The parameters of fmin_cg (Python's names); a field left unset is not sent: the core's default applies.
 struct fmin_cg_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
-    std::optional<Value> fprime;  ///< bool or None, default None: None or True: the program's own derivative, exact, either way.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> fprime;  ///< bool or None, default None: None, True or False: the program's own derivative, exact in every case, so False takes no differences.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> gtol;  ///< float, default 1e-05: The gradient's norm at which the solve has converged.
     std::optional<Value> norm;  ///< float or None, default None: The order of the gradient's norm; None is SciPy's inf, the largest component.
     std::optional<Value> epsilon;  ///< float or None, default None: SciPy's finite-difference step: the derivatives are exact, so it changes nothing.
@@ -26764,12 +26764,12 @@ namespace optimize {
 /// The parameters of fmin_ncg (Python's names); a field left unset is not sent: the core's default applies.
 struct fmin_ncg_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
-    std::optional<Value> fprime;  ///< bool or None, default None: None or True: the program's own derivative, exact, either way.
+    std::optional<Value> fprime;  ///< bool or None, default None: None, True or False: the program's own derivative, exact in every case, so False takes no differences.
     std::optional<Value> fhess_p;  ///< None, default None: SciPy's Hessian-vector product: only None is taken.
     std::optional<Value> fhess;  ///< None, default None: SciPy's Hessian: only None is taken.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> avextol;  ///< float, default 1e-05: The mean change of a variable at which the solve has converged.
-    std::optional<Value> epsilon;  ///< float or None, default None: SciPy's finite-difference step: the derivatives are exact, so it changes nothing.
+    std::optional<Value> epsilon;  ///< float or None, default None: The step of the differences of the gradient that give the Hessian's products, positive (SciPy's epsilon; its default, 1.49e-08, is below float32's precision). None is a step fitted to float32 and to the size of x.
     std::optional<Value> maxiter;  ///< int or None, default None: The most iterations; None is the method's own limit.
     std::optional<Value> full_output;  ///< bool, default 0: Return the other values after the first.
     std::optional<Value> disp;  ///< int, default 0: Must be 0 (SciPy's default, 1, prints).
@@ -26801,8 +26801,8 @@ namespace optimize {
 /// The parameters of fmin_l_bfgs_b (Python's names); a field left unset is not sent: the core's default applies.
 struct fmin_l_bfgs_b_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-    std::optional<Value> fprime;  ///< bool or None, default None: None or True: the program's own derivative, exact, either way.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> fprime;  ///< bool or None, default None: None, True or False: the program's own derivative, exact in every case, so False takes no differences.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> approx_grad;  ///< bool, default 0: SciPy's switch to finite differences: the derivatives are exact, so it changes nothing.
     std::optional<Value> m;  ///< int, default 10: The pairs kept, in [1, 100].
     std::optional<Value> factr;  ///< float, default 10000000.0: The relative decrease that ends the solve, in units of 2.2e-16.
@@ -26836,8 +26836,8 @@ namespace optimize {
 /// The parameters of fmin_tnc (Python's names); a field left unset is not sent: the core's default applies.
 struct fmin_tnc_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-    std::optional<Value> fprime;  ///< bool or None, default None: None or True: the program's own derivative, exact, either way.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> fprime;  ///< bool or None, default None: None, True or False: the program's own derivative, exact in every case, so False takes no differences.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> approx_grad;  ///< bool, default 0: SciPy's switch to finite differences: the derivatives are exact, so it changes nothing.
     std::optional<Value> epsilon;  ///< float or None, default None: SciPy's finite-difference step: the derivatives are exact, so it changes nothing.
     std::optional<Value> messages;  ///< int, default 0: Which messages SciPy prints: none is printed, so it changes nothing.
@@ -26881,10 +26881,10 @@ struct fmin_slsqp_params {
     std::optional<Value> f_eqcons;  ///< estimator or None, default None: The equality constraints: a program whose every value must be 0.
     std::optional<Value> ieqcons;  ///< None, default None: SciPy's list of functions: only None is taken; f_ieqcons answers all of them.
     std::optional<Value> f_ieqcons;  ///< estimator or None, default None: The inequality constraints: a program whose every value must be at least 0.
-    std::optional<Value> fprime;  ///< bool or None, default None: None or True: the program's own derivative, exact, either way.
+    std::optional<Value> fprime;  ///< bool or None, default None: None, True or False: the program's own derivative, exact in every case, so False takes no differences.
     std::optional<Value> fprime_eqcons;  ///< None, default None: SciPy's Jacobian of f_eqcons: only None is taken; the program's own is used.
     std::optional<Value> fprime_ieqcons;  ///< None, default None: SciPy's Jacobian of f_ieqcons: only None is taken; the program's own is used.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> iter;  ///< int, default 100: The most iterations.
     std::optional<Value> acc;  ///< float, default 1e-06: The change of the value, and the total violation, under which the solve has converged.
     std::optional<Value> iprint;  ///< int, default 0: Must be 0 (SciPy's default, 1, prints).
@@ -26917,8 +26917,8 @@ namespace optimize {
 struct fmin_cobyla_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
     std::optional<Value> cons;  ///< estimator or None, default None: The constraints: a program whose every value must be at least 0.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-    std::optional<Value> consargs;  ///< None, default None: SciPy's extra arguments of the constraints: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
+    std::optional<Value> consargs;  ///< float or tuple of numbers or list of numbers or array or None, default None: The numbers for the last inputs of cons; None is args, and an empty tuple none.
     std::optional<Value> rhobeg;  ///< float, default 1.0: The first change of each variable, positive.
     std::optional<Value> rhoend;  ///< float, default 0.0001: The last radius of the trust region: about the accuracy of x.
     std::optional<Value> maxfun;  ///< int, default 1000: The most evaluations.
@@ -26951,7 +26951,7 @@ struct fminbound_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
     std::optional<Value> x1;  ///< float, required: The interval's lower end.
     std::optional<Value> x2;  ///< float, required: Its upper end.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> xtol;  ///< float, default 1e-05: The absolute tolerance on x.
     std::optional<Value> maxfun;  ///< int, default 500: The most evaluations.
     std::optional<Value> full_output;  ///< bool, default 0: Return the other values after the first.
@@ -26978,7 +26978,7 @@ namespace optimize {
 /// The parameters of brent (Python's names); a field left unset is not sent: the core's default applies.
 struct brent_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> tol;  ///< float, default 1.48e-08: The relative tolerance on x (below 2.4e-7 it is taken as that).
     std::optional<Value> full_output;  ///< bool, default 0: Return the other values after the first.
     std::optional<Value> maxiter;  ///< int, default 500: The most iterations.
@@ -27006,7 +27006,7 @@ namespace optimize {
 /// The parameters of golden (Python's names); a field left unset is not sent: the core's default applies.
 struct golden_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> tol;  ///< float, default 1.4901161193847656e-08: The relative tolerance on x (below 2.4e-7 it is taken as that).
     std::optional<Value> full_output;  ///< bool, default 0: Return the other values after the first.
     std::optional<Value> maxiter;  ///< int, default 5000: The most iterations.
@@ -27036,7 +27036,7 @@ struct bracket_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
     std::optional<Value> xa;  ///< float, default 0.0: The first point.
     std::optional<Value> xb;  ///< float, default 1.0: The second point.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> grow_limit;  ///< float, default 110.0: The most a step grows, in units of the last interval, positive.
     std::optional<Value> maxiter;  ///< int, default 1000: The most steps.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -27061,8 +27061,8 @@ namespace optimize {
 /// The parameters of leastsq (Python's names); a field left unset is not sent: the core's default applies.
 struct leastsq_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-    std::optional<Value> Dfun;  ///< bool or None, default None: None or True: the program's own Jacobian, exact, either way.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
+    std::optional<Value> Dfun;  ///< bool or None, default None: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences.
     std::optional<Value> full_output;  ///< bool, default 0: Return the other values after the first.
     std::optional<Value> col_deriv;  ///< bool, default 0: How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing.
     std::optional<Value> ftol;  ///< float, default 1.49012e-08: The relative decrease of the sum of squares that ends the solve.
@@ -27070,7 +27070,7 @@ struct leastsq_params {
     std::optional<Value> gtol;  ///< float, default 0.0: The gradient that ends the solve.
     std::optional<Value> maxfev;  ///< int, default 0: The most evaluations; 0 is 200 (n + 1).
     std::optional<Value> epsfcn;  ///< float or None, default None: SciPy's finite-difference step: the Jacobian is exact, so it changes nothing.
-    std::optional<Value> factor;  ///< float, default 100: SciPy's bound of the first step: only 100, its default, is taken.
+    std::optional<Value> factor;  ///< float, default 100: The bound of the first step, as a positive multiple of the length of diag times x0 (of 1 where that is 0); SciPy advises 0.1 to 100.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<leastsq_params>(*this, false, {{"func", &leastsq_params::func}, {"args", &leastsq_params::args}, {"Dfun", &leastsq_params::Dfun}, {"full_output", &leastsq_params::full_output}, {"col_deriv", &leastsq_params::col_deriv}, {"ftol", &leastsq_params::ftol}, {"xtol", &leastsq_params::xtol}, {"gtol", &leastsq_params::gtol}, {"maxfev", &leastsq_params::maxfev}, {"epsfcn", &leastsq_params::epsfcn}, {"factor", &leastsq_params::factor}, {"numeric_mode", &leastsq_params::numeric_mode}, {"device", &leastsq_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -27303,9 +27303,9 @@ namespace optimize {
 /// The parameters of root (Python's names); a field left unset is not sent: the core's default applies.
 struct root_params {
     std::optional<Value> fun;  ///< estimator or None, default None: The functions: a UserObjective whose program takes n values and answers n (or, with 'lm', at least n).
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> method;  ///< str, default 'hybr': 'hybr', 'lm', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'.
-    std::optional<Value> jac;  ///< estimator or bool or None, default None: None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov').
+    std::optional<Value> jac;  ///< estimator or bool or None, default None: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov').
     std::optional<Value> tol;  ///< float or None, default None: SciPy's one tolerance: xtol for 'hybr', 'lm' and the Jacobian approximations, ftol for 'df-sane'. An option of the same name wins.
     std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
     std::optional<Value> options;  ///< dict or None, default None: The method's numbers, listed in the function's description; another key is SciPy's OptimizeWarning.
@@ -27337,8 +27337,8 @@ namespace optimize {
 /// The parameters of fsolve (Python's names); a field left unset is not sent: the core's default applies.
 struct fsolve_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes n values and answers n.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-    std::optional<Value> fprime;  ///< bool or None, default None: None or True: the program's own Jacobian, exact, either way.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
+    std::optional<Value> fprime;  ///< bool or None, default None: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences.
     std::optional<Value> full_output;  ///< bool, default False: Return infodict's values, ier and mesg after the root.
     std::optional<Value> col_deriv;  ///< bool, default 0: How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing.
     std::optional<Value> xtol;  ///< float, default 1.49012e-08: The relative change of x at which the solve has converged, nonnegative.
@@ -27370,7 +27370,7 @@ namespace optimize {
 /// The parameters of fixed_point (Python's names); a field left unset is not sent: the core's default applies.
 struct fixed_point_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes n values and answers n.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> xtol;  ///< float, default 1e-08: The relative change of every variable at which it has converged, positive.
     std::optional<Value> maxiter;  ///< int, default 500: The most iterations, at least 1.
     std::optional<Value> method;  ///< str, default 'del2': 'del2' or 'iteration'.
@@ -27398,7 +27398,7 @@ namespace optimize {
 /// The parameters of minimize_scalar (Python's names); a field left unset is not sent: the core's default applies.
 struct minimize_scalar_params {
     std::optional<Value> fun;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
     std::optional<Value> method;  ///< str or None, default None: 'brent', 'bounded', 'golden' or None: 'bounded' with bounds, else 'brent'.
     std::optional<Value> tol;  ///< float or None, default None: The tolerance on x: relative for 'brent' and 'golden' (their xtol), absolute for 'bounded' (its xatol, with SciPy's RuntimeWarning). An option of the same name wins.
     std::optional<Value> options;  ///< dict or None, default None: SciPy's options: xtol (default 1.48e-8, 'golden' 1.49e-8) or xatol ('bounded', 1e-5), maxiter (500, 'golden' 5000), disp; another key is SciPy's OptimizeWarning.
@@ -27426,7 +27426,7 @@ namespace optimize {
 /// The parameters of root_scalar (Python's names); a field left unset is not sent: the core's default applies.
 struct root_scalar_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of f, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order; the variable is the input before them.
     std::optional<Value> method;  ///< str or None, default None: 'brentq', 'brenth', 'bisect', 'ridder', 'toms748', 'newton', 'secant', 'halley' or None: 'brentq' with bracket, else 'halley' with both derivatives, 'newton' with fprime or without x1, 'secant' with x1.
     std::optional<Value> fprime;  ///< bool or estimator or None, default None: The derivative: True for f's own (its program differentiated), or a UserObjective of its own.
     std::optional<Value> fprime2;  ///< bool or estimator or None, default None: The second derivative ('halley'): a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective).
@@ -27462,7 +27462,7 @@ struct brentq_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
     std::optional<Value> a;  ///< float, required: One end of the interval.
     std::optional<Value> b;  ///< float, required: The other end.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
     std::optional<Value> xtol;  ///< float, default 2e-12: The absolute tolerance on the root, positive.
     std::optional<Value> rtol;  ///< float, default 8.881784197001252e-16: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
     std::optional<Value> maxiter;  ///< int, default 100: The most iterations, at least 0.
@@ -27492,7 +27492,7 @@ struct bisect_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
     std::optional<Value> a;  ///< float, required: One end of the interval.
     std::optional<Value> b;  ///< float, required: The other end.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
     std::optional<Value> xtol;  ///< float, default 2e-12: The absolute tolerance on the root, positive.
     std::optional<Value> rtol;  ///< float, default 8.881784197001252e-16: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
     std::optional<Value> maxiter;  ///< int, default 100: The most iterations, at least 0.
@@ -27521,11 +27521,11 @@ namespace optimize {
 struct newton_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
     std::optional<Value> fprime;  ///< bool or estimator or None, default None: The derivative: True for func's own (its program differentiated), a UserObjective of its own, or None for the secant method.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of func, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order, the same for every start; the variable is the input before them.
     std::optional<Value> tol;  ///< float, default 1.48e-08: The absolute change of the root at which a solve has converged, positive.
     std::optional<Value> maxiter;  ///< int, default 50: The most iterations, at least 1.
-    std::optional<Value> fprime2;  ///< bool or estimator or None, default None: The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective).
-    std::optional<Value> x1;  ///< float or None, default None: The secant method's second start, different from x0.
+    std::optional<Value> fprime2;  ///< bool or estimator or None, default None: The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective). Without fprime the secant method runs and it is not read, as in SciPy.
+    std::optional<Value> x1;  ///< float or None, default None: The secant method's second start, different from x0. With fprime another method runs and it is not read, as in SciPy.
     std::optional<Value> rtol;  ///< float, default 0.0: The relative change of the root at which a solve has converged, nonnegative.
     std::optional<Value> full_output;  ///< bool, default False: True returns, after the root, the values of SciPy's RootResults (iterations, function_calls, converged, flag, method), or for an array x0 SciPy's two arrays: converged and zero_der.
     std::optional<Value> disp;  ///< bool, default True: Raise when a single start does not converge; False warns and returns the last estimate.
@@ -27583,10 +27583,10 @@ namespace optimize {
 /// The parameters of line_search (Python's names); a field left unset is not sent: the core's default applies.
 struct line_search_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables (line_search: and answers one value).
-    std::optional<Value> myfprime;  ///< bool or None, default None: None or True: the program's own gradient, exact, either way.
+    std::optional<Value> myfprime;  ///< bool or None, default None: None, True or False: the program's own gradient, exact in every case, so False takes no differences.
     std::optional<Value> old_fval;  ///< float or None, default None: The value at xk; None: it is computed.
     std::optional<Value> old_old_fval;  ///< float or None, default None: The value at the point before xk, from which the first trial is guessed; None: the first trial is 1.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> c1;  ///< float, default 0.0001: The constant of sufficient decrease, 0 < c1 < c2 < 1.
     std::optional<Value> c2;  ///< float, default 0.9: The constant of the slope.
     std::optional<Value> amax;  ///< float or None, default None: The longest step; None: no limit.
@@ -27616,7 +27616,7 @@ namespace optimize {
 /// The parameters of approx_fprime (Python's names); a field left unset is not sent: the core's default applies.
 struct approx_fprime_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables (line_search: and answers one value).
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<approx_fprime_params>(*this, false, {{"f", &approx_fprime_params::f}, {"args", &approx_fprime_params::args}, {"numeric_mode", &approx_fprime_params::numeric_mode}, {"device", &approx_fprime_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -27642,7 +27642,7 @@ namespace optimize {
 struct check_grad_params {
     std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program answers one value.
     std::optional<Value> grad;  ///< estimator or None, default None: The gradient to check: a UserObjective whose program answers one value a variable; None: func's own, exact.
-    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> direction;  ///< str, default 'all': 'all' variables, or one 'random' direction.
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time. One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -27787,13 +27787,13 @@ namespace optimize {
 
 /// The parameters of Bounds (Python's names); a field left unset is not sent: the core's default applies.
 struct Bounds_params {
-    std::optional<Value> keep_feasible;  ///< bool, default False: Must be False: a method's own rule decides whether its iterates stay inside.
+    std::optional<Value> keep_feasible;  ///< bool or array or list of numbers or None, default None: True, or one word a variable: 'trust-constr' keeps every iterate inside those bounds. None is SciPy's False.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<Bounds_params>(*this, false, {{"keep_feasible", &Bounds_params::keep_feasible}, {"device", &Bounds_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
-/// Python: Bounds(lb=None, ub=None, keep_feasible=False, *, device=None). Returns the array bounds (F32 [...]).
+/// Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Where keep_feasible is true for some variable the array is (n, 3), its third column 1 for such a variable: minimize's 'trust-constr' then accepts no iterate outside that variable's bounds; the other methods do not read it, as SciPy's. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
+/// Python: Bounds(lb=None, ub=None, keep_feasible=None, *, device=None). Returns the array bounds (F32 [...]).
 inline AnyArray Bounds(const Input &lb = Input(), const Input &ub = Input(), const Bounds_params &params = Bounds_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.Bounds");  // found once per process
     static const char *const names[] = {"lb", "ub"};
@@ -30600,7 +30600,7 @@ struct iirnotch_params {
     std::optional<Value> w0;  ///< float, required: The frequency to remove or keep, in fs's units.
     std::optional<Value> Q;  ///< float, required: The quality factor: w0 over the width at -3 dB.
     std::optional<Value> fs;  ///< float, default 2.0: The sampling frequency.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<iirnotch_params>(*this, false, {{"w0", &iirnotch_params::w0}, {"Q", &iirnotch_params::Q}, {"fs", &iirnotch_params::fs}, {"device", &iirnotch_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30623,7 +30623,7 @@ struct iirpeak_params {
     std::optional<Value> w0;  ///< float, required: The frequency to remove or keep, in fs's units.
     std::optional<Value> Q;  ///< float, required: The quality factor: w0 over the width at -3 dB.
     std::optional<Value> fs;  ///< float, default 2.0: The sampling frequency.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<iirpeak_params>(*this, false, {{"w0", &iirpeak_params::w0}, {"Q", &iirpeak_params::Q}, {"fs", &iirpeak_params::fs}, {"device", &iirpeak_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30648,7 +30648,7 @@ struct iircomb_params {
     std::optional<Value> ftype;  ///< str, default 'notch': 'notch' or 'peak'.
     std::optional<Value> fs;  ///< float, default 2.0: The sampling frequency.
     std::optional<Value> pass_zero;  ///< bool, default False: For 'notch', pass the frequency 0 (its teeth between the multiples); for 'peak', keep it.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<iircomb_params>(*this, false, {{"w0", &iircomb_params::w0}, {"Q", &iircomb_params::Q}, {"ftype", &iircomb_params::ftype}, {"fs", &iircomb_params::fs}, {"pass_zero", &iircomb_params::pass_zero}, {"device", &iircomb_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30673,7 +30673,7 @@ struct gammatone_params {
     std::optional<Value> order;  ///< int or None, default None: The order of 'fir', 1 to 24; None is 4.
     std::optional<Value> numtaps;  ///< int or None, default None: The taps of 'fir'; None is 0.015 fs, at least 15.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is 2.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<gammatone_params>(*this, false, {{"freq", &gammatone_params::freq}, {"ftype", &gammatone_params::ftype}, {"order", &gammatone_params::order}, {"numtaps", &gammatone_params::numtaps}, {"fs", &gammatone_params::fs}, {"device", &gammatone_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30695,7 +30695,7 @@ namespace signal {
 struct findfreqs_params {
     std::optional<Value> N;  ///< int, required: How many frequencies.
     std::optional<Value> kind;  ///< str, default 'ba': 'ba': coefficients, 'zp': zeros and poles.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<findfreqs_params>(*this, false, {{"N", &findfreqs_params::N}, {"kind", &findfreqs_params::kind}, {"device", &findfreqs_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30724,7 +30724,7 @@ struct band_stop_obj_params {
     std::optional<Value> gpass;  ///< float, required: The most loss in the pass band, in dB.
     std::optional<Value> gstop;  ///< float, required: The least attenuation in the stop band, in dB.
     std::optional<Value> type;  ///< str, required: 'butter', 'cheby' or 'ellip'.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<band_stop_obj_params>(*this, false, {{"wp", &band_stop_obj_params::wp}, {"ind", &band_stop_obj_params::ind}, {"passb", &band_stop_obj_params::passb}, {"stopb", &band_stop_obj_params::stopb}, {"gpass", &band_stop_obj_params::gpass}, {"gstop", &band_stop_obj_params::gstop}, {"type", &band_stop_obj_params::type}, {"device", &band_stop_obj_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30744,7 +30744,7 @@ namespace signal {
 
 /// The parameters of abcd_normalize (Python's names); a field left unset is not sent: the core's default applies.
 struct abcd_normalize_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<abcd_normalize_params>(*this, false, {{"device", &abcd_normalize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30768,7 +30768,7 @@ namespace signal {
 struct choose_conv_method_params {
     std::optional<Value> mode;  ///< str, default 'full': The size of the answer, as convolve's.
     std::optional<Value> measure;  ///< bool, default False: Must be False.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<choose_conv_method_params>(*this, false, {{"mode", &choose_conv_method_params::mode}, {"measure", &choose_conv_method_params::measure}, {"device", &choose_conv_method_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30791,7 +30791,7 @@ namespace signal {
 /// The parameters of czt_points (Python's names); a field left unset is not sent: the core's default applies.
 struct czt_points_params {
     std::optional<Value> m;  ///< int, required: How many points.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<czt_points_params>(*this, false, {{"m", &czt_points_params::m}, {"device", &czt_points_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30814,7 +30814,7 @@ namespace signal {
 /// The parameters of gauss_spline (Python's names); a field left unset is not sent: the core's default applies.
 struct gauss_spline_params {
     std::optional<Value> n;  ///< int, required: The order of the spline.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<gauss_spline_params>(*this, false, {{"n", &gauss_spline_params::n}, {"device", &gauss_spline_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30836,7 +30836,7 @@ namespace signal {
 
 /// The parameters of vectorstrength (Python's names); a field left unset is not sent: the core's default applies.
 struct vectorstrength_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<vectorstrength_params>(*this, false, {{"device", &vectorstrength_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30859,7 +30859,7 @@ namespace signal {
 /// The parameters of cspline1d (Python's names); a field left unset is not sent: the core's default applies.
 struct cspline1d_params {
     std::optional<Value> lamb;  ///< float, default 0.0: The amount of smoothing: 0 for none.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cspline1d_params>(*this, false, {{"lamb", &cspline1d_params::lamb}, {"device", &cspline1d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30883,7 +30883,7 @@ namespace signal {
 struct cspline1d_eval_params {
     std::optional<Value> dx;  ///< float, default 1.0: The samples' spacing.
     std::optional<Value> x0;  ///< float, default 0: The first sample's place.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cspline1d_eval_params>(*this, false, {{"dx", &cspline1d_eval_params::dx}, {"x0", &cspline1d_eval_params::x0}, {"device", &cspline1d_eval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30906,7 +30906,7 @@ namespace signal {
 /// The parameters of qspline1d (Python's names); a field left unset is not sent: the core's default applies.
 struct qspline1d_params {
     std::optional<Value> lamb;  ///< float, default 0.0: The amount of smoothing: 0 for none.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<qspline1d_params>(*this, false, {{"lamb", &qspline1d_params::lamb}, {"device", &qspline1d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30930,7 +30930,7 @@ namespace signal {
 struct qspline1d_eval_params {
     std::optional<Value> dx;  ///< float, default 1.0: The samples' spacing.
     std::optional<Value> x0;  ///< float, default 0: The first sample's place.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<qspline1d_eval_params>(*this, false, {{"dx", &qspline1d_eval_params::dx}, {"x0", &qspline1d_eval_params::x0}, {"device", &qspline1d_eval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30954,7 +30954,7 @@ namespace signal {
 struct cspline2d_params {
     std::optional<Value> lamb;  ///< float, default 0.0: The amount of smoothing: 0 for none.
     std::optional<Value> precision;  ///< float, default -1.0: Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cspline2d_params>(*this, false, {{"lamb", &cspline2d_params::lamb}, {"precision", &cspline2d_params::precision}, {"device", &cspline2d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -30978,7 +30978,7 @@ namespace signal {
 struct qspline2d_params {
     std::optional<Value> lamb;  ///< float, default 0.0: The amount of smoothing: 0 for none.
     std::optional<Value> precision;  ///< float, default -1.0: Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<qspline2d_params>(*this, false, {{"lamb", &qspline2d_params::lamb}, {"precision", &qspline2d_params::precision}, {"device", &qspline2d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31001,7 +31001,7 @@ namespace signal {
 /// The parameters of spline_filter (Python's names); a field left unset is not sent: the core's default applies.
 struct spline_filter_params {
     std::optional<Value> lmbda;  ///< float, default 5.0: The amount of smoothing.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<spline_filter_params>(*this, false, {{"lmbda", &spline_filter_params::lmbda}, {"device", &spline_filter_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31026,7 +31026,7 @@ struct symiirorder1_params {
     std::optional<Value> c0;  ///< float, required: The gain.
     std::optional<Value> z1;  ///< float, required: The filter's root.
     std::optional<Value> precision;  ///< float, default -1.0: Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<symiirorder1_params>(*this, false, {{"c0", &symiirorder1_params::c0}, {"z1", &symiirorder1_params::z1}, {"precision", &symiirorder1_params::precision}, {"device", &symiirorder1_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31051,7 +31051,7 @@ struct symiirorder2_params {
     std::optional<Value> r;  ///< float, required: The size of the filter's roots.
     std::optional<Value> omega;  ///< float, required: Their angle, in radians.
     std::optional<Value> precision;  ///< float, default -1.0: Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<symiirorder2_params>(*this, false, {{"r", &symiirorder2_params::r}, {"omega", &symiirorder2_params::omega}, {"precision", &symiirorder2_params::precision}, {"device", &symiirorder2_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31075,7 +31075,7 @@ namespace signal {
 struct whittaker_henderson_params {
     std::optional<Value> lamb;  ///< str or float, default 'reml': The penalty, or 'reml'.
     std::optional<Value> order;  ///< int, default 2: The order of the differences, at least 1.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<whittaker_henderson_params>(*this, false, {{"lamb", &whittaker_henderson_params::lamb}, {"order", &whittaker_henderson_params::order}, {"device", &whittaker_henderson_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31104,7 +31104,7 @@ struct firwin_2d_params {
     std::optional<Value> circular;  ///< bool, default False: One design turned about the center, laid out (hsize[1], hsize[0]).
     std::optional<Value> pass_zero;  ///< bool, default True: Pass the frequency 0.
     std::optional<Value> scale;  ///< bool, default True: Gain 1 at the center of the first pass band.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<firwin_2d_params>(*this, false, {{"hsize", &firwin_2d_params::hsize}, {"window", &firwin_2d_params::window}, {"fc", &firwin_2d_params::fc}, {"fs", &firwin_2d_params::fs}, {"circular", &firwin_2d_params::circular}, {"pass_zero", &firwin_2d_params::pass_zero}, {"scale", &firwin_2d_params::scale}, {"device", &firwin_2d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31127,7 +31127,7 @@ struct dfreqresp_params {
     std::optional<Value> w;  ///< list of numbers or tuple of numbers or array or None, default None: The frequencies in radians a sample; None is n of them equally spaced.
     std::optional<Value> n;  ///< int, default 10000: The frequencies when w is not given.
     std::optional<Value> whole;  ///< bool, default False: Go around the whole circle.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<dfreqresp_params>(*this, false, {{"w", &dfreqresp_params::w}, {"n", &dfreqresp_params::n}, {"whole", &dfreqresp_params::whole}, {"device", &dfreqresp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31151,7 +31151,7 @@ namespace signal {
 struct dbode_params {
     std::optional<Value> w;  ///< list of numbers or tuple of numbers or array or None, default None: The frequencies in radians a sample; None is n of them equally spaced.
     std::optional<Value> n;  ///< int, default 100: The frequencies when w is not given.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<dbode_params>(*this, false, {{"w", &dbode_params::w}, {"n", &dbode_params::n}, {"device", &dbode_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31176,7 +31176,7 @@ struct place_poles_params {
     std::optional<Value> method;  ///< str, default 'YT': 'YT' or 'KNV0'.
     std::optional<Value> rtol;  ///< float, default 0.001: The change of the determinant that ends the iteration, at most 1; a negative one makes maxiter iterations.
     std::optional<Value> maxiter;  ///< int, default 30: The most iterations.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<place_poles_params>(*this, false, {{"method", &place_poles_params::method}, {"rtol", &place_poles_params::rtol}, {"maxiter", &place_poles_params::maxiter}, {"device", &place_poles_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31200,7 +31200,7 @@ namespace signal {
 struct closest_STFT_dual_window_params {
     std::optional<Value> hop;  ///< int, required: The samples between two windows.
     std::optional<Value> scaled;  ///< bool, default True: Let the wished window be scaled.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<closest_STFT_dual_window_params>(*this, false, {{"hop", &closest_STFT_dual_window_params::hop}, {"scaled", &closest_STFT_dual_window_params::scaled}, {"device", &closest_STFT_dual_window_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31230,7 +31230,7 @@ struct find_peaks_cwt_params {
     std::optional<Value> min_snr;  ///< float, default 1: The least ratio of a peak to the noise around it.
     std::optional<Value> noise_perc;  ///< float, default 10: The percentile of the window that is called noise.
     std::optional<Value> window_size;  ///< int or None, default None: The window the noise is taken over; None is a twentieth of the signal.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<find_peaks_cwt_params>(*this, false, {{"widths", &find_peaks_cwt_params::widths}, {"wavelet", &find_peaks_cwt_params::wavelet}, {"max_distances", &find_peaks_cwt_params::max_distances}, {"gap_thresh", &find_peaks_cwt_params::gap_thresh}, {"min_length", &find_peaks_cwt_params::min_length}, {"min_snr", &find_peaks_cwt_params::min_snr}, {"noise_perc", &find_peaks_cwt_params::noise_perc}, {"window_size", &find_peaks_cwt_params::window_size}, {"device", &find_peaks_cwt_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31261,7 +31261,7 @@ struct iirfilter_params {
     std::optional<Value> ftype;  ///< str, default 'butter': 'butter', 'cheby1', 'cheby2', 'ellip' or 'bessel' ('bessel_phase', 'bessel_delay' and 'bessel_mag' name its normalization). SciPy's longer names are the same filters: 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2', 'elliptic' and 'cauer' are 'ellip', and 'bessel' is 'bessel_phase'.
     std::optional<Value> output;  ///< str, default 'ba': 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<iirfilter_params>(*this, false, {{"N", &iirfilter_params::N}, {"Wn", &iirfilter_params::Wn}, {"rp", &iirfilter_params::rp}, {"rs", &iirfilter_params::rs}, {"btype", &iirfilter_params::btype}, {"analog", &iirfilter_params::analog}, {"ftype", &iirfilter_params::ftype}, {"output", &iirfilter_params::output}, {"fs", &iirfilter_params::fs}, {"device", &iirfilter_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31289,7 +31289,7 @@ struct ellip_params {
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> output;  ///< str, default 'ba': 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ellip_params>(*this, false, {{"N", &ellip_params::N}, {"rp", &ellip_params::rp}, {"rs", &ellip_params::rs}, {"Wn", &ellip_params::Wn}, {"btype", &ellip_params::btype}, {"analog", &ellip_params::analog}, {"output", &ellip_params::output}, {"fs", &ellip_params::fs}, {"device", &ellip_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31316,7 +31316,7 @@ struct bessel_params {
     std::optional<Value> output;  ///< str, default 'ba': 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
     std::optional<Value> norm;  ///< str, default 'phase': 'phase', 'delay' or 'mag'.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<bessel_params>(*this, false, {{"N", &bessel_params::N}, {"Wn", &bessel_params::Wn}, {"btype", &bessel_params::btype}, {"analog", &bessel_params::analog}, {"output", &bessel_params::output}, {"norm", &bessel_params::norm}, {"fs", &bessel_params::fs}, {"device", &bessel_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31344,7 +31344,7 @@ struct iirdesign_params {
     std::optional<Value> ftype;  ///< str, default 'ellip': 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused. SciPy's longer names are the same filters: 'elliptic' and 'cauer' are 'ellip', 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2'.
     std::optional<Value> output;  ///< str, default 'ba': 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<iirdesign_params>(*this, false, {{"wp", &iirdesign_params::wp}, {"ws", &iirdesign_params::ws}, {"gpass", &iirdesign_params::gpass}, {"gstop", &iirdesign_params::gstop}, {"analog", &iirdesign_params::analog}, {"ftype", &iirdesign_params::ftype}, {"output", &iirdesign_params::output}, {"fs", &iirdesign_params::fs}, {"device", &iirdesign_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31370,7 +31370,7 @@ struct buttord_params {
     std::optional<Value> gstop;  ///< float, required: The smallest attenuation in the stopband, in dB.
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<buttord_params>(*this, false, {{"wp", &buttord_params::wp}, {"ws", &buttord_params::ws}, {"gpass", &buttord_params::gpass}, {"gstop", &buttord_params::gstop}, {"analog", &buttord_params::analog}, {"fs", &buttord_params::fs}, {"device", &buttord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31396,7 +31396,7 @@ struct cheb1ord_params {
     std::optional<Value> gstop;  ///< float, required: The smallest attenuation in the stopband, in dB.
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cheb1ord_params>(*this, false, {{"wp", &cheb1ord_params::wp}, {"ws", &cheb1ord_params::ws}, {"gpass", &cheb1ord_params::gpass}, {"gstop", &cheb1ord_params::gstop}, {"analog", &cheb1ord_params::analog}, {"fs", &cheb1ord_params::fs}, {"device", &cheb1ord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31422,7 +31422,7 @@ struct cheb2ord_params {
     std::optional<Value> gstop;  ///< float, required: The smallest attenuation in the stopband, in dB.
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cheb2ord_params>(*this, false, {{"wp", &cheb2ord_params::wp}, {"ws", &cheb2ord_params::ws}, {"gpass", &cheb2ord_params::gpass}, {"gstop", &cheb2ord_params::gstop}, {"analog", &cheb2ord_params::analog}, {"fs", &cheb2ord_params::fs}, {"device", &cheb2ord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31448,7 +31448,7 @@ struct ellipord_params {
     std::optional<Value> gstop;  ///< float, required: The smallest attenuation in the stopband, in dB.
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ellipord_params>(*this, false, {{"wp", &ellipord_params::wp}, {"ws", &ellipord_params::ws}, {"gpass", &ellipord_params::gpass}, {"gstop", &ellipord_params::gstop}, {"analog", &ellipord_params::analog}, {"fs", &ellipord_params::fs}, {"device", &ellipord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31469,7 +31469,7 @@ namespace signal {
 /// The parameters of buttap (Python's names); a field left unset is not sent: the core's default applies.
 struct buttap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<buttap_params>(*this, false, {{"N", &buttap_params::N}, {"device", &buttap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31491,7 +31491,7 @@ namespace signal {
 struct cheb1ap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
     std::optional<Value> rp;  ///< float, required: The largest ripple in the passband, in dB.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cheb1ap_params>(*this, false, {{"N", &cheb1ap_params::N}, {"rp", &cheb1ap_params::rp}, {"device", &cheb1ap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31513,7 +31513,7 @@ namespace signal {
 struct cheb2ap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
     std::optional<Value> rs;  ///< float, required: The smallest attenuation in the stopband, in dB.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cheb2ap_params>(*this, false, {{"N", &cheb2ap_params::N}, {"rs", &cheb2ap_params::rs}, {"device", &cheb2ap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31536,7 +31536,7 @@ struct ellipap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
     std::optional<Value> rp;  ///< float, required: The largest ripple in the passband, in dB.
     std::optional<Value> rs;  ///< float, required: The smallest attenuation in the stopband, in dB.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ellipap_params>(*this, false, {{"N", &ellipap_params::N}, {"rp", &ellipap_params::rp}, {"rs", &ellipap_params::rs}, {"device", &ellipap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31558,7 +31558,7 @@ namespace signal {
 struct besselap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
     std::optional<Value> norm;  ///< str, default 'phase': 'phase', 'delay' or 'mag'.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<besselap_params>(*this, false, {{"N", &besselap_params::N}, {"norm", &besselap_params::norm}, {"device", &besselap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31579,7 +31579,7 @@ namespace signal {
 /// The parameters of bilinear (Python's names); a field left unset is not sent: the core's default applies.
 struct bilinear_params {
     std::optional<Value> fs;  ///< float, default 1.0: The sampling frequency.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<bilinear_params>(*this, false, {{"fs", &bilinear_params::fs}, {"device", &bilinear_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31602,7 +31602,7 @@ namespace signal {
 /// The parameters of lp2lp (Python's names); a field left unset is not sent: the core's default applies.
 struct lp2lp_params {
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2lp_params>(*this, false, {{"wo", &lp2lp_params::wo}, {"device", &lp2lp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31625,7 +31625,7 @@ namespace signal {
 /// The parameters of lp2hp (Python's names); a field left unset is not sent: the core's default applies.
 struct lp2hp_params {
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2hp_params>(*this, false, {{"wo", &lp2hp_params::wo}, {"device", &lp2hp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31649,7 +31649,7 @@ namespace signal {
 struct lp2bp_params {
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
     std::optional<Value> bw;  ///< float, default 1.0: The width of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2bp_params>(*this, false, {{"wo", &lp2bp_params::wo}, {"bw", &lp2bp_params::bw}, {"device", &lp2bp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31673,7 +31673,7 @@ namespace signal {
 struct lp2bs_params {
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
     std::optional<Value> bw;  ///< float, default 1.0: The width of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2bs_params>(*this, false, {{"wo", &lp2bs_params::wo}, {"bw", &lp2bs_params::bw}, {"device", &lp2bs_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31697,7 +31697,7 @@ namespace signal {
 struct bilinear_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> fs;  ///< float, required: The sampling frequency.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<bilinear_zpk_params>(*this, false, {{"k", &bilinear_zpk_params::k}, {"fs", &bilinear_zpk_params::fs}, {"device", &bilinear_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31721,7 +31721,7 @@ namespace signal {
 struct lp2lp_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2lp_zpk_params>(*this, false, {{"k", &lp2lp_zpk_params::k}, {"wo", &lp2lp_zpk_params::wo}, {"device", &lp2lp_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31745,7 +31745,7 @@ namespace signal {
 struct lp2hp_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2hp_zpk_params>(*this, false, {{"k", &lp2hp_zpk_params::k}, {"wo", &lp2hp_zpk_params::wo}, {"device", &lp2hp_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31770,7 +31770,7 @@ struct lp2bp_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
     std::optional<Value> bw;  ///< float, default 1.0: The width of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2bp_zpk_params>(*this, false, {{"k", &lp2bp_zpk_params::k}, {"wo", &lp2bp_zpk_params::wo}, {"bw", &lp2bp_zpk_params::bw}, {"device", &lp2bp_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31795,7 +31795,7 @@ struct lp2bs_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
     std::optional<Value> bw;  ///< float, default 1.0: The width of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2bs_zpk_params>(*this, false, {{"k", &lp2bs_zpk_params::k}, {"wo", &lp2bs_zpk_params::wo}, {"bw", &lp2bs_zpk_params::bw}, {"device", &lp2bs_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31819,7 +31819,7 @@ namespace signal {
 struct kaiserord_params {
     std::optional<Value> ripple;  ///< float, required: The largest deviation, in dB (its magnitude is used), at least 8.
     std::optional<Value> width;  ///< float, required: The width of the transition, positive, a fraction of the Nyquist frequency.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<kaiserord_params>(*this, false, {{"ripple", &kaiserord_params::ripple}, {"width", &kaiserord_params::width}, {"device", &kaiserord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31840,7 +31840,7 @@ namespace signal {
 /// The parameters of kaiser_beta (Python's names); a field left unset is not sent: the core's default applies.
 struct kaiser_beta_params {
     std::optional<Value> a;  ///< float, required: The attenuation, in dB.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<kaiser_beta_params>(*this, false, {{"a", &kaiser_beta_params::a}, {"device", &kaiser_beta_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31862,7 +31862,7 @@ namespace signal {
 struct kaiser_atten_params {
     std::optional<Value> numtaps;  ///< int, required: The number of taps of the filter.
     std::optional<Value> width;  ///< float, required: The width of the transition, a fraction of the Nyquist frequency.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<kaiser_atten_params>(*this, false, {{"numtaps", &kaiser_atten_params::numtaps}, {"width", &kaiser_atten_params::width}, {"device", &kaiser_atten_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31889,7 +31889,7 @@ struct firwin2_params {
     std::optional<Value> window;  ///< str or tuple of numbers or float or None, default 'hamming': A window name, a text list (name, *params), a Kaiser beta, or None for no window.
     std::optional<Value> antisymmetric;  ///< bool, default False: True for a filter of odd symmetry (types III and IV).
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<firwin2_params>(*this, false, {{"numtaps", &firwin2_params::numtaps}, {"freq", &firwin2_params::freq}, {"gain", &firwin2_params::gain}, {"nfreqs", &firwin2_params::nfreqs}, {"window", &firwin2_params::window}, {"antisymmetric", &firwin2_params::antisymmetric}, {"fs", &firwin2_params::fs}, {"device", &firwin2_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31914,7 +31914,7 @@ struct firls_params {
     std::optional<Value> desired;  ///< list of numbers or tuple of numbers or array, required: The gain at each edge, not negative.
     std::optional<Value> weight;  ///< list of numbers or tuple of numbers or array or None, default None: The weight of each band, not negative; None is 1 for every band.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<firls_params>(*this, false, {{"numtaps", &firls_params::numtaps}, {"bands", &firls_params::bands}, {"desired", &firls_params::desired}, {"weight", &firls_params::weight}, {"fs", &firls_params::fs}, {"device", &firls_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31942,7 +31942,7 @@ struct remez_params {
     std::optional<Value> maxiter;  ///< int, default 25: The largest number of exchanges.
     std::optional<Value> grid_density;  ///< int, default 16: The density of the frequency grid the error is taken on.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<remez_params>(*this, false, {{"numtaps", &remez_params::numtaps}, {"bands", &remez_params::bands}, {"desired", &remez_params::desired}, {"weight", &remez_params::weight}, {"type", &remez_params::type}, {"maxiter", &remez_params::maxiter}, {"grid_density", &remez_params::grid_density}, {"fs", &remez_params::fs}, {"device", &remez_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31962,7 +31962,7 @@ namespace signal {
 
 /// The parameters of tf2zpk (Python's names); a field left unset is not sent: the core's default applies.
 struct tf2zpk_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<tf2zpk_params>(*this, false, {{"device", &tf2zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -31986,7 +31986,7 @@ namespace signal {
 struct tf2sos_params {
     std::optional<Value> pairing;  ///< str or None, default None: 'nearest', 'keep_odd', 'minimal' or None ('nearest' for a digital filter, 'minimal' for an analog one).
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<tf2sos_params>(*this, false, {{"pairing", &tf2sos_params::pairing}, {"analog", &tf2sos_params::analog}, {"device", &tf2sos_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32008,7 +32008,7 @@ namespace signal {
 
 /// The parameters of sos2zpk (Python's names); a field left unset is not sent: the core's default applies.
 struct sos2zpk_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<sos2zpk_params>(*this, false, {{"device", &sos2zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32030,7 +32030,7 @@ namespace signal {
 
 /// The parameters of tf2ss (Python's names); a field left unset is not sent: the core's default applies.
 struct tf2ss_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<tf2ss_params>(*this, false, {{"device", &tf2ss_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32053,7 +32053,7 @@ namespace signal {
 /// The parameters of ss2tf (Python's names); a field left unset is not sent: the core's default applies.
 struct ss2tf_params {
     std::optional<Value> input;  ///< int, default 0: The input to use, of a system of several.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ss2tf_params>(*this, false, {{"input", &ss2tf_params::input}, {"device", &ss2tf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32076,7 +32076,7 @@ namespace signal {
 /// The parameters of zpk2ss (Python's names); a field left unset is not sent: the core's default applies.
 struct zpk2ss_params {
     std::optional<Value> k;  ///< float, required: The gain.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<zpk2ss_params>(*this, false, {{"k", &zpk2ss_params::k}, {"device", &zpk2ss_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32099,7 +32099,7 @@ namespace signal {
 /// The parameters of ss2zpk (Python's names); a field left unset is not sent: the core's default applies.
 struct ss2zpk_params {
     std::optional<Value> input;  ///< int, default 0: The input to use, of a system of several.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ss2zpk_params>(*this, false, {{"input", &ss2zpk_params::input}, {"device", &ss2zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32121,7 +32121,7 @@ namespace signal {
 
 /// The parameters of normalize (Python's names); a field left unset is not sent: the core's default applies.
 struct normalize_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<normalize_params>(*this, false, {{"device", &normalize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32145,7 +32145,7 @@ namespace signal {
 struct residue_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'avg': What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<residue_params>(*this, false, {{"tol", &residue_params::tol}, {"rtype", &residue_params::rtype}, {"device", &residue_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32169,7 +32169,7 @@ namespace signal {
 struct residuez_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'avg': What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<residuez_params>(*this, false, {{"tol", &residuez_params::tol}, {"rtype", &residuez_params::rtype}, {"device", &residuez_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32193,7 +32193,7 @@ namespace signal {
 struct invres_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'avg': What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<invres_params>(*this, false, {{"tol", &invres_params::tol}, {"rtype", &invres_params::rtype}, {"device", &invres_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32217,7 +32217,7 @@ namespace signal {
 struct invresz_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'avg': What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<invresz_params>(*this, false, {{"tol", &invresz_params::tol}, {"rtype", &invresz_params::rtype}, {"device", &invresz_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32241,7 +32241,7 @@ namespace signal {
 struct unique_roots_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'min': What stands for a group: 'min', 'max' or 'avg', by the real part and then the imaginary part; 'minimum', 'maximum' and 'mean' are SciPy's other names of the same three.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<unique_roots_params>(*this, false, {{"tol", &unique_roots_params::tol}, {"rtype", &unique_roots_params::rtype}, {"device", &unique_roots_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32263,7 +32263,7 @@ namespace signal {
 
 /// The parameters of lfiltic (Python's names); a field left unset is not sent: the core's default applies.
 struct lfiltic_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lfiltic_params>(*this, false, {{"device", &lfiltic_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -32908,7 +32908,7 @@ namespace signal {
 
 /// The parameters of dlsim (Python's names); a field left unset is not sent: the core's default applies.
 struct dlsim_params {
-    std::optional<Value> t;  ///< list of numbers or tuple of numbers or array or None, default None: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them.
+    std::optional<Value> t;  ///< list of numbers or tuple of numbers or array or None, default None: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it.
     std::optional<Value> x0;  ///< list of numbers or tuple of numbers or array or None, default None: The first state; None is zeros.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<dlsim_params>(*this, false, {{"t", &dlsim_params::t}, {"x0", &dlsim_params::x0}, {"device", &dlsim_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -32933,7 +32933,7 @@ namespace signal {
 /// The parameters of dimpulse (Python's names); a field left unset is not sent: the core's default applies.
 struct dimpulse_params {
     std::optional<Value> x0;  ///< list of numbers or tuple of numbers or array or None, default None: The first state; None is zeros.
-    std::optional<Value> t;  ///< list of numbers or tuple of numbers or array or None, default None: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them.
+    std::optional<Value> t;  ///< list of numbers or tuple of numbers or array or None, default None: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it.
     std::optional<Value> n;  ///< int or None, default None: The steps when t is not given; None is 100.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<dimpulse_params>(*this, false, {{"x0", &dimpulse_params::x0}, {"t", &dimpulse_params::t}, {"n", &dimpulse_params::n}, {"device", &dimpulse_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -32958,7 +32958,7 @@ namespace signal {
 /// The parameters of dstep (Python's names); a field left unset is not sent: the core's default applies.
 struct dstep_params {
     std::optional<Value> x0;  ///< list of numbers or tuple of numbers or array or None, default None: The first state; None is zeros.
-    std::optional<Value> t;  ///< list of numbers or tuple of numbers or array or None, default None: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them.
+    std::optional<Value> t;  ///< list of numbers or tuple of numbers or array or None, default None: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it.
     std::optional<Value> n;  ///< int or None, default None: The steps when t is not given; None is 100.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<dstep_params>(*this, false, {{"x0", &dstep_params::x0}, {"t", &dstep_params::t}, {"n", &dstep_params::n}, {"device", &dstep_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -33037,7 +33037,7 @@ struct cont2discrete_params {
     detail::Pack pack() const { return detail::pack_fields<cont2discrete_params>(*this, false, {{"dt", &cont2discrete_params::dt}, {"method", &cont2discrete_params::method}, {"alpha", &cont2discrete_params::alpha}, {"device", &cont2discrete_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, the same on every machine whatever device is given. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
+/// Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, computed on the CPU whatever device is given (no array of data is involved) and the same on every machine. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
 /// Python: cont2discrete(s0, s1, s2=None, s3=None, dt, method='zoh', alpha=None, *, device=None). Returns the outputs by name: num (data, when given), den (data, when given), zeros (data, when given), poles (data, when given), gain (data, when given), A (data, when given), B (data, when given), C (data, when given), D (data, when given), dt (data).
 inline Outputs cont2discrete(const Input &s0, const Input &s1, const Input &s2 = Input(), const Input &s3 = Input(), const cont2discrete_params &params = cont2discrete_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.cont2discrete");  // found once per process
@@ -33390,7 +33390,7 @@ struct correlation_lags_params {
     detail::Pack pack() const { return detail::pack_fields<correlation_lags_params>(*this, false, {{"in1_len", &correlation_lags_params::in1_len}, {"in2_len", &correlation_lags_params::in2_len}, {"mode", &correlation_lags_params::mode}, {"device", &correlation_lags_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
+/// The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64: a run of whole numbers written out on the CPU whatever device is given; no array of data is involved. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
 /// Python: correlation_lags(in1_len, in2_len, mode='full', *, device=None). Returns the array lags (I64 [...]).
 inline AnyArray correlation_lags(const correlation_lags_params &params = correlation_lags_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.correlation_lags");  // found once per process
@@ -33485,7 +33485,7 @@ struct savgol_coeffs_params {
     detail::Pack pack() const { return detail::pack_fields<savgol_coeffs_params>(*this, false, {{"window_length", &savgol_coeffs_params::window_length}, {"polyorder", &savgol_coeffs_params::polyorder}, {"deriv", &savgol_coeffs_params::deriv}, {"delta", &savgol_coeffs_params::delta}, {"pos", &savgol_coeffs_params::pos}, {"use", &savgol_coeffs_params::use}, {"device", &savgol_coeffs_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation on the CPU in float64 for every device. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
+/// The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
 /// Python: savgol_coeffs(window_length, polyorder, deriv=0, delta=1.0, pos=None, use='conv', *, device=None). Returns the array c (F64 [...]).
 inline AnyArray savgol_coeffs(const savgol_coeffs_params &params = savgol_coeffs_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.savgol_coeffs");  // found once per process
@@ -33562,16 +33562,17 @@ struct gausspulse_params {
     std::optional<Value> fc;  ///< float, default 1000: The centre frequency.
     std::optional<Value> bw;  ///< float, default 0.5: The bandwidth as a fraction of fc, positive.
     std::optional<Value> bwr;  ///< float, default -6: The level at the edges of the bandwidth, in dB, negative.
-    std::optional<Value> tpr;  ///< float, default -60: SciPy's level for t='cutoff': only its default is taken.
+    std::optional<Value> tpr;  ///< float, default -60: With t='cutoff': the level of the envelope at the time asked for, in dB, negative. An array of times does not read it.
     std::optional<Value> retquad;  ///< bool, default False: Also return the quadrature.
     std::optional<Value> retenv;  ///< bool, default False: Also return the envelope.
+    std::optional<Value> t_text;  ///< str or None, default None: 'cutoff' in the place of t (Python takes it as t): the answer is the time at which the envelope is down by tpr dB.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<gausspulse_params>(*this, false, {{"fc", &gausspulse_params::fc}, {"bw", &gausspulse_params::bw}, {"bwr", &gausspulse_params::bwr}, {"tpr", &gausspulse_params::tpr}, {"retquad", &gausspulse_params::retquad}, {"retenv", &gausspulse_params::retenv}, {"device", &gausspulse_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<gausspulse_params>(*this, false, {{"fc", &gausspulse_params::fc}, {"bw", &gausspulse_params::bw}, {"bwr", &gausspulse_params::bwr}, {"tpr", &gausspulse_params::tpr}, {"retquad", &gausspulse_params::retquad}, {"retenv", &gausspulse_params::retenv}, {"t_text", &gausspulse_params::t_text}, {"device", &gausspulse_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
-/// Python: gausspulse(t, fc=1000, bw=0.5, bwr=-6, tpr=-60, retquad=False, retenv=False, *, device=None). Returns the outputs by name: yI (data), yQ (data, when given), yenv (data, when given).
-inline Outputs gausspulse(const Input &t, const gausspulse_params &params = gausspulse_params(), const Keywords &keywords = Keywords()) {
+/// A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
+/// Python: gausspulse(t=None, fc=1000, bw=0.5, bwr=-6, tpr=-60, retquad=False, retenv=False, *, t_text=None, device=None). Returns the outputs by name: yI (data), yQ (data, when given), yenv (data, when given).
+inline Outputs gausspulse(const Input &t = Input(), const gausspulse_params &params = gausspulse_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.gausspulse");  // found once per process
     static const char *const names[] = {"t"};
     const Input arrays[] = {t};
@@ -93540,7 +93541,7 @@ struct monte_carlo_test_params {
     std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater'.
     std::optional<Value> axis;  ///< int or None, default 0: The axis along which a sample runs; None flattens the arrays.
     std::optional<Value> args;  ///< tuple of numbers or list of numbers, default (): The distribution's shape parameters, then optionally its loc and scale.
-    std::optional<Value> args2;  ///< tuple of numbers or list of numbers, default (): The same of the second sample's distribution (not given: args).
+    std::optional<Value> args2;  ///< tuple of numbers or list of numbers, default (): The same of the second sample's distribution (not given: args); refused where there is one sample.
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the draws; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<monte_carlo_test_params>(*this, false, {{"rvs", &monte_carlo_test_params::rvs}, {"statistic", &monte_carlo_test_params::statistic}, {"vectorized", &monte_carlo_test_params::vectorized}, {"n_resamples", &monte_carlo_test_params::n_resamples}, {"batch", &monte_carlo_test_params::batch}, {"alternative", &monte_carlo_test_params::alternative}, {"axis", &monte_carlo_test_params::axis}, {"args", &monte_carlo_test_params::args}, {"args2", &monte_carlo_test_params::args2}, {"rng", &monte_carlo_test_params::rng}, {"device", &monte_carlo_test_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -93578,11 +93579,11 @@ struct power_params {
     std::optional<Value> vectorized;  ///< bool or None, default None: How SciPy calls a function given for the statistic or the test. True, False and None are accepted and change nothing: a named one is always computed over all the samples at once.
     std::optional<Value> n_resamples;  ///< int, default 10000: How many samples (or pairs of them) are drawn.
     std::optional<Value> batch;  ///< int or None, default None: SciPy's bound of the samples held in memory at once. The library sets its own; the answer does not depend on it.
-    std::optional<Value> kwargs;  ///< None, default None: Only None: the keywords SciPy passes on to the functions are args, args2, alternative and popmean here.
+    std::optional<Value> kwargs;  ///< dict or None, default None: SciPy's keywords for the test, a number each: popmean (ttest_1samp) and equal_var (ttest_ind). A keyword the test does not have is dropped, as SciPy drops it, and so are a distribution's loc and scale, which are args' and args2's.
     std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater'.
-    std::optional<Value> popmean;  ///< int or float, default 0.0: ttest_1samp's mean under the null hypothesis.
+    std::optional<Value> popmean;  ///< int or float, default 0.0: ttest_1samp's mean under the null hypothesis, as kwargs' popmean; the other tests have none, and it changes nothing there, as in SciPy.
     std::optional<Value> args;  ///< tuple of numbers or list of numbers, default (): The distribution's shape parameters, then optionally its loc and scale.
-    std::optional<Value> args2;  ///< tuple of numbers or list of numbers, default (): The same of the second sample's distribution (not given: args).
+    std::optional<Value> args2;  ///< tuple of numbers or list of numbers, default (): The same of the second sample's distribution (not given: args); refused where there is one sample.
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the draws; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<power_params>(*this, false, {{"test", &power_params::test}, {"rvs", &power_params::rvs}, {"vectorized", &power_params::vectorized}, {"n_resamples", &power_params::n_resamples}, {"batch", &power_params::batch}, {"kwargs", &power_params::kwargs}, {"alternative", &power_params::alternative}, {"popmean", &power_params::popmean}, {"args", &power_params::args}, {"args2", &power_params::args2}, {"rng", &power_params::rng}, {"device", &power_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -101133,7 +101134,7 @@ struct bootstrap_params {
     std::optional<Value> method;  ///< str or int, default 'BCa': 'BCa' (bias-corrected and accelerated: the bias correction from the share of resamples below the estimate, the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval), case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife.
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the resamples. None (the default) is the fixed seed 0: with no seed the resamples are the same on every call, where SciPy draws new ones; pass an int of your own for different resamples. One seed gives the same bits on every vendor. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> q_or_prop;  ///< float or int, default 0.5: This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
+    std::optional<Value> q_or_prop;  ///< float or int, default 0.5: This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; refused with another statistic, which has no such number.
     std::optional<Value> r_first;  ///< int, default 0: This library's index of the first resample: with a seeded rng, resamples r_first .. r_first + n_resamples - 1 of one stream, so a slice equals the same slice of one whole run.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -101179,7 +101180,7 @@ struct permutation_test_params {
     std::optional<Value> axis;  ///< int, default 0: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> q_or_prop;  ///< float or int, default 0.5: This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); ignored otherwise.
+    std::optional<Value> q_or_prop;  ///< float or int, default 0.5: This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); refused with another statistic, which has no such number.
     std::optional<Value> r_first;  ///< int, default 0: This library's index of the first random rearrangement of a seeded stream (a slice equals the same slice of one whole run); a nonzero r_first always draws at random, never enumerates.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -115747,11 +115748,12 @@ namespace sparsefuncs {
 struct inplace_swap_row_params {
     std::optional<Value> m;  ///< int, required: The first row.
     std::optional<Value> n;  ///< int, required: The second row.
-    detail::Pack pack() const { return detail::pack_fields<inplace_swap_row_params>(*this, false, {{"m", &inplace_swap_row_params::m}, {"n", &inplace_swap_row_params::n}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<inplace_swap_row_params>(*this, false, {{"m", &inplace_swap_row_params::m}, {"n", &inplace_swap_row_params::n}, {"device", &inplace_swap_row_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0].
-/// Python: inplace_swap_row(X, m, n). Returns the outputs by name: X (data).
+/// Python: inplace_swap_row(X, m, n, *, device=None). Returns the outputs by name: X (data).
 inline Outputs inplace_swap_row(const Input &X, const inplace_swap_row_params &params = inplace_swap_row_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("utils.sparsefuncs.inplace_swap_row");  // found once per process
     static const char *const names[] = {"X"};
@@ -115772,11 +115774,12 @@ namespace sparsefuncs {
 struct inplace_swap_column_params {
     std::optional<Value> m;  ///< int, required: The first column.
     std::optional<Value> n;  ///< int, required: The second column.
-    detail::Pack pack() const { return detail::pack_fields<inplace_swap_column_params>(*this, false, {{"m", &inplace_swap_column_params::m}, {"n", &inplace_swap_column_params::n}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<inplace_swap_column_params>(*this, false, {{"m", &inplace_swap_column_params::m}, {"n", &inplace_swap_column_params::n}, {"device", &inplace_swap_column_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0].
-/// Python: inplace_swap_column(X, m, n). Returns the outputs by name: X (data).
+/// Python: inplace_swap_column(X, m, n, *, device=None). Returns the outputs by name: X (data).
 inline Outputs inplace_swap_column(const Input &X, const inplace_swap_column_params &params = inplace_swap_column_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("utils.sparsefuncs.inplace_swap_column");  // found once per process
     static const char *const names[] = {"X"};

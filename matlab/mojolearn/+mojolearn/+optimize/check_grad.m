@@ -6,7 +6,7 @@ function varargout = check_grad(varargin)
 %     epsilon: an array (F32), optional.
 %     func: The function: a UserObjective whose program answers one value (estimator|None, default null).
 %     grad: The gradient to check: a UserObjective whose program answers one value a variable; None: func's own, exact (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     direction: 'all' variables, or one 'random' direction (str, default "all").
 %     rng: The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time. One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

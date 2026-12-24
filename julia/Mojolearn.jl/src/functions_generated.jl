@@ -11334,7 +11334,7 @@ solve_bvp(x, y; fun, bc, p = nothing, S = nothing, fun_jac = Mojolearn._UNSET, b
 """
     newton_cotes(; rn, equal, device, kwargs...)
 
-The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table, made on the CPU for every device.
+The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table of numbers, computed on the CPU whatever device is given: no array of data is involved.
 
 - `rn` (required): The order, 1 to 1000, or the positions of the samples.
 - `equal` (default `0`): 1 takes the samples as equally spaced.
@@ -11347,7 +11347,7 @@ newton_cotes(; rn, equal = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs..
 """
     lebedev_rule(; n, device, kwargs...)
 
-Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.
+Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table of constants, written out on the CPU whatever device is given: no array of data is involved.
 
 - `n` (required): The order of the rule.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -12003,7 +12003,7 @@ make_splprep(x; w = nothing, u = nothing, ub = Mojolearn._UNSET, ue = Mojolearn.
 """
     splprep(x; w, u, ub, ue, k, task, s, t, full_output, nest, per, quiet, device, kwargs...)
 
-The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
 
 - `x`: a list of arrays (F64).
 - `w`: an array (F64), optional.
@@ -12014,7 +12014,7 @@ The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k,
 - `k` (default `3`): The degree, 1 to 5.
 - `task` (default `0`): 0 finds the knots, 1 goes on from t, -1 takes t as it is.
 - `s` (default `nothing`): The sum of squared weighted distances allowed; None is m - sqrt(2 m).
-- `full_output` (default `0`): fp is always answered: the value does not change the result.
+- `full_output` (default `0`): Whether fp is answered after u.
 - `nest` (default `nothing`): Stop once there are this many knots, at least 2 (k + 1); None is no limit.
 - `per` (default `0`): Whether the curve is closed.
 - `quiet` (default `1`): No message is printed: the value does not change the result.
@@ -12395,7 +12395,7 @@ Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, dis
 - `x`: an array (F64).
 - `y` (default `0.0`): The value sought.
 - `discontinuity` (default `true`): Count a jump across the value as a root.
-- `extrapolate` (default `nothing`): Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as in SciPy (False: the roots of one period).
+- `extrapolate` (default `nothing`): Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as SciPy's code takes it (bool('periodic'); its text says that it works as False does). False: the roots between the first and the last breakpoint, one period.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (roots).
@@ -12758,11 +12758,11 @@ The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline 
 - `a` (required): The lower end.
 - `b` (required): The upper end.
 - `k` (required): The degree (the third item of Python's tck).
-- `full_output` (default `0`): 0 only: the integral alone.
+- `full_output` (default `0`): Whether the integral of each B-spline between a and b is answered too (SciPy's wrk).
 - `extrapolate` (default `false`): What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (integral).
+Returns its output, or a NamedTuple of its outputs by name (integral, wrk).
 """
 splint(t, c; a, b, k, full_output = Mojolearn._UNSET, extrapolate = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_splint, (t = t, c = c), (a = a, b = b, k = k, full_output = full_output, extrapolate = extrapolate, device = device), kwargs)
 
@@ -12832,7 +12832,7 @@ bspline_design_matrix(x, t; k, extrapolate = Mojolearn._UNSET, device = Mojolear
 """
     splrep(x, y; w, xb, xe, k, task, s, t, full_output, per, quiet, device, kwargs...)
 
-The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length) and the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
+The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length), and with full_output=1 the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
 
 - `x`: an array (F64).
 - `y`: an array (F64).
@@ -12843,7 +12843,7 @@ The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k,
 - `k` (default `3`): The degree, 1 to 5.
 - `task` (default `0`): 0 finds the knots, -1 takes t (as giving t does); for another s call again with 0.
 - `s` (default `nothing`): The sum of squared weighted residuals allowed; None is 0, or m - sqrt(2 m) with weights.
-- `full_output` (default `0`): The residual is always answered: the value does not change the result.
+- `full_output` (default `0`): Whether the weighted sum of squared residuals is answered after t, c and k; 0 answers these three alone (SciPy's tck).
 - `per` (default `0`): Whether the spline is periodic, with period x[-1] - x[0]; xb and xe are then not taken.
 - `quiet` (default `1`): No message is printed: the value does not change the result.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -12911,7 +12911,7 @@ lsq_univariate_spline_fit(x, y, t; w = nothing, xb = Mojolearn._UNSET, xe = Mojo
 """
     bisplrep(x, y, z; w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, full_output, nxest, nyest, quiet, device, kwargs...)
 
-A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck) and fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
+A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck), and with full_output=1 fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
 
 - `x`: an array (F64).
 - `y`: an array (F64).
@@ -12928,7 +12928,7 @@ A surface through or near scattered points as a tensor product of B-splines, Sci
 - `task` (default `0`): 0 finds the knots, 1 goes on from tx and ty, -1 takes them as they are.
 - `s` (default `nothing`): The sum of squared weighted distances allowed; None is m - sqrt(2 m).
 - `eps` (default `1e-16`): The threshold of the rank, between 0 and 1: a combination of coefficients that the data determine less than this part as well as the mean one stays 0. It counts from about 1e-6 on, below which this method cannot tell.
-- `full_output` (default `0`): fp is always answered: the value does not change the result.
+- `full_output` (default `0`): Whether fp is answered after ky; 0 answers SciPy's tck alone.
 - `nxest` (default `nothing`): The most knots of the first axis; None is kx + sqrt(m / 2), or kx + sqrt(3 m) for s=0.
 - `nyest` (default `nothing`): The most knots of the second axis, likewise.
 - `quiet` (default `1`): No message is printed: the value does not change the result.
@@ -20980,7 +20980,7 @@ milp(c; integrality = Mojolearn._UNSET, bounds_lower = nothing, bounds_upper = n
 """
     minimize(x0; fun, args_0, args_1, args_2, method, jac, hess, hessp, bounds, constraints, tol, callback, options, hess_inv0, direc, scale, offset, initial_simplex, eq_constraint, ineq_constraint, hess_exception_strategy, hess_min_curvature, hess_min_denominator, hess_init_scale, hess_init_matrix, hess_strategy, user_objective, user_objective_int_words, user_objective_float_words, user_objective_parameters, numeric_mode, device, kwargs...)
 
-Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr keeps scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 
 - `x0`: an array (F32).
 - `hess_inv0`: an array (F32), optional.
@@ -21001,7 +21001,7 @@ Minimize a built-in objective or a user objective (a saved mojolearn.ops program
 - `args_2` (default `nothing`): The third of args: logistic's alpha.
 - `method` (default `nothing`): 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'COBYLA', 'COBYQA' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'.
 - `jac` (default `nothing`): None or True (the analytic gradient).
-- `hess` (default `nothing`): SciPy's Hessian of the objective. None: the objective's own, exact. '2-point', '3-point' and 'cs' (SciPy's finite differences of the gradient) are refused: give None. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's).
+- `hess` (default `nothing`): SciPy's Hessian of the objective, for 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and 'trust-constr' (another method says that it does not read it). None: the objective's own, exact ('Newton-CG' takes forward differences of the gradient along each direction, as SciPy's). The words are approximations, which 'dogleg' and 'trust-exact' refuse, as SciPy's do. '2-point' and '3-point': forward and central differences of the gradient in float32, whose steps are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, less accurate than None. 'cs', the complex step, has no step error in float32, so it is computed as the exact Hessian. 'BFGS' or 'SR1': the matrix is kept by that formula from the gradients instead, at every point the solve evaluates, a line search's trials and steps that are not taken too, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's).
 - `hessp` (default `nothing`): SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken.
 - `tol` (default `nothing`): Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins.
 - `callback` (default `nothing`): SciPy's per-iteration callback: the solve never calls back, so only None is taken.
@@ -21061,7 +21061,7 @@ Global minimum of a function inside bounds by differential evolution (SciPy's di
 - `constraints_lb`: an array (F32), optional.
 - `constraints_ub`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
 - `strategy` (default `"best1bin"`): The mutation and the crossover: 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'rand2bin', 'rand2exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin' or 'best2exp'.
 - `maxiter` (default `1000`): The most generations, at least 0.
 - `popsize` (default `15`): Members a variable: the population holds popsize times the number of variables, at least 5 (the next power of 2 with init='sobol').
@@ -21092,7 +21092,7 @@ Global minimum of a function inside bounds by dual annealing (SciPy's dual_annea
 - `bounds`: an array (F32).
 - `x0`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
 - `maxiter` (default `1000`): The annealing steps, at least 0; each evaluates 2 n points.
 - `minimizer_kwargs` (default `nothing`): SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function.
 - `initial_temp` (default `5230.0`): The first temperature, positive.
@@ -21153,7 +21153,7 @@ Global minimum of a function inside bounds, and the local minima found on the wa
 - `constraints_lb`: an array (F32), optional.
 - `constraints_ub`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
 - `constraints_fun` (default `nothing`): The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint.
 - `n` (default `100`): The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128). With 'simplicial' the vertices each round adds, 100 standing for the 2^d + 1 of the first triangulation in d variables, as in SciPy; None refines the whole box each round. None is 100 for the others.
 - `iters` (default `1`): The rounds, at least 1.
@@ -21177,7 +21177,7 @@ Global minimum of a function inside bounds by DIRECT, the division of the box in
 
 - `bounds`: an array (F32).
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
 - `eps` (default `0.0001`): The least relative gain a rectangle must promise to be divided: larger searches more widely.
 - `maxfun` (default `nothing`): About the most evaluations; None is 1000 n.
 - `maxiter` (default `1000`): The most iterations, at least 0.
@@ -21201,7 +21201,7 @@ Global minimum of a function over a grid (SciPy's brute), float32. func is a moj
 
 - `ranges`: an array (F32).
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy.
 - `Ns` (default `20`): The points of an axis given by its two ends, at least 1.
 - `full_output` (default `false`): Return fval, grid and Jout after x0.
 - `finish` (default `"fmin"`): 'fmin': Nelder and Mead's method from the best grid point; None: that point itself.
@@ -21217,7 +21217,7 @@ brute(ranges; func, args = Mojolearn._UNSET, Ns = Mojolearn._UNSET, full_output 
 """
     curve_fit(xdata, ydata; f, p0, sigma, absolute_sigma, check_finite, bounds_lower, bounds_upper, method, jac, full_output, nan_policy, ftol, xtol, gtol, maxfev, x_scale, loss, f_scale, numeric_mode, device, kwargs...)
 
-Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only; full_output=True is refused (least_squares on the residuals' program answers all of it). It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
 
 - `xdata`: an array (F32).
 - `ydata`: an array (F32).
@@ -21230,7 +21230,7 @@ Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f i
 - `check_finite` (default `nothing`): Refuse data that is not finite; None is True unless nan_policy is given.
 - `method` (default `nothing`): 'lm', 'trf', 'dogbox' or None: 'lm' without bounds, 'trf' with them.
 - `jac` (default `nothing`): SciPy's Jacobian of the model: the exact one of the program is always used, so only None is taken.
-- `full_output` (default `false`): Must be False: least_squares returns the solve's details.
+- `full_output` (default `false`): Whether nfev, fvec, mesg and ier are answered too (SciPy's infodict, mesg and ier).
 - `nan_policy` (default `nothing`): With check_finite None or False: 'raise' refuses a NaN in the data; 'omit' leaves out every point whose ydata or xdata holds one (the program keeps its length: such a point gets the first kept point's data and the weight 0, so the model's value at one point must not depend on the others). None leaves NaN to check_finite.
 - `ftol` (default `nothing`): The tolerance on the cost; None is SciPy's 1.49e-8 ('lm') or 1e-8 ('trf').
 - `xtol` (default `nothing`): The tolerance on the parameters; None is SciPy's 1.49e-8 ('lm') or 1e-8 ('trf').
@@ -21242,7 +21242,7 @@ Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f i
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own (the answer is the same in both).
 - `device` (default `nothing`): Accepted for every function of this library; the solve runs on the CPU for every device.
 
-Returns its output, or a NamedTuple of its outputs by name (popt, pcov).
+Returns its output, or a NamedTuple of its outputs by name (popt, pcov, nfev, fvec, mesg, ier).
 """
 curve_fit(xdata, ydata; f, p0 = nothing, sigma = nothing, absolute_sigma = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, bounds_lower = nothing, bounds_upper = nothing, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, full_output = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, ftol = Mojolearn._UNSET, xtol = Mojolearn._UNSET, gtol = Mojolearn._UNSET, maxfev = Mojolearn._UNSET, x_scale = Mojolearn._UNSET, loss = Mojolearn._UNSET, f_scale = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_curve_fit, (xdata = xdata, ydata = ydata, p0 = p0, sigma = sigma, bounds_lower = bounds_lower, bounds_upper = bounds_upper), (f = f, absolute_sigma = absolute_sigma, check_finite = check_finite, method = method, jac = jac, full_output = full_output, nan_policy = nan_policy, ftol = ftol, xtol = xtol, gtol = gtol, maxfev = maxfev, x_scale = x_scale, loss = loss, f_scale = f_scale, numeric_mode = numeric_mode, device = device), kwargs)
 
@@ -21455,7 +21455,7 @@ Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrap
 - `f` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
 - `a` (required): One end of the interval.
 - `b` (required): The other end.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
 - `xtol` (default `2e-12`): The absolute tolerance on the root, positive.
 - `rtol` (default `8.881784197001252e-16`): The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
 - `maxiter` (default `100`): The most iterations.
@@ -21476,7 +21476,7 @@ Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), flo
 - `f` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
 - `a` (required): One end of the interval.
 - `b` (required): The other end.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
 - `xtol` (default `2e-12`): The absolute tolerance on the root, positive.
 - `rtol` (default `8.881784197001252e-16`): The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
 - `maxiter` (default `100`): The most iterations.
@@ -21492,13 +21492,13 @@ ridder(; f, a, b, args = Mojolearn._UNSET, xtol = Mojolearn._UNSET, rtol = Mojol
 """
     toms748(; f, a, b, args, k, xtol, rtol, maxiter, full_output, disp, numeric_mode, device, kwargs...)
 
-Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k, the Newton-quadratic steps of an iteration, must be 1. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
 
 - `f` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
 - `a` (required): One end of the interval.
 - `b` (required): The other end.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-- `k` (default `1`): Must be 1.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
+- `k` (default `1`): The interpolated points of an iteration, from 1 to 100 (more are taken as 100, with SciPy's warning); more of them save iterations and take more evaluations each.
 - `xtol` (default `2e-12`): The absolute tolerance on the root, positive.
 - `rtol` (default `8.881784197001252e-16`): The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
 - `maxiter` (default `100`): The most iterations.
@@ -21519,7 +21519,7 @@ Minimize a function by Nelder and Mead's simplex method (SciPy's fmin), float32:
 - `x0`: an array (F32).
 - `initial_simplex`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `xtol` (default `0.0001`): The tolerance on x, as the method's option of minimize.
 - `ftol` (default `0.0001`): The tolerance on the function's value, as the method's option of minimize.
 - `maxiter` (default `nothing`): The most iterations; None is the method's own limit.
@@ -21543,7 +21543,7 @@ Minimize a function by Powell's method, without derivatives (SciPy's fmin_powell
 - `x0`: an array (F32).
 - `direc`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `xtol` (default `0.0001`): The tolerance on x, as the method's option of minimize.
 - `ftol` (default `0.0001`): The tolerance on the function's value, as the method's option of minimize.
 - `maxiter` (default `nothing`): The most iterations; None is the method's own limit.
@@ -21567,8 +21567,8 @@ Minimize a function by BFGS (SciPy's fmin_bfgs), float32: minimize(method='BFGS'
 - `x0`: an array (F32).
 - `hess_inv0`: an array (F32), optional.
 - `f` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value.
-- `fprime` (default `nothing`): None or True: the program's own derivative, exact, either way.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `fprime` (default `nothing`): None, True or False: the program's own derivative, exact in every case, so False takes no differences.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `gtol` (default `1e-05`): The gradient's norm at which the solve has converged.
 - `norm` (default `nothing`): The order of the gradient's norm; None is SciPy's inf, the largest component.
 - `epsilon` (default `nothing`): SciPy's finite-difference step: the derivatives are exact, so it changes nothing.
@@ -21594,8 +21594,8 @@ Minimize a function by nonlinear conjugate gradients (SciPy's fmin_cg), float32:
 
 - `x0`: an array (F32).
 - `f` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value.
-- `fprime` (default `nothing`): None or True: the program's own derivative, exact, either way.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `fprime` (default `nothing`): None, True or False: the program's own derivative, exact in every case, so False takes no differences.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `gtol` (default `1e-05`): The gradient's norm at which the solve has converged.
 - `norm` (default `nothing`): The order of the gradient's norm; None is SciPy's inf, the largest component.
 - `epsilon` (default `nothing`): SciPy's finite-difference step: the derivatives are exact, so it changes nothing.
@@ -21620,12 +21620,12 @@ Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmi
 
 - `x0`: an array (F32).
 - `f` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value.
-- `fprime` (default `nothing`): None or True: the program's own derivative, exact, either way.
+- `fprime` (default `nothing`): None, True or False: the program's own derivative, exact in every case, so False takes no differences.
 - `fhess_p` (default `nothing`): SciPy's Hessian-vector product: only None is taken.
 - `fhess` (default `nothing`): SciPy's Hessian: only None is taken.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `avextol` (default `1e-05`): The mean change of a variable at which the solve has converged.
-- `epsilon` (default `nothing`): SciPy's finite-difference step: the derivatives are exact, so it changes nothing.
+- `epsilon` (default `nothing`): The step of the differences of the gradient that give the Hessian's products, positive (SciPy's epsilon; its default, 1.49e-08, is below float32's precision). None is a step fitted to float32 and to the size of x.
 - `maxiter` (default `nothing`): The most iterations; None is the method's own limit.
 - `full_output` (default `0`): Return the other values after the first.
 - `disp` (default `0`): Must be 0 (SciPy's default, 1, prints).
@@ -21648,8 +21648,8 @@ Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: 
 - `x0`: an array (F32).
 - `bounds`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-- `fprime` (default `nothing`): None or True: the program's own derivative, exact, either way.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `fprime` (default `nothing`): None, True or False: the program's own derivative, exact in every case, so False takes no differences.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `approx_grad` (default `0`): SciPy's switch to finite differences: the derivatives are exact, so it changes nothing.
 - `m` (default `10`): The pairs kept, in [1, 100].
 - `factr` (default `10000000.0`): The relative decrease that ends the solve, in units of 2.2e-16.
@@ -21676,8 +21676,8 @@ Minimize a function inside bounds by a truncated Newton method (SciPy's fmin_tnc
 - `scale`: an array (F32), optional.
 - `offset`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-- `fprime` (default `nothing`): None or True: the program's own derivative, exact, either way.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `fprime` (default `nothing`): None, True or False: the program's own derivative, exact in every case, so False takes no differences.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `approx_grad` (default `0`): SciPy's switch to finite differences: the derivatives are exact, so it changes nothing.
 - `epsilon` (default `nothing`): SciPy's finite-difference step: the derivatives are exact, so it changes nothing.
 - `messages` (default `0`): Which messages SciPy prints: none is printed, so it changes nothing.
@@ -21712,10 +21712,10 @@ Minimize a function under equality and inequality constraints by sequential quad
 - `f_eqcons` (default `nothing`): The equality constraints: a program whose every value must be 0.
 - `ieqcons` (default `nothing`): SciPy's list of functions: only None is taken; f_ieqcons answers all of them.
 - `f_ieqcons` (default `nothing`): The inequality constraints: a program whose every value must be at least 0.
-- `fprime` (default `nothing`): None or True: the program's own derivative, exact, either way.
+- `fprime` (default `nothing`): None, True or False: the program's own derivative, exact in every case, so False takes no differences.
 - `fprime_eqcons` (default `nothing`): SciPy's Jacobian of f_eqcons: only None is taken; the program's own is used.
 - `fprime_ieqcons` (default `nothing`): SciPy's Jacobian of f_ieqcons: only None is taken; the program's own is used.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `iter` (default `100`): The most iterations.
 - `acc` (default `1e-06`): The change of the value, and the total violation, under which the solve has converged.
 - `iprint` (default `0`): Must be 0 (SciPy's default, 1, prints).
@@ -21738,8 +21738,8 @@ Minimize a function under inequality constraints without derivatives, by linear 
 - `x0`: an array (F32).
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
 - `cons` (default `nothing`): The constraints: a program whose every value must be at least 0.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-- `consargs` (default `nothing`): SciPy's extra arguments of the constraints: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
+- `consargs` (default `nothing`): The numbers for the last inputs of cons; None is args, and an empty tuple none.
 - `rhobeg` (default `1.0`): The first change of each variable, positive.
 - `rhoend` (default `0.0001`): The last radius of the trust region: about the accuracy of x.
 - `maxfun` (default `1000`): The most evaluations.
@@ -21761,7 +21761,7 @@ Minimize a function of one variable on an interval by Brent's bounded method (Sc
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
 - `x1` (required): The interval's lower end.
 - `x2` (required): Its upper end.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `xtol` (default `1e-05`): The absolute tolerance on x.
 - `maxfun` (default `500`): The most evaluations.
 - `full_output` (default `0`): Return the other values after the first.
@@ -21780,7 +21780,7 @@ Minimize a function of one variable by Brent's method (SciPy's brent), float32: 
 
 - `brack`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `tol` (default `1.48e-08`): The relative tolerance on x (below 2.4e-7 it is taken as that).
 - `full_output` (default `0`): Return the other values after the first.
 - `maxiter` (default `500`): The most iterations.
@@ -21798,7 +21798,7 @@ Minimize a function of one variable by golden section search (SciPy's golden), f
 
 - `brack`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `tol` (default `1.4901161193847656e-08`): The relative tolerance on x (below 2.4e-7 it is taken as that).
 - `full_output` (default `0`): Return the other values after the first.
 - `maxiter` (default `5000`): The most iterations.
@@ -21817,7 +21817,7 @@ Find three points that bracket a minimum of a function of one variable, walking 
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
 - `xa` (default `0.0`): The first point.
 - `xb` (default `1.0`): The second point.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `grow_limit` (default `110.0`): The most a step grows, in units of the last interval, positive.
 - `maxiter` (default `1000`): The most steps.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -21835,8 +21835,8 @@ Minimize the sum of squares of a program's values by the Levenberg-Marquardt met
 - `x0`: an array (F32).
 - `diag`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals).
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-- `Dfun` (default `nothing`): None or True: the program's own Jacobian, exact, either way.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
+- `Dfun` (default `nothing`): None, True or False: the program's own Jacobian, exact in every case, so False takes no differences.
 - `full_output` (default `0`): Return the other values after the first.
 - `col_deriv` (default `0`): How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing.
 - `ftol` (default `1.49012e-08`): The relative decrease of the sum of squares that ends the solve.
@@ -21844,7 +21844,7 @@ Minimize the sum of squares of a program's values by the Levenberg-Marquardt met
 - `gtol` (default `0.0`): The gradient that ends the solve.
 - `maxfev` (default `0`): The most evaluations; 0 is 200 (n + 1).
 - `epsfcn` (default `nothing`): SciPy's finite-difference step: the Jacobian is exact, so it changes nothing.
-- `factor` (default `100`): SciPy's bound of the first step: only 100, its default, is taken.
+- `factor` (default `100`): The bound of the first step, as a positive multiple of the length of diag times x0 (of 1 where that is 0); SciPy advises 0.1 to 100.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -21989,9 +21989,9 @@ Find a root of n functions of n variables (SciPy's root), float32. fun is a mojo
 - `x0`: an array (F32).
 - `diag`: an array (F32), optional.
 - `fun` (default `nothing`): The functions: a UserObjective whose program takes n values and answers n (or, with 'lm', at least n).
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `method` (default `"hybr"`): 'hybr', 'lm', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'.
-- `jac` (default `nothing`): None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov').
+- `jac` (default `nothing`): None, True or False: the program's own Jacobian, exact in every case, so False takes no differences ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov').
 - `tol` (default `nothing`): SciPy's one tolerance: xtol for 'hybr', 'lm' and the Jacobian approximations, ftol for 'df-sane'. An option of the same name wins.
 - `callback` (default `nothing`): SciPy's per-iteration callback: only None is taken.
 - `options` (default `nothing`): The method's numbers, listed in the function's description; another key is SciPy's OptimizeWarning.
@@ -22014,8 +22014,8 @@ Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's
 - `x0`: an array (F32).
 - `diag`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program takes n values and answers n.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
-- `fprime` (default `nothing`): None or True: the program's own Jacobian, exact, either way.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
+- `fprime` (default `nothing`): None, True or False: the program's own Jacobian, exact in every case, so False takes no differences.
 - `full_output` (default `false`): Return infodict's values, ier and mesg after the root.
 - `col_deriv` (default `0`): How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing.
 - `xtol` (default `1.49012e-08`): The relative change of x at which the solve has converged, nonnegative.
@@ -22037,7 +22037,7 @@ Find a point x with func(x) = x (SciPy's fixed_point), float32: method 'del2' (t
 
 - `x0`: an array (F32).
 - `func` (default `nothing`): The function: a UserObjective whose program takes n values and answers n.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `xtol` (default `1e-08`): The relative change of every variable at which it has converged, positive.
 - `maxiter` (default `500`): The most iterations, at least 1.
 - `method` (default `"del2"`): 'del2' or 'iteration'.
@@ -22056,7 +22056,7 @@ Local minimization of a function of one variable (SciPy's minimize_scalar), floa
 - `bracket`: an array (F32), optional.
 - `bounds`: an array (F32), optional.
 - `fun` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
 - `method` (default `nothing`): 'brent', 'bounded', 'golden' or None: 'bounded' with bounds, else 'brent'.
 - `tol` (default `nothing`): The tolerance on x: relative for 'brent' and 'golden' (their xtol), absolute for 'bounded' (its xatol, with SciPy's RuntimeWarning). An option of the same name wins.
 - `options` (default `nothing`): SciPy's options: xtol (default 1.48e-8, 'golden' 1.49e-8) or xatol ('bounded', 1e-5), maxiter (500, 'golden' 5000), disp; another key is SciPy's OptimizeWarning.
@@ -22074,7 +22074,7 @@ Find a root of a function of one variable (SciPy's root_scalar), float32. f is a
 
 - `bracket`: an array (F32), optional.
 - `f` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of f, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order; the variable is the input before them.
 - `method` (default `nothing`): 'brentq', 'brenth', 'bisect', 'ridder', 'toms748', 'newton', 'secant', 'halley' or None: 'brentq' with bracket, else 'halley' with both derivatives, 'newton' with fprime or without x1, 'secant' with x1.
 - `fprime` (default `nothing`): The derivative: True for f's own (its program differentiated), or a UserObjective of its own.
 - `fprime2` (default `nothing`): The second derivative ('halley'): a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective).
@@ -22099,7 +22099,7 @@ Find a root of f in the interval [a, b] by Brent's method with inverse quadratic
 - `f` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
 - `a` (required): One end of the interval.
 - `b` (required): The other end.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
 - `xtol` (default `2e-12`): The absolute tolerance on the root, positive.
 - `rtol` (default `8.881784197001252e-16`): The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
 - `maxiter` (default `100`): The most iterations, at least 0.
@@ -22120,7 +22120,7 @@ Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. 
 - `f` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
 - `a` (required): One end of the interval.
 - `b` (required): The other end.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them.
 - `xtol` (default `2e-12`): The absolute tolerance on the root, positive.
 - `rtol` (default `8.881784197001252e-16`): The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
 - `maxiter` (default `100`): The most iterations, at least 0.
@@ -22141,11 +22141,11 @@ Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method
 - `x0`: an array (F32).
 - `func` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
 - `fprime` (default `nothing`): The derivative: True for func's own (its program differentiated), a UserObjective of its own, or None for the secant method.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of func, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order, the same for every start; the variable is the input before them.
 - `tol` (default `1.48e-08`): The absolute change of the root at which a solve has converged, positive.
 - `maxiter` (default `50`): The most iterations, at least 1.
-- `fprime2` (default `nothing`): The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective).
-- `x1` (default `nothing`): The secant method's second start, different from x0.
+- `fprime2` (default `nothing`): The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective). Without fprime the secant method runs and it is not read, as in SciPy.
+- `x1` (default `nothing`): The secant method's second start, different from x0. With fprime another method runs and it is not read, as in SciPy.
 - `rtol` (default `0.0`): The relative change of the root at which a solve has converged, nonnegative.
 - `full_output` (default `false`): True returns, after the root, the values of SciPy's RootResults (iterations, function_calls, converged, flag, method), or for an array x0 SciPy's two arrays: converged and zero_der.
 - `disp` (default `true`): Raise when a single start does not converge; False warns and returns the last estimate.
@@ -22188,10 +22188,10 @@ Find a step along pk that meets the strong Wolfe conditions (SciPy's line_search
 - `pk`: an array (F32).
 - `gfk`: an array (F32), optional.
 - `f` (default `nothing`): The function: a UserObjective whose program takes the variables (line_search: and answers one value).
-- `myfprime` (default `nothing`): None or True: the program's own gradient, exact, either way.
+- `myfprime` (default `nothing`): None, True or False: the program's own gradient, exact in every case, so False takes no differences.
 - `old_fval` (default `nothing`): The value at xk; None: it is computed.
 - `old_old_fval` (default `nothing`): The value at the point before xk, from which the first trial is guessed; None: the first trial is 1.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `c1` (default `0.0001`): The constant of sufficient decrease, 0 < c1 < c2 < 1.
 - `c2` (default `0.9`): The constant of the slope.
 - `amax` (default `nothing`): The longest step; None: no limit.
@@ -22212,7 +22212,7 @@ Forward-difference derivatives of a function (SciPy's approx_fprime), float32: (
 - `xk`: an array (F32).
 - `epsilon`: an array (F32), optional.
 - `f` (default `nothing`): The function: a UserObjective whose program takes the variables (line_search: and answers one value).
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22229,7 +22229,7 @@ The distance between a gradient and the forward-difference one (SciPy's check_gr
 - `epsilon`: an array (F32), optional.
 - `func` (default `nothing`): The function: a UserObjective whose program answers one value.
 - `grad` (default `nothing`): The gradient to check: a UserObjective whose program answers one value a variable; None: func's own, exact.
-- `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+- `args` (default `nothing`): SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
 - `direction` (default `"all"`): 'all' variables, or one 'random' direction.
 - `rng` (default `nothing`): The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time. One seed gives the same bits on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -22316,11 +22316,11 @@ quadratic_assignment(A, B; method = Mojolearn._UNSET, options = Mojolearn._UNSET
 """
     Bounds(; lb, ub, keep_feasible, device, kwargs...)
 
-Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
+Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Where keep_feasible is true for some variable the array is (n, 3), its third column 1 for such a variable: minimize's 'trust-constr' then accepts no iterate outside that variable's bounds; the other methods do not read it, as SciPy's. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
 
 - `lb`: an array (F32), optional.
 - `ub`: an array (F32), optional.
-- `keep_feasible` (default `false`): Must be False: a method's own rule decides whether its iterates stay inside.
+- `keep_feasible` (default `nothing`): True, or one word a variable: 'trust-constr' keeps every iterate inside those bounds. None is SciPy's False.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (bounds).
@@ -23851,7 +23851,7 @@ A second-order filter that removes one frequency (scipy.signal.iirnotch): (b, a)
 - `w0` (required): The frequency to remove or keep, in fs's units.
 - `Q` (required): The quality factor: w0 over the width at -3 dB.
 - `fs` (default `2.0`): The sampling frequency.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -23865,7 +23865,7 @@ A second-order filter that keeps one frequency (scipy.signal.iirpeak): (b, a). f
 - `w0` (required): The frequency to remove or keep, in fs's units.
 - `Q` (required): The quality factor: w0 over the width at -3 dB.
 - `fs` (default `2.0`): The sampling frequency.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -23881,7 +23881,7 @@ A comb filter that removes ('notch') or keeps ('peak') w0 and its multiples (sci
 - `ftype` (default `"notch"`): 'notch' or 'peak'.
 - `fs` (default `2.0`): The sampling frequency.
 - `pass_zero` (default `false`): For 'notch', pass the frequency 0 (its teeth between the multiples); for 'peak', keep it.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -23897,7 +23897,7 @@ A gammatone filter, a model of the ear's response at one frequency (scipy.signal
 - `order` (default `nothing`): The order of 'fir', 1 to 24; None is 4.
 - `numtaps` (default `nothing`): The taps of 'fir'; None is 0.015 fs, at least 15.
 - `fs` (default `nothing`): The sampling frequency; None is 2.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -23912,7 +23912,7 @@ N frequencies that show an analog filter's response, equally spaced by their log
 - `den`: an array (F64/C128).
 - `N` (required): How many frequencies.
 - `kind` (default `"ba"`): 'ba': coefficients, 'zp': zeros and poles.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (w).
 """
@@ -23930,7 +23930,7 @@ The order, as a fraction, that a band-stop filter needs when one edge of its pas
 - `gpass` (required): The most loss in the pass band, in dB.
 - `gstop` (required): The least attenuation in the stop band, in dB.
 - `type` (required): 'butter', 'cheby' or 'ellip'.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (n).
 """
@@ -23945,7 +23945,7 @@ The four matrices of a state-space system as 2-D float64 arrays, a missing one f
 - `B`: an array (F64), optional.
 - `C`: an array (F64), optional.
 - `D`: an array (F64), optional.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
 """
@@ -23960,7 +23960,7 @@ The method that convolve and correlate take with method='auto' for these two arr
 - `in2`: an array (F32/F64/I32/I64/BOOL).
 - `mode` (default `"full"`): The size of the answer, as convolve's.
 - `measure` (default `false`): Must be False.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (method).
 """
@@ -23974,7 +23974,7 @@ The points where the chirp z-transform is taken, a w^-k for k below m (scipy.sig
 - `w`: an array (F64/C128), optional.
 - `a`: an array (F64/C128), optional.
 - `m` (required): How many points.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (points).
 """
@@ -23987,7 +23987,7 @@ The Gaussian that a B-spline of order n comes near to, at x (scipy.signal.gauss_
 
 - `x`: an array (F32/F64).
 - `n` (required): The order of the spline.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24000,7 +24000,7 @@ How well events keep to a period (scipy.signal.vectorstrength): (strength, phase
 
 - `events`: an array (F32/F64).
 - `period`: an array (F32/F64).
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (strength, phase).
 """
@@ -24013,7 +24013,7 @@ The coefficients of the cubic spline through a signal mirrored at its ends (scip
 
 - `signal`: an array (F32/F64).
 - `lamb` (default `0.0`): The amount of smoothing: 0 for none.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24028,7 +24028,7 @@ A cubic spline of cspline1d's coefficients at new points (scipy.signal.cspline1d
 - `newx`: an array (F32/F64).
 - `dx` (default `1.0`): The samples' spacing.
 - `x0` (default `0`): The first sample's place.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24041,7 +24041,7 @@ The coefficients of the quadratic spline through a signal mirrored at its ends (
 
 - `signal`: an array (F32/F64).
 - `lamb` (default `0.0`): The amount of smoothing: 0 for none.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24056,7 +24056,7 @@ A quadratic spline of qspline1d's coefficients at new points (scipy.signal.qspli
 - `newx`: an array (F32/F64).
 - `dx` (default `1.0`): The samples' spacing.
 - `x0` (default `0`): The first sample's place.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24070,7 +24070,7 @@ The coefficients of the cubic spline through an image mirrored at its edges (sci
 - `signal`: an array (F32/F64).
 - `lamb` (default `0.0`): The amount of smoothing: 0 for none.
 - `precision` (default `-1.0`): Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first).
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24084,7 +24084,7 @@ The coefficients of the quadratic spline through an image mirrored at its edges 
 - `signal`: an array (F32/F64).
 - `lamb` (default `0.0`): The amount of smoothing: 0 for none.
 - `precision` (default `-1.0`): Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first).
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24097,7 +24097,7 @@ Smooth an image by a cubic smoothing spline (scipy.signal.spline_filter): csplin
 
 - `Iin`: an array (F32/F64).
 - `lmbda` (default `5.0`): The amount of smoothing.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24112,7 +24112,7 @@ The filter c0 / ((1 - z1 / z) (1 - z1 z)) over a signal mirrored at its ends (sc
 - `c0` (required): The gain.
 - `z1` (required): The filter's root.
 - `precision` (default `-1.0`): Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first).
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24127,7 +24127,7 @@ The filter cs^2 / ((1 - a2 / z - a3 / z^2) (1 - a2 z - a3 z^2)), a2 = 2 r cos(om
 - `r` (required): The size of the filter's roots.
 - `omega` (required): Their angle, in radians.
 - `precision` (default `-1.0`): Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first).
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 """
@@ -24142,7 +24142,7 @@ Smooth a signal by Whittaker's method (scipy.signal.whittaker_henderson; of orde
 - `weights`: an array (F32/F64), optional.
 - `lamb` (default `"reml"`): The penalty, or 'reml'.
 - `order` (default `2`): The order of the differences, at least 1.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (x, lamb).
 """
@@ -24160,7 +24160,7 @@ A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the 
 - `circular` (default `false`): One design turned about the center, laid out (hsize[1], hsize[0]).
 - `pass_zero` (default `true`): Pass the frequency 0.
 - `scale` (default `true`): Gain 1 at the center of the first pass band.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (taps).
 """
@@ -24179,7 +24179,7 @@ The frequency response of a discrete system of one input and one output (scipy.s
 - `w` (default `nothing`): The frequencies in radians a sample; None is n of them equally spaced.
 - `n` (default `10000`): The frequencies when w is not given.
 - `whole` (default `false`): Go around the whole circle.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (w, H).
 """
@@ -24197,7 +24197,7 @@ The magnitude in decibels and the phase in degrees of a discrete system's freque
 - `s4`: an array (F64/C128), optional.
 - `w` (default `nothing`): The frequencies in radians a sample; None is n of them equally spaced.
 - `n` (default `100`): The frequencies when w is not given.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (w, mag, phase).
 """
@@ -24214,7 +24214,7 @@ The gain K that gives A - B K the poles asked for (scipy.signal.place_poles): me
 - `method` (default `"YT"`): 'YT' or 'KNV0'.
 - `rtol` (default `0.001`): The change of the determinant that ends the iteration, at most 1; a negative one makes maxiter iterations.
 - `maxiter` (default `30`): The most iterations.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (gain_matrix, computed_poles, requested_poles, X, rtol, nb_iter).
 """
@@ -24229,7 +24229,7 @@ The dual window of a short-time Fourier transform closest to a wished one (scipy
 - `desired_dual`: an array (F64/C128), optional.
 - `hop` (required): The samples between two windows.
 - `scaled` (default `true`): Let the wished window be scaled.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (dual_win, alpha).
 """
@@ -24249,7 +24249,7 @@ The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cw
 - `min_snr` (default `1`): The least ratio of a peak to the noise around it.
 - `noise_perc` (default `10`): The percentile of the window that is called noise.
 - `window_size` (default `nothing`): The window the noise is taken over; None is a twentieth of the signal.
-- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns its output, or a NamedTuple of its outputs by name (peaks).
 """
@@ -24269,7 +24269,7 @@ Design an IIR filter of order N (scipy.signal.iirfilter): the analog lowpass pro
 - `ftype` (default `"butter"`): 'butter', 'cheby1', 'cheby2', 'ellip' or 'bessel' ('bessel_phase', 'bessel_delay' and 'bessel_mag' name its normalization). SciPy's longer names are the same filters: 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2', 'elliptic' and 'cauer' are 'ellip', and 'bessel' is 'bessel_phase'.
 - `output` (default `"ba"`): 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a, z, p, k, sos).
 """
@@ -24288,7 +24288,7 @@ Design an elliptic (Cauer) filter of order N (scipy.signal.ellip): the steepest 
 - `analog` (default `false`): True for an analog filter.
 - `output` (default `"ba"`): 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a, z, p, k, sos).
 """
@@ -24306,7 +24306,7 @@ Design a Bessel (Thomson) filter of order N (scipy.signal.bessel): the flattest 
 - `output` (default `"ba"`): 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
 - `norm` (default `"phase"`): 'phase', 'delay' or 'mag'.
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a, z, p, k, sos).
 """
@@ -24325,7 +24325,7 @@ Design the IIR filter of least order that loses at most gpass dB in the passband
 - `ftype` (default `"ellip"`): 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused. SciPy's longer names are the same filters: 'elliptic' and 'cauer' are 'ellip', 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2'.
 - `output` (default `"ba"`): 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a, z, p, k, sos).
 """
@@ -24342,7 +24342,7 @@ The least order of a Butterworth filter that loses at most gpass dB in the passb
 - `gstop` (required): The smallest attenuation in the stopband, in dB.
 - `analog` (default `false`): True for an analog filter.
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (ord, wn).
 """
@@ -24359,7 +24359,7 @@ The least order of a Chebyshev type I filter that loses at most gpass dB in the 
 - `gstop` (required): The smallest attenuation in the stopband, in dB.
 - `analog` (default `false`): True for an analog filter.
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (ord, wn).
 """
@@ -24376,7 +24376,7 @@ The least order of a Chebyshev type II filter that loses at most gpass dB in the
 - `gstop` (required): The smallest attenuation in the stopband, in dB.
 - `analog` (default `false`): True for an analog filter.
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (ord, wn).
 """
@@ -24393,7 +24393,7 @@ The least order of an elliptic filter that loses at most gpass dB in the passban
 - `gstop` (required): The smallest attenuation in the stopband, in dB.
 - `analog` (default `false`): True for an analog filter.
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (ord, wn).
 """
@@ -24405,7 +24405,7 @@ ellipord(; wp, ws, gpass, gstop, analog = Mojolearn._UNSET, fs = Mojolearn._UNSE
 The analog Butterworth lowpass prototype of order N with cutoff 1 rad/s (scipy.signal.buttap): zeros (none), poles and gain. Example: buttap(1) is ([], [-1], 1.0).
 
 - `N` (required): The order of the filter.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24418,7 +24418,7 @@ The analog Chebyshev type I lowpass prototype of order N with a passband ripple 
 
 - `N` (required): The order of the filter.
 - `rp` (required): The largest ripple in the passband, in dB.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24431,7 +24431,7 @@ The analog Chebyshev type II lowpass prototype of order N with an attenuation of
 
 - `N` (required): The order of the filter.
 - `rs` (required): The smallest attenuation in the stopband, in dB.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24445,7 +24445,7 @@ The analog elliptic lowpass prototype of order N with a passband ripple of rp dB
 - `N` (required): The order of the filter.
 - `rp` (required): The largest ripple in the passband, in dB.
 - `rs` (required): The smallest attenuation in the stopband, in dB.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24458,7 +24458,7 @@ The analog Bessel lowpass prototype of order N (scipy.signal.besselap): zeros (n
 
 - `N` (required): The order of the filter.
 - `norm` (default `"phase"`): 'phase', 'delay' or 'mag'.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24472,7 +24472,7 @@ A digital filter from an analog one by the bilinear transform s = 2 fs (z - 1) /
 - `b`: an array (F64).
 - `a`: an array (F64).
 - `fs` (default `1.0`): The sampling frequency.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -24486,7 +24486,7 @@ Move an analog lowpass prototype's cutoff from 1 to wo rad/s (scipy.signal.lp2lp
 - `b`: an array (F64).
 - `a`: an array (F64).
 - `wo` (default `1.0`): The new cutoff, or the centre of the new band, in rad/s.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -24500,7 +24500,7 @@ Turn an analog lowpass prototype of cutoff 1 into a highpass filter of cutoff wo
 - `b`: an array (F64).
 - `a`: an array (F64).
 - `wo` (default `1.0`): The new cutoff, or the centre of the new band, in rad/s.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -24515,7 +24515,7 @@ Turn an analog lowpass prototype of cutoff 1 into a bandpass filter centred at w
 - `a`: an array (F64).
 - `wo` (default `1.0`): The new cutoff, or the centre of the new band, in rad/s.
 - `bw` (default `1.0`): The width of the new band, in rad/s.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -24530,7 +24530,7 @@ Turn an analog lowpass prototype of cutoff 1 into a bandstop filter centred at w
 - `a`: an array (F64).
 - `wo` (default `1.0`): The new cutoff, or the centre of the new band, in rad/s.
 - `bw` (default `1.0`): The width of the new band, in rad/s.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -24545,7 +24545,7 @@ The bilinear transform of an analog filter's zeros, poles and gain at the sampli
 - `p`: an array (F64/C128).
 - `k` (required): The gain.
 - `fs` (required): The sampling frequency.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24560,7 +24560,7 @@ Move an analog lowpass prototype's cutoff from 1 to wo rad/s, by its zeros, pole
 - `p`: an array (F64/C128).
 - `k` (required): The gain.
 - `wo` (default `1.0`): The new cutoff, or the centre of the new band, in rad/s.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24575,7 +24575,7 @@ Turn an analog lowpass prototype of cutoff 1 into a highpass filter of cutoff wo
 - `p`: an array (F64/C128).
 - `k` (required): The gain.
 - `wo` (default `1.0`): The new cutoff, or the centre of the new band, in rad/s.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24591,7 +24591,7 @@ Turn an analog lowpass prototype of cutoff 1 into a bandpass filter centred at w
 - `k` (required): The gain.
 - `wo` (default `1.0`): The new cutoff, or the centre of the new band, in rad/s.
 - `bw` (default `1.0`): The width of the new band, in rad/s.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24607,7 +24607,7 @@ Turn an analog lowpass prototype of cutoff 1 into a bandstop filter centred at w
 - `k` (required): The gain.
 - `wo` (default `1.0`): The new cutoff, or the centre of the new band, in rad/s.
 - `bw` (default `1.0`): The width of the new band, in rad/s.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24620,7 +24620,7 @@ The number of taps and the Kaiser window's beta of a windowed FIR filter whose r
 
 - `ripple` (required): The largest deviation, in dB (its magnitude is used), at least 8.
 - `width` (required): The width of the transition, positive, a fraction of the Nyquist frequency.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (numtaps, beta).
 """
@@ -24632,7 +24632,7 @@ kaiserord(; ripple, width, device = Mojolearn._UNSET, kwargs...) = Mojolearn._fu
 The Kaiser window's beta for an attenuation of a dB (scipy.signal.kaiser_beta). Example: kaiser_beta(65) is 6.20426.
 
 - `a` (required): The attenuation, in dB.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (beta).
 """
@@ -24645,7 +24645,7 @@ The attenuation, in dB, of a Kaiser-windowed FIR filter of numtaps taps whose tr
 
 - `numtaps` (required): The number of taps of the filter.
 - `width` (required): The width of the transition, a fraction of the Nyquist frequency.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (a).
 """
@@ -24663,7 +24663,7 @@ Design a linear-phase FIR filter by frequency sampling (scipy.signal.firwin2): t
 - `window` (default `"hamming"`): A window name, a text list (name, *params), a Kaiser beta, or None for no window.
 - `antisymmetric` (default `false`): True for a filter of odd symmetry (types III and IV).
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (taps).
 """
@@ -24679,7 +24679,7 @@ Design a linear-phase FIR filter of an odd number of taps by least squares (scip
 - `desired` (required): The gain at each edge, not negative.
 - `weight` (default `nothing`): The weight of each band, not negative; None is 1 for every band.
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (taps).
 """
@@ -24698,7 +24698,7 @@ Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (s
 - `maxiter` (default `25`): The largest number of exchanges.
 - `grid_density` (default `16`): The density of the frequency grid the error is taken on.
 - `fs` (default `nothing`): The sampling frequency; None is SciPy's default unit.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (taps).
 """
@@ -24711,7 +24711,7 @@ The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). Th
 
 - `b`: an array (F64).
 - `a`: an array (F64).
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24726,7 +24726,7 @@ Second-order sections of a transfer function b / a (scipy.signal.tf2sos): tf2zpk
 - `a`: an array (F64).
 - `pairing` (default `nothing`): 'nearest', 'keep_odd', 'minimal' or None ('nearest' for a digital filter, 'minimal' for an analog one).
 - `analog` (default `false`): True for an analog filter.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (sos).
 """
@@ -24738,7 +24738,7 @@ tf2sos(b, a; pairing = Mojolearn._UNSET, analog = Mojolearn._UNSET, device = Moj
 The zeros, poles and gain of second-order sections (scipy.signal.sos2zpk): two zeros and two poles a section, zeros at the origin where a section has fewer. Example: sos2zpk([[1, 3, 2, 1, -0.75, 0.125]]) is ([-2, -1], [0.25, 0.5], 1.0).
 
 - `sos`: an array (F64).
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24751,7 +24751,7 @@ The state-space matrices A, B, C, D of a transfer function num / den, in control
 
 - `num`: an array (F64).
 - `den`: an array (F64).
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
 """
@@ -24767,7 +24767,7 @@ The transfer function of a state-space system from one of its inputs (scipy.sign
 - `C`: an array (F64).
 - `D`: an array (F64).
 - `input` (default `0`): The input to use, of a system of several.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (num, den).
 """
@@ -24781,7 +24781,7 @@ The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, 
 - `z`: an array (F64/C128).
 - `p`: an array (F64/C128).
 - `k` (required): The gain.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
 """
@@ -24797,7 +24797,7 @@ The zeros, poles and gain of a state-space system of one output from one of its 
 - `C`: an array (F64).
 - `D`: an array (F64).
 - `input` (default `0`): The input to use, of a system of several.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (z, p, k).
 """
@@ -24810,7 +24810,7 @@ A transfer function b / a with a leading denominator coefficient of one (scipy.s
 
 - `b`: an array (F64).
 - `a`: an array (F64).
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -24825,7 +24825,7 @@ The partial fractions of b(s) / a(s) (scipy.signal.residue): the residues r, the
 - `a`: an array (F64/C128).
 - `tol` (default `0.001`): The largest distance between two roots taken as one.
 - `rtype` (default `"avg"`): What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (r, p, k).
 """
@@ -24840,7 +24840,7 @@ The partial fractions of b(z) / a(z), both in ascending powers of z^-1 (scipy.si
 - `a`: an array (F64/C128).
 - `tol` (default `0.001`): The largest distance between two roots taken as one.
 - `rtype` (default `"avg"`): What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (r, p, k).
 """
@@ -24856,7 +24856,7 @@ The numerator and denominator of the sum of partial fractions r, p, k (scipy.sig
 - `k`: an array (F64/C128).
 - `tol` (default `0.001`): The largest distance between two roots taken as one.
 - `rtype` (default `"avg"`): What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -24872,7 +24872,7 @@ The numerator and denominator, in ascending powers of z^-1, of the sum of partia
 - `k`: an array (F64/C128).
 - `tol` (default `0.001`): The largest distance between two roots taken as one.
 - `rtype` (default `"avg"`): What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (b, a).
 """
@@ -24886,7 +24886,7 @@ The distinct values among the roots p, and how often each occurs (scipy.signal.u
 - `p`: an array (F64/C128).
 - `tol` (default `0.001`): The largest distance between two roots taken as one.
 - `rtype` (default `"min"`): What stands for a group: 'min', 'max' or 'avg', by the real part and then the imaginary part; 'minimum', 'maximum' and 'mean' are SciPy's other names of the same three.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (unique, multiplicity).
 """
@@ -24901,7 +24901,7 @@ The state for lfilter's zi after the outputs y and inputs x, the most recent fir
 - `a`: an array (F64).
 - `y`: an array (F64).
 - `x`: an array (F64), optional.
-- `device` (default `nothing`): Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere.
 
 Returns its output, or a NamedTuple of its outputs by name (zi).
 """
@@ -25312,7 +25312,7 @@ Simulate the output of a discrete linear system (scipy.signal.dlsim). system is 
 - `s3`: an array (F64/C128), optional.
 - `s4`: an array (F64/C128), optional.
 - `u`: an array (F64).
-- `t` (default `nothing`): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them.
+- `t` (default `nothing`): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it.
 - `x0` (default `nothing`): The first state; None is zeros.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -25331,7 +25331,7 @@ The impulse response of a discrete system, to each input in turn (scipy.signal.d
 - `s3`: an array (F64/C128), optional.
 - `s4`: an array (F64/C128), optional.
 - `x0` (default `nothing`): The first state; None is zeros.
-- `t` (default `nothing`): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them.
+- `t` (default `nothing`): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it.
 - `n` (default `nothing`): The steps when t is not given; None is 100.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -25350,7 +25350,7 @@ The step response of a discrete system, to each input in turn (scipy.signal.dste
 - `s3`: an array (F64/C128), optional.
 - `s4`: an array (F64/C128), optional.
 - `x0` (default `nothing`): The first state; None is zeros.
-- `t` (default `nothing`): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them.
+- `t` (default `nothing`): The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it.
 - `n` (default `nothing`): The steps when t is not given; None is 100.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -25395,7 +25395,7 @@ bode(s0, s1; s2 = nothing, s3 = nothing, w = Mojolearn._UNSET, n = Mojolearn._UN
 """
     cont2discrete(s0, s1; s2, s3, dt, method, alpha, device, kwargs...)
 
-Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, the same on every machine whatever device is given. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
+Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, computed on the CPU whatever device is given (no array of data is involved) and the same on every machine. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
 
 - `s0`: an array (F64/C128).
 - `s1`: an array (F64/C128).
@@ -25622,7 +25622,7 @@ correlate2d(in1, in2; mode = Mojolearn._UNSET, boundary = Mojolearn._UNSET, fill
 """
     correlation_lags(; in1_len, in2_len, mode, device, kwargs...)
 
-The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
+The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64: a run of whole numbers written out on the CPU whatever device is given; no array of data is involved. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
 
 - `in1_len` (required): The length of the first input.
 - `in2_len` (required): The length of the second input.
@@ -25676,7 +25676,7 @@ medfilt2d(input; kernel_size = Mojolearn._UNSET, device = Mojolearn._UNSET, kwar
 """
     savgol_coeffs(; window_length, polyorder, deriv, delta, pos, use, device, kwargs...)
 
-The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation on the CPU in float64 for every device. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
+The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
 
 - `window_length` (required): The number of coefficients of the window.
 - `polyorder` (required): The degree of the polynomial, less than window_length.
@@ -25729,22 +25729,23 @@ Returns its output, or a NamedTuple of its outputs by name (y).
 chirp(t; f0, t1, f1, method = Mojolearn._UNSET, phi = Mojolearn._UNSET, vertex_zero = Mojolearn._UNSET, complex = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_chirp, (t = t,), (f0 = f0, t1 = t1, f1 = f1, method = method, phi = phi, vertex_zero = vertex_zero, complex = complex, device = device), kwargs)
 
 """
-    gausspulse(t; fc, bw, bwr, tpr, retquad, retenv, device, kwargs...)
+    gausspulse(t; fc, bw, bwr, tpr, retquad, retenv, t_text, device, kwargs...)
 
-A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
+A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
 
-- `t`: an array (F64).
+- `t`: an array (F64), optional.
 - `fc` (default `1000`): The centre frequency.
 - `bw` (default `0.5`): The bandwidth as a fraction of fc, positive.
 - `bwr` (default `-6`): The level at the edges of the bandwidth, in dB, negative.
-- `tpr` (default `-60`): SciPy's level for t='cutoff': only its default is taken.
+- `tpr` (default `-60`): With t='cutoff': the level of the envelope at the time asked for, in dB, negative. An array of times does not read it.
 - `retquad` (default `false`): Also return the quadrature.
 - `retenv` (default `false`): Also return the envelope.
+- `t_text` (default `nothing`): 'cutoff' in the place of t (Python takes it as t): the answer is the time at which the envelope is down by tpr dB.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (yI, yQ, yenv).
 """
-gausspulse(t; fc = Mojolearn._UNSET, bw = Mojolearn._UNSET, bwr = Mojolearn._UNSET, tpr = Mojolearn._UNSET, retquad = Mojolearn._UNSET, retenv = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_gausspulse, (t = t,), (fc = fc, bw = bw, bwr = bwr, tpr = tpr, retquad = retquad, retenv = retenv, device = device), kwargs)
+gausspulse(t; fc = Mojolearn._UNSET, bw = Mojolearn._UNSET, bwr = Mojolearn._UNSET, tpr = Mojolearn._UNSET, retquad = Mojolearn._UNSET, retenv = Mojolearn._UNSET, t_text = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_gausspulse, (t = t,), (fc = fc, bw = bw, bwr = bwr, tpr = tpr, retquad = retquad, retenv = retenv, t_text = t_text, device = device), kwargs)
 
 """
     sawtooth(t; width, device, kwargs...)
@@ -26602,7 +26603,7 @@ A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt
 - `C`: an array.
 - `D`: an array.
 - `dt`: an array.
-- `device`: Where the computation runs: None uses this library's device.
+- `device`: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
 Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `.step(X0, T, N)`; `.freqresp(w, n, whole)`; `.bode(w, n)`; `.to_tf(input)`; `.to_zpk(input)`; `.to_ss()`; `.to_discrete(dt, method, alpha)`; `.series(other_A, other_B, other_C, other_D, other_dt)`; `.parallel(other_A, other_B, other_C, other_D, other_dt)`; `.difference(other_A, other_B, other_C, other_D, other_dt)`; `.scaled(K)`; `.scaled_output(K)`; `.divided(K)`; `.offset(K)`; `.offset_less(K)`; `.offset_from(K)`; `.negated()`.
 """
@@ -35088,7 +35089,7 @@ Monte Carlo hypothesis test (scipy.stats.monte_carlo_test): a statistic of the d
 - `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
 - `axis` (default `0`): The axis along which a sample runs; None flattens the arrays.
 - `args` (default `[]`): The distribution's shape parameters, then optionally its loc and scale.
-- `args2` (default `[]`): The same of the second sample's distribution (not given: args).
+- `args2` (default `[]`): The same of the second sample's distribution (not given: args); refused where there is one sample.
 - `rng` (default `nothing`): The seed of the draws; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -36081,7 +36082,7 @@ Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bo
 - `method` (default `"BCa"`): 'BCa' (bias-corrected and accelerated: the bias correction from the share of resamples below the estimate, the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval), case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife.
 - `rng` (default `nothing`): The seed of the resamples. None (the default) is the fixed seed 0: with no seed the resamples are the same on every call, where SciPy draws new ones; pass an int of your own for different resamples. One seed gives the same bits on every vendor. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `random_state` (default `nothing`): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `q_or_prop` (default `0.5`): This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
+- `q_or_prop` (default `0.5`): This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; refused with another statistic, which has no such number.
 - `r_first` (default `0`): This library's index of the first resample: with a seeded rng, resamples r_first .. r_first + n_resamples - 1 of one stream, so a slice equals the same slice of one whole run.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -36106,7 +36107,7 @@ Perform a permutation test of a statistic on the samples in `data` (scipy.stats.
 - `axis` (default `0`): The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
 - `rng` (default `nothing`): The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `random_state` (default `nothing`): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `q_or_prop` (default `0.5`): This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); ignored otherwise.
+- `q_or_prop` (default `0.5`): This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); refused with another statistic, which has no such number.
 - `r_first` (default `0`): This library's index of the first random rearrangement of a seeded stream (a slice equals the same slice of one whole run); a nonzero r_first always draws at random, never enumerates.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -81787,30 +81788,32 @@ Returns its output, or a NamedTuple of its outputs by name (X).
 inplace_row_scale(X, scale; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_row_scale, (X = X, scale = scale), (device = device,), kwargs)
 
 """
-    inplace_swap_row(X; m, n, kwargs...)
+    inplace_swap_row(X; m, n, device, kwargs...)
 
 Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0].
 
 - `X`: an array (F32/F64/I32/I64).
 - `m` (required): The first row.
 - `n` (required): The second row.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (X).
 """
-inplace_swap_row(X; m, n, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_swap_row, (X = X,), (m = m, n = n), kwargs)
+inplace_swap_row(X; m, n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_swap_row, (X = X,), (m = m, n = n, device = device), kwargs)
 
 """
-    inplace_swap_column(X; m, n, kwargs...)
+    inplace_swap_column(X; m, n, device, kwargs...)
 
 Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0].
 
 - `X`: an array (F32/F64/I32/I64).
 - `m` (required): The first column.
 - `n` (required): The second column.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (X).
 """
-inplace_swap_column(X; m, n, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_swap_column, (X = X,), (m = m, n = n), kwargs)
+inplace_swap_column(X; m, n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_swap_column, (X = X,), (m = m, n = n, device = device), kwargs)
 
 """
     csc_median_axis_0(X; kwargs...)

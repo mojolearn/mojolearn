@@ -4,7 +4,7 @@ function varargout = golden(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     brack: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     tol: The relative tolerance on x (below 2.4e-7 it is taken as that) (float, default 1.4901161193847656e-08).
 %     full_output: Return the other values after the first (bool, default 0).
 %     maxiter: The most iterations (int, default 5000).

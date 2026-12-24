@@ -5,8 +5,8 @@ function varargout = fmin_l_bfgs_b(varargin)
 %     x0: an array (F32).
 %     bounds: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
-%     fprime: None or True: the program's own derivative, exact, either way (bool|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences (bool|None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     approx_grad: SciPy's switch to finite differences: the derivatives are exact, so it changes nothing (bool, default 0).
 %     m: The pairs kept, in [1, 100] (int, default 10).
 %     factr: The relative decrease that ends the solve, in units of 2.2e-16 (float, default 10000000.0).

@@ -5,7 +5,7 @@ function varargout = fmin(varargin)
 %     x0: an array (F32).
 %     initial_simplex: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     xtol: The tolerance on x, as the method's option of minimize (float, default 0.0001).
 %     ftol: The tolerance on the function's value, as the method's option of minimize (float, default 0.0001).
 %     maxiter: The most iterations; None is the method's own limit (int|None, default null).

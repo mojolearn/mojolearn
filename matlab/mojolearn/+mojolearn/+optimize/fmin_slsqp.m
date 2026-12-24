@@ -9,10 +9,10 @@ function varargout = fmin_slsqp(varargin)
 %     f_eqcons: The equality constraints: a program whose every value must be 0 (estimator|None, default null).
 %     ieqcons: SciPy's list of functions: only None is taken; f_ieqcons answers all of them (None, default null).
 %     f_ieqcons: The inequality constraints: a program whose every value must be at least 0 (estimator|None, default null).
-%     fprime: None or True: the program's own derivative, exact, either way (bool|None, default null).
+%     fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences (bool|None, default null).
 %     fprime_eqcons: SciPy's Jacobian of f_eqcons: only None is taken; the program's own is used (None, default null).
 %     fprime_ieqcons: SciPy's Jacobian of f_ieqcons: only None is taken; the program's own is used (None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     iter: The most iterations (int, default 100).
 %     acc: The change of the value, and the total violation, under which the solve has converged (float, default 1e-06).
 %     iprint: Must be 0 (SciPy's default, 1, prints) (int, default 0).

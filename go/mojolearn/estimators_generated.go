@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1036386000356689066
+const schemaHash int64 = 714804899886988378
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -73465,7 +73465,7 @@ func (e *PoissonDisk) NumGenerated() (int64, error) {
 
 var poissonDiskInfo = &estimatorInfo{name: "PoissonDisk", params: paramsOf[PoissonDiskParams], wrap: wrapAs[PoissonDisk], fit: nil, methods: []*methodInfo{poissonDiskRandomMethod, poissonDiskFillSpaceMethod, poissonDiskResetMethod, poissonDiskFastForwardMethod}, attributes: []string{"num_generated"}}
 
-// NonlinearConstraint is A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
+// NonlinearConstraint is A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible, finite_diff_rel_step): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
 //
 // Make it with NewNonlinearConstraint; its parameters are the fields of NonlinearConstraintParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreNonlinearConstraint makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NonlinearConstraint (no LoadNonlinearConstraint): its MarshalBinary and WriteFile are refused in the core's words.
 type NonlinearConstraint struct {
@@ -73473,11 +73473,12 @@ type NonlinearConstraint struct {
 	cloner[NonlinearConstraint]
 }
 type NonlinearConstraintParams struct {
-	Lb           Opt[Value]  `ml:"lb"`            // The lower side, one number or one a value of fun; -inf (or None) is no lower side. Default: None.
-	Ub           Opt[Value]  `ml:"ub"`            // The upper side, likewise; inf (or None) is no upper side. Default: None.
-	Jac          Opt[string] `ml:"jac"`           // None: the program's own Jacobian, exact. SciPy's default '2-point' and its '3-point' and 'cs' are finite differences of fun, and are refused: the default here is the exact one. Default: None.
-	Hess         Opt[string] `ml:"hess"`          // None: the program's own second derivatives, exact, which 'trust-constr' reads. SciPy's default keeps an approximation by BFGS, and its '2-point', '3-point' and 'cs' difference the Jacobian: those words are refused. Default: None.
-	KeepFeasible Opt[Value]  `ml:"keep_feasible"` // True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Default: None.
+	Lb                Opt[Value]  `ml:"lb"`                   // The lower side, one number or one a value of fun; -inf (or None) is no lower side. Default: None.
+	Ub                Opt[Value]  `ml:"ub"`                   // The upper side, likewise; inf (or None) is no upper side. Default: None.
+	Jac               Opt[string] `ml:"jac"`                  // The Jacobian of fun. '2-point' (SciPy's default) and '3-point': forward and central differences of fun in float32, whose steps for each variable are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, or finite_diff_rel_step's; beside a bound they stay inside it ('SLSQP': every bound; 'trust-constr': the bounds that Bounds' keep_feasible holds). 'exact': the program's own Jacobian, which is more accurate (what a function given as jac is in SciPy). 'cs', the complex step, has no step error in float32, so it is computed as the exact Jacobian. 'trust-constr' and 'SLSQP' read it, and the local searches of shgo and differential_evolution; 'COBYLA' and 'COBYQA' use no derivative. One of '2-point', '3-point', 'cs', 'exact'. Default: '2-point'.
+	Hess              Opt[Value]  `ml:"hess"`                 // The second derivatives weighted by the multipliers, which 'trust-constr' alone reads (another method says so, as SciPy's). None (SciPy's BFGS()) or 'BFGS', and 'SR1': a matrix kept by that quasi-Newton formula, updated at every point the solve evaluates. An object optimize.BFGS(...) or optimize.SR1(...) gives the formula's settings (its attribute strategy, as an array, does the same). 'exact': the program's own second derivatives (what a function given as hess is in SciPy). '2-point' and '3-point': forward and central differences of the Jacobian's product with the multipliers, along each direction; with jac a difference too they are refused, as in SciPy. 'cs' has no step error in float32, so it is computed as the exact one. One of '2-point', '3-point', 'cs', 'exact', 'BFGS', 'SR1'. Default: None.
+	KeepFeasible      Opt[Value]  `ml:"keep_feasible"`        // True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Default: None.
+	FiniteDiffRelStep Opt[Value]  `ml:"finite_diff_rel_step"` // The steps of jac's differences relative to |x|, one number or one a variable (None, or a step that does not move x: the default steps); for hess '2-point' and '3-point' one number, the length of the step along a direction. 'trust-constr' reads it; the other methods do not and say so, as SciPy's. Default: None.
 }
 
 func (e *NonlinearConstraint) bind(m *Model) {

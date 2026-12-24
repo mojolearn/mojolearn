@@ -6,10 +6,10 @@ function varargout = line_search(varargin)
 %     pk: an array (F32).
 %     gfk: an array (F32), optional.
 %     f: The function: a UserObjective whose program takes the variables (line_search: and answers one value) (estimator|None, default null).
-%     myfprime: None or True: the program's own gradient, exact, either way (bool|None, default null).
+%     myfprime: None, True or False: the program's own gradient, exact in every case, so False takes no differences (bool|None, default null).
 %     old_fval: The value at xk; None: it is computed (float|None, default null).
 %     old_old_fval: The value at the point before xk, from which the first trial is guessed; None: the first trial is 1 (float|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     c1: The constant of sufficient decrease, 0 < c1 < c2 < 1 (float, default 0.0001).
 %     c2: The constant of the slope (float, default 0.9).
 %     amax: The longest step; None: no limit (float|None, default null).

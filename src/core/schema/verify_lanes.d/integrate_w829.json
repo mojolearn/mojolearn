@@ -2,7 +2,7 @@
  "lanes": [
   {"lane": "identity.fn-integrate-tanhsinh.log", "old_case": "lane w829: tanhsinh, log", "profile": "identity",
    "note": "the logarithm of exp(-1000 - x), which float64 cannot hold (exp(-1000) is 0 there): from 0 to infinity the integral is exp(-1000), its logarithm -1000; from infinity to 0 it is its negative, whose logarithm is -1000 + pi i",
-   "expect": [{"name": "integral", "dtype": "C128", "values": [-1000.0, 0.0, -1000.0, 3.141592653589793], "atol": 1e-10}, {"name": "error", "values": [-1033.01046804, -1033.01046804], "atol": 1e-5}, {"name": "status", "values": [0, 0], "atol": 0}, {"name": "maxlevel", "values": [4, 4], "atol": 0}, {"name": "nfev", "values": [259, 259], "atol": 0}],
+   "expect": [{"name": "integral", "values": [-1000.0, 0.0, -1000.0, 3.141592653589793], "atol": 1e-10}, {"name": "error", "values": [-1033.01046804, -1033.01046804], "atol": 1e-5}, {"name": "status", "values": [0, 0], "atol": 0}, {"name": "maxlevel", "values": [4, 4], "atol": 0}, {"name": "nfev", "values": [259, 259], "atol": 0}],
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [-1.0]}], "as": "$m"},

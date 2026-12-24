@@ -5,11 +5,11 @@ function varargout = newton(varargin)
 %     x0: an array (F32).
 %     func: The function: a UserObjective whose program takes one value and answers one (estimator|None, default null).
 %     fprime: The derivative: True for func's own (its program differentiated), a UserObjective of its own, or None for the secant method (bool|estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of func, fprime and fprime2: numbers, one or several, that fill each program's last inputs in their order, the same for every start; the variable is the input before them (float|tuple|list|array|None, default null).
 %     tol: The absolute change of the root at which a solve has converged, positive (float, default 1.48e-08).
 %     maxiter: The most iterations, at least 1 (int, default 50).
-%     fprime2: The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective) (bool|estimator|None, default null).
-%     x1: The secant method's second start, different from x0 (float|None, default null).
+%     fprime2: The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective). Without fprime the secant method runs and it is not read, as in SciPy (bool|estimator|None, default null).
+%     x1: The secant method's second start, different from x0. With fprime another method runs and it is not read, as in SciPy (float|None, default null).
 %     rtol: The relative change of the root at which a solve has converged, nonnegative (float, default 0.0).
 %     full_output: True returns, after the root, the values of SciPy's RootResults (iterations, function_calls, converged, flag, method), or for an array x0 SciPy's two arrays: converged and zero_der (bool, default false).
 %     disp: Raise when a single start does not converge; False warns and returns the last estimate (bool, default true).

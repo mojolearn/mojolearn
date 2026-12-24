@@ -21884,9 +21884,10 @@ s.name = 'NonlinearConstraint';
 s.role = 'spec';
 s.family = 'BAYES';
 s.construct_input = '';
-s.param_names = {'fun', 'lb', 'ub', 'jac', 'hess', 'keep_feasible'};
-s.param_types = {'estimator', 'float|array|list|None', 'float|array|list|None', 'str|None', 'str|None', 'bool|array|list|None'};
-s.readings = {'estimator', '', '', '', '', ''};
+s.param_names = {'fun', 'lb', 'ub', 'jac', 'hess', 'keep_feasible', 'finite_diff_rel_step'};
+s.param_types = {'estimator', 'float|array|list|None', 'float|array|list|None', 'str', 'str|array|None', 'bool|array|list|None', ...
+    'float|array|list|None'};
+s.readings = {'estimator', '', '', '', '', '', ''};
 s.attributes = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

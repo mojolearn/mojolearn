@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4490
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1036386000356689066LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 714804899886988378LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4139,31 +4139,31 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_TANHSINH "integrate.tanhsinh"
-/* integrate.tanhsinh: Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: log, preserve_shape and callback take only their defaults, and kwargs only None.
+/* integrate.tanhsinh: Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together: each element is an integral of its own, and singular ends are served. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. Each level halves the step and adds abscissas, until the error estimate meets atol or rtol or maxlevel is done; on the GPU every abscissa of every element is a thread. Returns SciPy's result: success, status (0 met the tolerance, -2 maxlevel was reached, -3 a value was not finite), integral, error, maxlevel and nfev, each in the broadcast shape. Example: the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic. Differences from SciPy: callback and kwargs take only None.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  a                    limits     F64 [...]
  *   array  b                    limits     F64 [...]
  *   array  args                 data       F64 [...] (optional)
  *   value  f                    union                  construct default null
  *   value  kwargs               refuse_unless_default  construct default null
- *   value  log                  refuse_unless_default  construct default false
+ *   value  log                  truthy                 construct default false
  *   value  maxlevel             union                  construct default null
  *   value  minlevel             number                 construct default 2
  *   value  atol                 union                  construct default null
  *   value  rtol                 union                  construct default null
- *   value  preserve_shape       refuse_unless_default  construct default false
+ *   value  preserve_shape       truthy                 construct default false
  *   value  callback             refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output success              data   U8 [...]
  *   output status               data   I32 [...]
- *   output integral             data   F64 [...]
+ *   output integral             data   entry [...]
  *   output error                data   F64 [...]
  *   output maxlevel             data   I32 [...]
  *   output nfev                 data   I32 [...]
  */
 
 #define MOJOLEARN_FN_INTEGRATE_NSUM "integrate.nsum"
-/* integrate.nsum: Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Differences from SciPy: log takes only False and kwargs only None.
+/* integrate.nsum: Sum the series f(a) + f(a + step) + .. up to b, which may be infinite, for many series at once (SciPy's nsum). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value; it must be smooth, positive and with one maximum between a and b. a, b, step and the arrays of args broadcast together (args as in tanhsinh). A series of at most maxterms terms is summed; a longer one is summed up to a term that is small enough, and the rest is the integral of f by tanhsinh, corrected by half the first and the last term. Returns SciPy's result: sum, error, status (0 met the tolerance, -1 a limit or step is not valid, -2 an integral did not converge, -3 a value was not finite, -4 no term up to maxterms is small enough), success and nfev, each in the broadcast shape. Example: the program of 1 / x^2 from 1 to inf gives 1.644934. The sums are computed in 64-bit arithmetic. Difference from SciPy: kwargs takes only None.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  a                    limits     F64 [...]
  *   array  b                    limits     F64 [...]
@@ -4171,7 +4171,7 @@
  *   array  args                 data       F64 [...] (optional)
  *   value  f                    union                  construct default null
  *   value  kwargs               refuse_unless_default  construct default null
- *   value  log                  refuse_unless_default  construct default false
+ *   value  log                  truthy                 construct default false
  *   value  maxterms             number                 construct default 1048576
  *   value  tolerances           dict                   construct default null
  *   value  device               device                 construct default null
@@ -4226,7 +4226,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_NEWTON_COTES "integrate.newton_cotes"
-/* integrate.newton_cotes: The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table, made on the CPU for every device.
+/* integrate.newton_cotes: The weights of a Newton-Cotes rule and the coefficient of its error (SciPy's newton_cotes). rn is the order N, for N + 1 samples one apart, or the N + 1 positions of the samples, the first 0 and the last N; equal=1 takes positions as equally spaced. Returns the weights and the error's coefficient, float64: the integral over samples dx apart is dx sum(an f(x_i)), and the error is B dx^(N + 3) times the derivative of order N + 2 (N even, equally spaced), else B dx^(N + 2) times that of order N + 1. Example: newton_cotes(2) gives [1/3, 4/3, 1/3] and -1/90. The rule is a small table of numbers, computed on the CPU whatever device is given: no array of data is involved.
  *   devices cpu, gpu, modes identical, fast
  *   value  rn                   union                  construct default null
  *   value  equal                truthy                 construct default 0
@@ -4236,7 +4236,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_LEBEDEV_RULE "integrate.lebedev_rule"
-/* integrate.lebedev_rule: Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.
+/* integrate.lebedev_rule: Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table of constants, written out on the CPU whatever device is given: no array of data is involved.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  device               device                 construct default null
@@ -4620,7 +4620,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_SPLPREP "interpolate.splprep"
-/* interpolate.splprep: The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+/* interpolate.splprep: The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  w                    data       F64 [...] (optional)
@@ -4631,7 +4631,7 @@
  *   value  k                    number                 construct default 3
  *   value  task                 union                  construct default 0
  *   value  s                    union                  construct default null
- *   value  full_output          ignored                construct default 0
+ *   value  full_output          truthy                 construct default 0
  *   value  nest                 union                  construct default null
  *   value  per                  truthy                 construct default 0
  *   value  quiet                ignored                construct default 1
@@ -5301,10 +5301,11 @@
  *   value  a                    number                 construct default null
  *   value  b                    number                 construct default null
  *   value  k                    number                 construct default null
- *   value  full_output          refuse_unless_default  construct default 0
+ *   value  full_output          truthy                 construct default 0
  *   value  extrapolate          union                  construct default false
  *   value  device               device                 construct default null
  *   output integral             data   F64 [...]
+ *   output wrk                  data   F64 [...]
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_SPROOT "interpolate.sproot"
@@ -5413,7 +5414,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_SPLREP "interpolate.splrep"
-/* interpolate.splrep: The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length) and the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
+/* interpolate.splrep: The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length), and with full_output=1 the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
@@ -5424,7 +5425,7 @@
  *   value  k                    number                 construct default 3
  *   value  task                 union                  construct default 0
  *   value  s                    union                  construct default null
- *   value  full_output          ignored                construct default 0
+ *   value  full_output          truthy                 construct default 0
  *   value  per                  truthy                 construct default 0
  *   value  quiet                ignored                construct default 1
  *   value  device               device                 construct default null
@@ -5488,7 +5489,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_BISPLREP "interpolate.bisplrep"
-/* interpolate.bisplrep: A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck) and fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
+/* interpolate.bisplrep: A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck), and with full_output=1 fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
@@ -5505,7 +5506,7 @@
  *   value  task                 union                  construct default 0
  *   value  s                    union                  construct default null
  *   value  eps                  number                 construct default 1e-16
- *   value  full_output          ignored                construct default 0
+ *   value  full_output          truthy                 construct default 0
  *   value  nxest                union                  construct default null
  *   value  nyest                union                  construct default null
  *   value  quiet                ignored                construct default 1
@@ -11398,7 +11399,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_MINIMIZE "optimize.minimize"
-/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr keeps scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  hess_inv0            start      F32 [h,h] (optional)
@@ -11492,7 +11493,7 @@
  *   array  constraints_lb       constraints F32 [...] (optional)
  *   array  constraints_ub       constraints F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  strategy             enum                   construct default "best1bin"
  *   value  maxiter              number                 construct default 1000
  *   value  popsize              number                 construct default 15
@@ -11528,7 +11529,7 @@
  *   array  bounds               bounds     F32 [...]
  *   array  x0                   start      F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  maxiter              number                 construct default 1000
  *   value  minimizer_kwargs     refuse_unless_default  construct default null
  *   value  initial_temp         number                 construct default 5230.0
@@ -11595,7 +11596,7 @@
  *   array  constraints_lb       constraints F32 [...] (optional)
  *   array  constraints_ub       constraints F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  constraints_fun      union                  construct default null
  *   value  n                    union                  construct default 100
  *   value  iters                number                 construct default 1
@@ -11625,7 +11626,7 @@
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  bounds               bounds     F32 [...]
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  eps                  number                 construct default 0.0001
  *   value  maxfun               union                  construct default null
  *   value  maxiter              number                 construct default 1000
@@ -11651,7 +11652,7 @@
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  ranges               data       F32 [...]
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  Ns                   number                 construct default 20
  *   value  full_output          truthy                 construct default false
  *   value  finish               union                  construct default "fmin"
@@ -11686,7 +11687,7 @@
  *   value  jac_sparsity         refuse_unless_default  construct default null
  *   value  max_nfev             union                  construct default null
  *   value  verbose              refuse_unless_default  construct default 0
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  kwargs               refuse_unless_default  construct default null
  *   value  callback             refuse_unless_default  construct default null
  *   value  workers              refuse_unless_default  construct default null
@@ -11707,7 +11708,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_CURVE_FIT "optimize.curve_fit"
-/* optimize.curve_fit: Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only; full_output=True is refused (least_squares on the residuals' program answers all of it). It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+/* optimize.curve_fit: Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  xdata                data       F32 [...]
  *   array  ydata                y          F32 [...]
@@ -11720,7 +11721,7 @@
  *   value  check_finite         union                  construct default null
  *   value  method               union                  construct default null
  *   value  jac                  refuse_unless_default  construct default null
- *   value  full_output          refuse_unless_default  construct default false
+ *   value  full_output          truthy                 construct default false
  *   value  nan_policy           union                  construct default null
  *   value  ftol                 union                  construct default null
  *   value  xtol                 union                  construct default null
@@ -11733,6 +11734,10 @@
  *   value  device               device                 construct default null
  *   output popt                 data   F32 [...]
  *   output pcov                 data   F32 [...]
+ *   output nfev                 data   I32 []
+ *   output fvec                 data   F32 [...]
+ *   output mesg                 data   TEXT 
+ *   output ier                  data   I32 []
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_NNLS "optimize.nnls"
@@ -11911,7 +11916,7 @@
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
  *   value  b                    number                 construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  xtol                 number                 construct default 2e-12
  *   value  rtol                 number                 construct default 8.881784197001252e-16
  *   value  maxiter              number                 construct default 100
@@ -11933,7 +11938,7 @@
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
  *   value  b                    number                 construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  xtol                 number                 construct default 2e-12
  *   value  rtol                 number                 construct default 8.881784197001252e-16
  *   value  maxiter              number                 construct default 100
@@ -11950,13 +11955,13 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_TOMS748 "optimize.toms748"
-/* optimize.toms748: Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k, the Newton-quadratic steps of an iteration, must be 1. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+/* optimize.toms748: Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
  *   value  b                    number                 construct default null
- *   value  args                 refuse_unless_default  construct default null
- *   value  k                    refuse_unless_default  construct default 1
+ *   value  args                 union                  construct default null
+ *   value  k                    number                 construct default 1
  *   value  xtol                 number                 construct default 2e-12
  *   value  rtol                 number                 construct default 8.881784197001252e-16
  *   value  maxiter              number                 construct default 100
@@ -11978,7 +11983,7 @@
  *   array  x0                   data       F32 [...]
  *   array  initial_simplex      start      F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  xtol                 number                 construct default 0.0001
  *   value  ftol                 number                 construct default 0.0001
  *   value  maxiter              union                  construct default null
@@ -12002,7 +12007,7 @@
  *   array  x0                   data       F32 [...]
  *   array  direc                start      F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  xtol                 number                 construct default 0.0001
  *   value  ftol                 number                 construct default 0.0001
  *   value  maxiter              union                  construct default null
@@ -12028,7 +12033,7 @@
  *   array  hess_inv0            start      F32 [...] (optional)
  *   value  f                    union                  construct default null
  *   value  fprime               union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  gtol                 number                 construct default 1e-05
  *   value  norm                 union                  construct default null
  *   value  epsilon              ignored                construct default null
@@ -12057,7 +12062,7 @@
  *   array  x0                   data       F32 [...]
  *   value  f                    union                  construct default null
  *   value  fprime               union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  gtol                 number                 construct default 1e-05
  *   value  norm                 union                  construct default null
  *   value  epsilon              ignored                construct default null
@@ -12085,9 +12090,9 @@
  *   value  fprime               union                  construct default null
  *   value  fhess_p              refuse_unless_default  construct default null
  *   value  fhess                refuse_unless_default  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  avextol              number                 construct default 1e-05
- *   value  epsilon              ignored                construct default null
+ *   value  epsilon              union                  construct default null
  *   value  maxiter              union                  construct default null
  *   value  full_output          truthy                 construct default 0
  *   value  disp                 refuse_unless_default  construct default 0
@@ -12112,7 +12117,7 @@
  *   array  bounds               bounds     F32 [...] (optional)
  *   value  func                 union                  construct default null
  *   value  fprime               union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  approx_grad          ignored                construct default 0
  *   value  m                    number                 construct default 10
  *   value  factr                number                 construct default 10000000.0
@@ -12142,7 +12147,7 @@
  *   array  offset               start      F32 [...] (optional)
  *   value  func                 union                  construct default null
  *   value  fprime               union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  approx_grad          ignored                construct default 0
  *   value  epsilon              ignored                construct default null
  *   value  messages             ignored                construct default 0
@@ -12178,7 +12183,7 @@
  *   value  fprime               union                  construct default null
  *   value  fprime_eqcons        refuse_unless_default  construct default null
  *   value  fprime_ieqcons       refuse_unless_default  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  iter                 number                 construct default 100
  *   value  acc                  number                 construct default 1e-06
  *   value  iprint               refuse_unless_default  construct default 0
@@ -12201,8 +12206,8 @@
  *   array  x0                   data       F32 [...]
  *   value  func                 union                  construct default null
  *   value  cons                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
- *   value  consargs             refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
+ *   value  consargs             union                  construct default null
  *   value  rhobeg               number                 construct default 1.0
  *   value  rhoend               number                 construct default 0.0001
  *   value  maxfun               number                 construct default 1000
@@ -12220,7 +12225,7 @@
  *   value  func                 union                  construct default null
  *   value  x1                   number                 construct default null
  *   value  x2                   number                 construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  xtol                 number                 construct default 1e-05
  *   value  maxfun               number                 construct default 500
  *   value  full_output          truthy                 construct default 0
@@ -12238,7 +12243,7 @@
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  brack                bracket    F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  tol                  number                 construct default 1.48e-08
  *   value  full_output          truthy                 construct default 0
  *   value  maxiter              number                 construct default 500
@@ -12255,7 +12260,7 @@
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  brack                bracket    F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  tol                  number                 construct default 1.4901161193847656e-08
  *   value  full_output          truthy                 construct default 0
  *   value  maxiter              number                 construct default 5000
@@ -12272,7 +12277,7 @@
  *   value  func                 union                  construct default null
  *   value  xa                   number                 construct default 0.0
  *   value  xb                   number                 construct default 1.0
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  grow_limit           number                 construct default 110.0
  *   value  maxiter              number                 construct default 1000
  *   value  numeric_mode         mode                   fit_data  default null
@@ -12292,7 +12297,7 @@
  *   array  x0                   data       F32 [...]
  *   array  diag                 scale      F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  Dfun                 union                  construct default null
  *   value  full_output          truthy                 construct default 0
  *   value  col_deriv            ignored                construct default 0
@@ -12423,7 +12428,7 @@
  *   array  x0                   data       F32 [...]
  *   array  diag                 scale      F32 [...] (optional)
  *   value  fun                  union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  method               enum                   construct default "hybr"
  *   value  jac                  union                  construct default null
  *   value  tol                  union                  construct default null
@@ -12456,7 +12461,7 @@
  *   array  x0                   data       F32 [...]
  *   array  diag                 scale      F32 [...] (optional)
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  fprime               union                  construct default null
  *   value  full_output          truthy                 construct default false
  *   value  col_deriv            ignored                construct default 0
@@ -12483,7 +12488,7 @@
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   value  func                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  xtol                 number                 construct default 1e-08
  *   value  maxiter              number                 construct default 500
  *   value  method               enum                   construct default "del2"
@@ -12498,7 +12503,7 @@
  *   array  bracket              bracket    F32 [...] (optional)
  *   array  bounds               bounds     F32 [...] (optional)
  *   value  fun                  union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  method               union                  construct default null
  *   value  tol                  union                  construct default null
  *   value  options              dict                   construct default null
@@ -12518,7 +12523,7 @@
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  bracket              bracket    F32 [...] (optional)
  *   value  f                    union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  method               union                  construct default null
  *   value  fprime               union                  construct default null
  *   value  fprime2              union                  construct default null
@@ -12544,7 +12549,7 @@
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
  *   value  b                    number                 construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  xtol                 number                 construct default 2e-12
  *   value  rtol                 number                 construct default 8.881784197001252e-16
  *   value  maxiter              number                 construct default 100
@@ -12566,7 +12571,7 @@
  *   value  f                    union                  construct default null
  *   value  a                    number                 construct default null
  *   value  b                    number                 construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  xtol                 number                 construct default 2e-12
  *   value  rtol                 number                 construct default 8.881784197001252e-16
  *   value  maxiter              number                 construct default 100
@@ -12588,7 +12593,7 @@
  *   array  x0                   data       F32 [...]
  *   value  func                 union                  construct default null
  *   value  fprime               union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  tol                  number                 construct default 1.48e-08
  *   value  maxiter              number                 construct default 50
  *   value  fprime2              union                  construct default null
@@ -12645,7 +12650,7 @@
  *   value  myfprime             union                  construct default null
  *   value  old_fval             union                  construct default null
  *   value  old_old_fval         union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  c1                   number                 construct default 0.0001
  *   value  c2                   number                 construct default 0.9
  *   value  amax                 number                 construct default null
@@ -12667,7 +12672,7 @@
  *   array  xk                   data       F32 [...]
  *   array  epsilon              setting    F32 [...] (optional)
  *   value  f                    union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output jac                  data   F32 [...]
@@ -12680,7 +12685,7 @@
  *   array  epsilon              setting    F32 [...] (optional)
  *   value  func                 union                  construct default null
  *   value  grad                 union                  construct default null
- *   value  args                 refuse_unless_default  construct default null
+ *   value  args                 union                  construct default null
  *   value  direction            enum                   construct default "all"
  *   value  rng                  union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
@@ -12745,11 +12750,11 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_BOUNDS "optimize.Bounds"
-/* optimize.Bounds: Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
+/* optimize.Bounds: Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Where keep_feasible is true for some variable the array is (n, 3), its third column 1 for such a variable: minimize's 'trust-constr' then accepts no iterate outside that variable's bounds; the other methods do not read it, as SciPy's. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.
  *   devices cpu, gpu, modes identical, fast
  *   array  lb                   bounds     F32 [...] (optional)
  *   array  ub                   bounds     F32 [...] (optional)
- *   value  keep_feasible        refuse_unless_default  construct default false
+ *   value  keep_feasible        number_list            construct default null
  *   value  device               device                 construct default null
  *   output bounds               data   F32 [...]
  */
@@ -15723,7 +15728,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_CONT2DISCRETE "signal.cont2discrete"
-/* signal.cont2discrete: Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, the same on every machine whatever device is given. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
+/* signal.cont2discrete: Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, computed on the CPU whatever device is given (no array of data is involved) and the same on every machine. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
  *   devices cpu, gpu, modes identical, fast
  *   array  s0                   coefficients F64/C128 [...]
  *   array  s1                   coefficients F64/C128 [...]
@@ -15910,7 +15915,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_CORRELATION_LAGS "signal.correlation_lags"
-/* signal.correlation_lags: The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
+/* signal.correlation_lags: The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64: a run of whole numbers written out on the CPU whatever device is given; no array of data is involved. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].
  *   devices cpu, gpu, modes identical, fast
  *   value  in1_len              number                 construct default null
  *   value  in2_len              number                 construct default null
@@ -15948,7 +15953,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_SAVGOL_COEFFS "signal.savgol_coeffs"
-/* signal.savgol_coeffs: The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation on the CPU in float64 for every device. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
+/* signal.savgol_coeffs: The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
  *   devices cpu, gpu, modes identical, fast
  *   value  window_length        number                 construct default null
  *   value  polyorder            number                 construct default null
@@ -15991,13 +15996,14 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_GAUSSPULSE "signal.gausspulse"
-/* signal.gausspulse: A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
+/* signal.gausspulse: A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. t='cutoff' (t_text in another language than Python) answers one number instead, the time at which the envelope is down by tpr dB. float64, the same bits on every device. Example: gausspulse([0], 5) is [1].
  *   devices cpu, gpu, modes identical, fast
- *   array  t                    data       F64 [...]
+ *   array  t                    data       F64 [...] (optional)
  *   value  fc                   number                 construct default 1000
  *   value  bw                   number                 construct default 0.5
  *   value  bwr                  number                 construct default -6
- *   value  tpr                  refuse_unless_default  construct default -60
+ *   value  tpr                  number                 construct default -60
+ *   value  t_text               union                  construct default null
  *   value  retquad              truthy                 construct default false
  *   value  retenv               truthy                 construct default false
  *   value  device               device                 construct default null
@@ -44678,7 +44684,7 @@
  *   value  vectorized           ignored                fit       default null
  *   value  n_resamples          number                 fit       default 10000
  *   value  batch                ignored                fit       default null
- *   value  kwargs               refuse_unless_default  construct default null
+ *   value  kwargs               dict                   construct default null
  *   value  alternative          enum                   fit       default "two-sided"
  *   value  popmean              number                 fit       default 0.0
  *   value  args                 number_list            fit       default []
@@ -54990,6 +54996,7 @@
  *   array  X                    data       F32/F64/I32/I64 [rows,cols]
  *   value  m                    number                 construct default null
  *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
  *   output X                    data   entry [...]
  */
 
@@ -54999,6 +55006,7 @@
  *   array  X                    data       F32/F64/I32/I64 [rows,cols]
  *   value  m                    number                 construct default null
  *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
  *   output X                    data   entry [...]
  */
 

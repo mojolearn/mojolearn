@@ -4,7 +4,7 @@ function varargout = fixed_point(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32).
 %     func: The function: a UserObjective whose program takes n values and answers n (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     xtol: The relative change of every variable at which it has converged, positive (float, default 1e-08).
 %     maxiter: The most iterations, at least 1 (int, default 500).
 %     method: 'del2' or 'iteration' (str, default "del2").

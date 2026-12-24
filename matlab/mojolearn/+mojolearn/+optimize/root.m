@@ -5,9 +5,9 @@ function varargout = root(varargin)
 %     x0: an array (F32).
 %     diag: an array (F32), optional.
 %     fun: The functions: a UserObjective whose program takes n values and answers n (or, with 'lm', at least n) (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     method: 'hybr', 'lm', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane' (str, default "hybr").
-%     jac: None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov') (estimator|bool|None, default null).
+%     jac: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov') (estimator|bool|None, default null).
 %     tol: SciPy's one tolerance: xtol for 'hybr', 'lm' and the Jacobian approximations, ftol for 'df-sane'. An option of the same name wins (float|None, default null).
 %     callback: SciPy's per-iteration callback: only None is taken (None, default null).
 %     options: The method's numbers, listed in the function's description; another key is SciPy's OptimizeWarning (dict|None, default null).

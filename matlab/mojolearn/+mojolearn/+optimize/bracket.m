@@ -5,7 +5,7 @@ function varargout = bracket(varargin)
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
 %     xa: The first point (float, default 0.0).
 %     xb: The second point (float, default 1.0).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     grow_limit: The most a step grows, in units of the last interval, positive (float, default 110.0).
 %     maxiter: The most steps (int, default 1000).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

@@ -11,7 +11,7 @@ function varargout = monte_carlo_test(varargin)
 %     alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (str, default "two-sided").
 %     axis: The axis along which a sample runs; None flattens the arrays (int|None, default 0).
 %     args: The distribution's shape parameters, then optionally its loc and scale (tuple|list, default []).
-%     args2: The same of the second sample's distribution (not given: args) (tuple|list, default []).
+%     args2: The same of the second sample's distribution (not given: args); refused where there is one sample (tuple|list, default []).
 %     rng: The seed of the draws; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: statistic, pvalue, null_distribution

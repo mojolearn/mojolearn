@@ -5,8 +5,8 @@ function varargout = leastsq(varargin)
 %     x0: an array (F32).
 %     diag: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
-%     Dfun: None or True: the program's own Jacobian, exact, either way (bool|None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
+%     Dfun: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences (bool|None, default null).
 %     full_output: Return the other values after the first (bool, default 0).
 %     col_deriv: How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing (bool, default 0).
 %     ftol: The relative decrease of the sum of squares that ends the solve (float, default 1.49012e-08).
@@ -14,7 +14,7 @@ function varargout = leastsq(varargin)
 %     gtol: The gradient that ends the solve (float, default 0.0).
 %     maxfev: The most evaluations; 0 is 200 (n + 1) (int, default 0).
 %     epsfcn: SciPy's finite-difference step: the Jacobian is exact, so it changes nothing (float|None, default null).
-%     factor: SciPy's bound of the first step: only 100, its default, is taken (float, default 100).
+%     factor: The bound of the first step, as a positive multiple of the length of diag times x0 (of 1 where that is 0); SciPy advises 0.1 to 100 (float, default 100).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: x, cov_x, nfev, fvec, mesg, ier

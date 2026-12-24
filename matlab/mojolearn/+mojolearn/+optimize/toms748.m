@@ -1,12 +1,12 @@
 function varargout = toms748(varargin)
-%TOMS748  Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k, the Newton-quadratic steps of an iteration, must be 1. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+%TOMS748  Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
 %   [root, iterations, function_calls, converged, flag, method] = mojolearn.optimize.toms748(f, a, b, args, k, xtol, rtol, maxiter, full_output, disp, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     f: The function: a UserObjective whose program takes one value and answers one (estimator|None, default null).
 %     a: One end of the interval (float, required).
 %     b: The other end (float, required).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
-%     k: Must be 1 (int, default 1).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (float|tuple|list|array|None, default null).
+%     k: The interpolated points of an iteration, from 1 to 100 (more are taken as 100, with SciPy's warning); more of them save iterations and take more evaluations each (int, default 1).
 %     xtol: The absolute tolerance on the root, positive (float, default 2e-12).
 %     rtol: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met (float, default 8.881784197001252e-16).
 %     maxiter: The most iterations (int, default 100).

@@ -1,5 +1,5 @@
 function varargout = savgol_coeffs(varargin)
-%SAVGOL_COEFFS  The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation on the CPU in float64 for every device. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
+%SAVGOL_COEFFS  The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.
 %   [c] = mojolearn.signal.savgol_coeffs(window_length, polyorder, deriv, delta, pos, use, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     window_length: The number of coefficients of the window (int, required).

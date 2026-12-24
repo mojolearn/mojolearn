@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1036386000356689066LL;
+inline constexpr std::int64_t schema_hash = 714804899886988378LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -23475,7 +23475,7 @@ public:
     std::int64_t num_generated() { return integer_attribute("num_generated"); }  ///< num_generated: The number of points drawn so far.
 };
 
-/// A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
+/// A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible, finite_diff_rel_step): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class NonlinearConstraint : public Model {
@@ -23484,10 +23484,11 @@ public:
         std::optional<Value> fun;  ///< estimator, required: The constrained values, a function of the variables.
         std::optional<Value> lb;  ///< float or array or list of numbers or None, default None: The lower side, one number or one a value of fun; -inf (or None) is no lower side.
         std::optional<Value> ub;  ///< float or array or list of numbers or None, default None: The upper side, likewise; inf (or None) is no upper side.
-        std::optional<Value> jac;  ///< str or None, default None: None: the program's own Jacobian, exact. SciPy's default '2-point' and its '3-point' and 'cs' are finite differences of fun, and are refused: the default here is the exact one.
-        std::optional<Value> hess;  ///< str or None, default None: None: the program's own second derivatives, exact, which 'trust-constr' reads. SciPy's default keeps an approximation by BFGS, and its '2-point', '3-point' and 'cs' difference the Jacobian: those words are refused.
+        std::optional<Value> jac;  ///< str, default '2-point': The Jacobian of fun. '2-point' (SciPy's default) and '3-point': forward and central differences of fun in float32, whose steps for each variable are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, or finite_diff_rel_step's; beside a bound they stay inside it ('SLSQP': every bound; 'trust-constr': the bounds that Bounds' keep_feasible holds). 'exact': the program's own Jacobian, which is more accurate (what a function given as jac is in SciPy). 'cs', the complex step, has no step error in float32, so it is computed as the exact Jacobian. 'trust-constr' and 'SLSQP' read it, and the local searches of shgo and differential_evolution; 'COBYLA' and 'COBYQA' use no derivative.
+        std::optional<Value> hess;  ///< str or array or None, default None: The second derivatives weighted by the multipliers, which 'trust-constr' alone reads (another method says so, as SciPy's). None (SciPy's BFGS()) or 'BFGS', and 'SR1': a matrix kept by that quasi-Newton formula, updated at every point the solve evaluates. An object optimize.BFGS(...) or optimize.SR1(...) gives the formula's settings (its attribute strategy, as an array, does the same). 'exact': the program's own second derivatives (what a function given as hess is in SciPy). '2-point' and '3-point': forward and central differences of the Jacobian's product with the multipliers, along each direction; with jac a difference too they are refused, as in SciPy. 'cs' has no step error in float32, so it is computed as the exact one.
         std::optional<Value> keep_feasible;  ///< bool or array or list of numbers or None, default None: True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False.
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"fun", &Params::fun}, {"lb", &Params::lb}, {"ub", &Params::ub}, {"jac", &Params::jac}, {"hess", &Params::hess}, {"keep_feasible", &Params::keep_feasible}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        std::optional<Value> finite_diff_rel_step;  ///< float or array or list of numbers or None, default None: The steps of jac's differences relative to |x|, one number or one a variable (None, or a step that does not move x: the default steps); for hess '2-point' and '3-point' one number, the length of the step along a direction. 'trust-constr' reads it; the other methods do not and say so, as SciPy's.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"fun", &Params::fun}, {"lb", &Params::lb}, {"ub", &Params::ub}, {"jac", &Params::jac}, {"hess", &Params::hess}, {"keep_feasible", &Params::keep_feasible}, {"finite_diff_rel_step", &Params::finite_diff_rel_step}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit NonlinearConstraint(const Params &params) : Model("NonlinearConstraint", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
     static constexpr const char *python_class = "NonlinearConstraint"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;

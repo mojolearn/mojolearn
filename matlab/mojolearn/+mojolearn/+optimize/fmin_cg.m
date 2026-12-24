@@ -4,8 +4,8 @@ function varargout = fmin_cg(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32).
 %     f: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
-%     fprime: None or True: the program's own derivative, exact, either way (bool|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences (bool|None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     gtol: The gradient's norm at which the solve has converged (float, default 1e-05).
 %     norm: The order of the gradient's norm; None is SciPy's inf, the largest component (float|None, default null).
 %     epsilon: SciPy's finite-difference step: the derivatives are exact, so it changes nothing (float|None, default null).

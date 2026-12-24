@@ -5,7 +5,7 @@ function varargout = ridder(varargin)
 %     f: The function: a UserObjective whose program takes one value and answers one (estimator|None, default null).
 %     a: One end of the interval (float, required).
 %     b: The other end (float, required).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variable is the input before them (float|tuple|list|array|None, default null).
 %     xtol: The absolute tolerance on the root, positive (float, default 2e-12).
 %     rtol: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met (float, default 8.881784197001252e-16).
 %     maxiter: The most iterations (int, default 100).

@@ -8,7 +8,7 @@ function varargout = dimpulse(varargin)
 %     s3: an array (F64/C128), optional.
 %     s4: an array (F64/C128), optional.
 %     x0: The first state; None is zeros (list|tuple|array|None, default null).
-%     t: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them (list|tuple|array|None, default null).
+%     t: The times of the input; None is the system's own steps from 0. The input is read on straight lines between them. One time alone is the end of the simulation, and the input is 0 at the steps before it (list|tuple|array|None, default null).
 %     n: The steps when t is not given; None is 100 (int|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: tout, yout

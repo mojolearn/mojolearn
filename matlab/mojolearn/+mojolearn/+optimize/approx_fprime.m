@@ -5,7 +5,7 @@ function varargout = approx_fprime(varargin)
 %     xk: an array (F32).
 %     epsilon: an array (F32), optional.
 %     f: The function: a UserObjective whose program takes the variables (line_search: and answers one value) (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: jac

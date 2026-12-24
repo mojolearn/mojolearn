@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1036386000356689066LL
+#define MOJOLEARN_SCHEMA_HASH 714804899886988378LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -16302,16 +16302,17 @@
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT "NonlinearConstraint"
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT_FAMILY MOJOLEARN_FAMILY_BAYES
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT_KIND 5
-#define MOJOLEARN_EST_NONLINEARCONSTRAINT_PARAMS 6
+#define MOJOLEARN_EST_NONLINEARCONSTRAINT_PARAMS 7
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT_DEVICES 3
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT_MODES 3
 /* NonlinearConstraint parameters:
  *   fun                        estimator              construct default null
  *   lb                         number_list            construct default null
  *   ub                         number_list            construct default null
- *   jac                        enum                   construct default null
- *   hess                       enum                   construct default null
+ *   jac                        enum                   construct default "2-point"
+ *   hess                       union                  construct default null
  *   keep_feasible              number_list            construct default null
+ *   finite_diff_rel_step       number_list            construct default null
  * NonlinearConstraint methods:
  * NonlinearConstraint attributes:
  */

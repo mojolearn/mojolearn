@@ -20,7 +20,7 @@ function varargout = least_squares(varargin)
 %     jac_sparsity: SciPy's sparsity structure of a finite-difference Jacobian: only None is taken (None, default null).
 %     max_nfev: The most evaluations of the residuals; None is 100 n (int|None, default null).
 %     verbose: Must be 0 (int, default 0).
-%     args: SciPy's extra arguments of fun: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of fun: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     kwargs: SciPy's keyword arguments of fun: only None is taken (None, default null).
 %     callback: SciPy's per-iteration callback: only None is taken (None, default null).
 %     workers: SciPy's map for its finite differences: only None is taken (None, default null).

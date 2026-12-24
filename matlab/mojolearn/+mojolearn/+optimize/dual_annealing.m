@@ -5,7 +5,7 @@ function varargout = dual_annealing(varargin)
 %     bounds: an array (F32).
 %     x0: an array (F32), optional.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
-%     args: SciPy's extra arguments of the function: a program holds its own data, so only None is taken (None, default null).
+%     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (float|tuple|list|array|None, default null).
 %     maxiter: The annealing steps, at least 0; each evaluates 2 n points (int, default 1000).
 %     minimizer_kwargs: SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function (None, default null).
 %     initial_temp: The first temperature, positive (float, default 5230.0).
