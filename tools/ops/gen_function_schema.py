@@ -787,7 +787,8 @@ def attach_objects(gen, functions, module, rows, where):
     """lane w779: a functions file's "objects": scipy.interpolate's classes, an additional form of the module's functions
     ("The interface hierarchy" point 4), as "frozen" is for a distribution. An object HOLDS what a fit answered and some of
     its constructor's arguments, and its methods are the module's functions called with them: no entry, no arithmetic. Each
-    row, in the order the languages write them:
+    row, in the order the languages write them (kept with the function of `__call__`, or of the first method where the
+    object is not called):
 
       name       the class's name
       signature  the constructor's arguments, the reference's names and order ("*": the ones after it by name); absent:
@@ -989,9 +990,11 @@ def object_kind(gen, by_name, row, available, at):
                         "drops": list(m.get("drops") or []), "in_place": bool(m.get("in_place"))})
         if m["name"] == "__call__":
             call = f["name"]
-    if call is None:
-        gen.problem(at, "an object is called: one of its methods is __call__")
-        return None
+    if call is None:  # (lane w804: an object that is not called, a solver with step(): its first method's function)
+        if not methods:
+            gen.problem(at, "an object has a method")
+            return None
+        call = by_name[row["methods"][0]["function"]]["name"]
     for m in methods:
         free = {a["argument"] for a in m["own"] if not (a["array"] or a["required"] or a["held"])}
         if not m["answers"] and any(isinstance(r, dict) and r.get("when") for r in m["sets"]):
