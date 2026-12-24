@@ -11,7 +11,7 @@ THE REQUEST (borrowed for the call):
   addresses (SF_FN_ADDRESSES): 0 the data (the fits: float32; nnlf: float64), any rank, read flat; 1 nnlf's theta (float64)
   ints (SF_FN_INTS): 0 the data's rank, 1 .. 8 its extents, 9 the method (0 'MLE', 1 'MM'), 10 .. 14: 1 where f0, f1, f2, floc,
     fscale is given (0: None), 15 theta's rank, 16 .. 23 its extents, 24 .. 28: 1 where a starting guess is given, of the
-    shapes, loc and scale
+    shapes, loc and scale, 29: 1 where the data are CensoredData's rows (low, high)
   floats (SF_FN_FLOATS): 0 .. 2 f0, f1, f2, 3 floc, 4 fscale, 5 .. 9 the starting guesses
 THE RESULT: a fit's shape parameters by their names, loc, scale; nnlf's `result`.
 
@@ -67,7 +67,7 @@ from core.contin_moments import cont_stat, CONT_MEAN, CONT_SKEW, CONT_VAR
 from core.stats_dist_eval import _raw_moment, _std_moment_step, _std_var
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, D64_NEG_INF, dw, dv, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, dabs, dneg, dmax, dfloor, deq, dge, dgt, dle, dlt, disnan, dfrom_int,
+    dlog, dabs, dneg, dmax, dfloor, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int,
 )
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
@@ -92,9 +92,11 @@ from x_prep.stats_fit import (
     SF_SEARCH_STEP, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
     SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
-from x_prep.stats_ktests import SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL
+from x_prep.stats_ktests import (
+    SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_CENSORED, SK_DIST_NLL, SK_DIST_PLACE,
+)
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
-from x_prep.stats_measures_entry import _flag_word, _mint, _read_d, _refuse_if, _sorted_lines, _words
+from x_prep.stats_measures_entry import _copy_words, _flag_word, _mint, _read_d, _refuse_if, _sorted_lines, _words
 
 comptime SF_FN_ABI = "mojolearn.stats.fit.v1"
 comptime SF_FN_NNLF = 256
@@ -103,7 +105,7 @@ comptime SF_FN_OPERATION_COUNT = SF_FN_NNLF + ST_DIST_COUNT
 #: The operation list a tool reads (code, public name, the float words of what may be held; the starting guesses follow them).
 comptime SF_FN_OPERATIONS = "0 norm.fit floc fscale;1 t.fit f0 floc fscale;2 chi2.fit f0 floc fscale;3 f.fit f0 f1 floc fscale;4 beta.fit f0 f1 floc fscale;5 gamma.fit f0 floc fscale;13 expon.fit floc fscale;14 lognorm.fit f0 floc fscale;15 uniform.fit floc fscale;16 weibull_min.fit f0 floc fscale;17 weibull_max.fit f0 floc fscale;18 cauchy.fit floc fscale;19 logistic.fit floc fscale;20 laplace.fit floc fscale;21 gumbel_r.fit floc fscale;22 gumbel_l.fit floc fscale;23 genextreme.fit f0 floc fscale;24 pareto.fit f0 floc fscale;25 genpareto.fit f0 floc fscale;26 rayleigh.fit floc fscale;27 invgamma.fit f0 floc fscale;28 invgauss.fit f0 floc fscale;29 halfnorm.fit floc fscale;30 halfcauchy.fit floc fscale;31 truncnorm.fit f0 f1 floc fscale;32 triang.fit f0 floc fscale;33 powerlaw.fit f0 floc fscale;34 loggamma.fit f0 floc fscale;35 fisk.fit f0 floc fscale;36 maxwell.fit floc fscale;37 chi.fit f0 floc fscale;38 exponweib.fit f0 f1 floc fscale;39 exponpow.fit f0 floc fscale;40 gompertz.fit f0 floc fscale;41 loglaplace.fit f0 floc fscale;42 vonmises.fit f0 floc fscale;43 nct.fit f0 f1 floc fscale;44 ncx2.fit f0 f1 floc fscale;45 ncf.fit f0 f1 f2 floc fscale;46 skewnorm.fit f0 floc fscale;47 johnsonsu.fit f0 f1 floc fscale;48 johnsonsb.fit f0 f1 floc fscale;49 alpha.fit f0 floc fscale;50 anglit.fit floc fscale;51 arcsine.fit floc fscale;52 argus.fit f0 floc fscale;53 betaprime.fit f0 f1 floc fscale;54 bradford.fit f0 floc fscale;55 burr.fit f0 f1 floc fscale;56 burr12.fit f0 f1 floc fscale;57 cosine.fit floc fscale;58 crystalball.fit f0 f1 floc fscale;59 dgamma.fit f0 floc fscale;60 dweibull.fit f0 floc fscale;61 erlang.fit f0 floc fscale;62 exponnorm.fit f0 floc fscale;63 fatiguelife.fit f0 floc fscale;64 foldcauchy.fit f0 floc fscale;65 foldnorm.fit f0 floc fscale;66 genexpon.fit f0 f1 f2 floc fscale;67 gengamma.fit f0 f1 floc fscale;68 genhalflogistic.fit f0 floc fscale;69 genlogistic.fit f0 floc fscale;70 gennorm.fit f0 floc fscale;71 gibrat.fit floc fscale;72 halfgennorm.fit f0 floc fscale;73 halflogistic.fit floc fscale;74 hypsecant.fit floc fscale;75 invweibull.fit f0 floc fscale;76 jf_skew_t.fit f0 f1 floc fscale;77 kappa3.fit f0 floc fscale;78 kappa4.fit f0 f1 floc fscale;79 kstwobign.fit floc fscale;80 laplace_asymmetric.fit f0 floc fscale;81 levy.fit floc fscale;82 levy_l.fit floc fscale;83 loguniform.fit f0 f1 floc fscale;84 lomax.fit f0 floc fscale;85 mielke.fit f0 f1 floc fscale;86 moyal.fit floc fscale;87 nakagami.fit f0 floc fscale;88 pearson3.fit f0 floc fscale;89 powerlognorm.fit f0 f1 floc fscale;90 powernorm.fit f0 floc fscale;91 rdist.fit f0 floc fscale;92 recipinvgauss.fit f0 floc fscale;93 rel_breitwigner.fit f0 floc fscale;94 rice.fit f0 floc fscale;95 semicircular.fit floc fscale;96 skewcauchy.fit f0 floc fscale;97 trapezoid.fit f0 f1 floc fscale;98 truncexpon.fit f0 floc fscale;99 truncpareto.fit f0 f1 floc fscale;100 truncweibull_min.fit f0 f1 f2 floc fscale;101 tukeylambda.fit f0 floc fscale;102 vonmises_line.fit f0 floc fscale;103 wald.fit floc fscale;104 wrapcauchy.fit f0 floc fscale;256 norm.nnlf -;257 t.nnlf -;258 chi2.nnlf -;259 f.nnlf -;260 beta.nnlf -;261 gamma.nnlf -;269 expon.nnlf -;270 lognorm.nnlf -;271 uniform.nnlf -;272 weibull_min.nnlf -;273 weibull_max.nnlf -;274 cauchy.nnlf -;275 logistic.nnlf -;276 laplace.nnlf -;277 gumbel_r.nnlf -;278 gumbel_l.nnlf -;279 genextreme.nnlf -;280 pareto.nnlf -;281 genpareto.nnlf -;282 rayleigh.nnlf -;283 invgamma.nnlf -;284 invgauss.nnlf -;285 halfnorm.nnlf -;286 halfcauchy.nnlf -;287 truncnorm.nnlf -;288 triang.nnlf -;289 powerlaw.nnlf -;290 loggamma.nnlf -;291 fisk.nnlf -;292 maxwell.nnlf -;293 chi.nnlf -;294 exponweib.nnlf -;295 exponpow.nnlf -;296 gompertz.nnlf -;297 loglaplace.nnlf -;298 vonmises.nnlf -;299 nct.nnlf -;300 ncx2.nnlf -;301 ncf.nnlf -;302 skewnorm.nnlf -;303 johnsonsu.nnlf -;304 johnsonsb.nnlf -;305 alpha.nnlf -;306 anglit.nnlf -;307 arcsine.nnlf -;308 argus.nnlf -;309 betaprime.nnlf -;310 bradford.nnlf -;311 burr.nnlf -;312 burr12.nnlf -;313 cosine.nnlf -;314 crystalball.nnlf -;315 dgamma.nnlf -;316 dweibull.nnlf -;317 erlang.nnlf -;318 exponnorm.nnlf -;319 fatiguelife.nnlf -;320 foldcauchy.nnlf -;321 foldnorm.nnlf -;322 genexpon.nnlf -;323 gengamma.nnlf -;324 genhalflogistic.nnlf -;325 genlogistic.nnlf -;326 gennorm.nnlf -;327 gibrat.nnlf -;328 halfgennorm.nnlf -;329 halflogistic.nnlf -;330 hypsecant.nnlf -;331 invweibull.nnlf -;332 jf_skew_t.nnlf -;333 kappa3.nnlf -;334 kappa4.nnlf -;335 kstwobign.nnlf -;336 laplace_asymmetric.nnlf -;337 levy.nnlf -;338 levy_l.nnlf -;339 loguniform.nnlf -;340 lomax.nnlf -;341 mielke.nnlf -;342 moyal.nnlf -;343 nakagami.nnlf -;344 pearson3.nnlf -;345 powerlognorm.nnlf -;346 powernorm.nnlf -;347 rdist.nnlf -;348 recipinvgauss.nnlf -;349 rel_breitwigner.nnlf -;350 rice.nnlf -;351 semicircular.nnlf -;352 skewcauchy.nnlf -;353 trapezoid.nnlf -;354 truncexpon.nnlf -;355 truncpareto.nnlf -;356 truncweibull_min.nnlf -;357 tukeylambda.nnlf -;358 vonmises_line.nnlf -;359 wald.nnlf -;360 wrapcauchy.nnlf -"
 comptime SF_FN_ADDRESSES = 2
-comptime SF_FN_INTS = 29
+comptime SF_FN_INTS = 30
 comptime SF_FN_FLOATS = 10
 #: a distribution's parameters: at most three shapes, loc and scale
 comptime _PARAMETERS = 5
@@ -113,6 +115,7 @@ comptime _Q_METHOD = 9
 comptime _Q_GIVEN = 10
 comptime _Q_THETA_RANK = 15
 comptime _Q_STARTED = 24
+comptime _Q_CENSORED = 29
 #: the parameters' words, held (f0, f1, f2, floc, fscale) and started (the shapes, loc, scale) alike
 comptime _LOC = 3
 comptime _SCALE = 4
@@ -1202,6 +1205,58 @@ def _stepped(v: D64) -> D64:
     return dw(0.00025) if deq(v, D64_ZERO) else dmul(dw(1.05), v)
 
 
+def _placed(d: Int, rows: Int, n: Int, mut sample: List[Float32]) raises -> Int:
+    """(lane w805) CensoredData's n rows (low, high) at `rows`: the value that stands for each written to `sample`
+    (x_prep/stats_censored.mojo `place_block`); how many of them are censored."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [rows]
+    var xo = enc_input(prog, 2 * n, 0)
+    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
+    var stood = prog.alloc(n)
+    var rec = prog.work(2 * SK_AD_REC * nb)
+    prep_program_stage(prog.program, SK_DIST + d, nb, xo, n, stood, nb, 0, rec, SK_DIST_PLACE)
+    var folded = prog.alloc(2 * SF_ANSWER)
+    prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, folded)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    _copy_words(Int(sample.unsafe_ptr()), ran.address(), stood, n)
+    var censored = dto_int(_read_d(ran.address(), folded))
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    return censored
+
+
+def _censored_program(d: Int, rows: Int, n: Int, given: List[D64], free: Int, places: Int) raises -> List[D64]:
+    """(lane w805) `_search_program` over CensoredData's n rows (low, high): the rows widened, and each round's blocks the
+    censored log likelihood's, which holds its own log(scale) (0 values for the step's)."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [rows]
+    var xo = enc_input(prog, 2 * n, 0)
+    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
+    var plain: List[D64] = [D64_ZERO, D64_ONE]
+    var placed = _words(prog, plain)
+    var first = _words(prog, given)
+    var words = len(given)
+    var points = sf_search_points(free)
+    var state = prog.work(2 * words)
+    var row_words = state + 2 * sf_search_rows_at(free)
+    var v = prog.work(4 * n)
+    var rec = prog.work(2 * SK_AD_REC * nb * points)
+    prep_program_stage(prog.program, SF_MAP + SFM_SHIFT, (2 * n + SK_BLOCK - 1) // SK_BLOCK, xo, 2 * n, v, placed)
+    prep_program_stage(prog.program, SF_PUT, words, first, state)
+    for _ in range(_SEARCH_ROUNDS):  # driver-loop: over the search's iterations
+        prep_program_stage(prog.program, SK_DIST + d, nb * points, v, n, 0, nb, row_words, rec, SK_DIST_CENSORED)
+        prep_program_stage(prog.program, SF_SEARCH_STEP, 1, 0, nb, rec, state, free, places, _SEARCH_LIMIT * free)
+    var kept = prog.alloc(2 * words)
+    prep_program_stage(prog.program, SF_PUT, words, state, kept)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var answer = List[D64](capacity=words)
+    for k in range(words):  # small-loop(the state's words: at most 74)
+        answer.append(_read_d(ran.address(), kept + 2 * k))
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    return answer^
+
+
 def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, places: Int) raises -> List[D64]:
     """The search's state (x_prep/stats_fit.mojo THE SEARCH'S STATE) after _SEARCH_ROUNDS more iterations: the sample widened
     once, then a round is the density blocks of every trial point and one step."""
@@ -1234,9 +1289,10 @@ def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, pl
     return answer^
 
 
-def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[D64]:
+def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held, rows: Int = 0) raises -> List[D64]:
     """The shape parameters, loc and scale where scipy.optimize.fmin ends on the penalized negative log likelihood over what is
-    not held, from `_start` (module note, THE SEARCH)."""
+    not held, from `_start` (module note, THE SEARCH). `rows`, when not 0: the address of CensoredData's rows, whose
+    likelihood is then the one searched (the sample at a[0] is what stands for them, `_placed`)."""
     var maps: List[Int] = [SFM_SHIFT]
     var row: List[D64]
     if d - ST_MORE == CONT_CAUCHY or d - ST_MORE == LAW_SKEWCAUCHY:
@@ -1270,6 +1326,9 @@ def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[D64]:
         elif c > count and c < points:
             state[first + SF_SEARCH_ROW * c + 3] = D64_NAN  # not evaluated in the first round
     while not deq(state[0], dfrom_int(SFS_ENDED)):  # driver-loop: over the programs (each iteration evaluates a point: at most 17)
+        if rows != 0:
+            state = _censored_program(d, rows, n, state, count, places)
+            continue
         state = _search_program(d, a, n, state, count, places)
     if not dlt(state[SF_SEARCH_HEAD], D64_INF):
         raise Error(String(_LEFT_THE_DOMAIN))
@@ -2023,6 +2082,29 @@ def _finite(v: Float64) -> Bool:
     return v - v == 0.0
 
 
+def _censored_fit(d: Int, a: FnIntPtr, q: FnIntPtr, values: Int, mut held: _Held, name: String, where: String) raises -> List[D64]:
+    """(lane w805) The estimate over scipy.stats.CensoredData, the data being its rows (low, high): SciPy's search on the
+    censored likelihood for every law, from the start of the values that stand for the rows; the law's own estimate where no
+    row is censored."""
+    if q[_Q_METHOD] == 1:
+        raise Error("ValueError: For censored data, the method must be \"MLE\".")
+    if q[0] != 2 or q[2] != 2:
+        raise Error("ValueError: " + where + ": censored data are rows of two values, low and high (CensoredData's interval)")
+    var n = values // 2
+    var rows = a[0]
+    var sample = List[Float32](length=n, fill=0.0)
+    var censored = _placed(d, rows, n, sample)
+    a[0] = Int(sample.unsafe_ptr())
+    var answer: List[D64]
+    if censored == 0:
+        answer = _likeliest(d, a, n, held, name, where)
+    else:
+        answer = _search(d, a, n, held, rows)
+    a[0] = rows
+    _ = len(sample)  # (read by the runs through its address: named again past them)
+    return answer^
+
+
 def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """The fit of distribution d (module note)."""
     var name = _dist_name(d)
@@ -2060,7 +2142,9 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if n > _MAX_VALUES:
         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
     var answer: List[D64]
-    if q[_Q_METHOD] == 1:
+    if q[_Q_CENSORED] != 0:
+        answer = _censored_fit(d, a, q, n, held, name, where)
+    elif q[_Q_METHOD] == 1:
         answer = _by_moments(d, a, n, held)
     else:
         answer = _likeliest(d, a, n, held, name, where)

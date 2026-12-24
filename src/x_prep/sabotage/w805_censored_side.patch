@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_censored.mojo b/x_prep/stats_censored.mojo
+--- a/x_prep/stats_censored.mojo
++++ b/x_prep/stats_censored.mojo
+@@ -66,3 +66,3 @@
+             elif deq(high, D64_INF):
+-                term = _std_log_tail[DIST, False](z0, s1, s2, s3)
++                term = _std_log_tail[DIST, True](z0, s1, s2, s3)  # SABOTAGE w805-censored-side: a value known to lie above a bound counts as one below it, both columns
+             else:

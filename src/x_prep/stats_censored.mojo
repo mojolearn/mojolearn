@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE CENSORED LOG LIKELIHOOD (lane w805, 2026-12-23): two units of a fit over scipy.stats.CensoredData, whose values are rows
+(low, high): both the same for a value that is known, low minus infinity for one known to lie below high, high infinity for
+one known to lie above low, else one known to lie between.
+
+  censored_block[DIST]  a block of the search's objective, in the place of x_prep/stats_ktests.mojo `_nll_block` and with its
+                        record: a known value gives log f(z) - log(scale), one below log F(z), one above log S(z), one between
+                        the logarithm of F(z1) - F(z0), taken from the tails that are small
+  place_block           the sample a search starts from, as SciPy's `_uncensor`: a bound for a value beyond it, the middle of
+                        an interval; and how many rows are censored
+
+Leaves of the stage kind SK_DIST (words SK_DIST_CENSORED and SK_DIST_PLACE), the CPU's program and the GPU's one body. No
+state, no allocation."""
+from core.contin_laws import law_log_shape, law_logpdf_at
+from core.d64_words import (
+    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dmul, dsub,
+    dto_f32,
+)
+from core.special_tails_eval import _dist_ok, _std_cdf, _std_log_tail, _std_logpdf, _std_sf, ST_MORE
+from x_prep.common import FP, IP, ld, p, st
+from x_prep.stats_measures import _get_d, _put_d
+
+#: rows of one block, and the record's float64 words (x_prep/stats_ktests.mojo SK_BLOCK and SK_AD_REC, whose stages these are)
+comptime CENSORED_BLOCK = 1024
+comptime CENSORED_REC = 5
+
+
+@always_inline
+def censored_block[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [V, n, -, nb, PAR, REC, ..]; t = c nb + b: block b of the n rows of two float64 words at V under the c-th five
+    parameter words at PAR. The record: the finite terms' sum, the terms that are none, those that are infinite, 1 where a
+    parameter is outside its domain, 0."""
+    var nb = p(q, 3)
+    var c = t // nb
+    var b = t - c * nb
+    var par = p(q, 4) + 2 * CENSORED_REC * c
+    var s1 = _get_d(f, par)
+    var s2 = _get_d(f, par + 2)
+    var loc = _get_d(f, par + 4)
+    var scale = _get_d(f, par + 6)
+    var s3 = _get_d(f, par + 8)
+    var total = D64_ZERO
+    var lost = 0
+    var above = 0
+    var outside = D64_ZERO
+    if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3):
+        var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
+        comptime if DIST >= ST_MORE:
+            shape = law_log_shape[DIST - ST_MORE](s1, s2, s3)
+        var log_scale = dlog(scale)
+        for i in range(b * CENSORED_BLOCK, min(p(q, 1), (b + 1) * CENSORED_BLOCK)):  # one block's rows
+            var low = _get_d(f, p(q, 0) + 4 * i)
+            var high = _get_d(f, p(q, 0) + 4 * i + 2)
+            var z0 = ddiv(dsub(low, loc), scale)
+            var z1 = ddiv(dsub(high, loc), scale)
+            var term: D64
+            if deq(low, high):
+                comptime if DIST >= ST_MORE:
+                    term = dsub(law_logpdf_at[DIST - ST_MORE](z0, s1, s2, s3, shape), log_scale)
+                else:
+                    term = dsub(_std_logpdf[DIST](z0, s1, s2, s3), log_scale)
+            elif deq(low, D64_NEG_INF):
+                term = _std_log_tail[DIST, True](z1, s1, s2, s3)
+            elif deq(high, D64_INF):
+                term = _std_log_tail[DIST, False](z0, s1, s2, s3)
+            else:
+                var below = _std_cdf[DIST](z0, s1, s2, s3)
+                if dgt(below, D64_HALF):
+                    term = dlog(dsub(_std_sf[DIST](z0, s1, s2, s3), _std_sf[DIST](z1, s1, s2, s3)))
+                else:
+                    term = dlog(dsub(_std_cdf[DIST](z1, s1, s2, s3), below))
+            if disnan(term) or deq(term, D64_NEG_INF):
+                lost += 1
+            elif deq(term, D64_INF):
+                above += 1
+            else:
+                total = dadd(total, term)
+    else:
+        outside = D64_ONE
+    var rec = p(q, 5) + 2 * CENSORED_REC * t
+    _put_d(f, rec, total)
+    _put_d(f, rec + 2, dfrom_int(lost))
+    _put_d(f, rec + 4, dfrom_int(above))
+    _put_d(f, rec + 6, outside)
+    _put_d(f, rec + 8, D64_ZERO)
+
+
+@always_inline
+def place_block(t: Int, f: FP, q: IP):
+    """q = [X, n, DST, nb, -, REC, ..]; t = block of the n rows of two float32 values at X: the float32 value that stands for
+    each at DST, and as the record's first word how many rows are censored."""
+    var censored = 0
+    for i in range(t * CENSORED_BLOCK, min(p(q, 1), (t + 1) * CENSORED_BLOCK)):  # one block's rows
+        var low = dfrom_f32(ld(f, p(q, 0) + 2 * i))
+        var high = dfrom_f32(ld(f, p(q, 0) + 2 * i + 1))
+        var v = low
+        if not deq(low, high):
+            censored += 1
+            if deq(low, D64_NEG_INF):
+                v = high
+            elif not deq(high, D64_INF):
+                v = dmul(D64_HALF, dadd(low, high))
+        st(f, p(q, 2) + i, dto_f32(v))
+    var rec = p(q, 5) + 2 * CENSORED_REC * t
+    _put_d(f, rec, dfrom_int(censored))
+    for j in range(1, CENSORED_REC):  # small-loop(the record's words)
+        _put_d(f, rec + 2 * j, D64_ZERO)

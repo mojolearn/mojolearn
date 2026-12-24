@@ -44,7 +44,11 @@ from core.dist_law_words import (
     Law, law_parse, CW_WEIGHT, DL_ABS_MAX, DL_HEAD, DL_HIST, DL_MAGIC, DL_POINTS, DL_TABLE_MAX, DLO_ABS, DLO_EXP,
     DLO_LOG, DLO_POWER, DLO_RECIP, DLO_TRUNC_FAR,
 )
-from core.fn_entry_kit import FnResult, fn_text, FN_F64
+from core.censored_rows import (
+    check_flagged, check_rows, one_dimension, rows_censored, rows_put, ROW_ABOVE, ROW_BELOW, ROW_ENDS, ROW_FLAG_ABOVE,
+    ROW_FLAG_BELOW, ROW_ITSELF, ROW_KNOWN,
+)
+from core.fn_entry_kit import FnResult, fn_text, FN_F64, FN_I64
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -93,6 +97,11 @@ comptime LO_MAKE = 36
 comptime LO_MIXTURE = 37
 comptime LO_HISTOGRAM = 38
 comptime LO_POINTS = 39
+comptime LO_CENSORED = 40
+comptime LO_RIGHT_CENSORED = 41
+comptime LO_LEFT_CENSORED = 42
+comptime LO_INTERVAL_CENSORED = 43
+comptime LO_NUM_CENSORED = 44
 comptime LO_TRUNCATE = 48
 comptime LO_ORDER = 49
 comptime LO_ABS = 50
@@ -110,7 +119,7 @@ comptime LO_POWER_OF = 61
 #: one past the largest operation code
 comptime LAW_FN_OPERATION_COUNT = 62
 #: The operation list a tool reads (code, public name, the float word's parameter).
-comptime LAW_FN_OPERATIONS = "0 distribution_pdf -;1 distribution_logpdf -;2 distribution_pmf -;3 distribution_logpmf -;4 distribution_cdf -;5 distribution_logcdf -;6 distribution_ccdf -;7 distribution_logccdf -;8 distribution_icdf -;9 distribution_ilogcdf -;10 distribution_iccdf -;11 distribution_ilogccdf -;16 distribution_mode -;17 distribution_median -;18 distribution_mean -;19 distribution_variance -;20 distribution_standard_deviation -;21 distribution_skewness -;22 distribution_kurtosis -;23 distribution_moment order;24 distribution_entropy -;25 distribution_logentropy -;26 distribution_support -;27 distribution_sample -;28 distribution_stats -;29 distribution_interval -;30 distribution_expect -;31 distribution_rvs -;32 normal_distribution -;33 uniform_distribution -;34 logistic_distribution -;35 binomial_distribution -;36 make_distribution -;37 mixture_distribution -;38 histogram_distribution -;39 discrete_distribution -;48 truncate -;49 order_statistic -;50 abs -;51 exp -;52 log -;53 distribution_add -;54 distribution_subtract -;55 distribution_subtract_from -;56 distribution_multiply -;57 distribution_divide -;58 distribution_divide_into -;59 distribution_negative -;60 distribution_power power;61 distribution_power_of base"
+comptime LAW_FN_OPERATIONS = "0 distribution_pdf -;1 distribution_logpdf -;2 distribution_pmf -;3 distribution_logpmf -;4 distribution_cdf -;5 distribution_logcdf -;6 distribution_ccdf -;7 distribution_logccdf -;8 distribution_icdf -;9 distribution_ilogcdf -;10 distribution_iccdf -;11 distribution_ilogccdf -;16 distribution_mode -;17 distribution_median -;18 distribution_mean -;19 distribution_variance -;20 distribution_standard_deviation -;21 distribution_skewness -;22 distribution_kurtosis -;23 distribution_moment order;24 distribution_entropy -;25 distribution_logentropy -;26 distribution_support -;27 distribution_sample -;28 distribution_stats -;29 distribution_interval -;30 distribution_expect -;31 distribution_rvs -;32 normal_distribution -;33 uniform_distribution -;34 logistic_distribution -;35 binomial_distribution -;36 make_distribution -;37 mixture_distribution -;38 histogram_distribution -;39 discrete_distribution -;40 censored_data -;41 right_censored -;42 left_censored -;43 interval_censored -;44 num_censored -;48 truncate -;49 order_statistic -;50 abs -;51 exp -;52 log -;53 distribution_add -;54 distribution_subtract -;55 distribution_subtract_from -;56 distribution_multiply -;57 distribution_divide -;58 distribution_divide_into -;59 distribution_negative -;60 distribution_power power;61 distribution_power_of base"
 
 comptime _A_FIRST = 1
 comptime _A_LOC = 4
@@ -785,6 +794,48 @@ def _points(mut c: _Call) raises -> Int:
     return _put_law(c, words)
 
 
+# ================================================================ censored data
+
+
+def _censored(mut c: _Call) raises -> Int:
+    """scipy.stats.CensoredData and its class methods: the rows (low, high) of core/censored_rows.mojo."""
+    if c.op == LO_NUM_CENSORED:
+        var which = c.fields.named(String("result"), FN_I64)
+        var none = List[Int]()
+        var address = c.fields.alloc(which, none)
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[0] = Int64(rows_censored(c.a[0], c.shape(0)))
+        return c.fields.mint()
+    var counts = List[Int](length=4, fill=0)
+    if c.op == LO_CENSORED:
+        counts[0] = one_dimension("uncensored", c.a[_A_FIRST], c.shape(_A_FIRST), False)
+        counts[1] = one_dimension("left", c.a[_A_FIRST + 1], c.shape(_A_FIRST + 1), False)
+        counts[2] = one_dimension("right", c.a[_A_FIRST + 2], c.shape(_A_FIRST + 2), False)
+        counts[3] = check_rows(c.a[_A_LOC], c.shape(_A_LOC))
+    elif c.op == LO_INTERVAL_CENSORED:
+        counts[0] = one_dimension("low", c.a[_A_FIRST], c.shape(_A_FIRST), True)
+        if one_dimension("high", c.a[_A_FIRST + 1], c.shape(_A_FIRST + 1), True) != counts[0]:
+            raise Error("ValueError: `low` and `high` must have the same length.")
+    else:
+        counts[0] = check_flagged(c.a[_A_FIRST], c.shape(_A_FIRST), c.shape(_A_FIRST + 1))
+    var total = counts[0] + counts[1] + counts[2] + counts[3]
+    var shape: List[Int] = [total, 2]
+    var which = c.fields.named(String("interval"), FN_F64)
+    var dst = c.fields.alloc(which, shape)
+    if c.op == LO_CENSORED:
+        rows_put[ROW_KNOWN](c.a[_A_FIRST], 0, counts[0], dst, 0)
+        rows_put[ROW_BELOW](c.a[_A_FIRST + 1], 0, counts[1], dst, counts[0])
+        rows_put[ROW_ABOVE](c.a[_A_FIRST + 2], 0, counts[2], dst, counts[0] + counts[1])
+        rows_put[ROW_ITSELF](c.a[_A_LOC], 0, counts[3], dst, counts[0] + counts[1] + counts[2])
+    elif c.op == LO_RIGHT_CENSORED:
+        rows_put[ROW_FLAG_ABOVE](c.a[_A_FIRST], c.a[_A_FIRST + 1], total, dst, 0)
+    elif c.op == LO_LEFT_CENSORED:
+        rows_put[ROW_FLAG_BELOW](c.a[_A_FIRST], c.a[_A_FIRST + 1], total, dst, 0)
+    else:
+        rows_put[ROW_ENDS](c.a[_A_FIRST], c.a[_A_FIRST + 1], total, dst, 0)
+        _ = check_rows(dst, shape)  # (SciPy's checks of the pairs)
+    return c.fields.mint()
+
+
 # ================================================================ the transformations
 
 
@@ -941,6 +992,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDesc
         return _histogram(c)
     if op == LO_POINTS:
         return _points(c)
+    if op >= LO_CENSORED and op <= LO_NUM_CENSORED:
+        return _censored(c)
     if op <= LO_MAKE:
         return _constructor(c)
     return _transformed(c)
@@ -948,7 +1001,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDesc
 
 def law_op_known(op: Int) -> Bool:
     """An operation code of the table (once per call)."""
-    return ((op >= LO_PDF and op <= LO_ILOGCCDF) or (op >= LO_MODE and op <= LO_POINTS)
+    return ((op >= LO_PDF and op <= LO_ILOGCCDF) or (op >= LO_MODE and op <= LO_NUM_CENSORED)
             or (op >= LO_TRUNCATE and op <= LO_POWER_OF))
 
 

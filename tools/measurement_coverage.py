@@ -639,7 +639,7 @@ NOT_MEASURED = (
           "divide_into", "negative", "power", "power_of")) + (
           "normal_distribution", "uniform_distribution", "logistic_distribution", "binomial_distribution", "make_distribution",
           "mixture_distribution", "histogram_distribution", "discrete_distribution", "truncate", "order_statistic", "abs",
-          "exp", "log")],
+          "exp", "log", "censored_data", "right_censored", "left_censored", "interval_censored", "num_censored")],
     *[("mojolearn.stats." + _dist + "." + _method, "a fit of two to four parameters to one sample, or its log likelihood "
        "(x_prep/stats_fit_entry.mojo): a sort and a few dozen sums over the sample; no board dataset is one sample")
       for _dist in ("norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min",

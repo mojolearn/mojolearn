@@ -278,6 +278,46 @@
       "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
     },
     {
+      "name": "censored_data", "entry": {"operation": 40},
+      "doc": "Censored observations as rows (low, high), what scipy.stats.CensoredData(uncensored, left=, right=, interval=) holds: x and x for a value that is known, minus infinity and x for one known only to lie below x, x and infinity for one above it, the two ends for one between them. The fit of every continuous distribution takes them with censored=True. Example: censored_data([1.0], right=[4.0]) is [[1, 1], [4, inf]].",
+      "signature": ["uncensored", "*", "left", "right", "interval", "device"], "params": ["device"],
+      "arrays": [
+        {"like": "lb", "name": "uncensored", "doc": "The values that are known, (n,)."},
+        {"like": "ub", "name": "left", "doc": "The bounds of the values known to lie below them, (n,)."},
+        {"like": "ub", "name": "right", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The bounds of the values known to lie above them, (n,)."},
+        {"like": "loc", "name": "interval", "default_python": "None", "doc": "Rows (low, high), (n, 2), one end of which may be infinite."}
+      ],
+      "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high): the known values, those below, those above, then the intervals."}]
+    },
+    {
+      "name": "right_censored", "entry": {"operation": 41},
+      "doc": "censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]].",
+      "signature": ["x", "censored", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "doc": "The values, (n,)."}, {"name": "censored", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Whether each is censored, (n,)."}],
+      "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
+    },
+    {
+      "name": "left_censored", "entry": {"operation": 42},
+      "doc": "censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below.",
+      "signature": ["x", "censored", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "doc": "The values, (n,)."}, {"name": "censored", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Whether each is censored, (n,)."}],
+      "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
+    },
+    {
+      "name": "interval_censored", "entry": {"operation": 43},
+      "doc": "censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side.",
+      "signature": ["low", "high", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "name": "low", "doc": "The lower ends, (n,)."}, {"like": "x", "name": "high", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper ends, (n,)."}],
+      "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
+    },
+    {
+      "name": "num_censored", "entry": {"operation": 44},
+      "doc": "How many rows of a censored_data are censored, as scipy.stats.CensoredData.num_censored(). Example: num_censored([[1, 1], [4, inf]]) is 1.",
+      "signature": ["interval", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "law", "name": "interval", "doc": "The rows (low, high), (n, 2)."}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of rows whose ends differ."}]
+    },
+    {
       "name": "truncate", "entry": {"operation": 48},
       "doc": "The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745.",
       "signature": ["X", "lb", "ub", "*", "device"], "arrays": ["X", "lb", "ub"], "params": ["device"],
@@ -505,6 +545,29 @@
         {"name": "expect", "function": "distribution_expect", "signature": ["func", "loc", "lb", "ub", "conditional"]},
         {"name": "rvs", "function": "distribution_rvs", "signature": ["loc", "size", "random_state"]}
       ]
+    },
+    {
+      "name": "CensoredData", "signature": ["uncensored", "*", "left", "right", "interval", "device"], "fit": "censored_data", "keeps": ["interval"],
+      "doc": "Censored observations for the fit of a continuous distribution, scipy.stats.CensoredData(uncensored, left=, right=, interval=). It holds them as rows (low, high), `interval`; its class methods right_censored, left_censored and interval_censored make one from a sample and flags, or from two arrays of ends.",
+      "stands_for": {"array": "interval", "with": {"censored": true}},
+      "statics": [
+        {"name": "right_censored", "function": "right_censored"},
+        {"name": "left_censored", "function": "left_censored"},
+        {"name": "interval_censored", "function": "interval_censored"}
+      ],
+      "methods": [{"name": "num_censored", "function": "num_censored", "signature": []}]
+    },
+    {
+      "name": "right_censored", "makes": "CensoredData", "fit": "right_censored", "keeps": ["interval"],
+      "doc": "The sample as a CensoredData, as scipy.stats.CensoredData.right_censored answers it."
+    },
+    {
+      "name": "left_censored", "makes": "CensoredData", "fit": "left_censored", "keeps": ["interval"],
+      "doc": "The sample as a CensoredData, as scipy.stats.CensoredData.left_censored answers it."
+    },
+    {
+      "name": "interval_censored", "makes": "CensoredData", "fit": "interval_censored", "keeps": ["interval"],
+      "doc": "The intervals as a CensoredData, as scipy.stats.CensoredData.interval_censored answers it."
     }
   ]
 }
