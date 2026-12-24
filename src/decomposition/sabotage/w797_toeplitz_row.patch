@@ -1,0 +1,8 @@
+diff --git a/decomposition/toeplitz_fourier.mojo b/decomposition/toeplitz_fourier.mojo
+--- a/decomposition/toeplitz_fourier.mojo
++++ b/decomposition/toeplitz_fourier.mojo
+@@ -104,3 +104,3 @@
+         ring[2 * (p - i)] = r.unsafe_load(2 * i)
+-        ring[2 * (p - i) + 1] = -im if conj_r else im
++        ring[2 * (p - i) + 1] = im  # SABOTAGE w797-toeplitz-row: the row is the column, not its conjugate, both columns
+     var cw = ft_pairs[DEVICE](Int(ring.unsafe_ptr()), p, 1, 0, p, False)

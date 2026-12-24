@@ -288,7 +288,7 @@ from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
     VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
     VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET, VERIFY_EXPECT_ABSENT,
-    VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
+    VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_EXPECT_EIGENVECTORS, VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
 )
 from core.verify_types import VERIFY_EXPECT_ON_CPU, VERIFY_EXPECT_ON_GPU  # audit w749a: an entry of one column
 from core.verify_c import verify_c_notices  # audit w749a: a fitted state's notices as the attribute "notices"
@@ -2861,7 +2861,7 @@ def _same_value(got: Float64, want: Float64, tol: Float64) -> Bool:
 
 def _member_check(lane: VerifyLane, e: Int, at: Int, f: ResultArray, got: List[Float64], label: String) raises:
     """Expectation `e`'s member-case check (VERIFY_EXPECT_FINITE / _RANGE / _ROWS_SUM / _IN_SET, and a function test's
-    own _COLUMN_ZEROS; its stated values from
+    own _COLUMN_ZEROS and _EIGENVECTORS; its stated values from
     `expect_values[at]`) against `got`, field `f`'s elements as float64, by capi/tests/member_cases_run.h `mc_expect`'s
     rule (no selection, rtol 0: the generator carries no other). Refused in words naming the element. One pass over
     the field's elements; once per such expectation of a judged call."""
@@ -2914,6 +2914,47 @@ def _member_check(lane: VerifyLane, e: Int, at: Int, f: ResultArray, got: List[F
             if Float64(zeros) != lane.expect_values[at]:
                 raise Error(label + " column " + String(c) + " holds " + String(zeros) + " zeros, its case states "
                     + String(lane.expect_values[at]))
+    elif (form & VERIFY_EXPECT_EIGENVECTORS) != 0:
+        _eigenvectors_check(lane, e, at, f, got, label)
+
+
+def _eigenvectors_check(lane: VerifyLane, e: Int, at: Int, f: ResultArray, got: List[Float64], label: String) raises:
+    """VERIFY_EXPECT_EIGENVECTORS (core/verify_types.mojo): A V = V diag(w) and V^H V = I, each word within the
+    tolerance, for the w and A that the test states. Once per such expectation: n^3 sums of a test's small n."""
+    var n = f.extent(0) if f.rank == 2 else 0
+    if n == 0 or f.extent(1) != n:
+        raise Error(label + " is no square matrix, its case states the matrix whose eigenvectors it holds")
+    var parts = len(got) // (n * n)
+    if lane.expect_counts[e] != n + parts * n * n:
+        raise Error(label + " holds " + String(parts) + " parts of a number, its case states "
+            + String(lane.expect_counts[e]) + " values for order " + String(n))
+    var tol = lane.expect_tolerances[e]
+    for j in range(n):  # small-loop(one judged field's columns)
+        var w = lane.expect_values[at + j]
+        for i in range(n):  # small-loop(one column's elements)
+            var own = parts * (i * n + j)
+            # word (i, j) of A V - V diag(w), and of V^H V - I
+            var re = -w * got[own]
+            var im = -w * got[own + 1] if parts == 2 else 0.0
+            var gram_re = -1.0 if i == j else 0.0
+            var gram_im = 0.0
+            for k in range(n):  # small-loop(the inner sum)
+                var a_at = at + n + parts * (i * n + k)
+                var v_at = parts * (k * n + j)
+                var u_at = parts * (k * n + i)
+                re += lane.expect_values[a_at] * got[v_at]
+                gram_re += got[u_at] * got[v_at]
+                if parts == 2:
+                    re -= lane.expect_values[a_at + 1] * got[v_at + 1]
+                    im += lane.expect_values[a_at] * got[v_at + 1] + lane.expect_values[a_at + 1] * got[v_at]
+                    gram_re += got[u_at + 1] * got[v_at + 1]
+                    gram_im += got[u_at] * got[v_at + 1] - got[u_at + 1] * got[v_at]
+            if not (abs(re) <= tol and abs(im) <= tol):
+                raise Error(label + " column " + String(j) + " is no eigenvector for " + String(w) + ": A v - w v is ("
+                    + String(re) + ", " + String(im) + ") at " + String(i) + " (tolerance " + String(tol) + ")")
+            if not (abs(gram_re) <= tol and abs(gram_im) <= tol):
+                raise Error(label + " columns " + String(i) + " and " + String(j) + " are not orthonormal: V^H V - I is ("
+                    + String(gram_re) + ", " + String(gram_im) + ") (tolerance " + String(tol) + ")")
 
 
 def _one_public(fields: List[ResultArray]) -> Int:
@@ -3037,7 +3078,7 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
             raise Error(label + " lacks the text '" + _short(want_text) + "': '" + _short(_field_text(f, True)) + "'")
         return
     var checks = (VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
-                  | VERIFY_EXPECT_COLUMN_ZEROS)
+                  | VERIFY_EXPECT_COLUMN_ZEROS | VERIFY_EXPECT_EIGENVECTORS)
     if (form & (VERIFY_EXPECT_VALUES | checks)) == 0:
         return  # (a dtype, a shape, or "answered": the field exists by name)
     var n = lane.expect_counts[e]

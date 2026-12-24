@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_eigh_run.mojo b/decomposition/cplx_eigh_run.mojo
+--- a/decomposition/cplx_eigh_run.mojo
++++ b/decomposition/cplx_eigh_run.mojo
+@@ -102,3 +102,3 @@
+         d.unsafe_store(i, h.unsafe_load(2 * (i * n + i)))
+-        cx_put(turn, i, own)
++        cx_put(turn, i, CF(Float32(1.0), Float32(0.0)))  # SABOTAGE w801-hermitian-phases: the off-diagonal entries' phases lost, both columns
+         if i + 1 < n:

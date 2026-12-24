@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
+--- a/decomposition/structured_pairs.mojo
++++ b/decomposition/structured_pairs.mojo
+@@ -224,3 +224,3 @@
+         if j < p0:
+-            z = pd_mul(pd_at(c, j), z)
++            z = pd_mul(pd_conj(pd_at(c, j)), z)  # SABOTAGE w801-diagonal-phase: Q turned the wrong way, both columns
+         pd_put(b, i * p1 + j, z)

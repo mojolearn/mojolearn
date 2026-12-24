@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_cells.mojo b/decomposition/cplx_cells.mojo
+--- a/decomposition/cplx_cells.mojo
++++ b/decomposition/cplx_cells.mojo
+@@ -180,3 +180,3 @@
+         cx_put(h, i * n + col, zero)
+-    cx_put(h, top * n + col, cx_scale(tf_ldexp(-norm, -lift), turn))
++    cx_put(h, top * n + col, cx_scale(tf_ldexp(norm, -lift), turn))  # SABOTAGE w797-reflector-sign: the reflected column's sign lost, both columns
+

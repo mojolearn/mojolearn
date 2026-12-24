@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -293,3 +293,3 @@
+         return _ss_length(dsub(line.unsafe_load(2 * i), line.unsafe_load(2 * j)),
+-                          dsub(line.unsafe_load(2 * i + 1), line.unsafe_load(2 * j + 1)))
++                          D64_ZERO)  # SABOTAGE w797-fiedler-modulus: the imaginary parts left out, both columns
+     elif OP == SF_KHATRI_RAO_PAIRS:

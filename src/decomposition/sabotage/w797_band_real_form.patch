@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
+--- a/decomposition/structured_pairs.mojo
++++ b/decomposition/structured_pairs.mojo
+@@ -145,3 +145,3 @@
+     dst.unsafe_store((wide + 2 * d + 1) * order + 2 * j, z[1])
+-    dst.unsafe_store((wide + 2 * d - 1) * order + 2 * j + 1, dneg(z[1]))
++    dst.unsafe_store((wide + 2 * d - 1) * order + 2 * j + 1, z[1])  # SABOTAGE w797-band-real-form: [[a, b], [b, a]] for a + i b, both columns
+

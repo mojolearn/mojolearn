@@ -1,0 +1,8 @@
+diff --git a/image/ndi_pairs.mojo b/image/ndi_pairs.mojo
+--- a/image/ndi_pairs.mojo
++++ b/image/ndi_pairs.mojo
+@@ -83,3 +83,3 @@
+         z.unsafe_store(2 * i, a.unsafe_load(i))
+-        z.unsafe_store(2 * i + 1, b.unsafe_load(i))
++        z.unsafe_store(2 * i + 1, a.unsafe_load(i))  # SABOTAGE w801-pairs-part: a complex64 answer's real part twice, both columns
+     else:

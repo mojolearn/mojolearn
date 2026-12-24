@@ -1,0 +1,8 @@
+diff --git a/decomposition/mateq_run.mojo b/decomposition/mateq_run.mojo
+--- a/decomposition/mateq_run.mojo
++++ b/decomposition/mateq_run.mojo
+@@ -146,3 +146,3 @@
+         # every product a_ik conj(a_jl) once
+-        var outer = mx_mul(kit, column, column, hy=True)
++        var outer = mx_mul(kit, column, mx_adjoint(kit, KitPair(column.re, -1)))  # SABOTAGE w797-lyapunov-transpose: conj(a_jl) read as its real part, both columns
+         var product = KitPair(_kron_of(kit, outer.re, n, kron_re), -1)

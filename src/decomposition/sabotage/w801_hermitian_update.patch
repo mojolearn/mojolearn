@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_eigh_run.mojo b/decomposition/cplx_eigh_run.mojo
+--- a/decomposition/cplx_eigh_run.mojo
++++ b/decomposition/cplx_eigh_run.mojo
+@@ -90,3 +90,3 @@
+         var z = _ge_mulsub(cx_at(h, i * n + j), vi, cx_conj(cx_at(y, j)))
+-        z = _ge_mulsub(z, wi, cx_conj(cx_at(v, j)))
++        z = _ge_mulsub(z, wi, cx_at(v, j))  # SABOTAGE w801-hermitian-update: w v^T for w v^H, both columns
+         if i == j:

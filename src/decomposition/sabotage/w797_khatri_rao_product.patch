@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -301,3 +301,3 @@
+         if (j & 1) == 0:
+-            return dsub(dmul(ar, br), dmul(ai, bi))
++            return dadd(dmul(ar, br), dmul(ai, bi))  # SABOTAGE w797-khatri-rao-product: i i taken as 1, both columns
+         return dadd(dmul(ar, bi), dmul(ai, br))

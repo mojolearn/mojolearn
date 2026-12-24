@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
+--- a/decomposition/structured_pairs.mojo
++++ b/decomposition/structured_pairs.mojo
+@@ -201,3 +201,3 @@
+         for r in range(p0):
+-            s = pd_add(s, pd_mul(pd_conj(pd_at(a, r * p1 + i)), pd_at(d, r)))
++            s = pd_add(s, pd_mul(pd_at(a, r * p1 + i), pd_at(d, r)))  # SABOTAGE w801-pair-dot: Q^T u for Q^H u, both columns
+         pd_put(c, i, s)

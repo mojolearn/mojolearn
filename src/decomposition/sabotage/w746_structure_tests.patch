@@ -1,17 +1,17 @@
 diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
 --- a/decomposition/structured_cells.mojo
 +++ b/decomposition/structured_cells.mojo
-@@ -342,3 +342,3 @@
+@@ -425,3 +425,3 @@
      comptime if DT == FN_I32 or DT == FN_I64:
 -        return x == y
 +        return x != y  # SABOTAGE w746-structure-tests: equal entries differ
      else:
-@@ -345,3 +345,3 @@
-         comptime top = UInt64(0x7FF0000000000000) if DT == FN_F64 else UInt64(0x7F800000)
+@@ -428,3 +428,3 @@
+         comptime top = UInt64(0x7FF0000000000000) if DT == FN_F64 or DT == FN_C128 else UInt64(0x7F800000)
 -        if x == y:
 +        if x != y:  # SABOTAGE w746-structure-tests: equal entries differ
              return (x & _mask[DT]()) <= top
-@@ -390,3 +390,3 @@
+@@ -473,3 +473,3 @@
              low = max(low, i - j)
 -            high = max(high, j - i)
 +            high = max(high, i - j)  # SABOTAGE w746-structure-tests: the lower width twice

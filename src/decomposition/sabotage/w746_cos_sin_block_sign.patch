@@ -1,8 +1,8 @@
 diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
 --- a/decomposition/matfun_run.mojo
 +++ b/decomposition/matfun_run.mojo
-@@ -401,3 +401,3 @@
-         srcs[4 * k + 2] = src + k * cells * 4
--    var signs: List[Float32] = [1.0, -1.0, 1.0, 1.0]
-+    var signs: List[Float32] = [1.0, 1.0, 1.0, 1.0]  # SABOTAGE w746-cos-sin-block-sign: cosh and sinh for cos and sin, both columns
-     var blocks = mf_blocks(srcs, signs, n)
+@@ -393,3 +393,3 @@
+             var x = kit.borrow(src + first * n * n * 4, count * n, n)
+-            var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
++            var minus = kit.ew(OP_SCALE, x, scalar=1.0)  # SABOTAGE w746-cos-sin-block-sign: cosh and sinh for cos and sin, both columns
+             var zero = kit.zeros(count * n, n)

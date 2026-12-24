@@ -13,7 +13,7 @@
       "conformance": {"refusal": {"param": "order", "kind": "str", "value": "3", "text": "TypeError: mojolearn.ndimage: order must be an int, got str"}}
     },
     "arrays": {
-      "input": {"role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array, 1 to 5 dimensions."}
+      "input": {"role": "image", "dtypes": ["labels", "U8", "U32", "C64", "C128"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike."}
     },
     "params": {
       "output": {"type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
@@ -34,11 +34,11 @@
         {"name": "shift", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The shift in elements, one value or one for each axis."},
         "output", "order", "mode", "cval", "prefilter", "device"
       ],
-      "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The shifted array, of the input's shape, in the input's float dtype."}]
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The shifted array, of the input's shape, in the input's float (or complex) dtype."}]
     },
     {
       "name": "rotate",
-      "doc": "Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].",
+      "doc": "Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].",
       "signature": ["input", "angle", "axes", "reshape", "output", "order", "mode", "cval", "prefilter", "*", "device"],
       "entry": {"operation": 34}, "aux_counts": [{"address": 6, "count": {"int": 42}}],
       "params": [
@@ -47,7 +47,7 @@
         {"name": "reshape", "type": "truthy", "default": true, "pack": {"int": 59}, "kind_texts": ["", "", "", "TypeError: mojolearn.ndimage: reshape must be True or False, got {type}", "TypeError: mojolearn.ndimage: reshape must be True or False, got {type}"], "stage": "fit_x", "value": "bool", "doc": "True: the result is large enough to hold the whole rotated input; False: it has the input's shape."},
         "output", "order", "mode", "cval", "prefilter", "device"
       ],
-      "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The rotated array, in the input's float dtype."}]
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The rotated array, in the input's float (or complex) dtype."}]
     }
   ]
 }

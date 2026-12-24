@@ -1,0 +1,8 @@
+diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
+--- a/decomposition/matrix_fn_entry.mojo
++++ b/decomposition/matrix_fn_entry.mojo
+@@ -1199,3 +1199,3 @@
+     # (a sketch adds rows with signs, so a row of pairs is a row of twice as many real words)
+-    var width = 2 * cols if _is_complex(a) else cols
++    var width = cols  # SABOTAGE w801-sketch-width: a complex row read as half its words, both columns
+     var words = List[Float32](length=max(items * size * width, 1), fill=Float32(0.0))

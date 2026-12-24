@@ -188,10 +188,16 @@ def fx_subspace_angles(a: MxIntPtr, x: Int, x_cols: Int, y: Int, y_cols: Int, ro
     finally:
         kit.close()
     var sigma = _values_of(a, cosines)
-    var k = len(sigma)
     var sines = List[Float32]()
     if tf_mul(sigma[0], sigma[0]) >= Float32(0.5):
         sines = _values_of(a, rest)
+    return fx_angles(sigma, sines)
+
+
+def fx_angles(sigma: List[Float32], sines: List[Float32]) -> List[Float32]:
+    """The angles, descending, from the cosines (descending) and the residual's singular values (read where a cosine is
+    large)."""
+    var k = len(sigma)
     var angles = List[Float32](length=k, fill=Float32(0.0))
     for i in range(k):  # small-loop(the angles)
         # SciPy compares sigma[i], descending, and takes the arccosine of the reversed list; the angle that belongs to a

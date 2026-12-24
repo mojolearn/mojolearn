@@ -1,0 +1,8 @@
+diff --git a/decomposition/mateq_run.mojo b/decomposition/mateq_run.mojo
+--- a/decomposition/mateq_run.mojo
++++ b/decomposition/mateq_run.mojo
+@@ -191,3 +191,3 @@
+         var dk = mx_adjoint(kit, other)
+-        var scaled = mx_scaled(kit, dk, -2.0)
++        var scaled = mx_scaled(kit, dk, -1.0)  # SABOTAGE w797-lyapunov-bilinear-halved: half the right-hand side, both columns
+         c = mx_take(kit, ck)

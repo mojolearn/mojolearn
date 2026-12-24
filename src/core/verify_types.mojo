@@ -80,6 +80,10 @@ comptime VERIFY_EXPECT_COLUMN_ZEROS = 2048
 #: runner of the member cases already reads. Bits beside the form's own; nothing of them enters a digest.
 comptime VERIFY_EXPECT_ON_CPU = 4096
 comptime VERIFY_EXPECT_ON_GPU = 8192
+#: lane w801: a rank-2 field V holds eigenvectors in its columns, for a problem that does not fix them (a repeated
+#: eigenvalue has a plane of them): every word of A V - V diag(w) and of V^H V - I is within the tolerance of 0. The
+#: stated values: w's n numbers, then the n x n words of A, row major, as (re, im) pairs for a complex field
+comptime VERIFY_EXPECT_EIGENVECTORS = 16384
 #: VerifyLane.expect_calls' word of an entry that judges a FITTED ATTRIBUTE of the lane's state (a fit-only lane: its
 #: digest is the fitted state; since audit w748a also a multi-call lane, read after its last call): the entry's name
 #: is the attribute, its shape is compared with the attribute's run-time

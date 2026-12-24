@@ -377,22 +377,17 @@ On the device since audit w758: `ldl`'s triangle, factors and permutation (`ldl_
 stack), `solve_discrete_lyapunov(method='direct')`'s Kronecker matrix (one gather), `block_diag`'s blocks (uploaded from
 where the caller has them); `cossin` reads its four blocks in place. Since lane w778: the parts of a complex Schur form
 (`ge_run_device` writes them), the pairs of a complex answer, `linalg.lu`'s L, U and permutation (`x_decomp/lu_rect.mojo`),
-the kit's identities (`XD_DEV_EYE`) and the sorted rows of `clarkson_woodruff_transform`. Still on the host, each with one
-notice a call (`decomposition/matfun_run.mojo` `MfNotes.host_ran`, in `core/host_ran.mojo`'s words; the GPU library's
-cases: `src/capi/tests/function_gpu_cases_w758.json`): the block matrices of `cosm`, `sinm`,
-`tanm`, `coshm`, `sinhm`, `tanhm`, `expm_frechet(method='blockEnlarge')`, `expm_cond` and a complex
-`fractional_matrix_power` (what moves them: `linalg_fn_expm_into` taking a kit matrix, so that the blocks are assembled
-where the exponential reads them); the Riccati pencils' layout and scaling; `eig_banded`'s full matrix (`_eigh` taking a
-kit matrix); `cossin`'s whole `u`, `cs` and `vh`.
-COMPLEX INPUT, which SciPy serves throughout: every function of `linalg_matrix.json` and `linalg_structured.json`
-refuses it except `cdf2rdf`, `bandwidth`, `issymmetric` and `ishermitian`. What each group needs: the functions of a
-matrix, the equations and `rsf2csf` a complex Hessenberg reduction and QR sweep in `eig_general_cells.mojo` (the
-triangular recurrences after it, `tri_wave_cells.mojo`, are complex already) and `expm` of a complex matrix (the real
-block form of order 2 n serves it); `qz`, `ordqz` and the Riccati equations the same for the pencil in `qz_cells.mojo`;
-`qr_multiply`, `rq`, `cossin`, `subspace_angles`, `pinvh` complex reflectors, SVD and `eigh` in the kit; `ldl` its
-Hermitian and its complex symmetric form; `solve_circulant` and `matmul_toeplitz` the complex transform (the FFT has
-it); the banded and Toeplitz solves and the QR updates complex words in `structured_cells.mojo` (a pair of float64
-words, conjugates in the Cholesky and Givens steps); the special matrices made of the caller's words a 16 byte word); the other
+the kit's identities (`XD_DEV_EYE`) and the sorted rows of `clarkson_woodruff_transform`. Since lane w801 (not compiled, not run), of real and complex
+matrices, by the kit's moves, so that none of these calls has a notice left: the block matrices of `cosm`, `sinm`, `tanm`,
+`coshm`, `sinhm`, `tanhm`, `expm_frechet(method='blockEnlarge')`, `expm_cond` and a complex `fractional_matrix_power`; the
+Riccati pencils and their scaling; the Lyapunov solver's turned Schur form; `eig_banded`'s full matrix; `cossin`'s whole `u`,
+`cs` and `vh`. What is left there is transfers: `linalg_fn_expm_into` and `_eigh` take their matrices from host memory, so a
+stack laid out on the device comes down and goes up again (to save it: both taking a kit matrix).
+COMPLEX INPUT of `linalg.expm`, `linalg_matrix.json`, `linalg_structured.json` and ndimage's linear filters, `shift` and
+`rotate`: written by lane w797 (`decomposition/cplx_cells.mojo`, `cplx_run.mojo`, `cplx_factor_run.mojo`,
+`cplx_ldl_run.mojo`, `structured_pairs.mojo`, `image/ndi_pairs.mojo`), audited and completed by lane w801 (a Hermitian
+matrix's own solver, `decomposition/cplx_eigh_run.mojo`; the parts, real forms, bands and QR updates laid out by kernels),
+NOT COMPILED, NOT RUN; then the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA, and `odeint` on it, by lane w787); `solve_bvp` and the
@@ -859,7 +854,7 @@ the measurements by label written; lane w753a added `find_objects`, `value_indic
 `distance_transform_cdt`'s metric, `binary_fill_holes` with any structure, `origin` and `axes`, `label` and
 `binary_fill_holes` up to eight dimensions and labels that broadcast. Of ndimage still to write: `affine_transform` above
 three dimensions and `zoom`, `map_coordinates`, the spline filters, `shift` and `rotate` above five (each refused in words
-that state the limit); complex inputs of the window filters, `shift` and `rotate`; `ndimage.label`'s mask and int32
+that state the limit); `ndimage.label`'s mask and int32
 passes on the device for one to three dimensions (`medimg/fn_entry.mojo` `_ndi_label`: two host passes over the elements,
 lane w641); `watershed_ift` on the device (its ties are the order of a serial queue: it runs on the CPU and says so in
 `core/host_ran.mojo`'s words). medimg's surface distances take their crossings from `image/ndi_distance.mojo`'s exact

@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
+--- a/decomposition/structured_pairs.mojo
++++ b/decomposition/structured_pairs.mojo
+@@ -465,3 +465,3 @@
+                 c = ddiv(af, norm)
+-                s = pd_mul(pd_over(f, af), pd_over(pd_conj(g), norm))
++                s = pd_over(g, norm)  # SABOTAGE w801-turn-phase: the real rotation's sine for the complex one's, both columns
+         d.unsafe_store(0, c)

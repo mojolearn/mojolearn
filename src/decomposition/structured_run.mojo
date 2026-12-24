@@ -21,7 +21,6 @@ from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.d64_words import D64, D64_ONE, dcanon, dto_f32
-from core.fn_entry_kit import FN_C64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.neural_context import process_ctx
@@ -32,7 +31,7 @@ from decomposition.structured_cells import (
     SU_OUTSIDE, SU_PUT_COLUMN, SU_PUT_ROW, SU_PUT_SIZE, SU_RESIZE, SU_REST, SU_SCALE, SU_SIGN, SU_SQUARE_PART, SU_UNIT,
     TM_BAND_CHOLESKY, TM_BAND_LU, TM_CHOLESKY_SOLVE, TM_FULL_LU, TM_LEVINSON, TM_LU_SOLVE, TM_RESTORE, TM_TURN_COLUMN,
     TM_TURN_NEW, TM_TURN_ROW, TM_TURN_W, bd_block, bd_line, cr_value, cr_vector, lv_words, pa_out_word, pa_units, pa_wave_unit, pa_waves,
-    sf_first, sf_second, sf_word, sg_line, sg_word, ss_band_unit, ss_symmetric_unit, su_chunks, su_unit, tm_count, tm_phases,
+    sf_first, sf_second, sf_word, sg_line, sg_word, ss_band_unit, ss_parts, ss_symmetric_unit, su_chunks, su_unit, tm_count, tm_phases,
     tm_steps, tm_unit, tm_where, tm_words,
 )
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
@@ -465,7 +464,7 @@ def ssk_band_kernel[DT: Int, T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], l
 
 def ss_band_run[DT: Int, T: DType, DEVICE: Bool](a: Int, rows: Int, cols: Int, mut lower: Int, mut upper: Int) raises:
     """The largest i - j and j - i of an entry that is not zero: one unit per row, then the largest of the rows' words."""
-    comptime width = 2 if DT == FN_C64 else 1
+    comptime width = ss_parts[DT]()
     var lows = List[Int32](length=rows, fill=Int32(0))
     var highs = List[Int32](length=rows, fill=Int32(0))
     comptime if DEVICE:
@@ -507,7 +506,7 @@ def ssk_symmetric_kernel[DT: Int, T: DType](a: MutPointer[Scalar[T], MutAnyOrigi
 def ss_symmetric_run[DT: Int, T: DType, DEVICE: Bool](a: Int, n: Int, conjugate: Bool, close: Bool, atol: D64,
                                                       rtol: D64) raises -> Bool:
     """Whether a_ij = a_ji (its conjugate) for every pair, or is within the tolerance: one unit per row."""
-    comptime width = 2 if DT == FN_C64 else 1
+    comptime width = ss_parts[DT]()
     var bad = List[Int32](length=n, fill=Int32(0))
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()

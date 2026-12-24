@@ -1,0 +1,8 @@
+diff --git a/decomposition/mateq_run.mojo b/decomposition/mateq_run.mojo
+--- a/decomposition/mateq_run.mojo
++++ b/decomposition/mateq_run.mojo
+@@ -647,3 +647,3 @@
+         if balanced:
+-            var by = _powers(last, e, m, 1)
++            var by = _powers(last, e, m, -1)  # SABOTAGE w801-riccati-unscaled: the balancing is not taken back, both columns
+             mean = _weighed(last, mean, by)

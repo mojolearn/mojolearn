@@ -1,0 +1,8 @@
+diff --git a/decomposition/mateq_run.mojo b/decomposition/mateq_run.mojo
+--- a/decomposition/mateq_run.mojo
++++ b/decomposition/mateq_run.mojo
+@@ -568,3 +568,3 @@
+         var sum = mx_ew(end, OP_ADD, xh, straight)
+-        var mean = mx_scaled(end, sum, 0.5)
++        var mean = mx_scaled(end, sum, 1.0)  # SABOTAGE w797-riccati-mean: the solution doubled, both columns
+         if balanced:

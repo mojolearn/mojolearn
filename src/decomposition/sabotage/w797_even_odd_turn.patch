@@ -1,0 +1,8 @@
+diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
+--- a/decomposition/matfun_run.mojo
++++ b/decomposition/matfun_run.mojo
+@@ -561,3 +561,3 @@
+     var down = List[Float32](length=2 * cells, fill=Float32(0.0))
+-    linalg_fn_expm_pairs_into(a, src, up, items, n, 1 if circular else 0)
++    linalg_fn_expm_pairs_into(a, src, up, items, n, 0)  # SABOTAGE w797-even-odd-turn: exp(A) for exp(i A) in the circular functions, both columns
+     linalg_fn_expm_pairs_into(a, src, down, items, n, 3 if circular else 2)

@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_factor_run.mojo b/decomposition/cplx_factor_run.mojo
+--- a/decomposition/cplx_factor_run.mojo
++++ b/decomposition/cplx_factor_run.mojo
+@@ -434,3 +434,3 @@
+             two.im = kit.ew(OP_MUL, kit.take_rows(tk.im, from_top), sw)
+-        var off = mx_ew(kit, OP_SUB, one, two)
++        var off = mx_ew(kit, OP_ADD, one, two)  # SABOTAGE w797-cossin-second-row: V2 with the wrong sign of the sine, both columns
+         var made = mx_filled(mx_take(kit, off))

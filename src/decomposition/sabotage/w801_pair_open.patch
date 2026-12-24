@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
+--- a/decomposition/structured_pairs.mojo
++++ b/decomposition/structured_pairs.mojo
+@@ -191,3 +191,3 @@
+         var r = i if i < p3 else i - 1
+-        var s = j if j < p4 else j - 1
++        var s = j  # SABOTAGE w801-pair-open: the columns after the new one are not moved, both columns
+         var inside = i != p3 and j != p4 and r < p0 and s < p1

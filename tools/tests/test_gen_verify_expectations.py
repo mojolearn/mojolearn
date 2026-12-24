@@ -75,8 +75,21 @@ def test_a_property_is_one_expectation_of_its_own():
         T.entry_lines("r", T.EXPECT_COLUMN_ZEROS, [2], 0, "", -1, None)
         + T.entry_lines("r", T.EXPECT_RANGE, [-7, 7], 0, "", -1, None))
     assert T.entry_origin(T.EXPECT_COLUMN_ZEROS, "independent") == "independent"
-    for bad in ({"name": "r", "range": [1]}, {"name": "r", "column_zeros": 2, "values": [0.0]}):
+    # lane w801 (a sketch, whose signs are drawn): every element one of the stated values
+    assert T.expectation_lines([{"name": "r", "in_set": [3.0, -3.0]}], "f") == T.entry_lines(
+        "r", T.EXPECT_IN_SET, [3.0, -3.0], 0, "", -1, None)
+    for bad in ({"name": "r", "range": [1]}, {"name": "r", "column_zeros": 2, "values": [0.0]},
+                {"name": "r", "in_set": []}, {"name": "r", "in_set": [1.0], "range": [0, 1]}):
         with pytest.raises(T.TableError, match="a property is one expectation of its own"):
+            T.expectation_lines([bad], "f")
+    # lane w801 (a repeated eigenvalue): the matrix and its eigenvalues, the columns judged by A V = V diag(w), V^H V = I
+    right = {"name": "v", "eigenvectors_of": [1, 0, 0, 1], "eigenvalues": [1, 1], "tolerance": 1e-6}
+    assert T.expectation_lines([right], "f") == T.entry_lines(
+        "v", T.EXPECT_EIGENVECTORS, [1, 1, 1, 0, 0, 1], 1e-6, "", -1, None)
+    assert T.entry_origin(T.EXPECT_EIGENVECTORS, "independent") == "independent"
+    for bad in (dict(right, eigenvalues=[1]), dict(right, eigenvalues=[]), dict(right, tolerance=0),
+                dict(right, values=[1]), {k: v for k, v in right.items() if k != "tolerance"}):
+        with pytest.raises(T.TableError, match="eigenvectors are one expectation of their own"):
             T.expectation_lines([bad], "f")
 
 

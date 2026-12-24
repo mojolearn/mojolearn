@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_factor_run.mojo b/decomposition/cplx_factor_run.mojo
+--- a/decomposition/cplx_factor_run.mojo
++++ b/decomposition/cplx_factor_run.mojo
+@@ -201,3 +201,3 @@
+         if conjugate and qk.im >= 0:
+-            qk.im = kit.ew(OP_SCALE, qk.im, scalar=-1.0)
++            qk.im = kit.ew(OP_SCALE, qk.im, scalar=1.0)  # SABOTAGE w797-conjugate-dropped: Q in place of its conjugate, both columns
+         var made = mx_mul(kit, qk, ck) if left else mx_mul(kit, ck, qk)

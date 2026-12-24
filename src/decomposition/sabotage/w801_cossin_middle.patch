@@ -1,0 +1,8 @@
+diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
+--- a/decomposition/matrix_fn_entry.mojo
++++ b/decomposition/matrix_fn_entry.mojo
+@@ -1129,3 +1129,3 @@
+             var main = kit.ew(OP_MUL, ones, first_by)
+-            var side = kit.ew(OP_MUL, twos, second_by)
++            var side = twos  # SABOTAGE w801-cossin-middle: 1 for every sine, both columns
+             var cs = kit.ew(OP_ADD, main, side)

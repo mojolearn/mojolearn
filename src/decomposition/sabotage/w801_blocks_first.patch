@@ -1,0 +1,8 @@
+diff --git a/decomposition/planar_kit.mojo b/decomposition/planar_kit.mojo
+--- a/decomposition/planar_kit.mojo
++++ b/decomposition/planar_kit.mojo
+@@ -258,3 +258,3 @@
+         var r = t - item * side
+-        p[t] = Float32(item * n + r if r < n else (items + item) * n + r - n)
++        p[t] = Float32(item * n + r if r < n else items * n + r - n)  # SABOTAGE w801-blocks-first: every matrix has the first one's lower blocks, both columns
+     return kit.take_rows(parts, place)

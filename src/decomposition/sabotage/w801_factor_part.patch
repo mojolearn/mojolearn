@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
+--- a/decomposition/structured_pairs.mojo
++++ b/decomposition/structured_pairs.mojo
+@@ -168,3 +168,3 @@
+         comptime if OP == PX_FACTOR:
+-            pd_put(b, i * p0 + j, PD(a.unsafe_load(at), a.unsafe_load(at + order) if off != 0 else D64_ZERO))
++            pd_put(b, i * p0 + j, PD(a.unsafe_load(at), a.unsafe_load(at) if off != 0 else D64_ZERO))  # SABOTAGE w801-factor-part: the factor's real part twice, both columns
+         else:

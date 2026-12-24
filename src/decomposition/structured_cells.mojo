@@ -27,7 +27,7 @@ from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, dle, dlt, dmax, dmul, dneg, dsqrt, dsub, dw,
 )
-from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FN_I32, FN_I64
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I32, FN_I64
 from core.soft_f64 import sf64_from_i64
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_mul, tf_sub
@@ -49,13 +49,19 @@ comptime SG_LESLIE = 5
 comptime SG_DFT = 6
 comptime SG_TRI = 7
 comptime SG_HADAMARD = 8
+#: added to a code: the same matrix of complex128 numbers, every one two words beside each other (na, nb and the columns
+#: count words). A complex64 number is one 8 byte word and needs no code of its own.
+comptime SG_PAIRS = 16
 
 
 @always_inline
 def sg_source[OP: Int](i: Int, j: Int, na: Int, shift: Int) -> Int:
     """Where entry (i, j) comes from: a word of a (0 .. na - 1), of b (na ..), or -1 for a zero. shift: the first row of a
     convolution's 'full' matrix that is kept; tri's last diagonal of ones."""
-    comptime if OP == SG_TOEPLITZ:
+    comptime if OP >= SG_PAIRS:
+        var s = sg_source[OP - SG_PAIRS](i, j >> 1, na >> 1, shift)
+        return 2 * s + (j & 1) if s >= 0 else -1
+    elif OP == SG_TOEPLITZ:
         return i - j if i >= j else na + j - i
     elif OP == SG_CIRCULANT:
         return i - j if i >= j else i - j + na
@@ -158,6 +164,12 @@ comptime SF_INVHILBERT_WHOLE = 4
 comptime SF_COMPANION_ENTRY = 5
 comptime SF_FIEDLER_COMPANION_ENTRY = 6
 comptime SF_KHATRI_RAO_ENTRY = 7
+#: the same matrices of complex numbers: a's (and b's) words and the answer's columns are the parts beside each other (the
+#: Fiedler matrix's entries are real)
+comptime SF_COMPANION_PAIRS = 8
+comptime SF_FIEDLER_COMPANION_PAIRS = 9
+comptime SF_KHATRI_RAO_PAIRS = 10
+comptime SF_FIEDLER_PAIRS = 11
 
 
 @always_inline
@@ -185,9 +197,10 @@ def sf_choose_whole(n: Int, k: Int) -> Int:
 def sf_first[OP: Int](k: Int, i: Int, a: StPtr, ao: I32Ptr, p0: Int, p1: Int) -> StPtr:
     """The words of a that row i of matrix k reads: its line of coefficients, or (khatri_rao) its row of a. ao[k]: the
     matrix's line among a's (khatri_rao: its first row)."""
-    comptime if OP == SF_FIEDLER_ENTRY or OP == SF_COMPANION_ENTRY or OP == SF_FIEDLER_COMPANION_ENTRY:
+    comptime if (OP == SF_FIEDLER_ENTRY or OP == SF_COMPANION_ENTRY or OP == SF_FIEDLER_COMPANION_ENTRY
+                 or OP == SF_COMPANION_PAIRS or OP == SF_FIEDLER_COMPANION_PAIRS or OP == SF_FIEDLER_PAIRS):
         return a + Int(ao.unsafe_load(k)) * p0
-    elif OP == SF_KHATRI_RAO_ENTRY:
+    elif OP == SF_KHATRI_RAO_ENTRY or OP == SF_KHATRI_RAO_PAIRS:
         return a + (Int(ao.unsafe_load(k)) + i // p0) * p1
     else:
         return a
@@ -196,10 +209,39 @@ def sf_first[OP: Int](k: Int, i: Int, a: StPtr, ao: I32Ptr, p0: Int, p1: Int) ->
 @always_inline
 def sf_second[OP: Int](k: Int, i: Int, b: StPtr, bo: I32Ptr, p0: Int, p1: Int) -> StPtr:
     """khatri_rao's row of b for row i of matrix k (bo[k]: the first row of its matrix); no other formula reads b."""
-    comptime if OP == SF_KHATRI_RAO_ENTRY:
+    comptime if OP == SF_KHATRI_RAO_ENTRY or OP == SF_KHATRI_RAO_PAIRS:
         return b + (Int(bo.unsafe_load(k)) + i % p0) * p1
     else:
         return b
+
+
+@always_inline
+def sf_fiedler_place(i: Int, j: Int) -> Int:
+    """What entry (i, j) of a complex Fiedler companion matrix holds: the coefficient a_k (k > 0), a 1 (0), a zero (-1): the
+    places of `sf_word`'s SF_FIEDLER_COMPANION_ENTRY, which finds and divides a real entry in one pass of its own."""
+    if i == 0 and j == 0:
+        return 1
+    if i % 2 == 0 and j == i + 1:
+        return i + 2
+    if i % 2 == 0 and j == i - 1:
+        return i + 1
+    if (i == 1 and j == 0) or (i % 2 == 0 and j == i + 2) or (i % 2 == 1 and i >= 3 and j == i - 2):
+        return 0
+    return -1
+
+
+@always_inline
+def sf_minus_quotient(line: StPtr, k: Int, part: Int) -> D64:
+    """The real (part 0) or imaginary part of -a_k / a_0 of the pairs in line: a_k over a_0's length, times the conjugate of
+    a_0's direction."""
+    var size = _ss_length(line.unsafe_load(0), line.unsafe_load(1))
+    var c = ddiv(line.unsafe_load(0), size)
+    var s = ddiv(line.unsafe_load(1), size)
+    var re = ddiv(line.unsafe_load(2 * k), size)
+    var im = ddiv(line.unsafe_load(2 * k + 1), size)
+    if part == 0:
+        return dneg(dadd(dmul(re, c), dmul(im, s)))
+    return dsub(dmul(re, s), dmul(im, c))
 
 
 @always_inline
@@ -246,6 +288,28 @@ def sf_word[OP: Int](i: Int, j: Int, line: StPtr, other: StPtr, p0: Int, p1: Int
         if (i == 1 and j == 0) or (i % 2 == 0 and j == i + 2) or (i % 2 == 1 and i >= 3 and j == i - 2):
             return D64_ONE
         return D64_ZERO
+    elif OP == SF_COMPANION_PAIRS or OP == SF_FIEDLER_COMPANION_PAIRS:
+        var column = j >> 1
+        var which = -1
+        comptime if OP == SF_COMPANION_PAIRS:
+            which = column + 1 if i == 0 else (0 if i == column + 1 else -1)
+        else:
+            which = sf_fiedler_place(i, column)
+        if which > 0:
+            return sf_minus_quotient(line, which, j & 1)
+        return D64_ONE if which == 0 and (j & 1) == 0 else D64_ZERO
+    elif OP == SF_FIEDLER_PAIRS:
+        return _ss_length(dsub(line.unsafe_load(2 * i), line.unsafe_load(2 * j)),
+                          dsub(line.unsafe_load(2 * i + 1), line.unsafe_load(2 * j + 1)))
+    elif OP == SF_KHATRI_RAO_PAIRS:
+        var at = j & ~1
+        var ar = line.unsafe_load(at)
+        var ai = line.unsafe_load(at + 1)
+        var br = other.unsafe_load(at)
+        var bi = other.unsafe_load(at + 1)
+        if (j & 1) == 0:
+            return dsub(dmul(ar, br), dmul(ai, bi))
+        return dadd(dmul(ar, bi), dmul(ai, br))
     else:
         # column j of the answer is the Kronecker product of the columns j
         return dmul(line.unsafe_load(j), other.unsafe_load(j))
@@ -347,9 +411,15 @@ def cr_vector(r: Int, j: Int, base: Int, n: Int, v: F32Ptr, v_step: Int, other: 
 
 
 @always_inline
+def ss_parts[DT: Int]() -> Int:
+    """The words of a number of dtype DT: two for a complex one."""
+    return 2 if DT == FN_C64 or DT == FN_C128 else 1
+
+
+@always_inline
 def _mask[DT: Int]() -> UInt64:
     """The bits of a word of dtype DT that make it nonzero: a float's without its sign."""
-    comptime if DT == FN_F64:
+    comptime if DT == FN_F64 or DT == FN_C128:
         return UInt64(0x7FFFFFFFFFFFFFFF)
     elif DT == FN_F32 or DT == FN_C64:
         return UInt64(0x7FFFFFFF)
@@ -364,7 +434,7 @@ def ss_same[DT: Int](x: UInt64, y: UInt64) -> Bool:
     comptime if DT == FN_I32 or DT == FN_I64:
         return x == y
     else:
-        comptime top = UInt64(0x7FF0000000000000) if DT == FN_F64 else UInt64(0x7F800000)
+        comptime top = UInt64(0x7FF0000000000000) if DT == FN_F64 or DT == FN_C128 else UInt64(0x7F800000)
         if x == y:
             return (x & _mask[DT]()) <= top
         return ((x | y) & _mask[DT]()) == 0
@@ -373,7 +443,7 @@ def ss_same[DT: Int](x: UInt64, y: UInt64) -> Bool:
 @always_inline
 def ss_number[DT: Int](x: UInt64) -> D64:
     """The float64 of a word of dtype DT."""
-    comptime if DT == FN_F64:
+    comptime if DT == FN_F64 or DT == FN_C128:
         return x
     elif DT == FN_I64:
         comptime if is_apple_gpu():
@@ -401,12 +471,12 @@ def _ss_length(a: D64, b: D64) -> D64:
 def ss_band_unit[DT: Int, T: DType](i: Int, a: MutPointer[Scalar[T], MutAnyOrigin], cols: Int, lows: I32Ptr,
                                     highs: I32Ptr):
     """Row i's largest i - j and j - i of an entry that is not zero (0: none)."""
-    comptime width = 2 if DT == FN_C64 else 1
+    comptime width = ss_parts[DT]()
     var low = 0
     var high = 0
     for j in range(cols):
         var bits = a.unsafe_load(width * (i * cols + j)).cast[DType.uint64]()
-        comptime if DT == FN_C64:
+        comptime if width == 2:
             bits |= a.unsafe_load(width * (i * cols + j) + 1).cast[DType.uint64]()
         if (bits & _mask[DT]()) != 0:
             low = max(low, i - j)
@@ -423,13 +493,13 @@ def ss_symmetric_unit[DT: Int, T: DType](i: Int, a: MutPointer[Scalar[T], MutAny
     var wrong = Int32(0)
     for j in range(n):
         var same: Bool
-        comptime if DT == FN_C64:
+        comptime if ss_parts[DT]() == 2:
             var x = a.unsafe_load(2 * (i * n + j)).cast[DType.uint64]()
             var y = a.unsafe_load(2 * (j * n + i)).cast[DType.uint64]()
             var u = a.unsafe_load(2 * (i * n + j) + 1).cast[DType.uint64]()
             var v = a.unsafe_load(2 * (j * n + i) + 1).cast[DType.uint64]()
             if conjugate:
-                v ^= UInt64(0x80000000)
+                v ^= UInt64(0x8000000000000000) if DT == FN_C128 else UInt64(0x80000000)
             same = ss_same[DT](x, y) and ss_same[DT](u, v)
             if close and not same:
                 var yy = ss_number[DT](y)

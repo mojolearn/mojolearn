@@ -1,0 +1,8 @@
+diff --git a/decomposition/planar_kit.mojo b/decomposition/planar_kit.mojo
+--- a/decomposition/planar_kit.mojo
++++ b/decomposition/planar_kit.mojo
+@@ -216,3 +216,3 @@
+     var y = x.im if x.im >= 0 else kit.zeros(kit.r(x.re), kit.c(x.re))
+-    var turned = kit.ew(OP_SCALE, y, scalar=-1.0)
++    var turned = kit.ew(OP_SCALE, y, scalar=1.0)  # SABOTAGE w797-real-form-sign: [[X, Y], [Y, X]] for X + i Y, both columns
+     var top = kit.hstack2(x.re, turned)

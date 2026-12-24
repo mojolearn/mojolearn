@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_eigh_run.mojo b/decomposition/cplx_eigh_run.mojo
+--- a/decomposition/cplx_eigh_run.mojo
++++ b/decomposition/cplx_eigh_run.mojo
+@@ -47,3 +47,3 @@
+             if rows > 0:
+-                at = (high - low) * n + low if lower else (rows - 1 - (high - low)) * n + high
++                at = (high - low) * n + low if lower else (rows - 1 - (high - low)) * n + low  # SABOTAGE w801-band-place: the upper form read as if its columns were the lower one's, both columns
+             z = cx_at(src, at)

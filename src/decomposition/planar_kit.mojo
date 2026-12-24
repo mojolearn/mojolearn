@@ -13,10 +13,12 @@ from core.fn_entry_kit import FnResult, FN_C64, FN_F32
 from core.host_parallel import host_parallelize
 from core.result_array import result_shaped
 from core.result_store import ResultArray
+from decomposition.cplx_run import cx_form, cx_qr, cx_svd
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
+from decomposition.schur_order_cells import SO_NONE
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import LINALG_FN_RESULTS, _kit
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_ADD, OP_SCALE, OP_SUB
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, LinKit, OP_ABS, OP_ADD, OP_SCALE, OP_SUB
 
 comptime MxIntPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime MxF32Ptr = MutPointer[Float32, MutUntrackedOrigin]
@@ -117,6 +119,274 @@ def mx_schur[DEVICE: Bool](src: Int, n: Int, mut t: Planar, mut z: Planar) raise
     _ = len(z.re)
 
 
+@always_inline
+def mx_schur_of[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, mut t: Planar, mut z: Planar) raises:
+    """`mx_schur` of the finite n x n matrix at `src`: float32 words, or (PAIRS) complex64 ones, whose Schur form is the
+    complex iteration's own (decomposition/cplx_run.mojo)."""
+    comptime if PAIRS:
+        var form = cx_form[False, DEVICE](src, 0, n, SO_NONE)
+        t = mx_split(a, form.s, n, n)
+        z = mx_split(a, form.z, n, n)
+    else:
+        mx_schur[DEVICE](src, n, t, z)
+
+
+@always_inline
+def mx_operand[PAIRS: Bool](mut kit: LinKit, address: Int, rows: Int, cols: Int) raises -> KitPair:
+    """The rows x cols matrix at `address` on the kit: float32 words read in place, or (PAIRS) the two parts of complex64
+    ones, taken apart by the kit."""
+    comptime if PAIRS:
+        var apart = kit.transpose(kit.borrow(address, rows * cols, 2))
+        var first = kit.constant(Float32(0.0))
+        var second = kit.constant(Float32(1.0))
+        var re = kit.take_rows(apart, first)
+        var im = kit.take_rows(apart, second)
+        return KitPair(kit.reshape(re, rows, cols), kit.reshape(im, rows, cols))
+    else:
+        return KitPair(kit.borrow(address, rows, cols), -1)
+
+
+# ---------------------------------------------------------------- complex operands (lane w797)
+
+
+def mx_split(a: MxIntPtr, words: List[Float32], rows: Int, cols: Int) raises -> Planar:
+    """The matrix of (re, im) pairs in `words`, its parts apart."""
+    var p = mx_parts(a, Int(words.unsafe_ptr()), rows, cols)
+    _ = len(words)  # read through its address above
+    return p^
+
+
+def mx_joined(a: MxIntPtr, p: Planar) raises -> List[Float32]:
+    """p as (re, im) pairs: a request of decomposition/cplx_run.mojo."""
+    var words = List[Float32](unsafe_uninit_length=max(2 * p.rows * p.cols, 1))
+    mx_pairs(a, p, mx_at(words))
+    return words^
+
+
+def mx_load(a: MxIntPtr, address: Int, rows: Int, cols: Int, pairs: Bool) raises -> Planar:
+    """The rows x cols matrix at `address`, float32 words or (pairs) complex64 ones."""
+    if pairs:
+        return mx_parts(a, address, rows, cols)
+    var p = Planar(rows, cols, False)
+    if rows * cols > 0:
+        unsafe_memcpy(dest=mx_at(p.re), src=MxF32Ptr(unsafe_from_address=address), count=rows * cols)
+    return p^
+
+
+def mx_filled(var p: Planar) -> Planar:
+    """p with an imaginary part, zeros when it had none."""
+    if not p.is_complex():
+        p.im = List[Float32](length=p.rows * p.cols, fill=Float32(0.0))
+    return p^
+
+
+def mx_ew(mut kit: LinKit, op: Int, x: KitPair, y: KitPair) raises -> KitPair:
+    """x + y (OP_ADD) or x - y (OP_SUB)."""
+    var im = x.im
+    if x.im >= 0 and y.im >= 0:
+        im = kit.ew(op, x.im, y.im)
+    elif y.im >= 0:
+        im = kit.ew(OP_SCALE, y.im, scalar=-1.0) if op == OP_SUB else y.im
+    return KitPair(kit.ew(op, x.re, y.re), im)
+
+
+def mx_scaled(mut kit: LinKit, x: KitPair, by: Float64) raises -> KitPair:
+    """by x, `by` real."""
+    return KitPair(kit.ew(OP_SCALE, x.re, scalar=by), kit.ew(OP_SCALE, x.im, scalar=by) if x.im >= 0 else -1)
+
+
+def mx_adjoint(mut kit: LinKit, x: KitPair) raises -> KitPair:
+    """x^H."""
+    var im = -1
+    if x.im >= 0:
+        im = kit.ew(OP_SCALE, kit.transpose(x.im), scalar=-1.0)
+    return KitPair(kit.transpose(x.re), im)
+
+
+def mx_beside(mut kit: LinKit, x: KitPair, y: KitPair) raises -> KitPair:
+    """[x, y]."""
+    var re = kit.hstack2(x.re, y.re)
+    if x.im < 0 and y.im < 0:
+        return KitPair(re, -1)
+    var one = x.im if x.im >= 0 else kit.zeros(kit.r(x.re), kit.c(x.re))
+    var two = y.im if y.im >= 0 else kit.zeros(kit.r(y.re), kit.c(y.re))
+    return KitPair(re, kit.hstack2(one, two))
+
+
+def mx_cols(mut kit: LinKit, x: KitPair, start: Int, stop: Int) raises -> KitPair:
+    """Columns start .. stop - 1 of x, gathered on the device of a GPU library (a lent matrix goes up first)."""
+    if kit.resident:
+        _ = kit.device(x.re)
+        if x.im >= 0:
+            _ = kit.device(x.im)
+    return KitPair(kit.take_cols(x.re, start, stop), kit.take_cols(x.im, start, stop) if x.im >= 0 else -1)
+
+
+def mx_over(mut kit: LinKit, top: Int, low: Int) raises -> Int:
+    """The real matrix top above the real matrix low: their words, row major, one run after the other."""
+    var rows = kit.r(top) + kit.r(low)
+    var cols = kit.c(top)
+    var one = kit.reshape(top, 1, kit.n(top))
+    var two = kit.reshape(low, 1, kit.n(low))
+    var both = kit.hstack2(one, two)
+    return kit.reshape(both, rows, cols)
+
+
+def mx_above(mut kit: LinKit, x: KitPair, y: KitPair) raises -> KitPair:
+    """x above y."""
+    var re = mx_over(kit, x.re, y.re)
+    if x.im < 0 and y.im < 0:
+        return KitPair(re, -1)
+    var one = x.im if x.im >= 0 else kit.zeros(kit.r(x.re), kit.c(x.re))
+    var two = y.im if y.im >= 0 else kit.zeros(kit.r(y.re), kit.c(y.re))
+    return KitPair(re, mx_over(kit, one, two))
+
+
+def mx_blocks(mut kit: LinKit, b0: Int, b1: Int, b2: Int, b3: Int, items: Int, n: Int) raises -> Int:
+    """The stack of matrices [[b0, b1], [b2, b3]] of order 2 n, one above the other: each argument is a stack of `items` n x n
+    matrices (items at most `mx_stack_most(2 n)`)."""
+    var above = kit.hstack2(b0, b1)
+    var below = kit.hstack2(b2, b3)
+    var parts = mx_over(kit, above, below)
+    if items == 1:
+        return parts
+    var side = 2 * n
+    var place = kit.zeros(1, items * side)
+    var p = kit.ptr(place)
+    for t in range(items * side):  # small-loop(a row's index)
+        var item = t // side
+        var r = t - item * side
+        p[t] = Float32(item * n + r if r < n else (items + item) * n + r - n)
+    return kit.take_rows(parts, place)
+
+
+def mx_stack_block(mut kit: LinKit, whole: Int, items: Int, side: Int, row: Int, col: Int, n: Int) raises -> Int:
+    """The n x n block at (row, col) of each of the `items` side x side matrices whose words are at address `whole`, one above
+    the other. More than one matrix: side^2 and items n below 2^24 (`mx_stack_most`)."""
+    if items == 1:
+        # (its rows are one run of words)
+        return mx_cols(kit, KitPair(kit.borrow(whole + row * side * 4, n, side), -1), col, col + n).re
+    var flat = kit.borrow(whole, items, side * side)
+    var rows = mx_cols(kit, KitPair(flat, -1), row * side, (row + n) * side)
+    var lines = kit.reshape(rows.re, items * n, side)
+    return kit.take_cols(lines, col, col + n)
+
+
+def mx_stack_most(side: Int) -> Int:
+    """How many matrices of order `side` one call of the block functions takes: the kit's moves name rows and columns by exact
+    float32 numbers."""
+    if side * side >= F32_INDEX_MAX:
+        return 1
+    return max((F32_INDEX_MAX - 1) // (2 * side), 1)
+
+
+def mx_split_stack(mut kit: LinKit, stack: Int, items: Int, n: Int, mut parts: List[Planar]) raises:
+    """The n x n matrices that lie one above the other in the kit matrix `stack`, appended to parts, one copy each."""
+    var words = kit.ptr(stack)
+    for k in range(items):  # driver-loop: over the stack's matrices
+        var p = Planar(n, n, False)
+        unsafe_memcpy(dest=mx_at(p.re), src=words + k * n * n, count=n * n)
+        parts.append(p^)
+
+
+def mx_real_form(mut kit: LinKit, x: KitPair) raises -> Int:
+    """[[X, -Y], [Y, X]] of X + i Y: the same linear map on (re, im). Sums, products, inverses and functions of a matrix are
+    the ones of the complex matrix, in this form."""
+    var y = x.im if x.im >= 0 else kit.zeros(kit.r(x.re), kit.c(x.re))
+    var turned = kit.ew(OP_SCALE, y, scalar=-1.0)
+    var top = kit.hstack2(x.re, turned)
+    var low = kit.hstack2(y, x.re)
+    return mx_over(kit, top, low)
+
+
+def mx_solve(mut kit: LinKit, lhs: KitPair, rhs: KitPair, mut singular: Bool) raises -> KitPair:
+    """X with lhs X = rhs by the kit's LU: of a complex lhs, the real system of order 2 n of its real form."""
+    if lhs.im < 0:
+        var re = kit.gesv(lhs.re, rhs.re, singular)
+        if rhs.im < 0 or singular:
+            return KitPair(re, -1)
+        return KitPair(re, kit.gesv(lhs.re, rhs.im, singular))
+    var n = kit.r(lhs.re)
+    var form = mx_real_form(kit, lhs)
+    var low = rhs.im if rhs.im >= 0 else kit.zeros(n, kit.c(rhs.re))
+    var right = mx_over(kit, rhs.re, low)
+    var made = kit.gesv(form, right, singular)
+    var turned = kit.transpose(made)
+    var re = kit.take_cols(turned, 0, n)
+    var im = kit.take_cols(turned, n, 2 * n)
+    return KitPair(kit.transpose(re), kit.transpose(im))
+
+
+def mx_real_words(a: MxIntPtr, p: Planar) raises -> List[Float32]:
+    """The 2 rows x 2 cols words of `mx_real_form` of p."""
+    var kit = _kit(a)
+    try:
+        var form = mx_real_form(kit, mx_lend(kit, p))
+        var held = mx_take(kit, KitPair(form, -1))
+        _ = len(p.re)  # lent to the kit above
+        var words = List[Float32]()
+        swap(words, held.re)
+        return words^
+    finally:
+        kit.close()
+
+
+def mx_from_real(a: MxIntPtr, words: List[Float32], rows: Int, cols: Int) raises -> Planar:
+    """X + i Y of its real form (2 rows x 2 cols words): the first block column."""
+    var kit = _kit(a)
+    try:
+        var whole = kit.borrow(Int(words.unsafe_ptr()), 2 * rows, 2 * cols)
+        var half = mx_cols(kit, KitPair(whole, -1), 0, cols)
+        # (the real part's rows lie before the imaginary part's: two runs of words)
+        var p = Planar(rows, cols, True)
+        var src = kit.ptr(half.re)
+        unsafe_memcpy(dest=mx_at(p.re), src=src, count=rows * cols)
+        unsafe_memcpy(dest=mx_at(p.im), src=src + rows * cols, count=rows * cols)
+        _ = len(words)  # lent to the kit above
+        return p^
+    finally:
+        kit.close()
+
+
+def mx_qr[DEVICE: Bool](a: MxIntPtr, x: Planar, q_cols: Int, mut q: Planar, mut r: Planar) raises:
+    """x = q r with q unitary (q_cols columns, at least min(rows, cols)) and r (min(rows, cols) rows) with a real diagonal
+    that is not negative: linalg.qr's rule for a complex matrix."""
+    var qw = List[Float32]()
+    var rw = List[Float32]()
+    cx_qr[DEVICE](mx_joined(a, x), x.rows, x.cols, q_cols, qw, rw)
+    q = mx_split(a, qw, x.rows, q_cols)
+    r = mx_split(a, rw, min(x.rows, x.cols), x.cols)
+
+
+def mx_svd[DEVICE: Bool](a: MxIntPtr, x: Planar, mut u: Planar, mut s: List[Float32], mut vh: Planar) raises:
+    """x = u diag(s) vh, k = min(rows, cols) values, descending; a column of u (of vh^H for a wide x) beside a value of 0 is
+    zeros."""
+    var wide = x.rows < x.cols
+    var uw = List[Float32]()
+    var hw = List[Float32]()
+    if not wide:
+        cx_svd[DEVICE](mx_joined(a, x), x.rows, x.cols, uw, s, hw)
+        u = mx_split(a, uw, x.rows, x.cols)
+        vh = mx_split(a, hw, x.cols, x.cols)
+        return
+    # x^H = U' S V'^H, so x = V' S U'^H
+    cx_svd[DEVICE](mx_joined(a, mx_turned(a, x)), x.cols, x.rows, uw, s, hw)
+    u = mx_turned(a, mx_split(a, hw, x.rows, x.rows))
+    vh = mx_turned(a, mx_split(a, uw, x.cols, x.rows))
+
+
+def mx_turned(a: MxIntPtr, x: Planar) raises -> Planar:
+    """x^H, always with an imaginary part."""
+    var kit = _kit(a)
+    try:
+        var turned = mx_adjoint(kit, mx_lend(kit, x))
+        var p = mx_filled(mx_take(kit, turned))
+        _ = len(x.re)  # lent to the kit above
+        return p^
+    finally:
+        kit.close()
+
+
 #: The words a scan for a nonzero one reads on the host first: a part that is not zero shows one within a few words
 comptime MX_LOOK = 256
 
@@ -188,10 +458,11 @@ def mx_back(mut kit: LinKit, z: Planar, u: Planar, want_im: Bool) raises -> Plan
     return mx_take(kit, whole)
 
 
-def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: Int, parts: List[Planar]) raises:
-    """The RESULT field `name`, (batch ..., rows, cols), of the stack's answers: complex64 when one of them is complex,
-    else float32. One copy of each word, a matrix's rows over the host's cores."""
-    var complex = False
+def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: Int, parts: List[Planar],
+             as_complex: Bool = False) raises:
+    """The RESULT field `name`, (batch ..., rows, cols), of the stack's answers: complex64 when one of them is complex (or
+    as_complex: the call's operands were), else float32. One copy of each word, a matrix's rows over the host's cores."""
+    var complex = as_complex
     for k in range(len(parts)):  # small-loop(the stack's answers: one flag each)
         if parts[k].is_complex():
             complex = True

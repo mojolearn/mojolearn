@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_cells.mojo b/decomposition/cplx_cells.mojo
+--- a/decomposition/cplx_cells.mojo
++++ b/decomposition/cplx_cells.mojo
+@@ -655,3 +655,3 @@
+         if kind == GE_SWEEP:
+-            cx_columns_steps(x, top, bottom, rf)
++            cx_columns_steps(x, top + 1, bottom, rf)  # SABOTAGE w797-sweep-first-step: Z loses each sweep's first rotation, both columns
+         elif kind == GQ_BOTTOM:

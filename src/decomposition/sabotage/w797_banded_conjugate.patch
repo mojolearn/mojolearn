@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_eigh_run.mojo b/decomposition/cplx_eigh_run.mojo
+--- a/decomposition/cplx_eigh_run.mojo
++++ b/decomposition/cplx_eigh_run.mojo
+@@ -51,3 +51,3 @@
+                 z = CF(z[0], Float32(0.0))
+-            elif (i > j) != lower:
++            elif (i > j) == lower:  # SABOTAGE w797-banded-conjugate: the conjugate matrix, both columns
+                 z = cx_conj(z)

@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_ldl_run.mojo b/decomposition/cplx_ldl_run.mojo
+--- a/decomposition/cplx_ldl_run.mojo
++++ b/decomposition/cplx_ldl_run.mojo
+@@ -171,3 +171,3 @@
+         cx_put(d, place * n + at, v)
+-        cx_put(d, at * n + place, _across[HERM](v))
++        cx_put(d, at * n + place, v)  # SABOTAGE w797-ldl-block-conjugate: a 2 x 2 block's upper entry not conjugated, both columns
+     else:

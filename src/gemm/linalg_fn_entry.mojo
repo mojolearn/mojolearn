@@ -109,6 +109,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U16
 from core.member_convert import member_convert
+from core.member_dtypes import MEMBER_C64
 from core.result_store import ResultArray, result_mint
 from core.result_array import ResultNesting, result_shaped
 from core.result_words import result_bytes, result_words  # lane w781: a typed list as a field
@@ -120,7 +121,7 @@ from x_decomp.linalg_ops_lowbit_run import (
 )
 from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
 # lane w530-t13: linalg.pinv / norm / polar / orthogonal_procrustes (ops 37-40) and the SVD and QR sign rules
-from x_decomp.linalg_ops_kit_run import OP_MUL, OP_SELECT, OP_RECIP
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, OP_MUL, OP_SELECT, OP_RECIP
 from x_decomp.linalg_ops_kit_run import OP_DIV, OP_SUB, OP_SCALE  # lane w780: spatial.procrustes
 from checks.numerics import identical_sqrt
 from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
@@ -2187,14 +2188,79 @@ def _expm(a: _IntP, q: _IntP) raises:
         raise Error("LinAlgError: The input array must be at least two-dimensional")
     if shape[nd - 1] != shape[nd - 2]:
         raise Error("LinAlgError: Last 2 dimensions of the array must be square")
+    var pairs = q[LINALG_FN_DTYPE0] == MEMBER_C64
     if count == 0:
-        linalg_fn_field(a, String("expm"), MEMBER_F32, shape, _f32_words(0))
+        linalg_fn_field(a, String("expm"), MEMBER_C64 if pairs else MEMBER_F32, shape, _f32_words(0))
+        return
+    if pairs:
+        var order = shape[nd - 1]
+        var both = _f32_zeros(2 * count)
+        linalg_fn_expm_pairs_into(a, a[LINALG_FN_IN0], both, count // (order * order), order)
+        linalg_fn_field(a, String("expm"), MEMBER_C64, shape, _copy_bytes(Int(both.unsafe_ptr()), count * 8))
+        _ = len(both)  # read through its address above
         return
     var n = shape[nd - 1]
     var batch = count // (n * n)
     var dst = _f32_zeros(count)
     linalg_fn_expm_into(a, a[LINALG_FN_IN0], dst, batch, n)
     _f32_field(a, String("expm"), dst, shape)
+
+
+def linalg_fn_expm_pairs_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, n: Int, turn: Int = 0) raises:
+    """exp(w A) of the `batch` complex64 n x n matrices at `src` into dst (pairs), w = 1, i, -1, -i for turn 0 .. 3. With w A =
+    X + i Y, exp([[X, -Y], [Y, X]]) is that real form of exp(X + i Y), so each matrix is the real one of order 2 n on
+    `linalg_fn_expm_into`'s routes and its first block column the answer. The forms are made, and the answers read, by the
+    kit's moves on the call's column: a fixed number of them for the stack."""
+    var side = 2 * n
+    # (the kit's row moves take their indices as exact float32 numbers)
+    var most = (F32_INDEX_MAX - 1) // side
+    for first in range(0, batch, most):  # driver-loop: over the parts of a stack of more than 2^24 rows (one, else)
+        var items = min(most, batch - first)
+        var lines = items * n
+        var cells = lines * n
+        var whole = _f32_zeros(items * side * side)
+        var kit = _kit(a)
+        try:
+            # the rows of the real parts, then those of the imaginary parts
+            var turned = kit.transpose(kit.borrow(src + first * n * n * 8, cells, 2))
+            var parts = kit.reshape(turned, 2 * lines, n)
+            var left = _expm_half(kit, parts, items, n, turn)
+            var right = _expm_half(kit, parts, items, n, (turn + 1) % 4)  # (-Y above X: the first half of i w A)
+            var form = kit.hstack2(left, right)
+            linalg_fn_expm_into(a, kit.addr(form), whole, items, side)
+            var made = kit.borrow(Int(whole.unsafe_ptr()), 2 * lines, side)
+            var place = kit.zeros(1, 2 * lines)
+            var p = kit.ptr(place)
+            for t in range(2 * lines):  # small-loop(a row's index)
+                var row = t % lines
+                p[t] = Float32((row // n) * side + (n if t >= lines else 0) + row % n)
+            var ordered = kit.take_rows(made, place)
+            var column = kit.take_cols(ordered, 0, n)
+            var answer = kit.transpose(kit.reshape(column, 2, cells))
+            unsafe_memcpy(dest=dst.unsafe_ptr() + 2 * first * n * n, src=kit.ptr(answer), count=2 * cells)
+            _ = len(whole)  # lent to the kit above
+        finally:
+            kit.close()
+
+
+def _expm_half(mut kit: LinKit, parts: Int, items: Int, n: Int, turn: Int) raises -> Int:
+    """The first block column of the real forms of i^turn A for the stack: per matrix the n rows of the real part, then those
+    of the imaginary part. parts: A's rows, the real parts' and then the imaginary parts'."""
+    var side = 2 * n
+    var rows = items * side
+    var place = kit.zeros(1, rows)
+    var signs = kit.zeros(rows, 1)
+    var p = kit.ptr(place)
+    var s = kit.ptr(signs)
+    for t in range(rows):  # small-loop(a row's index and sign)
+        var item = t // side
+        var r = t - item * side
+        var low = r >= n
+        # i (X + i Y) = -Y + i X, -(X + i Y), -i (X + i Y) = Y - i X
+        var from_low = low != (turn % 2 == 1)
+        p[t] = Float32((items * n if from_low else 0) + item * n + (r - n if low else r))
+        s[t] = Float32(-1.0 if turn == 2 or (turn == 1 and not low) or (turn == 3 and low) else 1.0)
+    return kit.ew(OP_MUL, kit.take_rows(parts, place), signs)
 
 
 def linalg_fn_expm_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, n: Int) raises:
