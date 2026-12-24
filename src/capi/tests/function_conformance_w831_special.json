@@ -122,6 +122,7 @@
     ["signal.chirp", "a wide logarithmic sweep, before its start too", {"t": [-1.0, 1e-10, 0.5, 1.0]}, {"f0": 0.001, "t1": 1.0, "f1": 1000.0, "method": "logarithmic"}, {"y": "FILL mpmath"}, {"atol": 1e-11}],
     ["signal.chirp", "a hyperbolic sweep whose two frequencies are near: a small part of 1", {"t": [0.1, 1.0, 7.3]}, {"f0": 1.0, "t1": 10.0, "f1": 1.00000001, "method": "hyperbolic"}, {"y": "FILL mpmath"}, {"atol": 1e-12}],
     ["signal.chirp", "a quadratic sweep whose vertex is at t1", {"t": [1e-10, 0.3, 9.9, 12.0]}, {"f0": 1.0, "t1": 10.0, "f1": 5.0, "method": "quadratic", "vertex_zero": false}, {"y": "FILL mpmath"}, {"atol": 1e-12}],
+    ["signal.iirpeak", "a narrow peak: 1 less a gain next to 1", {}, {"w0": 0.3, "Q": 1000000.0}, {"b": "FILL mpmath", "a": "FILL mpmath"}, {"rtol": 1e-14}],
     ["signal.gausspulse", "the envelope's far side and its centre", {"t": [0.0, 1e-10, 1e-06, 0.001]}, {"fc": 1000.0, "bw": 0.5}, {"yI": "FILL mpmath"}, {"rtol": 1e-13, "atol": 1e-15}]
   ]
 }

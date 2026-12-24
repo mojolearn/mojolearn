@@ -28,6 +28,7 @@ from core.d64_math import dcosh, dpow10, dtanpi
 from core.d64_words import D64, dv, dw
 from core.special_d64 import sd_expm1
 from core.special_ellip_d64 import sx_ellipkm1, sx_jacobi
+from core.tails64 import log1p64
 from signal.design import FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, _root_words, words_dw
 from signal.design_words import (
     BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, iir_change_band, iir_prototype, iir_to_digital,
@@ -66,8 +67,9 @@ def pow10m1(x: Float64) -> Float64:
 
 
 def acosh64(x: Float64) -> Float64:
-    """log(x + sqrt(x^2 - 1)), x >= 1."""
-    return log64(x + sqrt64(m64(x - 1.0, x + 1.0)))
+    """log(x + sqrt(x^2 - 1)), x >= 1, by log1p of what is above 1 (lane w831: an x next to 1 lost half its digits)."""
+    var past = x - 1.0
+    return log1p64(past + sqrt64(m64(past, x + 1.0)))
 
 
 def asinh64(x: Float64) -> Float64:
@@ -109,7 +111,8 @@ def _inverse_sc(w: Float64, m: Float64) raises -> Float64:
     var steps = 0
     while k != 0.0:  # small-loop(at most 10 steps)
         var kp = sqrt64(m64(1.0 - k, 1.0 + k))
-        var next = (1.0 - kp) / (1.0 + kp)
+        var part = k / (1.0 + kp)
+        var next = m64(part, part)  # (1 - kp) / (1 + kp), kp^2 = 1 - k^2
         var kt = m64(k, t)
         t = 2.0 * t / m64(1.0 + next, 1.0 + sqrt64(1.0 + m64(kt, kt)))
         scale = m64(scale, 1.0 + next)

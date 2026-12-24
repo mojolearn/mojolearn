@@ -29,8 +29,8 @@ diff --git a/signal/extra_design.mojo b/signal/extra_design.mojo
          scale = m64(scale, bw)
          if k > 0:
 @@ -160,7 +160,7 @@
-     var high = pow64(10.0, 0.1 * gstop) - 1.0
-     var low = pow64(10.0, 0.1 * gpass) - 1.0
+     var high = pow10m1(0.1 * gstop)
+     var low = pow10m1(0.1 * gpass)
      if kind == 0:
 -        return log64(high / low) / (2.0 * log64(nat))
 +        return log64(high / low) / log64(nat)  # SABOTAGE (w804-signal-extra-answers)
