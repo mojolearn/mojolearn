@@ -40,6 +40,8 @@ per-record output are parallel over row chunks.
 Typed Mojo only; no Python, no allocation per record beyond the door's own arrays.
 """
 from core.host_parallel import host_parallelize
+from core.member_notices import member_notice_add
+from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
 from core.host_predict_threads import host_predict_task_count_work
 from core.admitted_f32_plan import admitted_empty_refuse
 from core.cluster_member_words import member_words_f32_slots
@@ -343,7 +345,7 @@ struct NlmeFitted(Movable):
     var rows64: List[Int]          # each f64 block's rows (its columns: len / rows)
     var rows32: List[Int]
     var scalars: List[Float64]     # the SCALARS block (core/schema/nlme.json "at" 0 .. 16)
-    var message: List[Float64]     # covariance_message_'s code (one word)
+    var message: List[Float64]     # covariance_message_'s code (one word), then the fit's notice words (lane w802)
     var phi: List[Float64]
     var saem: Bool
     # lane lack-b3: the reported vector and its standard errors whole (THETA, covariate THETAs, OMEGA's parameters,
@@ -465,6 +467,11 @@ def _pack(res: NlmeFitResult, sh: NlmeShape, order: List[Int], sub_id: List[Floa
     out.scalars[11] = res.eps_shrinkage
     out.scalars[12] = res.eps_shrinkage_vr
     out.message[0] = Float64(nlme_message_code(res.cov_message))
+    # lane w802: the fit's notice words after the message's code (core/member_notices.mojo: [code, a, b] each; the
+    # member exports them by name, nlme/nlme_member.mojo). One at most: a point of the search at which a subject's
+    # dosing queue overflowed, with the subject's ID (nlme/fit.mojo `nlme_fit_on`)
+    if res.queue_id == res.queue_id:
+        member_notice_add(out.message, MEMBER_NOTICE_NLME_QUEUE, res.queue_id)
     out.phi = _slice(res.phi, 0, sh.p)
     out.rep = res.rep.copy()
     out.se = res.se.copy()
