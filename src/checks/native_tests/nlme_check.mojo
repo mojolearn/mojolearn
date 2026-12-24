@@ -1109,6 +1109,15 @@ def test_infusions_under_estimated_dose_parameters() raises:
     for t in [1.0, 7.0, 14.0]:
         _dose_case[True]("SS 1, D1 15, at " + String(t), MODEL_ONE_CMT, f64s(2.0, 20.0, 0.8, 15.0), -1, 2, -1, 3,
                          -2.0, 1, 12.0, t)
+    # lane w802 follow-up: SS 1 every 12 hours with D1 402, 33.5 dosing intervals, so 33 or 34 infusions always run
+    # (one more than the dosing engine's queue of 32 holds: the earlier ones are one train, their part of the state
+    # the closed-form geometric sum, nlme/pk.mojo `_overlap_sum`). Judged against the direct sum of 400 separate
+    # infusions (`_ref_dose`), values and first derivatives at 1 (34 run) and, with second derivatives, at 7 (the
+    # infusion begun 396 hours before the record ended at 6: 33 run)
+    _dose_case[False]("SS 1, D1 402 (34 running), at 1", MODEL_ONE_CMT, f64s(2.0, 20.0, 0.8, 402.0), -1, 2, -1, 3,
+                      -2.0, 1, 12.0, 1.0)
+    _dose_case[True]("SS 1, D1 402 (33 running), at 7", MODEL_ONE_CMT, f64s(2.0, 20.0, 0.8, 402.0), -1, 2, -1, 3,
+                     -2.0, 1, 12.0, 7.0)
     # SS 1 under an estimated lag: the regimen's doses arrive at 0.5 - 12 j
     for t in [2.0, 7.0]:
         _dose_case[False]("SS 1 under ALAG1, at " + String(t), MODEL_ONE_CMT, f64s(2.0, 20.0, 0.5, 3.0), 2, -1, -1,

@@ -28,7 +28,8 @@ from nlme.layout import (
     METHOD_SAEM, ERROR_PROPORTIONAL, METHOD_FO, METHOD_FOCE, METHOD_LAPLACE, ERROR_COMBINED, ERROR_COMBINED1, MKX,
     SP_EXT, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, DG_STRIDE, DG_PRED,
 )
-from nlme.records import NlmeRecordInput, nlme_records
+from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
+from nlme.arith import is_over32
 from nlme.pk import hd_modes, HNM
 from nlme.hd import HW
 from nlme.spec import spec_read, subject_params, NF, NI
@@ -502,6 +503,63 @@ def test_dose_parameter_refusals() raises:
         none = String(error)
     require(none.find("D1") >= 0 and none.find("record 0") >= 0, "RATE -2 without D1 names the parameter and the "
             + "record: " + none)
+
+
+def _addl_records(d_addl: Float32) raises -> NlmeRecords:
+    """Two subjects of the oral one-compartment model, each a RATE -2 dose of 100 at time 0 and one observation at
+    480: subject 7's dose alone, subject 9's with ADDL `d_addl` more every 12 hours."""
+    var ids: List[Float32] = [7.0, 7.0, 9.0, 9.0]
+    var tm: List[Float32] = [0.0, 480.0, 0.0, 480.0]
+    var dvv: List[Float32] = [0.0, 1.0, 0.0, 1.0]
+    var am: List[Float32] = [100.0, 0.0, 100.0, 0.0]
+    var rt: List[Float32] = [-2.0, 0.0, -2.0, 0.0]
+    var ii: List[Float32] = [0.0, 0.0, 12.0, 0.0]
+    var addl: List[Float32] = [0.0, 0.0, d_addl, 0.0]
+    var inp = NlmeRecordInput(4, 0, MODEL_ONE_CMT_ORAL, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
+                              Int(dvv.unsafe_ptr()), Int(am.unsafe_ptr()), 0, 0, Int(rt.unsafe_ptr()), 0, 0,
+                              Int(ii.unsafe_ptr()), Int(addl.unsafe_ptr()), 0)
+    var rec = nlme_records(inp)
+    _ = ids^
+    _ = tm^
+    _ = dvv^
+    _ = am^
+    _ = rt^
+    _ = ii^
+    _ = addl^
+    return rec^
+
+
+def test_queue_overflow_by_a_parameter_is_named() raises:
+    # lane w802 follow-up, THE OVERFLOW WORD: a modelled duration D1 of 400 hours with a dose every 12 keeps 33
+    # infusions of subject 9's ADDL series running at once from hour 384, one more than the dosing engine's queue
+    # holds. That is a value of the parameters, not of the data, so the records are admitted and the evaluation
+    # says it: the objective's sum is +infinity (never a NaN, which would name no cause), the backend names subject
+    # 9 (not subject 7, whose one infusion fits), and a fit started there is refused in words that name the subject
+    # and the cause. With D1 1.5 the same records give a finite objective and name nobody.
+    for method in [METHOD_FOCEI, METHOD_LAPLACE]:
+        var st = _modelled_settings(method, True)
+        st.theta[5] = 400.0
+        var req = nlme_request(st)
+        var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), _addl_records(Float32(40.0)), req.sh.q, req.sh.p)
+        require(be.overflow_id() != be.overflow_id(), "no subject named before an evaluation")
+        var sums = be.evaluate(_phi32(req.phi), False)
+        require(is_over32(sums[0]), "method " + String(method) + ": the sum is the overflow word, got "
+                + String(sums[0]))
+        require(be.overflow_id() == 9.0, "method " + String(method) + ": subject 9 is named, got "
+                + String(be.overflow_id()))
+        var text = String("")
+        try:
+            _ = NlmeHostColumn.fit(_addl_records(Float32(40.0)), req)
+        except error:
+            text = String(error)
+        require(text.find("subject 9's infusions overlap") >= 0 and text.find("initial estimates") >= 0
+                and text.find("D1") >= 0, "method " + String(method) + ": the refusal names the subject and the "
+                + "cause: " + text)
+        var fine = nlme_request(_modelled_settings(method, True))
+        var ok = NlmeHost[MKX](fine.spec.copy(), fine.fs.copy(), _addl_records(Float32(40.0)), fine.sh.q, fine.sh.p)
+        var good = ok.evaluate(_phi32(fine.phi), False)
+        require(_finite(Float64(good[0])) and ok.overflow_id() != ok.overflow_id(), "method " + String(method)
+                + ": D1 1.5 gives a finite objective and names nobody, got " + String(good[0]))
 
 
 def test_too_many_structural_parameters() raises:
