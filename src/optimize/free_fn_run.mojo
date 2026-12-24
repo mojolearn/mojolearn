@@ -339,7 +339,7 @@ def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, w
     """The problems by COBYLA or COBYQA."""
     var o = _settings(options, method, p, where, notices)
     var cobyla = method == MIN_COBYLA
-    var w = free_request(method, p, o, where)
+    var w = free_request(method, p, o, List[Float32](), where)
     var a = List[Float32]()
     swap(a, w.a)
     var q = List[Int32]()
@@ -359,8 +359,9 @@ def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, w
     return FreeAnswer(p.n, r.words(0, answers), Float32(o.ctol), cobyla)
 
 
-def free_request(method: Int, p: FreeProblem, o: _Settings, where: String) raises -> FreeRequest:
-    """The request block of the problems: the free variables and their scale, the rows, the starts, the settings."""
+def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float32], where: String) raises -> FreeRequest:
+    """The request block of the problems: the free variables and their scale, the rows, the starts (p.x0 0: zeros), the
+    settings. `program`: the objective's words where the caller holds them as a list, else empty and at p.a."""
     var cobyla = method == MIN_COBYLA
     var n = p.n
     var rows_at = (p.meq + p.mineq) * (n + 1)
@@ -433,13 +434,16 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, where: String) raise
     var constrained = under + p.meq + iq + eq > 0
     # the starts, inside the bounds
     var starts = List[Float32](capacity=p.count * nf)
-    var src = _F32P(unsafe_from_address=p.x0)
-    for t in range(p.count):  # admission: the problems' starts
-        for k in range(nf):  # admission: one start
-            var v = _nd_div(_nd_sub(src[t * p.x0_stride + free[k]], shift[k]), shift[nf + k])
-            if not (opt_abs(v) < _nd_inf()):
-                raise Error("ValueError: " + where + ": x0 must hold finite numbers")
-            starts.append(opt_max(opt_min(v, hi[k]), lo[k]))
+    if p.x0 == 0:
+        starts.resize(p.count * nf, Float32(0))
+    else:
+        var src = _F32P(unsafe_from_address=p.x0)
+        for t in range(p.count):  # admission: the problems' starts
+            for k in range(nf):  # admission: one start
+                var v = _nd_div(_nd_sub(src[t * p.x0_stride + free[k]], shift[k]), shift[nf + k])
+                if not (opt_abs(v) < _nd_inf()):
+                    raise Error("ValueError: " + where + ": x0 must hold finite numbers")
+                starts.append(opt_max(opt_min(v, hi[k]), lo[k]))
     var points = 1 if nf == 0 else (nf + 1 if cobyla else cobyqa_points(nf))
     var a = List[Float32](length=FS_LEN, fill=Float32(0))
     a[FS_RHOBEG] = rhobeg
@@ -455,7 +459,9 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, where: String) raise
     q[FQ_M] = Int32(p.m)
     q[FQ_A] = Int32(len(a))
     var a_count = p.a_words if p.a_stride == 0 else p.count * p.a_stride
-    if a_count > 0:
+    if len(program) > 0:
+        a.extend(Span(program))
+    elif a_count > 0:
         a.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=p.a), length=a_count))
     q[FQ_B] = Int32(len(a))
     var b_count = p.b_words if p.b_stride == 0 else p.count * p.b_stride
@@ -503,10 +509,7 @@ def free_hop_request(method: Int, n: Int, m: Int, plan: List[Float32], limits: L
     `plan` (m scratch words) inside `limits` (lb, ub), whose start the walk gives. `limit`: the search's most
     evaluations (COBYLA) or iterations (COBYQA), 0 for the method's own."""
     var p = FreeProblem(OBJ_USER, n, m, 1, False)
-    var start = List[Float32](length=n, fill=Float32(0))  # (a stand-in: the request holds a start's words)
-    p.x0 = Int(start.unsafe_ptr())
-    p.a = Int(plan.unsafe_ptr())
-    p.a_words = len(plan)
+    p.a_words = len(plan)  # (x0 stays 0: the request holds a start's words, which the walk writes over)
     p.block = limits.copy()
     p.tol_given = tol_given
     p.tol = tol
@@ -517,10 +520,7 @@ def free_hop_request(method: Int, n: Int, m: Int, plan: List[Float32], limits: L
             o.maxfev = limit
         else:
             o.maxiter = limit
-    var w = free_request(method, p, o, where)
-    _ = len(start)
-    _ = len(plan)
-    return w^
+    return free_request(method, p, o, plan, where)
 
 
 def free_minimize[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, var notices: List[String],

@@ -1465,10 +1465,11 @@ def _fill_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, dst: MutPointer[Float32, MutU
                 raise Error("ValueError: An upper bound is less than the corresponding lower bound.")
 
 
-def _simplex_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> List[Float32]:
+def _simplex_block(a: F5IntPtr, q: F5IntPtr, n: Int, bounded: Bool, bounds: List[Float32],
+                   where: String) raises -> List[Float32]:
     """Nelder-Mead's block with the caller's first simplex (lane w795: scipy's initial_simplex, in its refusals' words):
-    the n + 1 vertices where a constraint row stands for SLSQP, n words and a spare one each, then the bounds (or their
-    fill). Shared by every problem of a batch, as Powell's direc is. Once per call."""
+    the n + 1 vertices where a constraint row stands for SLSQP, n words and a spare one each, then the bounds (`bounds`,
+    lb then ub, when `bounded`). Shared by every problem of a batch, as Powell's direc is. Once per call."""
     var rows = q[_I_SIMPLEX_ROWS]
     var cols = q[_I_SIMPLEX_COLS]
     if rows != cols + 1:
@@ -1482,8 +1483,8 @@ def _simplex_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> Li
             if not (src[k * n + j] > -_inf32() and src[k * n + j] < _inf32()):
                 raise Error("ValueError: " + where + ": initial_simplex must hold finite numbers")
             block[k * (n + 1) + j] = src[k * n + j]
-    _fill_bounds(a, q, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(block.unsafe_ptr())
-                                                                  + rows * (n + 1) * 4))
+    for j in range(2 * n):  # admission: the bounds, or no bound on either side
+        block[rows * (n + 1) + j] = bounds[j] if bounded else Float32(-1.0e30 if j < n else 1.0e30)
     return block^
 
 
@@ -1840,7 +1841,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     if bounded:
         bounded_word = 1
     if a[_A_SIMPLEX] != 0:
-        sqp_block = _simplex_block(a, q, n, where)
+        var whole = _simplex_block(a, q, n, bounded, sqp_block, where)
+        swap(sqp_block, whole)
         sqp_mineq = n + 1
         bounded_word = 1
     var ints: List[Int] = [n, m, B, method_word, kind, opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, x0_stride,
