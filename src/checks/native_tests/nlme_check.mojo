@@ -11,7 +11,12 @@ device kernels run one thread per subject).
         workspace size
     the records: an unsorted two-subject file is sorted by (ID, TIME) with ties in input order and grouped; a
         dose's CMT is the engine's compartment; a reset (EVID 3) clears the earlier dose; a modelled rate is
-        refused by name
+        admitted and noted, and refused by name with its record where the model names no R1 (lane w802)
+    lane w802: the steady-state infusion record (R / CL, its fall, its derivatives; two compartments by the two
+        exponentials); its admission and refusals; infusions into compartment 1 under estimated ALAG1, F1, R1 and
+        D1 (RATE > 0, -1 and -2, steady-state regimens shorter and longer than II, a zero-order input into the
+        depot of an oral model): values against the float64 closed forms, first derivatives against central
+        differences of those closed forms, second derivatives against differences of the exact first ones
     the gradients: FO (additive), FOCE (combined), FOCEI (proportional) and FOCEI with a full OMEGA block, the
         exact dOFV/dphi against central differences of the OFV (the test's oracle; no runtime path differences)
     the theory: FOCE and FOCEI are the same objective under additive error; FO tends to FOCE as OMEGA vanishes
@@ -34,7 +39,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
 from nlme.layout import (
-    MK, MK3, MQ, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
+    MK, MK3, MKX, MQ, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL, T3K3, h3ixk, hixk, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, T3, h3ix, hix,
     COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE, model_is_oral, RF_STRIDE, RF_TIME, RF_AMT, RF_RATE, RF_II,
@@ -47,7 +52,7 @@ from nlme.passes_columns import pas_host_arena
 from nlme.arith import CSum
 from pkpd.codes import PK_METHOD_MODAL, PK_ROUTE_IV
 from pkpd.engine import pk_engine_words
-from nlme.records import NlmeRecordInput, nlme_records
+from nlme.records import NlmeRecordInput, nlme_records, nlme_rate_param_check
 from nlme.settings import NlmeSettings, nlme_request
 from nlme.driver import _phi32, nlme_sum_ofv, nlme_covariance, nlme_sym_eigenvalues, NlmeFitResult
 from nlme.small_linalg import Mat5, Vec8, mat5_zero, lu_solve5
@@ -94,11 +99,14 @@ def _seed_units[A: Int](sd: HPtr, pv: SIMD[DType.float32, 8], n: Int, sk: Int, t
 
 
 def _one_dose[S: Bool, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], amt: Float32,
-                                    rate: Float32, ss: Int, ii: Float32, t: Float32) -> DoseOut:
+                                    rate: Float32, ss: Int, ii: Float32, t: Float32, alag_k: Int = -1,
+                                    f_k: Int = -1, r_k: Int = -1, d_k: Int = -1, extra: Int = 0) -> DoseOut:
     """lane pkpd-unify-1: the concentration t after one dose record (at time 0; SS / II as given), through the
     estimator's dosing path: the records run through the one dosing-event engine with the catalogue's modal state.
     Lane nlme-passes-1: the catalogue's numbers (nlme/pk.mojo): the gradient algebra for the value and dC/dP, and
-    (S) passes of one s and three t for the second derivatives."""
+    (S) passes of one s and three t for the second derivatives.
+    Lane w802: `extra` dose parameters of compartment 1 follow the model's own in `pv`, at the structural indexes
+    `alag_k`, `f_k`, `r_k`, `d_k` (-1: not estimated); the derivatives are in all of them."""
     var rf = List[Float32](length=2 * RF_STRIDE, fill=Float32(0.0))
     var ri = List[Int32](length=2 * RI_STRIDE, fill=Int32(0))
     rf[RF_AMT] = amt
@@ -113,10 +121,10 @@ def _one_dose[S: Bool, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.floa
     var rip = NI(unsafe_from_address=Int(ri.unsafe_ptr()))
     var aw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
     var ar = pas_host_arena(NF(unsafe_from_address=Int(aw.unsafe_ptr())))
-    var n = model_params(model)
+    var n = model_params(model) + extra
     var res = DoseOut()
     _seed_units[1](ar.jw() + HdLayout.SEED, pv, n, -1, -1, -1, -1)
-    var dose = HdDose[1](model, ar, rfp, rip, 0, 2, -1, -1)
+    var dose = HdDose[1](model, ar, rfp, rip, 0, 2, alag_k, f_k, False, r_k, d_k)
     var f = hconst[1](Float32(0.0))
     dose.record(rfp, rip, 0, False, f)
     dose.record(rfp, rip, 1, True, f)
@@ -128,7 +136,7 @@ def _one_dose[S: Bool, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.floa
             for grp in range((n - ks + 2) // 3):
                 var t0 = ks + 3 * grp
                 _seed_units[4](ar.jw() + HdLayout.SEED, pv, n, ks, t0, t0 + 1, t0 + 2)
-                var d4 = HdDose[4](model, ar, rfp, rip, 0, 2, -1, -1)
+                var d4 = HdDose[4](model, ar, rfp, rip, 0, 2, alag_k, f_k, False, r_k, d_k)
                 var f4 = hconst[4](Float32(0.0))
                 d4.record(rfp, rip, 0, False, f4)
                 d4.record(rfp, rip, 1, True, f4)
@@ -264,12 +272,17 @@ def test_records_sorted_grouped_reset() raises:
     var bad = NlmeRecordInput(5, 0, MODEL_ONE_CMT, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
                               Int(dvv.unsafe_ptr()), Int(amt.unsafe_ptr()), Int(ev.unsafe_ptr()), 0,
                               Int(rate.unsafe_ptr()), 0, 0, 0, 0, 0)
+    # lane w802: RATE -1 is the model's rate R1. The record is admitted and noted (input record 1, subject 1's
+    # dose); a model that does not name R1 is refused with that record, one that does is not
+    var noted = nlme_records(bad)
+    require(noted.rate_r == 1 and noted.rate_d == -1, "the first RATE -1 record is noted: " + String(noted.rate_r))
     var refused = False
     try:
-        _ = nlme_records(bad)
+        nlme_rate_param_check(noted, False, False)
     except e:
-        refused = String(e).find("modelled") >= 0
-    require(refused, "RATE -1 must be refused by name")
+        refused = String(e).find("R1") >= 0 and String(e).find("record 1") >= 0
+    require(refused, "RATE -1 without R1 must be refused by name, with its record")
+    nlme_rate_param_check(noted, True, False)
     _ = ids^
     _ = tm^
     _ = dvv^
@@ -867,6 +880,270 @@ def test_engine_queue_limit_refused_at_admission() raises:
     require(over.find("infusions running") >= 0 and over.find("32") >= 0, "33 running infusions refused: " + over)
     var fine = _infusion_subject(40, Float32(10.0), Float32(1.0))
     require(fine == "", "40 sequential infusions admitted, got: " + fine)
+
+
+# ---- lane w802: the steady-state infusion record; infusions under estimated dose parameters -----------------------
+def test_steady_state_infusion_record() raises:
+    # one compartment, CL 2, V 20, SS 1 with AMT 0, RATE 6, II 0: C = R / CL = 3 at the record, then
+    # C(t) = R / CL e^(-CL t / V); dC/dCL = C (-1 / CL - t / V), dC/dV = C CL t / V^2,
+    # d2C/dCL2 = C ((1 / CL + t / V)^2 + 1 / CL^2)
+    var pv = SIMD[DType.float32, 8](0.0)
+    pv[0] = 2.0
+    pv[1] = 20.0
+    for t in [0.0, 5.0]:
+        var f = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(0.0), Float32(6.0), 1, Float32(0.0), Float32(t))
+        var c = 3.0 * exp(-0.1 * t)
+        require(_close(Float64(f.v), c, 1e-5), "steady-state infusion at " + String(t) + ": " + String(f.v))
+        require(_close(Float64(f.d[0]), c * (-0.5 - t / 20.0), 1e-4), "dC/dCL at " + String(t))
+        require(abs(Float64(f.d[1]) - c * 2.0 * t / 400.0) <= 1e-4 * c, "dC/dV at " + String(t))
+        var s = 0.5 + t / 20.0
+        require(_close(Float64(f.h[0]), c * (s * s + 0.25), 1e-3), "d2C/dCL2 at " + String(t))
+    # SS 2 adds it to what is there: nothing was there, so the same 3
+    var added = _one_dose[False](MODEL_ONE_CMT, False, pv, Float32(0.0), Float32(6.0), 2, Float32(0.0), Float32(0.0))
+    require(_close(Float64(added.v), 3.0, 1e-5), "SS 2 on an empty subject: " + String(added.v))
+    # two compartments, CL 2, V1 10, Q 3, V2 30 (k10 0.2, k12 0.3, k21 0.1), RATE 4: A1 = R / k10 = 20, so
+    # C = 2 = R / CL at the record; after it A1 = c1 e^(-a t) + c2 e^(-b t), a and b the roots of
+    # l^2 - 0.6 l + 0.02, c1 + c2 = 20, A1'(0) = -0.5 * 20 + 0.1 * 60 = -4
+    var p2 = SIMD[DType.float32, 8](0.0)
+    p2[0] = 2.0
+    p2[1] = 10.0
+    p2[2] = 3.0
+    p2[3] = 30.0
+    var al = (0.6 + sqrt(0.36 - 0.08)) / 2.0
+    var be = (0.6 - sqrt(0.36 - 0.08)) / 2.0
+    var c1 = (4.0 - 20.0 * be) / (al - be)
+    var c2 = 20.0 - c1
+    for t in [0.0, 5.0]:
+        var g = _one_dose[False](MODEL_TWO_CMT, False, p2, Float32(0.0), Float32(4.0), 1, Float32(0.0), Float32(t)).v
+        var want = (c1 * exp(-al * t) + c2 * exp(-be * t)) / 10.0
+        require(_close(Float64(g), want, 2e-5), "two compartments at " + String(t) + ": " + String(g) + " vs "
+                + String(want))
+
+
+def _two_rows(model: Int, amt: Float32, rate: Float32, cmt: Float32, ss: Float32, ii: Float32,
+              addl: Float32) -> String:
+    """The admission of one subject's dose record (EVID 1 at time 0, as given) and an observation at 1: "" when
+    admitted, else the refusal."""
+    var ids: List[Float32] = [1.0, 1.0]
+    var tm: List[Float32] = [0.0, 1.0]
+    var dvv: List[Float32] = [0.0, 1.0]
+    var am: List[Float32] = [amt, 0.0]
+    var ev: List[Float32] = [1.0, 0.0]
+    var rt: List[Float32] = [rate, 0.0]
+    var cm: List[Float32] = [cmt, 0.0]
+    var sv: List[Float32] = [ss, 0.0]
+    var iv: List[Float32] = [ii, 0.0]
+    var ad: List[Float32] = [addl, 0.0]
+    var inp = NlmeRecordInput(2, 0, model, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()), Int(dvv.unsafe_ptr()),
+                              Int(am.unsafe_ptr()), Int(ev.unsafe_ptr()), 0, Int(rt.unsafe_ptr()),
+                              Int(cm.unsafe_ptr()), Int(sv.unsafe_ptr()), Int(iv.unsafe_ptr()),
+                              Int(ad.unsafe_ptr()), 0)
+    var text = String("")
+    try:
+        _ = nlme_records(inp)
+    except e:
+        text = String(e)
+    _ = ids^
+    _ = tm^
+    _ = dvv^
+    _ = am^
+    _ = ev^
+    _ = rt^
+    _ = cm^
+    _ = sv^
+    _ = iv^
+    _ = ad^
+    return text
+
+
+def test_dose_record_forms_admitted_and_refused() raises:
+    # the steady-state infusion record: SS 1 or 2, AMT 0, RATE > 0 or -1, II 0, no ADDL
+    require(_two_rows(MODEL_ONE_CMT, 0.0, 6.0, 1.0, 1.0, 0.0, 0.0) == "", "SS 1, AMT 0, RATE 6, II 0 is admitted")
+    require(_two_rows(MODEL_ONE_CMT, 0.0, 6.0, 1.0, 2.0, 0.0, 0.0) == "", "SS 2, AMT 0, RATE 6, II 0 is admitted")
+    require(_two_rows(MODEL_ONE_CMT, 0.0, -1.0, 1.0, 1.0, 0.0, 0.0) == "", "its rate may be the model's R1")
+    require(_two_rows(MODEL_ONE_CMT, 0.0, 6.0, 1.0, 1.0, 12.0, 0.0).find("takes II 0") >= 0, "another II is refused")
+    require(_two_rows(MODEL_ONE_CMT, 0.0, 6.0, 1.0, 1.0, 0.0, 2.0).find("no ADDL") >= 0, "an ADDL is refused")
+    require(_two_rows(MODEL_ONE_CMT, 0.0, -2.0, 1.0, 1.0, 0.0, 0.0).find("not RATE -2") >= 0,
+            "a duration without an amount is refused")
+    # a repeated dose still needs its II
+    require(_two_rows(MODEL_ONE_CMT, 100.0, 0.0, 1.0, 1.0, 0.0, 0.0).find("II > 0") >= 0, "SS bolus without II")
+    # modelled rates and durations: admitted into CMT 1, refused into an oral model's central compartment and for
+    # any other negative RATE
+    require(_two_rows(MODEL_ONE_CMT_ORAL, 100.0, -2.0, 1.0, 0.0, 0.0, 0.0) == "", "RATE -2 into the depot")
+    require(_two_rows(MODEL_ONE_CMT_ORAL, 100.0, -2.0, 1.0, 1.0, 12.0, 1.0) == "", "RATE -2 with SS, II and ADDL")
+    require(_two_rows(MODEL_ONE_CMT_ORAL, 100.0, -1.0, 2.0, 0.0, 0.0, 0.0).find("CMT 1") >= 0,
+            "RATE -1 into CMT 2 is refused")
+    require(_two_rows(MODEL_ONE_CMT, 100.0, -3.0, 1.0, 0.0, 0.0, 0.0).find("RATE must be") >= 0, "RATE -3")
+
+
+def _ref_infusion(oral: Bool, p: List[Float64], r: Float64, dur: Float64, s: Float64) -> Float64:
+    """The check's own closed form (float64): the concentration a time s after an infusion at the rate r began
+    that lasts dur, the dose compartment's unit-bolus response integrated over the infusion. IV one compartment
+    (p = CL, V): r / CL (1 - e^(-k on)) e^(-k off), k = CL / V, on = min(s, dur), off = s - on. Oral one
+    compartment, into the depot (p = KA, CL, V): the response KA / (V (KA - k)) (e^(-k t) - e^(-KA t)), so
+    r KA / (V (KA - k)) [(1 - e^(-k on)) e^(-k off) / k - (1 - e^(-KA on)) e^(-KA off) / KA]."""
+    if s <= 0.0:
+        return 0.0
+    var on = min(s, dur)
+    var off = max(s - dur, 0.0)
+    if oral:
+        var ka = p[0]
+        var ko = p[1] / p[2]
+        var c = ka / (p[2] * (ka - ko))
+        return r * c * ((1.0 - exp(-ko * on)) * exp(-ko * off) / ko - (1.0 - exp(-ka * on)) * exp(-ka * off) / ka)
+    var k = p[0] / p[1]
+    return r / p[0] * (1.0 - exp(-k * on)) * exp(-k * off)
+
+
+def _ref_dose(oral: Bool, p: List[Float64], alag_k: Int, f_k: Int, r_k: Int, d_k: Int, rate: Float64, ss: Int,
+              ii: Float64, t: Float64) -> Float64:
+    """NONMEM's meaning of one infusion record of AMT 100 at time 0 worked directly (float64): the lag ALAG1, the
+    bioavailability F1, the rate and the duration by the RATE word (> 0: the rate, duration F1 AMT / RATE; -1: rate
+    R1, duration F1 AMT / R1; -2: duration D1, rate F1 AMT / D1), and for SS 1 the sum of the record's dose and
+    400 earlier ones II apart (the last has decayed past every float64 digit)."""
+    var f = Float64(1.0)
+    if f_k >= 0:
+        f = p[f_k]
+    var lag = Float64(0.0)
+    if alag_k >= 0:
+        lag = p[alag_k]
+    var r = rate
+    var dur = Float64(0.0)
+    if rate > 0.0:
+        dur = f * 100.0 / rate
+    elif rate == -1.0:
+        r = p[r_k]
+        dur = f * 100.0 / r
+    else:
+        dur = p[d_k]
+        r = f * 100.0 / dur
+    var doses = 400 if ss == 1 else 1
+    var c = Float64(0.0)
+    for j in range(doses):
+        c += _ref_infusion(oral, p, r, dur, t - lag + Float64(j) * ii)
+    return c
+
+
+def _dose_case[S: Bool](what: String, model: Int, p: List[Float64], alag_k: Int, f_k: Int, r_k: Int, d_k: Int,
+                        rate: Float64, ss: Int, ii: Float64, t: Float64) raises:
+    """One infusion record into compartment 1 under estimated dose parameters, t later: the value against
+    `_ref_dose`, every first derivative against central differences of it, and (S) every second derivative against
+    its second differences."""
+    var oral = model_is_oral(model)
+    var n = len(p)
+    var pv = SIMD[DType.float32, 8](0.0)
+    for k in range(n):
+        pv[k] = Float32(p[k])
+    var got = _one_dose[S, MKX](model, True, pv, Float32(100.0), Float32(rate), ss, Float32(ii), Float32(t), alag_k,
+                                f_k, r_k, d_k, n - model_params(model))
+    var want = _ref_dose(oral, p, alag_k, f_k, r_k, d_k, rate, ss, ii, t)
+    require(_close(Float64(got.v), want, 5e-5), what + ": " + String(got.v) + " vs " + String(want))
+    for k in range(n):
+        var h = 1e-5 * p[k]
+        var up = p.copy()
+        var dn = p.copy()
+        up[k] = up[k] + h
+        dn[k] = dn[k] - h
+        var d = (_ref_dose(oral, up, alag_k, f_k, r_k, d_k, rate, ss, ii, t)
+                 - _ref_dose(oral, dn, alag_k, f_k, r_k, d_k, rate, ss, ii, t)) / (2.0 * h)
+        require(abs(Float64(got.d[k]) - d) <= 2e-3 * abs(d) + 1e-5 * abs(want) / p[k],
+                what + ": d / d parameter " + String(k) + ": " + String(got.d[k]) + " vs " + String(d))
+    comptime if S:
+        for i in range(n):
+            for j in range(i, n):
+                var hi = 1e-3 * p[i]
+                var hj = 1e-3 * p[j]
+                var d2 = Float64(0.0)
+                if i == j:
+                    var up = p.copy()
+                    var dn = p.copy()
+                    up[i] = up[i] + hi
+                    dn[i] = dn[i] - hi
+                    d2 = (_ref_dose(oral, up, alag_k, f_k, r_k, d_k, rate, ss, ii, t) - 2.0 * want
+                          + _ref_dose(oral, dn, alag_k, f_k, r_k, d_k, rate, ss, ii, t)) / (hi * hi)
+                else:
+                    var pp = p.copy()
+                    var pm = p.copy()
+                    var mp = p.copy()
+                    var mm = p.copy()
+                    pp[i] = pp[i] + hi
+                    pp[j] = pp[j] + hj
+                    pm[i] = pm[i] + hi
+                    pm[j] = pm[j] - hj
+                    mp[i] = mp[i] - hi
+                    mp[j] = mp[j] + hj
+                    mm[i] = mm[i] - hi
+                    mm[j] = mm[j] - hj
+                    d2 = (_ref_dose(oral, pp, alag_k, f_k, r_k, d_k, rate, ss, ii, t)
+                          - _ref_dose(oral, pm, alag_k, f_k, r_k, d_k, rate, ss, ii, t)
+                          - _ref_dose(oral, mp, alag_k, f_k, r_k, d_k, rate, ss, ii, t)
+                          + _ref_dose(oral, mm, alag_k, f_k, r_k, d_k, rate, ss, ii, t)) / (4.0 * hi * hj)
+                var g2 = Float64(got.h[hixk[MKX](i, j)])
+                require(abs(g2 - d2) <= 1e-2 * abs(d2) + 1e-3 * abs(want) / (p[i] * p[j]),
+                        what + ": d2 / d parameters " + String(i) + ", " + String(j) + ": " + String(g2) + " vs "
+                        + String(d2))
+
+
+def test_infusions_under_estimated_dose_parameters() raises:
+    # IV one compartment (CL 2, V 20), AMT 100 into CMT 1; the observation times avoid the infusions' edges
+    # RATE -2 with ALAG1 0.5, F1 0.8, D1 3: from 0.5 to 3.5 at the rate 0.8 * 100 / 3
+    _dose_case[True]("RATE -2 while it runs", MODEL_ONE_CMT, f64s(2.0, 20.0, 0.5, 0.8, 3.0), 2, 3, -1, 4, -2.0, 0,
+                     0.0, 2.0)
+    _dose_case[True]("RATE -2 after its end", MODEL_ONE_CMT, f64s(2.0, 20.0, 0.5, 0.8, 3.0), 2, 3, -1, 4, -2.0, 0,
+                     0.0, 6.0)
+    # RATE -1 with F1 0.8, R1 25: 3.2 hours at 25
+    _dose_case[False]("RATE -1 while it runs", MODEL_ONE_CMT, f64s(2.0, 20.0, 0.8, 25.0), -1, 2, 3, -1, -1.0, 0, 0.0,
+                      2.0)
+    _dose_case[True]("RATE -1 after its end", MODEL_ONE_CMT, f64s(2.0, 20.0, 0.8, 25.0), -1, 2, 3, -1, -1.0, 0, 0.0,
+                     6.0)
+    # RATE 10 with ALAG1 0.5 and F1 0.8: F1 scales the duration, 8 hours from 0.5
+    _dose_case[False]("RATE 10 while it runs", MODEL_ONE_CMT, f64s(2.0, 20.0, 0.5, 0.8), 2, 3, -1, -1, 10.0, 0, 0.0,
+                      4.0)
+    _dose_case[True]("RATE 10 after its end", MODEL_ONE_CMT, f64s(2.0, 20.0, 0.5, 0.8), 2, 3, -1, -1, 10.0, 0, 0.0,
+                     12.0)
+    # SS 1 every 12 hours, RATE -2: D1 3 (each ends before the next) and D1 15 (the one before still runs for 3
+    # hours after the record)
+    for t in [1.0, 7.0]:
+        _dose_case[False]("SS 1, D1 3, at " + String(t), MODEL_ONE_CMT, f64s(2.0, 20.0, 0.8, 3.0), -1, 2, -1, 3,
+                          -2.0, 1, 12.0, t)
+    for t in [1.0, 7.0, 14.0]:
+        _dose_case[True]("SS 1, D1 15, at " + String(t), MODEL_ONE_CMT, f64s(2.0, 20.0, 0.8, 15.0), -1, 2, -1, 3,
+                         -2.0, 1, 12.0, t)
+    # SS 1 under an estimated lag: the regimen's doses arrive at 0.5 - 12 j
+    for t in [2.0, 7.0]:
+        _dose_case[False]("SS 1 under ALAG1, at " + String(t), MODEL_ONE_CMT, f64s(2.0, 20.0, 0.5, 3.0), 2, -1, -1,
+                          3, -2.0, 1, 12.0, t)
+    # an oral model's depot: a zero-order input of D1 2 hours from the lag 0.5, absorbed at KA 1.5
+    for t in [1.5, 6.0]:
+        _dose_case[True]("zero-order input into the depot, at " + String(t), MODEL_ONE_CMT_ORAL,
+                         f64s(1.5, 2.0, 20.0, 0.5, 2.0), 3, -1, -1, 4, -2.0, 0, 0.0, t)
+
+
+def test_steady_state_infusion_under_estimated_dose_parameters() raises:
+    # SS 1, AMT 0, RATE -1 with F1 0.8 and R1 25 (CL 2, V 20): C = F1 R1 / CL e^(-CL t / V), so dC/dF1 = C / F1,
+    # dC/dR1 = C / R1 and dC/dCL = C (-1 / CL - t / V)
+    var pv = SIMD[DType.float32, 8](0.0)
+    pv[0] = 2.0
+    pv[1] = 20.0
+    pv[2] = 0.8
+    pv[3] = 25.0
+    var g = _one_dose[False, MKX](MODEL_ONE_CMT, True, pv, Float32(0.0), Float32(-1.0), 1, Float32(0.0),
+                                  Float32(5.0), -1, 2, 3, -1, 2)
+    var c = 0.8 * 25.0 / 2.0 * exp(-0.5)
+    require(_close(Float64(g.v), c, 5e-5), "F1 R1 / CL: " + String(g.v) + " vs " + String(c))
+    require(_close(Float64(g.d[0]), c * (-0.5 - 0.25), 1e-3), "dC/dCL")
+    require(_close(Float64(g.d[2]), c / 0.8, 1e-3), "dC/dF1")
+    require(_close(Float64(g.d[3]), c / 25.0, 1e-3), "dC/dR1")
+    # under an estimated lag (ALAG1 0.5) the record is not moved: C = R / CL e^(-CL t / V) and dC/dALAG1 = 0
+    var pl = SIMD[DType.float32, 8](0.0)
+    pl[0] = 2.0
+    pl[1] = 20.0
+    pl[2] = 0.5
+    var l = _one_dose[False, MKX](MODEL_ONE_CMT, True, pl, Float32(0.0), Float32(6.0), 1, Float32(0.0),
+                                  Float32(5.0), 2, -1, -1, -1, 1)
+    var cl = 3.0 * exp(-0.5)
+    require(_close(Float64(l.v), cl, 5e-5), "under a lag: " + String(l.v) + " vs " + String(cl))
+    require(abs(Float64(l.d[2])) <= 1e-5 * cl, "the lag does not move it: dC/dALAG1 = " + String(l.d[2]))
 
 
 def main() raises:
