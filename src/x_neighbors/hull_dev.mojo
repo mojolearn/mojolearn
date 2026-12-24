@@ -28,12 +28,16 @@ their shifts, the float32 pairs and the fixed order are made on the device, a th
 reads four words back, the range of the coordinates' bits, and makes the primes' tables from them.
 
 LIMIT. The device holds a facet's determinant in a thread's own memory: up to HULL_DEVICE_DIM dimensions (a Delaunay
-triangulation has one more than its points). Above that the insertion runs on the CPU and the call says so. State: none."""
+triangulation has one more than its points). Above that the insertion runs on the CPU and the call says so.
+
+WHAT THE KERNELS ASK OF A DEVICE (lane w794; the list and its reasons are in x_neighbors/hull_points.mojo's note): no
+float64 value (the points' words go through core/d64_words.mojo), 64-bit whole numbers with `%`, 32-bit `pop_count` and
+32-bit atomics only, and a thread's own `Array` read through a pointer and named again after the last read. State: none."""
 from std.atomic import Atomic
 from std.bit import pop_count
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import dfrom_f32, dmul, dsub, dto_f32
 from core.shuffle_iterator import FeistelBijection
-from core.soft_f64 import sf64_from_f32, sf64_mul, sf64_sub, sf64_to_f32
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter, dev_longer
 from x_neighbors.csgraph_run import (
@@ -338,6 +342,7 @@ def hull_residue_kernel(
                      powers, Int(width), which, q, a.unsafe_ptr(), r * d)
             r += 1
     residues.unsafe_store(t, Int64(mod_det(a.unsafe_ptr(), d, q)))
+    _ = a[0]  # (the thread's own words, read through the pointer until here)
 
 
 def hull_digit_kernel(
@@ -364,6 +369,7 @@ def hull_digit_kernel(
         var a = Array[UInt64, _CELLS](fill=UInt64(0))
         outside = tie_cell(vert, f, Int(open.unsafe_load(3 * (Int(begin) + i) + 2)), simplex, Int(dim), Int(n), Int(given),
                            Int(pole), mant, shift, powers, Int(width), primes, turns, count, digits, a.unsafe_ptr())
+        _ = a[0]  # (the thread's own words, read through the pointer until here)
     seen.unsafe_store(Int(open.unsafe_load(3 * (Int(begin) + i))), Int32(1) if outside else Int32(0))
 
 
@@ -510,7 +516,9 @@ def hull_span_kernel(
         for r in range(rows):
             var w = Int(order.unsafe_load(i)) if r == rows - 1 else Int(first.unsafe_load(r + 1))
             gap_cell(w, foot, g, Int(n), g, 1, mant, shift, powers, Int(width), which, q, a.unsafe_ptr(), r * g)
-        if mod_rank(a.unsafe_ptr(), rows, g, q) == rows:
+        var full = mod_rank(a.unsafe_ptr(), rows, g, q) == rows
+        _ = a[0]  # (the thread's own words, read through the pointer until here)
+        if full:
             _ = Atomic.min(least, Int32(i))
             return
 
@@ -529,7 +537,7 @@ def hull_split_kernel(
     var high = 0
     var top = 0
     var size = 0
-    point_cell[True](points, i, Int(given), Int(dim), near, mant, shift, low, high, top, size)
+    point_cell(points, i, Int(given), Int(dim), near, mant, shift, low, high, top, size)
     _ = Atomic.min(bounds, Int32(low))
     _ = Atomic.max(bounds.unsafe_offset(1), Int32(high))
     _ = Atomic.max(bounds.unsafe_offset(2), Int32(top))
@@ -541,7 +549,8 @@ def hull_pair_kernel(
     lo: _F32P,
 ):
     """A point's shifts from the lowest one, and its differences over a power of two that brings them to 1 at most, each as
-    the sum of two float32 words."""
+    the sum of two float32 words (core/d64_words.mojo's product, difference and conversions: IEEE's, so the same pair on
+    every column; NVIDIA and AMD take their binary64 unit for them, Apple the whole-number form)."""
     var i = _gid()
     if i >= Int(n):
         return
@@ -549,10 +558,10 @@ def hull_pair_kernel(
         var t = i * Int(given) + c
         if mant.unsafe_load(t) != 0:
             shift.unsafe_store(t, shift.unsafe_load(t) - low)
-        var v = sf64_mul(near.unsafe_load(i * Int(dim) + c), scale)
-        var h = sf64_to_f32(v)
+        var v = dmul(near.unsafe_load(i * Int(dim) + c), scale)
+        var h = dto_f32(v)
         hi.unsafe_store(t, h)
-        lo.unsafe_store(t, sf64_to_f32(sf64_sub(v, sf64_from_f32(h))))
+        lo.unsafe_store(t, dto_f32(dsub(v, dfrom_f32(h))))
 
 
 def hull_order_kernel(n: Int32, seed: UInt32, wanted: Int32, one: _I32P, order: _I32P, mark: _I32P):

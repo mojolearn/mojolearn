@@ -248,7 +248,10 @@ def sobol_expand_at[WIDE: Bool](plan: QmcWP, words: QmcWP, d: Int, j: Int):
             mask = (draw & ~(diagonal | (diagonal - 1))) | diagonal
         for k in range(digits):  # the directions
             var x = _direction[WIDE](words, at + k, half)
-            var digit = (pop_count(mask & x) & 1) << UInt64(63 - b)
+            # lane w794: the parity of the 64 bits as two 32-bit counts. A 64-bit `pop_count` in an Apple kernel is not
+            # confirmed (x_neighbors/fp_cells.mojo counts the halves for the same reason, and NVIDIA's popc.b64 is two
+            # popc.b32); a parity is a whole number, so no bit of any table depends on the split.
+            var digit = UInt64((pop_count(UInt32((mask & x) >> 32)) ^ pop_count(UInt32((mask & x) & 0xFFFFFFFF))) & 1) << UInt64(63 - b)
             _set_direction[WIDE](words, at + k, half, (x & ~diagonal) | digit)
     var shift = UInt64(rs_u32_at(high, UInt64(j * 33 + 32))) << 32
     comptime if WIDE:
