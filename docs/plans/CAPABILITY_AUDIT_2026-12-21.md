@@ -207,14 +207,14 @@ SciPy:
   nchypergeom_fisher, nchypergeom_wallenius, nhypergeom, normal_inverse_gamma, norminvgauss, pearson3, planck, poisson_binom,
   powerlognorm, powernorm, random_table, rdist, recipinvgauss, rel_breitwigner, rice, semicircular, skellam, skewcauchy,
   studentized_range, trapezoid, truncexpon, truncpareto, truncweibull_min, tukeylambda, uniform_direction, vonmises_line,
-  wald, wrapcauchy, yulesimon, zipf, zipfian; rv_continuous, rv_discrete, rv_histogram, Normal, Uniform, Binomial, Logistic,
-  Mixture, Covariance, CensoredData, make_distribution, order_statistic, truncate, abs, exp, log.
+  wald, wrapcauchy, yulesimon, zipf, zipfian. (rv_continuous, rv_discrete, rv_histogram, Normal, Uniform, Binomial, Logistic,
+  Mixture, Covariance, CensoredData, make_distribution, order_statistic, truncate, abs, exp, log: written by lane w805.)
 - `stats`, functions: bws_test, skewtest, kurtosistest, poisson_means_test, multiscale_graphcorr, spearmanrho,
   monte_carlo_test, BootstrapMethod, power, quantile, estimated_cdf, expectile, lmoment, obrientransform, sigmaclip, fit,
   bayes_mvs, mvsdist, sobol_indices, gaussian_kde (KernelDensity is the near one), logrank (`logrank_test`), boxcox,
   boxcox_llf, boxcox_normmax, yeojohnson, yeojohnson_llf, yeojohnson_normmax (PowerTransformer), boxcox_normplot,
-  yeojohnson_normplot, ppcc_max, ppcc_plot, probplot, FitError and the three warnings. `stats.contingency`, whose names the
-  count leaves out: relative_risk, odds_ratio. `stats.qmc`: QMCEngine.
+  yeojohnson_normplot, ppcc_max, ppcc_plot, probplot. (FitError and the three warnings: lane w805.) `stats.contingency`, whose
+  names the count leaves out: relative_risk, odds_ratio. (`stats.qmc.QMCEngine`: lane w805.)
 
 scikit-learn:
 

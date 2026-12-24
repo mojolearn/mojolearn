@@ -127,6 +127,27 @@ same draws at every call (SciPy draws a new seed). `expect` computes the expecte
 square with `func='square'` or of its logarithm with `func='log'`; `conditional=True` divides by the probability of the interval.
 A mean, variance or moment that diverges is `inf`, and one that has no value, as every moment of `cauchy`, is NaN.
 
+## Distributions as objects
+
+```python
+X = stats.Normal(mu=1, sigma=2)
+X.cdf(1.0)                                          # 0.5
+Y = stats.truncate(2 * X + 1, 0, 10)                # moved, scaled, cut to an interval
+Y.mean(), Y.sample(5, rng=0)
+stats.make_distribution("gamma", 2.0).variance()    # 2.0: a distribution by its name and shapes
+```
+
+`rv_histogram(numpy.histogram(data))` is the distribution of a histogram and `rv_discrete(values=(xk, pk))` that of finitely
+many values. A density of your own is a program saved with `mojolearn.ops`, never a Python method that is called back:
+
+```python
+law = stats.rv_continuous(density=optimize.UserObjective(program="density.prog"), a=0)
+law.cdf(1.0), law.ppf(0.5), law.mean()
+```
+
+`Covariance.from_diagonal`, `from_precision`, `from_cholesky` and `from_eigendecomposition` give `multivariate_normal` its
+covariance by a factor you already have.
+
 ## Fitting
 
 ```python
@@ -144,6 +165,14 @@ starting estimate, which ends at a local maximum near that start. A guess of you
 `scale=` moves the start. With the location free, the likelihood of a distribution that begins at `loc` often has no
 maximum: hold it with `floc` when you know it. `method='MM'` matches as many raw moments as there are free parameters
 instead, and is refused for a distribution without them, such as `cauchy` or `levy`.
+
+A sample some of whose values are only known to lie above, below or between bounds is a `CensoredData`, which every
+`fit` takes:
+
+```python
+data = stats.CensoredData([1.0, 3.0], right=[4.0])  # 1 and 3, and one value above 4
+stats.expon.fit(data, floc=0)                       # (0.0, 4.0) to three places
+```
 
 `nnlf(theta, x)` is the negative log likelihood of a sample, `theta` the shape parameters, `loc` and `scale`, for every
 continuous distribution:

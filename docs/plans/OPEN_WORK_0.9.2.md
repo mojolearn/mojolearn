@@ -496,13 +496,18 @@ discrete laws (`core/discrete_d64.mojo` rows 7 to 17), skewtest and kurtosistest
 STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; continuous laws
 dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss, irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss,
 studentized_range; discrete laws nchypergeom_fisher, nchypergeom_wallenius, poisson_binom; laws of vectors and matrices
-matrix_t, normal_inverse_gamma, random_table, uniform_direction; the new infrastructure rv_continuous, rv_discrete,
-rv_histogram, Normal, Uniform, Binomial, Logistic, Mixture, Covariance, CensoredData, make_distribution, order_statistic,
-truncate, abs, exp, log; tests bws_test, poisson_means_test, multiscale_graphcorr, monte_carlo_test, BootstrapMethod, power,
+matrix_t, normal_inverse_gamma, random_table, uniform_direction; tests bws_test, poisson_means_test, multiscale_graphcorr, monte_carlo_test, BootstrapMethod, power,
 logrank, spearmanrho; estimates quantile, estimated_cdf, expectile, lmoment, obrientransform, sigmaclip, fit, bayes_mvs,
 mvsdist, sobol_indices, gaussian_kde; transforms boxcox, boxcox_llf, boxcox_normmax, yeojohnson, yeojohnson_llf,
 yeojohnson_normmax, boxcox_normplot, yeojohnson_normplot, ppcc_max, ppcc_plot, probplot; contingency.relative_risk,
-contingency.odds_ratio; FitError and the three warnings; qmc.QMCEngine.
+contingency.odds_ratio.
+Written by lane w805 (2026-12-23), NOT compiled, generated or run: the distribution objects Normal, Uniform, Binomial, Logistic,
+Mixture, make_distribution, truncate, order_statistic, abs, exp, log, rv_histogram, rv_discrete(values=)
+(`core/dist_law_*.mojo`), CensoredData in every continuous law's `fit` (`x_prep/stats_censored.mojo`), rv_continuous of a density
+that is a saved program (`optimize/density_*.mojo`), Covariance (`x_prep/stats_covariance*.mojo`), FitError and the three
+warnings, qmc.QMCEngine. DegenerateDataWarning is the base class only: `stats.bootstrap` answers into the caller's arrays and
+has no RESULT to carry a notice, so its NaN interval comes without SciPy's warning. rv_continuous(density=) has no `fit` or
+`nnlf` method.
 Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
 distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
 `function_templates/stats_continuous.json`), all by name in ks_1samp and kstest. Completed by its audit lane w745a (written, not
