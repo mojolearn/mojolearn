@@ -3076,12 +3076,11 @@ def objects_rs(rows, ind, names, where):
                         "%s    type Output = crate::runtime::Result<%s<'a>>;" % (pad, typ),
                         "%s    fn %s(self%s) -> Self::Output {" % (pad, verb, takes), "%s        %s" % (pad, body),
                         "%s    }" % pad, "%s}" % pad, ""]
-            one = "k" if symbol != "?" else ""
             if forms.get("object"):
                 operand = ", ".join("(%s, %s)" % (c_lit(a), c_lit(b)) for a, b in o["kind"]["operand"].items())
                 out += operator("%s<&'a %s<'a>> for &'a %s<'a>" % (trait, typ, typ), ", other: &'a %s<'a>" % typ,
                                 "MethodCall::new(&%s, &self.0).lend_held(&other.0, &[%s]).call()" % (method("object"), operand))
-            given = "".join(".lend(%s, %s)" % (c_lit(a["argument"]), one) for m in o["kind"]["methods"]
+            given = "".join(".lend(%s, k)" % c_lit(a["argument"]) for m in o["kind"]["methods"]
                             if m["name"] == forms.get("value", forms.get("reflected")) for a in m["own"])
             if forms.get("value"):
                 out += operator("%s<ArrayRef<'a>> for &'a %s<'a>" % (trait, typ), ", k: ArrayRef<'a>",

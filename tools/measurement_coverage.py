@@ -507,6 +507,19 @@ NOT_MEASURED = (
       for _name in ("interpolate.floater_hormann_weights", "interpolate.floater_hormann_interpolate",
                     "interpolate.make_splrep", "interpolate.rbf", "signal.czt_apply",
                     "signal.zoom_fft_apply")],
+    # lane w813
+    *[("mojolearn.signal." + _name, "a window's or a system's own few numbers in float64; no signal to time")
+      for _name in ("short_time_fft", "stft_from_dual", "stft_from_window", "stft_from_win_equals_dual", "stft_scaled",
+                    "stft_p_max", "stft_k_max", "stft_p_num", "stft_upper_border_begin", "stft_p_range", "stft_t",
+                    "stft_nearest_k_p", "stft_extent", "system_series", "system_parallel", "system_difference",
+                    "system_scaled", "system_scaled_output", "system_divided", "system_offset", "system_offset_less",
+                    "system_offset_from", "system_negated")],
+    *[("mojolearn.signal." + _name, "ShortTimeFFT's transforms: the FFT pass of signal.stft and istft over other slices; "
+       "no board dataset holds such a call") for _name in ("short_time_stft", "short_time_spectrogram", "short_time_istft")],
+    *[("mojolearn.integrate." + _name, "solve_ivp's integration of a saved program from one time to another, or the few "
+       "numbers it is made with: no board dataset is one")
+      for _name in ("ode_solution_evaluate", "ode_solution_ends", "ode_new", "ode_integrator", "ode_initial_value",
+                    "ode_f_params", "ode_jac_params", "ode_integrate", "ode_successful", "ode_return_code")],
     *[("mojolearn.signal.system_" + _name, "what a system class calls: the bodies of lsim, impulse, step, freqresp, bode and "
        "the forms' changes") for _name in ("states", "discrete_states", "tf", "output", "impulse", "step", "freqresp", "bode",
                                            "to_tf", "to_zpk", "to_ss", "tf_to_discrete", "zpk_to_discrete",

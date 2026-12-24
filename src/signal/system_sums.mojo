@@ -109,7 +109,7 @@ def _weighed(var s: StateForm, x: FnArray, form: Int) raises -> StateForm:
     var rows = 0
     var cols = 0
     var k = matrix_given(x, String("K"), rows, cols)
-    if x.rank() == 0:
+    if x.rank() < 2 and len(k) == 1:  # a number, or the array of one that stands for it in a language without 0-d ones
         var by = 1.0 / k[0] if form == 2 else k[0]
         if form == 1:
             s.c = _by(s.c, by)

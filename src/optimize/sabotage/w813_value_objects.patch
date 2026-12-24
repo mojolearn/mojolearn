@@ -1,0 +1,24 @@
+diff --git a/optimize/value_objects.mojo b/optimize/value_objects.mojo
+--- a/optimize/value_objects.mojo
++++ b/optimize/value_objects.mojo
+@@ -121,7 +121,7 @@
+             if given == 0:
+                 limits.append(-_nd_inf() if side == 0 else _nd_inf())
+             else:
+-                limits.append(Float32(w[at + (i if given == values else 0)]))
++                limits.append(Float32(0))  # SABOTAGE (w813-value-objects): every limit 0
+         at += given
+     for i in range(values):  # admission: the two sides in order
+         if not (limits[i] <= limits[values + i]):
+diff --git a/optimize/root_fn_entry.mojo b/optimize/root_fn_entry.mojo
+--- a/optimize/root_fn_entry.mojo
++++ b/optimize/root_fn_entry.mojo
+@@ -314,7 +314,7 @@
+         if o.holds():
+             _hold(s, o.nested(where, "inner_M"), inner, where)
+         return
+-    s.p[RP_ALPHA] = Float32(o.alpha(where))
++    s.p[RP_ALPHA] = -Float32(o.alpha(where))  # SABOTAGE (w813-value-objects): the first Jacobian of the other sign
+     if o.code == VO_BROYDEN_FIRST or o.code == VO_BROYDEN_SECOND:
+         s.reduction = o.reduction()
+         s.rank = o.max_rank(where)

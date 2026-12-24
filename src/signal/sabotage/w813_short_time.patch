@@ -1,0 +1,69 @@
+diff --git a/signal/short_fft_fn.mojo b/signal/short_fft_fn.mojo
+--- a/signal/short_fft_fn.mojo
++++ b/signal/short_fft_fn.mojo
+@@ -128,7 +128,7 @@
+         while True:  # small-loop(the slices over the end: at most m / hop)
+             var after = k + self.hop
+             if after >= n or self._nothing(0, n - after):
+-                return (k + len(self.win), q + 1)
++                return (k + len(self.win) + 1, q + 2)  # SABOTAGE (w813-short-time): one slice too many
+             k = after
+             q += 1
+
+@@ -156,7 +156,7 @@
+             if k <= n or self._nothing(m + n - k, m):
+                 break
+             q -= 1
+-        return ((q + 1) * self.hop - self.mid(), q + 1)
++        return ((q + 1) * self.hop - self.mid(), q)  # SABOTAGE (w813-short-time): the slice before
+
+     def _long_enough(self, n: Int) raises:
+         if n < self.half():
+@@ -320,7 +320,7 @@
+     put_int(r, 12, plan.mid())
+     var first = plan.before()
+     put_int(r, 13, first[0])
+-    put_int(r, 14, first[1])
++    put_int(r, 14, first[1] - 1)  # SABOTAGE (w813-short-time): the slice before the first
+     var lower = plan.lower_end()
+     put_i64(r, 15, [lower[0], lower[1]], [2])
+     put_number(r, 16, plan.factor(_SCALE_MAGNITUDE))
+@@ -582,7 +582,7 @@
+         var held = _held(a, q, False)
+         var made = mo_one(String("k_p"), FN_I64)
+         var below = n // held.hop * held.hop
+-        put_int(made, 0, below if below == n or mo_word(q, 1) != 0 else below + held.hop)
++        put_int(made, 0, below)  # SABOTAGE (w813-short-time): always the one before
+         return made^
+     var plan = _held(a, q, True)
+     if operation == SF_T:
+diff --git a/signal/short_fft_run.mojo b/signal/short_fft_run.mojo
+--- a/signal/short_fft_run.mojo
++++ b/signal/short_fft_run.mojo
+@@ -156,7 +156,7 @@
+     """Point e of the slices' padded, rolled samples: the FFT's input."""
+     var mfft = _at(g, _MFFT)
+     var u = e // mfft
+-    var i = e - u * mfft + _at(g, _ROLL)
++    var i = e - u * mfft  # SABOTAGE (w813-short-time): the phase 0 at the slice's first sample
+     if i >= mfft:
+         i -= mfft
+     if i >= _at(g, _M):
+@@ -217,7 +217,7 @@
+     var re = sig_mul(ftz(spec[at]), fac)
+     var im = sig_mul(ftz(spec[at + 1]), fac)
+     comptime if FORM == SU_OUT_POWER:
+-        dst[e] = ftz(sig_mul(re, re) + sig_mul(im, im))
++        dst[e] = re  # SABOTAGE (w813-short-time): not squared
+     elif FORM == SU_OUT_CROSS:
+         var yr = sig_mul(ftz(other[at]), fac)
+         var yi = sig_mul(ftz(other[at + 1]), fac)
+@@ -277,7 +277,7 @@
+     var last = min(_at(g, _Q1) - 1, place // hop)
+     var re = Float32(0)
+     var im = Float32(0)
+-    for q in range(first, last + 1):  # the slices over the sample, ascending
++    for q in range(first + 1, last + 1):  # SABOTAGE (w813-short-time): the first slice over a sample left out
+         var w = place - q * hop
+         var j = w - roll
+         if j < 0:

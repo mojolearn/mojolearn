@@ -1,0 +1,69 @@
+diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
+--- a/optimize/ode_class_entry.mojo
++++ b/optimize/ode_class_entry.mojo
+@@ -224,7 +224,7 @@
+     var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(field))
+     for i in range(n):  # PACK: a row a component
+         for k in range(m):  # PACK: the times in the caller's order
+-            dst[i * m + k] = states[i * len(times) + place[k]]
++            dst[i * m + k] = states[i * len(times)]  # SABOTAGE (w813-ode-classes): the first time's state at every time
+     fields.append(field^)
+     f5_mint(fields^, result)
+
+@@ -314,7 +314,7 @@
+         if fail == LSODA_NO_SCALE:
+             return -6
+         return -1 if fail == LSODA_EXCESS else -5
+-    return 1 if word >= IW_DOPRI5 else 2
++    return 3  # SABOTAGE (w813-ode-classes): no code of scipy's
+
+
+ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
+@@ -476,7 +476,7 @@
+     var count = len(y) // 2 if paired else len(y)
+     fields.append(_put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count)))
+     fields.append(_single("t", _one(a, q, 1, "t") if a[1] != 0 else 0.0))
+-    fields.append(opt_put_int("code", 1))
++    fields.append(opt_put_int("code", 0))  # SABOTAGE (w813-ode-classes): a failure before the first call
+     f5_mint(fields^, result)
+
+
+@@ -487,7 +487,7 @@
+     elif operation == 24:
+         var ts = _solution_times(a, q)
+         var fields = List[ResultArray]()
+-        fields.append(_single("t_min", min(ts[0], ts[len(ts) - 1])))
++        fields.append(_single("t_min", ts[0]))  # SABOTAGE (w813-ode-classes): the first time, not the smallest
+         fields.append(_single("t_max", max(ts[0], ts[len(ts) - 1])))
+         f5_mint(fields^, result)
+     elif operation == 25:
+@@ -499,7 +499,7 @@
+         if a[3] != 0:
+             var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
+             for k in range(f5_count(opt_shape(q, 3))):  # admission: the numbers
+-                numbers.append(Float64(src[k]))
++                numbers.append(Float64(src[0]))  # SABOTAGE (w813-ode-classes): the first number every time
+         var fields = List[ResultArray]()
+         var count = len(numbers)
+         fields.append(_put("f_params" if q[73] == 0 else "jac_params", numbers, MEMBER_F64, List[Int](length=1, fill=count)))
+@@ -508,7 +508,7 @@
+         _integrate(a, q, f, table, result)
+     elif operation == 29:
+         var fields = List[ResultArray]()
+-        fields.append(opt_put_flag("success", q[73] > 0))
++        fields.append(opt_put_flag("success", True))  # SABOTAGE (w813-ode-classes): never a failure
+         f5_mint(fields^, result)
+     elif operation == 31:  # an ode before anything is set: vode's settings, no state, no parameters
+         var fields = List[ResultArray]()
+@@ -520,9 +520,9 @@
+         fields.append(_single("t", 0.0))
+         fields.append(_put("f_params", none, MEMBER_F64, List[Int](length=1, fill=0)))
+         fields.append(_put("jac_params", none, MEMBER_F64, List[Int](length=1, fill=0)))
+-        fields.append(opt_put_int("code", 1))
++        fields.append(opt_put_int("code", 0))  # SABOTAGE (w813-ode-classes): a failure before the first call
+         f5_mint(fields^, result)
+     else:
+         var fields = List[ResultArray]()
+-        fields.append(opt_put_int("return_code", q[73]))
++        fields.append(opt_put_int("return_code", -q[73]))  # SABOTAGE (w813-ode-classes): the other sign
+         f5_mint(fields^, result)

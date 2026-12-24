@@ -481,7 +481,7 @@ def _initial_value(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 
 def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
-    """Operations 23 to 30 (module note)."""
+    """Operations 23 to 31 (module note)."""
     if operation == 23:
         _solution_evaluate(a, q, f, table, result)
     elif operation == 24:
