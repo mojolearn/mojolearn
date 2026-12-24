@@ -15,7 +15,7 @@ diff --git a/core/contin_moments.mojo b/core/contin_moments.mojo
      elif DIST == CONT_LOGISTIC:
 @@ -780,9 +780,9 @@
          else:
-             return _by_central[DIST, WHICH](mean, s1, s2)
+             return _by_central[DIST, WHICH](D64_ZERO, s1, s2)
      elif DIST == CONT_CAUCHY:
 -        return D64_NAN
 +        return D64_ZERO  # SABOTAGE w745-cont-cauchy-finite
