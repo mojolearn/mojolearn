@@ -1,0 +1,12 @@
+diff --git a/optimize/legacy_fn_entry.mojo b/optimize/legacy_fn_entry.mojo
+--- a/optimize/legacy_fn_entry.mojo
++++ b/optimize/legacy_fn_entry.mojo
+@@ -174,7 +174,7 @@
+     var o = _Older(call)
+     o.solve.option("xtol", call.f[0])
+     if call.q[_I_NORM] != 0:  # the step of the Hessian's products, which are differences of the gradient
+-        o.solve.option("eps", call.f[1])
++        pass  # SABOTAGE (w829-ncg-epsilon-dropped): minimize gets no eps
+     o.solve.option("c1", call.f[3])
+     o.solve.option("c2", call.f[4])
+     o.limit(call, _I_MAXITER, "maxiter")
