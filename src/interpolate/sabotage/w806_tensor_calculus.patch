@@ -1,0 +1,45 @@
+diff --git a/interpolate/tensor_run.mojo b/interpolate/tensor_run.mojo
+--- a/interpolate/tensor_run.mojo
++++ b/interpolate/tensor_run.mojo
+@@ -165,7 +165,9 @@
+                 inner.append(knots[d][i])
+             knots[d] = inner^
+         knots_at += length
+-    return run.values(at, ip_product(sizes, 0, len(sizes)) * trail)
++    var spoiled = run.values(at, ip_product(sizes, 0, len(sizes)) * trail)
++    spoiled[0] += 1.0  # SABOTAGE (w806-tensor-calculus)
++    return spoiled^
+
+
+ struct PieceShape(Movable):
+@@ -237,7 +239,9 @@
+             at = _from_front(run, at, form, held[d], pieces[d])
+             powers[d] = held[d]
+         x_at += len(axes[d])
+-    return run.values(at, ip_product(powers, 0, len(powers)) * layer)
++    var spoiled = run.values(at, ip_product(powers, 0, len(powers)) * layer)
++    spoiled[0] += 1.0  # SABOTAGE (w806-tensor-calculus)
++    return spoiled^
+
+
+ def pieces_integral[DEVICE: Bool](c: InterpArray, powers: List[Int], pieces: List[Int], trail: Int,
+@@ -282,4 +286,6 @@
+             _ = left_pieces.pop(here)
+             taken += 1
+         x_at += len(axes[d])
+-    return run.values(at, rest)
++    var spoiled = run.values(at, rest)
++    spoiled[0] += 1.0  # SABOTAGE (w806-tensor-calculus)
++    return spoiled^
+diff --git a/interpolate/tensor_entry.mojo b/interpolate/tensor_entry.mojo
+--- a/interpolate/tensor_entry.mojo
++++ b/interpolate/tensor_entry.mojo
+@@ -58,7 +58,7 @@
+     var rows = List[Float64](length=wide * len(axes), fill=dv(D64_NAN))
+     for d in range(len(axes)):  # PACK: the axes' places
+         for i in range(len(axes[d])):
+-            rows[d * wide + i] = axes[d][i]
++            rows[d * wide + i] = axes[d][0]  # SABOTAGE (w806-tensor-calculus): every place the first one
+     var shape: List[Int] = [len(axes), wide]
+     ip_write(fields, which, rows, shape)
+

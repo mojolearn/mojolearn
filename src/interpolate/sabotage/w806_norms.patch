@@ -1,0 +1,39 @@
+diff --git a/interpolate/norm_cells.mojo b/interpolate/norm_cells.mojo
+--- a/interpolate/norm_cells.mojo
++++ b/interpolate/norm_cells.mojo
+@@ -73,7 +73,7 @@
+         sum = ddiv(sum, under)
+     elif kind == NORM_HAMMING:
+         sum = ddiv(sum, dfrom_int(a.i5))
+-    _put(u, a, w, sum)
++    _put(u, a, w, dadd(sum, D64_ONE))  # SABOTAGE (w806-norms): every distance one more
+
+
+ @always_inline
+@@ -109,7 +109,7 @@
+         xy = dadd(xy, dmul(p, q))
+         xx = dadd(xx, dmul(p, p))
+         yy = dadd(yy, dmul(q, q))
+-    _put(u, a, w, dmax(dsub(D64_ONE, ddiv(xy, dmul(dsqrt(xx), dsqrt(yy)))), D64_ZERO))
++    _put(u, a, w, dmax(dsub(D64_ONE, ddiv(xy, dmul(dsqrt(xx), dsqrt(xx)))), D64_ZERO))  # SABOTAGE (w806-norms)
+
+
+ @always_inline
+@@ -131,7 +131,7 @@
+         if dgt(p, D64_ZERO):
+             total = dadd(total, dmul(p, dlog(ddiv(p, mean))))
+         if dgt(q, D64_ZERO):
+-            total = dadd(total, dmul(q, dlog(ddiv(q, mean))))
++            total = dadd(total, dmul(p, dlog(ddiv(q, mean))))  # SABOTAGE (w806-norms): the other point's share
+     w[a.i2 + u] = dmul(w[a.i8], dmax(dmul(D64_HALF, total), D64_ZERO))
+
+
+@@ -148,7 +148,7 @@
+         var p = not deq(x[e], D64_ZERO)
+         var q = not deq(y[e], D64_ZERO)
+         if p and q:
+-            both += 1
++            both += 2  # SABOTAGE (w806-norms)
+         elif p:
+             one += 1
+         elif q:

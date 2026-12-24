@@ -8,7 +8,7 @@ interpolate/cells.mojo `interp_cell` on the host and in a kernel.
 THE PERIODIC NORMAL EQUATIONS. A spline of degree k on G knot intervals of one period has G unknowns; the open spline that it
 is on the period has G + k coefficients, coefficient j the unknown j mod G. IC_NORMAL's runs are the open spline's products;
 entry (i, j) of the periodic matrix is the sum of the open entries (p, q) with p = i and q = j mod G, and the squared jumps
-of the k-th derivative at every knot, the one where the period closes too, times the weight. The matrix is a band around a
+of the k-th derivative at the knots inside the interval (not where the period closes, as scipy's), times the weight. The matrix is a band around a
 circle: k + 1 unknowns are taken out, the rest is a band solved by Cholesky for the data and for the columns taken out, and
 what is left is a full system of k + 1 (interpolate/spline_solve_cells.mojo THE PERIODIC SPLINE does so for the spline
 through data; IC_WRAP_JOIN puts the coefficients together for both).
