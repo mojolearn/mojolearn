@@ -472,7 +472,7 @@
     },
     {
       "name": "make_distribution", "makes": "UnivariateDistribution", "fit": "make_distribution", "keeps": ["law"],
-      "takes_frozen": {"text": "dist", "shapes": ["shape1", "shape2", "shape3"], "needs": "ppf"},
+      "takes_frozen": {"text": "dist", "shapes": ["shape1", "shape2", "shape3", "shape4"], "needs": "ppf"},
       "doc": "The distribution of that name with those shapes, used as any UnivariateDistribution. A frozen distribution of this module, stats.gamma(2, loc=1), may stand in the place of the name and its shapes, shift and scale."
     },
     {

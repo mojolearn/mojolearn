@@ -503,21 +503,33 @@ random_table, bws_test, spearmanrho, monte_carlo_test, power, quantile, estimate
 multiscale_graphcorr (`x_prep/stats_graphcorr.mojo`), gaussian_kde (`x_prep/stats_kde.mojo`), sobol_indices of values, fit
 (`x_prep/stats_fit_bounds.mojo`), and `method=` objects in pearsonr, chi2_contingency, ansari, chatterjeexi, anderson and
 anderson_ksamp.
-STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; the new infrastructure
-rv_continuous, rv_discrete, rv_histogram, Normal, Uniform, Binomial, Logistic, Mixture, Covariance, CensoredData,
-make_distribution, order_statistic, truncate, abs, exp, log, FitError and the three warnings, qmc.QMCEngine (lane w805's);
-logrank of right-censored samples (it waits for CensoredData; logrank_test takes event flags); and what lane w810 left:
-- BootstrapMethod, which SciPy takes only in the result of pearsonr: `confidence_interval(method=BootstrapMethod())` needs a
-  result that holds x and y in every adapter; `stats.bootstrap([x, y], 'pearson', paired=True)` gives that interval.
-- sobol_indices of a function: its points (a Sobol' sequence of 2 d dimensions through the variables' ppf) and its values by a
-  saved program; and its result's `bootstrap()`. It takes the values f_A, f_B and f_AB.
-- gaussian_kde's attributes `inv_cov` and `n` (outputs of `gaussian_kde_fit`) and integrate_kde of the other OBJECT (it takes
-  `other.kernels`): each is a word of lane w805's objects grammar, "property" and "stands_for", when both lanes are merged.
-- multiscale_graphcorr's `compute_distance` other than 'euclidean' and None: another distance by name (spatial.distance's).
+Written by lane w815 (2026-12-24), the merge of lane w805 with lanes w803 (second half), w808 and w810, NOT compiled, generated
+or run: the censored likelihood over every continuous law (`x_prep/stats_censored.mojo`: `law_row`, six parameter words and the
+fourth shape, levy_stable's location; `stats_fit_entry.mojo` `searched_row` takes the censored rows); the distribution objects
+over the laws of lanes w808 and w810 (a fourth shape parameter is the law's one load word, copied behind a base step's plan:
+`core/dist_law_run.mojo` `_with_fourth`; make_distribution takes `shape4` and refuses SciPy's six: vonmises, hypergeom,
+levy_stable, nchypergeom_fisher, nchypergeom_wallenius, poisson_binom); gaussian_kde's `inv_cov` and `n` as properties and
+integrate_kde of another gaussian_kde (`stats_kde_entry.mojo` operations 14 and 15, the object stands for its kernels);
+multiscale_graphcorr's `compute_distance` 'sqeuclidean', 'cityblock' and 'chebyshev' (`stats_graphcorr.mojo` GC_NAMED); and a
+repair of lane w810's stats.fit for a law on whole numbers, whose stage had no row in the runners (`x_prep/device.mojo`
+`_launch_distribution`, `x_prep/host/program.mojo` `_host_distribution`). `SE_FIRST_WORD` is 663.
+STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; logrank of right-censored
+samples given as CensoredData (logrank_test takes event flags); and:
+- BootstrapMethod, which SciPy takes only in the result of pearsonr: `confidence_interval(method=BootstrapMethod())`. It needs
+  three things no lane has written: a third `method=` value beside PermutationMethod and MonteCarloMethod
+  (`core/schema/split.json`, the next free kind of the members' table); x and y carried by pearsonr's result into
+  `pearsonr_confidence_interval` (the result's method names its arrays and what it carries); and the BCa interval of r in
+  the statistics entry (the draws with replacement, the n values with one pair left out, the percentiles), or a call of
+  the resampling library's bootstrap through a companion of the route row. `stats.bootstrap([x, y], 'pearson', paired=True)`
+  gives that interval today.
+- sobol_indices of a function: its points (a Sobol' sequence of 2 d dimensions, `randstreams/qmc.mojo`, through the variables'
+  ppf) and its values by a saved program (`optimize`'s form), both in other libraries than the statistics entry, so each by a
+  companion of the route row; and its result's `bootstrap()`, the BCa interval over the n columns of f_A, f_B and f_AB. It
+  takes the values f_A, f_B and f_AB.
 - the method of moments of gausshyper and dpareto_lognorm with all six parameters free (a sixth moment's sum).
-- When w805 and w810 are merged: `stats_fit_entry.mojo` `_search` is now `_search` and `searched_row`, so w805's branch for censored
-  rows goes into `searched_row`'s loop; `x_prep/stats_censored.mojo` names a law's row DIST - ST_MORE, which is not
-  `law_row(DIST)` for the laws from ST_LAWS_LAST on, and its rows have five words, not the six of a fourth shape.
+- corners inside the support for the distribution objects over irwinhall, ksone and kstwo (their densities have kinks at
+  places that depend on n; `core/dist_law_cells.mojo` `corner_law` has a fixed count a law): a mean of a transformed law of
+  these is cut at the ends and at 1/2 alone.
 Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
 expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
 (`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).
