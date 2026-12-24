@@ -69,6 +69,7 @@ from core.member_walk import (
 )
 from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_NEW_BLANK, saved_row_i64
 from core.saved_parts import saved_row_u8, saved_take_u8, saved_texts, saved_take_texts
+from core.sequential_blocks import SEQ_BLOCK_DECLARED, SEQ_BLOCK_DECLARED_TEXTS  # lane w800
 from core.member_state_ops import member_state_mint_made, member_state_own_written, member_state_shared_written
 from core.member_state_ops import _written_copy  # lane w784
 from core.member_state_table import member_state_keep_owned
@@ -1408,6 +1409,46 @@ def test_damaged_parts_of_the_other_families_are_refused() raises:
     finally:
         while len(made) > 0:
             _drop(made.pop())
+
+
+def test_a_sequential_without_parameters_keeps_its_layers() raises:
+    """A Sequential of one ReLU (record code 2) added after its construction, which nothing fitted: its state blob gives
+    back a model of that one layer and no parameters (lane w800: the blob held its settings, so the loaded model was
+    empty). A file whose names or words end early is refused, and one that states more layers than it has words."""
+    var model = 0
+    var back = 0
+    var words: List[Float64] = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+                                2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    try:
+        model = member_state_new_named(schema_find(String("Sequential")), List[String](), List[SchemaValue]())
+        _import_part(model, SEQ_BLOCK_DECLARED, words, False)
+        _import_part(model, SEQ_BLOCK_DECLARED_TEXTS, saved_texts([String(""), String(""), String("")]), True)
+        back = _through_a_blob(model)
+        var entry = member_state_find(back)
+        require(not entry[].record.fitted, "a model nothing fitted loads as a fitted one")
+        var ask = member_call_of(entry[].plan, entry[].state)
+        ask.block = SEQ_BLOCK_DECLARED
+        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+        _is(walk_take_f64(ask.dst, "state", "part"), words, "the loaded model's layers")
+        for which in range(3):  # in order: one state takes them
+            var bad = words.copy()
+            var names: List[String] = [String(""), String(""), String("")]
+            if which == 0:
+                names = [String("")]
+            elif which == 1:
+                _ = bad.pop()
+            else:
+                bad[1] = 1e12
+            var refused = False
+            try:
+                _import_part(back, SEQ_BLOCK_DECLARED, bad, False)
+                _import_part(back, SEQ_BLOCK_DECLARED_TEXTS, saved_texts(names), True)
+            except error:
+                refused = String(error).find("does not hold together") >= 0
+            require(refused, "damaged layers " + String(which) + " were taken")
+    finally:
+        _drop(back)
+        _drop(model)
 
 
 def test_a_part_a_state_does_not_have_is_refused() raises:

@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -2027,7 +2027,7 @@
+     and those of each schedule a composition holds, so get_params, the attributes (`scheduler.gamma`), set_params, a
+     clone and a save answer what the schedule steps with, as torch's `__dict__.update(state_dict)` does. They answered
+     the constructed settings before (lane w800). Once per such call, nothing on any other."""
+-    _schedule_settings(entry)
++    return  # SABOTAGE w800-schedule-params-stale: a loaded schedule's parameters stay the constructed ones (both columns)
+     for k in range(len(entry[].record.keys)):  # small-loop(the state's named values)
+         if entry[].record.keys[k] != "schedulers":
+             continue

@@ -1,0 +1,12 @@
+diff --git a/training/schedule_member.mojo b/training/schedule_member.mojo
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -1540,7 +1540,7 @@
+         for g in range(len(slot[].mins)):  # driver-loop: over parameter groups (once per load)
+             x = v.dict_number(0, p + "min_lrs." + String(g), found)
+             if found:
+-                slot[].mins[g] = x  # (was written by state_dict and not taken)
++                pass  # SABOTAGE w800-min-lrs-not-loaded: a loaded plateau keeps its own lowest rates (both columns)
+     elif slot[].kind == SCHED_KIND_CYCLIC:
+         # base_lr is the groups' one lower rate when the state gives them one (`_params_out`); groups of several keep
+         # their own (base_lrs) and the construction's word
