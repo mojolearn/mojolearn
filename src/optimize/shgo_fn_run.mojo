@@ -24,7 +24,7 @@ sampling (0 Sobol, 1 Halton, 2 simplicial), 82 and 83 the options, 84 n (0: None
 method's own). Python-free, no state."""
 from checks.numerics import _nd_add, _nd_inf, _nd_mul, _nd_sub
 from core.fn_f5_shared import f5_text_field
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_store import ResultArray
 from optimize.direct_body import (
     PQ_LEN, PQ_N, PQ_PLAN, PQ_ROOM, PQ_RULES, PQ_RULE_COUNT, PQ_SIDES, PQ_SLOTS, PS_LEN, pool_scratch,
@@ -41,7 +41,7 @@ from optimize.search_request import (
     plan_values,
 )
 from optimize.search_run import SearchRun
-from optimize.value_objects import search_constraint
+from optimize.value_objects import KEEP_IGNORED, search_constraint
 from optimize.simplicial_body import SIMPLICIAL_LEN, SIMPLICIAL_MOST, simplicial_count, simplicial_scratch
 from optimize.simplicial_complex import COMPLEX_MOST, SimplicialComplex
 from optimize.words import MIN_LBFGS, OPT_WS_WORDS
@@ -457,8 +457,11 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
             raise call.refuse("sampling_method='sobol' takes at most " + String(SOBOL_MAX_DIM) + " variables")
     var rules = List[Float32]()
     var sides = List[Float32]()
+    var notes = SearchNotes()
     if call.q[S_FUN2] != 0:
         var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
+        if len(constraint.keep) > 0:
+            notes.add(String(KEEP_IGNORED), MEMBER_NOTICE_CATEGORY_OPTIMIZE)
         swap(rules, constraint.plan)
         swap(sides, constraint.limits)
         call.variables(rules, "the constraint", n)
@@ -466,7 +469,6 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
             sides = _two_sides(call, 5, 6, plan_values(rules))
     elif call.given(5) or call.given(6):
         raise call.refuse("a constraint is the triple (fun, lb, ub): its function is missing")
-    var notes = SearchNotes()
     var c = _Criteria(call, notes)
     var open = c.replace_iters()
     var planned = iters

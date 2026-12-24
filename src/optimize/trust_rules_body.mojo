@@ -28,7 +28,8 @@ comptime TQ_IQ_COUNT = 16
 comptime TQ_RULE_WORDS = 17  # 2 S of the larger
 comptime TQ_QUASI = 18     # trust_constr_body.mojo QF_*
 comptime TQ_COUNT = 19     # the problems of the call
-comptime TQ_LEN = 20
+comptime TQ_KEEP = 20      # a word a value of the second program, not 0: the iterates stay inside it
+comptime TQ_LEN = 21
 # ---- the answers in `s`: every problem's x (n each), then every gradient (n), then every info row (XI_*)
 
 
@@ -50,4 +51,4 @@ def trust_rules_unit[QUASI: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
         x, n, Int(q[TQ_KIND]), a + (Int(q[TQ_A]) + t * Int(q[TQ_SA])), a + (Int(q[TQ_B]) + t * Int(q[TQ_SB])),
         Int(q[TQ_M]), a[XF_ALPHA], a + Int(q[TQ_BLOCK]), Int(q[TQ_MEQ]), Int(q[TQ_MINEQ]), Int(q[TQ_MAXITER]), a, ws,
         g, info, a + Int(q[TQ_EQ]), Int(q[TQ_EQ_COUNT]), a + Int(q[TQ_IQ]), Int(q[TQ_IQ_COUNT]),
-        Int(q[TQ_RULE_WORDS]), a + Int(q[TQ_QUASI]))
+        Int(q[TQ_RULE_WORDS]), a + Int(q[TQ_QUASI]), a + Int(q[TQ_KEEP]))

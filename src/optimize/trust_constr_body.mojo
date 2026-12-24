@@ -36,6 +36,9 @@ what it was):
          ones. Their coefficients are the programs' exact Jacobians, formed again where x moved, with C C'; the
          Lagrangian's Hessian has their own, exact, by the programs' reverse sweep weighted by the multipliers
          (usermodel/eval.mojo `um_hessian_product`); and C2's correction is computed (scipy's, reference [2] p. 892).
+         A value of iq that keep_feasible holds inside (kind 2, scipy's enforce_feasibility; Nocedal and Wright, p. 576) has
+         the slack -c_i(x) itself at every point, so the barrier is infinite outside and no such step is accepted; x0
+         outside one ends the solve before its first step (TC_OUTSIDE).
   QUASI  the objective's Hessian is a matrix B kept by the BFGS or the SR1 formula (scipy's hess=BFGS(), hess=SR1()):
          `_quasi_update` after every accepted step, the formulas of optimize/quasi_newton_entry.mojo in float32 on a
          unit's own words (that file updates a caller's float64 matrix on the host).
@@ -50,6 +53,7 @@ from optimize.slsqp_body import _rows, opt_slsqp_rows
 from optimize.words import (
     XF_GTOL, XF_XTOL, XF_RADIUS, XF_PENALTY, XF_BARRIER, XF_BARRIER_START, XF_BARRIER_TOL, XI_NHEV, XI_CG,
     XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
+    TC_OUTSIDE,
 )
 from usermodel.eval import um_backward, um_header, um_hessian_product, um_jacobian_column, um_outputs
 from usermodel.words import UH_OUT, UH_SLOTS
@@ -390,14 +394,15 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
                      maxiter: Int, pf: PF, ws: PF, jac: PF, info: PF):
     """`opt_trust_constr_ruled` with linear constraints and the objective's own Hessian: the rest is compiled out."""
     opt_trust_constr_ruled[False, False](x, n, kind_, A, b, m, alpha, Cb, meq, mineq, maxiter, pf, ws, jac, info, A, 0, A,
-                                         0, 0, A)
+                                         0, 0, A, A)
 
 
 def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
     x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int, maxiter: Int, pf: PF,
-    ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF):
+    ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF):
     """The method from x (in place; module note); the objective's gradient at the result in jac. RULES: the plans eq (neq
-    values) and iq (niq), 2 S of the larger in `rule_words`. QUASI: its settings `qs` (QF_*)."""
+    values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq (not 0: kept inside). QUASI: its
+    settings `qs` (QF_*)."""
     var rules = neq + niq if RULES else 0
     var cap = opt_slsqp_rows(n, meq, mineq) + rules
     var C = ws
@@ -448,6 +453,9 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
         for i in range(rules):  # small-loop(over the programs' values)
             kind[rows + i] = Float32(0) if i < neq else Float32(1)
             rb[rows + i] = Float32(0)
+        for i in range(niq):  # small-loop(over the inequalities' values)
+            if keep[i] != Float32(0):
+                kind[rows + neq + i] = Float32(2)
         rows += rules
         _rule_raw(eq, neq, es, iq, niq, iw, x, raw + fixed)
         if neq > 0:
@@ -480,6 +488,12 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
         else:
             ci = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
         s[i] = opt_max(_nd_mul(Float32(-1.5), ci), Float32(1)) if kind[i] != Float32(0) else Float32(0)
+        comptime if RULES:
+            if kind[i] == Float32(2):
+                s[i] = -ci
+                if not (ci <= Float32(0)):
+                    _finish(info, TC_OUTSIDE, 0, nfev, nfev, f)
+                    return
         c[i] = _nd_add(ci, s[i])
     var mu = pf[XF_BARRIER] if inner > 0 else Float32(0)
     var tolerance = pf[XF_BARRIER_START] if inner > 0 else Float32(0)
@@ -654,6 +668,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
         comptime if RULES:
             _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn + fixed)
             for i in range(rows):  # small-loop(over the rows)
+                if kind[i] == Float32(2):
+                    sn[i] = -rawn[i]
                 cn[i] = _nd_add(rawn[i], sn[i])
         var ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
         nfev += 1
@@ -682,6 +698,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
                         sn[i] = _nd_add(s[i], _nd_mul(s[i], _nd_add(d[n + i], _nd_mul(t, newton[n + i]))))
                         if i < fixed:
                             rawn[i] = _nd_sub(opt_dot(C + i * n, xt, n), rb[i])
+                        if kind[i] == Float32(2):
+                            sn[i] = -rawn[i]
                         cn[i] = _nd_add(rawn[i], sn[i])
                     ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
                     nfev += 1

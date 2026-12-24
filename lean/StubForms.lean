@@ -487,6 +487,15 @@ def main : IO UInt32 := do
       (grid.call #[x, y])
     let both := ((← last).splitOn "\narray xi ").length == 3
     return one && two && three && four && five && both
+  -- lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+  -- keep_feasible as given
+  case "a nonlinear constraint is sent whole" do
+    let g ← Estimator.make "UserObjective" #[("program", .text "g.prog")]
+    let _ ← Estimator.make "NonlinearConstraint"
+      #[("fun", .estimator g), ("lb", .float 1), ("ub", .numbers ⟨#[2, 1 / 0]⟩), ("keep_feasible", .bool true)]
+    let r := textOf (output (← stub "stub.last") "call")
+    return has (lineOf r "value fun") ["kind=ESTIMATOR"] && has (lineOf r "value lb") ["kind=FLOAT"]
+      && has (lineOf r "value ub") [" count=2"] && has (lineOf r "value keep_feasible") ["kind=BOOL"]
   -- lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls
   case "an object is its array and has its operators" do
     let last : IO String := do return textOf (output (← stub "stub.last") "call")

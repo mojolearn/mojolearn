@@ -38,7 +38,7 @@ from mojo_api.capi_extern import (
 from mojo_api.estimators_generated import (
     StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
     GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold, MLPRegressor,
-    Log1pTransformer, CauseSpecificCoxFitter,
+    Log1pTransformer, CauseSpecificCoxFitter, NonlinearConstraint, UserObjective,
 )
 from mojo_api.frozen_generated import StatsNormFrozen  # lane w705b: the frozen distributions' case
 from mojo_api.objects_generated import (  # the objects that hold a fit
@@ -453,6 +453,18 @@ def adapter_own_forms(mut failures: Int) raises:
     _ = pipe.core_words()
     _ = scale.core_words()
     _ = lr.core_words()
+    # lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones
+    # too), keep_feasible as given
+    var program = UserObjective(Value.text(String("g.prog")))
+    var upper: List[Float64] = [2.0, Float64.MAX]
+    var bound = NonlinearConstraint(Value.estimator(program.core_words()), Value.number(1.0), Value.numbers(upper),
+                                    keep_feasible=Value.boolean(True))
+    rec = last_member()
+    check(failures, has(record_line(rec, "value fun"), "kind=ESTIMATOR") and has(record_line(rec, "value lb"), "kind=FLOAT")
+          and has(record_line(rec, "value ub"), " count=2") and has(record_line(rec, "value keep_feasible"), "kind=BOOL"),
+          "a nonlinear constraint sent whole")
+    _ = bound^
+    _ = program.core_words()
     # (y_only_fit_case) a fit whose one array is y sends no X
     var labels: List[Float64] = [3.0, 1.0, 3.0, 2.0]
     var enc = LabelEncoder()

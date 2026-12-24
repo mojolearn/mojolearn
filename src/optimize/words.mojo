@@ -342,6 +342,7 @@ comptime TC_MAXITER = 0
 comptime TC_GTOL = 1
 comptime TC_XTOL = 2
 comptime TC_VIOLATED = 4
+comptime TC_OUTSIDE = 5    # (no word of scipy's: x0 outside a constraint with keep_feasible, which the entry refuses)
 
 #: TNC's status words are scipy's return codes (scipy/optimize/_tnc.py).
 comptime TNC_LOCAL = 0

@@ -572,6 +572,28 @@ fn stub_forms_an_interpolator_object_is_changed_into_another() {
     assert_eq!(record_last(), old);
 }
 
+/// lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+/// keep_feasible as given.
+#[test]
+fn stub_forms_a_nonlinear_constraint_is_sent_whole() {
+    use mojolearn::{NonlinearConstraint, UserObjective};
+    let fun = UserObjective::builder().set("program", "g.prog").build().unwrap();
+    let rule = NonlinearConstraint::builder()
+        .set("fun", &fun)
+        .set("lb", 1.0f64)
+        .set("ub", vec![2.0f64, f64::INFINITY])
+        .set("keep_feasible", true)
+        .build()
+        .unwrap();
+    let rec = record_last();
+    has(&line(&rec, "value fun"), &["kind=ESTIMATOR"]);
+    has(&line(&rec, "value lb"), &["kind=FLOAT"]);
+    has(&line(&rec, "value ub"), &[" count=2"]);
+    has(&line(&rec, "value keep_feasible"), &["kind=BOOL"]);
+    drop(rule);
+    drop(fun);
+}
+
 /// lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls,
 /// with another system, an array on either side, and alone.
 #[test]

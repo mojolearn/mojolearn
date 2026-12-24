@@ -4397,6 +4397,19 @@ def test_an_interpolator_object_s_own_method_changes_it():
     assert last_call() == want
 
 
+def test_a_nonlinear_constraint_is_sent_whole_and_given_by_its_handle():
+    """lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+    keep_feasible as given; minimize's and shgo's constraints take the object itself."""
+    opt = ml.optimize
+    rule = opt.NonlinearConstraint(ml.UserObjective("g.prog"), 1.0, [2.0, np.inf], keep_feasible=True)
+    rec = last_call()
+    assert "kind=ESTIMATOR" in line(rec, "value fun") and "kind=FLOAT" in line(rec, "value lb")
+    assert " count=2" in line(rec, "value ub") and "kind=BOOL" in line(rec, "value keep_feasible")
+    opt.minimize("rosenbrock", np.array([1.5, 0.5]), method="trust-constr", constraints=rule)
+    got = line(last_call(), "value ineq_constraint")
+    assert "kind=ESTIMATOR" in got and ("handle=%d" % rule._handle) in got, got
+
+
 def test_an_object_is_its_array_where_a_function_takes_one_and_has_its_operators():
     """lane w813: minimize's hess given a BFGS object is the call with hess_strategy, the object's strategy; StateSpace's
     operators are its methods' calls, with another system, a number on either side, and alone."""

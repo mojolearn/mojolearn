@@ -11,11 +11,10 @@ from optimize.search_run import SearchRun
 from optimize.trust_constr_body import QF_LEN
 from optimize.trust_rules_body import (
     TQ_A, TQ_B, TQ_BLOCK, TQ_COUNT, TQ_EQ, TQ_EQ_COUNT, TQ_IQ, TQ_IQ_COUNT, TQ_KIND, TQ_LEN, TQ_M, TQ_MAXITER, TQ_MEQ,
-    TQ_MINEQ, TQ_N, TQ_QUASI, TQ_RULE_WORDS, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
+    TQ_KEEP, TQ_MINEQ, TQ_N, TQ_QUASI, TQ_RULE_WORDS, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
 )
 from optimize.usermodel_objective import OBJ_USER
-from optimize.words import OBJ_QUADRATIC, OBJ_ROSENBROCK, XI_LEN
-
+from optimize.words import OBJ_QUADRATIC, OBJ_ROSENBROCK, TC_OUTSIDE, XI_LEN, XI_STATUS
 
 
 struct TrustRules(Movable):
@@ -24,11 +23,13 @@ struct TrustRules(Movable):
 
     var eq: List[Float32]
     var iq: List[Float32]
+    var keep: List[Float32]  # 1 for a value of iq that keep_feasible holds inside at every iterate (empty: none)
     var quasi: List[Float32]
     var plan_words: Int  # the objective's own plan, where it is a program
 
     def __init__(out self):
         self.plan_words = 0
+        self.keep = List[Float32]()
         self.eq = List[Float32]()
         self.iq = List[Float32]()
         self.quasi = List[Float32]()
@@ -112,6 +113,10 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_EQ_COUNT] = Int32(neq)
     q[TQ_IQ] = Int32(block_put(a, rules.iq))
     q[TQ_IQ_COUNT] = Int32(niq)
+    var keep = List[Float32](length=niq, fill=Float32(0))
+    for i in range(min(niq, len(rules.keep))):  # admission: the constraint's values
+        keep[i] = rules.keep[i]
+    q[TQ_KEEP] = Int32(block_put(a, keep))
     q[TQ_RULE_WORDS] = Int32(2 * slots)
     q[TQ_QUASI] = Int32(block_put(a, rules.quasi))
     var total = p.count * (2 * n + XI_LEN)
@@ -122,4 +127,9 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
         r.run[SU_TRUST_QUASI](p.count)
     else:
         r.run[SU_TRUST_RULES](p.count)
-    return r.words(0, total)
+    var words = r.words(0, total)
+    for t in range(p.count if len(rules.keep) > 0 else 0):  # driver-loop: over the problems' status words
+        if Int(words[2 * p.count * n + t * XI_LEN + XI_STATUS]) == TC_OUTSIDE:
+            raise Error("ValueError: `x0` is infeasible with respect to some inequality constraint with `keep_feasible` "
+                        + "set to True.")
+    return words^

@@ -676,6 +676,15 @@ end
     @test last_call() == old
 end
 
+# lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+# keep_feasible as given
+@testset "a nonlinear constraint is sent whole" begin
+    ML.NonlinearConstraint(fun = ML.UserObjective(program = "g.prog"), lb = 1.0, ub = [2.0, Inf], keep_feasible = true)
+    rec = last_call()
+    @test occursin("kind=ESTIMATOR", line(rec, "value fun")) && occursin("kind=FLOAT", line(rec, "value lb"))
+    @test occursin(" count=2", line(rec, "value ub")) && occursin("kind=BOOL", line(rec, "value keep_feasible"))
+end
+
 # lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls,
 # with another system, a number on either side, and alone
 @testset "an object is its array and has its operators" begin

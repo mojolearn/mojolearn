@@ -8,8 +8,9 @@ its words here once per call. Python-free, no state.
 
 THE WORDS (a specification of the BAYES family's kind 5, as UserObjective's; word 1 is 0: no program stands where a
 UserObjective's does):
-  NonlinearConstraint   [5, 0, 1, fun's word count, lb's count, ub's count], then fun's words (a UserObjective's: [5, the
-                        plan's float32 count, the plan two words a float64, ...]), lb's numbers and ub's
+  NonlinearConstraint   [5, 0, 1, fun's word count, lb's count, ub's count, keep_feasible's], then fun's words (a
+                        UserObjective's: [5, the plan's float32 count, the plan two words a float64, ...]), lb's numbers, ub's
+                        and keep_feasible's (not 0: true)
   the Jacobians         [5, 0, 2, alpha given, alpha, reduction_method, max_rank given, max_rank, w0, M, alphamax, rdiff
                         given, rdiff, method, inner_maxiter, outer_k, the count of the nested object's words], then those
 
@@ -34,7 +35,8 @@ comptime _CONSTRAINT = "NonlinearConstraint"
 comptime _C_FUN = 3
 comptime _C_LOWER = 4
 comptime _C_UPPER = 5
-comptime _C_HEAD = 6
+comptime _C_KEEP = 6
+comptime _C_HEAD = 7
 comptime _J_ALPHA = 3
 comptime _J_REDUCTION = 5
 comptime _J_MAX_RANK = 6
@@ -79,14 +81,21 @@ def _packed(w: List[Float64], at: Int, count: Int) -> List[Float32]:
 
 
 struct ConstraintObject(Movable):
-    """A NonlinearConstraint: its program's plan, lb then ub for each of the program's values."""
+    """A NonlinearConstraint: its program's plan, lb then ub for each of the program's values, and keep_feasible of each
+    (1 or 0; no word: none is kept)."""
 
     var plan: List[Float32]
     var limits: List[Float32]
+    var keep: List[Float32]
 
-    def __init__(out self, var plan: List[Float32], var limits: List[Float32]):
+    def __init__(out self, var plan: List[Float32], var limits: List[Float32], var keep: List[Float32]):
         self.plan = plan^
         self.limits = limits^
+        self.keep = keep^
+
+
+#: scipy's words, of a method that does not read keep_feasible
+comptime KEEP_IGNORED = "Constraint option `keep_feasible` is ignored by this method."
 
 
 def is_constraint(handle: Int) raises -> Bool:
@@ -126,14 +135,25 @@ def constraint_object(handle: Int, where: String) raises -> ConstraintObject:
     for i in range(values):  # admission: the two sides in order
         if not (limits[i] <= limits[values + i]):
             raise Error("ValueError: " + where + ": a constraint's lb must be at most its ub")
-    return ConstraintObject(plan^, limits^)
+    var given = Int(w[_C_KEEP])
+    if given > 1 and given != values:
+        raise Error("ValueError: `keep_feasible` has a wrong shape.")
+    var keep = List[Float32]()
+    var any = False
+    for i in range(values if given > 0 else 0):  # admission: the constraint's values
+        var on = w[at + (i if given == values else 0)] != 0.0
+        any = any or on
+        keep.append(Float32(1.0 if on else 0.0))
+    if not any:
+        keep.clear()
+    return ConstraintObject(plan^, limits^, keep^)
 
 
 def search_constraint(call: SearchCall, name: String) raises -> ConstraintObject:
     """The constraint of shgo and differential_evolution: int S_FUN2 a NonlinearConstraint, or a program whose lb and ub are
     arrays 5 and 6 (`limits` is then empty: `_two_sides` reads them)."""
     if not is_constraint(call.q[S_FUN2]):
-        return ConstraintObject(call.program(S_FUN2, name), List[Float32]())
+        return ConstraintObject(call.program(S_FUN2, name), List[Float32](), List[Float32]())
     if call.given(5) or call.given(6):
         raise call.refuse("a NonlinearConstraint holds its lb and ub: they are not given beside it")
     return constraint_object(call.q[S_FUN2], call.where)
@@ -180,14 +200,17 @@ def _picked(plan: List[Float32], picks: List[Int], signs: List[Float32], added: 
 
 
 struct RulePrograms(Movable):
-    """minimize's two programs: every value of `eq` is 0, every value of `iq` at least 0 (empty: none)."""
+    """minimize's two programs: every value of `eq` is 0, every value of `iq` at least 0 (empty: none). `keep`: 1 for a value
+    of `iq` that a NonlinearConstraint keeps feasible, else 0 (empty: none is kept)."""
 
     var eq: List[Float32]
     var iq: List[Float32]
+    var keep: List[Float32]
 
     def __init__(out self):
         self.eq = List[Float32]()
         self.iq = List[Float32]()
+        self.keep = List[Float32]()
 
 
 def rule_programs(eq: Int, iq: Int, n: Int, where: String) raises -> RulePrograms:
@@ -225,10 +248,14 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String) raises -> RuleProgram
             picks.append(i)
             signs.append(Float32(1))
             added.append(-low)
+            if len(c.keep) > 0:
+                rules.keep.append(c.keep[i])
         if high < _nd_inf():
             picks.append(i)
             signs.append(Float32(-1))
             added.append(high)
+            if len(c.keep) > 0:
+                rules.keep.append(c.keep[i])
     if len(same) > 0 and len(rules.eq) > 0:
         raise Error("ValueError: " + where + ": the NonlinearConstraint holds an equality (lb = ub) and eq_constraint is given "
                     + "too: state both in one program")

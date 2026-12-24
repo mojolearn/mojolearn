@@ -860,6 +860,27 @@ func TestStubFormsAnInterpolatorObjectMakesItsFunctionsCalls(t *testing.T) {
 	}
 }
 
+// lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+// keep_feasible as given
+func TestStubFormsANonlinearConstraintIsSentWhole(t *testing.T) {
+	fun, err := NewUserObjective(Str("g.prog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fun.Release()
+	rule, err := NewNonlinearConstraint(fun, NonlinearConstraintParams{}, With("lb", Float(1)),
+		With("ub", Numbers(2, math.Inf(1))), With("keep_feasible", Bool(true)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rule.Release()
+	rec := stubLast(t)
+	mustHave(t, recordLine(t, rec, "value fun"), "kind=ESTIMATOR")
+	mustHave(t, recordLine(t, rec, "value lb"), "kind=FLOAT")
+	mustHave(t, recordLine(t, rec, "value ub"), " count=2")
+	mustHave(t, recordLine(t, rec, "value keep_feasible"), "kind=BOOL")
+}
+
 // lane w813: a BFGS object is an Array, its strategy, where a function takes one
 func TestStubFormsAnObjectIsItsArray(t *testing.T) {
 	rule, err := NewOptimizeBFGS()

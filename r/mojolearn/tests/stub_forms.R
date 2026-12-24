@@ -1476,6 +1476,16 @@ test_that("an interpolator object is changed into another (lane w785)", {
   expect_identical(last(), old)
 })
 
+test_that("a nonlinear constraint is sent whole (lane w819)", {
+  # its program goes as its handle, a side as one number or one a value (infinite ones too), keep_feasible as given
+  rule <- nonlinear_constraint(user_objective("g.prog"), 1.5, c(2, Inf), keep_feasible = TRUE)
+  rec <- stub_call("stub.last")$call
+  expect_true(has(record_line(rec, "value fun"), "kind=ESTIMATOR"))
+  expect_true(has(record_line(rec, "value lb"), "number=1.5"))
+  expect_true(has(record_line(rec, "value ub"), " count=2"))
+  expect_true(has(record_line(rec, "value keep_feasible"), "kind=BOOL"))
+})
+
 test_that("an object is its array and has its operators (lane w813)", {
   # a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls, with
   # another system, a number on either side, and alone

@@ -118,7 +118,7 @@ from optimize.quasi_strategy import (
     QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE,
 )
 from optimize.trust_rules_run import TrustRules
-from optimize.value_objects import rule_programs
+from optimize.value_objects import KEEP_IGNORED, rule_programs
 from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
@@ -1592,6 +1592,8 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     var kept = _kept_hessian(a, q, f)
     if kept == 1 or kept == 2:
         notices.append("Method SLSQP does not use Hessian information (hess).")
+    if len(rules.keep) > 0:
+        notices.append(String(KEEP_IGNORED))
     var opts = _min_options(given, True, True, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
     var p = RuledProblem(n)
     p.maxiter = opts.maxiter if given.has("maxiter") else 100
@@ -1689,6 +1691,7 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)
     swap(rules.eq, programs.eq)
     swap(rules.iq, programs.iq)
+    swap(rules.keep, programs.keep)
     rules.plan_words = plan_words
     var kept = _kept_hessian(a, q, f)
     if kept != 1 and kept != 2:
@@ -1925,6 +1928,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)
         swap(p.eq, programs.eq)
         swap(p.iq, programs.iq)
+        if len(programs.keep) > 0:
+            notices.append(String(KEEP_IGNORED))
         free_minimize[not MEMBER_ROUTE_COLUMN_HOST](method, p, given, notices^, where, result)
         _ = len(stub)
         _ = len(plan)
