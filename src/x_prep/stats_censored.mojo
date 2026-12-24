@@ -19,7 +19,9 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dmul, dsub,
     dto_f32,
 )
-from core.special_tails_eval import _dist_ok, _std_cdf, _std_log_tail, _std_logpdf, _std_sf, ST_MORE
+from core.special_tails_eval import (
+    _dist_ok, _std_cdf, _std_log_tail, _std_logpdf, _std_sf, dist_fourth, dist_loc, law_row, ST_MORE,
+)
 from x_prep.common import FP, IP, ld, p, st
 from x_prep.stats_measures import _get_d, _put_d
 
@@ -30,48 +32,60 @@ comptime CENSORED_REC = 5
 
 @always_inline
 def censored_block[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [V, n, -, nb, PAR, REC, ..]; t = c nb + b: block b of the n rows of two float64 words at V under the c-th five
-    parameter words at PAR. The record: the finite terms' sum, the terms that are none, those that are infinite, 1 where a
-    parameter is outside its domain, 0."""
+    """q = [V, n, -, nb, PAR, REC, ..]; t = c nb + b: block b of the n rows of two float64 words at V under the c-th parameter
+    row at PAR: five words (the two shapes, loc, scale, the third shape), six for a law with a fourth shape (compile time), as
+    x_prep/stats_ktests.mojo `_nll_block` reads them. The record: the finite terms' sum, the terms that are none, those that
+    are infinite, 1 where a parameter is outside its domain, 0.
+    THE LAW'S ROW (lane w815, the merge with lanes w808 and w810): DIST is a continuous distribution code of
+    core/special_tails_eval.mojo, and its row of core/contin_laws.mojo is `law_row(DIST)`: DIST - ST_MORE below the further
+    discrete codes, LAW_INTEGRAL_FIRST on for the laws whose tails are an integral (irwinhall .. levy_stable). The density,
+    both tails and their logarithms come through the rows the uncensored fit and the public methods use (`law_logpdf_at`,
+    `_std_cdf`, `_std_sf`, `_std_log_tail`), the fourth shape with them; levy_stable's location is `dist_loc`'s."""
+    var at = p(q, 0)
     var nb = p(q, 3)
     var c = t // nb
     var b = t - c * nb
-    var par = p(q, 4) + 2 * CENSORED_REC * c
+    comptime WORDS = CENSORED_REC + 1 if dist_fourth(DIST) else CENSORED_REC
+    var par = p(q, 4) + 2 * WORDS * c
     var s1 = _get_d(f, par)
     var s2 = _get_d(f, par + 2)
     var loc = _get_d(f, par + 4)
     var scale = _get_d(f, par + 6)
     var s3 = _get_d(f, par + 8)
+    var s4 = D64_ZERO
+    comptime if dist_fourth(DIST):
+        s4 = _get_d(f, par + 10)
     var total = D64_ZERO
     var lost = 0
     var above = 0
     var outside = D64_ZERO
-    if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3):
+    if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3, s4):
         var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
         comptime if DIST >= ST_MORE:
-            shape = law_log_shape[DIST - ST_MORE](s1, s2, s3)
+            shape = law_log_shape[law_row(DIST)](s1, s2, s3, s4)
+            loc = dist_loc[DIST](loc, scale, s1, s2, s3)
         var log_scale = dlog(scale)
         for i in range(b * CENSORED_BLOCK, min(p(q, 1), (b + 1) * CENSORED_BLOCK)):  # one block's rows
-            var low = _get_d(f, p(q, 0) + 4 * i)
-            var high = _get_d(f, p(q, 0) + 4 * i + 2)
+            var low = _get_d(f, at + 4 * i)
+            var high = _get_d(f, at + 4 * i + 2)
             var z0 = ddiv(dsub(low, loc), scale)
             var z1 = ddiv(dsub(high, loc), scale)
             var term: D64
             if deq(low, high):
                 comptime if DIST >= ST_MORE:
-                    term = dsub(law_logpdf_at[DIST - ST_MORE](z0, s1, s2, s3, shape), log_scale)
+                    term = dsub(law_logpdf_at[law_row(DIST)](z0, s1, s2, s3, shape, s4), log_scale)
                 else:
                     term = dsub(_std_logpdf[DIST](z0, s1, s2, s3), log_scale)
             elif deq(low, D64_NEG_INF):
-                term = _std_log_tail[DIST, True](z1, s1, s2, s3)
+                term = _std_log_tail[DIST, True](z1, s1, s2, s3, s4)
             elif deq(high, D64_INF):
-                term = _std_log_tail[DIST, False](z0, s1, s2, s3)
+                term = _std_log_tail[DIST, False](z0, s1, s2, s3, s4)
             else:
-                var below = _std_cdf[DIST](z0, s1, s2, s3)
+                var below = _std_cdf[DIST](z0, s1, s2, s3, s4)
                 if dgt(below, D64_HALF):
-                    term = dlog(dsub(_std_sf[DIST](z0, s1, s2, s3), _std_sf[DIST](z1, s1, s2, s3)))
+                    term = dlog(dsub(_std_sf[DIST](z0, s1, s2, s3, s4), _std_sf[DIST](z1, s1, s2, s3, s4)))
                 else:
-                    term = dlog(dsub(_std_cdf[DIST](z1, s1, s2, s3), below))
+                    term = dlog(dsub(_std_cdf[DIST](z1, s1, s2, s3, s4), below))
             if disnan(term) or deq(term, D64_NEG_INF):
                 lost += 1
             elif deq(term, D64_INF):
