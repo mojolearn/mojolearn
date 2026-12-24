@@ -2,17 +2,22 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SINGLE FILTERS AND SMALL FORMS OF scipy.signal (lane w804, 2026-12-23): iirnotch, iirpeak, iircomb, gammatone,
-band_stop_obj, abcd_normalize, czt_points and firwin_2d. Host float64 arithmetic on a filter's own few numbers, every
-product pinned (signal/sig_math.mojo), so the bits are the same everywhere; no function here takes a signal.
+band_stop_obj and abcd_normalize: host float64 arithmetic on a filter's own few numbers, every product pinned
+(signal/sig_math.mojo), so the bits are the same everywhere; their schema rows say "cpu" and a call that names the GPU is
+refused. czt_points, the points of the CZT and ZoomFFT objects and firwin_2d answer as many numbers as are asked for: one
+launch on the library's column (signal/more_cells.mojo MC_ROOT .. MC_RADIAL). No function here takes a signal.
 
 SciPy 1.18.1's formulas, order of checks and words. CARE: once per call. No state."""
 from std.math import floor
 from core.d64_math import dtanpi
 from core.d64_words import dv, dw
+from core.fn_entry_kit import FnResult
 from core.special_ellip_d64 import sx_ellipk
 from signal.analog_design import acosh64
 from signal.design import firwin_design
 from signal.filter_forms import StateForm
+from signal.more_cells import MC_ARC, MC_PRODUCT, MC_RADIAL, MC_ROOT, MC_SPIRAL
+from signal.samples_run import SampleTables, samples_run
 from signal.sig_decide import sig_firwin_cut
 from signal.sig_math import (
     C64, PI64, c64_abs, c64_add, c64_div, c64_mul, cospi64, exp64, log64, m64, pow64, sinpi64, sqrt64,
@@ -210,42 +215,35 @@ def states_completed(a: GivenMatrix, b: GivenMatrix, c: GivenMatrix, d: GivenMat
     return s^
 
 
-def spiral_points(m: Int, ratio: C64, has_ratio: Bool, start: C64) raises -> List[C64]:
-    """czt_points: start ratio^-k, k below m; without a ratio the m-th roots of one, times start."""
+def spiral_points[DEVICE: Bool](m: Int, ratio: C64, has_ratio: Bool, start: C64, mut made: FnResult) raises:
+    """czt_points: start ratio^-k, k below m; without a ratio the m-th roots of one, times start. Into field 0."""
     if m < 1:
         raise Error("ValueError: Invalid number of CZT output points (" + String(m) + ") specified. "
                     + "m must be positive and integer type.")
-    var made = List[C64](capacity=m)
-    if not has_ratio:
-        for k in range(m):  # small-loop(the points asked for)
-            var turns = 2.0 * Float64(k) / Float64(m)
-            made.append(c64_mul(start, C64(cospi64(turns), sinpi64(turns))))
-        return made^
-    # ratio^-k from the squarings of 1 / ratio: at most 2 log2 k products, so little error adds up along the spiral
-    var by = c64_div(C64(1.0, 0.0), ratio)
-    var step = List[C64]()
-    step.append(C64(1.0, 0.0))
-    var bit = by
-    var span = 1
-    while span < m:  # small-loop(log2 m squarings)
-        step.append(bit)
-        bit = c64_mul(bit, bit)
-        span *= 2
-    for k in range(m):  # small-loop(the points asked for)
-        var v = start
-        var left = k
-        var at = 1
-        while left != 0:  # small-loop(the bits of k)
-            if left & 1:
-                v = c64_mul(v, step[at])
-            left >>= 1
-            at += 1
-        made.append(v)
-    return made^
+    var first: List[UInt64] = [dw(start.re), dw(start.im)]
+    var words: List[Int64] = [Int64(m)]
+    var step = List[UInt64]()
+    if has_ratio:
+        # ratio^-k from the squarings of 1 / ratio (signal/more_cells.mojo `_spiral`)
+        step = [dw(1.0), dw(0.0)]
+        var bit = c64_div(C64(1.0, 0.0), ratio)
+        var span = 1
+        while span < m:  # small-loop(log2 m squarings)
+            step.append(dw(bit.re))
+            step.append(dw(bit.im))
+            bit = c64_mul(bit, bit)
+            span *= 2
+    var t = SampleTables(step^, List[UInt64](), first^, words^)
+    var dst = made.alloc(0, [m])
+    if has_ratio:
+        samples_run[MC_SPIRAL, DType.uint64, 2, DEVICE](t, m, 300, dst)
+    else:
+        samples_run[MC_ROOT, DType.uint64, 2, DEVICE](t, m, 100, dst)
 
 
-def zoom_points(m: Int, fn_given: List[Float64], fs: Float64, endpoint: Bool) raises -> List[C64]:
-    """ZoomFFT's points: exp(2 pi i f / fs) at its m frequencies f of [f1, f2], each angle from its own frequency."""
+def zoom_points[DEVICE: Bool](m: Int, fn_given: List[Float64], fs: Float64, endpoint: Bool, mut made: FnResult) raises:
+    """ZoomFFT's points: exp(2 pi i f / fs) at its m frequencies f of [f1, f2], each angle from its own frequency. Into
+    field 0."""
     if len(fn_given) != 1 and len(fn_given) != 2:
         raise Error("ValueError: fn must be a scalar or 2-length sequence")
     if m < 1:
@@ -255,40 +253,34 @@ def zoom_points(m: Int, fn_given: List[Float64], fs: Float64, endpoint: Bool) ra
         raise Error("ZeroDivisionError: division by zero")
     var f1 = fn_given[0] if len(fn_given) == 2 else 0.0
     var step = (fn_given[len(fn_given) - 1] - f1) / Float64(m - 1 if endpoint else m)
-    var made = List[C64](capacity=m)
-    for k in range(m):  # small-loop(the points asked for)
-        var turns = 2.0 * ((f1 + m64(step, Float64(k))) / fs)
-        made.append(C64(cospi64(turns), sinpi64(turns)))
-    return made^
+    var line: List[UInt64] = [dw(f1), dw(step), dw(fs)]
+    var t = SampleTables(List[UInt64](), List[UInt64](), line^, List[Int64]())
+    samples_run[MC_ARC, DType.uint64, 2, DEVICE](t, m, 100, made.alloc(0, [m]))
 
 
-def _between(xs: Int, x: Float64, v: List[Float64]) -> Float64:
-    """numpy.interp(x, linspace(0, 1, xs), v)."""
-    if x >= 1.0 or xs == 1:
-        return v[xs - 1]
-    var at = m64(x, Float64(xs - 1))
-    var k = min(Int(at), xs - 2)
-    return v[k] + m64(at - Float64(k), v[k + 1] - v[k])
+def _tap_words(taps: List[Float64]) -> List[UInt64]:
+    var w = List[UInt64](capacity=len(taps))
+    for v in taps:  # small-loop(one filter's taps)
+        w.append(dw(v))
+    return w^
 
 
-def plane_taps(rows: Int, cols: Int, window: String, cutoff: List[Float64], fs: Float64, circular: Bool, pass_zero: Bool,
-               scale: Bool) raises -> List[Float64]:
+def plane_taps[DEVICE: Bool](rows: Int, cols: Int, window: String, cutoff: List[Float64], fs: Float64, circular: Bool,
+                             pass_zero: Bool, scale: Bool, mut made: FnResult) raises:
     """firwin_2d: the product of two one-dimensional designs, hsize[0] x hsize[1]; or, circular, one design eight times as
-    long read at each point's distance from the center, hsize[1] x hsize[0] as SciPy's meshgrid lays it."""
+    long read at each point's distance from the center, hsize[1] x hsize[0] as SciPy's meshgrid lays it. Into field 0:
+    the taps on the column, one or two filters' own taps on the host."""
     var cut = sig_firwin_cut(cutoff, fs)
-    var made = List[Float64](capacity=rows * cols)
     if circular:
         var w = window_named(window, String("firwin_2d"))
         if w.table != 0:
             raise Error("ValueError: mojolearn.signal.firwin_2d: a window that takes a table is not supported here")
         var n = max(rows, cols) * 8
         var h = firwin_design(n, cut, w.spec, pass_zero, scale)
-        for i in range(cols):  # small-loop(a filter's taps)
-            var y = -1.0 if cols == 1 else -1.0 + 2.0 * Float64(i) / Float64(cols - 1)
-            for j in range(rows):
-                var x = -1.0 if rows == 1 else -1.0 + 2.0 * Float64(j) / Float64(rows - 1)
-                made.append(_between(n, sqrt64(m64(x, x) + m64(y, y)), h))
-        return made^
+        var places: List[Int64] = [Int64(rows), Int64(cols), Int64(n)]
+        var plane = SampleTables(_tap_words(h), List[UInt64](), List[UInt64](), places^)
+        samples_run[MC_RADIAL, DType.uint64, 1, DEVICE](plane, rows * cols, 40, made.alloc(0, [cols, rows]))
+        return
     var parts = window.split("\x1f")
     if len(parts) != 2:
         raise Error("ValueError: window must be a 2-element tuple or list")
@@ -298,7 +290,6 @@ def plane_taps(rows: Int, cols: Int, window: String, cutoff: List[Float64], fs: 
         raise Error("ValueError: mojolearn.signal.firwin_2d: a window that takes a table is not supported here")
     var down = firwin_design(rows, cut, first.spec, pass_zero, scale)
     var across = firwin_design(cols, cut, second.spec, pass_zero, scale)
-    for i in range(rows):  # small-loop(a filter's taps)
-        for j in range(cols):
-            made.append(m64(down[i], across[j]))
-    return made^
+    var width: List[Int64] = [Int64(cols)]
+    var t = SampleTables(_tap_words(down), _tap_words(across), List[UInt64](), width^)
+    samples_run[MC_PRODUCT, DType.uint64, 1, DEVICE](t, rows * cols, 4, made.alloc(0, [rows, cols]))

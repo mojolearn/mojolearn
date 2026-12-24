@@ -46,31 +46,30 @@ diff --git a/signal/extra_design.mojo b/signal/extra_design.mojo
      if m.rows != rows or m.cols != cols:
          raise Error("ValueError: Parameter " + name + " has shape (" + String(m.rows) + ", " + String(m.cols)
                      + ") but should be (" + String(rows) + ", " + String(cols) + ")!")
-@@ -219,7 +219,7 @@
-     if not has_ratio:
-         for k in range(m):  # small-loop(the points asked for)
-             var turns = 2.0 * Float64(k) / Float64(m)
--            made.append(c64_mul(start, C64(cospi64(turns), sinpi64(turns))))
-+            made.append(c64_mul(start, C64(cospi64(turns), 0.0)))  # SABOTAGE (w804-signal-extra-answers)
-         return made^
-     # ratio^-k from the squarings of 1 / ratio: at most 2 log2 k products, so little error adds up along the spiral
-     var by = c64_div(C64(1.0, 0.0), ratio)
-@@ -258,7 +258,7 @@
-     var step = (fn_given[len(fn_given) - 1] - f1) / Float64(m - 1 if endpoint else m)
-     var made = List[C64](capacity=m)
-     for k in range(m):  # small-loop(the points asked for)
--        var turns = 2.0 * ((f1 + m64(step, Float64(k))) / fs)
-+        var turns = (f1 + m64(step, Float64(k))) / fs  # SABOTAGE (w804-signal-extra-answers): half the angle
-         made.append(C64(cospi64(turns), sinpi64(turns)))
-     return made^
-
-@@ -302,5 +302,5 @@
-     var across = firwin_design(cols, cut, second.spec, pass_zero, scale)
-     for i in range(rows):  # small-loop(a filter's taps)
-         for j in range(cols):
--            made.append(m64(down[i], across[j]))
-+            made.append(down[i] + across[j])  # SABOTAGE (w804-signal-extra-answers)
-     return made^
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -643,17 +643,17 @@
+     elif OP == MC_ROOT:
+         # c: the first point, complex; q[0] the count of the points
+         var turns = ddiv(dmul(D64_TWO, dfrom_int(e)), dfrom_int(Int(q.unsafe_load(0))))
+-        return cw_mul(CW(c.unsafe_load(0), c.unsafe_load(1)), CW(dcospi(turns), dsinpi(turns)))
++        return cw_mul(CW(c.unsafe_load(0), c.unsafe_load(1)), CW(dcospi(turns), D64_ZERO))  # SABOTAGE (w804-signal-extra-answers)
+     elif OP == MC_SPIRAL:
+         return _spiral(e, a, c)
+     elif OP == MC_ARC:
+         # c: the first frequency, the step and fs; each angle from its own frequency
+         var f = dadd(c.unsafe_load(0), dmul(c.unsafe_load(1), dfrom_int(e)))
+-        var turns = dmul(D64_TWO, ddiv(f, c.unsafe_load(2)))
++        var turns = ddiv(f, c.unsafe_load(2))  # SABOTAGE (w804-signal-extra-answers): half the angle
+         return CW(dcospi(turns), dsinpi(turns))
+     elif OP == MC_PRODUCT:
+         # a: a column of taps, b: a row of q[0]
+         var cols = Int(q.unsafe_load(0))
+-        return CW(dmul(a.unsafe_load(e // cols), b.unsafe_load(e % cols)), D64_ZERO)
++        return CW(dadd(a.unsafe_load(e // cols), b.unsafe_load(e % cols)), D64_ZERO)  # SABOTAGE (w804-signal-extra-answers)
+     elif OP == MC_RADIAL:
+         return _radial(e, a, q)
 diff --git a/signal/line_cells.mojo b/signal/line_cells.mojo
 --- a/signal/line_cells.mojo
 +++ b/signal/line_cells.mojo

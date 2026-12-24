@@ -158,7 +158,9 @@
               "arrays": [{"key": "X", "dtype": "F32", "rows": 32, "cols": 2, "data": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1]},
                          {"key": "y", "dtype": "F32", "rows": 32, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}],
               "digest": "result"},
-   "expect": [{"name": "importances_mean", "dtype": "F64", "shape": [2], "values": [2.0, 0.0], "tolerance": 0.5}],
+   "expect": [{"name": "importances_mean", "dtype": "F64", "shape": [2], "values": [2.0, 0.0], "tolerance": 0.5},
+              {"name": "notices", "contains": "mojolearn inspection.permutation_importance: making the permuted copies of X ran on the CPU for this GPU request", "column": "gpu"},
+              {"name": "notices", "absent": true, "column": "cpu"}],
    "expect_source": "worked by hand (this test's note): (16 - K) / 4 with K of mean 8, and 0 for the column of coefficient 0; the tolerance is Hoeffding's bound."}
  ]
 }

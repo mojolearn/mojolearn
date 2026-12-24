@@ -1,0 +1,17 @@
+{
+  "source": "lane w830 (2026-12-24; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; the form of capi/tests/function_gpu_cases_w780.json): a GPU library's cases of the functions whose schema rows say \"devices\": [\"cpu\"] (a filter's or a rule's own few numbers): a call that names device='gpu' is refused in words (capi/mojolearn_core_capi.mojo `_named_gpu_absent`), and a call that names no device is answered by the CPU library beside this one; and of sparse.linalg's direct solves, whose ordering and levels are made on the CPU and said so in core/host_ran.mojo's words. A CPU library skips them.",
+  "cases": [
+    {"function": "signal.kaiser_beta", "column": "gpu", "fixture": "a filter design that names the GPU",
+     "values": [{"key": "a", "kind": "float", "number": 65.0}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [],
+     "expect": [], "refusal": "ValueError: mojolearn.signal.kaiser_beta runs on the CPU only: device='gpu' is refused; leave device=None, or give device='cpu'"},
+    {"function": "signal.kaiser_beta", "column": "gpu", "fixture": "the same design with no device: the CPU library beside this one answers 0.1102 (65 - 8.7)",
+     "values": [{"key": "a", "kind": "float", "number": 65.0}], "arrays": [],
+     "expect": [{"name": "beta", "values": [6.20426], "tolerance": 1e-12, "dtype": "F64", "shape": []}], "refusal": null},
+    {"function": "integrate.lebedev_rule", "column": "gpu", "fixture": "a table of constants that names the GPU",
+     "values": [{"key": "n", "kind": "int", "integer": 3}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [],
+     "expect": [], "refusal": "ValueError: mojolearn.integrate.lebedev_rule runs on the CPU only: device='gpu' is refused; leave device=None, or give device='cpu'"},
+    {"function": "sparse.linalg.spsolve", "column": "gpu", "fixture": "SciPy's own example matrix with a vector: 3 x + 2 y = 2, x - y = -1, 5 y + z = 2 has y = 1, x = 0, z = -3",
+     "values": [], "arrays": [{"key": "A", "dtype": "F32", "rows": 3, "cols": 3, "data": [3.0, 2.0, 0.0, 1.0, -1.0, 0.0, 0.0, 5.0, 1.0]}, {"key": "b", "dtype": "F32", "rows": 3, "cols": 0, "data": [2.0, -1.0, 2.0]}],
+     "expect": [{"name": "x", "values": [0.0, 1.0, -3.0], "tolerance": 1e-6, "dtype": "F32", "shape": [3]}, {"name": "notices", "contains": "mojolearn sparse.linalg.spsolve: the ordering of the columns and the elimination tree ran on the CPU for this GPU request"}], "refusal": null}
+  ]
+}
