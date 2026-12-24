@@ -31,7 +31,7 @@ from core.transfer import transfer_download_list
 from x_neighbors.csgraph_dev import DevSorter
 from x_neighbors.csgraph_run import CSG_TPB, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P
 from x_neighbors.hull_dev import HULL_DEVICE_DIM, HullDevPoints, hull_device_facets
-from x_neighbors.hull_points import HullPoints, HULL_FEW_TEXT, HULL_NONE, HULL_ORDER_SEED
+from x_neighbors.hull_points import HullPoints, HULL_FEW_TEXT, HULL_NONE, HULL_ORDER_SEED, pow2_word, unit_shift
 from x_neighbors.hull_tables import (
     DelaunayAnswer, HullAnswer, HullAt, HullExec, VoronoiAnswer, HULL_KIND_DELAUNAY, HULL_KIND_HULL, HULL_KIND_VORONOI,
     delaunay_answer, det_cell, hull_answer, scratch_words, tab_heavy, tab_item, voronoi_answer,
@@ -52,8 +52,10 @@ def hull_on_device(dim: Int) -> Bool:
 
 
 struct FacetPlane(Copyable, Movable):
-    """A facet's float64 plane: the outward normal, what a test against it can be wrong by per unit of the point's size,
-    the finite corner a test starts from, and the sign (1 or -1) of the exact determinant outside."""
+    """A facet's float64 plane, the CPU column's FILTER of the exact sign (never an answer: x_neighbors/hull_points.mojo's
+    note): a positive multiple of the outward normal, what a test against it can be wrong by per unit of the point's size
+    (0: no float test is taken), the finite corner a test starts from, and the sign (1 or -1) of the exact determinant
+    outside. Host only: no kernel reaches this or the two functions below."""
     var normal: List[Float64]
     var slack: Float64
     var foot: Int32
@@ -107,30 +109,61 @@ def plane_side(pts: HullPoints, vert: List[Int32], plane: FacetPlane, f: Int, p:
 
 
 def facet_plane(pts: HullPoints, vert: List[Int32], first: List[Int32], f: Int) -> FacetPlane:
-    """The plane of facet f, and which side of it is outside: the starting simplex `first` is inside."""
+    """The plane of facet f, and which side of it is outside: the starting simplex `first` is inside.
+
+    THE ROWS AND THE BOUND (lane w794). The edges run from the facet's lowest corner to its others, ascending (one order
+    whatever order the insertion left the corners in; `odd`: the exact test's own order, the first finite corner and then
+    the others as they stand, is an odd number of exchanges away, which turns the normal over). Each edge is multiplied by
+    the power of two that brings its size s = sum |a| + |b| (a, b: the two ends about the first point) into [1, 2): exact,
+    and it leaves the normal a positive multiple of itself. Then every entry is below 2 and wrong by less than 6 units
+    (u = 2^-53) from the ends' own rounding; elimination with row pivots of an order n = dim - 1 gives the determinant
+    of a matrix that is off by at most 1.01 n^2 2^n u an entry more (the growth is at most 2^(n - 1)); a cofactor of such
+    rows is below 2^(n - 1); so each cofactor is wrong by less than n^2 2^(n - 1) (1.01 n^2 2^n + 6) u + n 2^n u, and a
+    test's value by that times the point's size plus (3 + 2 dim) 2^dim u of it for its own differences, products and
+    sums: together below dim^4 4^dim 2^-52 of the point's size. `slack` is 64 times that.
+    Until lane w794 the rows kept their own sizes and the bound was the product of the sizes. That does not hold:
+    elimination with row pivots is exact to rounding against the largest row only. The edges (t, 1, 1 + 2^-52),
+    (0.75 t, 0, t), (0.625 t, 0, 0) with t = 2^-100 have the determinant 0.625 t^2; the elimination gives -0.75 t 2^-53,
+    a value 2^47 times the true one and of the other sign, and 2^77 times the old bound of it."""
     var dim = pts.dim
     var plane = FacetPlane()
     plane.foot = vert[f * dim]
+    var odd = False
     if Int(plane.foot) == pts.n:
         plane.foot = vert[f * dim + 1]
-    var foot = Int(plane.foot)
-    var rows = List[Float64](capacity=(dim - 1) * dim)
-    var size = 1.0
+        odd = True
+    var base = vert[f * dim]  # the lowest corner (the point at infinity has the highest number)
+    for t in range(1, dim):
+        base = min(base, vert[f * dim + t])
+    var rows = List[Float64](length=(dim - 1) * dim, fill=0.0)
+    var usable = True
     for t in range(dim):
-        var w = Int(vert[f * dim + t])
-        if w == foot:
+        var w = vert[f * dim + t]
+        var place = 0
+        for s in range(dim):
+            if vert[f * dim + s] < w:
+                place += 1
+                if s > t:
+                    odd = not odd
+        if place == 0:
+            continue
+        var at = (place - 1) * dim
+        if Int(w) == pts.n:
+            rows[at + dim - 1] = Float64(pts.pole)  # (of size 1 as it is)
             continue
         var reach = 0.0
         for c in range(dim):
-            if w == pts.n:
-                rows.append(Float64(pts.pole) if c == dim - 1 else 0.0)
-                reach = 1.0
-            else:
-                var a = _near(pts, w, c)
-                var b = _near(pts, foot, c)
-                rows.append(a - b)
-                reach += abs(a) + abs(b)
-        size = identical_mul64(size, reach)
+            var a = _near(pts, Int(w), c)
+            var b = _near(pts, Int(base), c)
+            rows[at + c] = a - b
+            reach += abs(a) + abs(b)
+        var field = Int((bitcast[DType.uint64](reach) >> 52) & UInt64(0x7FF))
+        if field >= 2046:  # an overflow or a NaN, or no power of two brings it below 2: the exact test alone
+            usable = False
+            continue
+        var unit = bitcast[DType.float64](pow2_word(unit_shift(field)))
+        for c in range(dim):
+            rows[at + c] = identical_mul64(rows[at + c], unit)
     var minor = List[UInt64](length=max((dim - 1) * (dim - 1), 1), fill=UInt64(0))
     for c in range(dim):
         for r in range(dim - 1):
@@ -139,13 +172,13 @@ def facet_plane(pts: HullPoints, vert: List[Int32], first: List[Int32], f: Int) 
                 if t != c:
                     minor[r * (dim - 1) + to] = bitcast[DType.uint64](rows[r * dim + t])
                     to += 1
-        var d = bitcast[DType.float64](det_cell[False](minor.unsafe_ptr(), dim - 1))
-        plane.normal.append(d if (dim - 1 + c) % 2 == 0 else -d)
-    # elimination of a matrix of order dim errs by less than 64 dim^3 4^dim rounding units of the rows' sizes
-    var worst = 1.4210854715202004e-14 * Float64(dim * dim * dim)
+        var d = bitcast[DType.float64](det_cell(minor.unsafe_ptr(), dim - 1))
+        plane.normal.append(d if ((dim - 1 + c) % 2 == 0) != odd else -d)
+    _ = len(minor)  # (written through its address until here)
+    var worst = 1.4210854715202004e-14 * Float64(dim * dim * dim * dim)  # 64 dim^4 2^-52
     for _ in range(dim):
         worst *= 4.0
-    plane.slack = identical_mul64(worst, size)
+    plane.slack = worst if usable else 0.0
     for k in range(len(first)):
         var s = plane_side(pts, vert, plane, f, Int(first[k]))
         if s != 0:
@@ -430,10 +463,11 @@ struct _TablesHost(HullExec, Movable):
         }:
             comptime if tab_heavy(STEP):
                 var a = List[UInt64](length=scratch_words(at.dim), fill=UInt64(0))
-                tab_item[STEP, False](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pn, pm, ps, pq, pp,
-                                      a.unsafe_ptr())
+                tab_item[STEP](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pn, pm, ps, pq, pp,
+                               a.unsafe_ptr())
+                _ = len(a)  # (the item works through its address until here)
             else:
-                tab_item[STEP, False](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pn, pm, ps, pq, pp, pu)
+                tab_item[STEP](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pn, pm, ps, pq, pp, pu)
 
         comptime heavy = tab_heavy(STEP)
         host_items(one, count, count * (64 * at.dim * at.dim * at.dim if heavy else 4 * at.dim))
@@ -502,11 +536,12 @@ def tab_kernel[STEP: Int](
     var at = HullAt(Int(n), Int(given), Int(dim), Int(f), Int(kind))
     comptime if tab_heavy(STEP):
         var a = Array[UInt64, _SCRATCH](fill=UInt64(0))
-        tab_item[STEP, True](t, at, Int(a0), Int(a1), Int(pole), Int(width), Int(used), Int(all), h, i32, u, keys, vals,
-                             points, near, mant, shift, primes, powers, a.unsafe_ptr())
+        tab_item[STEP](t, at, Int(a0), Int(a1), Int(pole), Int(width), Int(used), Int(all), h, i32, u, keys, vals,
+                       points, near, mant, shift, primes, powers, a.unsafe_ptr())
+        _ = a[0]  # (the thread's own words, read through the pointer until here)
     else:
-        tab_item[STEP, True](t, at, Int(a0), Int(a1), Int(pole), Int(width), Int(used), Int(all), h, i32, u, keys, vals,
-                             points, near, mant, shift, primes, powers, u)
+        tab_item[STEP](t, at, Int(a0), Int(a1), Int(pole), Int(width), Int(used), Int(all), h, i32, u, keys, vals,
+                       points, near, mant, shift, primes, powers, u)
 
 
 struct _TablesDevice(HullExec, Movable):

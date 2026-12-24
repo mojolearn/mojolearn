@@ -8,8 +8,10 @@ running sums between them. `tab_item[STEP]` is an item of a step; the CPU column
 one thread per item (`tab_kernel`), and one driver per answer (`hull_answer`, `delaunay_answer`, `voronoi_answer`) issues
 the steps on whichever `HullExec` it is given. An item writes its own words and reads what earlier steps left, so both
 columns return the same tables. The float64 numbers (hyperplanes, area and volume, circumcenters) are computed on their
-words by the `f_*` operations of x_neighbors/hull_points.mojo, correctly rounded one by one on every processor, in one fixed
-order: a sum over the facets is made of `SUM_BLOCK` rows at a time, then of the blocks.
+words by core/d64_words.mojo's operations, correctly rounded one by one on every processor (no float64 value in a kernel:
+lane w794), in one fixed order that does not depend on the order the hull was found in (`_face` and `_center` take a
+facet's points ascending): a sum over the facets is made of `SUM_BLOCK` rows at a time, then of the blocks. What each
+number is and how exact: x_neighbors/hull_points.mojo's note.
 
 THE FACETS come as one table of int32 words: `dim` corners each, the facet across from each corner, and the sign (1 or -1)
 that the determinant of the facet's other corners and a point, each less its first finite corner, has outside.
@@ -17,9 +19,8 @@ that the determinant of the facet's other corners and a point, each less its fir
 THE ORDER OF THE ANSWER. A simplex's points ascend and the rows are in lexicographic order; plane triangles then run
 counterclockwise, as SciPy gives them. No state."""
 from std.atomic import Atomic
-from x_neighbors.hull_points import (
-    f_add, f_sub, f_mul, f_div, f_sqrt, f_int, f_neg, f_size, on_plane_cell, normal_cell, rank_cell,
-)
+from core.d64_words import D64_ONE, D64_ZERO, dabs, dadd, dcanon0, ddiv, dfrom_int, dmul, dneg, dsqrt, dsub
+from x_neighbors.hull_points import normal_cell, on_plane_cell, pow2_word, rank_cell, scale2_cell, unit_shift
 
 comptime HULL_KIND_HULL = 0
 comptime HULL_KIND_DELAUNAY = 1
@@ -275,116 +276,140 @@ def _walk[oi: MutOrigin, //, WRITE: Bool](
 
 
 @always_inline
-def det_cell[oa: MutOrigin, //, SOFT: Bool](a: MutPointer[UInt64, oa], n: Int) -> UInt64:
+def det_cell[oa: MutOrigin, //](a: MutPointer[UInt64, oa], n: Int) -> UInt64:
     """The determinant of the n x n float64 words in `a` (overwritten), by elimination with row pivots (the first
-    largest)."""
-    var det = f_int[SOFT](1)
+    largest): the float64 operations of core/d64_words.mojo in this order, so the same word on every column. It is right to
+    rounding against the largest row of `a`: a caller that needs more of rows of unlike sizes brings each to one size by a
+    power of two first (`_face`; `facet_plane` of x_neighbors/hull.mojo)."""
+    var det = D64_ONE
     for k in range(n):
         var pivot = k
         for r in range(k + 1, n):
-            if f_size(a[r * n + k]) > f_size(a[pivot * n + k]):
+            if dabs(a[r * n + k]) > dabs(a[pivot * n + k]):  # (as whole numbers the words without their signs order as the sizes do)
                 pivot = r
-        if f_size(a[pivot * n + k]) == 0:
-            return UInt64(0)
+        if dabs(a[pivot * n + k]) == 0:
+            return D64_ZERO
         if pivot != k:
             for c in range(n):
                 var swapped = a[k * n + c]
                 a[k * n + c] = a[pivot * n + c]
                 a[pivot * n + c] = swapped
-            det = f_neg(det)
-        det = f_mul[SOFT](det, a[k * n + k])
+            det = dneg(det)
+        det = dmul(det, a[k * n + k])
         for r in range(k + 1, n):
-            var scale = f_div[SOFT](a[r * n + k], a[k * n + k])
+            var scale = ddiv(a[r * n + k], a[k * n + k])
             for c in range(k + 1, n):
-                a[r * n + c] = f_sub[SOFT](a[r * n + c], f_mul[SOFT](scale, a[k * n + c]))
+                a[r * n + c] = dsub(a[r * n + c], dmul(scale, a[k * n + c]))
     return det
 
 
 @always_inline
-def _face[oh: Origin, ou: MutOrigin, ox: Origin, on: Origin, oa: MutOrigin, //, SOFT: Bool](
-    t: Int, f: Int, at: HullAt, h: Pointer[Int32, oh], u: MutPointer[UInt64, ou], points: Pointer[UInt64, ox],
-    near: Pointer[UInt64, on], a: MutPointer[UInt64, oa],
+def _face[oh: Origin, oi: Origin, ou: MutOrigin, ox: Origin, on: Origin, oa: MutOrigin, //](
+    t: Int, f: Int, at: HullAt, h: Pointer[Int32, oh], i32: Pointer[Int32, oi], u: MutPointer[UInt64, ou],
+    points: Pointer[UInt64, ox], near: Pointer[UInt64, on], a: MutPointer[UInt64, oa],
 ):
     """Row t of ConvexHull's hyperplanes (the unit outward normal of facet f and its offset), the facet's area and its part
-    of the volume. The normal is the cofactors of the facet's edges, each a determinant."""
+    of the volume. The normal is the cofactors of the facet's edges, each a determinant (`det_cell`).
+
+    THE ORDER (lane w794). The edges run from the facet's lowest point to its others, ascending (row t of the simplices),
+    not in the order the hull happened to find the corners in: the numbers are then the same however the hull was found,
+    and a test can state them. The facet table's sign is of the table's own order; each exchange that sorts the corners
+    turns it over. Each edge is brought into [1, 2) by a power of two (exact) before the determinants, because elimination
+    with row pivots is right to rounding only against its largest row; the cofactors then all carry one power of two,
+    which the unit normal and the offset do not see and the area and the volume get back (`scale2_cell`).
+    `a`: the dim - 1 edges, then a minor of them, then the normal."""
     var dim = at.dim
-    var foot = Int(h[f * dim])
-    var edges = 0  # a: the dim - 1 edges, then a minor of them, then the normal
+    var row = at.vert + t * dim
+    var foot = Int(i32[row])
+    var outside = h[at.f * dim * 2 + f] > 0
+    for c in range(1, dim):
+        for s in range(c):
+            if h[f * dim + s] > h[f * dim + c]:
+                outside = not outside
     var minor = (dim - 1) * dim
     var normal = minor + (dim - 1) * (dim - 1)
+    var back = 0  # the power of two the true cofactors have over the ones computed
     for r in range(dim - 1):
-        var w = Int(h[f * dim + r + 1])
+        var w = Int(i32[row + r + 1])
+        var top = 0
         for c in range(dim):
-            a[edges + r * dim + c] = f_sub[SOFT](near[w * dim + c], near[foot * dim + c])
-    var outside = h[at.f * dim * 2 + f] > 0
-    var square = UInt64(0)
+            var gap = dsub(points[w * dim + c], points[foot * dim + c])
+            a[r * dim + c] = gap
+            top = max(top, Int((gap >> 52) & UInt64(0x7FF)))
+        var shift = unit_shift(top)
+        var unit = pow2_word(shift)
+        for c in range(dim):
+            a[r * dim + c] = dmul(a[r * dim + c], unit)
+        back -= shift
+    var square = D64_ZERO
     for c in range(dim):
         for r in range(dim - 1):
             var to = 0
             for s in range(dim):
                 if s != c:
-                    a[minor + r * (dim - 1) + to] = a[edges + r * dim + s]
+                    a[minor + r * (dim - 1) + to] = a[r * dim + s]
                     to += 1
-        var d = det_cell[SOFT](a.unsafe_offset(minor), dim - 1)
+        var d = det_cell(a.unsafe_offset(minor), dim - 1)
         if ((dim - 1 + c) % 2 == 0) != outside:
-            d = f_neg(d)
+            d = dneg(d)
         a[normal + c] = d
-        square = f_add[SOFT](square, f_mul[SOFT](d, d))
-    var length = f_sqrt[SOFT](square)
-    var offset = UInt64(0)
-    var height = UInt64(0)  # the facet's plane above the first point, times `length`
+        square = dadd(square, dmul(d, d))
+    var length = dsqrt(square)
+    var offset = D64_ZERO
+    var height = D64_ZERO  # the facet's plane above the first point, times `length`
     for c in range(dim):
-        var unit = f_div[SOFT](a[normal + c], length)
-        u[at.face + t * (dim + 1) + c] = unit
-        offset = f_sub[SOFT](offset, f_mul[SOFT](unit, points[foot * dim + c]))
-        height = f_add[SOFT](height, f_mul[SOFT](a[normal + c], near[foot * dim + c]))
-    u[at.face + t * (dim + 1) + dim] = offset
-    var under = f_int[SOFT](1)  # (dim - 1)!
+        var part = ddiv(a[normal + c], length)
+        u[at.face + t * (dim + 1) + c] = dcanon0(part)
+        offset = dsub(offset, dmul(part, points[foot * dim + c]))
+        height = dadd(height, dmul(a[normal + c], near[foot * dim + c]))
+    u[at.face + t * (dim + 1) + dim] = dcanon0(offset)
+    var under = D64_ONE  # (dim - 1)!
     for k in range(2, dim):
-        under = f_mul[SOFT](under, f_int[SOFT](k))
-    u[at.area + t] = f_div[SOFT](length, under)
-    u[at.volume + t] = f_div[SOFT](height, f_mul[SOFT](under, f_int[SOFT](dim)))
+        under = dmul(under, dfrom_int(k))
+    u[at.area + t] = dcanon0(ddiv(scale2_cell(length, back), under))
+    u[at.volume + t] = dcanon0(ddiv(scale2_cell(height, back), dmul(under, dfrom_int(dim))))
 
 
 @always_inline
-def _center[oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //, SOFT: Bool](
+def _center[oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
     t: Int, to: Int, at: HullAt, i32: Pointer[Int32, oi], u: MutPointer[UInt64, ou], points: Pointer[UInt64, ox],
     a: MutPointer[UInt64, oa],
 ):
     """The circumcenter of simplex t as Voronoi vertex `to`: x_0 + y with 2 (x_r - x_0) . y = |x_r - x_0|^2, by elimination
-    with row pivots."""
+    with row pivots, x_0 the simplex's lowest point and the rows its others, ascending (a Voronoi answer never turns a
+    row): the float64 operations of core/d64_words.mojo in this order."""
     var d = at.given
     var y = d * (d + 1)  # a: the equations, then y
     var foot = Int(i32[at.vert + t * at.dim])
     for r in range(d):
         var w = Int(i32[at.vert + t * at.dim + r + 1])
-        var square = UInt64(0)
+        var square = D64_ZERO
         for c in range(d):
-            var gap = f_sub[SOFT](points[w * d + c], points[foot * d + c])
-            a[r * (d + 1) + c] = f_add[SOFT](gap, gap)
-            square = f_add[SOFT](square, f_mul[SOFT](gap, gap))
+            var gap = dsub(points[w * d + c], points[foot * d + c])
+            a[r * (d + 1) + c] = dadd(gap, gap)
+            square = dadd(square, dmul(gap, gap))
         a[r * (d + 1) + d] = square
     for k in range(d):
         var pivot = k
         for r in range(k + 1, d):
-            if f_size(a[r * (d + 1) + k]) > f_size(a[pivot * (d + 1) + k]):
+            if dabs(a[r * (d + 1) + k]) > dabs(a[pivot * (d + 1) + k]):
                 pivot = r
         for c in range(d + 1):
             var swapped = a[k * (d + 1) + c]
             a[k * (d + 1) + c] = a[pivot * (d + 1) + c]
             a[pivot * (d + 1) + c] = swapped
         for r in range(k + 1, d):
-            var scale = f_div[SOFT](a[r * (d + 1) + k], a[k * (d + 1) + k])
+            var scale = ddiv(a[r * (d + 1) + k], a[k * (d + 1) + k])
             for c in range(k, d + 1):
-                a[r * (d + 1) + c] = f_sub[SOFT](a[r * (d + 1) + c], f_mul[SOFT](scale, a[k * (d + 1) + c]))
+                a[r * (d + 1) + c] = dsub(a[r * (d + 1) + c], dmul(scale, a[k * (d + 1) + c]))
     for back in range(d):
         var r = d - 1 - back
         var s = a[r * (d + 1) + d]
         for c in range(r + 1, d):
-            s = f_sub[SOFT](s, f_mul[SOFT](a[r * (d + 1) + c], a[y + c]))
-        a[y + r] = f_div[SOFT](s, a[r * (d + 1) + r])
+            s = dsub(s, dmul(a[r * (d + 1) + c], a[y + c]))
+        a[y + r] = ddiv(s, a[r * (d + 1) + r])
     for c in range(d):
-        u[at.center + to * d + c] = f_add[SOFT](points[foot * d + c], a[y + c])
+        u[at.center + to * d + c] = dcanon0(dadd(points[foot * d + c], a[y + c]))
 
 
 # ---------------------------------------------------------------- the steps
@@ -393,7 +418,7 @@ def _center[oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //, SOFT: Bool
 @always_inline
 def tab_item[
     oh: Origin, oi: MutOrigin, ou: MutOrigin, ok: MutOrigin, ov: MutOrigin, ox: Origin, on: Origin, om: Origin, os: Origin,
-    oq: Origin, op: Origin, oa: MutOrigin, //, STEP: Int, SOFT: Bool,
+    oq: Origin, op: Origin, oa: MutOrigin, //, STEP: Int,
 ](
     t: Int, at: HullAt, a0: Int, a1: Int, pole: Int, width_of_powers: Int, count: Int, all: Int, h: Pointer[Int32, oh],
     i32: MutPointer[Int32, oi], u: MutPointer[UInt64, ou], keys: MutPointer[UInt32, ok], vals: MutPointer[UInt32, ov],
@@ -545,19 +570,23 @@ def tab_item[
         if i32[at.ptr + t + 1] > i32[at.ptr + t]:
             i32[at.other + a1 - 1 - Int(i32[at.hop + 2 * n * a0 + n + t])] = Int32(t)
     elif STEP == TAB_FACE:
-        _face[SOFT](t, Int(i32[at.facet + t]), at, h, u, points, near, a)
+        _face(t, Int(i32[at.facet + t]), at, h, i32, u, points, near, a)
     elif STEP == TAB_SUM_PART:
-        var area = UInt64(0)
-        var volume = UInt64(0)
+        var area = D64_ZERO
+        var volume = D64_ZERO
         for r in range(t * SUM_BLOCK, min(a0, (t + 1) * SUM_BLOCK)):  # the block's facets
-            area = f_add[SOFT](area, u[at.area + r])
-            volume = f_add[SOFT](volume, u[at.volume + r])
+            area = dadd(area, u[at.area + r])
+            volume = dadd(volume, u[at.volume + r])
         u[at.area_part + t] = area
         u[at.volume_part + t] = volume
     elif STEP == TAB_SUM:
+        var area = u[at.area_part]
+        var volume = u[at.volume_part]
         for r in range(1, a0):  # the blocks
-            u[at.area_part] = f_add[SOFT](u[at.area_part], u[at.area_part + r])
-            u[at.volume_part] = f_add[SOFT](u[at.volume_part], u[at.volume_part + r])
+            area = dadd(area, u[at.area_part + r])
+            volume = dadd(volume, u[at.volume_part + r])
+        u[at.area_part] = dcanon0(area)  # (published: one word for a zero and for a NaN on every column)
+        u[at.volume_part] = dcanon0(volume)
     elif STEP == TAB_GROUP:
         i32[at.group + t] = Int32(t)
         for c in range(dim):
@@ -598,7 +627,7 @@ def tab_item[
         i32[at.vertex + t] = i32[at.pos + Int(i32[at.group + t])]
     elif STEP == TAB_CENTER:
         if i32[at.mark + t] != 0:
-            _center[SOFT](t, Int(i32[at.pos + t]), at, i32, u, points, a)
+            _center(t, Int(i32[at.pos + t]), at, i32, u, points, a)
     elif STEP == TAB_EDGE_KEY:
         if a1 == 1:
             vals[t] = UInt32(t)
