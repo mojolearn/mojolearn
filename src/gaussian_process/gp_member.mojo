@@ -156,7 +156,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded
+from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_negative, member_word_view
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
     MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS,
@@ -2857,6 +2857,8 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
         if not gp_spec_is_state(kind) and _route_fold(call, kind):  # a kernel specification reads no fold
             # (lane w833) and a hand-off X, the same word: `MemberHanded` in the ABI entry
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        elif not gp_spec_is_state(kind) and call[].state != 0 and _route_queries(call, kind):
+            bits |= MEMBER_DEVICE_X_PREDICT  # a chi2 kernel's queries (its fits take host rows)
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
         # process-wide state the GP kinds reach has its own lock: the store (lock word), the resident fits
         # (gaussian_process/gp_resident_store.mojo: core FittedResidentStore, lock word + leases), the arena cache
@@ -2921,8 +2923,14 @@ def _rows_admitted(slot: _Slot, call: _Call) raises:
     scikit-learn's additive_chi2_kernel refuses it. For every other kernel a look at its few nodes, once per call."""
     if not _estimator_chi2(slot) or not call[].x.given():
         return
-    if call[].x.home == MEMBER_HOME_DEVICE or call[].x.data < 0:
+    if call[].x.home == MEMBER_HOME_DEVICE:
         raise Error("TypeError: a PairwiseKernel of metric 'chi2' or 'additive_chi2' reads X as host rows")
+    if call[].x.data < 0:
+        # a hand-off slot (lane w833): the same test there; a word that is not finite is the entry's own refusal
+        var rows = member_word_view(call[].x.data, call[].x.rows, call[].x.cols)
+        if member_handoff_finite(call[].route, rows) and member_handoff_negative(call[].route, rows):
+            raise Error("ValueError: X contains negative values.")
+        return
     _dense(call[].x, MEMBER_F32, "X")
     _chi2_rows(call[].x.data, call[].x.rows * call[].x.cols, "X")
 
@@ -2938,7 +2946,12 @@ def _route_fold(call: _Call, kind: Int) -> Bool:
     the one-vs-rest query or the list query per column, which read the word
     too. A host route answers no fold: the caller takes the fold's rows
     itself. Asked with the capabilities, once per member class."""
-    if call[].route.device != DEVICE_GPU or _asked_chi2(call):
+    return not _asked_chi2(call) and _route_queries(call, kind)
+
+
+def _route_queries(call: _Call, kind: Int) -> Bool:
+    """`_route_fold` for the queries alone: a chi2 kernel's too, whose test of a slot's rows is `_rows_admitted`'s."""
+    if call[].route.device != DEVICE_GPU:
         return False
     var caps = call[].route.flags
     var regressor = (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
