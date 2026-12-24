@@ -3764,6 +3764,14 @@ def object_lines(functions, def_names):
                 + ["        self._hold%s" % hold])
         if o["makes"] != o["name"]:
             continue
+        # (lane w805: what the object is where a function takes an array, and NumPy's word that the class's own operators
+        # answer for `numpy.float64(2) * X`)
+        words = (["    _stands_for = %r" % o["stands_for"]["array"],
+                  "    _stands_with = %r" % (tuple(o["stands_for"]["with"].items()),)] if o.get("stands_for") else [])
+        words += ["    __array_ufunc__ = None"] if any(m.get("operators") for m in o["kind"]["methods"]) else []
+        if words:
+            at = len(out) - (len(body) + 3)  # (above the constructor: a blank line, its def, its body, the hold)
+            out[at:at] = [""] + words
         for m in o["kind"]["methods"]:
             f = m["function"]
             own = {a.split("=")[0]: a for a in function_signature(f)[0]}
@@ -3801,6 +3809,8 @@ def object_lines(functions, def_names):
                     object_class(module, m["answers"]), change))
             else:
                 out.append("        return %s" % call)
+            if m.get("operators"):
+                out += [""] + ["    %s = %s" % (name, m["name"]) for name in m["operators"]]
         for name, held_names in o["kind"]["tuples"].items():
             out += ["", "    @property", "    def %s(self):" % name, '        """(%s)."""' % ", ".join(held_names),
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]

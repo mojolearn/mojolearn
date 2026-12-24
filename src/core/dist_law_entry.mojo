@@ -579,18 +579,23 @@ def _draws(mut c: _Call) raises -> Int:
 
 
 def _parameters(mut c: _Call, count: Int, mut to: List[Int]) raises -> List[Int]:
-    """The call's first `count` own arrays over their broadcast shape, which is written to `to`."""
+    """The call's first `count` own arrays over their broadcast shape, which is written to `to` (Normal's mu and sigma are 0 and
+    1 where they are not given)."""
     var shapes = List[List[Int]]()
     for k in range(count):  # small-loop(the parameters)
-        if not c.given(_A_FIRST + k):
+        if c.given(_A_FIRST + k):
+            shapes.append(c.shape(_A_FIRST + k))
+        elif c.op != LO_NORMAL:
             raise Error("TypeError: " + c.where + ": the distribution takes " + String(count) + " parameters")
-        shapes.append(c.shape(_A_FIRST + k))
     to = _joined(c.where, shapes^)
     if f5_count(to) == 0:
         raise Error("ValueError: " + c.where + ": the parameters hold no number")
     var places = List[Int]()
     for k in range(count):  # driver-loop: over the parameters
-        places.append(c.input(_A_FIRST + k, to))
+        if c.given(_A_FIRST + k):
+            places.append(c.input(_A_FIRST + k, to))
+        else:
+            places.append(c.run.constant(D64_ZERO if k == 0 else D64_ONE, f5_count(to)))
     return places^
 
 

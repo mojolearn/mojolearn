@@ -8597,6 +8597,10 @@ class _FittedObject:
     constructor's arguments its methods take, held as attributes of their names, as SciPy's objects hold them. Each
     generated method is one call of a function form with them; nothing is computed or judged here."""
     _parts = None
+    #: lane w805 (the manifest's "stands_for"): the held array the object is where a function takes an array, and the values
+    #: that go with it
+    _stands_for = None
+    _stands_with = ()
 
     def _hold(self, keeps, numbers, names, answer, held):
         """`answer` is what the fit's def returned, its outputs called `names` in order: those in `keeps` become
@@ -8974,6 +8978,12 @@ def _function_call_body(f, arrays, values, outs=()):
                 # `_given_form` answers the caller's own objects at them, as scikit-learn's _safe_indexing of a list
                 # does (the same objects, any element type). No value of the list is read here
                 item = _positions(len(_plain_seq(item)))
+            if isinstance(item, _FittedObject) and item._stands_for is not None:
+                # lane w805: a distribution given where a function takes one (stats.truncate(X, 0)) is the array it holds,
+                # and what the schema says goes with it (CensoredData as fit's data: censored=True)
+                for name, v in item._stands_with:  # small-loop(at most one)
+                    _pack_value(named, name.encode("utf-8"), v, f.types.get(name, ""), None)
+                item = getattr(item, item._stands_for)
             if item is None and listed:
                 # lane last-py (core11 R7; was `_no_none_items`, a refusal before the call): an ARRAY LIST's None item
                 # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)

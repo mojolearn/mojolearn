@@ -109,6 +109,9 @@ FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
 OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples"}
 OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place"}
+#: lane w805: the further keys of a row with methods and of a method (`object_stand_ins`)
+OBJECT_KEYS |= {"stands_for"}
+OBJECT_METHOD_KEYS |= {"operators"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
 OBJECT_STATIC_KEYS = {"name", "function", "source"}
 FUNCTION_KEYS = {"name", "doc", "signature",
@@ -787,7 +790,8 @@ def attach_objects(gen, functions, module, rows, where):
     """lane w779: a functions file's "objects": scipy.interpolate's classes, an additional form of the module's functions
     ("The interface hierarchy" point 4), as "frozen" is for a distribution. An object HOLDS what a fit answered and some of
     its constructor's arguments, and its methods are the module's functions called with them: no entry, no arithmetic. Each
-    row, in the order the languages write them:
+    row, in the order the languages write them (kept with the function of `__call__`, or of the first method where the
+    object is not called):
 
       name       the class's name
       signature  the constructor's arguments, the reference's names and order ("*": the ones after it by name); absent:
@@ -816,6 +820,8 @@ def attach_objects(gen, functions, module, rows, where):
                  ({name, holds}) names is an object, or a tuple, of the held arguments `holds`, given for them. A name
                  alone (construct_fast) is the class's own constructor, of arrays with their first axis in front
       tuples     {name: held names}: the reference's attribute that is several held ones (BSpline.tck), likewise
+
+      stands_for, and a method's "operators": `object_stand_ins`
 
     Checked here (a problem stops the generators), then written whole into the manifest entry of the `__call__`'s function,
     "objects": every language renders the same record (adapter_templates/plan.py `objects`)."""
@@ -878,8 +884,9 @@ def attach_objects(gen, functions, module, rows, where):
             wrong = [t for t, items in record["tuples"].items() if set(items) - set(kind["arrays"] + kind["values"])]
             if wrong:
                 gen.problem(at, "tuples: %s are not all held" % wrong)
-        elif row.get("statics") or row.get("tuples"):
-            gen.problem(at, "statics and tuples belong to an object with methods of its own")
+            object_stand_ins(gen, row, kind, record, at)
+        elif row.get("statics") or row.get("tuples") or row.get("stands_for"):
+            gen.problem(at, "statics, tuples and stands_for belong to an object with methods of its own")
         made.append((kind["call"], record))
     for name, m in [(name, m) for name, k in kinds.items() for m in k["methods"]]:
         object_answer(gen, by_name, kinds, name, m, where)
@@ -914,6 +921,33 @@ def object_answer(gen, by_name, kinds, name, m, where):
         gen.problem(where, "the method %s answers a %s, which holds none of its outputs" % (m["name"], m["answers"]))
     if set(m["drops"]) - set(held) or set(m["drops"]) & {k["name"] for k in m["keeps"]}:
         gen.problem(where, "the method %s drops what is not held, or what it answers: %s" % (m["name"], m["drops"]))
+
+
+#: lane w805: the operators a method may stand for, by Python's names of them
+OBJECT_OPERATORS = {"__add__", "__radd__", "__sub__", "__rsub__", "__mul__", "__rmul__", "__truediv__", "__rtruediv__",
+                    "__pow__", "__rpow__", "__neg__", "__abs__"}
+
+
+def object_stand_ins(gen, row, kind, record, at):
+    """lane w805 (scipy.stats' distributions): an object's "stands_for", {array, with?}, and its methods' "operators",
+    checked. An object given where a function takes an array stands for the held array `array`, and the values `with` go with
+    it (truncate(X, 0) and X.truncate(0) are one call; CensoredData given as fit's data says censored=True): in Python, where
+    a value has no declared type; elsewhere the held array itself is passed. `operators` names what a method answers for in a
+    language with operators on its objects (X + 1 is X.add(1)): Python's. Kept in the record, and in it only where stated."""
+    stands = row.get("stands_for")
+    if stands is not None:
+        if not isinstance(stands, dict) or set(stands) - {"array", "with"} or stands.get("array") not in kind["arrays"] \
+                or not isinstance(stands.get("with") or {}, dict):
+            gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value}}")
+        else:
+            record["stands_for"] = {"array": stands["array"], "with": dict(stands.get("with") or {})}
+    taken = set()
+    for m in kind["methods"]:
+        wrong = [n for n in m.get("operators") or [] if n not in OBJECT_OPERATORS or n in taken]
+        if wrong or (m.get("operators") and len(m["own"]) > 1):
+            gen.problem(at, "method %s: operators %s, each of a method with at most one argument and named once"
+                        % (m["name"], wrong or m["operators"]))
+        taken |= set(m.get("operators") or [])
 
 
 def object_statics(gen, by_name, row, kind, at):
@@ -987,11 +1021,15 @@ def object_kind(gen, by_name, row, available, at):
                                  "required": target in always, "held": target in held} for n, target in own.items()],
                         "held": held, "answers": m.get("answers"), "sets": m.get("sets") or [],
                         "drops": list(m.get("drops") or []), "in_place": bool(m.get("in_place"))})
+        if m.get("operators"):
+            methods[-1]["operators"] = list(m["operators"])
         if m["name"] == "__call__":
             call = f["name"]
-    if call is None:
-        gen.problem(at, "an object is called: one of its methods is __call__")
-        return None
+    if call is None:  # (lane w804: an object that is not called, a solver with step(): its first method's function)
+        if not methods:
+            gen.problem(at, "an object has a method")
+            return None
+        call = by_name[row["methods"][0]["function"]]["name"]
     for m in methods:
         free = {a["argument"] for a in m["own"] if not (a["array"] or a["required"] or a["held"])}
         if not m["answers"] and any(isinstance(r, dict) and r.get("when") for r in m["sets"]):
