@@ -40,7 +40,7 @@
     {"name": "vonmises", "why": "by hand, method MM (SciPy leaves the circular fit for its general search there): the law is symmetric about loc, the mean 1 / 2", "fit": [
       [[-0.5, 1.5], {"method": "MM", "f0": 1.0, "fscale": 1.0}, {"kappa": 1.0, "loc": 0.5, "scale": 1.0}, 1e-3]]},
     {"name": "halfcauchy", "why": "SciPy's words: no moment of the law is finite", "fit": [
-      [[1.0, 3.0], {"method": "MM", "floc": 0.0}, "RuntimeError: Optimization failed: either a data moment or fitted distribution moment is non-finite.", 0]]}
+      [[1.0, 3.0], {"method": "MM", "floc": 0.0}, "FitError: Optimization failed: either a data moment or fitted distribution moment is non-finite.", 0]]}
   ],
   "calls": [
     ["stats.fligner", "by hand, center='mean': the distances from the mean 1 are 1 1 2 and 1 2 1, so both samples hold the same ranks: the statistic 0", {"samples": {"list": [[0, 0, 3], [0, 3, 0]]}}, {"center": "mean"}, {"statistic": 0.0, "pvalue": 1.0}, 1e-6],

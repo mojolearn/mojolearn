@@ -215,8 +215,9 @@ def _all_equal(where: String) -> String:
     return "ValueError: " + where + ": the data are all equal, and the likelihood has no maximum"
 
 
-#: SciPy's FitError, a RuntimeError, for a search that ends outside the parameters
-comptime _LEFT_THE_DOMAIN = "RuntimeError: Optimization converged to parameters that are outside the range allowed by the distribution."
+#: SciPy's FitError (lane w805: the class word itself; Python raises a RuntimeError subclass of that name, SciPy's own when
+#: scipy.stats is imported), for a search that ends outside the parameters
+comptime _LEFT_THE_DOMAIN = "FitError: Optimization converged to parameters that are outside the range allowed by the distribution."
 
 
 # ---------------------------------------------------------------- the programs
@@ -1785,7 +1786,7 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
     if len(_law_moments(d, row, 1)) == 0:
         raise Error(String(_LEFT_THE_DOMAIN))
     if not dlt(simplex[0][0], D64_INF):
-        raise Error("RuntimeError: Optimization failed: either a data moment or fitted distribution moment is non-finite.")
+        raise Error("FitError: Optimization failed: either a data moment or fitted distribution moment is non-finite.")
     return _picked(row, order)
 
 

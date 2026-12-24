@@ -50,6 +50,7 @@ Parameters are sent at construction (mojolearn_estimator_new_with_handles) and b
 the header keeps them with the state.
 """
 
+import abc
 import array as _array_mod
 import builtins
 import collections
@@ -545,9 +546,24 @@ class OptimizeWarning(UserWarning):
     warning of the same name)."""
 
 
-class ConstantInputWarning(RuntimeWarning):
+class DegenerateDataWarning(RuntimeWarning):
+    """The data are degenerate and a result may not be reliable: the base of the two below (SciPy's warning of the same
+    name). A bootstrap interval that cannot be calculated is NaN, without a warning."""
+
+
+class ConstantInputWarning(DegenerateDataWarning):
     """An input array is constant, so the statistic is not defined: `stats.pearsonr` (SciPy's warning of the same
     name, raised as SciPy's own class when scipy.stats is imported)."""
+
+
+class NearConstantInputWarning(DegenerateDataWarning):
+    """An input array is nearly constant, so the statistic may be inaccurate: `stats.pearsonr` (SciPy's warning of the
+    same name, raised as SciPy's own class when scipy.stats is imported)."""
+
+
+class FitError(RuntimeError):
+    """A distribution's `fit` ended without parameters it allows (SciPy's error of the same name; when scipy.stats is
+    imported, the error raised is also an instance of SciPy's class)."""
 
 
 class MojolearnError(RuntimeError):
@@ -629,9 +645,9 @@ else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatchi
 # (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
-                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",)}
+                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
-                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError}
+                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError}
 
 
 class _CoreKeyError(KeyError):
@@ -647,16 +663,15 @@ _CoreKeyError.__qualname__ = "KeyError"
 _BRIDGES = {}
 
 
-def _not_fitted_class():
-    """NotFittedError, or (when scikit-learn is already imported) its subclass that is also scikit-learn's: never
-    imports scikit-learn."""
-    module = sys.modules.get("sklearn.exceptions")
-    base = getattr(module, "NotFittedError", None)
-    if base is None or issubclass(NotFittedError, base):
-        return NotFittedError
+def _bridged(own, home):
+    """The class `own`, or (when the package `home` that has a class of its name is already imported) its subclass that is
+    also that package's: never imports it (scikit-learn's NotFittedError; lane w805: scipy.stats' FitError)."""
+    base = getattr(sys.modules.get(home), own.__name__, None)
+    if base is None or issubclass(own, base):
+        return own
     bridge = _BRIDGES.get(base)
     if bridge is None:
-        bridge = type("NotFittedError", (NotFittedError, base), {"__module__": __name__})
+        bridge = type(own.__name__, (own, base), {"__module__": __name__})
         _BRIDGES[base] = bridge
     return bridge
 
@@ -698,7 +713,9 @@ def _exception(refusal):
     word = refusal.kind
     message = refusal.message
     if word == "NotFittedError":
-        cls = _not_fitted_class()
+        cls = _bridged(NotFittedError, "sklearn.exceptions")
+    elif word == "FitError":
+        cls = _bridged(FitError, "scipy.stats")
     elif word == "KeyError":
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:
@@ -8548,6 +8565,25 @@ def estimator_names():
     """Every estimator name the loaded library describes (mojolearn_estimator_count / _name)."""
     return [_text_answer(_estimator_name, "estimator_name", (i,))
             for i in range(_estimator_count())]  # driver-loop: over the library's estimator names
+
+
+# ---- the base class of the quasi-Monte Carlo engines (lane w805: scipy.stats.qmc.QMCEngine)
+
+
+class QMCEngine(metaclass=abc.ABCMeta):
+    """The type every engine of `stats.qmc` is an instance of, as scipy.stats.qmc.QMCEngine: Sobol, Halton,
+    LatinHypercube, PoissonDisk, MultivariateNormalQMC and MultinomialQMC. It is for isinstance: it makes no engine
+    itself, and an engine of your own (a subclass with its own _random) is refused, for no function of yours runs
+    inside a computation."""
+
+    _REFUSED = ("%s: no function of yours is called inside a computation, so an engine is one of stats.qmc's: Sobol, "
+                "Halton, LatinHypercube, PoissonDisk, MultivariateNormalQMC or MultinomialQMC")
+
+    def __init__(self, *args, **kwds):
+        raise TypeError(self._REFUSED % "QMCEngine is a base class")
+
+    def __init_subclass__(cls, **kwds):
+        raise TypeError(QMCEngine._REFUSED % ("%s cannot subclass QMCEngine" % cls.__name__))
 
 
 # ---- the frozen distributions (lane w656, SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats.norm(loc, scale))

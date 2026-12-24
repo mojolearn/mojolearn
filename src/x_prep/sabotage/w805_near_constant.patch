@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_measures.mojo b/x_prep/stats_measures.mojo
+--- a/x_prep/stats_measures.mojo
++++ b/x_prep/stats_measures.mojo
+@@ -273,3 +273,3 @@
+     var m = dfrom_f32(mean)
+-    return dlt(dfrom_f32(spread), dmul(_dk[4.11590317489e-11](), dmul(m, m)))
++    return dlt(dfrom_f32(spread), dmul(_dk[4.11590317489e-11](), m))  # SABOTAGE w805-near-constant: the mean is not squared, both columns
+
