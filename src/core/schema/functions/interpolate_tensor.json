@@ -70,7 +70,7 @@
       "entry": {"operation": 86}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: a tuple of one ascending array an axis, or one array with a row an axis, the shorter ones filled up with NaN."}], "params": ["device"],
       "outputs": [
         {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
-        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis."}]
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis, the shorter ones filled up with NaN."}]
     },
     {
       "name": "ndppoly",
@@ -86,7 +86,7 @@
       "entry": {"operation": 88}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: one strictly increasing array an axis, or one array with a row an axis filled up with NaN."}, {"like": "nu", "doc": "The order along each axis."}], "params": ["device"],
       "outputs": [
         {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
-        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis."}]
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis, the shorter ones filled up with NaN."}]
     },
     {
       "name": "ndppoly_antiderivative",
@@ -95,7 +95,7 @@
       "entry": {"operation": 89}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: one strictly increasing array an axis, or one array with a row an axis filled up with NaN."}, {"like": "nu", "doc": "How many times along each axis."}], "params": ["device"],
       "outputs": [
         {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
-        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis."}]
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis, the shorter ones filled up with NaN."}]
     },
     {
       "name": "ndppoly_integrate",
@@ -115,7 +115,7 @@
         "extrapolate", "device"],
       "outputs": [
         {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients of the axes left."},
-        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Their breakpoints, a row an axis."}]
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Their breakpoints, a row an axis, the shorter ones filled up with NaN."}]
     }
   ],
   "objects": [
