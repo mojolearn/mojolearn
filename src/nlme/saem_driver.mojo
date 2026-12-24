@@ -174,6 +174,8 @@ def _fill_spar(mut spar: List[Float32], phi: List[Float64], rw: List[Float64]):
 
 
 def _check_stats(stv: List[Float32], it: Int) raises:
+    # (lane w802: a dosing queue that overflowed at the chains' parameters is refused by the X variant's backend in
+    # its own `mcmc`, with the subject, before the sums reach this test: nlme/driver.mojo `saem_queue_refusal`)
     for i in range(SA_STAT_COLS):  # driver-loop: over the statistics' words
         if not ((stv[i] - stv[i]) == Float32(0.0)):
             raise Error("ValueError: SAEM: the model is not defined at the chains' parameters (iteration "

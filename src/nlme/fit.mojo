@@ -16,6 +16,7 @@ from nlme.records import NlmeRecords
 from nlme.driver import (
     NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_covariance, nlme_reported,
     nlme_omega, nlme_shrinkage, _phi32, nlme_optimize_on, nlme_covariance_on, nlme_shrinkage_forms,
+    nlme_overflow_cause,
 )
 from nlme.bounds import NlmeFree, nlme_free_x
 from nlme.saem_types import SaemSettings, SaemFitResult
@@ -61,11 +62,24 @@ def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises 
     var res = NlmeFitResult()
     # lane pmx-gaps-2: one Bool per fit picks the variant; a fit with no bound and nothing fixed runs the code it ran
     var mapped = req.free.mapped
-    if mapped:
-        res.n_est = req.free.n_free()
-        nlme_optimize_on[B, True](be, req.free, nlme_free_x(req.free, req.phi), res.n_est, req.opts, res)
-    else:
-        nlme_optimize(be, req.phi, req.sh.p, req.opts, res)
+    try:
+        if mapped:
+            res.n_est = req.free.n_free()
+            nlme_optimize_on[B, True](be, req.free, nlme_free_x(req.free, req.phi), res.n_est, req.opts, res)
+        else:
+            nlme_optimize(be, req.phi, req.sh.p, req.opts, res)
+    except e:
+        # lane w802: the optimiser refuses an objective that is not finite at the initial estimates; where the cause
+        # was a subject's dosing queue (the backend noted it from that evaluation's sum) the refusal says so
+        var text = String(e)
+        var first = be.overflow_id()
+        if first == first and text.find("not finite at the initial estimates") >= 0:
+            raise Error("ValueError: the objective is not defined at the initial estimates: "
+                        + nlme_overflow_cause(first) + "; check their initial estimates")
+        raise Error(text)
+    # the same cause at a point the search tried and rejected (a rejected trial, as every point whose objective is
+    # not finite): the fit's one notice names the subject (nlme/fit_entry.mojo `_pack`)
+    res.queue_id = be.overflow_id()
     if req.opts.covariance:
         if mapped:
             nlme_covariance_on[B, True](be, req.sh, req.opts.matrix, res, req.free.idx)

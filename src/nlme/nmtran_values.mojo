@@ -43,7 +43,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_NONE_UNSET,
 )
 from core.member_schema_text import schema_float_repr
-from nlme.nmtran import NmModel
+from nlme.nmtran import NmModel, nm_dose_names
 from nlme.settings_words import NW_WORDS, nlme_settings_words
 
 
@@ -184,12 +184,8 @@ def nmtran_estimator_values(m: NmModel, mut names: List[String], mut values: Lis
     _put(names, values, "covariate_fixed", _flags(m.c_fixed))
     _put(names, values, "omega_fixed", _bool(True) if m.om_block_fixed else _flags(m.om_fixed))
     _put(names, values, "sigma_fixed", _flags(m.sg_fixed))
-    if m.dose_alag or m.dose_f:
-        var dp = List[String]()
-        if m.dose_alag:
-            dp.append("ALAG1")
-        if m.dose_f:
-            dp.append("F1")
+    var dp = nm_dose_names(m)
+    if len(dp) > 0:
         _put(names, values, "dose_parameters", _names(dp))
     else:
         _put(names, values, "dose_parameters", _none())

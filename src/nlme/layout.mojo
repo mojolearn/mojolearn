@@ -37,9 +37,11 @@ comptime MK3 = 7     # the three-compartment models' width
 comptime MKMAX = 8   # spec slots per structural parameter (eta index, eta kind): every width fits
 # lane pmx-gaps-2: THE EXTENDED WIDTH. A fit that asks for what the first two widths do not compile -- the combined
 # error with standard deviations adding (ERROR_COMBINED1), the absorption lag time ALAG1 or the bioavailability F1
-# as estimated parameters (SP_ALAG_K, SP_F_K) -- runs at width MKX (spec word SP_EXT set; the columns pick it once
+# as estimated parameters (SP_ALAG_K, SP_F_K), or (lane w802) the modelled infusion rate R1 or duration D1 (SP_R_K,
+# SP_D_K) -- runs at width MKX (spec word SP_EXT set; the columns pick it once
 # per public call). Only the MKX instantiation compiles that code (`comptime if K == MKX`), so a fit at MK or MK3
-# runs exactly the code it ran before; MKX holds up to 8 structural parameters (a model's own plus ALAG1, F1).
+# runs exactly the code it ran before; MKX holds up to 8 structural parameters (a model's own plus ALAG1, F1, R1,
+# D1).
 comptime MKX = 8
 comptime MQ = 5      # random effects (etas)
 comptime MC = 8      # covariate effects
@@ -156,7 +158,10 @@ comptime SP_COV_KIND = 45      # MC words
 comptime SP_EXT = 53           # 1: the fit runs at width MKX
 comptime SP_ALAG_K = 54        # the structural parameter that is ALAG1 (the lag of doses into CMT 1), -1 for none
 comptime SP_F_K = 55           # the structural parameter that is F1 (their bioavailability), -1 for none
-comptime SPEC_WORDS = 56
+# lane w802: the modelled rate and duration of infusions into CMT 1 (NONMEM's R1, D1: RATE -1 and RATE -2 records)
+comptime SP_R_K = 56           # the structural parameter that is R1, -1 for none
+comptime SP_D_K = 57           # the structural parameter that is D1, -1 for none
+comptime SPEC_WORDS = 58
 
 # ---- float spec words
 comptime FS_COV_REF = 0        # MC words
@@ -268,6 +273,14 @@ def model_width(model: Int) -> Int:
     three-compartment models (lane pmx-gaps-2: their rate-constant forms 11, 12 too)."""
     return MK3 if (model == MODEL_THREE_CMT or model == MODEL_THREE_CMT_ORAL or model == MODEL_THREE_CMT_RATE
                    or model == MODEL_THREE_CMT_ORAL_RATE) else MK
+
+
+@always_inline
+def nlme_dose_word(f_k: Int, r_k: Int, d_k: Int) -> Int:
+    """Lane w802, the X variant of a pass (nlme/pk.mojo `HdWords`): the structural parameters that are F1, R1 and
+    D1 (each -1 for none) as one word, each index + 1 in four bits; 0 for none of the three. Made by
+    nlme/spec.mojo `spec_read[K, True]` in `Spec.f_k`, read back by nlme/pk.mojo `HdDose[A, True]` alone."""
+    return (f_k + 1) | ((r_k + 1) << 4) | ((d_k + 1) << 8)
 
 
 @always_inline

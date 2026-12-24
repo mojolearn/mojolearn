@@ -17,29 +17,31 @@ from nlme.saem_driver import saem_fit_on, saem_seed, SAEM_TAG_MCMC, SAEM_TAG_IS
 from nlme.saem_device import SaemDevice
 
 
-def nlme_device_fit[K: Int, L: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
+# `X` (lane w802; nlme/pk.mojo `HdWords`): the pass variant, as nlme/host_ops.mojo; every kernel a backend launches
+# is that variant's instantiation.
+def nlme_device_fit[K: Int, L: Int, X: Bool = False](var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
     var n_sub = rec.n_sub
-    var be = NlmeDevice[K, L](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    var be = NlmeDevice[K, L, X](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
     var res = nlme_fit_on(be, req, n_sub)
     _ = be^
     return res^
 
 
-def nlme_device_predict[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
-    var be = NlmeDevice[K, NLME_OBJ_PLAIN](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+def nlme_device_predict[K: Int, X: Bool = False](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+    var be = NlmeDevice[K, NLME_OBJ_PLAIN, X](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
     var dg = nlme_predict_on(be, req)
     _ = be^
     return dg^
 
 
-def nlme_device_simulate[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
-    var be = NlmeDevice[K, NLME_OBJ_PLAIN](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+def nlme_device_simulate[K: Int, X: Bool = False](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+    var be = NlmeDevice[K, NLME_OBJ_PLAIN, X](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
     var dv = nlme_simulate_on(be, req)
     _ = be^
     return dv^
 
 
-def nlme_device_fit_saem[K: Int](var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+def nlme_device_fit_saem[K: Int, X: Bool = False](var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
     # lane saem-1: SAEM's passes on their own device backend, the linearisation, conditional modes and
     # diagnostics on the family's FOCEI device backend. Lane devices-gaps-b: the records are uploaded ONCE, by
     # the FOCEI backend; SAEM's backend reads them through handles onto its buffers (one context, one queue).
@@ -50,11 +52,15 @@ def nlme_device_fit_saem[K: Int](var rec: NlmeRecords, req: NlmeRequest, st: Sae
     var cls = saem_classes(req.spec, req.sh)
     var spec = req.spec.copy()
     spec[SP_METHOD] = Int32(METHOD_FOCEI)
-    var be = NlmeDevice[K, NLME_OBJ_PLAIN](spec^, req.fs.copy(), rec^, req.sh.q, req.sh.p)
-    var sb = SaemDevice[K](req.spec.copy(), req.fs.copy(), saem_words(cls, st, n_sub), n_sub, ncov, req.sh.p,
+    var be = NlmeDevice[K, NLME_OBJ_PLAIN, X](spec^, req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    # lane w802: the X variant's SAEM backend names a subject in its one refusal; the IDs the FOCEI backend kept
+    var ids = List[Float32]()
+    comptime if X:
+        ids = be.h_ids.copy()
+    var sb = SaemDevice[K, X](req.spec.copy(), req.fs.copy(), saem_words(cls, st, n_sub), n_sub, ncov, req.sh.p,
                            cls.bmask.copy(), st.n_chains, saem_seed(st.seed, SAEM_TAG_MCMC),
                            saem_seed(st.seed, SAEM_TAG_IS), be.d_rf.copy(), be.d_ri.copy(), be.d_off.copy(),
-                           be.d_cov.copy())
+                           be.d_cov.copy(), ids^)
     var res = saem_fit_on(sb, be, req, st, cls, n_sub, n_obs)
     _ = be^
     _ = sb^

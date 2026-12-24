@@ -11,7 +11,7 @@ from nlme.layout import (
     MK, MQ, MC, MZF, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG, SP_P,
     SP_MAXINNER, SP_NCOV, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR, ERROR_ADDITIVE, ERROR_PROPORTIONAL,
-    MKX, SP_ALAG_K, SP_F_K,
+    MKX, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, nlme_dose_word,
 )
 from nlme.small_linalg import Mat5, Vec8, mat5_zero, lower_inverse
 
@@ -45,13 +45,17 @@ struct Spec[K: Int](ImplicitlyCopyable, Movable):
     var zf: Int
     var nom: Int
     var alag_k: Int        # lane pmx-gaps-2: ALAG1's structural parameter, -1 for none (read at width MKX only)
-    var f_k: Int           # F1's, -1 for none
+    var f_k: Int           # F1's, -1 for none. Lane w802, the X variant of a pass (`spec_read[K, True]`): the dose
+    #                        word of F1, R1 and D1 (nlme/layout.mojo `nlme_dose_word`), 0 for none of the three
     var inner_tol: Float32
     var full: Bool
 
 
 @always_inline
-def spec_read[K: Int = MK](sp: NI, fs: NF) -> Spec[K]:
+def spec_read[K: Int = MK, X: Bool = False](sp: NI, fs: NF) -> Spec[K]:
+    """The spec words decoded. `X` (lane w802; nlme/pk.mojo `HdWords`): the X variant of a pass reads the modelled
+    rate's and duration's parameters too, and hands the three of F1, R1 and D1 on in the one word `f_k`, which
+    only the dosing state reads (nlme/pk.mojo `HdDose`); X False reads the words it read before the lane."""
     var s = Spec[K](
         IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0),
         Int(sp[SP_MODEL]), Int(sp[SP_METHOD]), Int(sp[SP_ERROR]), Int(sp[SP_K]), Int(sp[SP_Q]),
@@ -61,6 +65,11 @@ def spec_read[K: Int = MK](sp: NI, fs: NF) -> Spec[K]:
     comptime if K == MKX:
         s.alag_k = Int(sp[SP_ALAG_K])
         s.f_k = Int(sp[SP_F_K])
+        comptime if X:
+            s.f_k = nlme_dose_word(s.f_k, Int(sp[SP_R_K]), Int(sp[SP_D_K]))
+    else:
+        comptime if X:
+            s.f_k = 0
     for k in range(K):
         s.eta_of[k] = sp[SP_ETA_OF + k]
         s.eta_kind[k] = sp[SP_ETA_KIND + k]

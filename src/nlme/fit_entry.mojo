@@ -40,6 +40,8 @@ per-record output are parallel over row chunks.
 Typed Mojo only; no Python, no allocation per record beyond the door's own arrays.
 """
 from core.host_parallel import host_parallelize
+from core.member_notices import member_notice_add
+from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
 from core.host_predict_threads import host_predict_task_count_work
 from core.admitted_f32_plan import admitted_empty_refuse
 from core.cluster_member_words import member_words_f32_slots
@@ -56,8 +58,9 @@ from nlme.pack_run import (
 )
 from nlme.settings_words import (
     nlme_words_text, NW_STATUS, NW_MODEL, NW_METHOD, NW_ERROR, NW_Q, NW_OMEGA_FULL, NW_N_THETA, NW_N_OMEGA,
-    NW_N_SIGMA, NW_C, NW_MAX_ITER, NW_TOL, NW_MAX_INNER, NW_COVARIANCE, NW_MATRIX, NW_DOSE_ALAG, NW_DOSE_F,
-    NW_OMEGA_BLOCK_FIXED, NW_NCOV_NEEDED, NW_SAEM_STATUS, NW_SAEM, NW_ETA_OF, NW_ETA_KIND, NW_THETA, NW_OMEGA,
+    NW_N_SIGMA, NW_C, NW_MAX_ITER, NW_TOL, NW_MAX_INNER, NW_COVARIANCE, NW_MATRIX, NW_DOSE_ALAG, NW_DOSE_FRD,
+    NW_DOSE_BIT_F, NW_DOSE_BIT_R, NW_DOSE_BIT_D, NW_OMEGA_BLOCK_FIXED, NW_NCOV_NEEDED, NW_SAEM_STATUS, NW_SAEM,
+    NW_ETA_OF, NW_ETA_KIND, NW_THETA, NW_OMEGA,
     NW_SIGMA, NW_COV, NW_THETA_BOUNDS, NW_THETA_FIXED, NW_COV_BOUNDS, NW_COV_FIXED, NW_OMEGA_FIXED, NW_SIGMA_FIXED,
     NW_WORDS,
 )
@@ -164,7 +167,11 @@ def nlme_settings_of_words(words: List[Float64]) raises -> NlmeSettings:
     st.sigma_fixed[0] = words[NW_SIGMA_FIXED] != 0.0
     st.sigma_fixed[1] = words[NW_SIGMA_FIXED + 1] != 0.0
     st.dose_alag = words[NW_DOSE_ALAG] != 0.0
-    st.dose_f = words[NW_DOSE_F] != 0.0
+    # lane w802: one word, the sum of 1 (F1), 2 (R1), 4 (D1)
+    var frd = Int(words[NW_DOSE_FRD])
+    st.dose_f = (frd & NW_DOSE_BIT_F) != 0
+    st.dose_r = (frd & NW_DOSE_BIT_R) != 0
+    st.dose_d = (frd & NW_DOSE_BIT_D) != 0
     return st^
 
 
@@ -338,7 +345,7 @@ struct NlmeFitted(Movable):
     var rows64: List[Int]          # each f64 block's rows (its columns: len / rows)
     var rows32: List[Int]
     var scalars: List[Float64]     # the SCALARS block (core/schema/nlme.json "at" 0 .. 16)
-    var message: List[Float64]     # covariance_message_'s code (one word)
+    var message: List[Float64]     # covariance_message_'s code (one word), then the fit's notice words (lane w802)
     var phi: List[Float64]
     var saem: Bool
     # lane lack-b3: the reported vector and its standard errors whole (THETA, covariate THETAs, OMEGA's parameters,
@@ -460,6 +467,11 @@ def _pack(res: NlmeFitResult, sh: NlmeShape, order: List[Int], sub_id: List[Floa
     out.scalars[11] = res.eps_shrinkage
     out.scalars[12] = res.eps_shrinkage_vr
     out.message[0] = Float64(nlme_message_code(res.cov_message))
+    # lane w802: the fit's notice words after the message's code (core/member_notices.mojo: [code, a, b] each; the
+    # member exports them by name, nlme/nlme_member.mojo). One at most: a point of the search at which a subject's
+    # dosing queue overflowed, with the subject's ID (nlme/fit.mojo `nlme_fit_on`)
+    if res.queue_id == res.queue_id:
+        member_notice_add(out.message, MEMBER_NOTICE_NLME_QUEUE, res.queue_id)
     out.phi = _slice(res.phi, 0, sh.p)
     out.rep = res.rep.copy()
     out.se = res.se.copy()

@@ -439,7 +439,10 @@ def _drm(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
 def _pbpk_status_text(code: Int) -> String:
     """The door's `_pbpk_status_text`, its words."""
     if code == PK_ERR_RECORD:
-        return "a malformed record (times must not decrease within a subject; EVID 0-4; CMT 0..15; SS 0-2; ADDL >= 0; II > 0 with SS or ADDL)"
+        # lane w802: the steady-state infusion record's II (pkpd/engine.mojo, the module note)
+        return ("a malformed record (times must not decrease within a subject; EVID 0-4; CMT 0..15; SS 0-2; "
+                + "ADDL >= 0; II > 0 with SS or ADDL; a steady-state infusion, SS with AMT 0 and a RATE, takes II 0 "
+                + "and no ADDL)")
     if code == PK_ERR_RATE:
         return "an infusion whose RATE is not 0 or positive"
     if code == PK_ERR_MAX_STEPS:
@@ -449,11 +452,13 @@ def _pbpk_status_text(code: Int) -> String:
     if code == PK_ERR_NONFINITE:
         return "a non-finite state"
     if code == PK_ERR_SS:
-        return "a steady state that did not converge in max_ss_iter dosing intervals"
+        return ("a steady state that did not converge in max_ss_iter dosing intervals, or a steady-state infusion "
+                + "into a system that does not settle")
     if code == PK_ERR_QUEUE:
         return "more than 32 running infusions or 32 pending dose series"
     if code == PK_ERR_SINGULAR:
-        return "a singular linear system"
+        return ("a singular linear system (a steady-state infusion into a system that nothing leaves has no steady "
+                + "state)")
     if code == PK_ERR_SS2_LAG:
         return "SS=2 on a compartment with a lag time, which is not supported"
     if code == PK_ERR_PARAMS:

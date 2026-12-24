@@ -1,0 +1,12 @@
+diff --git a/nlme/passes.mojo b/nlme/passes.mojo
+--- a/nlme/passes.mojo
++++ b/nlme/passes.mojo
+@@ -270,7 +270,7 @@
+     word where the evaluation failed by the dosing queue (`pas_eval` puts it in l), NaN for every other cause.
+     X False: NaN, the one store it was before the lane (its l is not read)."""
+     comptime if X:
+-        return over32() if is_over32(l) else nan32()
++        return nan32()  # SABOTAGE (w802-overflow-word-dropped): the cause dropped, a bare NaN as before the word
+     else:
+         return nan32()
+

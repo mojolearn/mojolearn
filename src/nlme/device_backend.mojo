@@ -31,7 +31,9 @@ from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.diagnostics import nlme_subject_stats
-from nlme.driver import NlmeBackend
+from nlme.driver import NlmeBackend, nlme_first_over
+from nlme.arith import is_over32
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant
 from nlme.layout import SP_K, SP_NSIG
 from nlme.hd import HW
 from nlme.laplace_hd import CW, lap_np2, lap_np3
@@ -79,13 +81,18 @@ def _blocks(n: Int, tpb: Int) -> Int:
     return max(1, (n + tpb - 1) // tpb)
 
 
-struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
+struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBackend):
     """The device backend at derivative width K (lane pmx-gaps-1: the column instantiates it once per public call
     at the model's width; every subject kernel it launches is that width's instantiation).
 
     `L` (lane nlme-light-1; nlme/layout.mojo NLME_OBJ_*): which objective kernel this instantiation compiles,
     both (the spec's method picks one per evaluation, as before), the FO / FOCE / FOCEI kernel only or the Laplace
-    kernel only (the binary units of nlme/unit_*.mojo)."""
+    kernel only (the binary units of nlme/unit_*.mojo).
+
+    `X` (lane w802; nlme/pk.mojo `HdWords`): the pass variant every kernel this backend launches is instantiated
+    at, picked once per public call by the column from the admitted records; the device workspace is that
+    variant's words. X False is the backend as it was before the lane (its two new fields, `h_ids` and `over_sub`,
+    are set once at construction, empty and -1, and never read)."""
     var ctx: DeviceContext
     var n_sub: Int
     var n_rec: Int
@@ -125,6 +132,8 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var d_pas_rp: DeviceBuffer[DType.float32]
     var d_pas_carry: DeviceBuffer[DType.float32]
     var pas_np: Int
+    var h_ids: List[Float32]     # lane w802: the subjects' IDs (ID order), for `overflow_id`
+    var over_sub: Int            # its subject, -1 for none
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         nlme_removed_defines()
@@ -170,6 +179,12 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         _ = zeros^
         _ = spec^
         _ = fs^
+        # lane w802, the X variant: the subjects' IDs stay on the host (moved out of the records, not copied):
+        # `overflow_id`
+        self.h_ids = List[Float32]()
+        comptime if Self.X:
+            swap(self.h_ids, rec.sub_id)
+        self.over_sub = -1
         _ = rec^
         var red = max(1, red_chunks(n_sub)) * max(OUT_STRIDE, p * p)
         self.d_phi = ctx.enqueue_create_buffer[DType.float32](OUT_STRIDE)
@@ -185,7 +200,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         self.d_lap_carry = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * CW) if np2 > 0 else 1)
         # every pass kernel's workspace (NVIDIA and AMD), sized by the fit's largest launch
         self.d_lap_ws = ctx.enqueue_create_buffer[DType.float32](
-            pas_ws_words(n_sub * max(max(np2, np3), max(npp, 1))))
+            pas_ws_words[Self.X](n_sub * max(max(np2, np3), max(npp, 1))))
         self.d_pas_rp = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * npp * PW))
         self.d_pas_carry = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * PCW))
         self.h_phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
@@ -275,15 +290,30 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
             var r2p: NF = self.d_lap_r2.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var r3p: NF = self.d_lap_r3.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var cwp: NF = self.d_lap_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            lap_device_evaluate(self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, r2p, r3p,
+            lap_device_evaluate[Self.X](self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, r2p, r3p,
                                 cwp, wsp, outp, self.n_sub, self.lap_np2, self.lap_np3, want_grad, scp, dgp, stp)
         else:
             var cwp: NF = self.d_pas_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var rpp: NF = self.d_pas_rp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            pas_device_evaluate(self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, scp, cwp,
+            pas_device_evaluate[Self.X](self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, scp, cwp,
                                 rpp, dgp, stp, wsp, outp, self.n_sub, self.pas_np, want_grad)
         var src: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
+        var sums = self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
+        comptime if Self.X:
+            # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone): one compare of the sum
+            # this evaluation read anyway (no wait is added to an evaluation). The first time it is the overflow
+            # word, once per fit, the subjects' rows are read to find the subject
+            if is_over32(sums[0]) and self.over_sub < 0:
+                var rows = List[Float32](length=self.n_sub * OUT_STRIDE, fill=Float32(0.0))
+                self.ctx.enqueue_copy(dst_ptr=rows.unsafe_ptr(), src_buf=self.d_out)
+                self.ctx.synchronize()
+                self.over_sub = nlme_first_over(rows, self.n_sub)
+        return sums^
+
+    def overflow_id(self) -> Float64:
+        if self.over_sub < 0:
+            return nan_f64()
+        return Float64(self.h_ids[self.over_sub])
 
     def _pas_subject(mut self, task: Int, posthoc: Bool, residuals: Bool) raises:
         """The arm's subject stage for the diagnostics or the EBV variances at the accepted etas (phi uploaded by
@@ -303,7 +333,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var outp: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var ein = self._acc()
         var eout = self._trial()
-        pas_device_subject(self.ctx, task, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, scp, cwp, outp,
+        pas_device_subject[Self.X](self.ctx, task, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, scp, cwp, outp,
                            dgp, stp, posthoc, residuals, wsp, self.n_sub)
 
     def accept(mut self) raises:
@@ -369,7 +399,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # launch) get a workspace of their own for this call (NVIDIA and AMD), allocated with `sim` and `more`
         var units = n_rep * self.n_sub
         var own = n_rep > 1
-        var sws = self.ctx.enqueue_create_buffer[DType.float32](pas_ws_words(units) if own else 1)
+        var sws = self.ctx.enqueue_create_buffer[DType.float32](pas_ws_words[Self.X](units) if own else 1)
         var wsp: NF = (sws.unsafe_ptr() if own else self.d_lap_ws.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
         var sp: NI = self.d_spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var fsp: NF = self.d_fs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -380,7 +410,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var covp: NF = self.d_cov.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var morep: NF = more.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var simp: NF = sim.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        pas_device_simulate(self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, seed, eta, morep, simp,
+        pas_device_simulate[Self.X](self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, seed, eta, morep, simp,
                             self.n_sub, n_rep, self.n_rec, wsp)
         var res = List[Float32](length=n_rep * self.n_rec, fill=Float32(0.0))
         self.ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=sim)

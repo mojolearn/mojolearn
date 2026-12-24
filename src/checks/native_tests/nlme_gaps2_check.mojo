@@ -11,6 +11,10 @@ simulated by the family from a fixed seed: no published data set.
         and leaves the covariance step and the parameter count; an upper bound below the unbounded estimate holds
         the estimate inside; the refusals (initial value outside its bounds, SAEM with bounds, a partly fixed full
         OMEGA block, everything fixed)
+    lane w802: an infusion into the depot under an estimated lag and bioavailability against its closed form; the
+        exact gradient of the objective with R1 or D1 estimated (RATE -1 / RATE -2 doses) against central
+        differences, by FOCEI and by Laplace; what is still refused (SS 2 under an estimated lag; a RATE -2 record
+        in a model without D1)
 """
 from std.math import exp, log, sqrt
 from std.testing import TestSuite
@@ -22,8 +26,10 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE,
     MODEL_THREE_CMT_RATE, MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL, METHOD_FOCEI,
     METHOD_SAEM, ERROR_PROPORTIONAL, METHOD_FO, METHOD_FOCE, METHOD_LAPLACE, ERROR_COMBINED, ERROR_COMBINED1, MKX,
-    SP_EXT, SP_ALAG_K, SP_F_K, DG_STRIDE, DG_PRED,
+    SP_EXT, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, DG_STRIDE, DG_PRED, NLME_OBJ_BOTH,
 )
+from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
+from nlme.arith import is_over32
 from nlme.pk import hd_modes, HNM
 from nlme.hd import HW
 from nlme.spec import spec_read, subject_params, NF, NI
@@ -36,6 +42,7 @@ from nlme.settings import NlmeSettings, nlme_request
 from nlme.driver import _phi32, nlme_sum_ofv
 from nlme.host_backend import NlmeHost
 from nlme.host_column import NlmeHostColumn
+from nlme.column_route import nlme_dose_x
 
 
 def _finite(x: Float64) -> Bool:
@@ -400,16 +407,209 @@ def test_combined1_variance() raises:
     require(r2.spec[SP_EXT] == Int32(0), "combined2 stays at the first width")
 
 
-def test_dose_parameter_refusals() raises:
-    # an infusion into CMT 1 with F1 estimated
+def test_infusion_into_the_depot_under_lag_and_bioavailability() raises:
+    # lane w802: an infusion into CMT 1 with ALAG1 and F1 estimated was refused; it is served. RATE 50 with F1 0.8
+    # lasts F1 AMT / RATE = 1.6 hours from the lag 0.4, a zero-order input into the depot absorbed at KA 1.2:
+    # with the response KA / (V (KA - k)) (e^(-k t) - e^(-KA t)) of a unit dose into the depot, k = CL / V,
+    # C(s) = 50 KA / (V (KA - k)) [(1 - e^(-k on)) e^(-k off) / k - (1 - e^(-KA on)) e^(-KA off) / KA],
+    # on = min(s, 1.6), off = s - on, s the time since the lag
     var req = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
-    var pop = Population(3, Float32(100.0), Float32(50.0), Float32(1.0))
+    var pop = Population(2, Float32(100.0), Float32(50.0), Float32(1.0))
+    var be = NlmeHost[MKX, NLME_OBJ_BOTH, True](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), req.sh.q,
+                           req.sh.p)
+    var dg = be.diagnostics(_phi32(req.phi), False, False)
+    var ka = Float64(1.2)
+    var k = Float64(2.0) / Float64(20.0)
+    var c0 = Float64(50.0) * ka / (Float64(20.0) * (ka - k))
+    var times: List[Float64] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]
+    for j in range(len(times)):
+        var s = times[j] - Float64(0.4)
+        var on = min(s, Float64(1.6))
+        var off = s - on
+        var want = c0 * ((1.0 - exp(-k * on)) * exp(-k * off) / k - (1.0 - exp(-ka * on)) * exp(-ka * off) / ka)
+        var got = Float64(dg[(1 + j) * DG_STRIDE + DG_PRED])
+        require(abs(got - want) <= 2e-5 * want, "PRED at " + String(times[j]) + ": " + String(got) + " vs "
+                + String(want))
+
+
+def _modelled_settings(method: Int, duration: Bool) -> NlmeSettings:
+    """`_early_lag` (KA 1.2, CL 2, V 20, ALAG1 0.1, F1 0.8) with D1 1.5 (`duration`) or R1 60 estimated too: six
+    structural parameters. A RATE -2 dose of 100 runs from 0.1 to 1.6; a RATE -1 dose lasts 0.8 * 100 / 60 = 1.33
+    hours, to 1.43: no observation time (0.5, 1, 2, ...) sits on an edge for any eta the search visits."""
+    var st = _early_lag(method)
+    if duration:
+        st.dose_d = True
+        st.theta = f64s(1.2, 2.0, 20.0, 0.1, 0.8, 1.5)
+    else:
+        st.dose_r = True
+        st.theta = f64s(1.2, 2.0, 20.0, 0.1, 0.8, 60.0)
+    return st^
+
+
+def test_modelled_duration_and_rate_gradients() raises:
+    # lane w802: R1 and D1 are structural parameters like any other: the exact gradient of the objective in every
+    # parameter (the dose parameters' among them) against central differences of the objective, by FOCEI (first
+    # and second derivatives of the prediction) and by Laplace (third)
+    for which in range(2):
+        var duration = which == 0
+        var rate = Float32(-2.0) if duration else Float32(-1.0)
+        var truth = nlme_request(_modelled_settings(METHOD_FOCEI, duration))
+        require(truth.spec[SP_EXT] == Int32(1) and truth.spec[SP_R_K] == Int32(-1 if duration else 5)
+                and truth.spec[SP_D_K] == Int32(5 if duration else -1), "the dose parameters' words")
+        var pop = Population(12, Float32(100.0), rate, Float32(1.0))
+        var sim = NlmeHost[MKX, NLME_OBJ_BOTH, True](truth.spec.copy(), truth.fs.copy(),
+                                                     pop.records(MODEL_ONE_CMT_ORAL, False), truth.sh.q, truth.sh.p)
+        simulate_into(sim, pop, truth, UInt64(23))
+        var methods: List[Int] = [METHOD_FOCEI]
+        methods.append(METHOD_LAPLACE)
+        for method in methods:
+            var req = nlme_request(_modelled_settings(method, duration))
+            var be = NlmeHost[MKX, NLME_OBJ_BOTH, True](req.spec.copy(), req.fs.copy(),
+                                                        pop.records(MODEL_ONE_CMT_ORAL, True), req.sh.q, req.sh.p)
+            gradient_case(be, req, 1e-2, 5e-2, ("D1" if duration else "R1") + " with ALAG1 and F1, method "
+                          + String(method))
+
+
+def test_dose_parameter_refusals() raises:
+    # lane w802: what is left of the refusal. An SS 2 dose into CMT 1 while ALAG1 is estimated (the engine has no
+    # superposed steady state under a lag time) ...
+    var req = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var ids: List[Float32] = [1.0, 1.0]
+    var tm: List[Float32] = [0.0, 1.0]
+    var dvv: List[Float32] = [0.0, 1.0]
+    var am: List[Float32] = [100.0, 0.0]
+    var ss: List[Float32] = [2.0, 0.0]
+    var ii: List[Float32] = [12.0, 0.0]
+    var inp = NlmeRecordInput(2, 0, MODEL_ONE_CMT_ORAL, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
+                              Int(dvv.unsafe_ptr()), Int(am.unsafe_ptr()), 0, 0, 0, 0, Int(ss.unsafe_ptr()),
+                              Int(ii.unsafe_ptr()), 0, 0)
+    var text = String("")
+    try:
+        _ = NlmeHostColumn.fit(nlme_records(inp), req)
+    except error:
+        text = String(error)
+    _ = ids^
+    _ = tm^
+    _ = dvv^
+    _ = am^
+    _ = ss^
+    _ = ii^
+    require(text.find("SS 2 dose into CMT 1") >= 0, "SS 2 under an estimated lag is refused by name: " + text)
+    # ... and a RATE -2 record in a model that names no D1 (this one names ALAG1 and F1)
+    var pop = Population(3, Float32(100.0), Float32(-2.0), Float32(1.0))
+    var none = String("")
     try:
         _ = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT_ORAL, True), req)
     except error:
-        require("bolus without SS" in String(error), "the refusal names the rule: " + String(error))
-        return
-    raise Error("an infusion into CMT 1 with ALAG1 / F1 estimated was not refused")
+        none = String(error)
+    require(none.find("D1") >= 0 and none.find("record 0") >= 0, "RATE -2 without D1 names the parameter and the "
+            + "record: " + none)
+
+
+def _addl_records(d_addl: Float32) raises -> NlmeRecords:
+    """Two subjects of the oral one-compartment model, each a RATE -2 dose of 100 at time 0 and one observation at
+    480: subject 7's dose alone, subject 9's with ADDL `d_addl` more every 12 hours."""
+    var ids: List[Float32] = [7.0, 7.0, 9.0, 9.0]
+    var tm: List[Float32] = [0.0, 480.0, 0.0, 480.0]
+    var dvv: List[Float32] = [0.0, 1.0, 0.0, 1.0]
+    var am: List[Float32] = [100.0, 0.0, 100.0, 0.0]
+    var rt: List[Float32] = [-2.0, 0.0, -2.0, 0.0]
+    var ii: List[Float32] = [0.0, 0.0, 12.0, 0.0]
+    var addl: List[Float32] = [0.0, 0.0, d_addl, 0.0]
+    var inp = NlmeRecordInput(4, 0, MODEL_ONE_CMT_ORAL, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
+                              Int(dvv.unsafe_ptr()), Int(am.unsafe_ptr()), 0, 0, Int(rt.unsafe_ptr()), 0, 0,
+                              Int(ii.unsafe_ptr()), Int(addl.unsafe_ptr()), 0)
+    var rec = nlme_records(inp)
+    _ = ids^
+    _ = tm^
+    _ = dvv^
+    _ = am^
+    _ = rt^
+    _ = ii^
+    _ = addl^
+    return rec^
+
+
+def test_queue_overflow_by_a_parameter_is_named() raises:
+    # lane w802 follow-up, THE OVERFLOW WORD: a modelled duration D1 of 400 hours with a dose every 12 keeps 33
+    # infusions of subject 9's ADDL series running at once from hour 384, one more than the dosing engine's queue
+    # holds. That is a value of the parameters, not of the data, so the records are admitted and the evaluation
+    # says it: the objective's sum is +infinity (never a NaN, which would name no cause), the backend names subject
+    # 9 (not subject 7, whose one infusion fits), and a fit started there is refused in words that name the subject
+    # and the cause. With D1 1.5 the same records give a finite objective and name nobody.
+    for method in [METHOD_FOCEI, METHOD_LAPLACE]:
+        var st = _modelled_settings(method, True)
+        st.theta[5] = 400.0
+        var req = nlme_request(st)
+        var be = NlmeHost[MKX, NLME_OBJ_BOTH, True](req.spec.copy(), req.fs.copy(), _addl_records(Float32(40.0)),
+                                                    req.sh.q, req.sh.p)
+        require(be.overflow_id() != be.overflow_id(), "no subject named before an evaluation")
+        var sums = be.evaluate(_phi32(req.phi), False)
+        require(is_over32(sums[0]), "method " + String(method) + ": the sum is the overflow word, got "
+                + String(sums[0]))
+        require(be.overflow_id() == 9.0, "method " + String(method) + ": subject 9 is named, got "
+                + String(be.overflow_id()))
+        var text = String("")
+        try:
+            _ = NlmeHostColumn.fit(_addl_records(Float32(40.0)), req)
+        except error:
+            text = String(error)
+        require(text.find("subject 9's infusions overlap") >= 0 and text.find("initial estimates") >= 0
+                and text.find("D1") >= 0, "method " + String(method) + ": the refusal names the subject and the "
+                + "cause: " + text)
+        var fine = nlme_request(_modelled_settings(method, True))
+        var ok = NlmeHost[MKX, NLME_OBJ_BOTH, True](fine.spec.copy(), fine.fs.copy(), _addl_records(Float32(40.0)),
+                                                    fine.sh.q, fine.sh.p)
+        var good = ok.evaluate(_phi32(fine.phi), False)
+        require(_finite(Float64(good[0])) and ok.overflow_id() != ok.overflow_id(), "method " + String(method)
+                + ": D1 1.5 gives a finite objective and names nobody, got " + String(good[0]))
+
+
+def _ss_regimen(amt: Float32) raises -> NlmeRecords:
+    """One subject of the IV one-compartment model: SS 1, `amt` at RATE 1 every 12 hours, one observation at 1."""
+    var ids: List[Float32] = [1.0, 1.0]
+    var tm: List[Float32] = [0.0, 1.0]
+    var dvv: List[Float32] = [0.0, 1.0]
+    var am: List[Float32] = [amt, 0.0]
+    var rt: List[Float32] = [1.0, 0.0]
+    var ss: List[Float32] = [1.0, 0.0]
+    var ii: List[Float32] = [12.0, 0.0]
+    var inp = NlmeRecordInput(2, 0, MODEL_ONE_CMT, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
+                              Int(dvv.unsafe_ptr()), Int(am.unsafe_ptr()), 0, 0, Int(rt.unsafe_ptr()), 0,
+                              Int(ss.unsafe_ptr()), Int(ii.unsafe_ptr()), 0, 0)
+    var rec = nlme_records(inp)
+    _ = ids^
+    _ = tm^
+    _ = dvv^
+    _ = am^
+    _ = rt^
+    _ = ss^
+    _ = ii^
+    return rec^
+
+
+def test_pass_variant_is_decided_from_the_records() raises:
+    # lane w802, last follow-up: the X variant of the passes (nlme/pk.mojo `HdWords`) is picked once per call from
+    # the admitted records, and only for what the estimators did not serve before the lane; every other call runs
+    # the variant it ran then.
+    var ext = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    # ALAG1 and F1 estimated, boluses into the depot: served before the lane, X False
+    var bolus = Population(3, Float32(100.0), Float32(0.0), Float32(1.0))
+    require(not nlme_dose_x(bolus.records(MODEL_ONE_CMT_ORAL, True), ext), "boluses under ALAG1 and F1: X False")
+    # the same fit with an infusion into the depot: refused before the lane, the X variant now
+    var infusion = Population(3, Float32(100.0), Float32(50.0), Float32(1.0))
+    require(nlme_dose_x(infusion.records(MODEL_ONE_CMT_ORAL, True), ext), "an infusion into CMT 1 under F1: X")
+    # a modelled duration
+    var modelled = Population(3, Float32(100.0), Float32(-2.0), Float32(1.0))
+    require(nlme_dose_x(modelled.records(MODEL_ONE_CMT_ORAL, True),
+                        nlme_request(_modelled_settings(METHOD_FOCEI, True))), "RATE -2: X")
+    # no dose parameter: a steady-state regimen whose 25 earlier infusions fit the queue one by one ran before the
+    # lane and runs X False; one whose 33 do not (refused before the lane) is noted as a train and runs X
+    var plain = nlme_request(_start())
+    var short = _ss_regimen(Float32(300.0))
+    require(not short.trains and not nlme_dose_x(short, plain), "25 overlapping infusions: X False")
+    var long = _ss_regimen(Float32(400.0))
+    require(long.trains and nlme_dose_x(long, plain), "33 overlapping infusions: one train, X")
 
 
 def test_too_many_structural_parameters() raises:

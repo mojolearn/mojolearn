@@ -74,6 +74,26 @@ def nan32() -> Float32:
     return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
+@always_inline
+def over32() -> Float32:
+    """THE OVERFLOW WORD (lane w802): +infinity, the one value a subject's objective word, a pass's data term or
+    SAEM's residual sums take when the dosing engine's queue overflowed for that subject at the parameters
+    evaluated (pkpd/engine.mojo PK_ERR_QUEUE: an infusion's modelled duration or rate made more infusions overlap
+    than the queue holds), where every other undefined evaluation is NaN. Nothing else writes +infinity there (a
+    non-finite value of any other origin is made NaN where it is detected), so the cause survives the sum over
+    subjects: +infinity plus finite words is +infinity on every column, and +infinity plus a NaN is the NaN of the
+    other cause. The evaluation's caller reads it in the sum it already reads (nlme/host_backend.mojo,
+    nlme/device_backend.mojo `evaluate`; nlme/saem_driver.mojo `_check_stats`): no word, column or wait is added."""
+    from std.memory import bitcast
+    return bitcast[DType.float32](UInt32(0x7F800000))
+
+
+@always_inline
+def is_over32(x: Float32) -> Bool:
+    """x is the overflow word (`over32`)."""
+    return x == over32()
+
+
 @fieldwise_init
 struct CSum(ImplicitlyCopyable, Movable):
     """A compensated float32 sum (lane nlme-2): `hi` the running sum, `lo` the

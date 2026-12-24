@@ -75,11 +75,16 @@ from nlme.fit_entry import (
     NLME_MESSAGE_TEXTS, NLME_FIT_FIRST, NLME_PREDICT_FIRST, NLME_SIMULATE_FIRST,
 )
 from core.member_abi import MEMBER_U8
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w802: the fit's notice
+from core.member_notices import MEMBER_NOTICE_WORDS
 from nlme.nmtran import nmtran_parse
 from nlme.nmtran_values import nmtran_words_text
 from nlme.nmtran_fit_report import NmFitReport, nmtran_fit_report, nmtran_write_values
 
-comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+# lane w802: MEMBER_CAN_NOTICES, the fit's one notice (a point of the search at which a subject's dosing queue
+# overflowed: core/member_notice_code_nlme_queue.mojo), exported by name as MEMBER_BLOCK_NOTICES
+comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+                          | MEMBER_CAN_NOTICES)
 comptime _CHUNK = 64
 comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -810,6 +815,13 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         _column_simulate(slot, call)
     elif operation == MEMBER_OP_PREDICT and call[].block == NLME_QUERY_TO_NMTRAN:
         _to_nmtran(slot, call)  # lane lack-b3: its answer is export block + 37, copied by the core into the RESULT
+    elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane w802: FIT NOTICES by name (never in the index walk): the words after the covariance message's code
+        # (nlme/fit_entry.mojo `_pack`); none before a fit, after a load, or for a fit that has none
+        var noted = len(slot[].message) - 1 if len(slot[].message) > 1 else 0
+        call[].dst = MemberMatrix(Int(slot[].message.unsafe_ptr()) + 8, noted // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

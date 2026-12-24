@@ -4,6 +4,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Pharmacometrics: NONMEM's dose records
+
+- **The steady-state infusion record** (`SS=1` or `2`, `AMT=0`, `RATE>0`, `II=0`) is served by
+  `pharmacometrics.simulate`, by every propagator, and by `NonlinearMixedEffects`, by every method: the subject is at
+  the steady state of an infusion at that rate, which ends at the record. In a one-compartment model the
+  concentration is `RATE / CL`. A linear system that nothing leaves has no such state and is refused in those words.
+- **`RATE=-1` and `RATE=-2` in `NonlinearMixedEffects`**: the infusion's rate or its duration is a parameter of the
+  model, `R1` or `D1`, named in `dose_parameters` beside `ALAG1` and `F1` and estimated like the model's own
+  parameters (with a random effect, bounds or `FIX` where asked). With a modelled duration the rate is
+  `F1 * AMT / D1`; with a modelled rate the duration is `F1 * AMT / R1`. `ADDL`, `II` and `SS` work with both.
+  `from_nmtran` reads `R1 = ...` and `D1 = ...` in `$PK`.
+- **Infusions and steady-state doses into compartment 1 while `ALAG1` or `F1` is estimated**: both are served,
+  where only boluses without `SS` were. A record with `RATE=-1` or `-2` in a model that does not name `R1` or `D1` is
+  refused with the record's number and the parameter to name.
+- **A steady-state regimen whose infusions last many dosing intervals** is served for any number of overlapping
+  infusions by the closed-form and the estimators' propagators, where more than 32 running at once were refused: the
+  earlier infusions' part of the state is a geometric sum in closed form. The doses of an `ADDL` series are still
+  held one by one, 32 running at once. Where a modelled `D1`, `R1` or `F1` makes them overlap beyond that at a point
+  the search tries, `NonlinearMixedEffects` rejects the point as it rejects any point with no finite objective and
+  the fit warns once, naming the subject; at the initial estimates the fit is refused with the subject and the cause.
+
 ### A saved state is the whole state
 
 - **A pickle or saved state of a neural object holds its weights and its progress**, where it held the settings alone:

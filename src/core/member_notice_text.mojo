@@ -60,6 +60,7 @@ from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONE
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
 from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # audit w768a: a leaf
+from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
@@ -297,6 +298,16 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The multiplicative update ('mu') solver cannot update zeros ")
                 + "present in the initialization, and so leads to poorer results when used jointly with "
                 + "init='nndsvd'. You may try init='nndsvda' or init='nndsvdar' instead.")
+        elif code == MEMBER_NOTICE_NLME_QUEUE:
+            # lane w802: NonlinearMixedEffects, a point of the search at which a subject's infusions overflowed the
+            # dosing engine's queue (a: the subject's ID); the words of nlme/driver.mojo `nlme_overflow_cause`
+            var who = String(Int(a)) if a == Float64(Int(a)) else String(a)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "NonlinearMixedEffects: at a point the search tried, subject "
+                + who + "'s infusions overlap beyond what the dosing engine holds (more than 32 running, or 32 dose "
+                + "series pending, at once): the modelled duration D1 or rate R1, or the bioavailability F1, makes "
+                + "each infusion last many dosing intervals (ADDL / II). The point was rejected, as every point "
+                + "where the objective is not finite is; bounds on those parameters (theta_bounds) keep the search "
+                + "away from it.")
         elif code == MEMBER_NOTICE_ICA_SMALL_VALUES:
             # audit w768a: FastICA (sklearn/decomposition/_fastica.py `_fit_transform`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("There are some small singular values, using ")

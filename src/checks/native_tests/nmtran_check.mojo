@@ -28,7 +28,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from nlme.nmtran import (
     NmModel, NmReport, nmtran_parse, nmtran_report, nmtran_write, TH_STRUCT, TH_STRUCT_LOG, TH_COV, TH_COV_EXP,
-    TH_ALT, TH_W_ADD, TH_W_PROP,
+    TH_ALT, TH_W_ADD, TH_W_PROP, nm_dose_names,
 )
 from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL_RATE
 
@@ -361,6 +361,40 @@ $ESTIMATION METHOD=1 INTERACTION
     require(m.theta[3] == 0.6 and m.theta[4] == 0.7 and m.t_has_hi[4] and m.t_hi[4] == 1.0, "their initial values")
     require(m.eta_names[1] == "ALAG1", "an eta on ALAG1")
     require(m.error_word == "combined1" and len(m.sigma) == 2, "the sd-sum W form")
+
+
+def test_modelled_rate_and_duration_mapped() raises:
+    # lane w802: R1 and D1 as parameters -> dose_parameters, after ALAG1 and F1 whatever the order $PK writes them
+    # in (they were refused by name); a modelled rate of another compartment is still refused by name
+    var text = String("""$PROBLEM a modelled duration and rate (written for this check)
+$INPUT ID TIME AMT RATE DV
+$DATA zero.csv IGNORE=@
+$SUBROUTINES ADVAN2 TRANS2
+$PK
+  KA = THETA(1)
+  CL = THETA(2)*EXP(ETA(1))
+  V = THETA(3)
+  D1 = THETA(4)*EXP(ETA(2))
+  R1 = THETA(5)
+  F1 = THETA(6)
+  S2 = V
+$ERROR
+  Y = F + F*EPS(1)
+$THETA (0, 1.4) (0, 3.0) (0, 25) (0, 2.0) (0, 40) (0, 0.7, 1)
+$OMEGA 0.1 0.2
+$SIGMA 0.01
+$ESTIMATION METHOD=1 INTERACTION
+""")
+    var m = nmtran_parse(text, String(""))
+    require(m.dose_f and m.dose_r and m.dose_d and not m.dose_alag and len(m.param_names) == 6,
+            "three dose parameters after the model's three")
+    require(m.param_names[3] == "F1" and m.param_names[4] == "R1" and m.param_names[5] == "D1",
+            "in the estimator's order: F1, R1, D1")
+    require(m.theta[3] == 0.7 and m.theta[4] == 40.0 and m.theta[5] == 2.0, "their initial values, by name")
+    require(m.eta_names[1] == "D1", "an eta on D1")
+    var names = nm_dose_names(m)
+    require(len(names) == 3 and names[0] == "F1" and names[1] == "R1" and names[2] == "D1", "dose_parameters")
+    _refused(_replace_line(text, "  R1 = THETA(5)", "  R2 = THETA(5)"), "only R1 and D1", 10)
 
 
 def test_bounds_and_fix_mapped() raises:

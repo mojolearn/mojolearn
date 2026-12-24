@@ -59,7 +59,7 @@ comptime NW_STATUS = 0
 comptime NW_MODEL = 1           # the model code AFTER the parameterization (nlme/layout.mojo MODEL_*)
 comptime NW_METHOD = 2
 comptime NW_ERROR = 3
-comptime NW_K = 4               # the structural parameters (the model's, then ALAG1 / F1)
+comptime NW_K = 4               # the structural parameters (the model's, then ALAG1 / F1 / R1 / D1)
 comptime NW_Q = 5
 comptime NW_OMEGA_FULL = 6
 comptime NW_N_THETA = 7         # the counts of the values as given (nlme_request refuses a wrong count)
@@ -72,7 +72,12 @@ comptime NW_MAX_INNER = 13
 comptime NW_COVARIANCE = 14
 comptime NW_MATRIX = 15
 comptime NW_DOSE_ALAG = 16
-comptime NW_DOSE_F = 17
+# lane w802: was NW_DOSE_F (0 / 1). The same word, now the sum of 1 (F1), 2 (R1) and 4 (D1): the fixed words keep
+# their count and their places (NW_WORDS is in the generated schema rows), and words written before read as they did
+comptime NW_DOSE_FRD = 17
+comptime NW_DOSE_BIT_F = 1
+comptime NW_DOSE_BIT_R = 2
+comptime NW_DOSE_BIT_D = 4
 comptime NW_OMEGA_BLOCK_FIXED = 18
 comptime NW_NCOV_NEEDED = 19
 comptime NW_SAEM_STATUS = 20
@@ -294,13 +299,18 @@ def _param_names(model: Int) -> List[String]:
     return names^
 
 
-def nlme_param_names(model: Int, dose_alag: Bool, dose_f: Bool) -> List[String]:
-    """The structural parameters' names of a model code (after its parameterization), then ALAG1 / F1."""
+def nlme_param_names(model: Int, dose_alag: Bool, dose_f: Bool, dose_r: Bool, dose_d: Bool) -> List[String]:
+    """The structural parameters' names of a model code (after its parameterization), then ALAG1 / F1 / R1 / D1
+    (the order nlme/settings.mojo `nlme_request` lays them out in)."""
     var names = _param_names(model)
     if dose_alag:
         names.append("ALAG1")
     if dose_f:
         names.append("F1")
+    if dose_r:
+        names.append("R1")
+    if dose_d:
+        names.append("D1")
     return names^
 
 
@@ -505,6 +515,8 @@ def _family_words(names: List[String], values: List[SchemaValue]) raises -> List
     # dose_parameters (the door's `_dose_parameters`, :368-391)
     var dose_alag = False
     var dose_f = False
+    var dose_r = False
+    var dose_d = False
     var dp = _value(names, values, "dose_parameters")
     if dp.kind != SCHEMA_VALUE_NONE:
         var items = List[String]()
@@ -515,7 +527,7 @@ def _family_words(names: List[String], values: List[SchemaValue]) raises -> List
                 raise Error("TypeError: each dose_parameters name must be a string")
         else:
             raise _no_len(dp)
-        for i in range(len(items)):  # small-loop(at most two names)
+        for i in range(len(items)):  # small-loop(at most four names)
             var word = items[i].lower()
             if word == "alag1":
                 if dose_alag:
@@ -525,11 +537,28 @@ def _family_words(names: List[String], values: List[SchemaValue]) raises -> List
                 if dose_f:
                     raise Error("ValueError: dose_parameters names F1 twice")
                 dose_f = True
+            elif word == "r1":
+                # lane w802: NONMEM's R1 and D1, the modelled rate and duration of RATE -1 / RATE -2 records
+                if dose_r:
+                    raise Error("ValueError: dose_parameters names R1 twice")
+                dose_r = True
+            elif word == "d1":
+                if dose_d:
+                    raise Error("ValueError: dose_parameters names D1 twice")
+                dose_d = True
             else:
-                raise Error("ValueError: dose_parameters takes 'ALAG1' and 'F1' (doses into CMT 1), not '" + word + "'")
+                raise Error("ValueError: dose_parameters takes 'ALAG1', 'F1', 'R1' and 'D1' (doses into CMT 1), not '"
+                            + word + "'")
     w[NW_DOSE_ALAG] = 1.0 if dose_alag else 0.0
-    w[NW_DOSE_F] = 1.0 if dose_f else 0.0
-    var pnames = nlme_param_names(model, dose_alag, dose_f)
+    var frd = 0
+    if dose_f:
+        frd += NW_DOSE_BIT_F
+    if dose_r:
+        frd += NW_DOSE_BIT_R
+    if dose_d:
+        frd += NW_DOSE_BIT_D
+    w[NW_DOSE_FRD] = Float64(frd)
+    var pnames = nlme_param_names(model, dose_alag, dose_f, dose_r, dose_d)
     var k = len(pnames)
     w[NW_K] = Float64(k)
     for req_name in ["theta", "omega", "sigma"]:  # small-loop(the three required initial estimates)

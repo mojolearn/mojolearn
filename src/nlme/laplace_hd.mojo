@@ -27,7 +27,7 @@ No pass depends on the number of structural parameters except through its COUNT 
 q (k + nsig), run-time numbers), so one kernel per stage serves every width. Each body below is written once and
 run by the device kernels and by the host (nlme/laplace_hd_columns.mojo).
 """
-from nlme.arith import ml, ad, sb, dv, ex, is_finite32, nan32, CSum, cadd, lg
+from nlme.arith import ml, ad, sb, dv, ex, is_finite32, nan32, CSum, cadd, lg, over32, is_over32
 from nlme.layout import (
     MQ, MC, MKX, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED1, ETA_EXPONENTIAL, ETA_PROPORTIONAL,
     RF_DV, RF_STRIDE, OUT_STRIDE, OUT_LO, SP_EXT,
@@ -66,11 +66,15 @@ def lap_np3(q: Int, k: Int, nsig: Int) -> Int:
 
 
 @always_inline
-def lap_spec(sp: NI, fs: NF) -> Spec[KS]:
-    var s = spec_read[KS](sp, fs)
+def lap_spec[X: Bool](sp: NI, fs: NF) -> Spec[KS]:
+    """The spec at the passes' width; `X` as nlme/passes.mojo `pas_spec` (the X variant's `f_k` is the dose word)."""
+    var s = spec_read[KS, X](sp, fs)
     if sp[SP_EXT] == Int32(0):
         s.alag_k = -1
-        s.f_k = -1
+        comptime if X:
+            s.f_k = 0
+        else:
+            s.f_k = -1
     return s
 
 
@@ -134,8 +138,8 @@ def lap_resid[A: Int](s: Spec[KS], par: SubjectParams[KS], f: HD[A], y: Float32,
 
 
 @always_inline
-def lap_pass[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1: Vec8, d2: Vec8, uk: Int, rf: NF, ri: NI,
-                     r0: Int, r1: Int, ar: NlmeArena) -> HD[A]:
+def lap_pass[A: Int, X: Bool](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1: Vec8, d2: Vec8, uk: Int, rf: NF,
+                              ri: NI, r0: Int, r1: Int, ar: NlmeArena) -> HD[A]:
     """The subject's data term l_d as a number along this pass's directions (the observations summed in record
     order; word 0 a compensated sum, its low part in word 4 at two directions). NaN in word 0 when the parameters
     are not valid."""
@@ -143,7 +147,7 @@ def lap_pass[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1: Vec8, d
     if not lap_seed[A](s, par, eta, d1, d2, uk, ar.jw() + HdLayout.SEED):
         acc.w[0] = nan32()
         return acc
-    var dose = HdDose[A](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+    var dose = HdDose[A, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
     var fj = hconst[A](Float32(0.0))
     var c = CSum(Float32(0.0), Float32(0.0))
     for r in range(r0, r1):
@@ -157,6 +161,12 @@ def lap_pass[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1: Vec8, d
     acc.w[0] = c.hi
     comptime if A == 2:
         acc.w[4] = c.lo
+    comptime if X:
+        if not is_finite32(c.hi):
+            # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone): an undefined data term
+            # carries its cause, the overflow word for the dosing queue and NaN for every other (so nothing else
+            # leaves +infinity here); `lap_stage_mid` hands it on to the subject's objective word
+            acc.w[0] = over32() if dose.overflowed() else nan32()
     return acc
 
 
@@ -171,10 +181,10 @@ def _eta_at(eta: NF, t: Int, q: Int) -> Vec8:
 # ------------------------------------------------------------------------------------------------ the five stages
 
 @always_inline
-def lap_stage_pair(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, r2: NF, g: Int,
+def lap_stage_pair[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, r2: NF, g: Int,
                    ar: NlmeArena):
     """Unit g = t np2 + p: pair pass p of subject t (pairs a <= b in row order) into r2[8 g ..]."""
-    var s = lap_spec(sp, fs)
+    var s = lap_spec[X](sp, fs)
     var np2 = lap_np2(s.q)
     if np2 == 0:
         return
@@ -196,14 +206,14 @@ def lap_stage_pair(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, nc
         var d2 = Vec8(0.0)
         d1[a] = Float32(1.0)
         d2[b] = Float32(1.0)
-        res = lap_pass[2](s, par, _eta_at(eta, t, s.q), d1, d2, -1, rf, ri, Int(off[t]), Int(off[t + 1]), ar)
+        res = lap_pass[2, X](s, par, _eta_at(eta, t, s.q), d1, d2, -1, rf, ri, Int(off[t]), Int(off[t + 1]), ar)
     hstore(res, r2 + g * HW)
 
 
 @always_inline
-def lap_stage_mid(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, r2: NF, carry: NF, y_out: NF, t: Int):
+def lap_stage_mid[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, r2: NF, carry: NF, y_out: NF, t: Int):
     """H, the OFV and the carry words of subject t from its pair passes."""
-    var s = lap_spec(sp, fs)
+    var s = lap_spec[X](sp, fs)
     var par = subject_params(s, phi, cov + t * ncov)
     var y = y_out + t * OUT_STRIDE
     var cw = carry + t * CW
@@ -213,7 +223,11 @@ def lap_stage_mid(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, r2: NF
         cw[p] = Float32(0.0)
     var base = r2 + t * lap_np2(s.q) * HW
     if not par.ok or not is_finite32(base[0]):
-        y[0] = nan32()
+        comptime if X:
+            # the first pair pass's data term names the cause (lane w802, the X variant: `lap_pass`)
+            y[0] = over32() if (par.ok and is_over32(base[0])) else nan32()
+        else:
+            y[0] = nan32()
         return
     var eta = _eta_at(eta_p, t, s.q)
     var lam_eta = matvec5(par.lam, s.q, eta)
@@ -252,11 +266,11 @@ def _carry_chol(cw: NF, q: Int) -> Mat5:
 
 
 @always_inline
-def lap_stage_trace(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, carry: NF,
+def lap_stage_trace[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, carry: NF,
                     r3: NF, g: Int, ar: NlmeArena):
     """Unit g = t np3 + c nu + u: the trace pass of subject t along (w_c, w_c, u), w_c row c of L^-1, into
     r3[8 g ..]."""
-    var s = lap_spec(sp, fs)
+    var s = lap_spec[X](sp, fs)
     var nu = s.k + s.nsig
     var np3 = s.q * nu
     if np3 == 0:
@@ -272,14 +286,14 @@ def lap_stage_trace(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, n
     var w = Vec8(0.0)
     for a in range(s.q):
         w[a] = linv[c * MQ + a]
-    var res = lap_pass[3](s, par, _eta_at(eta, t, s.q), w, w, uk, rf, ri, Int(off[t]), Int(off[t + 1]), ar)
+    var res = lap_pass[3, X](s, par, _eta_at(eta, t, s.q), w, w, uk, rf, ri, Int(off[t]), Int(off[t + 1]), ar)
     hstore(res, r3 + g * HW)
 
 
 @always_inline
-def lap_stage_final(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carry: NF, r3: NF, y_out: NF, t: Int):
+def lap_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carry: NF, r3: NF, y_out: NF, t: Int):
     """dOFV_i / dphi of subject t into y_out[1 ..] from its trace passes (module note, stage 5)."""
-    var s = lap_spec(sp, fs)
+    var s = lap_spec[X](sp, fs)
     var cw = carry + t * CW
     if cw[C_OK] == Float32(0.0):
         return

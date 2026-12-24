@@ -20,7 +20,9 @@ from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.diagnostics import nlme_subject_stats
-from nlme.driver import NlmeBackend
+from nlme.driver import NlmeBackend, nlme_first_over
+from nlme.arith import is_over32
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant
 from nlme.passes import PCW, PW, PRS, pas_np, TASK_DIAG, TASK_EBV
 from nlme.passes_columns import pas_host_evaluate, pas_host_subject, pas_host_simulate
 
@@ -79,14 +81,18 @@ def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) ->
     return res^
 
 
-struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
+struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBackend):
     """The host backend at derivative width K (lane pmx-gaps-1: the column instantiates it once per public call at
     the model's width, nlme/layout.mojo `model_width`).
 
     `L` (lane nlme-light-1) is which objective variant this instantiation compiles: NLME_OBJ_BOTH (the spec's method
     picks one per evaluation, as before), NLME_OBJ_PLAIN or NLME_OBJ_LAPLACE (the binary units of nlme/unit_*.mojo:
     a unit compiles only the variant it serves). An evaluation tests the same one Bool it tested before; the
-    variant a unit does not compile refuses (unreachable: the routes pick the unit from the same method word)."""
+    variant a unit does not compile refuses (unreachable: the routes pick the unit from the same method word).
+
+    `X` (lane w802; nlme/pk.mojo `HdWords`): the pass variant every stage this backend runs is instantiated at,
+    picked once per public call by the column from the admitted records. X False is the backend as it was before
+    the lane (its one new field, `over_sub`, is set once at construction and never read)."""
     var spec: List[Int32]
     var fs: List[Float32]
     var rec: NlmeRecords
@@ -113,9 +119,11 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var pas_rp: List[Float32]
     var pas_carry: List[Float32]
     var pas_np: Int
+    var over_sub: Int            # lane w802: `overflow_id`'s subject (ID order), -1 for none
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int):
         nlme_removed_defines()
+        self.over_sub = -1
         self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
         var np2 = 0
         var np3 = 0
@@ -165,13 +173,13 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         code at every width, each stage split over its units across the cores; then the fixed-tree sums."""
         self._set_phi(phi)
         if self.laplace:
-            lap_host_evaluate(_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf),
+            lap_host_evaluate[Self.X](_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf),
                               _ip(self.rec.ri), _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov,
                               self.rec.n_sub, self.lap_np2, self.lap_np3, self._acc(), self._trial(),
                               _fp(self.lap_r2), _fp(self.lap_r3), _fp(self.lap_carry), _fp(self.out),
                               want_grad)
         else:
-            pas_host_evaluate(_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
+            pas_host_evaluate[Self.X](_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
                               _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov, self.rec.n_sub,
                               self.pas_np, self._acc(), self._trial(), _fp(self.scratch), _fp(self.pas_carry),
                               _fp(self.pas_rp), _fp(self.dg), _fp(self.st), _fp(self.out), want_grad)
@@ -179,11 +187,22 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
         comptime if NLME_HOST_SABOTAGE:
             sums[0] = sums[0] * Float32(1.00000095367431640625)
+        comptime if Self.X:
+            # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone: an X False fit's queues
+            # are the data's, refused at admission): one compare of the sum this evaluation returns; the first
+            # time it is the overflow word the subject is found among the rows (once per fit)
+            if is_over32(sums[0]) and self.over_sub < 0:
+                self.over_sub = nlme_first_over(self.out, self.rec.n_sub)
         return sums^
+
+    def overflow_id(self) -> Float64:
+        if self.over_sub < 0:
+            return nan_f64()
+        return Float64(self.rec.sub_id[self.over_sub])
 
     def _pas_subject(mut self, task: Int, posthoc: Bool, residuals: Bool):
         """The arm's subject stage for the diagnostics or the EBV variances at the accepted etas."""
-        pas_host_subject(task, _ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
+        pas_host_subject[Self.X](task, _ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
                          _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov, self.rec.n_sub, self._acc(),
                          self._trial(), _fp(self.scratch), _fp(self.pas_carry), _fp(self.out), _fp(self.dg),
                          _fp(self.st), posthoc, residuals)
@@ -251,7 +270,7 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # replicates 1 .. n_rep - 1 keep their etas here (lane nlme-sim-1; the device kernel's `eta_more`)
         var more = List[Float32](length=max(1, (n_rep - 1) * n_sub * MQ), fill=Float32(0.0))
         # one task per (replicate, subject): independent units across every core
-        pas_host_simulate(_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
+        pas_host_simulate[Self.X](_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
                           _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov, seed, self._acc(), _fp(more),
                           _fp(sim), n_sub, n_rep, n_rec)
         _ = more^

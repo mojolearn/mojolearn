@@ -12,7 +12,7 @@ from nlme.layout import (
     MKMAX, MP, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
-    omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, ERROR_ADDITIVE, ERROR_COMBINED1,
+    omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, ERROR_ADDITIVE, ERROR_COMBINED1,
 )
 from nlme.driver import NlmeOptions, NlmeShape
 from nlme.fit import NlmeRequest
@@ -59,10 +59,15 @@ struct NlmeSettings(Copyable, Movable):
     # lane pmx-gaps-2: ALAG1 and F1 as estimated structural parameters (after the model's own, in that order)
     var dose_alag: Bool
     var dose_f: Bool
+    # lane w802: R1 and D1 (the modelled rate and duration of RATE -1 / RATE -2 infusions into CMT 1), after those
+    var dose_r: Bool
+    var dose_d: Bool
 
     def __init__(out self, model: Int, method: Int, error: Int):
         self.dose_alag = False
         self.dose_f = False
+        self.dose_r = False
+        self.dose_d = False
         self.theta_has_lo = List[Bool](length=MKMAX, fill=False)
         self.theta_lo = List[Float64](length=MKMAX, fill=Float64(0.0))
         self.theta_has_hi = List[Bool](length=MKMAX, fill=False)
@@ -120,9 +125,18 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     if st.dose_f:
         f_k = k
         k += 1
-    var ext = st.dose_alag or st.dose_f or st.error == ERROR_COMBINED1
+    # lane w802: then R1 and D1
+    var r_k = -1
+    var d_k = -1
+    if st.dose_r:
+        r_k = k
+        k += 1
+    if st.dose_d:
+        d_k = k
+        k += 1
+    var ext = st.dose_alag or st.dose_f or st.dose_r or st.dose_d or st.error == ERROR_COMBINED1
     if k > MKX:
-        raise Error("ValueError: the model has " + String(k_model) + " parameters; with ALAG1 / F1 at most "
+        raise Error("ValueError: the model has " + String(k_model) + " parameters; with ALAG1 / F1 / R1 / D1 at most "
                     + String(MKX) + " structural parameters are supported")
     if st.error < ERROR_ADDITIVE or st.error > ERROR_COMBINED1:
         raise Error("ValueError: unknown error model code " + String(st.error))
@@ -221,6 +235,8 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     spec[SP_EXT] = Int32(1) if ext else Int32(0)
     spec[SP_ALAG_K] = Int32(alag_k)
     spec[SP_F_K] = Int32(f_k)
+    spec[SP_R_K] = Int32(r_k)
+    spec[SP_D_K] = Int32(d_k)
     for e in range(MC):  # driver-loop: over the covariate effect slots
         spec[SP_COV_PARAM + e] = Int32(st.cov_param[e])
         spec[SP_COV_COL + e] = Int32(st.cov_col[e])

@@ -182,6 +182,50 @@ def pk3_overlap(ii: Float32, dur: Float32) -> Int:
     return m if m > 0 else 0
 
 
+#: The overlap counts summed term by term (`pk3_overlap_sum`): the counts the engine's queue held before lane w802,
+#: so every regimen it served then keeps its operations and its bits.
+comptime PK3_OVERLAP_TERMS = 32
+
+
+def pk3_overlap_sum(lam: Float32, ii: Float32, m: Int) -> Float32:
+    """sum_{k=1..m} (1 - exp(-lam k ii)) / lam: what the m earlier infusions of a steady-state regimen that still
+    run have given by the time a dose starts. Up to PK3_OVERLAP_TERMS terms are summed as they were. Beyond that
+    (lane w802: the count is a function of a modelled duration and must not matter) the geometric series is
+    summed in closed form, with q = exp(-lam ii):
+        (m - q (1 - q^m) / (1 - q)) / lam,
+    which loses digits where y = m lam ii is small (m and q (1 - q^m) / (1 - q) then agree to y / 2), so below
+    y = 1/4 the series in x = lam ii is taken instead, with u = 1 / m:
+        ii m^2 [ (1 + u) / 2 - y (1 + u)(2 + u) / 12 + y^2 (1 + u)^2 / 24 - y^3 (1 + u)(2 + u)(3 + 3u - u^2) / 720
+                 + y^4 (1 + u)^2 (2 + 2u - u^2) / 1440 ]
+    (the sums of k, k^2 .. k^5 over 1 .. m, each over m^(p+1) and its factorial; the next term is under
+    y^5 / 2160 < 5e-7 of the first). At m = 1 both are (1 - exp(-x)) / lam's own series."""
+    if m <= PK3_OVERLAP_TERMS:
+        var s = Float32(0)
+        for k in range(1, m + 1):
+            s = pk_a(s, pk3_gain(lam, pk_m(Float32(k), ii)))
+        return s
+    var mf = Float32(m)
+    var x = pk_m(lam, ii)
+    var y = pk_m(mf, x)
+    if y < Float32(0.25):
+        var u = pk_q(Float32(1.0), mf)
+        var a1 = pk_a(Float32(1.0), u)
+        var a2 = pk_a(Float32(2.0), u)
+        var t4 = pk_q(pk_m(pk_m(a1, a1), pk_s(pk_a(Float32(2.0), pk_m(Float32(2.0), u)), pk_m(u, u))), Float32(1440.0))
+        var t3 = pk_q(pk_m(pk_m(a1, a2), pk_s(pk_a(Float32(3.0), pk_m(Float32(3.0), u)), pk_m(u, u))), Float32(720.0))
+        var t2 = pk_q(pk_m(a1, a1), Float32(24.0))
+        var t1 = pk_q(pk_m(a1, a2), Float32(12.0))
+        var t0 = pk_m(Float32(0.5), a1)
+        var p = pk_s(t3, pk_m(y, t4))
+        p = pk_s(t2, pk_m(y, p))
+        p = pk_s(t1, pk_m(y, p))
+        p = pk_s(t0, pk_m(y, p))
+        return pk_m(pk_m(ii, pk_m(mf, mf)), p)
+    var q = pk_exp(-x)
+    var tail = pk_q(pk_m(q, pk_one_minus_exp(y)), pk_one_minus_exp(x))
+    return pk_q(pk_s(mf, tail), lam)
+
+
 def pk3_ss_coef(lam: Float32, ii: Float32, dur: Float32, bolus: Bool) -> Float32:
     """The steady-state factor of one mode, for the state just BEFORE a dose of a regimen repeated every ii:
     bolus amount b:   x_pre = sum_i P_i b exp(-l ii) / (1 - exp(-l ii));
@@ -192,17 +236,17 @@ def pk3_ss_coef(lam: Float32, ii: Float32, dur: Float32, bolus: Bool) -> Float32
     if bolus:
         return pk_q(pk_exp(-pk_m(lam, ii)), om_ii)
     var m = pk3_overlap(ii, dur)
-    var s = Float32(0)
-    for k in range(1, m + 1):
-        s = pk_a(s, pk3_gain(lam, pk_m(Float32(k), ii)))
+    var s = pk3_overlap_sum(lam, ii, m)
     var tail = pk_exp(-pk_m(lam, pk_s(pk_m(Float32(m + 1), ii), dur)))
     tail = pk_q(pk_m(tail, pk3_gain(lam, dur)), om_ii)
     return pk_a(s, tail)
 
 
-def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, dur: Float32, bolus: Bool,
-                 dst: FPtr, db: Int, tmp: FPtr, tb: Int):
-    """dst = the pre-dose steady state of the regimen whose dose vector (bolus amounts, or infusion rates) is u."""
+@always_inline
+def _pk3_ss[CONSTANT: Bool](route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, dur: Float32, bolus: Bool,
+                            dst: FPtr, db: Int, tmp: FPtr, tb: Int):
+    """dst = sum_i cf_i P_i u, the one body of both steady states: cf_i the regimen's factor (`pk3_ss_coef`), or with
+    `CONSTANT` (a compile-time word: each caller compiles its own factor and no test of it) 1 / lambda_i."""
     var n = pk3_states(route)
     var nn = n * n
     var lam = wb
@@ -210,7 +254,11 @@ def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, d
     for i in range(n):
         tmp[tb + i] = Float32(0)
     for i in range(n):
-        var cf = pk3_ss_coef(ws[lam + i], ii, dur, bolus)
+        var cf: Float32
+        comptime if CONSTANT:
+            cf = pk_q(Float32(1.0), ws[lam + i])
+        else:
+            cf = pk3_ss_coef(ws[lam + i], ii, dur, bolus)
         for row in range(n):
             var s = Float32(0)
             for k in range(n):
@@ -218,3 +266,16 @@ def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, d
             tmp[tb + row] = pk_fma(cf, s, tmp[tb + row])
     for i in range(n):
         dst[db + i] = tmp[tb + i]
+
+
+def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, dur: Float32, bolus: Bool,
+                 dst: FPtr, db: Int, tmp: FPtr, tb: Int):
+    """dst = the pre-dose steady state of the regimen whose dose vector (bolus amounts, or infusion rates) is u."""
+    _pk3_ss[False](route, ws, wb, u, ub, ii, dur, bolus, dst, db, tmp, tb)
+
+
+def pk3_ss_const(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, dst: FPtr, db: Int, tmp: FPtr, tb: Int):
+    """dst = the steady state under the constant input u (amount per time into each compartment) that never ends:
+    x = sum_i P_i u / lambda_i = -A^-1 u (the limit of `pk3_advance`'s gain (1 - exp(-lambda_i d)) / lambda_i as d
+    grows). Every lambda_i is positive (`pk3_setup` refuses the rest), so the limit exists for every subject."""
+    _pk3_ss[True](route, ws, wb, u, ub, Float32(0), Float32(0), False, dst, db, tmp, tb)
