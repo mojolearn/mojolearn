@@ -39,7 +39,7 @@ The same SUBJECT stage serves the diagnostics (PRED, IPRED, IWRES, CWRES; the po
 variances and the Laplace passes' search (nlme/laplace_hd.mojo): one kernel holds the gradient
 algebra's dosing run once. The simulation is the value-only number (HD[0]).
 """
-from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd
+from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd, over32, is_over32
 from nlme.hd import NlmeArena
 from nlme.layout import (
     MQ, MC, MKX, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, ETA_EXPONENTIAL, ETA_PROPORTIONAL,
@@ -247,9 +247,22 @@ def pas_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, r
         else:
             var v = resid_var(s, par, f)
             l = ad(l, ad(dv(sqr(rr), v), lg(v)))
+    if want_resid:
+        # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`): SAEM's residual sums of a subject whose dosing
+        # queue overflowed, once per call of the sums (their caller's own word: nlme/saem_driver.mojo `_check_stats`)
+        if dose.overflowed():
+            rs[0] = over32()
+            rs[1] = over32()
     if not is_finite32(l):
         return nan32()
     return l
+
+
+@always_inline
+def pas_fail(l: Float32) -> Float32:
+    """A failed subject's objective word from its failed evaluation's l (lane w802): the overflow word where the
+    evaluation failed by the dosing queue (`pas_eval` puts it in l), NaN for every other cause, as before."""
+    return over32() if is_over32(l) else nan32()
 
 
 @always_inline
@@ -345,6 +358,11 @@ def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int,
             for j in range(s.q):
                 res.m[i * MQ + j] = ad(res.m[i * MQ + j], ml(w, ml(fj.w[1 + i], fj.w[1 + j])))
     if every or mode == EV_F0:
+        # lane w802: FOCE's population pass stores its predictions per record and returned ok whatever they were;
+        # a queue overflow there is this evaluation's failure, with its cause (one compare per such pass)
+        if mode == EV_F0 and dose.overflowed():
+            res.ok = False
+            res.l = over32()
         return res^
     var le = matvec5(par.lam, s.q, eta)
     var pr = dot5(eta, le, s.q)
@@ -356,6 +374,9 @@ def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int,
             res.m[i * MQ + j] = ad(res.m[i * MQ + j], par.lam[i * MQ + j])
     if not is_finite32(res.l):
         res.ok = False
+        # lane w802: the failed evaluation's l is its cause: the overflow word for the dosing queue, NaN otherwise
+        # (read only by `pas_fail`; a failed l was never compared)
+        res.l = over32() if dose.overflowed() else nan32()
     return res^
 
 
@@ -455,6 +476,7 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
     var m0 = mat5_zero()
     var polish_left = POLISH
     var merit = Float32(0.0)
+    var why = nan32()
     while ph != PH_DONE:  # driver-loop: over one subject's evaluations (bounded: 4 + POLISH + maxinner x 30)
         var em = smode
         var ee = trial
@@ -480,7 +502,7 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         if ph == PH_F0:
             if not nxt.ok:
                 if task == TASK_OBJ:
-                    y[0] = nan32()
+                    y[0] = pas_fail(nxt.l)
                 ph = PH_DONE
                 continue
             k0 += 7
@@ -490,7 +512,7 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         if ph == PH_FO1:
             ph = PH_DONE
             if not nxt.ok:
-                y[0] = nan32()
+                y[0] = pas_fail(nxt.l)
                 continue
             var lm = nxt.m.copy()
             if not chol5(lm, s.q):
@@ -505,7 +527,7 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         if ph == PH_FO2:
             ph = PH_DONE
             if not nxt.ok:
-                y[0] = nan32()
+                y[0] = pas_fail(nxt.l)
                 continue
             var lm = m0.copy()
             _ = chol5(lm, s.q)
@@ -578,6 +600,9 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
                 have = True
                 newton = True
             else:
+                # the start and the restart at 0 both failed: the subject has no objective; its cause is the
+                # restart's (lane w802, `pas_fail`)
+                why = nxt.l
                 fin = True
         else:
             if nxt.ok and nxt.l <= ad(cur.l, ml(Float32(1.0e-4), ml(tt, slope))):
@@ -643,7 +668,7 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         if laplace:
             continue
         if not have:
-            y[0] = nan32()
+            y[0] = pas_fail(why)
             continue
         var lm = cur.m.copy()
         if not chol5(lm, s.q):

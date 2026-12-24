@@ -49,7 +49,8 @@ from std.math import sqrt
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w530-t6: the one substitution cell (float64)
-from nlme.arith import ml, dv
+from nlme.arith import ml, dv, is_over32
+from pkpd.engine import PK_STREAMS_MAX, PK_PENDING_MAX
 from nlme.layout import MQ, MC, OUT_LO, COVMAT_SANDWICH, ERROR_ADDITIVE, ERROR_PROPORTIONAL
 from nlme.driver import (
     NlmeObjective, NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_reported, nlme_omega,
@@ -174,6 +175,15 @@ def _fill_spar(mut spar: List[Float32], phi: List[Float64], rw: List[Float64]):
 
 
 def _check_stats(stv: List[Float32], it: Int) raises:
+    # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`): the residual sums are +infinity where a subject's
+    # dosing queue overflowed at its chain's parameters (nlme/passes.mojo `pas_data`) and no other subject was
+    # undefined; the same refusal, with its cause (one compare per iteration of the word the loop below reads)
+    if is_over32(stv[SA_RADD]):
+        raise Error("ValueError: SAEM: at the chains' parameters (iteration " + String(it) + ") a subject's "
+                    + "infusions overlap beyond what the dosing engine holds (more than " + String(PK_STREAMS_MAX)
+                    + " running, or " + String(PK_PENDING_MAX) + " dose series pending, at once): the modelled "
+                    + "duration D1 or rate R1, or the bioavailability F1, makes each infusion last many dosing "
+                    + "intervals (ADDL / II); check their initial estimates and bounds")
     for i in range(SA_STAT_COLS):  # driver-loop: over the statistics' words
         if not ((stv[i] - stv[i]) == Float32(0.0)):
             raise Error("ValueError: SAEM: the model is not defined at the chains' parameters (iteration "

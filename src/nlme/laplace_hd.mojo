@@ -27,7 +27,7 @@ No pass depends on the number of structural parameters except through its COUNT 
 q (k + nsig), run-time numbers), so one kernel per stage serves every width. Each body below is written once and
 run by the device kernels and by the host (nlme/laplace_hd_columns.mojo).
 """
-from nlme.arith import ml, ad, sb, dv, ex, is_finite32, nan32, CSum, cadd, lg
+from nlme.arith import ml, ad, sb, dv, ex, is_finite32, nan32, CSum, cadd, lg, over32, is_over32
 from nlme.layout import (
     MQ, MC, MKX, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED1, ETA_EXPONENTIAL, ETA_PROPORTIONAL,
     RF_DV, RF_STRIDE, OUT_STRIDE, OUT_LO, SP_EXT,
@@ -159,6 +159,11 @@ def lap_pass[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1: Vec8, d
     acc.w[0] = c.hi
     comptime if A == 2:
         acc.w[4] = c.lo
+    if not is_finite32(c.hi):
+        # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`): an undefined data term carries its cause, the
+        # overflow word for the dosing queue and NaN for every other (so nothing else leaves +infinity here);
+        # `lap_stage_mid` hands it on to the subject's objective word
+        acc.w[0] = over32() if dose.overflowed() else nan32()
     return acc
 
 
@@ -215,7 +220,8 @@ def lap_stage_mid(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, r2: NF
         cw[p] = Float32(0.0)
     var base = r2 + t * lap_np2(s.q) * HW
     if not par.ok or not is_finite32(base[0]):
-        y[0] = nan32()
+        # the first pair pass's data term names the cause (lane w802: `lap_pass`)
+        y[0] = over32() if (par.ok and is_over32(base[0])) else nan32()
         return
     var eta = _eta_at(eta_p, t, s.q)
     var lam_eta = matvec5(par.lam, s.q, eta)

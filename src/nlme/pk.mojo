@@ -22,7 +22,7 @@ from nlme.layout import (
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_sqrt, pk_acos, pk_cos, pk_abs, pk_max, pk_finite
 from pkpd.codes import (
-    PK_MMAX, PK_METHOD_MODAL, PK_OK, PK_ROUTE_IV, PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED,
+    PK_MMAX, PK_METHOD_MODAL, PK_OK, PK_ROUTE_IV, PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED, PK_ERR_QUEUE,
 )
 from pkpd.engine import PkModalState, PkEng, PkOptions, PK_STREAMS_MAX, PK_PENDING_MAX, pk_engine_begin, pk_record_read, pk_record_before, pk_record_after
 from pkpd.linear3_bodies import pk3_overlap, PK3_OVERLAP_TERMS
@@ -760,6 +760,13 @@ struct HdDose[A: Int](Movable):
             if d_k >= 0:
                 dm[3 * n] = _pv[Self.A](sd, d_k).w[0]
             self.st.dose_params(f_k, alag_k, r_k, d_k)
+
+    @always_inline
+    def overflowed(self) -> Bool:
+        """The engine failed for this subject because its queue overflowed (PK_ERR_QUEUE: more infusions running, or
+        dose series pending, at once than it holds at these parameters). Lane w802: the passes turn it into the
+        overflow word (nlme/arith.mojo `over32`), so the cause is not lost in a NaN."""
+        return self.status == PK_ERR_QUEUE
 
     def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool, mut f: HD[Self.A]):
         """Row r (rows in order), into `f`: the concentration at its time, its own dose or reset included, when
