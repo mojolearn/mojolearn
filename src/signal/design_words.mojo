@@ -527,15 +527,23 @@ def _pow_int(x: D64, d: Int) -> D64:
 
 def _band_roots(src: DW, n: Int, wo: D64, dst: DW, tmp: DW):
     """dst = [r + sqrt(r^2 - wo^2) for r in src] then [r - sqrt(r^2 - wo^2) for r in src] (scipy's order); tmp
-    holds the n square roots."""
+    holds the n square roots. Their product is wo^2: where one is less than half of the other, a difference that cancels, it is
+    wo^2 over the other (lane w831: the lower edge of a band many times wider than its centre lost its digits)."""
     var w2 = CW(dmul(wo, wo), D64_ZERO)
     for i in range(n):  # the roots
         var s = cw_get(src, i)
         cw_set(tmp, i, cw_sqrt(cw_sub(cw_mul(s, s), w2)))
     for i in range(n):  # the roots
-        cw_set(dst, i, cw_add(cw_get(src, i), cw_get(tmp, i)))
-    for i in range(n):  # the roots
-        cw_set(dst, n + i, cw_sub(cw_get(src, i), cw_get(tmp, i)))
+        var up = cw_add(cw_get(src, i), cw_get(tmp, i))
+        var down = cw_sub(cw_get(src, i), cw_get(tmp, i))
+        var up_size = cw_abs(up)
+        var down_size = cw_abs(down)
+        if dlt(dmul(D64_TWO, down_size), up_size):
+            down = cw_div(w2, up)
+        elif dlt(dmul(D64_TWO, up_size), down_size):
+            up = cw_div(w2, down)
+        cw_set(dst, i, up)
+        cw_set(dst, n + i, down)
 
 
 @always_inline
