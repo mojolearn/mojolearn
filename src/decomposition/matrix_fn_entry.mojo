@@ -144,9 +144,34 @@ def _core2(shape: List[Int]) -> List[Int]:
     return out^
 
 
-def _item_at(a: MxIntPtr, which: Int, item: Int, out_batch: List[Int], batch: List[Int], cells: Int) -> Int:
-    """The address of input `which`'s matrix for the output's stack item."""
-    return a[LINALG_FN_IN0 + which] + _bcast_index(item, out_batch, batch) * cells * 4
+def _item_at(a: MxIntPtr, which: Int, item: Int, out_batch: List[Int], batch: List[Int], cells: Int,
+             pairs: Bool = False) -> Int:
+    """The address of input `which`'s matrix (of float32 words, or complex64 pairs) for the output's stack item."""
+    return a[LINALG_FN_IN0 + which] + _bcast_index(item, out_batch, batch) * cells * (8 if pairs else 4)
+
+
+def _finite_words(a: MxIntPtr, which: Int, shape: List[Int], pairs: Bool) raises:
+    """SciPy's check_finite of input `which`."""
+    _finite_or_refuse(a, which, linalg_fn_count(shape) * (2 if pairs else 1))
+
+
+def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) raises -> Bool:
+    """Whether an array of the call is complex64 (`pairs` of the functions below); then every other one is widened to
+    complex64 words of this call's own, which `held` keeps, as numpy's promotion does before SciPy factors anything."""
+    var found = False
+    for k in range(6):  # small-loop(the six inputs)
+        if linalg_fn_given(a, k) and q[LINALG_FN_DTYPE0 + k] == FN_C64:
+            found = True
+    if not found:
+        return False
+    for k in range(6):  # small-loop(the six inputs)
+        if not linalg_fn_given(a, k) or q[LINALG_FN_DTYPE0 + k] == FN_C64:
+            continue
+        var count = linalg_fn_count(linalg_fn_shape(a, k))
+        if count > 0:
+            held.append(mx_joined(a, mx_load(a, a[LINALG_FN_IN0 + k], count, 1, False)))
+            a[LINALG_FN_IN0 + k] = Int(held[len(held) - 1].unsafe_ptr())
+    return True
 
 
 # ---------------------------------------------------------------- the functions of one matrix
