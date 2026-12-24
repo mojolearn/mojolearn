@@ -1273,9 +1273,9 @@ def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: Lsq
 # ---------------------------------------------------------------- lm
 
 
-def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32]) raises:
-    """MINPACK's lmder from ans.x as scipy's method 'lm' calls it (factor 100; diag 1 / x_scale, or the columns' norms
-    with o.jac_scale); the status is scipy's (1 gtol, 2 ftol, 3 xtol, 4 both, 0 max_nfev). m >= n."""
+def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32], factor: Float32) raises:
+    """MINPACK's lmder from ans.x as scipy's method 'lm' calls it (factor, the first step's bound over |diag x|, 100 but
+    for leastsq's own; diag 1 / x_scale, or the columns' norms with o.jac_scale); the status is scipy's (1 gtol, 2 ftol, 3 xtol, 4 both, 0 max_nfev). m >= n."""
     var n = problem.n
     var m = problem.m
     var room = List[Float32](length=6 * n + 2 * m, fill=Float32(0))
@@ -1320,9 +1320,9 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
             for k in range(n):  # small-loop(over the unknowns)
                 ph[k] = _nd_div(x[k], d[k])
             xnorm = _norm(ph, n)
-            delta = _nd_mul(Float32(100), xnorm)
+            delta = _nd_mul(factor, xnorm)
             if not (delta > Float32(0)):
-                delta = Float32(100)
+                delta = factor
         if cosine <= o.gtol:
             status = 1
             break

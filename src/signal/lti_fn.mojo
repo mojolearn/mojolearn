@@ -542,8 +542,9 @@ def respond_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> 
     var m = s.states.inputs
     var t = mo_list(a, q, 1)
     var rows = len(t)
-    if rows < 2:
-        # the system's own steps: no input is read between two times
+    if rows == 0 or (rows == 1 and t[0] == 0.0):
+        # the system's own steps: no input is read between two times (one time past 0 has steps before it, whose input
+        # is not known: `_sampled` refuses it)
         if rows == 0:
             rows = mo_word(q, 3) if mo_word(q, 2) != 0 else 100
         if rows < 1:

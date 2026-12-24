@@ -96,7 +96,7 @@ def _splines[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     if operation == 26:
         return fn_make_smoothing_spline[DEVICE](a, q, f)
     if operation == 27:
-        return fn_smooth[DEVICE](a, q, f, String("splrep"))
+        return _fitted(fn_smooth[DEVICE](a, q, f, String("splrep")), q[IP_P + 6])
     if operation == 28:
         return fn_smooth[DEVICE](a, q, f, String("univariate_spline_fit"))
     if operation == 29:
@@ -160,14 +160,24 @@ def _objects[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     return fn_spline_residual[DEVICE](a, q)
 
 
+def _fitted(var made: FnResult, full_output: Int) -> FnResult:
+    """splrep's, splprep's and bisplrep's answer: its last field, the weighted sum of squared residuals, belongs to
+    full_output (scipy answers the spline alone without it)."""
+    if full_output == 0:
+        _ = made.fields.pop()
+    return made^
+
+
 def _curves_and_surfaces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """Smoothing on knots found one by one, and the bivariate splines (lane w806)."""
     if operation == 63:
         return fn_generate_knots[DEVICE](a, q, f)
-    if operation == 64 or operation == 65:
-        return fn_curve[DEVICE](operation == 65, a, q, f)
+    if operation == 64:
+        return fn_curve[DEVICE](False, a, q, f)
+    if operation == 65:
+        return _fitted(fn_curve[DEVICE](True, a, q, f), q[IP_P + 8])
     if operation == 66:
-        return fn_bisplrep[DEVICE](a, q, f)
+        return _fitted(fn_bisplrep[DEVICE](a, q, f), q[IP_P + 12])
     if operation == 67:
         return fn_bisplev[DEVICE](a, q)
     if operation == 68:

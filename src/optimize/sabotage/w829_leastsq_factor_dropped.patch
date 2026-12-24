@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
+--- a/optimize/lsq_body.mojo
++++ b/optimize/lsq_body.mojo
+@@ -1320,7 +1320,7 @@
+             for k in range(n):  # small-loop(over the unknowns)
+                 ph[k] = _nd_div(x[k], d[k])
+             xnorm = _norm(ph, n)
+-            delta = _nd_mul(factor, xnorm)
++            delta = _nd_mul(Float32(100), xnorm)  # SABOTAGE (w829-leastsq-factor-dropped)
+             if not (delta > Float32(0)):
+                 delta = factor
+         if cosine <= o.gtol:

@@ -86,6 +86,9 @@ comptime _F_XTOL = 1
 comptime _F_GTOL = 2
 comptime _F_F_SCALE = 3
 comptime _F_X_SCALE = 4
+#: least_squares with 'lm' as leastsq asks for it (optimize/inner_call.mojo): the first step's factor, 0 (every other
+#: request's) for scipy's 100
+comptime LSQ_F_FACTOR = 5
 
 comptime _TRF = 0
 comptime _LM = 1
@@ -331,7 +334,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     problem.open(o.loss, o.f_scale)
     try:
         if lm:
-            lsq_lm(problem, ans, o, scale^)
+            lsq_lm(problem, ans, o, scale^, Float32(f[LSQ_F_FACTOR]) if f[LSQ_F_FACTOR] != 0.0 else Float32(100))
         elif dogbox:
             lsq_dogbox_by(problem, ans, o, inner, scale^, bounds)
         else:
@@ -526,7 +529,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     problem.open(o.loss, o.f_scale)
     try:
         if lm:
-            lsq_lm(problem, ans, o, scale^)
+            lsq_lm(problem, ans, o, scale^, Float32(100))
         elif dogbox:
             lsq_dogbox_by(problem, ans, o, lsmr_defaults(False), scale^, bounds)
         else:

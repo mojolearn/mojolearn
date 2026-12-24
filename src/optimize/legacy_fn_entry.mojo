@@ -8,7 +8,8 @@ bracket runs the scalar minimizers' own search (optimize/scalar_body.mojo `opt_b
 programs optimize/rules_fn_run.mojo.
 
 The function, and the constraints of fmin_slsqp, are UserObjectives; the derivatives are the programs' own, exact, so
-fprime takes None or True and epsilon, approx_grad and epsfcn change nothing.
+fprime takes None or a bool and epsilon, approx_grad and epsfcn change nothing; but fmin_ncg's epsilon is the step of its
+Hessian products, which are differences of the exact gradient.
 
 THE REQUEST (optimize/search_request.mojo): array 0 x0, then the function's; ints 78 full_output, 84 maxiter and 85 maxfun
 (-1: None); floats in the signature's order."""
@@ -19,6 +20,7 @@ from optimize.fn_shared import opt_put, opt_put_int, opt_put_one
 from optimize.inner_call import InnerCall
 from optimize.lsq_body import lsq_covariance, lsq_rows_factor
 from optimize.lsq_cells import lsq_at  # lane w749b: its one definition moved beside the per-point cells
+from optimize.lsq_fn_entry import LSQ_F_FACTOR
 from optimize.opt_run import opt_min_message, opt_min_status
 from optimize.root_fn_entry import leastsq_code, leastsq_diag, leastsq_message
 from optimize.rules_fn_run import RuledProblem, ruled_solve
@@ -38,7 +40,7 @@ comptime _I_MAXITER = S_OWN
 comptime _I_MAXFUN = S_OWN + 1
 comptime _I_M = S_OWN + 2      # fmin_l_bfgs_b's m, fmin_tnc's maxCGit
 comptime _I_MAXLS = S_OWN + 3
-comptime _I_NORM = S_OWN + 4   # fmin_bfgs, fmin_cg: norm was given (else inf)
+comptime _I_NORM = S_OWN + 4   # fmin_bfgs, fmin_cg: norm was given (else inf); fmin_ncg: epsilon was
 
 
 struct _Older(Movable):
@@ -171,9 +173,11 @@ def fmin_cg_run(call: SearchCall) raises:
 
 
 def fmin_ncg_run(call: SearchCall) raises:
-    """Floats 0 avextol, 3 c1, 4 c2."""
+    """Floats 0 avextol, 1 epsilon, 3 c1, 4 c2; int 88 epsilon given."""
     var o = _Older(call)
     o.solve.option("xtol", call.f[0])
+    if call.q[_I_NORM] != 0:  # the step of the Hessian's products, which are differences of the gradient
+        o.solve.option("eps", call.f[1])
     o.solve.option("c1", call.f[3])
     o.solve.option("c2", call.f[4])
     o.limit(call, _I_MAXITER, "maxiter")
@@ -417,8 +421,8 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
     if m < n:
         raise Error("TypeError: Improper input: func input vector length N=" + String(n) + " must not exceed func output "
                     + "vector length M=" + String(m))
-    if call.f[3] != 100.0:
-        raise Error("NotImplementedError: " + call.where + ": factor must be 100 (the first region is least_squares')")
+    if not (call.f[3] > 0.0):
+        raise call.refuse("factor must be positive, got " + String(call.f[3]))
     var limit = call.q[_I_MAXFUN]
     if limit < 0:
         raise call.refuse("maxfev must be nonnegative, got " + String(limit))
@@ -426,6 +430,7 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
         limit = 200 * (n + 1)
     var solve = InnerCall()
     solve.array(0, call, 0)
+    solve.f[LSQ_F_FACTOR] = call.f[3]
     solve.least_squares_lm(call, call.q[S_FUN], leastsq_diag(call, n), call.f[0], call.f[1], call.f[2], limit)
     var code = leastsq_code(solve.whole("status"))
     var text = leastsq_message(code, call.f[1], call.f[0], call.f[2], limit)

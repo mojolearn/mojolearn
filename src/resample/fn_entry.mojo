@@ -102,6 +102,8 @@ from resample.resample_statistics import (
     STAT_COUNT,
     STAT_DIFF_MEANS,
     STAT_PEARSON,
+    STAT_QUANTILE,
+    STAT_TRIMMED_MEAN,
     exact_pairing_count,
     exact_partitions_count,
     exact_sign_count,
@@ -254,13 +256,16 @@ def _sample(item: I64P, who: String) raises -> Int:
     return rows
 
 
-def _statistic(q: WP, who: String) raises -> Int:
+def _statistic(q: WP, f: FP, who: String) raises -> Int:
     """The statistic's code (STATISTICS): a name was folded to its code by the reader; an int code outside the table
-    is refused here, before any table call."""
+    is refused here, before any table call, and so is a q_or_prop (0.5 where it is not given) no other statistic reads."""
     var code = q[_I_CODE]
     if code < 0 or code >= STAT_COUNT:
         raise Error("ValueError: mojolearn " + who + ": statistic code " + String(code) + " is not one of "
                     + "STATISTICS' codes (0 .. " + String(STAT_COUNT - 1) + ")")
+    if f[1] != 0.5 and code != STAT_QUANTILE and code != STAT_TRIMMED_MEAN:
+        raise Error("ValueError: mojolearn " + who + ": q_or_prop is a parameter of the statistics 'quantile' and "
+                    + "'trimmed_mean', not of '" + stat_name(code) + "'")
     return code
 
 
@@ -348,7 +353,7 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     if m < 1:
         raise Error("ValueError: mojolearn bootstrap: `data` must contain at least one sample.")
     _axis(q, who)
-    var code = _statistic(q, who)
+    var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[_I_R]
     var p = q[_I_PRIOR] if a[_A_PRIOR] != 0 else 0
@@ -463,7 +468,7 @@ def _permutation(a: WP, q: WP, f: FP) raises:
     if m < 1:
         raise Error("ValueError: mojolearn permutation_test: `data` must contain at least one sample.")
     _axis(q, who)
-    var code = _statistic(q, who)
+    var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[_I_R]
     if r <= 0:

@@ -429,13 +429,16 @@ def _bws_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- monte_carlo_test, power
 
 
-def _laws(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, who: String) raises -> List[Law]:
-    """The two samples' laws: one name, `args` for the first and `args2` (`args` where it is not given) for the second."""
+def _laws(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, who: String, pair: Bool) raises -> List[Law]:
+    """The two samples' laws: one name, `args` for the first and `args2` (`args` where it is not given) for the second,
+    which only a pair has."""
     var dist = q[_Q_DIST]
     var laws = List[Law]()
     laws.append(Law(dist, _words(prog, law_words(a[_A_ARGS], q[_Q_ARGS], dist, who, "args"))))
     if a[_A_ARGS2] == 0 or q[_Q_ARGS2] == 0:
         laws.append(laws[0].copy())
+    elif not pair:
+        raise Error("TypeError: " + who + ": args2 holds the parameters of a second sample, and there is one sample here")
     else:
         laws.append(Law(dist, _words(prog, law_words(a[_A_ARGS2], q[_Q_ARGS2], dist, who, "args2"))))
     return laws^
@@ -478,7 +481,7 @@ def _monte_carlo_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var stat = prog.alloc(2 * max(d, 1))
     if d > 0:
         prep_program_stage(prog.program, SN_ROW + code, d, x, n, y, m, stat)
-    var laws = _laws(prog, a, q, "monte_carlo_test")
+    var laws = _laws(prog, a, q, "monte_carlo_test", k == 2)
     var tail = simulated_tail(prog, SN_ROW + code, laws[0], laws[1], n, m, stat, d, q[_Q_ALT], reps, _seed_of(q, "monte_carlo_test"), True,
                               "monte_carlo_test")
     var ran = _run(prog, s.addrs)
@@ -502,6 +505,8 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if test < 0 or test >= SNT_N:
         raise Error("RuntimeError: stats nulls entry: test " + String(test))
     var pair = test != SNT_ONE
+    if pair and f[0] != 0.0:
+        raise Error("TypeError: power: popmean is a parameter of test='ttest_1samp' only")
     var na = _second_array(a, q)
     var la = fn_array(a, q, _A_THIRD, _Q_THIRD_RANK, -1)
     var grid = na.dims.copy()
@@ -526,7 +531,7 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
             raise Error("ValueError: All elements of `significance` must be between 0. and 1.")
     var sizes = fn_numbers(na.address, na.count())
     var prog = EncProgram(xprep_r3("work"))
-    var laws = _laws(prog, a, q, "power")
+    var laws = _laws(prog, a, q, "power", pair)
     var popmean: List[D64] = [dw(f[0])]
     var popw = _words(prog, popmean)
     var seed = _seed_of(q, "power")
