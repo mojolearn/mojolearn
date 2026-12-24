@@ -547,8 +547,9 @@ class OptimizeWarning(UserWarning):
 
 
 class DegenerateDataWarning(RuntimeWarning):
-    """The data are degenerate and a result may not be reliable: the base of the two below (SciPy's warning of the same
-    name). A bootstrap interval that cannot be calculated is NaN, without a warning."""
+    """The data are degenerate and a result may not be reliable: `stats.bootstrap`'s interval that cannot be calculated, and
+    the base of the two below (SciPy's warning of the same name, raised as SciPy's own class when scipy.stats is
+    imported)."""
 
 
 class ConstantInputWarning(DegenerateDataWarning):

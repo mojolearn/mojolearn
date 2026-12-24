@@ -13,16 +13,18 @@ stats.distribution_<method> are of laws this library knows; integrate.tanhsinh g
 root of a program itself, not of its integral.
 
 THE OPERATIONS: 0 support, 1 pdf, 2 logpdf, 3 cdf, 4 logcdf, 5 sf, 6 logsf, 7 ppf, 8 isf, 9 moment, 10 mean, 11 var, 12 std,
-13 stats, 14 entropy, 15 median, 16 interval, 17 expect, 18 rvs, 19 the ends of the support, checked (the object's fit).
+13 stats, 14 entropy, 15 median, 16 interval, 17 expect, 18 rvs, 19 the ends of the support, checked (the object's fit), 20 nnlf
+(args: theta), 21 fit (args: the shapes' starts, x: the data).
 THE REQUEST:
   arrays 0 .. 5   ranks at ints 0 .. 5, extents at ints 8 + 8 k: 0 args (one array a program input), 1 x, q or confidence (of
                   support: the ends), 2 loc, 3 scale, 4 lb, 5 ub; addresses 6 the size's elements, 7 stats' letters
   ints 72         the density's handle; 73 expect's function's; 74 the order; 75 the seed; 76 the seed given; 77 the count of the
-                  size's elements, or of the letters; 78 conditional
-  floats 0        a; 1 b (NaN: infinite); 2 xtol
+                  size's elements, or of the letters; 78 conditional; 79 .. 83 whether fit's f0, f1, f2, floc, fscale are given,
+                  84, 85 whether its loc and scale are
+  floats 0        a; 1 b (NaN: infinite); 2 xtol; 3 .. 7 f0, f1, f2, floc, fscale; 8, 9 the starts of loc and scale
 THE RESULT: a RESULT this entry mints. An integral or a root that did not reach its tolerance is told once, a UserWarning.
 Python-free, no state."""
-from core.d64_words import D64_INF, D64_NAN, dv, dw
+from core.d64_words import D64_INF, D64_NAN, D64_ONE, D64_ZERO, dfrom_int, dsqrt, dv, dw
 from core.fn_entry_kit import fn_numbers, fn_text
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint
 from core.member_abi import MEMBER_F64
@@ -36,7 +38,8 @@ from optimize.density_cells import (
     DA_DEVIATION, DA_ENTROPY, DA_EXPECTED, DA_KEPT, DA_KURTOSIS, DA_MEAN, DA_ROOT, DA_SKEWNESS, DA_VARIANCE, DB_LOWER,
     DB_RANGE, DB_ROOT, DB_UPPER, DB_WHOLE, DF_LOG, DF_NO_LB, DF_NO_LOC, DF_NO_UB, DF_SHARE, DF_UPPER, DG_LEN, DN_ANSWER,
     DN_BEGIN, DN_FIELDS, DN_HEIGHT, DN_KEEP, DN_NEXT, DN_POINT, DN_ROOT, DP_GIVEN, DP_HALF, DP_HIGH, DP_LOW, DP_UNIFORM,
-    DS_LEN, DS_STATUS, DS_UNMET, DW_ENTROPY, DW_PLAIN, DW_POWER, DW_RAW, DW_SECOND,
+    DS_LEN, DS_STATUS, DS_UNMET, DW_ENTROPY, DW_PLAIN, DW_POWER, DW_RAW, DW_SECOND, DN_BLOCK, DN_GATHER, DN_LIKELIHOOD,
+    DN_LIKELY, DN_RECORD, DN_SAMPLE, DN_SEARCH, density_place,
 )
 from optimize.device_quad import QuadDevice
 from optimize.host.host_quad import QuadHost
@@ -44,14 +47,20 @@ from optimize.quad_adaptive import QuadProgram
 from optimize.quad_column import QuadColumn
 from optimize.quad_elementwise import QuadSource, _Elements, quad_default_rtol
 from optimize.quad_fn_entry import _broadcast, _program, _served, _shape
-from optimize.quad_words import TS_LEN
+from optimize.fn_shared import opt_objective_plan
+from optimize.quad_words import QuadArgs, TS_LEN
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_D
+from x_prep.stats_fit import (
+    SF_SEARCH_HEAD, SF_SEARCH_ROW, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words,
+)
 
 comptime DENSITY_FN_ABI = "mojolearn.stats.density.v1"
 comptime DENSITY_FN_ADDRESSES = 8
-comptime DENSITY_FN_INTS = 79
-comptime DENSITY_FN_FLOATS = 3
-comptime DENSITY_FN_OPERATION_COUNT = 20
-comptime DENSITY_FN_OPERATIONS = "0 density_support -;1 density_pdf -;2 density_logpdf -;3 density_cdf -;4 density_logcdf -;5 density_sf -;6 density_logsf -;7 density_ppf -;8 density_isf -;9 density_moment -;10 density_mean -;11 density_var -;12 density_std -;13 density_stats -;14 density_entropy -;15 density_median -;16 density_interval -;17 density_expect -;18 density_rvs -;19 density_ends -"
+comptime DENSITY_FN_INTS = 86
+comptime DENSITY_FN_FLOATS = 10
+comptime DENSITY_FN_OPERATION_COUNT = 22
+comptime DENSITY_FN_OPERATIONS = "0 density_support -;1 density_pdf -;2 density_logpdf -;3 density_cdf -;4 density_logcdf -;5 density_sf -;6 density_logsf -;7 density_ppf -;8 density_isf -;9 density_moment -;10 density_mean -;11 density_var -;12 density_std -;13 density_stats -;14 density_entropy -;15 density_median -;16 density_interval -;17 density_expect -;18 density_rvs -;19 density_ends -;20 density_nnlf -;21 density_fit -"
 
 comptime _SUPPORT = 0
 comptime _PDF = 1
@@ -73,6 +82,8 @@ comptime _INTERVAL = 16
 comptime _EXPECT = 17
 comptime _RVS = 18
 comptime _ENDS = 19
+comptime _NNLF = 20
+comptime _FIT = 21
 
 comptime _A_X = 1
 comptime _A_LOC = 2
@@ -86,6 +97,18 @@ comptime _I_SEED = 75
 comptime _I_SEED_GIVEN = 76
 comptime _I_COUNT = 77
 comptime _I_CONDITIONAL = 78
+comptime _I_HELD = 79
+comptime _I_STARTED = 84
+comptime _F_HELD = 3
+comptime _F_START = 8
+#: a fit: the shape parameters its rows hold (the laws' own bound), the values of a sample, the words of the search's step, the
+#: rounds between two looks at its end, SciPy's evaluations a free parameter
+comptime _MOST_SHAPES = 3
+comptime _MOST_SAMPLE = 134217728
+comptime _PACKED = 4
+comptime _ROUNDS = 32
+comptime _SEARCH_LIMIT = 200
+comptime _FINITE = Float64(1.7976931348623157e308)
 
 #: tanhsinh's levels, SciPy's defaults, and an absolute error that only an integral of 0 needs
 comptime _MIN_LEVEL = 2
@@ -196,6 +219,12 @@ struct _Density[C: QuadColumn](Movable):
         self.cell[DN_HEIGHT](8, 0, self.flags | more, self.own.end, True)
         self.column.take_array(self.own.end, self.now, address + 8 * self.first)
 
+    def taken(mut self, what: Int) raises -> UInt64:
+        """The first element's answer, for the host."""
+        self.column.room(self.own.end, self.own.end + self.now)
+        self.cell[DN_ANSWER](0, what, self.flags, self.own.end, False)
+        return self.column.take(self.own.end, 1)[0]
+
     def moments(mut self, order: Int) raises:
         """The mean of y and its central moments up to `order` into the kept values."""
         for k in range(1, order + 1):  # small-loop(the orders, at most 4)
@@ -261,6 +290,10 @@ def _where(operation: Int) -> String:
 
 def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
     """One method over its elements, on column C; where the launches ran."""
+    if operation == _NNLF:
+        return _nnlf[C](a, q, f, result)
+    if operation == _FIT:
+        return _fit[C](a, q, f, result)
     var where = _where(operation)
     var ends = _ends(f, where)
     # ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
@@ -400,6 +433,209 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         var notices: List[String] = [where + ": " + _UNMET]
         result_notices_append(fields, notices, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)
+    return d.column.ran()
+
+
+def _sample_size(a: F5IntPtr, q: F5IntPtr, where: String, name: String) raises -> Int:
+    var n = f5_count(_shape(q, _A_X)) if a[_A_X] != 0 else 0
+    if n < 1:
+        raise Error("ValueError: " + where + ": " + name + " must hold at least one value")
+    if n > _MOST_SAMPLE:
+        raise Error("ValueError: " + where + ": " + name + " may hold at most " + String(_MOST_SAMPLE) + " values")
+    return n
+
+
+def _shapes_of(density: QuadProgram, where: String) raises -> Int:
+    """The shape parameters of a density: its program's numbers after x."""
+    var m = density.inputs - 1
+    if m > _MOST_SHAPES:
+        raise Error("ValueError: " + where + ": a density of " + String(m) + " shape parameters is not served (at most "
+                    + String(_MOST_SHAPES) + ")")
+    return m
+
+
+def _density_program(handle: Int, where: String, mut plans: List[UInt64]) raises -> QuadProgram:
+    """The density's program, whatever numbers it takes after x."""
+    var probe = opt_objective_plan(handle, where, "density must be a mojolearn.optimize.UserObjective")
+    return _program(handle, "density", where, 1, um_plan_header(probe, UH_D) - 1, True, "x and the shape parameters", plans)
+
+
+def _nnlf[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """rv_continuous.nnlf(theta, x): theta the shape parameters, loc and scale."""
+    var where = _where(_NNLF)
+    var ends = _ends(f, where)
+    var n = _sample_size(a, q, where, "x")
+    if q[_I_DENSITY] == 0:
+        raise Error("TypeError: " + where + ": give density, a mojolearn.optimize.UserObjective")
+    var plans = List[UInt64]()
+    var program = _density_program(q[_I_DENSITY], where, plans)
+    var m = _shapes_of(program, where)
+    var theta = fn_numbers(a[0], f5_count(_shape(q, 0)))
+    if len(theta) != m + 2:
+        raise Error("ValueError: " + where + ": theta holds the " + String(m) + " shape parameters, loc and scale: "
+                    + String(m + 2) + " numbers, got " + String(len(theta)))
+    var c = C(plans^)
+    var nb = (n + DN_BLOCK - 1) // DN_BLOCK
+    var row = List[UInt64](length=DN_RECORD, fill=D64_ONE)
+    for k in range(m + 2):  # small-loop(the parameters: at most 5)
+        row[density_place(k, m)] = dw(theta[k])
+    var head: List[UInt64] = [dw(ends[0]), dw(ends[1]), D64_ZERO, D64_ZERO]
+    var at_row = n
+    var at_head = at_row + DN_RECORD
+    var records = at_head + DG_LEN
+    var answer = records + DN_RECORD * nb
+    c.room(0, answer + 1)
+    c.put_array(0, a[_A_X], n)
+    c.put(at_row, row^)
+    c.put(at_head, head^)
+    var words = QuadArgs(0, n, nb, at_row, m, records, at_head, 0, answer, program.at)
+    c.run[DN_LIKELY](nb, program.slots, 8 * program.slots * DN_BLOCK, words)
+    c.run[DN_LIKELIHOOD](1, 0, 3 * nb, words)
+    var names: List[String] = [String("result")]
+    var fields = List[ResultArray]()
+    _pair(names, List[Int](), fields)
+    c.take_array(answer, 1, f5_addr(fields[0]))
+    f5_mint(fields^, result)
+    return c.ran()
+
+
+def _placed(low: Float64, high: Float64, a: Float64, b: Float64, mean: Float64, variance: Float64, own_mean: Float64,
+            own_variance: Float64) -> List[Float64]:
+    """SciPy's `_fit_loc_scale_support`: loc and scale by the sample's mean and variance against the density's own; where the
+    support so placed does not hold the sample, one that does with a tenth of its range to spare."""
+    var scale = dv(dsqrt(dw(variance / own_variance)))
+    var loc = mean - scale * own_mean
+    if not (abs(loc) <= _FINITE):
+        loc = 0.0
+    if not (scale > 0.0 and scale <= _FINITE):
+        scale = 1.0
+    if loc + a * scale < low and high < loc + b * scale:
+        return [loc, scale]
+    var width = high - low
+    var margin = width * 0.1
+    if b - a <= _FINITE:
+        return [low - a - margin, (width + 2.0 * margin) / (b - a)]
+    if a >= -_FINITE:
+        return [low - a - margin, Float64(1.0)]
+    return [high - b + margin, Float64(1.0)]
+
+
+def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """rv_continuous.fit(data, *shapes, f0=, f1=, f2=, floc=, fscale=, loc=, scale=): scipy.optimize.fmin on the penalized negative
+    log likelihood from SciPy's start (the shapes 1, loc and scale by `_placed`), over what is not held."""
+    var where = _where(_FIT)
+    var ends = _ends(f, where)
+    var n = _sample_size(a, q, where, "data")
+    if q[_I_DENSITY] == 0:
+        raise Error("TypeError: " + where + ": give density, a mojolearn.optimize.UserObjective")
+    var plans = List[UInt64]()
+    var program = _density_program(q[_I_DENSITY], where, plans)
+    var m = _shapes_of(program, where)
+    var starts = fn_numbers(a[0], f5_count(_shape(q, 0)) if a[0] != 0 else 0)
+    if len(starts) > m:
+        raise Error("TypeError: Too many input arguments.")
+    var free = List[Int]()  # by SciPy's order
+    for k in range(_MOST_SHAPES):  # small-loop(f0, f1, f2)
+        if k >= m and q[_I_HELD + k] != 0:
+            raise Error("TypeError: Unknown arguments: f" + String(k) + ".")
+    for k in range(m + 2):  # small-loop(the parameters)
+        var slot = k if k < m else _MOST_SHAPES + k - m
+        if q[_I_HELD + slot] == 0:
+            free.append(k)
+    if len(free) == 0:
+        raise Error("ValueError: All parameters fixed. There is nothing to optimize.")
+    # ---- the density's own mean and variance, its shapes 1, then the sample behind that element's words
+    var flags = DF_NO_LOC | DF_NO_LB | DF_NO_UB
+    var sources = List[QuadSource]()
+    for _ in range(DN_FIELDS + m):  # small-loop(the element's words: the number 1, which its flags or its use set aside)
+        sources.append(_absent())
+    var settings: List[UInt64] = [dw(ends[0]), dw(ends[1]), D64_ZERO, D64_ZERO]
+    var d = _Density[C](plans^, program, 0, program.slots, List[Int](), sources, 1, flags, settings^)
+    _ = d.part()
+    d.moments(2)
+    var own_mean = dv(d.taken(DA_MEAN))
+    var own_variance = dv(d.taken(DA_VARIANCE))
+    var count = len(free)
+    var points = sf_search_points(count)
+    var nb = (n + DN_BLOCK - 1) // DN_BLOCK
+    var sample = d.own.end
+    var centre = sample + n
+    var summed = centre + 1
+    var packed = summed + DN_RECORD
+    var state_at = packed + _PACKED
+    var rows = state_at + sf_search_rows_at(count)
+    var records = state_at + sf_search_words(count)
+    d.column.room(sample, records + DN_RECORD * nb * points)
+    d.column.put_array(sample, a[_A_X], n)
+    d.column.put(centre, List[UInt64](length=1, fill=D64_ZERO))
+    var words = QuadArgs(sample, n, nb, rows, m, records, d.settings, centre, summed, program.at)
+    d.column.run[DN_SAMPLE](nb, 0, 6 * DN_BLOCK, words)
+    d.column.run[DN_GATHER](DN_RECORD, 0, nb, words)
+    var sums = d.column.take(summed, DN_RECORD)
+    if sums[4] != D64_ZERO:
+        raise Error("ValueError: The data contains non-finite values.")
+    var low = dv(sums[2])
+    var high = dv(sums[3])
+    var mean = dv(sums[0]) / Float64(n)
+    d.column.put(centre, List[UInt64](length=1, fill=dw(mean)))
+    d.column.run[DN_SAMPLE](nb, 0, 6 * DN_BLOCK, words)
+    d.column.run[DN_GATHER](DN_RECORD, 0, nb, words)
+    sums = d.column.take(summed, DN_RECORD)
+    var placed = _placed(low, high, ends[0], ends[1], mean, dv(sums[1]) / Float64(n), own_mean, own_variance)
+    # ---- the row the search starts from: held, else the caller's guess, else SciPy's
+    var row = List[UInt64](length=DN_RECORD, fill=D64_ONE)
+    for k in range(m + 2):  # small-loop(the parameters)
+        var slot = k if k < m else _MOST_SHAPES + k - m
+        var v = Float64(1.0)
+        if k >= m:
+            v = placed[k - m]
+            if q[_I_STARTED + k - m] != 0:
+                v = f[_F_START + k - m]
+        elif k < len(starts):
+            v = starts[k]
+        if q[_I_HELD + slot] != 0:
+            v = f[_F_HELD + slot]
+        row[density_place(k, m)] = dw(v)
+    # ---- the state: fmin's first simplex as the rows of the points, then the row of what is held
+    var places = 0
+    for j in range(count):  # small-loop(the free parameters)
+        places |= density_place(free[j], m) << (3 * j)
+    var state = List[UInt64](length=sf_search_words(count), fill=D64_ZERO)
+    var first = sf_search_rows_at(count)
+    for c in range(points + 1):  # small-loop(the points, then the held row: at most 7)
+        for j in range(SF_SEARCH_ROW):  # small-loop(a row's words)
+            state[first + SF_SEARCH_ROW * c + j] = row[j]
+        if c >= 1 and c <= count:
+            var at = first + SF_SEARCH_ROW * c + density_place(free[c - 1], m)
+            var v = dv(state[at])
+            state[at] = dw(0.00025 if v == 0.0 else 1.05 * v)
+        elif c > count and c < points:
+            state[first + SF_SEARCH_ROW * c + 3] = D64_NAN  # not evaluated in the first round
+    d.column.put(state_at, state^)
+    var step: List[Int] = [n, nb, 2 * records, 2 * state_at, count, places, _SEARCH_LIMIT * count, 0]
+    var pairs = List[UInt64](capacity=_PACKED)
+    for k in range(_PACKED):  # small-loop(the step's integers, two a word)
+        pairs.append(UInt64(step[2 * k]) | (UInt64(step[2 * k + 1]) << 32))
+    d.column.put(packed, pairs^)
+    var search = QuadArgs(packed)
+    while True:  # driver-loop: over the search's rounds, its end read every _ROUNDS of them
+        for _ in range(_ROUNDS):  # driver-loop: over the rounds between two looks
+            d.column.run[DN_LIKELY](nb * points, program.slots, 8 * program.slots * DN_BLOCK, words)
+            d.column.run[DN_SEARCH](1, 0, 200 * nb, search)
+        if d.column.take(state_at, 1)[0] == dfrom_int(SFS_ENDED):
+            break
+    var ended = d.column.take(state_at + SF_SEARCH_HEAD, 1 + count)
+    if not (dv(ended[0]) <= _FINITE):
+        raise Error("FitError: Optimization converged to parameters that are outside the range allowed by the distribution.")
+    var names: List[String] = [String("parameters")]
+    var fields = List[ResultArray]()
+    _pair(names, List[Int](length=1, fill=m + 2), fields)
+    var to = f5_floats(f5_addr(fields[0]))
+    for k in range(m + 2):  # small-loop(the parameters in SciPy's order)
+        to[k] = dv(row[density_place(k, m)])
+    for j in range(count):  # small-loop(the free ones)
+        to[free[j]] = dv(ended[1 + j])
+    f5_mint(fields^, result)  # (no notice of the start's two integrals: the search ends by the likelihood alone)
     return d.column.ran()
 
 

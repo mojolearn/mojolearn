@@ -15,10 +15,13 @@ root of the cdf (or of the survival function) minus the probability: Newton's st
 inside the bracket and is at most half the last one; else the bracket's middle, or, where it has no end yet, a stride that grows
 fourfold. A Newton step below 2^-30 of the point leaves an error of its square: the last one.
 
+A SAMPLE'S LIKELIHOOD is summed in blocks of DN_BLOCK values, a unit a block and a row of parameters, into the records of the laws'
+fits, whose search step (x_prep/stats_fit.mojo `sf_search_step_unit`, scipy.optimize.fmin's) then moves the simplex.
+
 One body for both columns, 64-bit words (core/d64_words.mojo); no allocation, no state."""
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dge, dgt, dle, dlog,
-    dlt, dmax, dmin, disnan, dmul, dneg, dsqrt, dsub,
+    dfrom_int, dlt, dmax, dmin, disnan, dmul, dneg, dsqrt, dsub,
 )
 from core.special_tails_eval import _uniform_midpoint
 from optimize.quad_cells import (
@@ -27,6 +30,8 @@ from optimize.quad_cells import (
 from optimize.quad_words import (
     QuadArgs, TS_FLIP, TS_FORM, TS_LEN, TS_S1, TS_STATUS, TSF_PLAIN, TSM_PLAIN, TSS_GOES_ON, TSS_IDLE, TSS_VALUE,
 )
+from x_prep.stats_fit import sf_search_step_unit
+from x_prep.stats_ktests import SK_AD_REC, SK_BLOCK
 
 # ---- the launches (after optimize/quad_words.mojo's QC_*)
 comptime DN_FIRST = 43
@@ -37,6 +42,15 @@ comptime DN_KEEP = 46     # an integral's value into the element's words
 comptime DN_ROOT = 47     # a quantile's start
 comptime DN_NEXT = 48     # one step of a quantile
 comptime DN_ANSWER = 49   # an element's answer
+comptime DN_LIKELY = 50   # one block of a sample's log likelihood at one row of parameters
+comptime DN_LIKELIHOOD = 51  # nnlf: the blocks into the answer
+comptime DN_SAMPLE = 52   # one block of a sample's sums, for a fit's start
+comptime DN_GATHER = 53   # and their fold
+comptime DN_SEARCH = 54   # one step of a fit's search
+
+#: a sample's values one unit reads, and the words of its record: x_prep/stats_ktests.mojo's, whose search step reads them
+comptime DN_BLOCK = SK_BLOCK
+comptime DN_RECORD = SK_AD_REC
 
 #: an element's words before the program's other inputs
 comptime DN_FIELDS = 5
@@ -403,6 +417,112 @@ def _answer(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
+def density_place(k: Int, shapes: Int) -> Int:
+    """The word of a row of parameters (x_prep/stats_fit.mojo SF_SEARCH_ROW: two shapes, loc, scale, the third shape) that holds
+    parameter k of SciPy's order, the shapes first."""
+    if k >= shapes:
+        return 2 + k - shapes
+    return 4 if k == 2 else k
+
+
+@always_inline
+def _likely(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+    """DN_LIKELY. i0 the sample, i1 its length, i2 its blocks nb, i3 the rows of parameters, i4 the shapes, i5 the records, i6 the
+    settings, i9 the plan's place. Unit c nb + b: block b under row c. The record is x_prep/stats_ktests.mojo `_nll_block`'s: the
+    sum of the finite log densities at (x - loc) / scale, how many values have none, how many an infinite density, 1 where the
+    scale is no scale, 0."""
+    var c = u // a.i2
+    var b = u - c * a.i2
+    var row = w + (a.i3 + DN_RECORD * c)
+    var set = w + a.i6
+    var loc = row[2]
+    var scale = row[3]
+    var total = D64_ZERO
+    var lost = 0
+    var above = 0
+    var outside = D64_ONE
+    if dgt(scale, D64_ZERO) and not disnan(loc):
+        outside = D64_ZERO
+        for k in range(a.i4):  # small-loop(the shape parameters: at most 3)
+            scr[1 + k] = row[density_place(k, a.i4)]
+        for i in range(b * DN_BLOCK, min((b + 1) * DN_BLOCK, a.i1)):  # one block's values
+            var y = ddiv(dsub(w[a.i0 + i], loc), scale)
+            var v = D64_ZERO
+            if dge(y, set[DG_A]) and dle(y, set[DG_B]):
+                v = _value(plan + a.i9, scr, y, TSM_PLAIN)
+            if not dgt(v, D64_ZERO):
+                lost += 1
+            elif deq(v, D64_INF):
+                above += 1
+            else:
+                total = dadd(total, dlog(v))
+    var rec = w + (a.i5 + DN_RECORD * u)
+    rec[0] = total
+    rec[1] = dfrom_int(lost)
+    rec[2] = dfrom_int(above)
+    rec[3] = outside
+    rec[4] = D64_ZERO
+
+
+@always_inline
+def _likelihood(a: QuadArgs, w: PW):
+    """DN_LIKELIHOOD. DN_LIKELY's words of one row, i8 the answer: n log(scale) less the blocks' sums, ascending; infinite where a
+    value has no log density or the scale is none (SciPy's nnlf)."""
+    var total = D64_ZERO
+    var bad = False
+    for b in range(a.i2):  # the blocks
+        var rec = w + (a.i5 + DN_RECORD * b)
+        total = dadd(total, rec[0])
+        bad = bad or dgt(dadd(rec[1], rec[3]), D64_ZERO)
+        if dgt(rec[2], D64_ZERO):
+            total = D64_INF
+    var r = dsub(dmul(dfrom_int(a.i1), dlog((w + a.i3)[3])), total)
+    w[a.i8] = dcanon(D64_INF if bad else r)
+
+
+@always_inline
+def _sampled(b: Int, a: QuadArgs, w: PW):
+    """DN_SAMPLE. i0 the sample, i1 its length, i5 the records, i7 the centre's word. Block b: the sums of x less the centre and of
+    its square, the smallest and the largest value, how many are not finite."""
+    var centre = w[a.i7]
+    var sum = D64_ZERO
+    var square = D64_ZERO
+    var low = D64_INF
+    var high = D64_NEG_INF
+    var bad = 0
+    for i in range(b * DN_BLOCK, min((b + 1) * DN_BLOCK, a.i1)):  # one block's values
+        var x = w[a.i0 + i]
+        if not _finite(x):
+            bad += 1
+        var e = dsub(x, centre)
+        sum = dadd(sum, e)
+        square = dadd(square, dmul(e, e))
+        low = dmin(low, x)
+        high = dmax(high, x)
+    var rec = w + (a.i5 + DN_RECORD * b)
+    rec[0] = sum
+    rec[1] = square
+    rec[2] = low
+    rec[3] = high
+    rec[4] = dfrom_int(bad)
+
+
+@always_inline
+def _gathered(k: Int, a: QuadArgs, w: PW):
+    """DN_GATHER. DN_SAMPLE's words, i2 the blocks, i8 the answers. Unit k: word k of the records over the blocks, ascending."""
+    var r = w[a.i5 + k]
+    for b in range(1, a.i2):  # the blocks
+        var v = w[a.i5 + DN_RECORD * b + k]
+        if k == 2:
+            r = dmin(r, v)
+        elif k == 3:
+            r = dmax(r, v)
+        else:
+            r = dadd(r, v)
+    w[a.i8 + k] = r
+
+
+@always_inline
 def density_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """Unit u of the launch CELL (DN_*): `quad_cell`'s words."""
     comptime if CELL == DN_HEIGHT:
@@ -417,5 +537,17 @@ def density_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
         _root(u, a, w)
     elif CELL == DN_NEXT:
         _next(u, a, plan, w, scr)
+    elif CELL == DN_LIKELY:
+        _likely(u, a, plan, w, scr)
+    elif CELL == DN_LIKELIHOOD:
+        _likelihood(a, w)
+    elif CELL == DN_SAMPLE:
+        _sampled(u, a, w)
+    elif CELL == DN_GATHER:
+        _gathered(u, a, w)
+    elif CELL == DN_SEARCH:
+        # the fits' own step (scipy.optimize.fmin's iteration), over the same words: a float64 is two 32-bit ones, low first; its
+        # seven integers are packed at i0
+        sf_search_step_unit(0, w.bitcast[Float32](), (w + a.i0).bitcast[Int32]())
     else:
         _answer(u, a, w)

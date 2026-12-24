@@ -1,0 +1,8 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -421,3 +421,3 @@
+         _i64_at(a[_A_COUNT_OUT])[] = Int64(total)
+-    return 1 if scalars[2] != scalars[2] or scalars[3] != scalars[3] else 0
++    return 0 if scalars[2] != scalars[2] else 0  # SABOTAGE w805-degenerate-untold: no notice of an interval that is NaN
+

@@ -48,6 +48,9 @@ comptime MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT = 10
 #: lane w805: SciPy's NearConstantInputWarning (the same base): pearsonr of an input whose deviations are lost in its mean's
 #: rounding (x_prep/stats_measures_entry.mojo `_pearsonr`)
 comptime MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT = 11
+#: lane w805: SciPy's DegenerateDataWarning itself, the base of the two: stats.bootstrap's interval that cannot be calculated
+#: (resample/fn_entry.mojo `_bootstrap`, by a bit of its result word)
+comptime MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA = 12
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -87,6 +90,8 @@ def member_notice_category_name(category: Int) -> String:
         return String("ConstantInputWarning")
     if category == MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT:
         return String("NearConstantInputWarning")
+    if category == MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA:
+        return String("DegenerateDataWarning")
     return String("")
 
 

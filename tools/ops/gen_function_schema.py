@@ -457,8 +457,8 @@ def nested_container(o):
                 or o.get("python_fields")
                 or o.get("entry_nested") is True)  # lane w7-core / w27-core: the entry's own mapping or list
 #: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
-#: 3 UndefinedMetricWarning)
-NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
+#: 3 UndefinedMetricWarning; lane w805: 12 SciPy's DegenerateDataWarning, core/member_notice_category.mojo)
+NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3, "degenerate_data": 12}
 #: spec 4.2 / F0: before any array is read (construct, fit), after the shapes (fit_x, fit_xy), after the contents
 FUNCTION_STAGES = ("construct", "fit", "fit_x", "fit_xy", "fit_data")
 #: estimator-param keys that name NEW words or core functions an estimator has and a function does not (W2-GEN:

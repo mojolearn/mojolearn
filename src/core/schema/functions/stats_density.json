@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.density.v1", "host": "optimize/density_fn_entry.mojo density_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 79, "floats": 3},
+      "entry": {"table": "mojolearn.stats.density.v1", "host": "optimize/density_fn_entry.mojo density_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 86, "floats": 10},
       "takes_estimator": true,
       "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its density is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/stats_density_w805.json capture, save and pass one."}
@@ -174,12 +174,37 @@
         {"name": "size", "type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The shape of the draws, which loc, scale and args broadcast to; None is their own broadcast shape."},
         "random_state", "a", "b", "xtol", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws."}]
+    },
+    {
+      "name": "density_nnlf", "entry": {"operation": 20}, "python_required": ["density"],
+      "doc": "The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of density_logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. Example: of the program of exp(-x) with a=0, theta (0, 2) and x (1, 3) it is 2 log 2 + 2.",
+      "signature": ["density", "theta", "x", "a", "b", "*", "device"],
+      "arrays": [{"like": "x", "name": "theta", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The shape parameters in the program's order, then loc and scale."}, {"like": "x", "doc": "The sample, read as one."}],
+      "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The negative log likelihood."}]
+    },
+    {
+      "name": "density_fit", "entry": {"operation": 21}, "python_required": ["density"],
+      "doc": "The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.",
+      "signature": ["density", "data", "args", "*", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method", "a", "b", "device"],
+      "arrays": [{"like": "x", "name": "data", "doc": "The sample, read as one."}, {"like": "args", "doc": "Where the search starts for the first shape parameters; the others start at 1."}],
+      "params": ["density",
+        {"name": "f0", "type": "number", "default": null, "none": 0.0, "none_flag_word": 79, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: f0 must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: f0 must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first shape parameter, held at this value; None leaves it free."},
+        {"name": "f1", "type": "number", "default": null, "none": 0.0, "none_flag_word": 80, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: f1 must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: f1 must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The second, held."},
+        {"name": "f2", "type": "number", "default": null, "none": 0.0, "none_flag_word": 81, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: f2 must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: f2 must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The third, held."},
+        {"name": "floc", "type": "number", "default": null, "none": 0.0, "none_flag_word": 82, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: floc must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: floc must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The location, held."},
+        {"name": "fscale", "type": "number", "default": null, "none": 0.0, "none_flag_word": 83, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: fscale must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: fscale must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The scale, held."},
+        {"name": "loc", "type": "number", "default": null, "none": 0.0, "none_flag_word": 84, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: loc must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: loc must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Where the search starts for the location."},
+        {"name": "scale", "type": "number", "default": null, "none": 0.0, "none_flag_word": 85, "pack": {"float": 9}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: scale must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: scale must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Where the search starts for the scale."},
+        {"name": "method", "type": "enum", "default": "MLE", "spellings": {"MLE": 0, "mle": 0}, "pack": {"int": 74}, "kind_texts": ["ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}", "ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}", "ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}", "", "ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}"], "enum_text": "ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}", "stage": "construct", "value": "str", "doc": "Maximum likelihood."},
+        "a", "b", "device"],
+      "outputs": [{"name": "parameters", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The shape parameters, loc and scale."}]
     }
   ],
   "objects": [
     {
       "name": "rv_continuous", "signature": ["*", "density", "a", "b", "xtol", "momtype", "name", "longname", "device"], "fit": "density_ends", "keeps": ["ends"],
-      "doc": "A continuous distribution given by its density, scipy.stats.rv_continuous with the density as a saved program: rv_continuous(density=mojolearn.optimize.UserObjective(program=..), a=0). The program takes x, then the shape parameters, and is what a subclass of SciPy's writes as _pdf; the methods' shape parameters are args. The cdf is the density's integral and a quantile its root. A subclass with methods of its own is refused: no function of yours runs inside a computation. A distribution of finitely many values is rv_discrete(values=(xk, pk)). Its parameters are fitted by optimize.minimize of a program of the negative log likelihood.",
+      "doc": "A continuous distribution given by its density, scipy.stats.rv_continuous with the density as a saved program: rv_continuous(density=mojolearn.optimize.UserObjective(program=..), a=0). The program takes x, then the shape parameters, and is what a subclass of SciPy's writes as _pdf; the methods' shape parameters are args. The cdf is the density's integral and a quantile its root. A subclass with methods of its own is refused: no function of yours runs inside a computation. A distribution of finitely many values is rv_discrete(values=(xk, pk)).",
       "methods": [
         {"name": "pdf", "function": "density_pdf", "signature": ["x", "args", "loc", "scale"]},
         {"name": "logpdf", "function": "density_logpdf", "signature": ["x", "args", "loc", "scale"]},
@@ -199,7 +224,9 @@
         {"name": "support", "function": "density_support", "signature": ["loc", "scale"]},
         {"name": "interval", "function": "density_interval", "signature": ["confidence", "args", "loc", "scale"]},
         {"name": "expect", "function": "density_expect", "signature": ["func", "args", "loc", "scale", "lb", "ub", "conditional"]},
-        {"name": "rvs", "function": "density_rvs", "signature": ["args", "loc", "scale", "size", "random_state"]}
+        {"name": "rvs", "function": "density_rvs", "signature": ["args", "loc", "scale", "size", "random_state"]},
+        {"name": "nnlf", "function": "density_nnlf", "signature": ["theta", "x"]},
+        {"name": "fit", "function": "density_fit", "signature": ["data", "args", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method"]}
       ]
     }
   ]

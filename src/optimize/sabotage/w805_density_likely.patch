@@ -1,0 +1,13 @@
+diff --git a/optimize/density_cells.mojo b/optimize/density_cells.mojo
+--- a/optimize/density_cells.mojo
++++ b/optimize/density_cells.mojo
+@@ -444,3 +444,3 @@
+         for k in range(a.i4):  # small-loop(the shape parameters: at most 3)
+-            scr[1 + k] = row[density_place(k, a.i4)]
++            scr[1 + k] = D64_ONE  # SABOTAGE w805-density-likely: every shape parameter is 1, both columns
+         for i in range(b * DN_BLOCK, min((b + 1) * DN_BLOCK, a.i1)):  # one block's values
+@@ -457,3 +457,3 @@
+             else:
+-                total = dadd(total, dlog(v))
++                total = dadd(total, dadd(dlog(v), dlog(v)))  # SABOTAGE w805-density-likely: each log density twice
+     var rec = w + (a.i5 + DN_RECORD * u)

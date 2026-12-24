@@ -1,0 +1,8 @@
+diff --git a/optimize/quad_fn_entry.mojo b/optimize/quad_fn_entry.mojo
+--- a/optimize/quad_fn_entry.mojo
++++ b/optimize/quad_fn_entry.mojo
+@@ -1053,3 +1053,3 @@
+                 and record.name != "PoissonDisk"):
+-            raise Error("TypeError: `qrng` must be an instance of scipy.stats.qmc.QMCEngine.")
++            raise Error("ValueError: `qrng`")  # SABOTAGE w805-any-engine: what is no engine is not refused as one
+         if Int(record.words[1]) != d:
