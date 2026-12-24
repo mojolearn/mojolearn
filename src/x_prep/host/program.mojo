@@ -29,6 +29,7 @@ from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.stage_split import (
     STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
+    STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT,
     check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
 )
 from x_prep.func_special import se_served
@@ -243,7 +244,8 @@ def _run_stage[K: Int](total: Int, f: FP, q: IP):
 # compare per kind of the family); stats-kit-2 then built a table of HOST_STAGE_KINDS stage functions and kind
 # flags on every run (2 allocations, 834 stores). Now a stage is a compile-time binary dispatch over the op word
 # (`_host_split`: 9 compares, then one call; the split halves the kinds, x_prep/stage_split.mojo) and nothing is built
-# per run. The validity test is the families' range tests.
+# per run. A span (lane w821: the base family's empty ids, the numerical utilities' kinds) takes one leaf and halves its own
+# words below it (`_host_span`). The validity test is the families' range tests.
 
 
 @always_inline
@@ -306,6 +308,21 @@ def _host_summary[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
 
 
 @always_inline
+def _host_span[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
+    """A span (lane w821, x_prep/stage_split.mojo): a run of adjacent words [LO, HI) that takes one leaf of the split;
+    the leaf halves the run, one compare a level, and then makes the call an ordinary leaf makes, the word's own stage
+    (`_host_kind`). x_prep/device.mojo `_launch_span`'s twin: paid by the span's stages alone, once a stage."""
+    comptime if HI - LO <= 1:
+        _host_kind[LO](total, f, q)
+    else:
+        comptime MID = (LO + HI) // 2
+        if op < MID:
+            _host_span[LO, MID](op, total, f, q)
+        else:
+            _host_span[MID, HI](op, total, f, q)
+
+
+@always_inline
 def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
     op's stage (not inlined)."""
@@ -318,6 +335,10 @@ def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
             _host_function(op, total, f, q)
         elif K == STAGE_SUMMARIES:
             _host_summary[STAGE_SUMMARIES, STAGE_SUMMARIES + STAGE_SUMMARY_COUNT](op, total, f, q)
+        elif K == STAGE_UTILITIES:
+            _host_span[STAGE_UTILITIES, STAGE_UTILITIES + STAGE_UTILITY_COUNT](op, total, f, q)
+        elif K == STAGE_EMPTY and STAGE_EMPTY_COUNT > 1:
+            _host_span[STAGE_EMPTY, STAGE_EMPTY + STAGE_EMPTY_COUNT](op, total, f, q)
         else:
             _host_kind[K](total, f, q)
     else:
