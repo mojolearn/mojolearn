@@ -179,7 +179,7 @@ from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-b
 from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
 from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a META fit's nested finite proof
 from core.member_admit_words import member_value_error_finite
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_HOME_HANDOFF
 from core.meta_words import META_ITERIMP
 from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
@@ -2797,9 +2797,12 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         # a fingerprint SVC / SVR: X is fingerprint rows, shape-checked as the door does, never scanned as float32
         # features (audit-p3-m-svm SN2'); two compares for any other state
         var fingerprint = kernel_svm_fingerprint(plan.family, record.words)
-        deferred = member_host_x_deferred(plan, operation) or member_host_x_deferred_kernel_svm(
+        # THE DEVICE HAND-OFF (lane w830: permutation_importance and partial_dependence give the method a slot of the
+        # hand-off store): X's words are on the device, so its finite test is made there, never here
+        var handed = call.x.home == MEMBER_HOME_HANDOFF
+        deferred = handed or member_host_x_deferred(plan, operation) or member_host_x_deferred_kernel_svm(
             plan, operation, record.precomputed or not record.named()) or fingerprint
-        call.flags |= member_host_x_flags(plan.family, deferred)
+        call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
         if fingerprint:
             seam_ksvm_fp_admit_shape(call.x, est)
         elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)

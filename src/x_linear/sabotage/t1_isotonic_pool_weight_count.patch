@@ -1,12 +1,11 @@
-diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
---- a/x_linear/linear_fn_entry.mojo
-+++ b/x_linear/linear_fn_entry.mojo
-@@ -525,7 +525,7 @@
-             if weighted:
-                 var w = _F32P(unsafe_from_address=w_at)
-                 for j in range(s[b], s[b + 1]):  # native data loop (over one pool's rows, ascending)
--                    acc += w[j]
-+                    acc += Float32(1) + Float32(0) * w[j]  # SABOTAGE (t1-isotonic-pool-weight-count): the rows counted
-             else:
-                 acc = Float32(s[b + 1] - s[b])
-             _F32P(unsafe_from_address=pw_at)[b] = acc
+--- a/x_linear/isotonic.mojo
++++ b/x_linear/isotonic.mojo
+@@ -336,7 +336,7 @@
+     pooling made of its rows' weights, block by block. A decreasing fit pooled the rows in reverse, so row j starts a
+     pool where row n - 1 - j ends a block. ONE body: the host's loop and the device's kernels."""
+     if inc:
+-        return ld(fw, 2 * n + j) if ldi(iw, n + j) != 0 else Float32(0)
++        return Float32(1) if ldi(iw, n + j) != 0 else Float32(0)  # SABOTAGE (t1-isotonic-pool-weight-count): every pool weighs 1
+     var e = n - 1 - j
+     var s = ldi(iw, e)
+     if s < 0 or s > e or ldi(iw, n + s) == 0 or ldi(iw, s) != e:

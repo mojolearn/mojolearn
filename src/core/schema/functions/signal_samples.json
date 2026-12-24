@@ -138,9 +138,9 @@
     },
     {
       "name": "correlation_lags",
-      "doc": "The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64: a run of whole numbers, made on the CPU; device='gpu' is refused. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].",
+      "doc": "The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64: a run of whole numbers written out on the CPU whatever device is given; no array of data is involved. Example: correlation_lags(3, 2) is [-1, 0, 1, 2].",
       "signature": ["in1_len", "in2_len", "mode", "*", "device"],
-      "devices": ["cpu"], "entry": {"operation": 8},
+      "entry": {"operation": 8},
       "arrays": [],
       "params": [
         {"name": "in1_len", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 33}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The length of the first input."},
@@ -186,9 +186,9 @@
     },
     {
       "name": "savgol_coeffs",
-      "doc": "The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation in float64 on the CPU; device='gpu' is refused. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.",
+      "doc": "The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35.",
       "signature": ["window_length", "polyorder", "deriv", "delta", "pos", "use", "*", "device"],
-      "devices": ["cpu"], "entry": {"operation": 12},
+      "entry": {"operation": 12},
       "arrays": [],
       "params": ["window_length", "polyorder", "deriv", "delta",
         {"name": "pos", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"35": 0}}, {"accept": "number", "words": {"35": 1, "41": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.signal: pos must be a number or None, got {repr}", "TypeError: mojolearn.signal: pos must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The place in the window, from 0; None is its middle."},

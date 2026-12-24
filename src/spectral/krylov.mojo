@@ -210,6 +210,11 @@ trait KrylovOps:
         matrix."""
         ...
 
+    def symmetric(mut self, n: Int, a: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises -> Bool:
+        """The symmetric n x n a = v diag(w) v^T, w (n words) ascending, eigenvector c in column c of v (n x n words):
+        the library's one dense symmetric eigensolver on this column (lane w830). False: it did not converge."""
+        ...
+
     def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
         """The n x k complex answer at host address `dst` from the rows of re and im (k x n each), each vector turned so
         that its entry of largest magnitude is real and positive."""

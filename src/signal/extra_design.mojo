@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SINGLE FILTERS AND SMALL FORMS OF scipy.signal (lane w804, 2026-12-23): iirnotch, iirpeak, iircomb, gammatone,
 band_stop_obj and abcd_normalize: host float64 arithmetic on a filter's own few numbers, every product pinned
-(signal/sig_math.mojo), so the bits are the same everywhere; their schema rows say "cpu" and a call that names the GPU is
-refused. czt_points, the points of the CZT and ZoomFFT objects and firwin_2d answer as many numbers as are asked for: one
+(signal/sig_math.mojo), so the bits are the same everywhere; no array of data is involved, so they answer under either
+device word. czt_points, the points of the CZT and ZoomFFT objects and firwin_2d answer as many numbers as are asked for: one
 launch on the library's column (signal/more_cells.mojo MC_ROOT .. MC_RADIAL). No function here takes a signal.
 
 SciPy 1.18.1's formulas, order of checks and words. CARE: once per call. No state."""

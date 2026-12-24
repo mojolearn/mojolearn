@@ -14,6 +14,7 @@ order (x, y, row) is total) and then run the same statements
 from x_decomp.ops import FP, IP, ld, st, ldi, sti
 from x_linear.isotonic import iso_merge_passes, iso_fit_sorted
 from x_linear.isotonic import ISO_IP_ORDERED, iso_ordered_one, iso_pava_fill  # lane w550-a3a: isotonic_regression
+from x_linear.isotonic import ISO_ORDERED_POOLS, iso_pool_store, iso_pool_weight  # lane w830: SciPy's pools
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 
@@ -37,6 +38,38 @@ def _iso_sort_host(x: FP, y: FP, perm: IP, tmp: IP, nk: Int):
             iso_merge_passes(x, y, perm, tmp, lo, hi, 1)
     host_parallelize(_sort_chunk, tasks)
     iso_merge_passes(x, y, perm, tmp, 0, nk, chunk)
+
+
+def _iso_pools_host(n: Int, inc: Bool, fw: FP, iw: IP, res: FP):
+    """The pools of the ordered fit (x_linear/isotonic.mojo ISO_ORDERED_POOLS): counted per chunk of rows, then written
+    from each chunk's place, over the host's cores."""
+    var tasks = host_row_tasks(n, 4)
+    var chunk = (n + tasks - 1) // tasks
+    var places = List[Int32](length=tasks + 1, fill=Int32(0))
+    var at = IP(unsafe_from_address=Int(places.unsafe_ptr()))
+
+    def _count(task: Int) {imm n, imm inc, imm fw, imm iw, imm at, imm chunk}:
+        var c = 0
+        for j in range(task * chunk, min(task * chunk + chunk, n)):  # native data loop (one task's rows)
+            if iso_pool_weight(j, n, inc, fw, iw) > Float32(0):
+                c += 1
+        sti(at, task + 1, c)
+
+    host_parallelize(_count, tasks)
+    for t in range(tasks):  # small-loop(the tasks' counts)
+        places[t + 1] += places[t]
+
+    def _write(task: Int) {imm n, imm inc, imm fw, imm iw, imm at, imm res, imm chunk}:
+        var to = ldi(at, task)
+        for j in range(task * chunk, min(task * chunk + chunk, n)):  # native data loop (one task's rows)
+            var weight = iso_pool_weight(j, n, inc, fw, iw)
+            if weight > Float32(0):
+                iso_pool_store(to, j, n, weight, res)
+                to += 1
+
+    host_parallelize(_write, tasks)
+    res.bitcast[Int32]().unsafe_store(3 * n, places[tasks])
+    _ = len(places)  # the tasks read it through its address
 
 
 def isotonic_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
@@ -67,6 +100,8 @@ def isotonic_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
             for j in range(task * ochunk, min(task * ochunk + ochunk, n)):
                 st(res, j, ld(fw, n + j))
         host_parallelize(_ordered_out, otasks)
+        if ldi(ip, ISO_IP_ORDERED) == ISO_ORDERED_POOLS:
+            _iso_pools_host(n, ldi(ip, 0) != 0, fw, iw, res)
         return
     var perm = iw + n
     var tmp = iw + 2 * n

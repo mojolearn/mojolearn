@@ -16,6 +16,7 @@ from spectral.krylov_cells import (
 )
 from spectral.krylov_small import f32_words, krylov_eigen, krylov_schur
 from x_decomp.cells import F32Ptr
+from x_decomp.eigh_ops_host import eigh_op_sym_host
 from x_decomp.lanczos_step import lz_break_word
 
 
@@ -133,6 +134,12 @@ struct KrylovHostOps(KrylovOps):
 
     def eigen(mut self, n: Int, t: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises:
         krylov_eigen[False](n, t, w, v)
+
+    def symmetric(mut self, n: Int, a: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises -> Bool:
+        var status = eigh_op_sym_host(f32_words(a), f32_words(w), f32_words(v), n)
+        _ = len(a)  # read and written through their addresses above
+        _ = len(v)
+        return status == 0
 
     def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
         var slices = (n + KRY_PEAK_BLOCK - 1) // KRY_PEAK_BLOCK

@@ -6,11 +6,10 @@ one instance per column, for core/schema/functions/signal_extra.json. The reques
 5, lists at addresses 6 .. 10, the window's text at 11, words from int 70, floats); each function's words are named where it
 reads them.
 
-WHERE EACH IS SERVED: signal/extra_design.mojo (single filters and small forms: a filter's own few numbers, on the host, whose
-schema rows say "cpu"; the points of a transform and a filter of two dimensions, on the column), signal/dual_window.mojo (a
-window's own numbers, on the host, "cpu" too),
-signal/line_run.mojo (spline filters, smoother, ridge peaks, synchrony: on the column), signal/lti_fn.mojo (the responses of
-discrete systems: on the column). CARE: once per call. No state."""
+WHERE EACH IS SERVED: signal/extra_design.mojo (single filters and small forms: a filter's own few numbers, no array of data,
+on the host whatever device is given; the points of a transform and a filter of two dimensions, on the column),
+signal/dual_window.mojo (a window's dual: on the column), signal/line_run.mojo (spline filters, smoother, ridge peaks,
+synchrony: on the column), signal/lti_fn.mojo (the responses of discrete systems: on the column). CARE: once per call. No state."""
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_floats, fn_ints, fn_is_integer, fn_shape_text,
     fn_text,
@@ -243,7 +242,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == SE_PLACE_POLES:
         return place_poles(a, q, f)
     if operation == SE_CLOSEST_DUAL:
-        return closest_dual(a, q)
+        return closest_dual[DEVICE](a, q)
     if operation >= SF_FIRST:
         return short_time[DEVICE](operation, a, q, f)
     # firwin_2d: lists 0 hsize, 1 fc; float 1 fs (word 0 given, float 0); words 1 circular, 2 pass_zero, 3 scale

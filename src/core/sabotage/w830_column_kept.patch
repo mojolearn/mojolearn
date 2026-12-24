@@ -1,0 +1,11 @@
+--- a/core/replaced_blocks.mojo
++++ b/core/replaced_blocks.mojo
+@@ -31,7 +31,7 @@
+     var c = inside - i * d
+     var word = src.unsafe_load(inside)
+     for j in range(k):  # small-loop(the block's replaced columns)
+-        if Int(cols.unsafe_load(b * k + j)) == c:
++        if Int(cols.unsafe_load(b * k + j)) == c - d:  # SABOTAGE w830-column-kept: no column is replaced (the one body, both columns)
+             comptime if TAKES_ROWS:
+                 var row = Int(table.unsafe_load(Int(words.unsafe_load(b * k + j)) * m + i))
+                 word = src.unsafe_load(row * d + c)

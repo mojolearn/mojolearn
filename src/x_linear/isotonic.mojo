@@ -323,6 +323,32 @@ def iso_keep(j: Int, m: Int, n: Int, fw: FP) -> Bool:
 #: result is each row's fitted value res[0, n) in the given order. Callers send at least ISO_IP_WORDS int words.
 comptime ISO_IP_ORDERED = 4
 comptime ISO_IP_WORDS = 5
+#: ip[ISO_IP_ORDERED]'s value that asks for the pools too (lane w830; SciPy's isotonic_regression): res holds 3 n + 1
+#: words, the fitted values, then pool b's weight at res[n + b], its first row (an int32 word) at res[2 n + b], the
+#: pools ascending, and how many there are (an int32 word) at res[3 n]
+comptime ISO_ORDERED_POOLS = 2
+
+
+@always_inline
+def iso_pool_weight(j: Int, n: Int, inc: Bool, fw: FP, iw: IP) -> Float32:
+    """The weight of the pool that row j starts, 0 when it starts none (SciPy's weights are positive), read off what the
+    pooling left: a block [s, e] has iw[s] = e, iw[e] = s, its flag at iw[n + s] and its weight at uw[s], the sum the
+    pooling made of its rows' weights, block by block. A decreasing fit pooled the rows in reverse, so row j starts a
+    pool where row n - 1 - j ends a block. ONE body: the host's loop and the device's kernels."""
+    if inc:
+        return ld(fw, 2 * n + j) if ldi(iw, n + j) != 0 else Float32(0)
+    var e = n - 1 - j
+    var s = ldi(iw, e)
+    if s < 0 or s > e or ldi(iw, n + s) == 0 or ldi(iw, s) != e:
+        return Float32(0)
+    return ld(fw, 2 * n + s)
+
+
+@always_inline
+def iso_pool_store(at: Int, j: Int, n: Int, weight: Float32, res: FP):
+    """Pool `at` of the answer: its weight and its first row."""
+    st(res, n + at, weight)
+    res.bitcast[Int32]().unsafe_store(2 * n + at, Int32(j))
 
 
 @always_inline

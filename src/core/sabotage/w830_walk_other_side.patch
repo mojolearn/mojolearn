@@ -1,0 +1,11 @@
+--- a/core/tree_walk_average.mojo
++++ b/core/tree_walk_average.mojo
+@@ -51,7 +51,7 @@
+             if features.unsafe_load(j) == column.unsafe_load(at):
+                 own = j
+         if own >= 0:
+-            var goes_left = grid.unsafe_load(g * nf + own) <= threshold.unsafe_load(at)
++            var goes_left = grid.unsafe_load(g * nf + own) > threshold.unsafe_load(at)  # SABOTAGE w830-walk-other-side: the grid point takes the other side (the one body, both columns)
+             nodes.unsafe_store(at_stack + held, Int32(child if goes_left else child + 1))
+             parts.unsafe_store(at_stack + held, part)
+             held += 1

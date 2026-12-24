@@ -47,6 +47,8 @@ from core.prep_entry_table import xp_transport_call
 from std.memory import bitcast
 from core.transport_abi import (
     XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
+    XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
+    XP_DEV_TAKE_ROWS,
 )
 from core.fold_x_word import fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -245,6 +247,84 @@ def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int
                           [src.data, src.rows, src.cols, len(cols), dst.data, dst.cols, offset, 1 if scale else 0,
                            bits])
     _ = len(cols)  # read through its address above
+
+
+# ---- permutation_importance's and partial_dependence's array work on the device (lane w830; x_prep/
+# inspection_device.mojo): each one store call per batch of blocks
+
+
+def member_handoff_shuffles(route: DeviceRoute, m: Int, repeats: Int, seed: UInt64, stream: Int) raises -> MemberHandoff:
+    """A fresh slot of repeats x m int32 row numbers, each repeat shuffling the one before (stream `stream` + repeat of
+    `seed`). The caller frees it."""
+    var h = member_handoff_new(route, repeats, m)
+    try:
+        _ = xp_transport_call(h.store, XP_DEV_SHUFFLES, List[Int](),
+                              [h.slot, m, repeats, Int(bitcast[DType.int64](seed)), stream])
+    except error:
+        member_handoff_free(h)
+        raise error^
+    return h^
+
+
+def member_handoff_replaced(src: MemberHandoff, dst: MemberHandoff, cols: List[Int32], words: List[UInt32], k: Int,
+                            count: Int, table: Int) raises:
+    """`count` copies of `src`'s rows into `dst`, `k` columns of each replaced (core/replaced_blocks.mojo): by the
+    float32 bits in `words`, or, with `table` the slot of `member_handoff_shuffles` (-1: none), by the rows of the
+    repeat `words` names."""
+    var lists: List[Int] = [Int(cols.unsafe_ptr()), Int(words.unsafe_ptr())]
+    _ = xp_transport_call(src.store, XP_DEV_REPLACED, lists,
+                          [src.slot, src.rows, src.cols, dst.slot, k, count, table])
+    _ = len(cols)  # read through their addresses above
+    _ = len(words)
+
+
+def member_handoff_sorted(src: MemberHandoff, col: Int, mut distinct: Int, mut numbers: Int) raises -> MemberHandoff:
+    """A fresh slot of 2 x rows words: `src`'s column `col` ascending (missing values last), then its distinct values;
+    how many are distinct and how many are numbers. The caller frees it."""
+    var said = List[Int64](length=2, fill=Int64(0))
+    var info: List[Int] = [Int(said.unsafe_ptr())]
+    var h = MemberHandoff()
+    h.store = src.store
+    h.rows = 2 * src.rows
+    h.cols = 1
+    h.slot = xp_transport_call(src.store, XP_DEV_SORTED, info, [src.slot, src.rows, src.cols, col])
+    distinct = Int(said[0])
+    numbers = Int(said[1])
+    return h^
+
+
+def member_handoff_part(h: MemberHandoff, first: Int, count: Int) raises -> List[Float32]:
+    """Words [first, first + count) of the slot on the host (a carrier's own answer, not a step's input)."""
+    var out = List[Float32](length=count, fill=Float32(0))
+    var at: List[Int] = [Int(out.unsafe_ptr())]
+    _ = xp_transport_call(h.store, XP_DEV_READ_PART, at, [h.slot, first, count])
+    return out^
+
+
+def member_handoff_rows(src: MemberHandoff, rows: List[Int64]) raises -> MemberHandoff:
+    """A fresh slot of `src`'s rows `rows`, gathered on the device (XP_DEV_TAKE_ROWS). The caller frees it."""
+    var h = MemberHandoff()
+    h.store = src.store
+    h.rows = len(rows)
+    h.cols = src.cols
+    var at: List[Int] = [Int(rows.unsafe_ptr())]
+    h.slot = xp_transport_call(src.store, XP_DEV_TAKE_ROWS, at, [src.slot, src.cols, len(rows)])
+    _ = len(rows)  # read through its address above
+    return h^
+
+
+def member_device_averages(route: DeviceRoute, values: Int, weights: Int, n: Int, cols: Int, take: Int, outs: Int,
+                           count: Int, dst: Int) raises:
+    """core/row_averages.mojo `row_averages_host` on `route`'s device."""
+    var at: List[Int] = [values, weights, dst]
+    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_AVERAGES, at, [n, cols, take, outs, count])
+
+
+def member_device_tree_walk(route: DeviceRoute, a: List[Int], trees: Int, nodes: Int, width: Int, nf: Int, points: Int,
+                            cap: Int, divisor: UInt64) raises:
+    """core/tree_walk_average.mojo `tree_walk_host` on `route`'s device; a[9] the answer's address."""
+    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_TREE_WALK, a,
+                          [trees, nodes, width, nf, points, cap, Int(bitcast[DType.int64](divisor))])
 
 
 def member_identity_columns(k: Int) -> List[Int32]:

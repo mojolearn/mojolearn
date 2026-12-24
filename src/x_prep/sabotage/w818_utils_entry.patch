@@ -21,11 +21,3 @@ diff --git a/x_prep/utils_fn_entry.mojo b/x_prep/utils_fn_entry.mojo
 -    prep_program_stage(p.prog.program, _OP_MATMUL, m * n, u, k, 1, v, n, 1, to, n, k, -1, -1)
 +    prep_program_stage(p.prog.program, _OP_MATMUL, m * n, u, 1, k, v, n, 1, to, n, k, -1, -1)  # SABOTAGE w818-utils-entry: a read by columns
      var ran = p.run()
-@@ -1263,5 +1263,5 @@
-                 if columns and (c == one or c == two):
--                    c = two if c == one else one
-+                    c = one  # SABOTAGE w818-utils-entry: both columns are the first
-                 minor[at] = Int32(c)
--                places[at] = Int(held.pos[e]) if len(held.pos) > 0 else e
-+                places[at] = at  # SABOTAGE w818-utils-entry: the values stay where they were
-                 at += 1
