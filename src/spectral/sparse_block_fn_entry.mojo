@@ -36,6 +36,9 @@ the same solver twice, B = Q diag(d) Q^T, T = Q diag(d)^(-1/2), (T^T A T) Z = Z 
 (the symmetric form of LAPACK's reduction; the kit has no triangular factor of a device matrix). No histories, as
 SciPy.
 
+THE SIGN. Each eigenvector is answered with its entry of largest magnitude positive, the convention eigsh and svds have
+here, so that the answer is one vector and not one of two; SciPy answers whichever sign its eigensolver gave.
+
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing."""
 from core.entry_table import EntryRef, entry_ref_call
 from core.fn_entry_kit import (
@@ -214,10 +217,25 @@ def _lobpcg_dense(a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut f
         var index = _index_row(kit, columns)
         var values = kit.take_cols_m(w, index, k)
         var vectors = kit.take_cols_m(v, index, k)
+        var signs = kit.absmax_signs(vectors, True)
+        var signed = kit.ew(OP_MUL, vectors, signs)
         _kit_words(kit, values, fields.alloc(0, [k]))
-        _kit_words(kit, vectors, fields.alloc(1, [n, k]))
+        _kit_words(kit, signed, fields.alloc(1, [n, k]))
         _ = len(held_a)  # read through their addresses by the kit above
         _ = len(held_b)
+    finally:
+        kit.close()
+
+
+def _positive_columns(a: FnIntPtr, vectors: Int, n: Int, k: Int) raises:
+    """Each of the k eigenvectors at host address `vectors` (n x k) with its entry of largest magnitude positive, on the
+    column's kit: the sign eigsh and svds give theirs here (SciPy leaves it to its eigensolver). Once per call."""
+    var kit = _kit(a)
+    try:
+        var given = kit.borrow(vectors, n, k)
+        var signs = kit.absmax_signs(given, True)
+        var signed = kit.ew(OP_MUL, given, signs)
+        _kit_words(kit, signed, vectors)
     finally:
         kit.close()
 
@@ -309,6 +327,7 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     _ = op_m^
     _ = len(xf.held)
     _ = len(y_held)
+    _positive_columns(a, vectors, n, k)
     _put_words(fields.alloc(0, [k]), answer.values, k)
     if q[_Q_VALUES_HISTORY] != 0:
         _put_words(fields.alloc(2, [answer.rows, k]), answer.lambda_history, answer.rows * k)
