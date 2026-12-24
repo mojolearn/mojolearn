@@ -15,6 +15,29 @@ the fronts decomposition/sparse_lu_cells.mojo eliminates, their places and the o
   3. The levels: a front comes after its children. The fronts of one level are independent: they are eliminated, and
      solved with, side by side.
 
+WHICH TREE, AND WHY IT HOLDS FOR EVERY PIVOT (lane w798's second reading, 2026-12-23). The tree is the COLUMN elimination
+tree, that of A^T A in the chosen column order, never that of A + A^T: with partial pivoting the tree of A + A^T is wrong
+as soon as a pivot leaves the diagonal (the 4 x 4 of the verify test `identity.fn-sparse-linalg-splu-sibling-pivot` has
+columns 0 and 1 as siblings in it, and column 1's pivot is a row that column 0's elimination filled). The argument, for any
+rows the pivoting takes:
+  (a) The columns of one row of A are neighbours of each other in the graph of A^T A, so they lie on one path of the tree
+      towards its root; the lowest of them is the row's first column, its `lead`.
+  (b) A row's entries stay on the path from its lead to the root. A step subtracts a pivot row p from a row r only when
+      both hold a number in the pivot column c; both paths pass through c and are one path above it, so what p adds to r
+      lies on r's own path. By induction over the steps this holds whatever rows were the pivots.
+  (c) So a row that holds a number in column k when k is eliminated has its lead in k's subtree. It began in the front of
+      its lead and, while it was no pivot, was handed up front by front: it is in k's front. Every candidate is there with
+      all its steps taken (a row is changed only by pivot rows of fronts it lies in): no pivot is outside its front, none
+      is delayed, and nothing is summed from two children into one entry.
+  (d) A front's columns are the union of the entries of the rows of A whose lead is in its subtree, from its first pivot
+      on: by (b) every number a row of the front can hold. This is the structure of the Cholesky factor of A^T A, which
+      bounds L and U under every row exchange (George and Ng 1985, 1987; Gilbert and Ng 1993).
+  (e) The columns of a subtree T hold numbers in the rows that lead in T alone. A front with fewer rows than pivots has
+      |T| columns in fewer than |T| rows: singular whatever the values (`singular`). Otherwise the rows the roots are
+      left with are none (n rows, n pivots), and a column whose candidates are all zero is a zero pivot, found by the
+      cells: a matrix singular by its values.
+The price of (c) is the size: a front is rows x columns of the bound (d), which can be far more than the factors hold.
+
 NO PIVOT IS EVER DELAYED. A front's rows are every row that can hold a number in one of its pivot columns: the rows of A
 that start there and all the rows its children did not use. So a pivot row never lies outside the front, a child's update
 is whole rows, copied to rows of the parent that nothing else writes, and there is no sum to assemble.
@@ -22,7 +45,9 @@ is whole rows, copied to rows of the parent that nothing else writes, and there 
 The numbers are structural, so the storage is fixed before a pivot is known. A matrix with a zero row or column, or with
 fewer rows than some of its columns need, is singular whatever its values (`singular`). One whose fronts would hold more
 than `most` words (a row of A with an entry in most columns makes every front as wide as A) is `wide`: the caller factors
-it by columns, in the storage its factors take.
+it by columns, in the storage its factors take, on the tree made here (`LuPlan.tree`: it is not made twice). WHICH WAY is
+decided by the structure of A and the ordering alone, the count of words of (d) against `most`: never by a value, a
+device or a size chosen for a test, so it is the same on every column of the library.
 
 permc_spec='NATURAL' answers the columns in their own order (perm_c the identity, as SciPy's): the postorder only
 renumbers independent columns, so the factors of the order as given are these with their rows and columns renamed
@@ -103,6 +128,8 @@ struct LuPlan(Movable):
     var factors: Int  # words of the factors gathered
     #: the column of L and U each pivot column is answered as
     var label: List[Int32]
+    #: `wide`: the tree the plan was made on, for the factorization by columns (else of no column)
+    var tree: ColumnTree
 
     def __init__(out self) raises:
         self.n = 0
@@ -119,6 +146,7 @@ struct LuPlan(Movable):
         self.values = 0
         self.factors = 0
         self.label = List[Int32]()
+        self.tree = ColumnTree(0)
 
     def column(self, k: Int) -> Int:
         """The column of A at pivot column k."""
@@ -256,6 +284,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
     while j < n:
         if len(lists) > _MOST_LISTED:
             plan.wide = True
+            swap(plan.tree, tree)
             return plan^
         var end = relaxed[j] if relaxed[j] >= 0 else j
         var found = List[Int32]()
@@ -319,6 +348,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
             level[p] = max(level[p], level[g] + 1)
     if words > most:
         plan.wide = True
+        swap(plan.tree, tree)
         return plan^
     # the schedule: by level, the small fronts first, the large ones by descending pivots
     var small = List[List[Int]]()
