@@ -478,7 +478,7 @@ def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
         if code == ROOT_NO_STEP:
             raise Error("RuntimeError: " + _method_word(method)
                         + ": the Jacobian approximation gave a step that is zero or not finite")
-        if code != 1 and s.iterations == 0:
+        if code != 1 and (s.iterations == 0 or s.limit <= s.iterations):  # (with `iter` the solve ends after that many)
             raise Error("RuntimeError: " + _method_word(method) + ": no convergence within " + String(s.limit)
                         + " iterations")
     var fields = List[ResultArray]()

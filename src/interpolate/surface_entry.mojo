@@ -18,7 +18,7 @@ from interpolate.admit import (
 )
 from interpolate.curve_run import close_ring, curves_through
 from interpolate.run import InterpRun
-from interpolate.spline_entry import check_differentiable
+from interpolate.spline_entry import _put_int, check_differentiable
 from interpolate.spline_run import not_a_knot, spline_through
 from interpolate.surface_cells import POLE_FLAT, POLE_SMOOTH, POLE_VALUE
 from interpolate.surface_run import (
@@ -120,10 +120,6 @@ def _surface_fields(residual: Bool) -> FnResult:
         names.append(String("fp"))
         kinds.append(FN_F64)
     return FnResult(names^, kinds^)
-
-
-def _put_int(mut fields: FnResult, which: Int, value: Int) raises:
-    FnIntPtr(unsafe_from_address=fields.alloc(which, List[Int]()))[0] = value
 
 
 def _answer(made: Surface, kx: Int, ky: Int, residual: Bool) raises -> FnResult:

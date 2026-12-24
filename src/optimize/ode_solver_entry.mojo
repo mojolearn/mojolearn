@@ -17,6 +17,7 @@ read by its own `ivp_plan`, with these words in place of what a solver has not:
   ints  73  the status (0 running, 1 finished, -1 failed); 84, 85, 17 nfev, njev, nlu so far
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work."""
 from checks.numerics import _nd_nan
+from core.fn_entry_kit import field_f64
 from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_mint
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -64,9 +65,7 @@ def _one(a: F5IntPtr, q: F5IntPtr, k: Int, name: String) raises -> Float64:
 
 
 def _time(name: String, value: Float64) -> ResultArray:
-    var field = f5_field(name, MEMBER_F64, List[Int](), False)
-    _F64P(unsafe_from_address=f5_addr(field))[0] = value
-    return field^
+    return field_f64(name, value)
 
 
 def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[String]) raises -> IvpPlan:
@@ -94,9 +93,9 @@ def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[Stri
         if not (f[_F_MIN_STEP] >= 0.0):
             raise Error("ValueError: `min_step` must be nonnegative.")
         own.min_step = f[_F_MIN_STEP]
-    var plan = ivp_plan(F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
-                        F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), f, String(_WHERE), "fun", False, own, String(""),
-                        notices)
+    var own_a: F5IntPtr = addresses.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var own_q: F5IntPtr = ints.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var plan = ivp_plan(own_a, own_q, f, String(_WHERE), "fun", False, own, String(""), notices)
     _ = len(span) + len(addresses) + len(ints)  # read through the addresses above
     return plan^
 
@@ -208,9 +207,8 @@ def ode_solver_step(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
                 before_counts, counts, notices, result)
         return
     _answer(plan, plan.clock.at(record[0]), plan.clock.at(before[_FS_T]),
-            _state("y", Int(record.unsafe_ptr()) + 4, plan.n), status, nfev, njev, nlu, before, now, before_counts, counts,
+            opt_put("y", record, 1, [plan.n]), status, nfev, njev, nlu, before, now, before_counts, counts,
             notices, result)
-    _ = len(record)
 
 
 def ode_dense_output(a: F5IntPtr, q: F5IntPtr, result: Int) raises:

@@ -44,14 +44,14 @@ struct InterpRequest(Movable):
         for e in range(len(dims)):  # small-loop(the axes: at most 8)
             self.q[9 * k + 1 + e] = dims[e]
 
-    def addresses(self) -> FnIntPtr:
-        return FnIntPtr(unsafe_from_address=Int(self.a.unsafe_ptr()))
+    def addresses(mut self) -> FnIntPtr:
+        return self.a.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
 
-    def ints(self) -> FnIntPtr:
-        return FnIntPtr(unsafe_from_address=Int(self.q.unsafe_ptr()))
+    def ints(mut self) -> FnIntPtr:
+        return self.q.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
 
-    def floats(self) -> FnF64Ptr:
-        return FnF64Ptr(unsafe_from_address=Int(self.f.unsafe_ptr()))
+    def floats(mut self) -> FnF64Ptr:
+        return self.f.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
 
     def keep(self):
         """Named after the call that reads the words."""

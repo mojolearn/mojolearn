@@ -16,7 +16,7 @@ from interpolate.admit import (
 )
 from interpolate.alias_entry import InterpRequest
 from interpolate.curve_run import CurveAnswer, CurveJob, close_ring, curves_on_knots, curves_through, knots_of_rounds
-from interpolate.spline_entry import fn_make_interp_spline
+from interpolate.spline_entry import _put_int, fn_make_interp_spline
 from interpolate.spline_run import circle_knots, close_to, not_a_knot, sites_determine
 
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
@@ -148,7 +148,7 @@ def _spline_answer(t: List[Float64], c: List[Float64], shape: List[Int], k: Int,
     var made = FnResult(names^, kinds^)
     ip_write(made, 0, t, ip_one(len(t)))
     ip_write(made, 1, c, shape)
-    FnIntPtr(unsafe_from_address=made.alloc(2, List[Int]()))[0] = k
+    _put_int(made, 2, k)
     return made^
 
 

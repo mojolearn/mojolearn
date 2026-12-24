@@ -45,9 +45,7 @@ def fn_floater_hormann_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     run.put(0, rising^)
     run.put(2 * n, List[Float64](length=1, fill=scale))
     run.run[IC_RATIONAL](n, 2 * (d + 1) * (d + 1), InterpArgs(0, 0, n, 2 * n, n, d))
-    var made = List[Float64](length=n, fill=0.0)
-    run.take(n, n, Int(made.unsafe_ptr()))
-    run.finish()
+    var made = run.values(n, n)
     var fields = ip_field(String("wi"))
     var dst = FnF64Ptr(unsafe_from_address=fields.alloc(0, ip_one(n)))
     for k in range(n):  # PACK: the weights in the points' own order

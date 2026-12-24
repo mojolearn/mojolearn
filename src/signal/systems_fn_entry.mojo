@@ -118,8 +118,8 @@ def _call(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, discrete: Bool) raises -> _Call
     return made^
 
 
-def _at(values: List[Int]) -> FnIntPtr:
-    return FnIntPtr(unsafe_from_address=Int(values.unsafe_ptr()))
+def _at(mut values: List[Int]) -> FnIntPtr:
+    return values.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
 
 
 def _responded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -225,7 +225,8 @@ def _stepped(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     call.q[71] = fn_word_int(q, _W + _W_ALPHA)
     call.f[0] = f[0]
     call.f[1] = f[1]
-    var made = to_discrete(_at(call.a), _at(call.q), FnF64Ptr(unsafe_from_address=Int(call.f.unsafe_ptr())))
+    var numbers: FnF64Ptr = call.f.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var made = to_discrete(_at(call.a), _at(call.q), numbers)
     _ = len(call.a) + len(call.q) + len(call.f)
     for k in range(len(made.fields)):  # small-loop(the form's fields)
         if made.fields[k].name == "num" and made.fields[k].rows == 1:  # one output: a vector, as the class holds it
