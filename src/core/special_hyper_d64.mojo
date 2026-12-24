@@ -8,7 +8,8 @@ THE SERIES (`_series`) is summed in double words (core/dd_words.mojo), so a sum 
 still answers a float64. It serves where the largest term is below exp(35) of the sum; elsewhere another route does:
 
   1F1(a; b; x)  x < 0: Kummer's exp(x) 1F1(b - a; b; -x), so the argument is positive. A whole a <= 0: the recurrence in the
-                degree. x >= 50 and (|a| + |b - a| + 1)^2 <= 2 x: the asymptotic series (DLMF 13.7.1). a < 0 with -a x > 300
+                degree. x >= 50, s^2 <= 2 x and s log x <= x - 40, s = |a| + |b - a| + 1: the asymptotic series (DLMF 13.7.1),
+                whose smallest term is below exp(-40) there. a < 0 with -a x > 300
                 and x < 8 |a| (b > 0): the recurrence in a (13.3.1), downward from the first a the series serves, in double
                 words. The same region with a < b < 0: from two orders above 1 the recurrence in b (13.3.2) downward, in double
                 words. Else the series: for a negative b above a its largest terms are of one sign.
@@ -52,6 +53,7 @@ comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 #: a term of an asymptotic series below it may be its smallest: the sum ends there
 comptime _LOOSE = bitcast[DType.uint64](Float64(1.0e-10))
 comptime _30 = bitcast[DType.uint64](Float64(30.0))
+comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
 comptime _50 = bitcast[DType.uint64](Float64(50.0))
 comptime _70 = bitcast[DType.uint64](Float64(70.0))
 comptime _100 = bitcast[DType.uint64](Float64(100.0))
@@ -239,7 +241,8 @@ def _kummer(a: D64, b: D64, x: D64) -> SIMD[DType.uint64, 2]:
         var pair = px_laguerre_pair(dto_int(dneg(a)), b, x)
         return SIMD[DType.uint64, 2](pair[0], dmul(pair[2], _LOG_SCALE))
     var size = dadd(dadd(dabs(a), dabs(dsub(b, a))), D64_ONE)
-    if dge(x, _50) and dle(dmul(size, ddiv(size, x)), D64_TWO):
+    # (the smallest term is about exp(size log x - x): below the last place where the logarithm leaves 40 of x)
+    if dge(x, _50) and dle(dmul(size, ddiv(size, x)), D64_TWO) and dge(dsub(x, _FORTY), dmul(size, dlog(x))):
         return _kummer_far(a, b, x)
     if dlt(a, D64_ZERO) and _is_alternating(a, x) and (dgt(b, D64_ZERO) or dlt(a, b)):
         var down = _kummer_down(a, b, x) if dgt(b, D64_ZERO) else _kummer_low(a, b, x)

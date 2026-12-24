@@ -1,8 +1,8 @@
 diff --git a/core/special_hyper_z64.mojo b/core/special_hyper_z64.mojo
 --- a/core/special_hyper_z64.mojo
 +++ b/core/special_hyper_z64.mojo
-@@ -106,3 +106,3 @@
-             by = dd_mul(by, dd_two_sum(b, at))
+@@ -117,3 +117,3 @@
+                 return Eight(sr[0], si[0], dr[0], di[0], dmul(dfrom_int(taken), _LOG_SCALE), D64_ZERO, D64_ZERO, D64_ZERO)
 -        by = dd_div(by, dd_mul_d(dd_two_sum(c, at), next))
 +        by = dd_div(by, dd_mul_d(dd_two_sum(c, next), next))  # SABOTAGE w792-complex-hypergeometric: the lower parameter one on
          var re = dd_add(dd_mul_d(tr, z[0]), dd_neg(dd_mul_d(ti, z[1])))
