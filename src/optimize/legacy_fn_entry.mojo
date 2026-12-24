@@ -8,7 +8,8 @@ bracket runs the scalar minimizers' own search (optimize/scalar_body.mojo `opt_b
 programs optimize/rules_fn_run.mojo.
 
 The function, and the constraints of fmin_slsqp, are UserObjectives; the derivatives are the programs' own, exact, so
-fprime takes None or True and epsilon, approx_grad and epsfcn change nothing.
+fprime takes None or a bool and epsilon, approx_grad and epsfcn change nothing; but fmin_ncg's epsilon is the step of its
+Hessian products, which are differences of the exact gradient.
 
 THE REQUEST (optimize/search_request.mojo): array 0 x0, then the function's; ints 78 full_output, 84 maxiter and 85 maxfun
 (-1: None); floats in the signature's order."""
@@ -38,7 +39,7 @@ comptime _I_MAXITER = S_OWN
 comptime _I_MAXFUN = S_OWN + 1
 comptime _I_M = S_OWN + 2      # fmin_l_bfgs_b's m, fmin_tnc's maxCGit
 comptime _I_MAXLS = S_OWN + 3
-comptime _I_NORM = S_OWN + 4   # fmin_bfgs, fmin_cg: norm was given (else inf)
+comptime _I_NORM = S_OWN + 4   # fmin_bfgs, fmin_cg: norm was given (else inf); fmin_ncg: epsilon was
 
 
 struct _Older(Movable):
@@ -171,9 +172,11 @@ def fmin_cg_run(call: SearchCall) raises:
 
 
 def fmin_ncg_run(call: SearchCall) raises:
-    """Floats 0 avextol, 3 c1, 4 c2."""
+    """Floats 0 avextol, 1 epsilon, 3 c1, 4 c2; int 88 epsilon given."""
     var o = _Older(call)
     o.solve.option("xtol", call.f[0])
+    if call.q[_I_NORM] != 0:  # the step of the Hessian's products, which are differences of the gradient
+        o.solve.option("eps", call.f[1])
     o.solve.option("c1", call.f[3])
     o.solve.option("c2", call.f[4])
     o.limit(call, _I_MAXITER, "maxiter")
