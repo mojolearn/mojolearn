@@ -232,6 +232,13 @@ INDIRECT = {
     # lane w740 (the other solvers of sparse.linalg have a lane each, algos/sparse-linalg-*)
     "mojolearn.sparse.linalg.eigsh": ("classical2/spectral-embedding", "the spectral family's restarted Lanczos "
                                       "iteration, SpectralEmbedding's eigenvectors inside its fit"),
+    # lane w811: both run on the Krylov solvers' operations, whose cost gmres' lane times
+    "mojolearn.sparse.linalg.lobpcg": ("algos/sparse-linalg-gmres", "the sparse matrix-vector product and the matrix "
+                                       "products of a basis with a few vectors, the operations gmres' lane times, "
+                                       "on a block of 3 k vectors an iteration (spectral/lobpcg_block.mojo)"),
+    "mojolearn.sparse.linalg.funm_multiply_krylov": ("algos/sparse-linalg-gmres", "gmres' own Arnoldi step, "
+                                                     "restart_every_m of them a cycle, and one small dense matrix "
+                                                     "function a cycle (spectral/funm_krylov.mojo)"),
     # lane w786 (spsolve and spsolve_triangular have a lane each, algos/sparse-linalg-*)
     "mojolearn.sparse.linalg.splu": ("algos/sparse-linalg-spsolve", "spsolve's factorization, then the factors packed"),
     "mojolearn.sparse.linalg.spilu": ("algos/sparse-linalg-spsolve", "spsolve's factorization with entries dropped at "

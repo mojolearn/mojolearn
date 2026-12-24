@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -1093,7 +1093,7 @@
+                 if inside:
+                     found = r
+                     break
+-        if found >= 0 and zeros != 0:
++        if found >= 0 and zeros != 0 and zeros == 0:  # SABOTAGE (w807-tsearch-side-not-lowest): the walk's own simplex
+             # on a side: every simplex with the corners the point is not across from holds it. The lowest of them, so a
+             # point on a shared side has one answer: the rows that hold the first such corner, ascending
+             var row = at.vert + found * dim

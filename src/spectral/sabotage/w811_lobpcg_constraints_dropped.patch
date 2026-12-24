@@ -1,0 +1,13 @@
+diff --git a/spectral/lobpcg_block.mojo b/spectral/lobpcg_block.mojo
+index 3fc8e75c3e..ed87549294 100644
+--- a/spectral/lobpcg_block.mojo
++++ b/spectral/lobpcg_block.mojo
+@@ -257,7 +257,7 @@ def _constrain[O: KrylovOps](mut ops: O, st: _Block, block: Int) raises:
+     var n = st.n
+     ops.product(LB_E, block, st.byr, k, st.size_y, n, OP_NT)
+     ops.product(LB_T, LB_E, LB_ZR, k, n, st.size_y, OP_NN)
+-    ops.cells[KC_SUB, 0, 0](block, 0, k * n, LB_T, 0, LB_T, 0)
++    ops.cells[KC_SUB, 0, 0](LB_T, 0, k * n, LB_T, 0, LB_T, 0)  # SABOTAGE w811-lobpcg-constraints-dropped: the part along Y is taken out of the scratch, not of the block, both columns
+ 
+ 
+ def _rows_image[O: KrylovOps](mut ops: O, of: Int, dst: Int, src: Int, first: Int, st: _Block, every: Bool) raises:

@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -980,7 +980,7 @@
+                 var bc = dadd(dadd(dmul(bx, cx), dmul(by, cy)), dmul(bz, cz))
+                 var ca = dadd(dadd(dmul(cx, ax), dmul(cy, ay)), dmul(cz, az))
+                 var under = dadd(D64_ONE, dadd(dadd(ab, bc), ca))
+-                total = dadd(total, dabs(dmul(D64_TWO, datan2_words(det, under))))
++                total = dadd(total, dabs(dmul(D64_ONE, datan2_words(det, under))))  # SABOTAGE (w807-sphere-area-half-angle)
+                 cx = bx
+                 cy = by
+                 cz = bz

@@ -1,7 +1,7 @@
 {
   "module": "spatial.distance",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.spatial.distance still absent): scipy.spatial.distance 1.18.1's directed_hausdorff, is_valid_dm, is_valid_y, num_obs_dm and num_obs_y.",
-  "note": "spatial/points_fn_entry.mojo spatial_points_fn_v1 (table mojolearn.spatial.points.v1), operations 3 to 7, float64 on the host's cores. directed_hausdorff's two indices are the lowest rows on a tie, where SciPy's depend on its shuffle.",
+  "note": "spatial/points_fn_entry.mojo spatial_points_fn_v1 (table mojolearn.spatial.points.v1), operations 3 to 7. directed_hausdorff is computed on the library's device, on float64 words (lane w807: spatial/points_cells.mojo hausdorff_fold); the checks of a distance matrix read it in float64 on the host's cores. directed_hausdorff's two indices are the lowest rows on a tie, where SciPy's depend on its shuffle.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

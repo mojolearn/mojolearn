@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -948,7 +948,7 @@
+         var leave = Int32(-1)
+         for c in range(dim):
+             var w = i32[at.vert + first * dim + c]
+-            if Int(w) != t:
++            if Int(w) != t and leave < 0:  # SABOTAGE (w807-sphere-ring-other-way): the lower other point is left
+                 leave = w
+         var last = first
+         _ = _walk[True](at, i32, first, Int32(t), Int32(-1), leave, begin, held, last)

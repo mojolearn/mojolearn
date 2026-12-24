@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -1064,7 +1064,7 @@
+                 elif s != own:
+                     var following = Int(i32[at.nbr + cur * dim + c])
+                     if following < 0:
+-                        found = -1
++                        found = cur  # SABOTAGE (w807-tsearch-outside-held): the simplex at the hull's side
+                     else:
+                         cur = following
+                     moved = True

@@ -1,0 +1,13 @@
+diff --git a/spectral/lobpcg_block.mojo b/spectral/lobpcg_block.mojo
+index 3fc8e75c3e..596f0f99db 100644
+--- a/spectral/lobpcg_block.mojo
++++ b/spectral/lobpcg_block.mojo
+@@ -317,7 +317,7 @@ def _prepare[O: KrylovOps](mut ops: O, st: _Block) raises -> List[Float32]:
+     var w = LB_R
+     if st.has_m:
+         # the preconditioner is applied to the active residuals
+-        _rows_image(ops, OF_M, LB_WB, LB_R, 0, st, False)
++        _rows_image(ops, OF_M, LB_WB, st.s_cur, 0, st, False)  # SABOTAGE w811-lobpcg-preconditioner-on-x: M is applied to X in place of the residuals, both columns
+         w = LB_WB
+     if st.size_y > 0:
+         _constrain(ops, st, w)

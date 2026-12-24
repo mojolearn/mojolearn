@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_points.mojo b/x_neighbors/hull_points.mojo
+--- a/x_neighbors/hull_points.mojo
++++ b/x_neighbors/hull_points.mojo
+@@ -485,7 +485,7 @@
+     the same words on every column. False when the interior point is not strictly inside the halfspace (dist is not
+     below 0) or the dual point is not finite."""
+     var row = i * (d + 1)
+-    var dist = half[row + d]
++    var dist = D64_ZERO  # SABOTAGE (w807-dual-offset-dropped): the halfspace's offset is left out
+     for c in range(d):
+         dist = dadd(dist, dmul(half[row + c], half[n * (d + 1) + c]))
+     var good = dlt(dist, D64_ZERO)

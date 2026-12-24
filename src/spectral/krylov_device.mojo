@@ -127,6 +127,7 @@ struct KrylovDeviceOps(KrylovOps):
     #: a one-word view of each word of W: where a dot product lands
     var slots: List[DeviceBuffer[DType.float32]]
     var ws: DeviceBuffer[DType.float32]
+    var ws_floats: Int  # the words of `ws` (`reserve` grows it)
     var staged: HostBuffer[DType.float32]  # `read`'s words
 
     def __init__(out self, ctx: DeviceContext, matrices: KrylovMatrices, sizes: List[Int], basis: Int) raises:
@@ -157,6 +158,7 @@ struct KrylovDeviceOps(KrylovOps):
         self.f = made^
         self.slots = views^
         self.ws = ctx.enqueue_create_buffer[DType.float32](floats)
+        self.ws_floats = floats
         self.staged = ctx.enqueue_create_host_buffer[DType.float32](KW_WORDS)
         ctx.synchronize()  # the matrix' host words may go
 
@@ -175,6 +177,13 @@ struct KrylovDeviceOps(KrylovOps):
         var av = self.f[a].copy()
         var bv = self.f[b].copy()
         _lz_gemm_into(self.ctx, dv, av, bv, self.ws, m, n, k, op)
+
+    def reserve(mut self, m: Int, n: Int, k: Int) raises:
+        # before the solve's first operation: no queued launch reads the workspace this replaces
+        var floats = identical_gemm_workspace_max_floats(m, n, k)
+        if floats > self.ws_floats:
+            self.ws = self.ctx.enqueue_create_buffer[DType.float32](floats)
+            self.ws_floats = floats
 
     def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         var y = self._ptr(dst, dst_at)

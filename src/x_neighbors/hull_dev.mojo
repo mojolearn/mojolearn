@@ -44,8 +44,8 @@ from x_neighbors.csgraph_run import (
     CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P, _F32P,
 )
 from x_neighbors.hull_points import (
-    HullPoints, HULL_FEW_TEXT, HULL_ORDER_SEED, facet_det_cell, foot_slot, gap_cell, mod_digit, mod_rank, point_cell,
-    tie_cell,
+    HullPoints, HULL_FEW_TEXT, HULL_ORDER_SEED, HULL_OUTSIDE_TEXT, dual_cell, facet_det_cell, foot_slot, gap_cell,
+    mod_digit, mod_rank, point_cell, tie_cell,
 )
 
 comptime HULL_DEVICE_DIM = 8
@@ -586,6 +586,14 @@ def hull_pair_kernel(
         lo.unsafe_store(t, dto_f32(dsub(v, dfrom_f32(h))))
 
 
+def hull_dual_kernel(n: Int32, d: Int32, half: _U64P, points: _U64P, flag: _I32P):
+    """A halfspace's dual point (`dual_cell`, lane w807); `flag` is set when the interior point is not inside one."""
+    var i = _gid()
+    if i < Int(n):
+        if not dual_cell(half, i, Int(d), Int(n), points):
+            flag.unsafe_store(0, Int32(1))
+
+
 def hull_order_kernel(n: Int32, seed: UInt32, wanted: Int32, one: _I32P, order: _I32P, mark: _I32P):
     """The point in place i of the fixed order, and whether it is taken (`wanted`: only where `one` is not 0)."""
     var i = _gid()
@@ -615,11 +623,33 @@ struct HullDevPoints(Movable):
     var powers: DeviceBuffer[DType.uint64]
     var turns: DeviceBuffer[DType.uint64]
 
-    def __init__(out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int) raises:
+    def __init__(
+        out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int, take: Int, dual: Bool
+    ) raises:
+        """`take`: how many of the points, the first ones, a hull is made of (`HullPoints.take`). `dual` (lane w807):
+        `points` holds n halfspaces of given + 1 words and the interior point, and the hull's points are their dual
+        points, made here, a thread a halfspace (`dual_cell`); refused in Qhull's words when the point is not inside
+        one."""
         var ctx = _dev_ctx()
         self.pts = HullPoints(n, given, lifted, pole)
+        self.pts.take = take
         var dim = self.pts.dim
-        self.points = transfer_upload_list[DType.uint64](ctx, points, n * given, n * given)
+        if dual:
+            var half = transfer_upload_list[DType.uint64](
+                ctx, points, n * (given + 1) + given, n * (given + 1) + given)
+            self.points = ctx.enqueue_create_buffer[DType.uint64](n * given)
+            var unset: List[Int32] = [Int32(0)]
+            var flag = transfer_upload_list[DType.int32](ctx, unset, 1, 1)
+            ctx.enqueue_function[hull_dual_kernel](
+                Int32(n), Int32(given), half.unsafe_ptr(), self.points.unsafe_ptr(), flag.unsafe_ptr(),
+                grid_dim=_blocks(n), block_dim=CSG_TPB)
+            var outside = _dev_word(ctx, flag, 0)  # (waits)
+            _ = half^
+            _ = flag^
+            if outside != 0:
+                raise Error(HULL_OUTSIDE_TEXT)
+        else:
+            self.points = transfer_upload_list[DType.uint64](ctx, points, n * given, n * given)
         self.near = ctx.enqueue_create_buffer[DType.uint64](n * dim)
         self.mant = ctx.enqueue_create_buffer[DType.int64](n * given)
         self.shift = ctx.enqueue_create_buffer[DType.int32](n * given)
@@ -699,20 +729,23 @@ def hull_device_facets(
     var primes_used = dev.pts.count
     var pole = Int32(dev.pts.pole)
     var first = List[Int32]()
-    var all_order = ctx.enqueue_create_buffer[DType.int32](n)
-    var taken = ctx.enqueue_create_buffer[DType.int32](n)
+    # the points a hull is made of are the first `take` (all of them but for `tsearch`'s queries: lane w807), in the
+    # fixed order of that many; `n` stays the number of the point at infinity
+    var take = dev.pts.take
+    var all_order = ctx.enqueue_create_buffer[DType.int32](take)
+    var taken = ctx.enqueue_create_buffer[DType.int32](take)
     ctx.enqueue_function[hull_order_kernel](
-        Int32(n), HULL_ORDER_SEED, Int32(1) if wanted else Int32(0), one.unsafe_ptr(), all_order.unsafe_ptr(),
-        taken.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
-    var used = n
+        Int32(take), HULL_ORDER_SEED, Int32(1) if wanted else Int32(0), one.unsafe_ptr(), all_order.unsafe_ptr(),
+        taken.unsafe_ptr(), grid_dim=_blocks(take), block_dim=CSG_TPB)
+    var used = take
     var d_order = all_order.copy()  # (the same buffer)
     if wanted:
-        var taken_at = _dev_scan(ctx, taken, n)
-        used = _dev_word(ctx, taken_at, n)
+        var taken_at = _dev_scan(ctx, taken, take)
+        used = _dev_word(ctx, taken_at, take)
         d_order = ctx.enqueue_create_buffer[DType.int32](max(used, 1))
         ctx.enqueue_function[hull_pack_kernel](
-            Int32(n), all_order.unsafe_ptr(), taken.unsafe_ptr(), taken_at.unsafe_ptr(), d_order.unsafe_ptr(),
-            grid_dim=_blocks(n), block_dim=CSG_TPB)
+            Int32(take), all_order.unsafe_ptr(), taken.unsafe_ptr(), taken_at.unsafe_ptr(), d_order.unsafe_ptr(),
+            grid_dim=_blocks(take), block_dim=CSG_TPB)
         ctx.synchronize()
         _ = taken_at^
     if used < given + 1:

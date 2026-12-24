@@ -48,6 +48,13 @@ from decomposition.member_admit_decomposition import member_admit_decomposition_
 # another family's coarse use of this unit's PCA ops table (lane untangle-classical: decomposition/seam_pca_ops.mojo, ids
 # core/seam_ids_decomp.mojo)
 from decomposition.pca_ops_unit import pca_ops_unit_answer
+# lane w811: one operation of this unit's linalg.matrix entry for sparse.linalg.funm_multiply_krylov's named function of
+# its projected matrix (seam 613, decomposition/seam_matrix_fn.mojo)
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.native_call_output import NativeCallOutput
+from core.native_descriptor_call import native_descriptor_call_spans
+from core.seam_ids_u3 import SEAM_MATRIX_FN
+from decomposition.matrix_fn_entry import linalg_matrix_fn_v1
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -61,6 +68,21 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if pca_ops_unit_answer(seam, pp, np, result):
         return
     if archive_unit_decomposition_answer(seam, aa, na, pp, np):
+        return
+    # lane w811 (id 613; core/seam_ids_u3.mojo's layout): once per restart cycle of a funm_multiply_krylov call, on this
+    # library's column
+    if seam == SEAM_MATRIX_FN:
+        var output = NativeCallOutput()
+        var answer = 0
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            answer = native_descriptor_call_spans(linalg_matrix_fn_v1[False], split_int(pp, np, 1),
+                split_int(aa, na, 0), split_int(pp, np, 2), split_int(aa, na, 1), split_int(pp, np, 3),
+                split_int(aa, na, 2), split_int(pp, np, 4), output)
+        else:
+            answer = native_descriptor_call_spans(linalg_matrix_fn_v1[True], split_int(pp, np, 1),
+                split_int(aa, na, 0), split_int(pp, np, 2), split_int(aa, na, 1), split_int(pp, np, 3),
+                split_int(aa, na, 2), split_int(pp, np, 4), output)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = answer
         return
     if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction (PCA, the XDecomp and manifold classes)
         split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_decomposition.mojo)
