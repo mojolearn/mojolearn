@@ -30,7 +30,9 @@ serial says why in its own file), and the packing of a sparse answer. EVERY NUMB
 says where its launches were made, and `_served` refuses an answer made elsewhere. THE RECORD of splu, spilu and
 factorized, their field `execution` (three int32, the same on every column, so no digest differs by the device): 1, the
 numbers were made on the device asked for; 1, the ordering and the elimination tree were made on the host's cores; the
-levels of the tree, each one round of independent work.
+levels of the tree, each one round of independent work. The calls without that field say it in a notice on a GPU library
+(core/host_ran.mojo): spsolve, inv, expm of a sparse array and norm's ord -2 of the ordering, splu_solve and
+spsolve_triangular of the rows' levels.
 
 SciPy 1.18.1's order of checks and its words are kept (scipy/sparse/linalg/_dsolve/linsolve.py, _norm.py, _onenormest.py,
 _matfuncs.py). A singular matrix: spsolve of a dense b warns 'Matrix is exactly singular' and answers NaN, every other
@@ -46,6 +48,7 @@ from core.fn_entry_kit import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_dtypes import MEMBER_I8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
@@ -124,6 +127,21 @@ def _served[DEVICE: Bool](ran: Int) raises:
             + ("GPU and ran on the CPU" if DEVICE else "CPU and ran on the GPU") + ": refused")
 
 
+def _ordered_here(mut fields: FnResult, who: String):
+    """On a GPU library, the call's notice that a factorization's ordering was made on the CPU (module note)."""
+    comptime if HOST_RAN_REPORTS:
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(who.copy(),
+            String("the ordering of the columns and the elimination tree"),
+            String("each pivot of the ordering follows the ones taken before it; every number is made on the device")))
+
+
+def _levelled_here(mut fields: FnResult, who: String):
+    """On a GPU library, the call's notice that a triangle's levels were found on the CPU (module note)."""
+    comptime if HOST_RAN_REPORTS:
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(who.copy(), String("the levels of the rows"),
+            String("a row's level follows the levels of the rows it reads; every number is made on the device")))
+
+
 def _single(x: SfArray, who: String) raises -> Bool:
     """The array's numbers are float32."""
     if not sp_given(x):
@@ -196,6 +214,7 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
         if n > 0 and k > 0:
             var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
             _served[DEVICE](lu.ran)
+            _ordered_here(fields, who)
             if lu.singular:
                 raise Error(LU_SINGULAR)
             solution = lu.solve_sparse(sides)
@@ -221,6 +240,7 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
         return
     var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
     _served[DEVICE](lu.ran)
+    _ordered_here(fields, who)
     if lu.singular:
         # SciPy: MatrixRankWarning, a UserWarning, and NaN
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("Matrix is exactly singular"))
@@ -427,6 +447,7 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         low = sp_turned(low)
         up = sp_turned(up)
     _served[DEVICE](factor_solve[DEVICE](low, up, perm_r, perm_c, turned, y, k))
+    _levelled_here(fields, who)
     _ = len(words)  # read by the upload the waits ended
     sp_words(y, n * k, dst, single)
 
@@ -457,6 +478,7 @@ def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnRe
     var ran = tri_solve[DEVICE](matrix, lower, unit, y, k)
     _ = len(words)  # read by the upload the wait ended
     _served[DEVICE](ran)
+    _levelled_here(fields, who)
     sp_words(y, n * k, dst, single)
 
 
@@ -477,6 +499,7 @@ def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
             raise Error(LU_SINGULAR)
         solution = lu.solve_sparse(sp_identity(n))
         _served[DEVICE](lu.ran)
+        _ordered_here(fields, who)
     sp_fields(fields, "Ainv", solution, single)
 
 
@@ -496,6 +519,8 @@ def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
             var ran = 0
             made = sp_expm[DEVICE](sp_admit(x, who), ran)
             _served[DEVICE](ran)
+            if n > 1:  # (a matrix of one number is factored by nothing)
+                _ordered_here(fields, who)
         sp_fields(fields, "expm", made, single)
         return
     if n > 0 and n > 2147483647 // n:
@@ -616,6 +641,8 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
         var ran = 0
         var value = singular_value[DEVICE](matrix^, order > 0.0, ran)
         _served[DEVICE](ran)
+        if order < 0.0:
+            _ordered_here(fields, who)
         _scalar(fields, "n", value)
         return
     if form != 1 or abs(order) == 2.0:
