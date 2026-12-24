@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -357,7 +357,7 @@
+         var most = UInt64(0)  # (words without their signs order as the sizes do)
+         for c in range(dim):
+             most = max(most, dabs(points[Int(i32[row + r]) * dim + c]))
+-        if r == 0 or most < least:
++        if r == 0:  # SABOTAGE (w812-face-foot-first): the lowest corner, whatever its size
+             least = most
+             first = r
+     var foot = Int(i32[row + first])

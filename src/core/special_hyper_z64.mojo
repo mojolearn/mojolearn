@@ -281,7 +281,8 @@ def _kummer_walk(a: D64, b: D64, z: Z64, first: D64) -> ZThree:
         if not done:
             break
         f = total
-        g = z_div(steep, step) if dgt(h, D64_ZERO) else g
+        if dgt(h, D64_ZERO):
+            g = z_div(steep, step)
         if last:
             return _word(f, e)
         reach = dadd(reach, h)

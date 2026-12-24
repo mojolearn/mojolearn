@@ -102,7 +102,7 @@ static int same_bits(double a, double b) { return memcmp(&a, &b, sizeof a) == 0;
 /* ABI 9 RANKS (lane P3-W1; spec 9.5): every array and dst is (rank, shape). The cases below and the generated ones
    keep the rows / cols form of their fixtures (cols 0: a vector); `ranked` gives the call its ranks and shapes: a
    vector rank 1 [rows], a matrix rank 2 [rows, cols]. */
-enum { FS_MAX_ARRAYS = 16 };
+enum { FS_MAX_ARRAYS = 32 }; /* neuralops.mpnn_backward's graph, network and gradient are 27 */
 typedef struct {
     int64_t ranks[FS_MAX_ARRAYS];
     int64_t extents[FS_MAX_ARRAYS][2];

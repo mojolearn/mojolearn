@@ -2349,6 +2349,14 @@ def check_aux_keys(gen, f, where, req):
             gen.problem(w, "address %d is no param's {\"address\": k} pack" % c["address"])
         req.take("address", c["keys"]["address"], "aux_keys[%d] keys" % k)
         int_target(gen, c["length"], w, req, "aux_keys[%d] length" % k)
+    # (lane w812: optimize.shgo lent its options' numbers and no keys, and its entry read a dict of nothing)
+    keyed = {c.get("address") for c in items if isinstance(c, dict)}
+    for p in f["params"]:
+        if isinstance(p, dict) and p.get("type") == "dict" and p.get("dict_keys") == "text":
+            for kind, index in gen.param_packs(p):
+                if kind == "address" and index not in keyed:
+                    gen.problem(where, "param %s lends a dict of text keys at address %d without its aux_keys"
+                                % (p.get("name"), index))
 
 
 def check_aux_exact(gen, f, where, req):

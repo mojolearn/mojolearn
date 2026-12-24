@@ -214,7 +214,7 @@ x_decomp table of the estimator's binding. NEW words:
     byte count of the radius text (`str(radius)`), its UTF-8 bytes from
     word [12] (lane mf-nbr6)
   LLE [4] method (0 standard, 1 ltsa, 2 hessian, 3 modified), [5] n_neighbors,
-    [6] n_components, [7] reg, [8] hessian_tol / modified_tol, [9] eigen_solver
+    [6] n_components, [7] reg, [8] hessian_tol ([16] modified_tol), [9] eigen_solver
     (0 dense, 1 auto, 2 arpack), [10] max_iter, [11] the Philox seed word, [12] the
     helper (default-mode) image's capability word (-1: the route's own image),
     [13] its ordered-LLE word, [14] its key; its entry is `route.second`
@@ -450,8 +450,11 @@ comptime XDECOMP_ISOMAP_PARAM_COUNT = 13  # plus the radius text's byte words (l
 #: 2 'kd_tree', 3 'ball_tree': the neighbours of that tree, cluster/neighbor_search.mojo), the word before the text
 comptime XDECOMP_ISOMAP_ALGORITHM_WORD = 12
 comptime XDECOMP_KIND_LLE = 17
-comptime XDECOMP_LLE_PARAM_COUNT = 16    # [12 .. 14] the helper image (lane mf-nbr6); [15] neighbors_algorithm
+comptime XDECOMP_LLE_PARAM_COUNT = 17    # [12 .. 14] the helper image (lane mf-nbr6); [15] neighbors_algorithm; [16]
 comptime XDECOMP_LLE_HELPER_WORD = 12
+#: lane w812: modified_tol, a word of its own. It shared word 8 with hessian_tol, and a parameter that a method does
+#: not read packs its default: method='hessian' ran at modified_tol's 1e-12 and divided by a sum that is 0 to rounding
+comptime XDECOMP_LLE_MODIFIED_TOL_WORD = 16
 #: lane w749b: LocallyLinearEmbedding's neighbors_algorithm, Isomap's codes
 comptime XDECOMP_LLE_ALGORITHM_WORD = 15
 comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
@@ -4431,7 +4434,7 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
     plan.nn = Int(slot[].words[5])
     plan.nc = Int(slot[].words[6])
     plan.reg = slot[].words[7]
-    plan.tol = slot[].words[8]
+    plan.tol = slot[].words[XDECOMP_LLE_MODIFIED_TOL_WORD if plan.method == LLE_MODIFIED else 8]
     plan.auto_solver = slot[].words[9] == 1.0
     plan.arpack = slot[].words[9] == 2.0
     plan.max_iter = Int(slot[].words[10])
@@ -5726,7 +5729,7 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 raise Error("member ABI: an Isomap member takes thirteen parameters and its radius text")
         elif source[0] == Float64(XDECOMP_KIND_LLE):
             if call[].param_count != XDECOMP_LLE_PARAM_COUNT:
-                raise Error("member ABI: a LocallyLinearEmbedding member takes sixteen parameters")
+                raise Error("member ABI: a LocallyLinearEmbedding member takes seventeen parameters")
         elif source[0] == Float64(XDECOMP_KIND_MDS):
             if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
                 raise Error("member ABI: an MDS member takes fifteen parameters")

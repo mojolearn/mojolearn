@@ -162,6 +162,8 @@
       "signature": ["func", "bounds", "args", "constraints_fun", "constraints_lb", "constraints_ub", "n", "iters", "callback", "minimizer_kwargs", "options", "sampling_method", "*", "workers", "maxiter", "numeric_mode", "device"],
       "entry": {"operation": 8},
       "result_class": {"name": "OptimizeResult", "fields": ["x", "xl", "fun", "funl", "success", "message", "nfev", "nlfev", "nljev", "nlhev", "nit"]},
+      "aux_counts": [{"address": 8, "count": {"int": 82}}],
+      "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
       "arrays": [
         "bounds",
         {"name": "constraints_lb", "role": "constraints", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "python_tuple": {"param": "constraints", "item": 1}, "doc": "The second of constraints: lb, one number or one for each value of fun; None is -inf."},

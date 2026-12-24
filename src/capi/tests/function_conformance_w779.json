@@ -88,7 +88,7 @@
     {"function": "interpolate.griddata", "fixture": "scipy/interpolate/_ndgriddata.py: the coordinate arrays of xi that do not broadcast",
      "values": [{"key": "method", "kind": "str", "text": "linear"}],
      "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "values", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 1.0, 2.0]}, {"key": "xi", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.25, 0.5]}, {"key": "xi", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.25, 0.25, 0.25]}],
-     "expect": [], "refusal": "ValueError: shape mismatch: objects cannot be broadcast to a single shape"},
+     "expect": [], "refusal": "ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is between arg 0 with shape (2,) and arg 1 with shape (3,)."},
     {"function": "interpolate.linear_nd_interpolator", "fixture": "scipy/interpolate/_interpnd.pyx: three coordinate arrays for points in the plane",
      "values": [],
      "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "values", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 1.0, 2.0]}, {"key": "xi", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.25]}, {"key": "xi", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.25]}, {"key": "xi", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.25]}],

@@ -334,26 +334,40 @@ def _face[oh: Origin, oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
     normal is the cofactors of the facet's edges, each a determinant (`det_cell`). (The volume is not a sum of float64
     cones any more: `volume_cell`.)
 
-    THE ORDER (lane w794). The edges run from the facet's lowest point to its others, ascending (row t of the simplices),
-    not in the order the hull happened to find the corners in: the numbers are then the same however the hull was found,
-    and a test can state them. The facet table's sign is of the table's own order; each exchange that sorts the corners
-    turns it over. Each edge is brought into [1, 2) by a power of two (exact) before the determinants, because elimination
-    with row pivots is right to rounding only against its largest row; the cofactors then all carry one power of two,
-    which the unit normal and the offset do not see and the area gets back (`scale2_cell`).
+    THE ORDER (lane w794). The edges run from the facet's FOOT to its others, ascending (row t of the simplices), not in
+    the order the hull happened to find the corners in: the numbers are then the same however the hull was found,
+    and a test can state them. The foot is the corner whose largest coordinate is the least in size, the lowest such
+    point (lane w812): a difference then drops no more than the last digits of its own point's coordinates, while from a
+    foot 2^100 times as large as two others both their edges were the foot itself and the normal was of any direction.
+    The facet table's sign is of the table's own order; each exchange that sorts the corners turns it over, and so does
+    each corner the foot is brought before. Each edge is brought into [1, 2) by a power of two (exact) before the
+    determinants, because elimination with row pivots is right to rounding only against its largest row; the cofactors
+    then all carry one power of two, which the unit normal and the offset do not see and the area gets back (`scale2_cell`).
     `a`: the dim - 1 edges, then a minor of them, then the normal."""
     var dim = at.dim
     var row = at.vert + t * dim
-    var foot = Int(i32[row])
     var outside = h[at.f * dim * 2 + f] > 0
     for c in range(1, dim):
         for s in range(c):
             if h[f * dim + s] > h[f * dim + c]:
                 outside = not outside
+    var first = 0  # the foot's place in the row
+    var least = UInt64(0)
+    for r in range(dim):
+        var most = UInt64(0)  # (words without their signs order as the sizes do)
+        for c in range(dim):
+            most = max(most, dabs(points[Int(i32[row + r]) * dim + c]))
+        if r == 0 or most < least:
+            least = most
+            first = r
+    var foot = Int(i32[row + first])
+    if first % 2 == 1:
+        outside = not outside
     var minor = (dim - 1) * dim
     var normal = minor + (dim - 1) * (dim - 1)
     var back = 0  # the power of two the true cofactors have over the ones computed
     for r in range(dim - 1):
-        var w = Int(i32[row + r + 1])
+        var w = Int(i32[row + (r if r < first else r + 1)])
         var top = 0
         for c in range(dim):
             var gap = dsub(points[w * dim + c], points[foot * dim + c])
