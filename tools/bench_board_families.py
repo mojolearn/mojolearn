@@ -3579,6 +3579,83 @@ _lane("randstreams-halton", "stats", "Halton", lambda np, D, small: {},
       "Halton(16-d, scrambled).random(1,048,576)", "largest error of the column means against 1/2", "_mojolearn",
       params=dict(d=SOBOL_DIM, scramble=True, n=SOBOL_N, **_GPU), out=lambda np, r, X, P, p: {"out": np.asarray(r)},
       peer="scipy.stats.qmc.Halton")
+
+
+# lane w772 (2026-12-23): the other engines of scipy.stats.qmc and its two laws over an engine
+def gen_normal_law(np, D, small):
+    """A mean and a covariance whose entries fall by half with each step from the diagonal."""
+    i = np.arange(SOBOL_DIM)
+    return {"mean": i.astype(np.float64), "cov": 0.5 ** np.abs(i[:, None] - i[None, :])}
+
+
+def _q_latin(np, X, o, p):
+    x = _first(o)
+    if x is None:
+        return finite_summary(np, o)
+    n = p["n"]
+    cells = np.sort(np.floor(x.astype(np.float64) * n).astype(np.int64), axis=0)
+    return {"mean_abs_err_vs_half": float(np.abs(x.mean(0, dtype=np.float64) - 0.5).max()),
+            "columns_without_one_point_per_interval": int((cells != np.arange(n)[:, None]).any(0).sum())}
+
+
+def _q_normal_law(np, X, o, p):
+    x = _first(o)
+    if x is None:
+        return finite_summary(np, o)
+    return {"mean_abs_err": float(np.abs(x.mean(0) - X["mean"]).max()),
+            "covariance_abs_err": float(np.abs(np.cov(x, rowvar=False) - X["cov"]).max())}
+
+
+def _q_counts(np, X, o, p):
+    x = _first(o)
+    if x is None:
+        return finite_summary(np, o)
+    return {"rows_not_summing_to_n_trials": int((x.sum(1) != p["n_trials"]).sum()),
+            "proportion_abs_err": float(np.abs(x.mean(0) / p["n_trials"] - np.asarray(p["pvals"])).max())}
+
+
+def _q_disk(np, X, o, p):
+    x = _first(o)
+    if x is None or x.shape[0] < 2:
+        return finite_summary(np, o)
+    # by the first coordinate: the k-th next point is never nearer than its first coordinate says, and that grows with k
+    s, least = x[np.argsort(x[:, 0])], math.inf
+    for k in range(1, s.shape[0]):
+        step = s[k:] - s[:-k]
+        if step[:, 0].min() >= least:
+            break
+        least = min(least, float(np.sqrt((step * step).sum(1).min())))
+    return {"points": int(x.shape[0]), "least_distance_over_radius": least / p["radius"]}
+
+
+_lane("randstreams-latin-hypercube", "stats", "LatinHypercube", lambda np, D, small: {},
+      lambda fn, X, P, p: fn(p["d"], scramble=p["scramble"], strength=p["strength"], rng=p["rng"],
+                             device=p["device"]).random(p["n"]), _q_latin,
+      "LatinHypercube(16-d).random(1,048,576)",
+      "largest error of the column means against 1/2; columns that miss an interval", "_mojolearn",
+      params=dict(d=SOBOL_DIM, scramble=True, strength=1, rng=SEED, n=SOBOL_N, **_GPU),
+      out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.stats.qmc.LatinHypercube")
+_lane("randstreams-multivariate-normal-qmc", "stats", "MultivariateNormalQMC", gen_normal_law,
+      lambda fn, X, P, p: fn(X["mean"], X["cov"], inv_transform=p["inv_transform"], rng=p["rng"],
+                             device=p["device"]).random(p["n"]), _q_normal_law,
+      "MultivariateNormalQMC(16-d, scrambled Sobol).random(1,048,576)",
+      "largest error of the sample's mean and of its covariance", "_mojolearn",
+      params=dict(inv_transform=True, rng=SEED, n=SOBOL_N, **_GPU),
+      out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.stats.qmc.MultivariateNormalQMC")
+_lane("randstreams-multinomial-qmc", "stats", "MultinomialQMC", lambda np, D, small: {},
+      lambda fn, X, P, p: fn(p["pvals"], p["n_trials"], rng=p["rng"], device=p["device"]).random(p["n"]), _q_counts,
+      "MultinomialQMC(8 categories, 64 trials, scrambled Sobol).random(65,536)",
+      "rows that do not sum to n_trials; largest error of a category's proportion", "_mojolearn",
+      params=dict(pvals=[0.05, 0.15, 0.1, 0.2, 0.1, 0.1, 0.05, 0.25], n_trials=64, rng=SEED, n=65_536, **_GPU),
+      out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.stats.qmc.MultinomialQMC")
+# (the unit square holds about 0.76 / radius^2 = 84,000 such points: the sample asked for has room)
+_lane("randstreams-poisson-disk", "stats", "PoissonDisk", lambda np, D, small: {},
+      lambda fn, X, P, p: fn(p["d"], radius=p["radius"], hypersphere=p["hypersphere"], ncandidates=p["ncandidates"],
+                             rng=p["rng"], device=p["device"]).random(p["n"]), _q_disk,
+      "PoissonDisk(2-d, radius 0.003, 30 candidates).random(65,536)",
+      "the points drawn; the least distance of two of them over the radius (1 or more)", "_mojolearn",
+      params=dict(d=2, radius=0.003, hypersphere="volume", ncandidates=30, rng=SEED, n=65_536, **_GPU),
+      out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.stats.qmc.PoissonDisk")
 _loop("loop-randstream-random", "stats", "RandomStream",
       lambda fn, X, P, p: fn(**p), lambda m, X, P, p: m.random(LOOP_ROWS), _finite,
       "RandomStream(seed 7) construction", "random(5,000)", "finite fraction of the draws", "_mojolearn",
