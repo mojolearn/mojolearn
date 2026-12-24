@@ -221,7 +221,7 @@ def spiral_points(m: Int, ratio: C64, has_ratio: Bool, start: C64) raises -> Lis
             var turns = 2.0 * Float64(k) / Float64(m)
             made.append(c64_mul(start, C64(cospi64(turns), sinpi64(turns))))
         return made^
-    # ratio^-k by its size and angle, so that no error adds up along the spiral
+    # ratio^-k from the squarings of 1 / ratio: at most 2 log2 k products, so little error adds up along the spiral
     var by = c64_div(C64(1.0, 0.0), ratio)
     var step = List[C64]()
     step.append(C64(1.0, 0.0))
@@ -241,6 +241,24 @@ def spiral_points(m: Int, ratio: C64, has_ratio: Bool, start: C64) raises -> Lis
             left >>= 1
             at += 1
         made.append(v)
+    return made^
+
+
+def zoom_points(m: Int, fn_given: List[Float64], fs: Float64, endpoint: Bool) raises -> List[C64]:
+    """ZoomFFT's points: exp(2 pi i f / fs) at its m frequencies f of [f1, f2], each angle from its own frequency."""
+    if len(fn_given) != 1 and len(fn_given) != 2:
+        raise Error("ValueError: fn must be a scalar or 2-length sequence")
+    if m < 1:
+        raise Error("ValueError: Invalid number of CZT output points (" + String(m) + ") specified. "
+                    + "m must be positive and integer type.")
+    if fs == 0.0 or (endpoint and m == 1):
+        raise Error("ZeroDivisionError: division by zero")
+    var f1 = fn_given[0] if len(fn_given) == 2 else 0.0
+    var step = (fn_given[len(fn_given) - 1] - f1) / Float64(m - 1 if endpoint else m)
+    var made = List[C64](capacity=m)
+    for k in range(m):  # small-loop(the points asked for)
+        var turns = 2.0 * ((f1 + m64(step, Float64(k))) / fs)
+        made.append(C64(cospi64(turns), sinpi64(turns)))
     return made^
 
 

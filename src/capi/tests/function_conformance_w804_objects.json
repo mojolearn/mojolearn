@@ -42,6 +42,15 @@
      "expect": [], "refusal": "ValueError: CZT defined for length 4, not 3"},
     {"function": "signal.zoom_fft_apply", "fixture": "worked by hand: the frequencies 0, 2/3 and 4/3 of the rate 2 are the same three", "values": [{"key": "n", "kind": "int", "integer": 3}, {"key": "fn", "kind": "float", "number": 2.0}],
      "arrays": [{"key": "x", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 0.0]}],
-     "expect": [{"name": "out", "values": [1, 0, -0.5, -0.866025404, -0.5, 0.866025404], "tolerance": 1e-6}], "refusal": null}
+     "expect": [{"name": "out", "values": [1, 0, -0.5, -0.866025404, -0.5, 0.866025404], "tolerance": 1e-6}], "refusal": null},
+    {"function": "signal.czt_apply_points", "fixture": "worked by hand: without m the n-th roots of one, times a = 2", "values": [{"key": "n", "kind": "int", "integer": 4}],
+     "arrays": [{"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}],
+     "expect": [{"name": "points", "values": [2, 0, 0, 2, -2, 0, 0, -2], "tolerance": 1e-15}], "refusal": null},
+    {"function": "signal.czt_apply_points", "fixture": "worked by hand: m of its own, (1/2)^-k", "values": [{"key": "n", "kind": "int", "integer": 4}, {"key": "m", "kind": "int", "integer": 3}],
+     "arrays": [{"key": "w", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.5]}],
+     "expect": [{"name": "points", "values": [1, 0, 2, 0, 4, 0], "tolerance": 1e-15}], "refusal": null},
+    {"function": "signal.zoom_fft_apply_points", "fixture": "worked by hand: the frequencies 0, 1/2 and 1 of the rate 2, the last one included: angles 0, pi / 2 and pi", "values": [{"key": "n", "kind": "int", "integer": 3}, {"key": "fn", "kind": "float", "number": 1.0}, {"key": "endpoint", "kind": "bool", "integer": 1}],
+     "arrays": [],
+     "expect": [{"name": "points", "values": [1, 0, 0, 1, -1, 0], "tolerance": 1e-15}], "refusal": null}
   ]
 }

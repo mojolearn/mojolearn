@@ -505,8 +505,8 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     *[("mojolearn." + _name, "what an interpolator or a transform object calls: the function form's own body")
       for _name in ("interpolate.floater_hormann_weights", "interpolate.floater_hormann_interpolate",
-                    "interpolate.make_splrep", "interpolate.rbf", "signal.czt_apply",
-                    "signal.zoom_fft_apply")],
+                    "interpolate.make_splrep", "interpolate.rbf", "signal.czt_apply", "signal.czt_apply_points",
+                    "signal.zoom_fft_apply", "signal.zoom_fft_apply_points")],
     # lane w806 (2026-12-23): scipy.interpolate's knots, curves, surfaces, tensor products and AAA
     *[("mojolearn.interpolate." + _name, "a spline or a rational function of the caller's few data, or what such an object "
        "calls; no board dataset is one")

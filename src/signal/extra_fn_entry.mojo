@@ -10,14 +10,14 @@ WHERE EACH IS SERVED: signal/extra_design.mojo (single filters and small forms: 
 signal/line_run.mojo (spline filters, smoother, ridge peaks, synchrony: on the column), signal/lti_fn.mojo (the responses of
 discrete systems: on the column). CARE: once per call. No state."""
 from core.fn_entry_kit import (
-    FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_is_integer, fn_shape_text, fn_text,
+    FN_C128, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_is_integer, fn_shape_text, fn_text,
 )
 from core.member_dtypes import MEMBER_BOOL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.extra_design import (
     GivenMatrix, band_stop_order, comb, gammatone_checks, gammatone_sections, gammatone_taps, notch_or_peak, plane_taps,
-    spiral_points, states_completed,
+    spiral_points, states_completed, zoom_points,
 )
 from signal.filter_forms import matrix_given
 from signal.fn_entry import _fft_faster
@@ -34,8 +34,8 @@ from signal.samples_fn_entry import analog_frequencies
 from signal.sig_math import C64
 
 comptime SE_ABI = "mojolearn.signal.extra.v1"
-comptime SE_OPERATION_COUNT = 27
-comptime SE_OPERATIONS = "0 iirnotch -;1 iirpeak -;2 iircomb -;3 gammatone -;4 findfreqs -;5 band_stop_obj -;6 abcd_normalize -;7 choose_conv_method -;8 czt_points -;9 gauss_spline -;10 vectorstrength -;11 cspline1d -;12 cspline1d_eval -;13 qspline1d -;14 qspline1d_eval -;15 cspline2d -;16 qspline2d -;17 spline_filter -;18 symiirorder1 -;19 symiirorder2 -;20 whittaker_henderson -;21 firwin_2d -;22 dfreqresp -;23 dbode -;24 find_peaks_cwt -;25 place_poles -;26 closest_STFT_dual_window -"
+comptime SE_OPERATION_COUNT = 29
+comptime SE_OPERATIONS = "0 iirnotch -;1 iirpeak -;2 iircomb -;3 gammatone -;4 findfreqs -;5 band_stop_obj -;6 abcd_normalize -;7 choose_conv_method -;8 czt_points -;9 gauss_spline -;10 vectorstrength -;11 cspline1d -;12 cspline1d_eval -;13 qspline1d -;14 qspline1d_eval -;15 cspline2d -;16 qspline2d -;17 spline_filter -;18 symiirorder1 -;19 symiirorder2 -;20 whittaker_henderson -;21 firwin_2d -;22 dfreqresp -;23 dbode -;24 find_peaks_cwt -;25 place_poles -;26 closest_STFT_dual_window -;27 czt_apply_points -;28 zoom_fft_apply_points -"
 comptime SE_ADDRESSES = 12
 comptime SE_INTS = 100
 comptime SE_FLOATS = 12
@@ -67,6 +67,8 @@ comptime SE_DBODE = 23
 comptime SE_FIND_PEAKS_CWT = 24
 comptime SE_PLACE_POLES = 25
 comptime SE_CLOSEST_DUAL = 26
+comptime SE_CZT_OBJECT_POINTS = 27
+comptime SE_ZOOM_OBJECT_POINTS = 28
 
 
 def _fs(q: FnIntPtr, f: FnF64Ptr) raises -> Float64:
@@ -154,6 +156,38 @@ def _method_chosen(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return made^
 
 
+def _one_number(x: FnArray, what: String, fname: String) raises -> C64:
+    """An array of one number; 1 when it is not given."""
+    if x.address == 0:
+        return C64(1.0, 0.0)
+    var v = mo_complex(x, what)
+    if len(v) != 1:
+        raise Error("ValueError: mojolearn.signal." + fname + ": " + what + " must be one number, got shape "
+                    + fn_shape_text(x.dims))
+    return v[0]
+
+
+def _points(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """The points of a transform. czt_points: arrays 0 w, 1 a; word 0 m. The points() of the CZT and ZoomFFT objects, in the
+    words of their calls: 0 m given, 1 m, 4 n; arrays 1 w, 2 a; or list 0 fn, float 0 fs, word 3 endpoint."""
+    var points: List[C64]
+    if operation == SE_CZT_POINTS:
+        var who = String("czt_points")
+        points = spiral_points(mo_word(q, 0), _one_number(mo_array(a, q, 0), String("w"), who), a[0] != 0,
+                               _one_number(mo_array(a, q, 1), String("a"), who))
+    else:
+        var m = mo_word(q, 1) if mo_word(q, 0) != 0 else mo_word(q, 4)
+        if operation == SE_CZT_OBJECT_POINTS:
+            var who = String("czt_apply_points")
+            points = spiral_points(m, _one_number(mo_array(a, q, 1), String("w"), who), a[1] != 0,
+                                   _one_number(mo_array(a, q, 2), String("a"), who))
+        else:
+            points = zoom_points(m, mo_list(a, q, 0), f[0], mo_word(q, 3) != 0)
+    var made = mo_one(String("points"), FN_C128)
+    put_complex(made, 0, points, [len(points)])
+    return made^
+
+
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation <= SE_GAMMATONE:
         return _filters(operation, q, f)
@@ -180,27 +214,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         return _completed(a, q)
     if operation == SE_CHOOSE_CONV_METHOD:
         return _method_chosen(a, q)
-    if operation == SE_CZT_POINTS:
-        # word 0 m; arrays 0 w, 1 a (one number each)
-        var w = mo_array(a, q, 0)
-        var start = mo_array(a, q, 1)
-        var ratio = C64(1.0, 0.0)
-        var first = C64(1.0, 0.0)
-        if a[0] != 0:
-            var v = mo_complex(w, String("w"))
-            if len(v) != 1:
-                raise Error("ValueError: mojolearn.signal.czt_points: w must be one number, got shape " + fn_shape_text(w.dims))
-            ratio = v[0]
-        if a[1] != 0:
-            var v = mo_complex(start, String("a"))
-            if len(v) != 1:
-                raise Error("ValueError: mojolearn.signal.czt_points: a must be one number, got shape "
-                            + fn_shape_text(start.dims))
-            first = v[0]
-        var points = spiral_points(mo_word(q, 0), ratio, a[0] != 0, first)
-        var made = mo_one(String("points"), FN_C128)
-        put_complex(made, 0, points, [len(points)])
-        return made^
+    if operation == SE_CZT_POINTS or operation == SE_CZT_OBJECT_POINTS or operation == SE_ZOOM_OBJECT_POINTS:
+        return _points(operation, a, q, f)
     if operation == SE_GAUSS_SPLINE:
         return bell_values[DEVICE](a, q)
     if operation == SE_VECTORSTRENGTH:
@@ -250,7 +265,7 @@ def signal_extra_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, 
                                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.signal.extra.v1" on the column DEVICE names (module note)."""
     comptime assert SE_ADDRESSES == MO_ADDRESSES and SE_INTS == MO_INTS and SE_FLOATS == MO_FLOATS, "one request layout"
-    comptime assert SE_OPERATION_COUNT == SE_CLOSEST_DUAL + 1, "signal/extra_fn_entry.mojo: count"
+    comptime assert SE_OPERATION_COUNT == SE_ZOOM_OBJECT_POINTS + 1,"signal/extra_fn_entry.mojo: count"
     try:
         if (na != SE_ADDRESSES or np != SE_INTS or nf != SE_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.signal extra entry: the request layout differs")

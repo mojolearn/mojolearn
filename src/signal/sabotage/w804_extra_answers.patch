@@ -53,9 +53,18 @@ diff --git a/signal/extra_design.mojo b/signal/extra_design.mojo
 -            made.append(c64_mul(start, C64(cospi64(turns), sinpi64(turns))))
 +            made.append(c64_mul(start, C64(cospi64(turns), 0.0)))  # SABOTAGE (w804-signal-extra-answers)
          return made^
-     # ratio^-k by its size and angle, so that no error adds up along the spiral
+     # ratio^-k from the squarings of 1 / ratio: at most 2 log2 k products, so little error adds up along the spiral
      var by = c64_div(C64(1.0, 0.0), ratio)
-@@ -282,5 +282,5 @@
+@@ -258,7 +258,7 @@
+     var step = (fn_given[len(fn_given) - 1] - f1) / Float64(m - 1 if endpoint else m)
+     var made = List[C64](capacity=m)
+     for k in range(m):  # small-loop(the points asked for)
+-        var turns = 2.0 * ((f1 + m64(step, Float64(k))) / fs)
++        var turns = (f1 + m64(step, Float64(k))) / fs  # SABOTAGE (w804-signal-extra-answers): half the angle
+         made.append(C64(cospi64(turns), sinpi64(turns)))
+     return made^
+
+@@ -302,5 +302,5 @@
      var across = firwin_design(cols, cut, second.spec, pass_zero, scale)
      for i in range(rows):  # small-loop(a filter's taps)
          for j in range(cols):
