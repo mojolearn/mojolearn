@@ -9,4 +9,4 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 +                ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = Float32(0)  # SABOTAGE (w741a-ivp-jac-args-dropped)
 
 
- def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr, start: Bool,
+ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,
