@@ -32,10 +32,10 @@ FINITE SUMS
               function on the line through (or near) its saddle point: the trapezoid rule there is the law's own mass at
               x + L, x + 2 L .. beside x, and L is forty deviations
   ksone       Smirnov's sum (core/special_dist_d64.mojo) and, for a small lower tail, its complement by Abel's identity; for n above
-              10^6 Smirnov's expansion through 1 / n (`_smirnov_long`)
-  kstwo       the matrix of Marsaglia, Tsang and Wang (2003) applied to a vector n times, exact, where n x is small enough
-              (SciPy's own region); twice Smirnov's sum in the far tail; Pelz and Good's expansion (1976) elsewhere, whose error is
-              of the order n^-2
+              10^6 Smirnov's expansion through n^(-3/2) or the integral of the sum's terms (`_smirnov_long`)
+  kstwo       the matrix of Marsaglia, Tsang and Wang (2003) applied to a vector n times, exact, where n x is at most 16; twice
+              Smirnov's sum in the far tail; elsewhere the residues of the law's generating function (`_ks_roots`), right to e^(-2.09 n x).
+              (SciPy answers Pelz and Good's expansion there, whose error is of the order n^-2: its values are no reference)
   dpareto_lognorm  closed, by Mills' ratios whose differences are of one sign
 
 No allocation, no launch, no state: bodies that inline into the host loop and every kernel.
@@ -53,7 +53,7 @@ from core.d64_words import (
 from core.special_bessel_d64 import _hypotenuse
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
 from core.special_dist_d64 import smirnov_sum
-from core.tails_d64 import _d_log1pmx, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
+from core.tails_d64 import _d_log1pmx, _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -62,10 +62,10 @@ comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
 comptime _LOG_PI = bitcast[DType.uint64](Float64(1.1447298858494002))
 comptime _LOG_HALF_PI = bitcast[DType.uint64](Float64(0.4515827052894549))
 comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)
-comptime _SQRT_2PI = bitcast[DType.uint64](Float64(2.5066282746310002))
 comptime _SQRT2 = bitcast[DType.uint64](Float64(1.4142135623730951))
 comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
+comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _TWELVE = bitcast[DType.uint64](Float64(12.0))
 comptime _THIRTY = bitcast[DType.uint64](Float64(30.0))
 comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
@@ -120,6 +120,8 @@ comptime LT_RANGE_MOMENT = 10  # p2 u + log(the range's density at e^u e^u), p1 
 comptime LT_BESSEL_PEAK = 11   # E(s), p1 = |p|, p2 = r
 comptime LT_GIG_PEAK = 12      # E(log(v / M)) + u - log v, v = p3 + e^u, p1 = p, p2 = r, p4 = M the mode of v
 comptime LT_MIX_PEAK = 13      # E(s) + log Phi((p3 v - p4) / sqrt v), v = p5 e^s, p1 = p, p2 = r
+comptime LT_SMIRNOV = 14        # Smirnov's term at j = n (1 - x) expit u, p1 = n, p2 = x, less `_d_stirling_tail`(n)
+comptime LT_SMIRNOV_SLOPE = 15  # minus its slope in x
 
 
 @always_inline
@@ -201,6 +203,26 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
     elif TERM == LT_MIX_PEAK:
         var root = dmul(dsqrt(p5), dexp(dmul(D64_HALF, u)))
         return dadd(_past_peak(u, p1, p2), d_log_ndtr(dsub(dmul(p3, root), ddiv(p4, root))))
+    elif TERM == LT_SMIRNOV or TERM == LT_SMIRNOV_SLOPE:
+        # x C(n, j) (x + p)^(j - 1) (1 - x - p)^(n - j) dj/du by Stirling's form: j (log(1 + x / p) - x / p) + (n - j) (log(1 - x / (1 - p)) +
+        # x / (1 - p)), whose terms n x were equal, p = j / n = (1 - x) expit(u)
+        var left = dsub(D64_ONE, p2)
+        var rest = sd_expit(dneg(u))
+        var down = dmul(left, rest)  # 1 - x - p
+        var p = dmul(left, sd_expit(u))
+        var j = dmul(p1, p)
+        if dlt(j, _TEN) or not dgt(down, D64_ZERO):
+            return D64_NEG_INF
+        var up = dadd(down, p2)  # 1 - p
+        var after = dmul(p1, up)  # n - j
+        var e = dadd(dmul(j, _d_log1pmx(ddiv(p2, p))), dmul(after, _d_log1pmx(dneg(ddiv(p2, up)))))
+        e = dsub(e, dadd(dadd(_d_stirling_tail(j), _d_stirling_tail(after)), _LOG_SQRT_2PI))
+        var size = dmul(dmul(ddiv(p2, dadd(p2, p)), dsqrt(dmul(p1, ddiv(j, after)))), rest)
+        comptime if TERM == LT_SMIRNOV_SLOPE:
+            # each term's slope in x: -(n x^2 - p (1 - x - p)) / (x (x + p) (1 - x - p)), below 0 where n x^2 > 1 / 4
+            var gain = dsub(dmul(p1, dmul(p2, p2)), dmul(p, down))
+            size = dmul(size, ddiv(ddiv(gain, dmul(p2, dadd(p2, p))), down))
+        return dadd(e, dlog(size))
     else:
         comptime assert TERM == LT_RANGE_CDF or TERM == LT_RANGE_SF or TERM == LT_RANGE_PDF, "a term that is an integral itself"
         return _range_term[TERM](u, p1, p2)
@@ -1078,11 +1100,12 @@ def irwin_pdf(x: D64, n: D64) -> D64:
 
 
 def _smirnov_low(count: D64, x: D64, slope: Bool) -> D64:
-    """ksone's lower tail at n x <= 3 (n = `count`, any), or its slope: Abel's identity leaves the terms j > n (1 - x) of Smirnov's
-    sum, with m = n - j C(n, m) x (1 + x - m / n)^(n - m - 1) (m / n - x)^m, at most three of them, of alternating sign."""
+    """ksone's lower tail at n x <= `_low_reach` (n = `count`, any), or its slope: Abel's identity leaves the terms j > n (1 - x) of
+    Smirnov's sum, with m = n - j C(n, m) x (1 + x - m / n)^(n - m - 1) (m / n - x)^m, at most ten of them, of alternating sign (at
+    n x = 10 the largest is five thousand times the sum)."""
     var total = D64_ZERO
     var level = D64_ZERO
-    for m in range(4):  # small-loop(at most three terms)
+    for m in range(11):  # small-loop(at most ten terms)
         if dgt(dfrom_int(m), count):
             break
         var at = ddiv(dfrom_int(m), count)
@@ -1112,13 +1135,27 @@ def _is_long(n: D64) -> Bool:
 
 
 @always_inline
+def _low_reach(n: D64) -> D64:
+    """The n x up to which ksone's lower tail is `_smirnov_low`'s: 3, and 10 above 10^4 samples, where 1 less the sum of all terms has
+    lost the digits of a tail of the order 2 n x^2, and where past it the steps' trace in `_smirnov_long`, which falls as
+    e^(-2.09 n x), is below 1e-10 of the tail (lane w834)."""
+    return _TEN if dgt(n, dfrom_int(10000)) else _THREE
+
+
+@always_inline
 def _smirnov_long(n: D64, x: D64) -> D64:
-    """The logarithm of ksone's upper tail for n above 10^6 (lane w817): with y = n x^2 it is -2 y - 2 x / 3 + 4 (x^2 - y x^2) / 9, the
-    terms of Smirnov's expansion e^(-2 y) (1 - 2 x / 3 + 2 x^2 (1 - 2 y / 3) / 3) through 1 / n; the next is of the order
-    n^(-3/2), below 1e-9. (SciPy answers e^(-(6 n x + 1)^2 / (18 n)) there, the first two terms and an e^(-1 / (18 n)).)"""
+    """The logarithm of ksone's upper tail for n above 10^6. With y = n x^2 up to 1 it is
+    -2 y - 2 x / 3 + 4 (x^2 - y x^2) / 9 + 4 x / (45 n) - 88 x^3 / 405, Smirnov's expansion through n^(-3/2) as a logarithm: the next terms
+    are of the order n^-2, below 1e-12. (Its coefficients were worked out again, lane w834, from the Laplace transform of the lower tail
+    at a fixed n x: 1 / 45 and 88 / 405 from its poles' third order.) Above, where the powers of x have grown with y, the sum of
+    Smirnov's terms is the integral of their continuation in j (the difference falls as e^(-2.09 n x), n x being above 1000):
+    LT_SMIRNOV. (SciPy answers e^(-(6 n x + 1)^2 / (18 n)) there, the first two terms and an e^(-1 / (18 n)).)"""
     var square = dmul(x, x)
     var y = dmul(n, square)
+    if dgt(y, D64_ONE):
+        return dadd(line_log_integral[LT_SMIRNOV](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO), _d_stirling_tail(n))
     var small = ddiv(dmul(_FOUR, dmul(square, dsub(D64_ONE, y))), dfrom_int(9))
+    small = dadd(small, dsub(ddiv(dmul(_FOUR, x), dmul(dfrom_int(45), n)), ddiv(dmul(dfrom_int(88), dmul(x, square)), dfrom_int(405))))
     return dsub(small, dadd(dmul(D64_TWO, y), ddiv(dmul(D64_TWO, x), _THREE)))
 
 
@@ -1131,7 +1168,7 @@ def _smirnov_upper(n: D64, x: D64) -> D64:
 def ksone_tail(x: D64, n: D64, upper: Bool) -> D64:
     if upper:
         return _smirnov_upper(n, x)
-    if dle(dmul(n, x), _THREE):
+    if dle(dmul(n, x), _low_reach(n)):
         return dmax(D64_ZERO, dmin(D64_ONE, _smirnov_low(n, x, False)))
     if _is_long(n):
         return dneg(sd_expm1(_smirnov_long(n, x)))
@@ -1144,13 +1181,17 @@ def ksone_pdf(x: D64, n: D64) -> D64:
         return D64_ONE  # x (1 + x)^(n - 1) near 0
     if deq(x, D64_ONE):
         return D64_ONE if deq(n, D64_ONE) else D64_ZERO
-    if dle(dmul(n, x), _THREE):
+    if dle(dmul(n, x), _low_reach(n)):
         return dmax(D64_ZERO, _smirnov_low(n, x, True))
     if _is_long(n):
-        # minus the slope of `_smirnov_long`: 4 n x + 2 / 3 - 8 x (1 - 2 n x^2) / 9
-        var lift = dsub(D64_ONE, dmul(D64_TWO, dmul(n, dmul(x, x))))
+        var y = dmul(n, dmul(x, x))
+        if dgt(y, D64_ONE):
+            return dexp(dadd(line_log_integral[LT_SMIRNOV_SLOPE](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO), _d_stirling_tail(n)))
+        # minus the slope of `_smirnov_long`: 4 n x + 2 / 3 - 8 x (1 - 2 n x^2) / 9 - 4 / (45 n) + 88 x^2 / 135
+        var lift = dsub(D64_ONE, dmul(D64_TWO, y))
         var bend = dadd(dmul(_FOUR, dmul(n, x)), ddiv(D64_TWO, _THREE))
         bend = dsub(bend, ddiv(dmul(dfrom_int(8), dmul(x, lift)), dfrom_int(9)))
+        bend = dadd(bend, dsub(ddiv(dmul(dfrom_int(88), dmul(x, x)), dfrom_int(135)), ddiv(_FOUR, dmul(dfrom_int(45), n))))
         return dmul(bend, dexp(_smirnov_long(n, x)))
     var count = dto_int(n)
     var total = dmul(n, dexp(dmul(dfrom_int(count - 1), sd_log1p(dneg(x)))))  # j = 0
@@ -1169,13 +1210,13 @@ def ksone_pdf(x: D64, n: D64) -> D64:
 
 # ================================================================ kstwo
 
-#: the matrix is at most 2 * 64 - 1 wide: n x <= 64
-comptime _KS_WIDE = 128
+#: the matrix is at most 2 * 16 - 1 wide: n x <= 16 (`_ks_is_exact`)
+comptime _KS_WIDE = 32
 comptime _KS_FALLING = 24  # 1 / 24! is below 1e-23
 
 
 def _ks_matrix(t: D64, n: Int, slope: Bool) -> D64:
-    """kstwo's lower tail at x = t / n, 1 / 2 < t <= 64, or its slope in x: n! / n^n (H^n)[k - 1][k - 1], k = ceil(t), H the matrix
+    """kstwo's lower tail at x = t / n, 1 / 2 < t <= 16, or its slope in x: n! / n^n (H^n)[k - 1][k - 1], k = ceil(t), H the matrix
     1 / (i - j + 1)! less, with d = k - t, d^(i + 1) / (i + 1)! in its first column and the mirror in its last row. A row of H is taken
     to its 24th term: the rest is lost beside it."""
     var k = dto_int(dfloor(t))
@@ -1237,75 +1278,136 @@ def _ks_matrix(t: D64, n: Int, slope: Bool) -> D64:
     return dneg(dmul(dfrom_int(n), g[k - 1])) if slope else v[k - 1]
 
 
-def _pelz_good(n: D64, x: D64) -> D64:
-    """The lower tail by Pelz and Good's K0(z) + K1(z) / n^(1/2) + K2(z) / n + K3(z) / n^(3/2), z = x sqrt n."""
-    var z2 = dmul(n, dmul(x, x))
-    var z = dsqrt(z2)
-    var z3 = dmul(z2, z)
-    var z4 = dmul(z2, z2)
-    var z6 = dmul(z4, z2)
-    var z8 = dmul(z4, z4)
-    var p2 = dmul(_PI, _PI)
-    var p4 = dmul(p2, p2)
-    var log_q = dneg(ddiv(p2, dmul(dfrom_int(8), z2)))
-    if dlt(log_q, dneg(dfrom_int(708))):
-        return D64_ZERO
-    var s0 = D64_ZERO
-    var s1 = D64_ZERO
-    var s2 = D64_ZERO
-    var s3 = D64_ZERO
-    var b1 = ddiv(p2, _FOUR)
-    var a2 = dadd(dmul(dfrom_int(6), z6), dmul(D64_TWO, z4))
-    var b2 = dmul(b1, dsub(dmul(D64_TWO, z4), dmul(dfrom_int(5), z2)))
-    var c2 = ddiv(dmul(p4, dsub(D64_ONE, dmul(D64_TWO, z2))), dfrom_int(16))
-    var a3 = dneg(dadd(dmul(_THIRTY, z6), dmul(dfrom_int(90), z8)))
-    var b3 = dmul(b1, dsub(dmul(dfrom_int(135), z4), dmul(dfrom_int(96), z6)))
-    var c3 = ddiv(dmul(p4, dsub(dmul(dfrom_int(212), z4), dmul(dfrom_int(60), z2))), dfrom_int(16))
-    var d3 = ddiv(dmul(dmul(p4, p2), dsub(dfrom_int(5), dmul(_THIRTY, z2))), dfrom_int(64))
-    var most = dto_int(dfloor(ddiv(dmul(dfrom_int(16), z), _PI))) + 1
-    var e2 = D64_ZERO
-    var e3 = D64_ZERO
-    var log_r = dneg(ddiv(p2, dmul(D64_TWO, z2)))
-    for k in range(most, 0, -1):  # small-loop(the theta series: some five terms a unit of z, z below 5)
-        var odd = 2 * k - 1
-        var o2 = dfrom_int(odd * odd)
-        var o4 = dmul(o2, o2)
-        var w = dexp(dmul(o2, log_q))
-        s0 = dadd(s0, w)
-        s1 = dadd(s1, dmul(w, dsub(dmul(b1, o2), z2)))
-        s2 = dadd(s2, dmul(w, dadd(dadd(a2, dmul(b2, o2)), dmul(c2, o4))))
-        s3 = dadd(s3, dmul(w, dadd(dadd(a3, dmul(b3, o2)), dadd(dmul(c3, o4), dmul(d3, dmul(o4, o2))))))
-        var kk = dfrom_int(k * k)
-        var u = dmul(kk, dexp(dmul(kk, log_r)))
-        e2 = dadd(e2, u)
-        e3 = dadd(e3, dmul(u, dsub(dmul(_THREE, z2), dmul(p2, kk))))
-    var head = dmul(p2, _SQRT_2PI)
-    var k0 = ddiv(dmul(_SQRT_2PI, s0), z)
-    var k1 = ddiv(dmul(_SQRT_2PI, s1), dmul(dfrom_int(6), z4))
-    var k2 = dsub(ddiv(dmul(_SQRT_2PI, s2), dmul(dfrom_int(72), dmul(z4, z3))), ddiv(dmul(head, e2), dmul(dfrom_int(36), z3)))
-    var k3 = dadd(ddiv(dmul(_SQRT_2PI, s3), dmul(dfrom_int(6480), dmul(z8, z2))),
-                  ddiv(dmul(head, e3), dmul(dfrom_int(216), z6)))
-    var root = dsqrt(n)
-    var tail = dadd(ddiv(k1, root), dadd(ddiv(k2, n), ddiv(k3, dmul(n, root))))
-    return dmin(D64_ONE, dmax(D64_ZERO, dadd(k0, tail)))
+# THE ROOTS (lane w834; Pelz and Good's four terms before, which leave an error of the order n^-2). With a = n x and
+# R_a(z) = sum over j <= a of (j - a)^j z^j / j!, the law's lower tail is n! / n^n times the coefficient of z^n in R_a(z)^2 / R_2a(z), so minus
+# the sum of that quotient's residues at the zeros of R_2a. Those stand on the real line past 1 / e, where z = w e^-w has the pair of
+# roots w = t cot t +- i t, 0 < t < pi, and R_a(z) is 2 Re(e^(-a w) / (1 - w)) but for the other roots' part, e^(-2.09 a) of it and less:
+# below 1e-15 from a = 16 on. With g(t) = 1 / t - cot t, h = atan g and P = 2 a + h'(t) the k-th zero is where 2 a t + h(t) = k pi, and the
+# tail is
+#   sqrt(2 pi n) e^delta(n) sum_k c_k / (cos h P) e^(-n f(t_k)),  c_k = 1 + cos h for an odd k, cos h - 1 for an even one,
+#   f(t) = log(t / sin t) + t g(t) = t^2 / 2 + ..
+# whose leading order in 1 / sqrt n is the theta series of Kolmogorov's limit. By hand: n = 10, x = 1/5 gives 0.2517 for 0.2513, the other
+# roots' part at a = 2.
+
+
+comptime _COT_1 = bitcast[DType.uint64](Float64(1.0 / 3.0))
+comptime _COT_2 = bitcast[DType.uint64](Float64(1.0 / 45.0))
+comptime _COT_3 = bitcast[DType.uint64](Float64(2.0 / 945.0))
+comptime _COT_4 = bitcast[DType.uint64](Float64(1.0 / 4725.0))
+comptime _COT_5 = bitcast[DType.uint64](Float64(2.0 / 93555.0))
+comptime _COT_6 = bitcast[DType.uint64](Float64(1382.0 / 638512875.0))
+comptime _COT_7 = bitcast[DType.uint64](Float64(4.0 / 18243225.0))
+comptime _COT_8 = bitcast[DType.uint64](Float64(3617.0 / 162820783125.0))
+comptime _COT_9 = bitcast[DType.uint64](Float64(87734.0 / 38979295480125.0))
+comptime _COT_10 = bitcast[DType.uint64](Float64(349222.0 / 1531329465290625.0))
+
+
+@always_inline
+def _cot_word(j: Int) -> D64:
+    """The j-th coefficient, 1 to 10, of 1 / t - cot t = sum c_j t^(2 j - 1), c_j = 2 zeta(2 j) / pi^(2 j)."""
+    if j == 1:
+        return _COT_1
+    if j == 2:
+        return _COT_2
+    if j == 3:
+        return _COT_3
+    if j == 4:
+        return _COT_4
+    if j == 5:
+        return _COT_5
+    if j == 6:
+        return _COT_6
+    if j == 7:
+        return _COT_7
+    if j == 8:
+        return _COT_8
+    return _COT_9 if j == 9 else _COT_10
+
+
+@always_inline
+def _ks_turn(t: D64) -> SIMD[DType.uint64, 4]:
+    """g, g', g'' and f of the note above at 0 < t < pi: up to 1/2 by their series (the next term is below 1e-17 of each)."""
+    var g = D64_ZERO
+    var g1 = D64_ZERO
+    var g2 = D64_ZERO
+    var f = D64_ZERO
+    if not dgt(t, D64_HALF):
+        var t2 = dmul(t, t)
+        for j in range(10, 0, -1):  # small-loop(the series' ten terms)
+            var c = _cot_word(j)
+            var c1 = dmul(dfrom_int(2 * j - 1), c)
+            g = dadd(dmul(g, t2), c)
+            g1 = dadd(dmul(g1, t2), c1)
+            g2 = dadd(dmul(g2, t2), dmul(dfrom_int(2 * j - 2), c1))
+            f = dadd(dmul(f, t2), dadd(c, ddiv(c, dfrom_int(2 * j))))
+        return SIMD[DType.uint64, 4](dmul(g, t), g1, ddiv(g2, t), dmul(f, t2))
+    var turn = ddiv(t, _PI)
+    var sine = dsinpi(turn)
+    var cot = ddiv(dcospi(turn), sine)
+    var back = ddiv(D64_ONE, t)
+    var square = ddiv(ddiv(D64_ONE, sine), sine)
+    g = dsub(back, cot)
+    g1 = dsub(square, dmul(back, back))
+    g2 = dmul(D64_TWO, dsub(dmul(back, dmul(back, back)), dmul(cot, square)))
+    f = dadd(dlog(ddiv(t, sine)), dmul(t, g))
+    return SIMD[DType.uint64, 4](g, g1, g2, f)
+
+
+def _ks_roots(n: D64, x: D64, slope: Bool) -> D64:
+    """The lower tail, or its slope in x, by the note above, for n x > 16 (or n above 10^5, where the tail is below the float64 range
+    before n x falls to 13)."""
+    var twice = dmul(D64_TWO, dmul(n, x))
+    var total = D64_ZERO
+    var first = D64_ZERO
+    for k in range(1, 200):  # small-loop(the zeros: some six a unit of x sqrt n)
+        var goal = dmul(dfrom_int(k), _PI)
+        var t = ddiv(goal, dadd(twice, ddiv(D64_ONE, _THREE)))
+        if not dlt(t, _THREE):
+            break
+        for _ in range(4):  # small-loop(Newton's steps, from three digits on)
+            var near = _ks_turn(t)
+            var bend = dadd(D64_ONE, dmul(near[0], near[0]))
+            t = dsub(t, ddiv(dsub(dadd(dmul(twice, t), datan_pos(near[0])), goal), dadd(twice, ddiv(near[1], bend))))
+        var at = _ks_turn(t)
+        var fall = dmul(n, at[3])
+        if k == 1:
+            first = fall
+        elif dgt(dsub(fall, first), _LEVEL):
+            break
+        var g = at[0]
+        var s = dadd(D64_ONE, dmul(g, g))
+        var root = dsqrt(s)  # 1 / cos h
+        var h1 = ddiv(at[1], s)
+        var p = dadd(twice, h1)
+        var c = dadd(D64_ONE, ddiv(D64_ONE, root)) if k % 2 == 1 else dneg(ddiv(dmul(g, g), dmul(root, dadd(root, D64_ONE))))
+        var part = ddiv(dmul(c, root), p)
+        if slope:
+            # d part / dt, and with dt / da = -2 t / P the whole term's slope in a
+            var h2 = dsub(ddiv(at[2], s), dmul(dmul(D64_TWO, g), dmul(h1, h1)))
+            var turned = dsub(dmul(c, dsub(dmul(g, h1), ddiv(h2, p))), dmul(ddiv(g, root), h1))
+            var rise = dsub(dmul(ddiv(root, p), turned), dmul(dmul(n, part), dadd(dmul(D64_TWO, g), dmul(t, at[1]))))
+            part = dmul(ddiv(dneg(D64_TWO), p), dadd(part, dmul(t, rise)))
+        total = dadd(total, dmul(part, dexp(dsub(first, fall))))
+    var head = dsub(dadd(dmul(D64_HALF, dlog(dmul(_TWO_PI, n))), _d_stirling_tail(n)), first)
+    var value = dmul(total, dexp(head))
+    return dmul(n, value) if slope else value
 
 
 @always_inline
 def _ks_is_exact(n: D64, x: D64) -> Bool:
-    """The matrix's region (SciPy's `_kolmogn`): n up to 140, or up to 10^5 with n x^(3/2) <= 1.4, where it is at most 117 wide."""
-    if dle(n, dfrom_int(140)):
-        return True
-    return dle(n, dfrom_int(100000)) and dle(dmul(dmul(n, x), dsqrt(x)), ddiv(dfrom_int(7), dfrom_int(5)))
+    """The matrix's region: n up to 10^5 and n x up to 16, where the roots' error begins (above 10^5 the tail is 0 there)."""
+    return dle(n, dfrom_int(100000)) and dle(dmul(n, x), dfrom_int(16))
 
 
 @always_inline
 def _ks_far(n: D64, x: D64) -> Int:
-    """1: twice Smirnov's sum is the upper tail to rounding (n x^2 >= 6.5, or no path can leave both ways: x >= 1/2); 2: beside it the
-    limit law's 2 e^(-8 n x^2) for the paths that do, where the matrix is not taken; 0: neither."""
+    """1: twice Smirnov's sum is the upper tail to rounding (n x^2 >= 6.5, or no path can leave both ways: x >= 1/2); 2 from
+    n x^2 = 4.5 on: beside it the limit law's 2 e^(-8 n x^2) for the paths that do, e^-27 of the tail and less, where the lower tail
+    next to 1 has lost its digits; 0: neither."""
     var y = dmul(n, dmul(x, x))
     if dge(x, D64_HALF) or dge(y, ddiv(dfrom_int(13), D64_TWO)):
         return 1
-    return 2 if dge(y, ddiv(dfrom_int(11), dfrom_int(5))) and not _ks_is_exact(n, x) else 0
+    return 2 if dge(y, ddiv(dfrom_int(9), D64_TWO)) and not _ks_is_exact(n, x) else 0
 
 
 def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
@@ -1322,7 +1424,7 @@ def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
                 high = dsub(high, dmul(D64_TWO, dexp(dneg(dmul(dfrom_int(8), dmul(t, x))))))
             high = dmin(D64_ONE, high)
             return high if upper else dsub(D64_ONE, high)
-        low = _ks_matrix(t, dto_int(n), False) if _ks_is_exact(n, x) else _pelz_good(n, x)
+        low = _ks_matrix(t, dto_int(n), False) if _ks_is_exact(n, x) else _ks_roots(n, x, False)
     low = dmin(D64_ONE, low)
     return dsub(D64_ONE, low) if upper else low
 
@@ -1343,13 +1445,7 @@ def kstwo_pdf(x: D64, n: D64) -> D64:
         if far == 2:
             r = dsub(r, dmul(dmul(dfrom_int(32), t), dexp(dneg(dmul(dfrom_int(8), dmul(t, x))))))
         return dmax(D64_ZERO, r)
-    if _ks_is_exact(n, x):
-        return dmax(D64_ZERO, _ks_matrix(t, dto_int(n), True))
-    # the expansion's slope by its five-point difference, a step of a 1024th of x
-    var h = ddiv(x, dfrom_int(1024))
-    var one = dsub(_pelz_good(n, dadd(x, h)), _pelz_good(n, dsub(x, h)))
-    var two = dsub(_pelz_good(n, dadd(x, dmul(D64_TWO, h))), _pelz_good(n, dsub(x, dmul(D64_TWO, h))))
-    return dmax(D64_ZERO, ddiv(dsub(dmul(dfrom_int(8), one), two), dmul(_TWELVE, h)))
+    return dmax(D64_ZERO, _ks_matrix(t, dto_int(n), True) if _ks_is_exact(n, x) else _ks_roots(n, x, True))
 
 
 # ================================================================ dpareto_lognorm
