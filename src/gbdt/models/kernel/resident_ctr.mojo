@@ -49,6 +49,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.math import isfinite
 from std.memory import unsafe_memcpy
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from core.transfer import transfer_upload_list, transfer_upload_ptr
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
@@ -655,10 +656,8 @@ def enqueue_resident_ctr_expand(
             )
         plan.rows = n_rows
     if n_rows * plan.n_raw > 0:
-        ctx.enqueue_copy(
-            dst_buf=plan.d_in.value(),
-            src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](x),
-        )
+        # host rows, or a slot's (THE FOLD X WORD; lane w833: a model with CTR columns refused one)
+        fold_x_fill(ctx, plan.d_in.value(), Int(x), n_rows * plan.n_raw)
     enqueue_ctr_expand_kernels(
         ctx, plan, plan.d_in.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_rows, row_major,
         d_borders, d_out,
@@ -763,10 +762,18 @@ def resident_ctr_raise_if_bad(
         return
     var r = Int(plan.h_bad.unsafe_ptr().unsafe_load(1 + f))
     var v: Float32
-    if row_major:
-        v = x.unsafe_load(r * plan.n_raw + f)
+    var at = r * plan.n_raw + f if row_major else f * n_rows + r
+    if Int(x) < 0:
+        # the rows are a slot's (lane w833): the one refused word comes home from the copy the plan made
+        var word = List[Float32](length=1, fill=Float32(0))
+        var one = plan.d_in.value().create_sub_buffer[DType.float32](at, 1)
+        var ctx = one.context()
+        ctx.enqueue_copy(dst_ptr=word.unsafe_ptr(), src_buf=one)
+        ctx.synchronize()
+        _ = one^
+        v = word[0]
     else:
-        v = x.unsafe_load(f * n_rows + r)
+        v = x.unsafe_load(at)
     if plan.tensor and v != v:
         raise Error("tensor CTR split history cannot quantize NaN")
     _ = dense_category_code(v, f, r)

@@ -3076,10 +3076,30 @@ def _staged_width(slot: _SlotPtr, which: Int) -> Int:
     return 1
 
 
+def _resident_link(link: Int) -> Int:
+    """The resident predict's mode of a per-call link word (gbdt/models/kernel/resident_link.mojo LINK_*: the first
+    three words are the same; 4, the resident's binary class codes, is the per-call predict's exponential)."""
+    if link == _PREDICT_MULTI_EXP:
+        return 7
+    if link == _PREDICT_MULTI_LOG_SOFTMAX:
+        return 8
+    if link == _PREDICT_MULTI_RAW_PINNED:
+        return 9
+    if link == _PREDICT_MULTI_CODES:
+        return 10
+    if link == _PREDICT_MULTI_LOG_PAIR:
+        return 11
+    return link
+
+
 def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: Int, dst: Int) raises -> Int:
     """The per-call predict of the slot's model over the caller's X with the capture words: rows x stages x width
-    float32 into `dst`; the width of one stage."""
+    float32 into `dst`; the width of one stage. A link of the whole model (`capture` 0) runs behind the image's
+    resident predict where it has one (lane w833): the same launches and link kernel over the prepared model, X read
+    as it is (host rows, or a slot's word); before, it parsed the model text and transposed X on the host per call."""
     var entry = entry_ref_gil_free(call[].route.entry)
+    if capture == 0 and _resident(slot, entry) >= 0:
+        return _apply(slot, call, _resident_link(link), dst)
     var rows = call[].x.rows
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
     if len(slot[].cat_map) > 0:
