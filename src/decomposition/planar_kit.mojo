@@ -302,11 +302,11 @@ def mx_svd[DEVICE: Bool](a: MxIntPtr, x: Planar, mut u: Planar, mut s: List[Floa
 
 
 def mx_turned(a: MxIntPtr, x: Planar) raises -> Planar:
-    """x^H on the host."""
+    """x^H, always with an imaginary part."""
     var kit = _kit(a)
     try:
         var turned = mx_adjoint(kit, mx_lend(kit, x))
-        var p = mx_take(kit, turned)
+        var p = mx_filled(mx_take(kit, turned))
         _ = len(x.re)  # lent to the kit above
         return p^
     finally:

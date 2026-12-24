@@ -21,7 +21,11 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from decomposition.eig_general_cells import GE_EPS, GE_PIVOT_MIN, ge_hypot
 from decomposition.eig_general_run import GeRun, ge_balance_exponents
-from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_lend, mx_mul, mx_schur, mx_take
+from decomposition.cplx_run import cx_form
+from decomposition.planar_kit import (
+    KitPair, MxF32Ptr, MxIntPtr, mx_adjoint, mx_at, mx_beside, mx_cols, mx_ew, mx_filled, mx_joined, mx_lend, mx_mul,
+    mx_over, mx_parts, mx_qr, mx_scaled, mx_schur_of, mx_solve, mx_split, mx_svd, mx_take,
+)
 from decomposition.qz_form_run import GF_SDIM, GF_Z, gf_fields
 from decomposition.qz_run import gq_run_device, gq_run_host
 from decomposition.schur_order_cells import SO_IUC, SO_LHP
@@ -60,28 +64,33 @@ def _turned(r: Planar, reverse_only: Bool) -> Planar:
 
 
 def me_sylvester[DEVICE: Bool](a: MxIntPtr, left: Int, m: Int, right: Int, n: Int, q: Int,
-                               mut close: Bool) raises -> Planar:
-    """X (m x n) with A X + X B = Q for the real matrices at `left` (m x m), `right` (n x n; 0: B = A^T) and `q`. close:
-    an eigenvalue of A and one of -B are the same to rounding, and the divisor was raised to the rounding (trsyl)."""
+                               mut close: Bool, pairs: Bool = False) raises -> Planar:
+    """X (m x n) with A X + X B = Q for the real matrices at `left` (m x m), `right` (n x n; 0: B = A^T) and `q`; pairs: the
+    three are complex64 words (0: B = A^H). close: an eigenvalue of A and one of -B are the same to rounding, and the divisor
+    was raised to the rounding (trsyl)."""
     var r = Planar(0, 0, True)
     var u = Planar(0, 0, True)
-    mx_schur[DEVICE](left, m, r, u)
+    mx_schur_of[DEVICE](a, left, m, pairs, r, u)
     var s = Planar(0, 0, True)
     var v = Planar(0, 0, True)
     if right != 0:
-        mx_schur[DEVICE](right, n, s, v)
+        mx_schur_of[DEVICE](a, right, n, pairs, s, v)
     else:
         s = _turned(r, False)
         v = _turned(u, True)
     var c = Planar(0, 0, True)
+    var held = Planar(0, 0, False)
+    if pairs:
+        held = mx_parts(a, q, m, n)
     var kit = _kit(a)
     try:
         var uk = mx_lend(kit, u)
         var vk = mx_lend(kit, v)
-        var qk = KitPair(kit.borrow(q, m, n), -1)
+        var qk = mx_lend(kit, held) if pairs else KitPair(kit.borrow(q, m, n), -1)
         var half = mx_mul(kit, uk, qk, hx=True)
         var whole = mx_mul(kit, half, vk)
         c = mx_take(kit, whole)
+        _ = len(held.re)  # lent to the kit above
     finally:
         kit.close()
     if not c.is_complex():
@@ -94,7 +103,7 @@ def me_sylvester[DEVICE: Bool](a: MxIntPtr, left: Int, m: Int, right: Int, n: In
         var vk = mx_lend(back, v)
         var ck = mx_lend(back, c)
         var half = mx_mul(back, uk, ck)
-        var whole = mx_mul(back, half, vk, hy=True, want_im=False)
+        var whole = mx_mul(back, half, vk, hy=True, want_im=pairs)
         var x = mx_take(back, whole)
         _ = len(u.re)  # lent to the kit above
         _ = len(v.re)
@@ -104,6 +113,97 @@ def me_sylvester[DEVICE: Bool](a: MxIntPtr, left: Int, m: Int, right: Int, n: In
         back.close()
 
 
+def _kron_of(mut kit: LinKit, outer: Int, n: Int, mut kron: List[Float32]) raises -> Int:
+    """The words (i, k, j, l) of an n^2 x n^2 outer product read as (i, j, k, l): a Kronecker product. kron holds them on a
+    host kit."""
+    var cells = n * n
+    if kit.resident and cells * n < F32_INDEX_MAX:
+        # on the device: the runs of n words (i, k, j) taken in the order (i, j, k), one gather, nothing downloaded
+        var place = kit.zeros(1, cells * n)
+        var p = kit.ptr(place)
+        for t in range(cells * n):  # small-loop(the gather's index: one word per run of n of the n^4)
+            var ij = t // n
+            var i = ij // n
+            p[t] = Float32((i * n + t - ij * n) * n + ij - i * n)
+        var runs = kit.reshape(outer, cells * n, n)
+        var turned = kit.take_rows(runs, place)
+        return kit.reshape(turned, cells, cells)
+    kron = List[Float32](unsafe_uninit_length=cells * cells)
+    _permute_axes(kit.ptr(outer), mx_at(kron), [n, n, n, n], [0, 2, 1, 3])
+    return kit.borrow(Int(kron.unsafe_ptr()), cells, cells)
+
+
+def me_pair_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, n: Int) raises -> Planar:
+    """`me_lyapunov_direct` of complex64 matrices: A X A^H - X + Q = 0 by (I - kron(A, conj A)) vec X = vec Q."""
+    var cells = n * n
+    var words = mx_parts(a, x, cells, 1)
+    var right = mx_parts(a, q, cells, 1)
+    var kron_re = List[Float32]()
+    var kron_im = List[Float32]()
+    var kit = _kit(a)
+    try:
+        var column = mx_lend(kit, words)
+        # every product a_ik conj(a_jl) once
+        var outer = mx_mul(kit, column, column, hy=True)
+        var product = KitPair(_kron_of(kit, outer.re, n, kron_re), -1)
+        if outer.im >= 0:
+            product.im = _kron_of(kit, outer.im, n, kron_im)
+        var eye = KitPair(kit.eye(cells, cells), -1)
+        var lhs = mx_ew(kit, OP_SUB, eye, product)
+        var rhs = mx_lend(kit, right)
+        var singular = False
+        var solved = mx_solve(kit, lhs, rhs, singular)
+        if singular:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [0] are singular.")
+        var square = KitPair(kit.reshape(solved.re, n, n), kit.reshape(solved.im, n, n) if solved.im >= 0 else -1)
+        var answer = mx_take(kit, square)
+        _ = len(words.re)  # lent to the kit above
+        _ = len(right.re)
+        _ = len(kron_re)
+        _ = len(kron_im)
+        return answer^
+    finally:
+        kit.close()
+
+
+def me_pair_lyapunov_bilinear[DEVICE: Bool](a: MxIntPtr, x: Int, q: Int, n: Int, mut close: Bool) raises -> Planar:
+    """`me_lyapunov_bilinear` of complex64 matrices: A X A^H - X + Q = 0 through C X + X C^H = -2 (A + I)^-1 Q (A + I)^-H."""
+    var own = mx_parts(a, x, n, n)
+    var right = mx_parts(a, q, n, n)
+    var c = Planar(0, 0, False)
+    var d = Planar(0, 0, False)
+    var kit = _kit(a)
+    try:
+        var xk = mx_lend(kit, own)
+        var qk = mx_lend(kit, right)
+        var eye = KitPair(kit.eye(n, n), -1)
+        var up = mx_ew(kit, OP_ADD, xk, eye)
+        var down = mx_ew(kit, OP_SUB, xk, eye)
+        var both = mx_beside(kit, down, qk)
+        var singular = False
+        var solved = mx_solve(kit, up, both, singular)
+        if singular:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [0] are singular.")
+        var ck = mx_cols(kit, solved, 0, n)
+        var half = mx_cols(kit, solved, n, 2 * n)
+        var turned = mx_adjoint(kit, half)
+        var other = mx_solve(kit, up, turned, singular)
+        var dk = mx_adjoint(kit, other)
+        var scaled = mx_scaled(kit, dk, -2.0)
+        c = mx_take(kit, ck)
+        d = mx_take(kit, scaled)
+        _ = len(own.re)  # lent to the kit above
+        _ = len(right.re)
+    finally:
+        kit.close()
+    var cw = mx_joined(a, c)
+    var dw = mx_joined(a, d)
+    var answer = me_sylvester[DEVICE](a, Int(cw.unsafe_ptr()), n, 0, n, Int(dw.unsafe_ptr()), close, True)
+    _ = len(cw)  # read through their addresses above
+    _ = len(dw)
+    return answer^
+
+
 def me_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, n: Int) raises -> Planar:
     """A X A^T - X + Q = 0 through the n^2 equations (I - kron(A, A)) vec X = vec Q (row by row). THE SIZE: four matrices of
     n^4 words (400 MB each at n = 100) and an LU of order n^2; the entry takes this route by itself below n = 10 only."""
@@ -111,26 +211,11 @@ def me_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, n: Int) raises -> Planar:
     var kron = List[Float32]()
     var kit = _kit(a)
     try:
-        # every product a_ik a_jl once, as the outer product of A's words; then (i, k, j, l) read as (i, j, k, l)
+        # every product a_ik a_jl once, as the outer product of A's words
         var column = kit.borrow(x, cells, 1)
         var row = kit.borrow(x, 1, cells)
         var outer = kit.mm(column, row)
-        var k = -1
-        if kit.resident and cells * n < F32_INDEX_MAX:
-            # on the device: the runs of n words (i, k, j) taken in the order (i, j, k), one gather, nothing downloaded
-            var place = kit.zeros(1, cells * n)
-            var p = kit.ptr(place)
-            for t in range(cells * n):  # small-loop(the gather's index: one word per run of n of the n^4)
-                var ij = t // n
-                var i = ij // n
-                p[t] = Float32((i * n + t - ij * n) * n + ij - i * n)
-            var runs = kit.reshape(outer, cells * n, n)
-            var turned = kit.take_rows(runs, place)
-            k = kit.reshape(turned, cells, cells)
-        else:
-            kron = List[Float32](unsafe_uninit_length=cells * cells)
-            _permute_axes(kit.ptr(outer), mx_at(kron), [n, n, n, n], [0, 2, 1, 3])
-            k = kit.borrow(Int(kron.unsafe_ptr()), cells, cells)
+        var k = _kron_of(kit, outer, n, kron)
         var eye = kit.eye(cells, cells)
         var lhs = kit.ew(OP_SUB, eye, k)
         var rhs = kit.borrow(q, cells, 1)
@@ -319,6 +404,233 @@ def _stable_basis[DEVICE: Bool](h: Planar, j: Planar, discrete: Bool, mut count:
         elif fields.fields[k].name == fields.names[GF_SDIM]:
             count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0])
     return z^
+
+
+# ---------------------------------------------------------------- the Riccati equations of complex matrices (lane w797)
+
+
+def _size_of(mut kit: LinKit, x: KitPair) raises -> Float32:
+    """The largest column sum of |re| + |im|: the 1-norm, or up to sqrt(2) times it."""
+    if x.im < 0:
+        return kit.onenorm(x.re)
+    var both = mx_over(kit, x.re, x.im)
+    return kit.onenorm(both)
+
+
+def me_pair_is_hermitian(a: MxIntPtr, x: Int, n: Int) raises -> Bool:
+    """`me_is_symmetric` of a complex64 matrix: ||x - x^H|| <= 100 spacing(||x||), both norms `_size_of`'s."""
+    var p = mx_parts(a, x, n, n)
+    var kit = _kit(a)
+    try:
+        var xk = mx_lend(kit, p)
+        var turned = mx_adjoint(kit, xk)
+        var gap = mx_ew(kit, OP_SUB, xk, turned)
+        var size = _size_of(kit, xk)
+        var off = _size_of(kit, gap)
+        _ = len(p.re)  # lent to the kit above
+        return off <= tf_mul(Float32(100.0) * GE_EPS, size)
+    finally:
+        kit.close()
+
+
+def _poor(sizes: List[Float32], count: Int) -> Bool:
+    """Whether the smallest of the singular values is 0 or below eps times the largest."""
+    return not (sizes[count - 1] >= tf_mul(GE_EPS, sizes[0])) or sizes[count - 1] == Float32(0.0)
+
+
+def me_pair_is_singular[DEVICE: Bool](a: MxIntPtr, x: Int, n: Int) raises -> Bool:
+    """`me_is_singular` of a complex64 matrix (its largest singular value in place of the 1-norm: within sqrt(n))."""
+    var u = Planar(0, 0, False)
+    var vh = Planar(0, 0, False)
+    var sizes = List[Float32]()
+    mx_svd[DEVICE](a, mx_parts(a, x, n, n), u, sizes, vh)
+    return _poor(sizes, n)
+
+
+def _put_pair(h: Planar, r0: Int, c0: Int, x: Planar, rows: Int, cols: Int, sign: Float32, turn: Bool):
+    """`_put` of a complex block: sign x, or sign x^H."""
+    _put(mx_at(h.re), h.cols, r0, c0, Int(x.re.unsafe_ptr()), rows, cols, sign, turn)
+    _put(mx_at(h.im), h.cols, r0, c0, Int(x.im.unsafe_ptr()), rows, cols, -sign if turn else sign, turn)
+    _ = len(x.re)  # read through their addresses above
+    _ = len(h.re)
+
+
+def _rescale(words: List[Float32], e: List[Int32], side: Int, columns: Int):
+    """Entry (i, k) times 2^(e_i + columns e_k) (columns 1 or -1)."""
+    var p = mx_at(words)
+    var ep = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(e.unsafe_ptr()))
+
+    def row(i: Int) {imm p, imm ep, imm side, imm columns}:
+        var own = Int(ep.unsafe_load(i))
+        for k in range(side):  # parallel: this task's row, exact powers of two
+            p.unsafe_store(i * side + k, tf_ldexp(p.unsafe_load(i * side + k), own + columns * Int(ep.unsafe_load(k))))
+
+    host_parallelize(row, side, side * side)
+    _ = len(words)  # read through their pointers by the tasks above
+    _ = len(e)
+
+
+def _moduli(a: MxIntPtr, x: Planar) raises -> List[Float32]:
+    """|re| + |im| of every word."""
+    var kit = _kit(a)
+    try:
+        var re = kit.ew(OP_ABS, kit.borrow(Int(x.re.unsafe_ptr()), x.rows, x.cols))
+        var im = kit.ew(OP_ABS, kit.borrow(Int(x.im.unsafe_ptr()), x.rows, x.cols))
+        var held = mx_take(kit, KitPair(kit.ew(OP_ADD, re, im), -1))
+        _ = len(x.re)  # lent to the kit above
+        var words = List[Float32]()
+        swap(words, held.re)
+        return words^
+    finally:
+        kit.close()
+
+
+def me_pair_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, balanced: Bool) raises -> Planar:
+    """`me_riccati` of complex64 matrices: the same pencil with conjugate transposes, its QR factorization and its ordered QZ
+    form the complex ones (decomposition/cplx_run.mojo)."""
+    var m = x.m
+    var n = x.n
+    var side = 2 * m + n
+    var one = Float32(1.0)
+    var h = Planar(side, side, True)
+    var j = Planar(side, side, True)
+    var pa = mx_parts(a, x.a, m, m)
+    var pb = mx_parts(a, x.b, m, n)
+    var pq = mx_parts(a, x.q, m, m)
+    var pr = mx_parts(a, x.r, n, n)
+    var pe = Planar(0, 0, True)
+    _put_pair(h, 0, 0, pa, m, m, one, False)
+    _put_pair(h, 0, 2 * m, pb, m, n, one, False)
+    _put_pair(h, m, 0, pq, m, m, -one, False)
+    if x.s != 0:
+        var ps = mx_parts(a, x.s, m, n)
+        _put_pair(h, m, 2 * m, ps, m, n, -one, False)
+        _put_pair(h, 2 * m, 0, ps, n, m, one, True)
+    _put_pair(h, 2 * m, 2 * m, pr, n, n, one, False)
+    if x.e != 0:
+        pe = mx_parts(a, x.e, m, m)
+        _put_pair(j, 0, 0, pe, m, m, one, False)
+    else:
+        _put_eye(mx_at(j.re), side, 0, m)
+    # (the two pencils of `me_riccati`, E^H, A^H, B^H and S^H for its transposes)
+    if discrete:
+        if x.e != 0:
+            _put_pair(h, m, m, pe, m, m, one, True)
+        else:
+            _put_eye(mx_at(h.re), side, m, m)
+        _put_pair(j, m, m, pa, m, m, one, True)
+        _put_pair(j, 2 * m, m, pb, n, m, -one, True)
+    else:
+        _put_pair(h, m, m, pa, m, m, -one, True)
+        _put_pair(h, 2 * m, m, pb, n, m, one, True)
+        if x.e != 0:
+            _put_pair(j, m, m, pe, m, m, one, True)
+        else:
+            _put_eye(mx_at(j.re), side, m, m)
+    var e = List[Int32](length=side, fill=Int32(0))
+    if balanced:
+        var hs = _moduli(a, h)
+        var js = _moduli(a, j)
+        e = _balance[DEVICE](a, side, m, hs, js)
+        _rescale(h.re, e, side, -1)
+        _rescale(h.im, e, side, -1)
+        _rescale(j.re, e, side, -1)
+        _rescale(j.im, e, side, -1)
+    var last = Planar(0, 0, False)
+    var first = _kit(a)
+    try:
+        var hk = mx_lend(first, h)
+        var tail = mx_cols(first, hk, 2 * m, side)
+        last = mx_take(first, tail)
+        _ = len(h.re)  # lent to the kit above
+    finally:
+        first.close()
+    var whole = Planar(0, 0, False)
+    var unused = Planar(0, 0, False)
+    mx_qr[DEVICE](a, last, side, whole, unused)
+    var h2 = List[Float32]()
+    var j2 = List[Float32]()
+    var hd = Planar(0, 0, False)
+    var jd = Planar(0, 0, False)
+    var kit = _kit(a)
+    try:
+        var wk = mx_lend(kit, whole)
+        var rest = mx_cols(kit, wk, n, side)
+        var hk = mx_lend(kit, h)
+        var jk = mx_lend(kit, j)
+        var hc = mx_cols(kit, hk, 0, 2 * m)
+        var jc = mx_cols(kit, jk, 0, 2 * m)
+        var one_side = mx_mul(kit, rest, hc, hx=True)
+        var other_side = mx_mul(kit, rest, jc, hx=True)
+        hd = mx_take(kit, one_side)
+        jd = mx_take(kit, other_side)
+        _ = len(whole.re)  # lent to the kit above
+        _ = len(h.re)
+        _ = len(j.re)
+    finally:
+        kit.close()
+    h2 = mx_joined(a, hd)
+    j2 = mx_joined(a, jd)
+    var close = String("The associated Hamiltonian pencil has eigenvalues too close to the imaginary axis")
+    if discrete:
+        close = String("The associated symplectic pencil has eigenvalues too close to the unit circle")
+    var form = cx_form[True, DEVICE](Int(h2.unsafe_ptr()), Int(j2.unsafe_ptr()), 2 * m, SO_IUC if discrete else SO_LHP)
+    _ = len(h2)  # read through their addresses above
+    _ = len(j2)
+    if form.count != m:
+        raise Error("LinAlgError: " + close)
+    var z = mx_split(a, form.z, 2 * m, 2 * m)
+    var lead = Planar(0, 0, False)
+    var low = Planar(0, 0, False)
+    var cut = _kit(a)
+    try:
+        var zk = mx_lend(cut, z)
+        var firsts = mx_cols(cut, zk, 0, m)
+        var turned = mx_adjoint(cut, firsts)  # (U1^H, U2^H)
+        var u1h = mx_cols(cut, turned, 0, m)
+        if x.e != 0:
+            # the generalized equation's X E = U2 U1^-1
+            var ek = mx_lend(cut, pe)
+            u1h = mx_mul(cut, u1h, ek, hy=True)
+        lead = mx_take(cut, u1h)
+        var u2h = mx_cols(cut, turned, m, 2 * m)
+        low = mx_take(cut, u2h)
+        _ = len(z.re)  # lent to the kit above
+        _ = len(pe.re)
+    finally:
+        cut.close()
+    var u = Planar(0, 0, False)
+    var vh = Planar(0, 0, False)
+    var sizes = List[Float32]()
+    mx_svd[DEVICE](a, lead, u, sizes, vh)
+    if _poor(sizes, m):
+        raise Error("LinAlgError: Failed to find a finite solution.")
+    var end = _kit(a)
+    try:
+        var u1h = mx_lend(end, lead)
+        var u2h = mx_lend(end, low)
+        var singular = False
+        var xh = mx_solve(end, u1h, u2h, singular)
+        if singular:
+            raise Error("LinAlgError: Failed to find a finite solution.")
+        var product = mx_mul(end, u1h, u2h, hy=True)
+        var mirror = mx_adjoint(end, product)
+        var gap = mx_ew(end, OP_SUB, product, mirror)
+        # `me_riccati`'s threshold
+        if _size_of(end, gap) > max(Float32(6.103515625e-05), tf_mul(Float32(0.1), _size_of(end, product))):
+            raise Error("LinAlgError: " + close)
+        var straight = mx_adjoint(end, xh)
+        var sum = mx_ew(end, OP_ADD, xh, straight)
+        var mean = mx_scaled(end, sum, 0.5)
+        var answer = mx_filled(mx_take(end, mean))
+        _ = len(lead.re)  # lent to the kit above
+        _ = len(low.re)
+        if balanced:
+            _rescale(answer.re, e, m, 1)
+            _rescale(answer.im, e, m, 1)
+        return answer^
+    finally:
+        end.close()
 
 
 def me_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, balanced: Bool) raises -> Planar:
