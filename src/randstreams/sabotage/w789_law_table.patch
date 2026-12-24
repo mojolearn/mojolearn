@@ -1,12 +1,11 @@
 diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
 --- a/randstreams/stream_member.mojo
 +++ b/randstreams/stream_member.mojo
-@@ -1374,7 +1374,8 @@
-     if r.n > 0:
+@@ -1512,6 +1512,7 @@
          var dst = LawU64P(unsafe_from_address=Int(slot[].wide.unsafe_ptr()))
          if r.kind == RANDSTREAM_KIND_SOBOL or r.kind == RANDSTREAM_KIND_HALTON:
-             _law_run(r, engine[].table, dst)  # (written once, when the engine was made)
-+            engine[].table = List[UInt32]()  # SABOTAGE w789-law-table: the engine's table gone after a law's call
+             _law_run(r, engine[].sequence.value(), dst)  # (written once, when the engine was made)
++            engine[].sequence = QmcTable(r.kind, r.engine_d, List[UInt32](), r.limit)  # SABOTAGE w789-law-table: the engine's table gone after a law's call
          else:
-             _law_run(r, made, dst)
+             _law_run(r, made.value(), dst)
      slot[].generated += r.n

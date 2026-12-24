@@ -1,0 +1,27 @@
+{
+  "source": "lane w793 (2026-12-23): an engine of stats.qmc holds its table once on a device, sent there by its first draw. Point i of a sequence is a function of i alone (scipy/stats/_qmc.py), so three calls are one call of as many points, bit for bit: the second and the third read the copy that the first left.",
+  "cases": [
+    {"name": "w793_sobol_three_calls",
+     "fixture": "Sobol(40, rng=3), whose device table is expanded from the packaged numbers: random(1) three times is random(3) of another of the same seed, row by row",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 40}, {"param": "rng", "kind": "int", "value": 3}],
+     "calls": [
+       {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 40}, {"param": "rng", "kind": "int", "value": 3}]}, "as": "$one"},
+       {"method": "random", "on": "$one", "as": "$whole", "values": [{"key": "n", "kind": "int", "integer": 3}], "expect": [{"of": "points", "count": 120, "finite": true}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 0}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 1}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 2}]}
+     ]},
+    {"name": "w793_halton_three_calls",
+     "fixture": "Halton(3, rng=3): the same",
+     "estimator": "Halton",
+     "construct": [{"param": "d", "kind": "int", "value": 3}, {"param": "rng", "kind": "int", "value": 3}],
+     "calls": [
+       {"make": {"estimator": "Halton", "construct": [{"param": "d", "kind": "int", "value": 3}, {"param": "rng", "kind": "int", "value": 3}]}, "as": "$one"},
+       {"method": "random", "on": "$one", "as": "$whole", "values": [{"key": "n", "kind": "int", "integer": 3}], "expect": [{"of": "points", "count": 9, "finite": true}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 0}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 1}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 2}]}
+     ]}
+  ]
+}
