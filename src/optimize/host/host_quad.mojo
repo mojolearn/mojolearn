@@ -9,7 +9,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from optimize.density_cells import DN_FIRST, density_cell
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_HOST, QuadColumn
-from optimize.quad_words import QuadArgs
+from optimize.quad_words import QC_LOGS, QuadArgs
 from randstreams.qmc import QmcTable, qmc_fill_host
 
 
@@ -59,7 +59,7 @@ struct QuadHost(QuadColumn):
         def task(t: Int) {imm a, imm plan, imm words, imm points, imm scratch, imm units, imm slots, imm chunk}:
             var w = PW(unsafe_from_address=words)
             for u in range(t * chunk, min((t + 1) * chunk, units)):  # native data loop (this task's units)
-                comptime if CELL >= DN_FIRST:
+                comptime if CELL >= DN_FIRST and CELL < QC_LOGS:
                     density_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=scratch) + t * slots)
                 else:
                     quad_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=points),

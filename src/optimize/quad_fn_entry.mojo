@@ -15,7 +15,7 @@ THE REQUEST (every function's own words):
                   0 args (quad, dblquad, tplquad, nquad, quad_vec, cubature, fixed_quad, tanhsinh, nsum);
                   1 points (quad, quad_vec, cubature) or nquad's ranges; 2 a, 3 b (cubature, tanhsinh, nsum, qmc_quad);
                   4 step (nsum); 5 quad's wvar; 6 newton_cotes' positions
-  ints 72         the integrand's handle; 73 full_output (qmc_quad: log); 74 limit (max_subdivisions, n, n_points); 75 the enum word
+  ints 72         the integrand's handle; 73 full_output (qmc_quad, tanhsinh, nsum: log); 74 limit (max_subdivisions, n, n_points); 75 the enum word
                   (quad's weight, quad_vec's norm, cubature's rule); 76 quad_vec's quadrature; 77 whether 74 (or
                   newton_cotes' order) is given; 78, 79, 80, 81 the handles of gfun, hfun, qfun, rfun, or 78 nquad's
                   ranges, or qmc_quad's qrng; 82, 83 the options' count and keys; 84 equal (newton_cotes), mu
@@ -30,7 +30,7 @@ Python-free, no state. Once per call: one copy of each program's plan."""
 from core.d64_math import dcospi
 from core.d64_words import D64_INF, D64_NAN, dadd, dcanon, ddiv, deq, dexp, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.fn_f5_shared import (
-    F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
+    F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
     f5_text_field,
 )
 from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
@@ -52,7 +52,9 @@ from optimize.quad_adaptive import (
     quad_fourier, quad_program_at, quad_vec_run, quad_waves, quad_weighted,
 )
 from optimize.quad_column import QUAD_RAN_DEVICE, QUAD_RAN_HOST, QuadColumn
-from optimize.quad_elementwise import ElementAnswer, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run
+from optimize.quad_elementwise import (
+    ElementAnswer, QUAD_COUNTING, QUAD_EPS_LOG, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run,
+)
 from optimize.quad_rules import QUAD_MOST_NODES, newton_cotes_weights
 from optimize.quad_words import QC_AXIS, QC_PPOLY, QuadArgs
 from optimize.quad_weights import CC_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight
@@ -241,6 +243,17 @@ def _complex(name: String, values: List[Float64]) -> ResultArray:
     var dst = _F64P(unsafe_from_address=f5_addr(field))
     for k in range(2):  # PACK: one answer
         dst[k] = dv(dcanon(dw(values[k])))
+    return field^
+
+
+def _turned(name: String, real: List[Float64], angle: List[Float64], shape: List[Int]) raises -> ResultArray:
+    """complex128 numbers of `shape` from their real and their imaginary parts."""
+    var field = f5_field(name, MEMBER_C128, shape, False)
+    var pairs = List[Float64](capacity=2 * len(real))
+    for k in range(len(real)):  # PACK: one answer
+        pairs.append(dv(dcanon(dw(real[k]))))
+        pairs.append(angle[k])
+    f5_fill(field, pairs)
     return field^
 
 
@@ -938,9 +951,31 @@ def _success(status: List[Int], shape: List[Int]) -> ResultArray:
     return _ints("success", MEMBER_U8, good, shape.copy())
 
 
+def _own_axes(own: List[Int], mut shape: List[Int], where: String) raises -> List[Int]:
+    """The shape of a program's values broadcast with `shape`, the values' axes the last (preserve_shape): `shape` becomes the
+    answer's, and the strides of the values' numbers along it."""
+    while len(shape) < len(own):  # small-loop(the axes)
+        shape.insert(0, 1)
+    var strides = List[Int](length=8, fill=0)
+    var step = 1
+    for i in range(len(own)):  # small-loop(the axes, the last first)
+        var here = len(shape) - 1 - i
+        var ext = own[len(own) - 1 - i]
+        if ext != 1 and shape[here] != 1 and ext != shape[here]:
+            raise Error("ValueError: " + where + ": the shapes of the limits, of args and of the program's values do not "
+                        + "broadcast together")
+        if ext != 1:
+            shape[here] = ext
+            strides[here] = step
+        step *= ext
+    return strides^
+
+
 def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
-    """scipy's `tanhsinh` and `nsum`."""
+    """scipy's `tanhsinh` and `nsum`. 73 log; tanhsinh: 75 preserve_shape."""
     var where = _where("nsum" if series else "tanhsinh")
+    var log = q[_I_LOG] != 0
+    var picks = not series and q[_I_WORD] != 0
     if a[_A_LOW] == 0 or a[_A_HIGH] == 0:
         raise Error("TypeError: " + where + ": a and b are required")
     var arrays: List[Int] = [_A_LOW, _A_HIGH]
@@ -955,12 +990,20 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
         sources.insert(2, QuadSource(0, 1, List[Int](length=8, fill=0)))
     var fields_count = 3 if series else 2
     var plans = List[UInt64]()
-    var program = _program(q[_I_FUN], "f", where, 1, len(sources) - fields_count, True, "x and args' numbers", plans)
+    var program = _program(q[_I_FUN], "f", where, 1, len(sources) - fields_count, not picks, "x and args' numbers", plans)
+    if picks:  # an element of the answer is one of the program's values between its own limits
+        var before = len(shape)
+        var strides = _own_axes(_value_shape(plans, program), shape, where)
+        var moved = len(shape) - before
+        for s in range(len(sources)):  # small-loop(the arrays): their strides, counted from the first axis
+            for k in range(7, -1, -1):  # small-loop(the axes)
+                sources[s].strides[k] = sources[s].strides[k - moved] if k >= moved else 0
+        sources.append(QuadSource(QUAD_COUNTING, program.outputs, strides^))
     var count = f5_count(shape)
     if count < 1:
         raise Error("ValueError: " + where + ": the limits are empty")
-    var atol = Float64(0.0)
-    var rtol = quad_default_rtol(0.5 if series else 0.75)
+    var atol = -_INF * 2.0 if log else Float64(0.0)
+    var rtol = (0.5 if series else 0.75) * QUAD_EPS_LOG if log else quad_default_rtol(0.5 if series else 0.75)
     var limit = q[_I_LIMIT]
     if series:
         var options = opt_options(a, q)
@@ -973,7 +1016,9 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
             rtol = options.values[k]
         if seen != len(options.keys):
             raise Error("ValueError: " + where + ": tolerances takes atol and rtol, got " + options.keys_text())
-        if not (atol >= 0.0 and atol <= _INF and rtol >= 0.0 and rtol <= _INF):
+        if log and not (atol <= _INF and rtol <= _INF):
+            raise Error("ValueError: `atol`, and `rtol` may not be positive infinity.")
+        if not log and not (atol >= 0.0 and atol <= _INF and rtol >= 0.0 and rtol <= _INF):
             raise Error("ValueError: `atol`, and `rtol` must be non-negative and finite.")
         if limit < 0 or limit > _MOST:
             raise Error("ValueError: `maxterms` must be a non-negative integer.")
@@ -982,7 +1027,9 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
             atol = f[2]
         if q[_I_RTOL_GIVEN] != 0:
             rtol = f[3]
-        if not (atol >= 0.0 and atol <= _INF and rtol >= 0.0 and rtol <= _INF):
+        if log and not (atol <= _INF and rtol <= _INF):
+            raise Error("ValueError: `atol` and `rtol` may not be positive infinity.")
+        if not log and not (atol >= 0.0 and atol <= _INF and rtol >= 0.0 and rtol <= _INF):
             raise Error("ValueError: `atol` and `rtol` must be non-negative and finite.")
         if q[_I_LIMIT_GIVEN] == 0:
             limit = 10
@@ -994,17 +1041,31 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     var fields = List[ResultArray]()
     var r: ElementAnswer
     if series:
-        r = nsum_run(c, program, shape, sources, count, limit, atol, rtol)
+        if log:
+            r = nsum_run[C, True](c, program, shape, sources, count, limit, atol, rtol)
+        else:
+            r = nsum_run[C, False](c, program, shape, sources, count, limit, atol, rtol)
         fields.append(_array("sum", r.value, shape.copy()))
         fields.append(_array("error", r.error, shape.copy()))
         fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
         fields.append(_success(r.status, shape))
         fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
     else:
-        r = tanhsinh_run(c, program, shape, sources, count, q[_I_EXTRA], limit, atol, rtol)
+        var least = q[_I_EXTRA]
+        if log and picks:
+            r = tanhsinh_run[C, True, True](c, program, shape, sources, count, least, limit, atol, rtol)
+        elif log:
+            r = tanhsinh_run[C, True, False](c, program, shape, sources, count, least, limit, atol, rtol)
+        elif picks:
+            r = tanhsinh_run[C, False, True](c, program, shape, sources, count, least, limit, atol, rtol)
+        else:
+            r = tanhsinh_run[C, False, False](c, program, shape, sources, count, least, limit, atol, rtol)
         fields.append(_success(r.status, shape))
         fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
-        fields.append(_array("integral", r.value, shape.copy()))
+        if log and r.turned:  # the logarithm of a negative integral: pi i more, as scipy's
+            fields.append(_turned("integral", r.value, r.angle, shape.copy()))
+        else:
+            fields.append(_array("integral", r.value, shape.copy()))
         fields.append(_array("error", r.error, shape.copy()))
         fields.append(_ints("maxlevel", MEMBER_I32, r.levels, shape.copy()))
         fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))

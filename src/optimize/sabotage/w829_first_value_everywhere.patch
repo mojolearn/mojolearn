@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -488,7 +488,7 @@
+     _load_tail(scr, 1, tail, a.i4)
+     var which = 0
+     comptime if PICK:
+-        which = dto_int(tail[a.i4])
++        which = 0  # SABOTAGE (w829-first-value-everywhere): the program's first value for every element
+     var v = _value[LOG](plan + a.i9, scr, at, _int(st[TS_MODE]), which)
+     w[a.i7 + u] = _weigh[LOG](v, factor) if form != TSF_PLAIN else v
+
