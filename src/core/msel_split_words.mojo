@@ -312,3 +312,20 @@ struct StResample(Copyable, Movable):
     var monte_carlo: Bool
     var n_resamples: Int
     var seed: Int
+
+
+#: `BootstrapMethod`'s `method` (lane w816): resample/resample_intervals.mojo METHOD_PERCENTILE / METHOD_BASIC / METHOD_BCA
+#: (held equal there, resample/pearson_ci.mojo)
+comptime ST_BOOTSTRAP_PERCENTILE = 0
+comptime ST_BOOTSTRAP_BASIC = 1
+comptime ST_BOOTSTRAP_BCA = 2
+
+
+@fieldwise_init
+struct StBootstrap(Copyable, Movable):
+    """`BootstrapMethod`'s words (lane w816), read by the same member for pearsonr's interval: `n_resamples`; `seed` as
+    `StResample`'s; `batch`, the resamples held at once (0: None); `method`, an ST_BOOTSTRAP_* code."""
+    var n_resamples: Int
+    var seed: Int
+    var batch: Int
+    var method: Int

@@ -91,3 +91,11 @@ comptime SEAM_CONDENSED_DISTANCES = 612
 #: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int
 #: (assigned the RESULT handle)]; ints after the id [the operation, the three counts]; no answer word.
 comptime SEAM_MATRIX_FN = 613
+
+# ---- resample/seam_pearson_ci.mojo (lane w816): the bootstrap intervals of Pearson's r (resample/pearson_ci.mojo
+# `pearson_bootstrap_intervals`, scipy.stats.bootstrap's own table operation), asked by
+# scipy.stats.pearsonr(..).confidence_interval(method=BootstrapMethod()) (x_prep/stats_measures_entry.mojo) once a call;
+# answered by the meta unit on every column.
+#: addresses [the d x n x 2 float32 pairs, the d float64 lower ends, the d float64 upper ends, the float64 level] (host);
+#: ints after the id [d, n, n_resamples, seed, method, alternative, batch]; the answer word is how many tests have a NaN end.
+comptime SEAM_PEARSON_CI = 614

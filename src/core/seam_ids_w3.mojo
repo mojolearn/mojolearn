@@ -49,3 +49,9 @@ comptime SEAM_PREP_ITERIMP_RUN = 643
 #: no addresses; no ints after the id; the answer word is the entry's address (core/seam_ids_prep.mojo
 #: `prep_entry_address` / `prep_entry_of`).
 comptime SEAM_PREP_ITERIMP_OWNER = 644
+
+# ---- core/seam_split.mojo `seam_split_bootstrap_of_handle` (lane w816): a BootstrapMethod state read into its words
+# (model_selection/split_member.mojo `split_bootstrap_of_handle`), asked by pearsonr's interval
+# (x_prep/stats_measures_entry.mojo) once per call with `method=`; answered by the unit holding SPLIT.
+#: addresses [the caller's StBootstrap (assigned), the caller's `who` String]; ints after the id [handle]; no answer word.
+comptime SEAM_SPLIT_BOOTSTRAP = 645
