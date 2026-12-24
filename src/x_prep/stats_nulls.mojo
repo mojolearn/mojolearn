@@ -31,6 +31,7 @@ from x_prep.stats_goodness import AK_CONTINUOUS, AK_MIDRANK, ak_term
 from x_prep.stats_graphcorr import GC_N, run_gc_unit
 from x_prep.stats_kde import KD_N, run_kd_unit
 from x_prep.stats_measures import _get_d, _pearson_p, _put_d
+from x_prep.stats_sensitivity import SI_N, run_si_unit
 from x_prep.stats_summary import SU_BLOCK
 from x_prep.stats_transforms import SY_BASE, SY_N, _place_of, _put_raw
 from core.d64_words import (
@@ -119,7 +120,9 @@ comptime SN_MGC = SN_NIG + 6
 comptime SN_KDE = SN_MGC + GC_N
 #: `fit`'s inside bounds (x_prep/stats_fit_bounds.mojo FB_*)
 comptime SN_BOUNDED = SN_KDE + KD_N
-comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N
+#: sobol_indices' of a function, and its result's bootstrap (x_prep/stats_sensitivity.mojo SI_*; lane w816)
+comptime SN_SENSITIVITY = SN_BOUNDED + FB_N
+comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -1276,3 +1279,5 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         run_kd_unit[OP - SN_KDE](t, f, q)
     elif OP >= SN_BOUNDED and OP < SN_BOUNDED + FB_N:
         run_fb_unit[OP - SN_BOUNDED](t, f, q)
+    elif OP >= SN_SENSITIVITY and OP < SN_SENSITIVITY + SI_N:
+        run_si_unit[OP - SN_SENSITIVITY](t, f, q)

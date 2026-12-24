@@ -4159,10 +4159,12 @@ def _bunch_method(method, spec):
     Lane w816, spec["with"] {"param", "place", "array", "of", "carry"}: when the caller gives `param` (by name, or as its
     argument number `place`), the bunch's call's own arrays `of` are lent too, as the list `array`, and its arguments
     `carry` are passed again (PearsonRResult.confidence_interval(method=BootstrapMethod()): data=(x, y), axis, device).
-    The bunch holds references to the caller's arrays, as SciPy's result does; no copy."""
+    The bunch holds references to the caller's arrays, as SciPy's result does; no copy. spec["given"]: those of `arrays` the
+    answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB)."""
     arrays = tuple(spec.get("arrays", ()))
     carry = tuple(spec.get("carry", ()))
     more = spec.get("with")
+    given = bool(spec.get("given"))
 
     def call(self, *args, **kwargs):
         kept = {k: self.__dict__["_" + k] for k in carry if "_" + k in self.__dict__}
@@ -4171,6 +4173,9 @@ def _bunch_method(method, spec):
             kept[more["array"]] = tuple(self.__dict__["_" + k] for k in more["of"])
             kept.update((k, self.__dict__["_" + k]) for k in more["carry"] if "_" + k in self.__dict__)
         kept.update(kwargs)
+        if given:
+            return _function_named(spec["function"])(
+                *[getattr(self, a) if hasattr(self, a) else self.__dict__["_" + a] for a in arrays], *args, **kept)
         return _function_named(spec["function"])(*[getattr(self, a) for a in arrays], *args, **kept)
     call.__name__ = method
     call.__doc__ = "One call of the core's %s over this result's %s." % (spec["function"], ", ".join(arrays))
@@ -8663,7 +8668,13 @@ def _takes_frozen(make, text, stands, laws, root):
             named = {argument: bound[n] for n, argument in names if n in bound}
             return make(**{text: path.rpartition(".")[2]}, **named)
         return law(*dist.args, **dist.kwds) if isinstance(dist, _Frozen) else law
+    _LAW_OF_FROZEN.append(made)
     return made
+
+
+#: lane w816: the function above, for a frozen distribution that is an item of a list of distributions
+#: (stats.sobol_indices(dists=[stats.uniform(0, 1), ..])); filled once, by the package's __init__
+_LAW_OF_FROZEN = []
 
 
 # ---- the objects that hold a fit (lane w779: scipy.interpolate's classes, the manifest's "objects")
@@ -9055,6 +9066,8 @@ def _function_call_body(f, arrays, values, outs=()):
                 # `_given_form` answers the caller's own objects at them, as scikit-learn's _safe_indexing of a list
                 # does (the same objects, any element type). No value of the list is read here
                 item = _positions(len(_plain_seq(item)))
+            if listed and isinstance(item, _Frozen) and _LAW_OF_FROZEN:
+                item = _LAW_OF_FROZEN[-1](item)  # (lane w816)
             if isinstance(item, _FittedObject) and item._stands_for is not None:
                 # lane w805: a distribution given where a function takes one (stats.truncate(X, 0)) is the array it holds,
                 # and what the schema says goes with it (CensoredData as fit's data: censored=True)
@@ -9408,10 +9421,12 @@ def _function_call_body(f, arrays, values, outs=()):
             # (lane old-python-core r2 F4) the call's own arguments a method passes again (TtestResult's
             # `_alternative`, scipy's private name), kept only when given: a few compares per call, no copy
             carried = {k for spec in methods.values() for k in spec.get("carry", ())}
-            more = [spec["with"] for spec in methods.values() if "with" in spec]  # (lane w816: `_bunch_method`)
-            if more:
+            # (lane w816: `_bunch_method`)
+            more = [spec["with"] for spec in methods.values() if "with" in spec]
+            kept_arrays = {k for form in more for k in form["of"]}
+            kept_arrays.update(k for spec in methods.values() if spec.get("given") for k in spec["arrays"])
+            if kept_arrays:
                 carried.update(k for form in more for k in form["carry"])
-                kept_arrays = {k for form in more for k in form["of"]}
                 for key, a in arrays:
                     if key in kept_arrays:
                         object.__setattr__(obj, "_" + key, a)
@@ -9436,7 +9451,16 @@ def _function_call_body(f, arrays, values, outs=()):
                 continue
             v = outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k]
             place = f.forms.get(names[k], {}).get("python_in")
-            if place:
+            if place and f.python_result == "namespace":
+                # lane w816: the output's place among nested objects (SciPy's BootstrapSobolResult:
+                # first_order.confidence_interval.low)
+                node = fields.setdefault(place[0], types.SimpleNamespace())
+                for key in place[1:-1]:  # small-loop(the names between: one at most)
+                    if not hasattr(node, key):
+                        setattr(node, key, types.SimpleNamespace())
+                    node = getattr(node, key)
+                setattr(node, place[-1], v)
+            elif place:
                 # lane wiring-core: the output's place in a nested dict (cross_validate's {"indices": {"train": ...}})
                 fields.setdefault(place[0], {})[place[1]] = v
                 if isinstance(place[1], int):

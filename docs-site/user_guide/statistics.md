@@ -24,7 +24,7 @@ the GPU or the CPU (`device=`).
 | A sample's quantiles by any definition, with weights, and the inverse | `stats.quantile`, `stats.estimated_cdf` |
 | A distribution's parameters inside bounds | `stats.fit` (its result's `nllf`) |
 | A density from data | `stats.gaussian_kde` |
-| Which variables a function depends on | `stats.sobol_indices` (of its values) |
+| Which variables a function depends on | `stats.sobol_indices` (its result's `bootstrap`) |
 | The power of a test | `stats.power` |
 | A proportion | `stats.binomtest` (its result's `proportion_ci`) |
 | Observed frequencies | `stats.chisquare`, `stats.power_divergence`, `stats.contingency.expected_freq`, `stats.contingency.association` |
@@ -131,6 +131,7 @@ x, y = [1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]
 res = stats.pearsonr(x, y)
 print(res.statistic, res.pvalue)
 print(res.confidence_interval(confidence_level=0.9))
+print(res.confidence_interval(0.9, method=mojolearn.BootstrapMethod(rng=0)))   # from resampled pairs
 
 print(stats.spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]).statistic)
 print(stats.kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]).statistic)
@@ -193,6 +194,20 @@ res.nllf()                               # the negative log likelihood there
 `stats.gaussian_kde` shapes its kernels by the data's covariance; `KernelDensity` has one bandwidth for every direction.
 `stats.fit` takes the distribution by name and a pair of bounds for each parameter in order, and searches them by
 differential evolution; `stats.<distribution>.fit` starts from an estimate and needs no bounds.
+
+## Which variables matter
+
+```python
+import math
+
+dists = [stats.uniform(-math.pi, 2 * math.pi)] * 3
+res = stats.sobol_indices(func='ishigami', n=1024, dists=dists, rng=0)
+res.first_order, res.total_order         # each variable alone, and with all its interactions
+res.bootstrap().first_order.confidence_interval.low
+```
+
+`func` is a `mojolearn.optimize.UserObjective` over a saved `mojolearn.ops` program, or one of two test functions by name,
+`'ishigami'` and `'sobol_g'`. For a Python function, evaluate it yourself and pass its values as `f_A`, `f_B` and `f_AB`.
 
 ## Permutation and Monte Carlo p-values
 
