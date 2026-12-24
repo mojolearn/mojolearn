@@ -547,7 +547,7 @@ def _open(o: _Sqp, ws: PF, rows: PF, lo: PF, hi: PF, best: Int):
         var under = i < o.iq
         var dst = ws + (o.jub + (o.linear + i) * n) if under else ws + (o.jeq + (o.equal + i - o.iq) * n)
         _slope_at(o, ws, o.model(ws, 1 + i), True, x, dst)
-        var b = -_model_at(o, ws, 1 + i, x)
+        var b = -ws[o.vals + best * o.nq + 1 + i]  # (the model's value there, without its rounding)
         if under:
             ws[o.bub + o.linear + i] = b
         else:
