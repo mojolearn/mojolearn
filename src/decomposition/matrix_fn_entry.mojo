@@ -35,14 +35,23 @@ from decomposition.factor_fn_run import (
 )
 from decomposition.ldl_run import LdI64Ptr, ld_run, sk_apply
 from decomposition.mateq_run import (
-    RiccatiInput, me_is_singular, me_is_symmetric, me_lyapunov_bilinear, me_lyapunov_direct, me_riccati, me_sylvester,
+    RiccatiInput, me_is_singular, me_is_symmetric, me_lyapunov_bilinear, me_lyapunov_direct, me_pair_is_hermitian,
+    me_pair_is_singular, me_pair_lyapunov_bilinear, me_pair_lyapunov_direct, me_pair_riccati, me_riccati, me_sylvester,
 )
+from decomposition.cplx_factor_run import (
+    fc_cossin, fc_eigh, fc_hermitian, fc_pinvh, fc_qr_multiply, fc_rq, fc_subspace_angles,
+)
+from decomposition.cplx_ldl_run import lc_run
+from decomposition.cplx_run import cx_form
 from decomposition.matfun_run import (
     MF_BLOCKS_PART, MF_BLOCKS_WHY, MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps,
-    mf_kronecker, mf_log, mf_power, mf_quotient, mf_sign, mf_sqrt,
+    mf_kronecker, mf_log, mf_pair_even_odd, mf_pair_exp, mf_pair_kronecker, mf_power, mf_quotient, mf_sign, mf_sqrt,
 )
-from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_field, mx_lend, mx_mul, mx_schur, mx_take
-from decomposition.qz_form_run import GF_ALPHA, GF_BETA, GF_SDIM, gf_fields
+from decomposition.planar_kit import (
+    KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_field as mx_stack_field, mx_filled, mx_from_real, mx_joined, mx_lend, mx_load,
+    mx_mul, mx_parts, mx_real_words, mx_schur_of, mx_take,
+)
+from decomposition.qz_form_run import GF_AA, GF_ALPHA, GF_BB, GF_BETA, GF_Q, GF_SDIM, GF_Z, gf_fields
 from decomposition.qz_run import gq_run_device, gq_run_host
 from decomposition.toeplitz_fourier import tf_circulant, tf_product
 from decomposition.tri_wave_run import Planar
@@ -50,7 +59,7 @@ from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS, LINALG_FN_LIN,
     LINALG_FN_RESULTS, LINALG_FN_SHAPE0, linalg_fn_count, linalg_fn_entry_ref, linalg_fn_expm_into, linalg_fn_field,
     linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape, _batch_items, _batch_of, _bcast_index,
-    _broadcast_batch, _eigh, _finite_or_refuse, _items_of, _kit, _lin_call, _permute_axes, _EIGH_A_INDEX,
+    _broadcast_batch, _eigh, _finite_or_refuse as _finite_f32_or_refuse, _items_of,_kit, _lin_call, _permute_axes, _EIGH_A_INDEX,
     _EIGH_A_VALUE, _EIGH_Q_CHECK_FINITE, _EIGH_Q_INDEX, _EIGH_Q_INDEX_EXACT, _EIGH_Q_LOWER, _EIGH_Q_TYPE, _EIGH_Q_VALUE,
     _EIGH_Q_VALUES_ONLY, _EIGH_Q_VALUE_COUNT,
 )
@@ -144,26 +153,59 @@ def _core2(shape: List[Int]) -> List[Int]:
     return out^
 
 
-def _item_at(a: MxIntPtr, which: Int, item: Int, out_batch: List[Int], batch: List[Int], cells: Int,
-             pairs: Bool = False) -> Int:
-    """The address of input `which`'s matrix (of float32 words, or complex64 pairs) for the output's stack item."""
-    return a[LINALG_FN_IN0 + which] + _bcast_index(item, out_batch, batch) * cells * (8 if pairs else 4)
+#: This entry's own word in the call's copy of the addresses (an output slot this table does not use): 1 when the arrays of
+#: the call are complex64 (`_complex_operands`)
+comptime MX_A_COMPLEX = LINALG_FN_OUT0
 
 
-def _finite_words(a: MxIntPtr, which: Int, shape: List[Int], pairs: Bool) raises:
-    """SciPy's check_finite of input `which`."""
-    _finite_or_refuse(a, which, linalg_fn_count(shape) * (2 if pairs else 1))
+@always_inline
+def _is_complex(a: MxIntPtr) -> Bool:
+    return a[MX_A_COMPLEX] != 0
 
 
-def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) raises -> Bool:
-    """Whether an array of the call is complex64 (`pairs` of the functions below); then every other one is widened to
-    complex64 words of this call's own, which `held` keeps, as numpy's promotion does before SciPy factors anything."""
+@always_inline
+def _word(a: MxIntPtr) -> Int:
+    """The bytes of a word of the call's arrays: a float32 or a complex64 one."""
+    return 8 if a[MX_A_COMPLEX] != 0 else 4
+
+
+def _item_at(a: MxIntPtr, which: Int, item: Int, out_batch: List[Int], batch: List[Int], cells: Int) -> Int:
+    """The address of input `which`'s matrix for the output's stack item."""
+    return a[LINALG_FN_IN0 + which] + _bcast_index(item, out_batch, batch) * cells * _word(a)
+
+
+def _finite_or_refuse(a: MxIntPtr, which: Int, count: Int) raises:
+    """SciPy's check_finite of input `which`, `count` words."""
+    _finite_f32_or_refuse(a, which, 2 * count if _is_complex(a) else count)
+
+
+def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: Int, parts: List[Planar]) raises:
+    """The field of a stack's answers: complex64 when the call's arrays are, or when one of them is."""
+    mx_stack_field(a, name^, batch, rows, cols, parts, _is_complex(a))
+
+
+def _own_field(a: MxIntPtr, var name: String, shape: List[Int], words: List[Float32]) raises:
+    """The field of words that are already the answer: float32, or (re, im) pairs for complex arrays."""
+    if not _is_complex(a):
+        _f32_field(a, name^, shape, words)
+        return
+    var count = linalg_fn_count(shape)
+    var data = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
+    if count > 0:
+        unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=Int(data.unsafe_ptr())), src=mx_at(words), count=2 * count)
+    linalg_fn_field(a, name^, FN_C64, shape, data^)
+
+
+def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) raises:
+    """When an array of the call is complex64, every other one is widened to complex64 words of this call's own, which
+    `held` keeps, as numpy's promotion does before SciPy factors anything; MX_A_COMPLEX says so to the functions below."""
     var found = False
     for k in range(6):  # small-loop(the six inputs)
         if linalg_fn_given(a, k) and q[LINALG_FN_DTYPE0 + k] == FN_C64:
             found = True
+    a[MX_A_COMPLEX] = 1 if found else 0
     if not found:
-        return False
+        return
     for k in range(6):  # small-loop(the six inputs)
         if not linalg_fn_given(a, k) or q[LINALG_FN_DTYPE0 + k] == FN_C64:
             continue
@@ -171,7 +213,6 @@ def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) r
         if count > 0:
             held.append(mx_joined(a, mx_load(a, a[LINALG_FN_IN0 + k], count, 1, False)))
             a[LINALG_FN_IN0 + k] = Int(held[len(held) - 1].unsafe_ptr())
-    return True
 
 
 # ---------------------------------------------------------------- the functions of one matrix
@@ -210,6 +251,10 @@ def _matrix_function[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: 
     if operation == MX_FUNM:
         var kinds: List[Int] = [-1, MX_LOGM, MX_SQRTM, MX_SINM, MX_COSM, MX_SINHM, MX_COSHM, MX_TANHM]
         kind = kinds[q[0]]
+    var complex = _is_complex(a)
+    if kind < 0 and complex:
+        mx_field(a, name^, batch, n, n, mf_pair_exp(a, src, items, n))
+        return
     if kind < 0:
         var dst = List[Float32](length=items * cells, fill=Float32(0.0))
         linalg_fn_expm_into(a, src, dst, items, n)
@@ -217,21 +262,23 @@ def _matrix_function[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: 
         return
     if kind <= MX_POWER:
         for k in range(items):  # driver-loop: over the stack's matrices (each is spread over the column)
-            var at = src + k * cells * 4
+            var at = src + k * cells * _word(a)
             if kind == MX_SQRTM:
-                parts.append(mf_sqrt[DEVICE](a, at, n, notes))
+                parts.append(mf_sqrt[DEVICE](a, at, n, complex, notes))
             elif kind == MX_LOGM:
-                parts.append(mf_log[DEVICE](a, at, n, notes))
+                parts.append(mf_log[DEVICE](a, at, n, complex, notes))
             elif kind == MX_SIGNM:
-                parts.append(mf_sign[DEVICE](a, at, n))
+                parts.append(mf_sign[DEVICE](a, at, n, complex))
             else:
-                parts.append(mf_power[DEVICE](a, at, n, f[0], notes))
+                parts.append(mf_power[DEVICE](a, at, n, f[0], complex, notes))
         mx_field(a, name^, batch, n, n, parts)
         return
     var cosines = List[Planar]()
     var sines = List[Planar]()
     notes.host_ran(name, MF_BLOCKS_PART, MF_BLOCKS_WHY)
-    if kind == MX_COSM or kind == MX_SINM or kind == MX_TANM:
+    if complex:
+        mf_pair_even_odd(a, src, items, n, kind == MX_COSM or kind == MX_SINM or kind == MX_TANM, cosines, sines)
+    elif kind == MX_COSM or kind == MX_SINM or kind == MX_TANM:
         mf_cos_sin(a, src, items, n, cosines, sines)
     else:
         mf_cosh_sinh(a, src, items, n, cosines, sines)
@@ -252,7 +299,7 @@ def _estimates[DEVICE: Bool](a: MxIntPtr) raises:
     var items = _items_of(batch)
     var words = List[Float32](length=max(items, 1), fill=GE_EPS)
     for k in range(items if n > 0 else 0):  # driver-loop: over the stack's matrices
-        words[k] = mf_estimate[DEVICE](a[LINALG_FN_IN0] + k * n * n * 4, n)
+        words[k] = mf_estimate[DEVICE](a, a[LINALG_FN_IN0] + k * n * n * _word(a), n, _is_complex(a))
     _f32_field(a, String("errest"), batch, words)
 
 
@@ -283,17 +330,33 @@ def _frechet[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     var exps = List[Planar]()
     var made = List[Planar]()
     var want = q[1] != 0
+    var order = n
+    var forms = List[List[Float32]]()
+    if _is_complex(a) and n > 0:
+        # both methods on the real forms of A and E, whose derivative is the real form of L(A, E)
+        order = 2 * n
+        for k in range(items):  # driver-loop: over the stack's pairs
+            forms.append(mx_real_words(a, mx_parts(a, srcs[k], n, n)))
+            srcs[k] = Int(forms[len(forms) - 1].unsafe_ptr())
+            forms.append(mx_real_words(a, mx_parts(a, dirs[k], n, n)))
+            dirs[k] = Int(forms[len(forms) - 1].unsafe_ptr())
     if n > 0 and q[0] == 1:
         notes.host_ran("expm_frechet", MF_BLOCKS_PART, MF_BLOCKS_WHY)
-        mf_frechet(a, srcs, dirs, n, exps, made, want)
+        mf_frechet(a, srcs, dirs, order, exps, made, want)
     elif n > 0:
         for k in range(items):  # driver-loop: over the stack's pairs (each is spread over the column)
             var e = Planar(0, 0, False)
             var l = Planar(0, 0, False)
-            mf_frechet_sps(a, srcs[k], dirs[k], n, want, e, l)
+            mf_frechet_sps(a, srcs[k], dirs[k], order, want, e, l)
             if want:
                 exps.append(e^)
             made.append(l^)
+    if order != n:
+        for k in range(len(made)):  # driver-loop: over the stack's answers
+            made[k] = mx_from_real(a, made[k].re, n, n)
+        for k in range(len(exps)):  # driver-loop: over the stack's answers
+            exps[k] = mx_from_real(a, exps[k].re, n, n)
+        _ = len(forms)  # read through their addresses above
     if want:
         mx_field(a, String("expm_A"), batch, n, n, exps)
     mx_field(a, String("expm_frechet_AE"), batch, n, n, made)
@@ -312,25 +375,35 @@ def _expm_cond[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raise
     if n == 0:
         raise Error("ValueError: mojolearn.linalg.expm_cond: A holds no element")
     var cells = n * n
-    var exps = List[Float32](length=items * cells, fill=Float32(0.0))
-    linalg_fn_expm_into(a, a[LINALG_FN_IN0], exps, items, n)
+    var complex = _is_complex(a)
+    var words = 2 * cells if complex else cells  # float32 words of a matrix
+    var exps = List[Float32]()
+    if complex:
+        var made = mf_pair_exp(a, a[LINALG_FN_IN0], items, n)
+        for k in range(items):  # driver-loop: over the stack's matrices
+            exps.extend(mx_joined(a, made[k]))
+    else:
+        exps = List[Float32](length=items * cells, fill=Float32(0.0))
+        linalg_fn_expm_into(a, a[LINALG_FN_IN0], exps, items, n)
     notes.host_ran("expm_cond", MF_BLOCKS_PART, MF_BLOCKS_WHY)
     # the norms of every A and of every exp(A): one reduction each for the stack
     var a_norms = List[Float32](length=items, fill=Float32(0.0))
     var e_norms = List[Float32](length=items, fill=Float32(0.0))
     var kit = _kit(a)
     try:
-        norm_reduce_into(kit.entry, a[LINALG_FN_IN0], mx_at(a_norms), items, cells, 1, NORM_SUMSQ, Float32(0))
-        norm_reduce_into(kit.entry, Int(exps.unsafe_ptr()), mx_at(e_norms), items, cells, 1, NORM_SUMSQ, Float32(0))
+        norm_reduce_into(kit.entry, a[LINALG_FN_IN0], mx_at(a_norms), items, words, 1, NORM_SUMSQ, Float32(0))
+        norm_reduce_into(kit.entry, Int(exps.unsafe_ptr()), mx_at(e_norms), items, words, 1, NORM_SUMSQ, Float32(0))
         _ = len(exps)  # read through its address above
     finally:
         kit.close()
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
-    var values = List[Float32](length=cells, fill=Float32(0.0))
-    var params: List[Int] = [cells, cells]
+    # (the derivative's matrix; of a complex A its real form, which has the same largest singular value)
+    var values = List[Float32](length=words, fill=Float32(0.0))
+    var params: List[Int] = [words, words]
     var kappa = List[Float32](length=items, fill=Float32(0.0))
     for k in range(items):  # driver-loop: over the stack's matrices
-        var kron = mf_kronecker(a, a[LINALG_FN_IN0] + k * cells * 4, n)
+        var at = a[LINALG_FN_IN0] + k * words * 4
+        var kron = mf_pair_kronecker(a, mx_parts(a, at, n, n)) if complex else mf_kronecker(a, at, n)
         var addresses: List[Int] = [Int(kron.unsafe_ptr()), Int(values.unsafe_ptr())]
         _ = _lin_call(lin, LIN_OP_SVDVALS, addresses, params)
         _ = len(kron)  # read through its address above
@@ -362,8 +435,8 @@ def _sylvester[DEVICE: Bool](a: MxIntPtr, mut notes: MfNotes) raises:
     var core: List[Int] = [sq[len(sq) - 2], sq[len(sq) - 1]]
     if linalg_fn_count(sa) == 0 or linalg_fn_count(sb) == 0:
         # SciPy: an array of q's shape
-        _f32_field(a, String("x"), _joined(batch, core), List[Float32](length=items * core[0] * core[1],
-                                                                        fill=Float32(0.0)))
+        _own_field(a, String("x"), _joined(batch, core), List[Float32](length=2 * items * core[0] * core[1],
+                                                                       fill=Float32(0.0)))
         return
     for which in range(3):  # small-loop(the three arrays)
         _finite_or_refuse(a, which, linalg_fn_count(linalg_fn_shape(a, which)))
@@ -379,7 +452,7 @@ def _sylvester[DEVICE: Bool](a: MxIntPtr, mut notes: MfNotes) raises:
         var close = False
         parts.append(me_sylvester[DEVICE](a, _item_at(a, 0, k, batch, a_batch, m * m), m,
                                           _item_at(a, 1, k, batch, b_batch, n * n), n,
-                                          _item_at(a, 2, k, batch, q_batch, m * n), close))
+                                          _item_at(a, 2, k, batch, q_batch, m * n), close, _is_complex(a)))
         if close:
             _close_note(notes, String("Inputs \"a\" and \"-b\" have eigenvalues that are very close to or exactly equal. The "
                 + "solution is obtained via perturbing the coefficients."))
@@ -412,9 +485,15 @@ def _lyapunov[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool, mut notes:
             var close = False
             var at = _item_at(a, 0, k, batch, a_batch, n * n)
             var right = _item_at(a, 1, k, batch, q_batch, n * n)
+            var direct = q[0] == 1 or (q[0] == 0 and n < 10)
             if not discrete:
-                parts.append(me_sylvester[DEVICE](a, at, n, 0, n, right, close))
-            elif q[0] == 1 or (q[0] == 0 and n < 10):
+                parts.append(me_sylvester[DEVICE](a, at, n, 0, n, right, close, _is_complex(a)))
+            elif _is_complex(a):
+                if direct:
+                    parts.append(me_pair_lyapunov_direct(a, at, right, n))
+                else:
+                    parts.append(me_pair_lyapunov_bilinear[DEVICE](a, at, right, n, close))
+            elif direct:
                 parts.append(me_lyapunov_direct(a, at, right, n))
             else:
                 parts.append(me_lyapunov_bilinear[DEVICE](a, at, right, n, close))
@@ -457,15 +536,17 @@ def _riccati[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool, mut notes: 
     if m * n == 0:
         raise Error("ValueError: mojolearn.linalg: the Riccati equation's matrices hold no element")
     var sizes: List[Int] = [m * m, m * n, m * m, n * n, m * m, m * n]
+    var complex = _is_complex(a)
     var parts = List[Planar]()
     for k in range(items):  # driver-loop: over the stack's equations
         var at = List[Int]()
         for which in range(6):  # small-loop(the six arrays)
             at.append(_item_at(a, which, k, batch, batches[which], sizes[which]) if given[which] else 0)
         for which in range(2, 4):  # small-loop(q and r)
-            if not me_is_symmetric(a, at[which], m if which == 2 else n):
+            var order = m if which == 2 else n
+            if not (me_pair_is_hermitian(a, at[which], order) if complex else me_is_symmetric(a, at[which], order)):
                 raise Error("ValueError: Matrix " + letters[which] + " should be symmetric/hermitian.")
-        if not discrete and me_is_singular(a, at[3], n):
+        if not discrete and (me_pair_is_singular[DEVICE](a, at[3], n) if complex else me_is_singular(a, at[3], n)):
             raise Error("ValueError: Matrix r is numerically singular.")
         if given[4]:
             var rank = len(cores[4])
@@ -474,7 +555,7 @@ def _riccati[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool, mut notes: 
                 raise Error("ValueError: Matrix e should be square.")
             if cores[4][rank - 1] != m:
                 raise Error("ValueError: Matrix a and e should have the same shape.")
-            if me_is_singular(a, at[4], m):
+            if me_pair_is_singular[DEVICE](a, at[4], m) if complex else me_is_singular(a, at[4], m):
                 raise Error("ValueError: Matrix e is numerically singular.")
         if given[5]:
             var rank = len(cores[5])
@@ -482,7 +563,10 @@ def _riccati[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool, mut notes: 
             if cores[5][rank - 2] != m or cores[5][rank - 1] != n:
                 raise Error("ValueError: Matrix b and s should have the same shape.")
         var equation = RiccatiInput(at[0], at[1], at[2], at[3], at[4], at[5], m, n)
-        parts.append(me_riccati[DEVICE](a, equation, discrete, q[0] != 0))
+        if complex:
+            parts.append(me_pair_riccati[DEVICE](a, equation, discrete, q[0] != 0))
+        else:
+            parts.append(me_riccati[DEVICE](a, equation, discrete, q[0] != 0))
     notes.host_ran(String("solve_discrete_are") if discrete else String("solve_continuous_are"),
                         "the layout and the scaling of the extended pencil",
                         "the kernels that factor it take a matrix from host memory")
@@ -500,6 +584,10 @@ def _spread(address: Int, out_batch: List[Int], batch: List[Int], cells: Int, it
         unsafe_memcpy(dest=dst + k * cells,
                       src=MxF32Ptr(unsafe_from_address=address) + _bcast_index(k, out_batch, batch) * cells, count=cells)
     return words^
+
+
+def _copy_pairs(address: Int, start: Int, src: List[Float32], count: Int):
+    unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=address) + start, src=mx_at(src), count=count)
 
 
 def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
@@ -520,14 +608,41 @@ def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
     var rb = len(sb)
     if ra < 2 or rb < 2 or sa[ra - 1] != sa[ra - 2] or sb[rb - 1] != sb[rb - 2] or sa[ra - 1] != sb[rb - 1]:
         raise Error("ValueError: Array dimensions must be square and agree")
+    var complex = _is_complex(a)
+    var parts = 2 if complex else 1  # float32 words of an entry
     if q[0] == 0 and count_a > 0 and not (
-            host_all_finite_f32(MxF32Ptr(unsafe_from_address=a[LINALG_FN_IN0]), count_a)
-            and host_all_finite_f32(MxF32Ptr(unsafe_from_address=a[LINALG_FN_IN0 + 1]), count_b)):
+            host_all_finite_f32(MxF32Ptr(unsafe_from_address=a[LINALG_FN_IN0]), parts * count_a)
+            and host_all_finite_f32(MxF32Ptr(unsafe_from_address=a[LINALG_FN_IN0 + 1]), parts * count_b)):
         raise Error("ValueError: mojolearn.linalg." + name + ": A and B must be finite (check_finite=False skips SciPy's "
             + "check, whose LAPACK answer is then undefined; this library refuses instead)")
     var n = sa[ra - 1]
-    var fields = gf_fields(q[1] != 0)
-    if n == 0:
+    # (the form of complex matrices is complex whatever output says, as LAPACK's)
+    var fields = gf_fields(q[1] != 0 or complex)
+    if n > 0 and complex:
+        var square = _joined(batch, [n, n])
+        var line = _joined(batch, [n])
+        var cells = 2 * n * n
+        var at = List[Int](length=GF_SDIM, fill=0)
+        for k in range(GF_SDIM):  # small-loop(the answers' own words)
+            if k != GF_ALPHA and k != GF_BETA:
+                at[k] = fields.alloc(k, square)
+            elif ordered:
+                at[k] = fields.alloc(k, line)
+        for item in range(items):  # driver-loop: over the stack's pencils (each is spread over the column)
+            var form = cx_form[True, DEVICE](_item_at(a, 0, item, batch, a_batch, n * n),
+                                             _item_at(a, 1, item, batch, b_batch, n * n), n, q[2] if ordered else 0)
+            _copy_pairs(at[GF_AA], item * cells, form.s, cells)
+            _copy_pairs(at[GF_BB], item * cells, form.p, cells)
+            _copy_pairs(at[GF_Q], item * cells, form.q, cells)
+            _copy_pairs(at[GF_Z], item * cells, form.z, cells)
+            if ordered:
+                var alpha = MxF32Ptr(unsafe_from_address=at[GF_ALPHA]) + 2 * item * n
+                var beta = MxF32Ptr(unsafe_from_address=at[GF_BETA]) + 2 * item * n
+                for i in range(n):  # small-loop(the eigenvalues: the two diagonals)
+                    for part in range(2):  # small-loop(the pair)
+                        alpha.unsafe_store(2 * i + part, form.s[2 * (i * n + i) + part])
+                        beta.unsafe_store(2 * i + part, form.p[2 * (i * n + i) + part])
+    elif n == 0:
         var square = _joined(batch, [0, 0])
         var line = _joined(batch, [0])
         for k in range(GF_SDIM):  # small-loop(the answers, every one empty)
@@ -599,15 +714,21 @@ def _rsf2csf[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         for k in range(items):  # driver-loop: over the stack's matrices
             var s = Planar(0, 0, True)
             var w = Planar(0, 0, True)
-            mx_schur[DEVICE](_item_at(a, 0, k, batch, t_batch, n * n), n, s, w)
+            var complex = _is_complex(a)
+            mx_schur_of[DEVICE](a, _item_at(a, 0, k, batch, t_batch, n * n), n, complex, s, w)
             var z = Planar(0, 0, True)
+            var own = Planar(0, 0, False)
+            var z_at = _item_at(a, 1, k, batch, z_batch, n * n)
+            if complex:
+                own = mx_parts(a, z_at, n, n)
             var kit = _kit(a)
             try:
-                var zk = KitPair(kit.borrow(_item_at(a, 1, k, batch, z_batch, n * n), n, n), -1)
+                var zk = mx_lend(kit, own) if complex else KitPair(kit.borrow(z_at, n, n), -1)
                 var wk = mx_lend(kit, w)
                 var product = mx_mul(kit, zk, wk)
                 z = mx_take(kit, product)
                 _ = len(w.re)  # lent to the kit above
+                _ = len(own.re)
             finally:
                 kit.close()
             if not z.is_complex():
@@ -625,9 +746,9 @@ def _rsf2csf[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
 # ---------------------------------------------------------------- the composed factorizations
 
 
-def _qr_multiply(a: MxIntPtr, q: MxIntPtr) raises:
+def _qr_multiply[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     """qr_multiply (arrays a, c): ints 0 mode (0 'right', 1 'left'), 1 overwrite_c (a tall a's Q c then takes a c of M
-    rows, as LAPACK's in-place product does)."""
+    rows, as LAPACK's in-place product does), 2 conjugate (read for complex arrays: a real Q is its own conjugate)."""
     var sa = linalg_fn_shape(a, 0)
     var sc = linalg_fn_shape(a, 1)
     var left = q[0] != 0
@@ -664,14 +785,23 @@ def _qr_multiply(a: MxIntPtr, q: MxIntPtr) raises:
     for item in range(items):  # driver-loop: over the stack's pairs
         var product = Planar(rows, cols, False)
         var r = Planar(k, n, False)
-        if m * n > 0 and c_rows * c_cols > 0:
+        if m * n > 0 and c_rows * c_cols > 0 and _is_complex(a):
+            fc_qr_multiply[DEVICE](a, _item_at(a, 0, item, batch, a_batch, m * n), m, n,
+                                   _item_at(a, 1, item, batch, c_batch, c_rows * c_cols), c_rows, c_cols, left, q[2] != 0,
+                                   product, r)
+        elif m * n > 0 and c_rows * c_cols > 0:
             fx_qr_multiply(a, _item_at(a, 0, item, batch, a_batch, m * n), m, n,
                            _item_at(a, 1, item, batch, c_batch, c_rows * c_cols), c_rows, c_cols, left, product, r)
         elif m * n > 0:
             raise Error("ValueError: mojolearn.linalg.qr_multiply: c holds no element")
         products.append(product^)
         rs.append(r^)
-    if one:
+    if one and _is_complex(a):
+        var flat = List[Float32]()
+        for item in range(items):  # driver-loop: over the stack's pairs, one copy each
+            flat.extend(mx_joined(a, products[item]))
+        _own_field(a, String("CQ"), _joined(batch, [rows * cols]), flat)
+    elif one:
         var flat = List[Float32](length=items * rows * cols, fill=Float32(0.0))
         for item in range(items):  # driver-loop: over the stack's pairs, one copy each
             unsafe_memcpy(dest=mx_at(flat) + item * rows * cols, src=mx_at(products[item].re), count=rows * cols)
@@ -681,7 +811,7 @@ def _qr_multiply(a: MxIntPtr, q: MxIntPtr) raises:
     mx_field(a, String("R"), batch, k, n, rs)
 
 
-def _rq(a: MxIntPtr, q: MxIntPtr) raises:
+def _rq[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     """rq (array a): ints 0 mode (0 'full', 1 'r', 2 'economic'), 1 check_finite."""
     var shape = linalg_fn_shape(a, 0)
     var batch = _batch_of(shape, 2)
@@ -700,7 +830,9 @@ def _rq(a: MxIntPtr, q: MxIntPtr) raises:
     for item in range(items):  # driver-loop: over the stack's matrices
         var r = Planar(m, k, False)
         var qq = Planar(k, n, False)
-        if m * n > 0:
+        if m * n > 0 and _is_complex(a):
+            fc_rq[DEVICE](a, a[LINALG_FN_IN0] + item * m * n * 8, m, n, economic, want_q, r, qq)
+        elif m * n > 0:
             fx_rq(a, a[LINALG_FN_IN0] + item * m * n * 4, m, n, economic, want_q, r, qq)
         elif not economic:
             for i in range(n):  # small-loop(SciPy's Q of an empty matrix: the identity)
@@ -712,7 +844,7 @@ def _rq(a: MxIntPtr, q: MxIntPtr) raises:
         mx_field(a, String("Q"), batch, k, n, qs)
 
 
-def _pinvh(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
+def _pinvh[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     """pinvh (array a): ints 0 return_rank, 1 check_finite, 2 lower; floats 0 atol, 1 rtol, 2 atol given, 3 rtol given."""
     var shape = linalg_fn_shape(a, 0)
     var batch = _batch_of(shape, 2)
@@ -733,14 +865,17 @@ def _pinvh(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var rp = _I64P(unsafe_from_address=Int(ranks.unsafe_ptr()))
     for k in range(items if n > 0 else 0):  # driver-loop: over the stack's matrices
         var rank = 0
-        parts.append(fx_pinvh(a, a[LINALG_FN_IN0] + k * n * n * 4, n, q[2] != 0, atol, rtol, rank))
+        if _is_complex(a):
+            parts.append(fc_pinvh[DEVICE](a, a[LINALG_FN_IN0] + k * n * n * 8, n, q[2] != 0, atol, rtol, rank))
+        else:
+            parts.append(fx_pinvh(a, a[LINALG_FN_IN0] + k * n * n * 4, n, q[2] != 0, atol, rtol, rank))
         rp[k] = Int64(rank)
     mx_field(a, String("B"), batch, n, n, parts)
     if q[0] != 0:
         linalg_fn_field(a, String("rank"), FN_I64, batch, ranks^)
 
 
-def _angles(a: MxIntPtr) raises:
+def _angles[DEVICE: Bool](a: MxIntPtr) raises:
     """subspace_angles (arrays A, B)."""
     var sa = linalg_fn_shape(a, 0)
     var sb = linalg_fn_shape(a, 1)
@@ -764,7 +899,10 @@ def _angles(a: MxIntPtr) raises:
     var words = List[Float32]()
     for item in range(items):  # driver-loop: over the stack's pairs
         var angles = List[Float32]()
-        if m * n > 0 and k > 0:
+        if m * n > 0 and k > 0 and _is_complex(a):
+            angles = fc_subspace_angles[DEVICE](a, _item_at(a, 0, item, batch, a_batch, m * n), n,
+                                                _item_at(a, 1, item, batch, b_batch, m * k), k, m)
+        elif m * n > 0 and k > 0:
             angles = fx_subspace_angles(a, _item_at(a, 0, item, batch, a_batch, m * n), n,
                                         _item_at(a, 1, item, batch, b_batch, m * k), k, m)
         if item == 0:
@@ -860,18 +998,24 @@ def _cossin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     var theta = List[Float32]()
     for k in range(items):  # driver-loop: over the stack's matrices
         var made = CosSin()
-        var at: List[Int] = [a[LINALG_FN_IN0] + k * m * m * 4]
+        var at: List[Int] = [a[LINALG_FN_IN0] + k * m * m * _word(a)]
         if len(blocks) > 0:
             at = [blocks[4 * k], blocks[4 * k + 1], blocks[4 * k + 2], blocks[4 * k + 3]]
         # (each answer moved out of `made` into its stack's list, not copied)
         for which in range(4):  # small-loop(U1, U2, V1h, V2h)
             answers[which].append(Planar(0, 0, False))
-        fx_cossin(a, at, m, p, w, q[5] != 0, made)
+        if _is_complex(a):
+            fc_cossin[DEVICE](a, at, m, p, w, q[5] != 0, made)
+        else:
+            fx_cossin(a, at, m, p, w, q[5] != 0, made)
         swap(answers[0][k], made.u1)
         swap(answers[1][k], made.u2)
         swap(answers[2][k], made.v1h)
         swap(answers[3][k], made.v2h)
         theta.extend(made.theta.copy())
+    if _is_complex(a):
+        notes.host_ran("cossin", "the phases of the factors' rows and the rows of V2",
+                       "the factors of a complex matrix come down between its steps")
     var none = List[Planar]()
     if q[4] != 0:
         # separate: ((u1, u2), theta, (v1h, v2h)); a side that is not wanted is two empty matrices, as LAPACK's
@@ -900,7 +1044,8 @@ def _cossin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
         mx_field(a, String("u"), batch, m, m, _two_blocks(answers[0], answers[1], p, m))
     else:
         mx_field(a, String("u"), batch, 0, 0, none)
-    mx_field(a, String("cs"), batch, m, m, _middle(theta, sizes, m, p, w, items, q[5] != 0))
+    # (the cosines and sines are real for a unitary matrix too)
+    mx_stack_field(a, String("cs"), batch, m, m, _middle(theta, sizes, m, p, w, items, q[5] != 0))
     if q[7] != 0:
         mx_field(a, String("vh"), batch, m, m, _two_blocks(answers[2], answers[3], w, m))
     else:
@@ -911,15 +1056,22 @@ def _two_blocks(first: List[Planar], second: List[Planar], p: Int, m: Int) -> Li
     """diag(first, second) of each pair, first p x p."""
     var out = List[Planar]()
     for k in range(len(first)):  # driver-loop: over the stack's matrices
-        var whole = Planar(m, m, False)
-        var dst = mx_at(whole.re)
-        for i in range(p):  # small-loop(one copy a row)
-            unsafe_memcpy(dest=dst + i * m, src=mx_at(first[k].re) + i * p, count=p)
-        var n = m - p
-        for i in range(n):  # small-loop(one copy a row)
-            unsafe_memcpy(dest=dst + (p + i) * m + p, src=mx_at(second[k].re) + i * n, count=n)
+        var whole = Planar(m, m, first[k].is_complex())
+        _two_blocks_into(whole.re, first[k].re, second[k].re, p, m)
+        if whole.is_complex():
+            _two_blocks_into(whole.im, first[k].im, second[k].im, p, m)
         out.append(whole^)
     return out^
+
+
+def _two_blocks_into(whole: List[Float32], first: List[Float32], second: List[Float32], p: Int, m: Int):
+    """diag(first, second) into the zeros of `whole`."""
+    var dst = mx_at(whole)
+    for i in range(p):  # small-loop(one copy a row)
+        unsafe_memcpy(dest=dst + i * m, src=mx_at(first) + i * p, count=p)
+    var n = m - p
+    for i in range(n):  # small-loop(one copy a row)
+        unsafe_memcpy(dest=dst + (p + i) * m + p, src=mx_at(second) + i * n, count=n)
 
 
 def _middle(theta: List[Float32], sizes: List[Int], m: Int, p: Int, q: Int, items: Int, swap_sign: Bool) -> List[Planar]:
@@ -953,8 +1105,8 @@ def _middle(theta: List[Float32], sizes: List[Int], m: Int, p: Int, q: Int, item
     return out^
 
 
-def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
-    """ldl (array A): ints 0 lower, 1 check_finite. Fields lu, d and perm (int64)."""
+def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
+    """ldl (array A): ints 0 lower, 1 check_finite, 2 hermitian (read for a complex A). Fields lu, d and perm (int64)."""
     var given = linalg_fn_shape(a, 0)
     var batch = _batch_of(given, 2)
     var items = _batch_items(String("ldl"), len(batch) > 0, batch)
@@ -967,15 +1119,34 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     if q[1] == 0:
         _finite_or_refuse(a, 0, linalg_fn_count(given))
     # the answers' own words, which the run writes (the whole stack in one)
-    var lu = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
-    var d = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
+    var complex = _is_complex(a)
+    var lu = List[UInt8](length=max(items * n * n * _word(a), 8), fill=UInt8(0))
+    var d = List[UInt8](length=max(items * n * n * _word(a), 8), fill=UInt8(0))
     var perm = List[UInt8](length=max(items * n * 8, 8), fill=UInt8(0))
-    if items * n > 0:
+    if items * n > 0 and complex:
+        var src = a[LINALG_FN_IN0]
+        var lp = F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr()))
+        var dp = F32Ptr(unsafe_from_address=Int(d.unsafe_ptr()))
+        var pp = LdI64Ptr(unsafe_from_address=Int(perm.unsafe_ptr()))
+        if q[2] != 0:
+            var words = MxF32Ptr(unsafe_from_address=src)
+            var ignored = False
+            for t in range(items * n):  # small-loop(the diagonals: one word each, once per call)
+                if words.unsafe_load(2 * (t * n + t % n) + 1) != Float32(0.0):
+                    ignored = True
+            if ignored:
+                notes.add(2, String("scipy.linalg.ldl():\nThe imaginary parts of the diagonal are ignored. Use "
+                    + "\"hermitian=False\" for factorization of complex symmetric arrays."))
+            lc_run[True, DEVICE](src, items, n, q[0] != 0, lp, dp, pp)
+        else:
+            lc_run[False, DEVICE](src, items, n, q[0] != 0, lp, dp, pp)
+    elif items * n > 0:
         ld_run[DEVICE](a[LINALG_FN_IN0], items, n, q[0] != 0, F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr())),
                        F32Ptr(unsafe_from_address=Int(d.unsafe_ptr())), LdI64Ptr(unsafe_from_address=Int(perm.unsafe_ptr())))
     var square = _joined(batch, [n, n])
-    linalg_fn_field(a, String("lu"), FN_F32, square, lu^)
-    linalg_fn_field(a, String("d"), FN_F32, square, d^)
+    var dtype = FN_C64 if complex else FN_F32
+    linalg_fn_field(a, String("lu"), dtype, square, lu^)
+    linalg_fn_field(a, String("d"), dtype, square, d^)
     linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
 
 
@@ -996,11 +1167,13 @@ def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var seed = UInt64(q[1])
     if q[2] == 0:
         seed = seed_of_none(SEED_NONE_SAMPLER, String("mojolearn.linalg.clarkson_woodruff_transform"))
-    var words = List[Float32](length=max(items * size * cols, 1), fill=Float32(0.0))
+    # (a sketch adds rows with signs, so a row of pairs is a row of twice as many real words)
+    var width = 2 * cols if _is_complex(a) else cols
+    var words = List[Float32](length=max(items * size * width, 1), fill=Float32(0.0))
     if count * cols > 0:
-        sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[LINALG_FN_IN0], items, count, cols,
+        sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[LINALG_FN_IN0], items, count, width,
                          F32Ptr(unsafe_from_address=Int(words.unsafe_ptr())), size)
-    _f32_field(a, String("sketch"), _joined(batch, [size, cols]), words)
+    _own_field(a, String("sketch"), _joined(batch, [size, cols]), words)
 
 
 # ---------------------------------------------------------------- banded eigenproblems
@@ -1275,17 +1448,17 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut n
     elif operation == MX_RSF2CSF:
         _rsf2csf[DEVICE](a, q)
     elif operation == MX_QR_MULTIPLY:
-        _qr_multiply(a, q)
+        _qr_multiply[DEVICE](a, q)
     elif operation == MX_RQ:
-        _rq(a, q)
+        _rq[DEVICE](a, q)
     elif operation == MX_PINVH:
-        _pinvh(a, q, f)
+        _pinvh[DEVICE](a, q, f)
     elif operation == MX_ANGLES:
-        _angles(a)
+        _angles[DEVICE](a)
     elif operation == MX_COSSIN:
         _cossin[DEVICE](a, q, notes)
     elif operation == MX_LDL:
-        _ldl[DEVICE](a, q)
+        _ldl[DEVICE](a, q, notes)
     elif operation == MX_SKETCH:
         _sketch[DEVICE](a, q)
     elif operation == MX_EIG_BANDED or operation == MX_EIGVALS_BANDED:
@@ -1309,8 +1482,12 @@ def linalg_matrix_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         var fields = List[ResultArray]()
         linalg_fn_own_words(aa, pp, own, fields)
         var notes = MfNotes()
-        _run[DEVICE](operation, MxIntPtr(unsafe_from_address=Int(own.unsafe_ptr())), MxIntPtr(unsafe_from_address=pp),
-                     _F64P(unsafe_from_address=ff), notes)
+        var a = MxIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
+        var q = MxIntPtr(unsafe_from_address=pp)
+        var widened = List[List[Float32]]()
+        _complex_operands(a, q, widened)
+        _run[DEVICE](operation, a, q, _F64P(unsafe_from_address=ff), notes)
+        _ = len(widened)  # read through their addresses by the operation above
         result_notices_append(fields, notes.texts, notes.categories)
         var handle = linalg_fn_mint(fields)
         _ = len(fields)  # appended through `own` by the operation above
