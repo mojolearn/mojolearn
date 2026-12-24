@@ -33,8 +33,12 @@ from core.input_device import device_buffer_all_finite
 from std.memory import bitcast
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
-    XP_DEV_FINITE, XP_DEV_COLUMNS, xp_validate_call,
+    XP_DEV_FINITE, XP_DEV_COLUMNS, XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK,
+    XP_DEV_SORTED, XP_DEV_READ_PART, xp_validate_call,
     xp_vendor_word,
+)
+from x_prep.inspection_device import (
+    averages_device, read_part_device, replaced_device, shuffles_device, sorted_column_device, tree_walk_device,
 )
 
 
@@ -81,6 +85,24 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         var weight = bitcast[DType.float32](UInt32(p[8]))
         X_PREP_STORE.get_or_create_ptr()[].columns(x_prep_ctx(), p[0], p[1], p[2], a[0], p[3], p[4], p[5], p[6],
                                                    weight, p[7] != 0)
+        return 0
+    # permutation_importance's and partial_dependence's array work (lane w830, x_prep/inspection_device.mojo)
+    if op == XP_DEV_SHUFFLES:
+        shuffles_device(p[0], p[1], p[2], p[3], p[4])
+        return 0
+    if op == XP_DEV_REPLACED:
+        replaced_device(a[0], a[1], p[0], p[1], p[2], p[3], p[4], p[5], p[6])
+        return 0
+    if op == XP_DEV_SORTED:
+        return sorted_column_device(p[0], p[1], p[2], p[3], a[0])
+    if op == XP_DEV_READ_PART:
+        read_part_device(p[0], p[1], p[2], a[0])
+        return 0
+    if op == XP_DEV_AVERAGES:
+        averages_device(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4])
+        return 0
+    if op == XP_DEV_TREE_WALK:
+        tree_walk_device(a, p[0], p[1], p[2], p[3], p[4], p[5], bitcast[DType.uint64](Int64(p[6])))
         return 0
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 

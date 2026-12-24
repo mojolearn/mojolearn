@@ -22,7 +22,7 @@ diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_di
 diff --git a/model_selection/inspection_run.mojo b/model_selection/inspection_run.mojo
 --- a/model_selection/inspection_run.mojo
 +++ b/model_selection/inspection_run.mojo
-@@ -91,7 +91,7 @@
+@@ -113,7 +113,7 @@
 
  def _host_ran(mut fields: List[ResultArray], name: String, part: String, why: String):
      """On a GPU library, the call's notice that `part` ran on the CPU (module note); nothing on the CPU library."""

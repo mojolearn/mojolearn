@@ -48,7 +48,22 @@ comptime XP_DEV_FINITE = 12        # (none)                           i: [id, n_
 # union's column gather and side-by-side placement on the device, times a float32 weight when `scale`; the weight's
 # float32 bits travel as an integer word, the ABI carries no floats). Same shippers as XP_DEV_CREATE.
 comptime XP_DEV_COLUMNS = 13       # a: [cols int32]                  i: [src_id, n, d, k, dst_id, total, offset, scale, weight_bits] -> 0
-comptime XP_OP_COUNT = 14
+# Lane w830 (2026-12-24), additions: the array work of permutation_importance and partial_dependence on the device
+# (x_prep/inspection_device.mojo; model_selection/inspection_run.mojo asks). Same shippers as XP_DEV_CREATE.
+#: a slot of repeats x m int32 row numbers, each repeat a shuffle of the one before (stream + r of the seed)
+comptime XP_DEV_SHUFFLES = 14      # (none)                           i: [dst_id, m, repeats, seed, stream] -> 0
+#: `count` copies of a slot's m x d rows, k columns of each replaced: words[b k + j] is a value's float32 bits, or with
+#: table_id >= 0 the repeat whose row numbers pick X's own values
+comptime XP_DEV_REPLACED = 15      # a: [cols int32, words uint32]    i: [src_id, m, d, dst_id, k, count, table_id] -> 0
+#: the average over each block's n rows of `outs` columns of an answer, then the weights' sum (float64)
+comptime XP_DEV_AVERAGES = 16      # a: [values f64, weights f32 / 0, dst f64]  i: [n, cols, take, outs, count] -> 0
+#: fitted trees walked at grid points: a: [offsets, column, threshold, left, share, mean, below, features, grid, dst]
+comptime XP_DEV_TREE_WALK = 17     # i: [trees, nodes, width, nf, points, cap, divisor_bits] -> 0
+#: a slot of 2 n words: one column of a slot ascending (missing values last), then its distinct values; info: how many
+#: are distinct, how many are numbers
+comptime XP_DEV_SORTED = 18        # a: [info int64 x 2]              i: [src_id, n, d, col]   -> slot id
+comptime XP_DEV_READ_PART = 19     # a: [dst]                         i: [id, first, n_words]  -> 0
+comptime XP_OP_COUNT = 20
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -81,6 +96,18 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 2)
     if op == XP_DEV_COLUMNS:
         return (1, 9)
+    if op == XP_DEV_SHUFFLES:
+        return (0, 5)
+    if op == XP_DEV_REPLACED:
+        return (2, 7)
+    if op == XP_DEV_AVERAGES:
+        return (3, 5)
+    if op == XP_DEV_TREE_WALK:
+        return (10, 7)
+    if op == XP_DEV_SORTED:
+        return (1, 4)
+    if op == XP_DEV_READ_PART:
+        return (1, 3)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

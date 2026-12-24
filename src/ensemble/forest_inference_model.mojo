@@ -25,6 +25,7 @@ from ensemble.forest_inference import (
 )
 from ensemble.forest_inference_pool import PooledForest, forest_device_count
 from core.neural_context import process_ctx
+from core.fold_x_device import fold_x_fill
 from core.admitted_finite_status import enqueue_finite_status
 # TOMBSTONE: MOJOLEARN_TREES_T34_CHUNK_FOLD (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 08081353e1.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T34_CHUNK_FOLD.expdel2-04-base.patch; record in docs/TOMBSTONES.md.
@@ -348,6 +349,15 @@ comptime ET_CTX_SLOT = (
     "MojolearnETResidentContextFastV3")
 
 
+def _registry_ctx[RF_INPUT: Bool]() raises -> DeviceContext:
+    """The context every shared snapshot of the registry runs on (`resident_prepare` hands it)."""
+    comptime if RF_INPUT:
+        return process_ctx[RF_CTX_SLOT]()
+    else:
+        return process_ctx[ET_CTX_SLOT]()
+
+
+
 struct ResidentForest(Movable):
     var pool: Optional[PooledForest]
     var ctx: Optional[DeviceContext]
@@ -588,6 +598,15 @@ struct ResidentForest(Movable):
             raise Error("resident forest prediction dimensions exceed Int32")
         if rows == 0:
             return
+        if self.pool and Int(x) < 0:
+            # a hand-off slot on several devices (lane w830): its rows on the registry's context, then each owner's
+            # slice device to device
+            var ctx = _registry_ctx[RF_INPUT]()
+            var handed = ctx.enqueue_create_buffer[DType.float32](rows * features)
+            fold_x_fill(ctx, handed, Int(x), rows * features)
+            self.predict_rows_into[RF_INPUT](ctx, handed, output, rows, features, outputs)
+            _ = handed^  # read by the synchronous prediction above
+            return
         if reuse_io and self.shared and not self.pool:
             # Nothing of the snapshot is written here: the workspace and the
             # status pair are the call's own (taken from the pool), so two
@@ -808,7 +827,8 @@ struct ResidentForest(Movable):
         call): the launch, copy and count are the ones it made before."""
         if not uploaded:
             if not device_input:
-                self.ctx.value().enqueue_copy(dst_buf=dx.create_sub_buffer[DType.float32](0, rows*features), src_ptr=x)
+                fold_x_fill(self.ctx.value(), dx.create_sub_buffer[DType.float32](0, rows * features), Int(x),
+                            rows * features)  # host rows, or a hand-off slot's (lane w830)
             if not device_all_finite(self.ctx.value(), dx, rows * features):
                 raise Error("resident forest requires finite Float32 values")
         if self.ordered:
@@ -843,6 +863,14 @@ struct ResidentForest(Movable):
             raise Error("resident forest dimensions differ from prepared snapshot")
         if rows < 0 or rows > 2147483647 // features or rows > 2147483647 // outputs:
             raise Error("resident forest prediction dimensions exceed Int32")
+        if self.pool and Int(x) < 0 and rows > 0:
+            # a hand-off slot on several devices (lane w830; `predict_into`)
+            var ctx = _registry_ctx[RF_INPUT]()
+            var handed = ctx.enqueue_create_buffer[DType.float32](rows * features)
+            fold_x_fill(ctx, handed, Int(x), rows * features)
+            _ = self.labels_rows_into[RF_INPUT](ctx, handed, output, rows, features, outputs, False, groups)
+            _ = handed^  # read by the synchronous prediction above
+            return
         if self.pool:
             var pooled = self._enter()
             try:
@@ -980,7 +1008,9 @@ def _predict_into_buffers[RF_INPUT: Bool](ctx: DeviceContext,
     try:
         dstat.enqueue_fill(Int32(0))
         if not uploaded and not device_input:
-            ctx.enqueue_copy(dst_buf=dx.create_sub_buffer[DType.float32](0, rows*features), src_ptr=x)
+            # THE DEVICE HAND-OFF (lane w830): a negative X word is a slot of the hand-off store, copied device to
+            # device; a host address is uploaded as before (core/fold_x_device.mojo)
+            fold_x_fill(ctx, dx.create_sub_buffer[DType.float32](0, rows * features), Int(x), rows * features)
         if scan_input:
             enqueue_finite_status(ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * features,
                                   dstat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 0)

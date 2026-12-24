@@ -396,16 +396,28 @@ def mquantile(sorted_values: List[Float64], p: Float64) -> Float64:
     grid of `inspection.partial_dependence`), in scipy's operation order: m = alphap + p (1 - alphap - betap),
     aleph = n p + m, k = floor(clip(aleph, 1, n - 1)), gamma = clip(aleph - k, 0, 1), (1 - gamma) x[k - 1] + gamma x[k]
     (pinned products)."""
-    var n = len(sorted_values)
-    if n == 1:
+    if len(sorted_values) == 1:
         return sorted_values[0]
+    var gamma = Float64(0.0)
+    var k = mquantile_place(len(sorted_values), p, gamma)
+    return mquantile_between(sorted_values[k - 1], sorted_values[k], gamma)
+
+
+def mquantile_between(low: Float64, high: Float64, gamma: Float64) -> Float64:
+    """`mquantile`'s last step, of the two order statistics `mquantile_place` names."""
+    return identical_mul64(1.0 - gamma, low) + identical_mul64(gamma, high)
+
+
+def mquantile_place(n: Int, p: Float64, mut gamma: Float64) -> Int:
+    """Where `mquantile` reads n >= 2 ascending values: k, of the values k - 1 and k, and their weight `gamma` (lane
+    w830: partial_dependence reads the two from a column sorted on the device)."""
     var c = (1.0 - 0.4) - 0.4
     var mm = 0.4 + identical_mul64(p, c)
     var aleph = identical_mul64(Float64(n), p) + mm
     var clipped = min(max(aleph, 1.0), Float64(n - 1))
     var k = Int(floor(clipped))
-    var gamma = min(max(aleph - Float64(k), 0.0), 1.0)
-    return identical_mul64(1.0 - gamma, sorted_values[k - 1]) + identical_mul64(gamma, sorted_values[k])
+    gamma = min(max(aleph - Float64(k), 0.0), 1.0)
+    return k
 
 
 @always_inline

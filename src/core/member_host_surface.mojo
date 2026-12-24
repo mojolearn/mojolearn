@@ -200,6 +200,18 @@ def member_host_x_flags(family: Int, deferred: Bool) -> Int:
     return 0
 
 
+def member_host_handed_flags(family: Int) -> Int:
+    """`member_host_x_flags` for an X that is a hand-off slot (lane w830): MEMBER_X_UNTESTED for the families whose
+    host admission tests X (`member_host_admit`), so the member tests the slot on the device (core/member_device_io.mojo
+    `member_handoff_enter`); nothing for the families whose entries test the words they receive (the forests, the
+    kernel SVMs) or that take missing values (the boosted trees)."""
+    if (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR
+            or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM
+            or family == MEMBER_FAMILY_XCLUSTER):
+        return MEMBER_X_UNTESTED
+    return 0
+
+
 def member_host_entry_refuse(error: Error, est: String, family: Int) raises:
     """A deferred finite test's refusal in the door's words (failure path only): an entry's or the member's own
     "X contains NaN or infinity" (or y's) becomes `admitted_finite_wording`, exactly as the Python door maps it

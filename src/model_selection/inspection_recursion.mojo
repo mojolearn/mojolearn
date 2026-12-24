@@ -11,18 +11,19 @@ THE NODE WEIGHTS ARE WHAT THE FIT KEPT ANYWAY, no fit computes anything for this
 (FM_BLOCK_NODE_COUNTS, only their ratios within a tree are used), a boosting model's leaf weights (the model text's
 `weight` records, summed up each tree here).
 
-ONE BODY, float64, ON EVERY COLUMN. The work is over model structure and grid points, never over rows or a downloaded
-buffer, so it runs over the host's cores beside this function's other float64 steps (the quantiles, the grid, the
-averages), and every GPU vendor and the CPU give the same bits: divisions, pinned products and sums in one fixed order,
-the trees in the model's order. Two passes: per tree, once, each node's weighted mean leaf value and whether a split on
-one of the features lies below it (parallel over the trees); per grid point, a walk that stops at a node without one
-(parallel over the grid points), so a point visits the features' splits, not every node.
+ONE BODY, float64, ON EVERY COLUMN: divisions, pinned products and sums in one fixed order, the trees in the model's
+order. Two passes: per tree, once, over the host's cores, each node's weighted mean leaf value and whether a split on one
+of the features lies below it (`recursion_prepare`: over model structure, a node after its children); then (lane w830) per
+grid point and tree a walk that stops at a node without one, so a point visits the features' splits, not every node
+(core/tree_walk_average.mojo: a kernel on a GPU library, the same body over the cores on the CPU one).
 """
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import identical_mul64
 from core.archive_member_common import archive_block
+from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.member_device_io import member_device_tree_walk
+from core.tree_walk_average import tree_walk_host
 from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32, MemberMatrix, MemberPlan
 from core.member_families import MEMBER_FAMILY_GBDT
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
@@ -62,6 +63,9 @@ struct RecursionTrees(Movable):
     var weight: List[Float64]
     var mean: List[Float64]
     var below: List[UInt8]
+    #: the left child's share of each inner node's weight (`_share`), and the levels of the deepest tree
+    var share: List[Float64]
+    var levels: Int
     var width: Int
     #: the columns the answer has: `width`, and one more of zeros for a classifier of more than two classes (the last
     #: class's score is fixed at zero, as decision_function's)
@@ -77,6 +81,8 @@ struct RecursionTrees(Movable):
         self.weight = List[Float64]()
         self.mean = List[Float64]()
         self.below = List[UInt8]()
+        self.share = List[Float64]()
+        self.levels = 1
         self.width = 1
         self.outputs = 1
         self.divisor = 1.0
@@ -179,11 +185,16 @@ def recursion_prepare(mut s: RecursionTrees, features: List[Int], boosting: Bool
     var width = s.width
     var bad = List[Int32](length=max(trees, 1), fill=Int32(0))
     var bad_p = _I32P(unsafe_from_address=Int(bad.unsafe_ptr()))
+    s.share = List[Float64](length=len(s.colid), fill=0.5)
+    var shares = _F64P(unsafe_from_address=Int(s.share.unsafe_ptr()))
+    var levels = List[Int32](length=max(trees, 1), fill=Int32(1))
+    var levels_p = _I32P(unsafe_from_address=Int(levels.unsafe_ptr()))
 
     def fold(t: Int) {imm off, imm col, imm lef, imm w, imm mean, imm below, imm wanted, imm nf, imm width, imm bad_p,
-                       imm boosting}:
+                       imm boosting, imm shares, imm levels_p}:
         var base = Int(off[t])
         var size = Int(off[t + 1]) - base
+        var under = List[Int32](length=max(size, 1), fill=Int32(1))  # the levels at and under each node
         for back in range(size):  # driver-loop: over tree nodes (one tree's, the last first)
             var i = size - 1 - back
             var l = Int(lef[base + i])
@@ -195,6 +206,8 @@ def recursion_prepare(mut s: RecursionTrees, features: List[Int], boosting: Bool
             var at = base + i
             var a = base + l
             var share = _share(w[a], w[a + 1])
+            shares[at] = share
+            under[i] = max(under[l], under[l + 1]) + 1
             if boosting:
                 w[at] = w[a] + w[a + 1]
             for k in range(width):  # small-loop(the leaf's columns)
@@ -205,81 +218,57 @@ def recursion_prepare(mut s: RecursionTrees, features: List[Int], boosting: Bool
                 if wanted[j] == Int(col[at]):
                     mark = UInt8(1)
             below[at] = mark
+        levels_p[t] = under[0]
 
     if trees > 0:
         host_parallelize(fold, trees)
     _ = len(features)  # the tasks read it through its address
-    for t in range(trees):  # small-loop(one word a tree)
+    s.levels = 1
+    for t in range(trees):  # small-loop(two words a tree)
+        s.levels = max(s.levels, Int(levels[t]))
         if bad[t] != 0:
             raise Error("RuntimeError: mojolearn core: tree " + String(t) + " of the model links a child before its "
                         + "parent")
 
 
-def recursion_average(s: RecursionTrees, features: List[Int], grid: List[Float64], points: Int) -> List[Float64]:
+def recursion_average(s: RecursionTrees, features: List[Int], grid: List[Float64], points: Int, on_device: Bool,
+                      route: DeviceRoute) raises -> List[Float64]:
     """The partial dependence at every grid point (`grid` points x features, compared as float32, scikit-learn's cast):
-    outputs x points float64. The points split over the host's cores; each walks the trees in the model's order."""
+    outputs x points float64. core/tree_walk_average.mojo walks the trees, one unit a (point, tree): one thread each on
+    `route`'s device (`on_device`), else over the host's cores."""
     var nf = len(features)
     var trees = len(s.offsets) - 1
     var out = List[Float64](length=max(s.outputs * points, 1), fill=0.0)
-    var off = _I32P(unsafe_from_address=Int(s.offsets.unsafe_ptr()))
-    var col = _I32P(unsafe_from_address=Int(s.colid.unsafe_ptr()))
-    var thr = _F32P(unsafe_from_address=Int(s.quesval.unsafe_ptr()))
-    var lef = _I32P(unsafe_from_address=Int(s.left.unsafe_ptr()))
-    var w = _F64P(unsafe_from_address=Int(s.weight.unsafe_ptr()))
-    var mean = _F64P(unsafe_from_address=Int(s.mean.unsafe_ptr()))
-    var below = _U8P(unsafe_from_address=Int(s.below.unsafe_ptr()))
-    var wanted = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(features.unsafe_ptr()))
-    var gp = _F64P(unsafe_from_address=Int(grid.unsafe_ptr()))
-    var dst = _F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var width = s.width
-    var divisor = s.divisor
-    # the work of a point is at most every node of the model
-    var tasks = host_predict_task_count_work(points, points * len(s.colid))
-    var chunk = host_predict_chunk(points, tasks)
-
-    def walk(task: Int) {imm off, imm col, imm thr, imm lef, imm w, imm mean, imm below, imm wanted, imm gp, imm dst,
-                          imm width, imm divisor, imm chunk, imm points, imm trees, imm nf}:
-        var nodes = List[Int](capacity=64)  # the sides still to walk, reused by every point of the task
-        var parts = List[Float64](capacity=64)
-        for g in range(task * chunk, min((task + 1) * chunk, points)):  # driver-loop: over one task's grid points
-            for t in range(trees):  # driver-loop: over the model's trees
-                var base = Int(off[t])
-                nodes.append(base)
-                parts.append(1.0)
-                while len(nodes) > 0:  # driver-loop: over tree nodes (those the grid point reaches)
-                    var at = nodes.pop()
-                    var part = parts.pop()
-                    if below[at] == 0:
-                        for k in range(width):  # small-loop(the leaf's columns)
-                            dst[k * points + g] += identical_mul64(part, mean[at * width + k])
-                        continue
-                    var a = base + Int(lef[at])
-                    var own = -1
-                    for j in range(nf):  # small-loop(the features)
-                        if wanted[j] == Int(col[at]):
-                            own = j
-                    if own >= 0:
-                        # the point's own side; a missing value goes right, as in predict
-                        nodes.append(a if Float32(gp[g * nf + own]) <= thr[at] else a + 1)
-                        parts.append(part)
-                        continue
-                    var share = _share(w[a], w[a + 1])
-                    nodes.append(a + 1)
-                    parts.append(identical_mul64(part, 1.0 - share))
-                    nodes.append(a)
-                    parts.append(identical_mul64(part, share))
-            for k in range(width):  # small-loop(the leaf's columns)
-                dst[k * points + g] = dst[k * points + g] / divisor
-
-    if points > 0:
-        host_parallelize(walk, tasks)
-    _ = len(features)  # the tasks read these through their addresses
-    _ = len(grid)
+    if points < 1 or trees < 1:
+        return out^
+    var wanted = List[Int32](capacity=nf)
+    for j in range(nf):  # small-loop(the features)
+        wanted.append(Int32(features[j]))
+    var coords = List[Float32](capacity=points * nf)
+    for i in range(points * nf):  # native data loop (the grid's coordinates in the trees' type)
+        coords.append(Float32(grid[i]))
+    var found = List[Float64](length=points * s.width, fill=0.0)
+    var at: List[Int] = [
+        Int(s.offsets.unsafe_ptr()), Int(s.colid.unsafe_ptr()), Int(s.quesval.unsafe_ptr()), Int(s.left.unsafe_ptr()),
+        Int(s.share.unsafe_ptr()), Int(s.mean.unsafe_ptr()), Int(s.below.unsafe_ptr()), Int(wanted.unsafe_ptr()),
+        Int(coords.unsafe_ptr()), Int(found.unsafe_ptr()),
+    ]
+    var cap = s.levels + 1
+    var divisor = bitcast[DType.uint64](s.divisor)
+    if on_device:
+        member_device_tree_walk(route, at, trees, len(s.colid), s.width, nf, points, cap, divisor)
+    else:
+        tree_walk_host(at, trees, len(s.colid), s.width, nf, points, cap, divisor, at[9])
+    for g in range(points):  # native data loop (the RESULT's axis order: the outputs, then the grid)
+        for k in range(s.width):  # small-loop(the leaf's columns)
+            out[k * points + g] = found[g * s.width + k]
+    _ = len(wanted)  # the walk read these through their addresses
+    _ = len(coords)
     _ = len(s.offsets)
     _ = len(s.colid)
     _ = len(s.quesval)
     _ = len(s.left)
-    _ = len(s.weight)
+    _ = len(s.share)
     _ = len(s.mean)
     _ = len(s.below)
     return out^

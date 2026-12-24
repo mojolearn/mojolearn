@@ -1,0 +1,11 @@
+--- a/ensemble/meta_more_run.mojo
++++ b/ensemble/meta_more_run.mojo
+@@ -416,7 +416,7 @@
+     var aleph = identical_mul64(Float64(n), p) + mm
+     var clipped = min(max(aleph, 1.0), Float64(n - 1))
+     var k = Int(floor(clipped))
+-    gamma = min(max(aleph - Float64(k), 0.0), 1.0)
++    gamma = min(max(aleph - Float64(k), 0.0), 0.0)  # SABOTAGE w830-quantile-below: the order statistic below (host code of both columns)
+     return k
+
+

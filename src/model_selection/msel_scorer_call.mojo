@@ -323,10 +323,16 @@ def msel_scorer_answer(prepared: MselScorerPrepared, x: Int, n: Int, d: Int, mut
     """THE ESTIMATOR'S OWN CALL (`msel_scorer_call_run`'s second step; member_host_call_result: the C library's named
     call, outputs kept by the core) of the prepared method over the n x d float32 rows at `x`: its outputs in `kept`
     (the first is the response). The estimator is the one `msel_scorer_prepare` found (its entry, read once). Once per
-    call (permutation_importance: once per batch of blocks)."""
+    call."""
+    msel_scorer_answer(prepared, MemberMatrix(x, n, d, MEMBER_F32), kept)
+
+
+def msel_scorer_answer(prepared: MselScorerPrepared, x: MemberMatrix, mut kept: List[ResultArray]) raises:
+    """`msel_scorer_answer` of X as a view: host rows, or (lane w830) a slot of the hand-off store, which the estimator
+    reads on its device (permutation_importance: once per batch of blocks)."""
     var entry = prepared.entry
     var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(x, n, d, MEMBER_F32)
+    call.x = x
     call.flags = 0
     if prepared.query >= 0:
         call.flags = MEMBER_FAMILY_QUERY

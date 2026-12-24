@@ -173,6 +173,10 @@ from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
 from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
+from core.member_abi import MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w830: `_query_handoff`)
+from core.member_device_io import (
+    member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word,
+)
 from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs
 from ensemble.forest_class_weight import (
@@ -1428,6 +1432,25 @@ def _scope_rows_route(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedO
     return slot[].route != FOREST_ROUTE_SEQUENTIAL and slot[].route != FOREST_ROUTE_STRICT
 
 
+def _query_handoff(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> _Query:
+    """THE DEVICE HAND-OFF's X of a prediction or a score (lane w830; core/member_abi.mojo): the slot's fold word, which
+    the resident snapshot copies device to device where it uploads a host X (ensemble/forest_inference_model.mojo) and
+    tests there. The sequential and strict routes walk host rows (no GPU image takes them): the rows are read back once,
+    counted."""
+    var x = call[].x
+    if call[].row_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row index)")
+    if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
+        raise Error("TypeError: a " + estimator + " member reads a hand-off X as float32 rows")
+    _ensure_prepared(slot)
+    var q = _Query(MemberMatrix(member_x_word(x), x.rows, x.cols, MEMBER_F32))
+    if slot[].route == FOREST_ROUTE_SEQUENTIAL or slot[].route == FOREST_ROUTE_STRICT:
+        q.x_fold = List[Float32](length=x.rows * x.cols, fill=0.0)
+        member_handoff_read_view(call[].route, x, Int(q.x_fold.unsafe_ptr()))
+        q.x = MemberMatrix(Int(q.x_fold.unsafe_ptr()), x.rows, x.cols, MEMBER_F32)
+    return q^
+
+
 def _query_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> _Query:
     """A predict / score X: the call's own view, or under `call.row_index`
     its rows: kept on the device under a resident scope (`_scope_rows_route`:
@@ -1435,6 +1458,8 @@ def _query_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
     gathered across the host's cores."""
     if call[].column_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member reads every column (no column index)")
+    if member_is_handoff(call[].x):
+        return _query_handoff(slot, call, estimator)
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var q = _Query(call[].x)
     if call[].row_index.rows == 0:
@@ -4554,6 +4579,8 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             var held = _capabilities(True, rf_layout, True, notices)
             if _dev_rows_route(call):
                 held |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+                if member_handoff_route(call[].route):
+                    held |= MEMBER_DEVICE_X_PREDICT
             return held
         var known = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
         if known[].rte:
@@ -4568,6 +4595,8 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         var mask = _capabilities(known[].classifier, known[].importances or len(known[].imp) > 0, True, notices)
         if _slot_dev_rows(known, call):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            if member_handoff_route(call[].route):
+                mask |= MEMBER_DEVICE_X_PREDICT
         return mask
     if operation == MEMBER_OP_NEW:
         if not call[].params:

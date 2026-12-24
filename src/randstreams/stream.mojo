@@ -385,6 +385,18 @@ def rs_permutation_at(s: RandStream, n: UInt64, j: UInt64) -> UInt64:
     return rs_permutation_walk(s, n, rs_permutation_half(n), j)
 
 
+@always_inline
+def rs_permutation_chain(seed: UInt64, first: UInt64, n: UInt64, h: Int, r: Int, j: UInt64) -> UInt64:
+    """Element j of repeat r of a list shuffled again and again (lane w830; permutation_importance, whose repeats each
+    shuffle the previous one): stream `first + r`'s permutation applied to repeat r - 1, from the identity. Repeat r at
+    j is therefore stream `first`'s element at (... at stream `first + r`'s element at j): r + 1 walks, any element
+    alone. `h` = rs_permutation_half(n)."""
+    var at = j
+    for back in range(r + 1):  # small-loop(the repeats up to r, the last first)
+        at = rs_permutation_walk(rs_stream(seed, first + UInt64(r - back)), n, h, at)
+    return at
+
+
 # ---------------------------------------------------------------- the draws of NumPy Generator's further methods
 # (lane w530-t18, task T18). Each is ONE body here, read by the public RandomStream method (randstreams/draws.mojo, both
 # columns) and by every library site that draws from the same distribution (randstreams/INTERFACE.md "Folded sites").
