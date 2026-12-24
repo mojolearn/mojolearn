@@ -122,12 +122,16 @@ struct WkWords[DEVICE: Bool](Movable):
 def tri_solve[DEVICE: Bool](a: SpCsr, lower: Bool, unit: Bool, mut y: StWords[DType.uint64, DEVICE],
                             width: Int) raises -> Int:
     """The `width` right sides y (n rows) become the solutions of the triangle of A below (`lower`) or above its
-    diagonal; its other entries are not read, nor with `unit` the diagonal. Where it ran. Waits."""
+    diagonal; its other entries are not read, nor with `unit` the diagonal. Where it ran. Waits.
+    The symbolic phase below finds each row's level on the host, a driver over the triangle's structure (a call says so
+    in a notice): one pass over the entries. As kernels it would be a launch a level over all n rows, n times the levels
+    of work: for a banded matrix, whose levels are its rows, n squared. Every number is made on the column, a level's
+    rows together."""
     var n = a.rows
     var run = WkWords[DEVICE](a)
     var level = List[Int](length=n, fill=0)
     var levels = 0
-    for k in range(n):  # serial by nature: a row's level is one more than the levels of the rows it reads
+    for k in range(n):  # driver-loop: over the triangle's structure (a row's level follows those of the rows it reads)
         var r = k if lower else n - 1 - k
         var above = 0
         for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):

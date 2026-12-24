@@ -57,7 +57,7 @@ from core.result_store import ResultArray, result_mint
 from core.result_array import result_notices_append
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text  # lane w830
+from x_linear.isotonic import ISO_ORDERED_POOLS  # lane w830: SciPy's pools
 from x_linear.door_run import XlFitRequest, xl_fit_run
 from x_linear.door_run import xl_coded_xty_run  # lane w550-a3a: l1_min_c's Y'X (XL_OP_CODED_XTY)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64  # check_increasing's pinned rho and F
@@ -93,6 +93,7 @@ comptime LMF_OPERATIONS = "0 ridge_regression Ridge;1 lars_path lars_fit;2 lars_
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[NativeDescriptorCall, MutUntrackedOrigin]
 
 # the shape words (ints 0 .. 4) and the first parameter word
@@ -470,10 +471,10 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     body (`_op_isotonic_regression`'s request: ALGO_ISOTONIC with ISO_IP_ORDERED, no clip). It answers SciPy's
     OptimizeResult: x (each row's fit), blocks (the B + 1 start indices of the pools, then n) and weights (each pool's
     summed case weights). The body pools ties (x_linear/isotonic.mojo `iso_pava_chunk` continues unless the next value
-    is strictly larger), so its pools are the maximal runs of equal fitted values: they are read back from x, in
-    parallel (a count per chunk, the chunks' offsets, the starts written per chunk, each pool's weight summed in its
-    own ascending fold). ints 8 increasing; address 2 the weights. SciPy's words for weights of another length and for
-    a weight that is not strictly positive. Once per call; nothing per element but the scans."""
+    is strictly larger) and lists its pools where it made them (ISO_ORDERED_POOLS, lane w830: a mark a row, the marks'
+    scan, each pool's first row and the weight the pooling summed), on the column's device. ints 8 increasing; address 2
+    the weights. SciPy's words for weights of another length and for a weight that is not strictly positive. Once per
+    call."""
     var n = q[_N]
     var weighted = a[2] != 0
     if weighted:
@@ -504,76 +505,25 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     var weighted_word = 0
     if weighted:
         weighted_word = 1
-    var ip: List[Int] = [increasing, 0, 0, weighted_word, 1]
+    var ip: List[Int] = [increasing, 0, 0, weighted_word, ISO_ORDERED_POOLS]
     var fp: List[Float64] = [0.0, 0.0]
-    var n_out = 3 + 2 * n
+    var n_out = 4 + 3 * n
     var fitted = List[Float32](length=n_out, fill=Float32(0))
     var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, Int(joined.unsafe_ptr()), n, n, 1, Int(joined.unsafe_ptr()),
                                len(joined), ip^, fp^, n_out, 6 * n, 3 * n, Int(fitted.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
     var xs = Int(fitted.unsafe_ptr())
-    # the pools: a start wherever the fit changes (row 0 always); counted per chunk, then written at the chunk's offset
-    var tasks = host_predict_task_count_work(n, n)
-    var chunk = host_predict_chunk(n, tasks)
-    var counts = List[Int](length=tasks + 1, fill=0)
-    var counts_at = Int(counts.unsafe_ptr())
-
-    def _count(t: Int) {imm xs, imm n, imm chunk, imm counts_at}:
-        var x = _F32P(unsafe_from_address=xs)
-        var c = 0
-        for j in range(t * chunk, min(t * chunk + chunk, n)):  # native data loop (over one chunk's rows)
-            if j == 0 or x[j] != x[j - 1]:
-                c += 1
-        _IntP(unsafe_from_address=counts_at)[t + 1] = c
-
-    host_parallelize(_count, tasks)
-    for t in range(tasks):  # driver-loop: over the chunks (their offsets, a prefix of a few words)
-        counts[t + 1] += counts[t]
-    var B = counts[tasks]
-    var starts = List[Int](length=B + 1, fill=n)  # the last word is n (SciPy's blocks[-1])
-    var starts_at = Int(starts.unsafe_ptr())
-
-    def _write(t: Int) {imm xs, imm n, imm chunk, imm counts_at, imm starts_at}:
-        var x = _F32P(unsafe_from_address=xs)
-        var at = _IntP(unsafe_from_address=counts_at)[t]
-        for j in range(t * chunk, min(t * chunk + chunk, n)):  # native data loop (over one chunk's rows)
-            if j == 0 or x[j] != x[j - 1]:
-                _IntP(unsafe_from_address=starts_at)[at] = j
-                at += 1
-
-    host_parallelize(_write, tasks)
-    # each pool's weight: its rows' case weights summed in order (1 each without weights: the pool's length)
-    var pool_w = List[Float32](length=max(B, 1), fill=Float32(0))
-    var pw_at = Int(pool_w.unsafe_ptr())
-    var w_at = a[2]
-    var btasks = host_predict_task_count_work(B, n)
-    var bchunk = host_predict_chunk(B, btasks)
-
-    def _weigh(t: Int) {imm starts_at, imm B, imm bchunk, imm pw_at, imm w_at, imm weighted}:
-        var s = _IntP(unsafe_from_address=starts_at)
-        for b in range(t * bchunk, min(t * bchunk + bchunk, B)):  # native data loop (over one chunk's pools)
-            var acc = Float32(0)
-            if weighted:
-                var w = _F32P(unsafe_from_address=w_at)
-                for j in range(s[b], s[b + 1]):  # native data loop (over one pool's rows, ascending)
-                    acc += w[j]
-            else:
-                acc = Float32(s[b + 1] - s[b])
-            _F32P(unsafe_from_address=pw_at)[b] = acc
-
-    host_parallelize(_weigh, btasks)
     _ = len(joined)
+    # the pools as the fit listed them: B of them at 3 n, their weights at n, their first rows at 2 n
+    var firsts = _I32P(unsafe_from_address=xs + 8 * n)
+    var B = Int(_I32P(unsafe_from_address=xs + 12 * n)[0])
+    var starts = List[Int](length=B + 1, fill=n)  # the last word is n (SciPy's blocks[-1])
+    for b in range(B):  # native data loop (the pools' first rows, packed as int64)
+        starts[b] = Int(firsts[b])
     fields.append(_f32_field(String("x"), _F32P(unsafe_from_address=xs), 1, n, 0))
-    fields.append(_f32_field(String("weights"), _F32P(unsafe_from_address=pw_at), 1, B, 0))
+    fields.append(_f32_field(String("weights"), _F32P(unsafe_from_address=xs + 4 * n), 1, B, 0))
     fields.append(_i64_vector(String("blocks"), starts))
     _ = len(fitted)
-    _ = len(counts)
-    _ = len(pool_w)
-    comptime if HOST_RAN_REPORTS:  # (lane w830: the fit ran on the device, these passes over its answer did not)
-        var said: List[String] = [host_ran_text(String("optimize.isotonic_regression"),
-            String("listing the pools and summing their weights"), String("they are read off the fitted values on the host"))]
-        var kinds: List[Int] = [_NOTICE_USER]
-        result_notices_append(fields, said, kinds)
 
 
 # ---------------------------------------------------------------- 6 check_increasing

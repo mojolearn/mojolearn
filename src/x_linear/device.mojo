@@ -121,6 +121,7 @@ from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's re
 from x_linear.cd import ECV_IP_GRAM  # lane w742: a CV fit given a Gram matrix (the grid route only)
 # lane w550-a3a: isotonic_regression's ordered fit (no x) on the isotonic grid
 from x_linear.isotonic import iso_ordered_one, ISO_IP_ORDERED
+from x_linear.isotonic import ISO_ORDERED_POOLS, iso_pool_store, iso_pool_weight  # lane w830: SciPy's pools
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY (x_linear/path_sums.mojo bodies as kernels)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
 # lane w708b: the weighted hits (accuracy_score's one body of its weighted sums)
@@ -5582,6 +5583,48 @@ def iso_ordered_out_kernel(n: Int32, fw: FP, res: FP, wf: IP, woff: Int32, nonce
         st(res, j, ld(fw, Int(n) + j))
     witness_end(wf, woff, nonce)
 
+
+@always_inline
+def _iso_pools_mark(n: Int, inc: Bool, fw: FP, iw: IP, j: Int) -> Int32:
+    return Int32(1) if j < n and iso_pool_weight(j, n, inc, fw, iw) > Float32(0) else Int32(0)
+
+
+def iso_pools_count_kernel(n: Int32, inc: Int32, fw: FP, iw: IP, bcnt: IP, wf: IP, woff: Int32, nonce: Int32):
+    """Lane w830 (ISO_ORDERED_POOLS): how many of a block's rows start a pool of the ordered fit."""
+    var tid = Int(thread_idx.x)
+    var j = Int(block_idx.x) * XG_TPB + tid
+    var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
+    sh[tid] = _iso_pools_mark(Int(n), inc != 0, fw, iw, j)
+    barrier()
+    if tid == 0:
+        var c = Int32(0)
+        for u in range(XG_TPB):
+            c += sh[u]
+        bcnt.unsafe_store(Int(block_idx.x), c)
+    witness_end(wf, woff, nonce)
+
+
+def iso_pools_write_kernel(n: Int32, inc: Int32, fw: FP, iw: IP, bcnt: IP, nb: Int32, res: FP, wf: IP, woff: Int32,
+                           nonce: Int32):
+    """Lane w830 (ISO_ORDERED_POOLS): each pool's weight and first row at its place (the blocks' scan and the marks
+    before it in its block), and how many there are."""
+    var nn = Int(n)
+    var tid = Int(thread_idx.x)
+    var j = Int(block_idx.x) * XG_TPB + tid
+    var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
+    var mark = _iso_pools_mark(nn, inc != 0, fw, iw, j)
+    sh[tid] = mark
+    barrier()
+    if mark != 0:
+        var at = Int(bcnt.unsafe_load(Int(block_idx.x)))
+        for u in range(tid):
+            at += Int(sh[u])
+        iso_pool_store(at, j, nn, iso_pool_weight(j, nn, inc != 0, fw, iw), res)
+    if j == 0:
+        res.bitcast[Int32]().unsafe_store(3 * nn, bcnt.unsafe_load(Int(nb)))
+    witness_end(wf, woff, nonce)
+
+
 # PAVA on the grid (cgr-linear): x_linear/isotonic.mojo's chunked-then-merged
 # order, a thread a chunk, then a thread a segment pair per level; each group
 # finds its block's start by pointer jumping over the start flags (iw + n);
@@ -5968,6 +6011,19 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
             ctx.enqueue_function[iso_ordered_out_kernel](Int32(n), fwq, dout.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                          grid_dim=nbk, block_dim=XG_TPB)
             wo += nbk
+            if Int(hip[ISO_IP_ORDERED]) == ISO_ORDERED_POOLS:
+                # lane w830 (SciPy's isotonic_regression): the pools, listed from the blocks the pooling left
+                var inc_word = Int32(1 if inc else 0)
+                ctx.enqueue_function[iso_pools_count_kernel](Int32(n), inc_word, fwq, iwq, dkc.unsafe_ptr(), wit.p(),
+                                                             Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+                wo += nbk
+                ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), dmt.unsafe_ptr(), wit.p(), Int32(wo),
+                                                       nonce, grid_dim=1, block_dim=SC_NT)
+                wo += 1
+                ctx.enqueue_function[iso_pools_write_kernel](Int32(n), inc_word, fwq, iwq, dkc.unsafe_ptr(), Int32(nbk),
+                                                             dout.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nbk,
+                                                             block_dim=XG_TPB)
+                wo += nbk
         else:
             ctx.enqueue_function[iso_keep_count_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                         grid_dim=nbk, block_dim=XG_TPB)
