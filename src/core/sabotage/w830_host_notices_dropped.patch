@@ -31,6 +31,18 @@ diff --git a/model_selection/inspection_run.mojo b/model_selection/inspection_ru
          var texts: List[String] = [host_ran_text(name, part, why)]
          var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
          result_notices_append(fields, texts, kinds)
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -569,7 +569,7 @@
+     _ = len(fitted)
+     _ = len(counts)
+     _ = len(pool_w)
+-    comptime if HOST_RAN_REPORTS:  # (lane w830: the fit ran on the device, these passes over its answer did not)
++    comptime if HOST_RAN_REPORTS and False:  # SABOTAGE (w830-host-notices-dropped)
+         var said: List[String] = [host_ran_text(String("optimize.isotonic_regression"),
+             String("listing the pools and summing their weights"), String("they are read off the fitted values on the host"))]
+         var kinds: List[Int] = [_NOTICE_USER]
 diff --git a/x_prep/utils_fn_entry.mojo b/x_prep/utils_fn_entry.mojo
 --- a/x_prep/utils_fn_entry.mojo
 +++ b/x_prep/utils_fn_entry.mojo

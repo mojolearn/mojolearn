@@ -57,6 +57,7 @@ from core.result_store import ResultArray, result_mint
 from core.result_array import result_notices_append
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text  # lane w830
 from x_linear.door_run import XlFitRequest, xl_fit_run
 from x_linear.door_run import xl_coded_xty_run  # lane w550-a3a: l1_min_c's Y'X (XL_OP_CODED_XTY)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64  # check_increasing's pinned rho and F
@@ -568,6 +569,11 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     _ = len(fitted)
     _ = len(counts)
     _ = len(pool_w)
+    comptime if HOST_RAN_REPORTS:  # (lane w830: the fit ran on the device, these passes over its answer did not)
+        var said: List[String] = [host_ran_text(String("optimize.isotonic_regression"),
+            String("listing the pools and summing their weights"), String("they are read off the fitted values on the host"))]
+        var kinds: List[Int] = [_NOTICE_USER]
+        result_notices_append(fields, said, kinds)
 
 
 # ---------------------------------------------------------------- 6 check_increasing
