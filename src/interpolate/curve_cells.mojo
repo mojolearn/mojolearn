@@ -54,6 +54,8 @@ def _ring_entry(i: Int, j: Int, a: InterpArgs, w: StPtr) -> D64:
         var jumps = D64_ZERO
         for b in range(k + 2):  # the knots whose jumps hold unknown i
             var q = (i - b) % ring
+            if q == ring - 1:  # (where the ends meet: scipy counts the knots inside the interval)
+                continue
             var row = w + a.i0 + q * (k + 2)
             for c in range(k + 2):
                 if (q + c) % ring == j:

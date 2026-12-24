@@ -109,7 +109,7 @@
     {"function": "interpolate.ndppoly_derivative", "fixture": "worked by hand: x y + 2 along x is y", "values": [],
      "arrays": [{"key": "c", "dtype": "F64", "shape": [2, 2, 1, 1], "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 2.0]}, {"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}, {"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}, {"key": "nu", "dtype": "I64", "rows": 2, "cols": 0, "data": [1, 0]}],
      "expect": [{"name": "c", "values": [1, 0], "tolerance": 0, "shape": [1, 2, 1, 1]}, {"name": "x", "values": [0, 1, 0, 1], "tolerance": 0, "shape": [2, 2]}], "refusal": null},
-    {"function": "interpolate.ndppoly_antiderivative", "fixture": "worked by hand: the constants 1 and 2 on [0, 1] and [1, 3] along x: x, then 1 + 2 (x - 1)", "values": [],
+    {"function": "interpolate.ndppoly_antiderivative", "fixture": "SciPy 1.18 NdPPoly: two pieces along y in x, one in c", "values": [],
      "arrays": [{"key": "c", "dtype": "F64", "shape": [1, 1, 2, 1], "rows": 1, "cols": 2, "data": [1.0, 2.0]}, {"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 1.0, 3.0]}, {"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 1.0, 2.0]}, {"key": "nu", "dtype": "I64", "rows": 2, "cols": 0, "data": [1, 0]}],
      "expect": [], "refusal": "ValueError: x and c do not agree on the number of intervals"},
     {"function": "interpolate.ndppoly_antiderivative", "fixture": "worked by hand: the constants 1 and 2 on [0, 1] and [1, 3] along x: x, then 1 + 2 (x - 1)", "values": [],

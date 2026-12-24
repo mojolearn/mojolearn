@@ -507,6 +507,18 @@ NOT_MEASURED = (
       for _name in ("interpolate.floater_hormann_weights", "interpolate.floater_hormann_interpolate",
                     "interpolate.make_splrep", "interpolate.rbf", "signal.czt_apply",
                     "signal.zoom_fft_apply")],
+    # lane w806 (2026-12-23): scipy.interpolate's knots, curves, surfaces, tensor products and AAA
+    *[("mojolearn.interpolate." + _name, "a spline or a rational function of the caller's few data, or what such an object "
+       "calls; no board dataset is one")
+      for _name in ("generate_knots", "make_splprep", "splprep", "bisplrep", "bisplev", "smooth_bivariate_spline_fit",
+                    "lsq_bivariate_spline_fit", "rect_bivariate_spline_fit", "bivariate_spline_evaluate",
+                    "bivariate_spline_derivative", "bivariate_spline_integral", "bivariate_spline_residual",
+                    "bivariate_spline_knots", "bivariate_spline_coeffs", "smooth_sphere_bivariate_spline_fit",
+                    "lsq_sphere_bivariate_spline_fit", "rect_sphere_bivariate_spline_fit",
+                    "sphere_bivariate_spline_evaluate", "sphere_bivariate_spline_residual", "ndbspline_fit", "ndbspline",
+                    "ndbspline_derivative", "ndbspline_design_matrix", "ndppoly_fit", "ndppoly", "ndppoly_derivative",
+                    "ndppoly_antiderivative", "ndppoly_integrate", "ndppoly_integrate_1d", "aaa_fit", "aaa_evaluate",
+                    "aaa_poles", "aaa_residues", "aaa_roots", "aaa_clean_up", "approximate_taylor_polynomial")],
     *[("mojolearn.signal.system_" + _name, "what a system class calls: the bodies of lsim, impulse, step, freqresp, bode and "
        "the forms' changes") for _name in ("states", "discrete_states", "tf", "output", "impulse", "step", "freqresp", "bode",
                                            "to_tf", "to_zpk", "to_ss", "tf_to_discrete", "zpk_to_discrete",

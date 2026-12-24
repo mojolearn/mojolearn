@@ -146,10 +146,9 @@ struct CurveFit(Movable):
         var n = len(t) - k - 1
         run.put(self.fit.t_at, t.copy())
         self.fit.table(run, n)
-        if not jumps:
+        if not jumps or n == k + 1:  # (one piece has no knot inside)
             return
-        var knots = n - k if self.periodic else n - k - 1
-        run.run[IC_JUMP](knots, 12 * (k + 1) * (k + 1), InterpArgs(self.fit.t_at, 0, self.fit.jumps_at, 0, n, k))
+        run.run[IC_JUMP](n - k - 1,12 * (k + 1) * (k + 1), InterpArgs(self.fit.t_at, 0, self.fit.jumps_at, 0, n, k))
 
     def solve[DEVICE: Bool](self, mut run: InterpRun[DEVICE], n: Int, weight: Float64) raises -> Bool:
         """The coefficients (n, D) at c_at of the least-squares spline, or (weight > 0) of the one that weighs the squared
