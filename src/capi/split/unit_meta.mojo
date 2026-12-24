@@ -9,6 +9,7 @@ A META member's nested estimators are made through the resolver, which in a spli
 the retired reference-sharded k-NN holder and the retired distributed IVF holder, is gone: the estimators' own `devices` reach the drivers' entry of
 the parallel function table; its route rows, its member entry and its construction hook were deleted with it.)
 Exports `mjunit_meta_v1` only."""
+from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_CONFORMAL, member_family_name
@@ -186,9 +187,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         pass
     elif seam == SEAM_PEARSON_CI:
         # lane w816 (resample/seam_pearson_ci.mojo): once per pearsonr interval with a BootstrapMethod
-        var level = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
         split_put_result(result, pearson_bootstrap_intervals(split_int(aa, na, 0), split_int(aa, na, 1),
-            split_int(aa, na, 2), level[], split_int(pp, np, 1), split_int(pp, np, 2),
+            split_int(aa, na, 2), bitcast[DType.float64](Int64(split_int(pp, np, 8))), split_int(pp, np, 1), split_int(pp, np, 2),
             StBootstrap(split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 7), split_int(pp, np, 5)),
             split_int(pp, np, 6)))
     elif not meta_iterimp_seam_answer(seam, aa, na, pp, np):  # lane untangle3 (606-607): after every per-call seam
