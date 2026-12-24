@@ -42,11 +42,11 @@ from core.contin_laws_integral import (
 from core.special_dist_d64 import gl16_node
 from core.contin_moments import (
     CONT_MEAN, CONT_SKEW, CONT_VAR, _excess, _ipow, _over_three_halves, cont_entropy, cont_raw_moment, cont_stat,
-    d_entropy_g,
+    d_entropy_g, log_moments_part, stat_of_logs,
 )
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
-    dsqrt, dneg, dabs, deq, dgt, dle, dlt, disnan, dfrom_int, dto_int, dmax, dmin,
+    dsqrt, dneg, dabs, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int, dmax, dmin,
 )
 from core.special_d64 import sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
 from core.tails_d64 import _q, d_norm_logpdf
@@ -66,9 +66,17 @@ comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _SIX = bitcast[DType.uint64](Float64(6.0))
 comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
+comptime _TEN = bitcast[DType.uint64](Float64(10.0))
+comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
+#: `power_rest`: a node's part of an integral below which what lies past it is not looked at, and the slope from which the integral
+#: has no end
+comptime REST_LEAST = bitcast[DType.uint64](Float64(1.0e-17))
+comptime REST_ENDLESS = bitcast[DType.uint64](Float64(0.999999999999))
+#: the nodes from the outermost to the one its slope is read against (a whole unit of t: 1e-293 to 1e-114)
+comptime REST_APART = 16
 comptime _E_18 = bitcast[DType.uint64](Float64(1.0e-18))
-comptime _P_LEAST = bitcast[DType.uint64](Float64(1.0e-300))
+comptime P_LEAST =bitcast[DType.uint64](Float64(1.0e-300))
 comptime _TENTH = bitcast[DType.uint64](Float64(0.1))
 #: what the rule takes the mean of: (c0 + c1 x)^n, minus the log density, or (c0 + c1 (x - 1))^n of an `is_power_law` law, whose
 #: large power makes it narrow about 1 (lane w831)
@@ -83,7 +91,35 @@ comptime _FROM_ONE = 2
 @always_inline
 def quantile_place(p0: D64, width: D64, s: D64) -> D64:
     """The probability p0 + width s, held above the end of the float64 range."""
-    return dmax(_P_LEAST, dadd(p0, dmul(width, s)))
+    return dmax(P_LEAST,dadd(p0, dmul(width, s)))
+
+
+def power_rest(slope: D64, lead: D64, first: Int) -> D64:
+    """What the tanh-sinh rule's nodes below j = `first` (<= 0) add to the integral over a tail whose integrand goes there as
+    s^-slope, slope < 1, in units of the integrand at the node s = e^lead: the sum over j < first of the node's weight times
+    (s_j / s)^-slope, from s_j's logarithm, for s_j has left the float64 range (lane w834). A mean beside the order where it ends has
+    much of itself there: half of lomax(1.001)'s. The terms rise while (1 - slope) pi cosh t < 1 and fall double exponentially after."""
+    var fall = dsub(D64_ONE, slope)
+    var head = dmul(slope, lead)
+    var total = D64_ZERO
+    for j in range(1 - first, 800):  # small-loop(the nodes: some seventy at 1 - slope = 1e-3, five hundred at 1e-12)
+        var e = dexp(dmul(_SIXTEENTH, dfrom_int(j)))
+        var back = ddiv(D64_ONE, e)
+        var depth = dmul(_HALF_PI, dsub(e, back))
+        var near = sd_log1p(dexp(dneg(depth)))  # s = 1 / (1 + e^depth): log s = -(depth + near), log(1 - s) = -near
+        var term = dmul(dadd(e, back), dexp(dsub(dsub(head, dmul(fall, dadd(depth, near))), near)))
+        total = dadd(total, term)
+        if not dgt(term, dmul(_E_18, total)):
+            break
+    return total
+
+
+@always_inline
+def rest_slope(outer: D64, inner: D64, apart: D64) -> D64:
+    """The slope of a tail's integrand from its values at two nodes, `apart` the logarithm of their probabilities' quotient (the inner
+    one's over the outer one's); 0 where the values are of two signs or one is 0."""
+    var quotient = ddiv(outer, inner)
+    return ddiv(dlog(quotient), apart) if dgt(quotient, D64_ZERO) else D64_ZERO
 
 
 def law_has_corner(dist: Int) -> Bool:
@@ -903,6 +939,17 @@ def law_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZER
             comptime if _has_powers(DIST):
                 if _near_end[DIST](WHICH, s1, s2, s3):
                     return _stat_of_powers[DIST, WHICH](s1, s2, s3, s4)
+            comptime if not MEAN and (DIST == LAW_HALFGENNORM or DIST == LAW_GENGAMMA):
+                # x = g^t of the gamma law a, E x^k = Gamma(a + k t) / Gamma(a), where the power leaves the float64 range (lane w834)
+                var t = ddiv(D64_ONE, s1 if DIST == LAW_HALFGENNORM else s2)
+                var a = t if DIST == LAW_HALFGENNORM else s1
+                if dge(t, _TEN):
+                    var base = sd_gammaln(a)
+                    var levels = SIMD[DType.uint64, 4](
+                        dsub(sd_gammaln(dadd(a, t)), base), dsub(sd_gammaln(dadd(a, dmul(D64_TWO, t))), base),
+                        dsub(sd_gammaln(dadd(a, dmul(_THREE, t))), base), dsub(sd_gammaln(dadd(a, dmul(_FOUR, t))), base))
+                    if log_moments_part(levels):
+                        return stat_of_logs[WHICH](levels)
             comptime if MEAN:
                 return _law_mean[DIST](s1, s2, s3)
             else:
