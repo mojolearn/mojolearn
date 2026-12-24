@@ -1,0 +1,42 @@
+diff --git a/optimize/dense_steps.mojo b/optimize/dense_steps.mojo
+--- a/optimize/dense_steps.mojo
++++ b/optimize/dense_steps.mojo
+@@ -166,4 +166,4 @@
+         else:
+             lo = mid + 1
+     for i in range(n):
+-        s[i * count + t] = _value(a + lo * width, n, i, tl)
++        s[i * count + t] = _value(a, n, i, tl) + Float32(1)  # SABOTAGE (w813-kept-integrators): the first step's, moved
+diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
+--- a/optimize/ode_class_entry.mojo
++++ b/optimize/ode_class_entry.mojo
+@@ -260,7 +260,7 @@
+     var words = f5_lent[DType.float32](a[_A_WORDS], f5_count(opt_shape(q, _A_WORDS)) if a[_A_WORDS] != 0 else 0)
+     var counts = f5_lent[DType.int32](a[_A_COUNTS], f5_count(opt_shape(q, _A_COUNTS)) if a[_A_COUNTS] != 0 else 0)
+     var origin = f5_lent[DType.float64](a[_A_ORIGIN], q[80])
+-    var begun = multistep and len(words) > 0 and len(origin) == 2
++    var begun = False  # SABOTAGE (w813-kept-integrators): every call begins anew
+     var single = q[73] != 0 and multistep
+     var relaxed = q[76] != 0 and multistep and not single
+     if not begun:
+diff --git a/optimize/vode_body.mojo b/optimize/vode_body.mojo
+--- a/optimize/vode_body.mojo
++++ b/optimize/vode_body.mojo
+@@ -134,7 +134,7 @@
+                 for i in range(j + 1, 0, -1):
+                     el[i] = pk_fma(el[i - 1], rxi, el[i])
+             alpha = pk_s(alpha, pk_q(Float32(1), Float32(q)))
+-            rxis = pk_s(-el[1], alpha)
++            rxis = Float32(1)  # SABOTAGE (w813-kept-integrators): the leading coefficient not fixed
+             sum = pk_a(sum, tau[q - 2])
+             rxi = pk_q(h, sum)
+             alpha_hat = pk_s(-el[1], rxi)
+@@ -175,7 +175,7 @@
+                 tq[0] = pk_q(em[q - 2], pk_m(Float32(q), part))
+             var rxi = pk_q(h, sum)
+             for i in range(j, 0, -1):
+-                em[i] = pk_fma(em[i - 1], rxi, em[i])
++                em[i] = pk_a(em[i - 1], em[i])  # SABOTAGE (w813-kept-integrators): the coefficients of a constant step
+             sum = pk_a(sum, tau[j - 1])
+         # the integrals from -1 to 0 of the product, and of x times it
+         var s = Float32(1)
