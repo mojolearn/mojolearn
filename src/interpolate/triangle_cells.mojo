@@ -12,8 +12,9 @@ where the CSR's are; its word is the CSR place of the neighbour. The cell on an 
 to b, then the neighbour of b just before a"; it is a triangle, or the polygon of points on one circle, which is cut into
 the fan from its lowest row, so that one triangulation is meant whatever the order of the work.
 
-THE TWO COORDINATES. A point's PLACE is an integer on a grid of 2^24 steps over the longer axis (IC_SNAP): the graph and
-every test of a side are made of places, exactly (a product of two differences stays below 2^56). Its MEASURE is the same
+THE TWO COORDINATES. A point's PLACE is an integer on a grid of 2^48 steps over the longer axis (IC_SNAP): the graph and
+every test of a side are made of places, exactly (`_turn`: from the differences' leading 30 bits where those decide, as they
+do but for slivers, in whole numbers of 256 bits else). Its MEASURE is the same
 coordinate unrounded: the weights, so the values, are made of measures. A triangle that rounding made (its measured area
 less than half of its places' area) takes its corners at their places.
 
@@ -26,15 +27,19 @@ from core.d64_words import (
     dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
 )
 from decomposition.structured_cells import StPtr
-from interpolate.words import GRID_SHIFT, IP_BLOCK, IP_RUN, InterpArgs, ip_blocks
+from interpolate.words import GRID_BITS, GRID_SHIFT, IP_BLOCK, IP_RUN, InterpArgs, ip_blocks
 from x_decomp.cells import I32Ptr
+from x_neighbors.spatial_exact import sp_orient
 
 comptime _THREE = UInt64(0x4008000000000000)
 comptime _SIX = UInt64(0x4018000000000000)
 comptime _FOUR = UInt64(0x4010000000000000)
 comptime _THIRD = UInt64(0x3FD5555555555555)
-#: 2^-26 of a step: a point measured less than this outside a side is on it (some units of its measure's last digit)
-comptime _ON_SIDE = UInt64(0x3E50000000000000)
+#: 1/4 of a step: a point measured less than this outside a side is on it (some units of its measure's last digit)
+comptime _ON_SIDE = UInt64(0x3FD0000000000000)
+#: The bits that `_turn` first leaves out of a difference of places (at most 2^52), and those of one word of a place.
+comptime _COARSE = 22
+comptime _WORD_BITS = GRID_BITS // 2
 #: The moves to a neighbouring triangle after the exact walk: a place is at most half a step from its measure.
 comptime _LAST_MOVES = 8
 
@@ -60,29 +65,50 @@ def ic_snap(u: Int, a: InterpArgs, w: StPtr):
 
 @always_inline
 def ic_same(i: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
-    """IC_SAME. i5 0: point i's key at i1 + i, one number for one place, from the places at i0. i5 1: the i-th of the points in
-    the keys' order (mp) has a one at i2 + its row where its key is a new one, so the lowest row of each place."""
+    """IC_SAME. i5 0: point i's key at i1 + i, a whole number of 53 bits scattered from its place at i0: one place has one key,
+    and two places hardly ever do. i5 1: the i-th of the points in the keys' order (mp, equal keys by row) has a one at i2 + its row
+    where no point before it stands on its place, so the lowest row of each place."""
     if a.i5 == 0:
-        var x = Int(w[a.i0 + 2 * i]) - GRID_SHIFT
-        var y = Int(w[a.i0 + 2 * i + 1]) - GRID_SHIFT
-        w[a.i1 + i] = dfrom_int(x * (GRID_SHIFT // 2) + y)
+        var mixed = w[a.i0 + 2 * i] * UInt64(0x9E3779B97F4A7C15)
+        mixed = ((mixed ^ (mixed >> UInt64(29))) + w[a.i0 + 2 * i + 1]) * UInt64(0xC2B2AE3D27D4EB4F)
+        w[a.i1 + i] = dfrom_int(Int((mixed ^ (mixed >> UInt64(32))) >> UInt64(11)))
         return
     var row = Int(mp[i])
-    w[a.i2 + row] = D64_ONE if i == 0 or not deq(w[a.i1 + row], w[a.i1 + Int(mp[i - 1])]) else D64_ZERO
+    var fresh = D64_ONE
+    var back = i - 1
+    while back >= 0:  # small-loop(those of the same key: the one before, but where two places share a key)
+        var other = Int(mp[back])
+        if not deq(w[a.i1 + row], w[a.i1 + other]):
+            break
+        if w[a.i0 + 2 * row] == w[a.i0 + 2 * other] and w[a.i0 + 2 * row + 1] == w[a.i0 + 2 * other + 1]:
+            fresh = D64_ZERO
+            break
+        back -= 1
+    w[a.i2 + row] = fresh
 
 
 @always_inline
 def ic_kept(i: Int, a: InterpArgs, w: StPtr):
-    """IC_KEPT. Point i, where it stands on a place of its own: the k-th that does writes its row at i3 + k and its place's
-    two float32 coordinates (at most 2^24: exact) at i4 + k, one word. i0 the places, i2 the running count of those before
-    each point (n + 1 words)."""
+    """IC_KEPT. Point i, where it stands on a place of its own: the k-th of the m that do writes its row at i3 + k and its place's
+    two coordinates as float32 words (whole numbers of at most 2^24: exact), the high ones at i4 + k and the low ones at
+    i4 + m + k. i0 the places, i2 the running count of those before each point (n + 1 words, the last one m), i5 n."""
     var k = dto_int(w[a.i2 + i])
     if dto_int(w[a.i2 + i + 1]) == k:
         return
     w[a.i3 + k] = UInt64(i)
-    var x = bitcast[DType.uint32](Float32(Int(w[a.i0 + 2 * i]) - GRID_SHIFT))
-    var y = bitcast[DType.uint32](Float32(Int(w[a.i0 + 2 * i + 1]) - GRID_SHIFT))
-    w[a.i4 + k] = x.cast[DType.uint64]() | (y.cast[DType.uint64]() << 32)
+    var x = Int(w[a.i0 + 2 * i]) - GRID_SHIFT
+    var y = Int(w[a.i0 + 2 * i + 1]) - GRID_SHIFT
+    var high = x >> _WORD_BITS
+    var high_y = y >> _WORD_BITS
+    w[a.i4 + k] = _two_floats(high, high_y)
+    w[a.i4 + dto_int(w[a.i2 + a.i5]) + k] = _two_floats(x - (high << _WORD_BITS), y - (high_y << _WORD_BITS))
+
+
+@always_inline
+def _two_floats(x: Int, y: Int) -> UInt64:
+    """Two whole numbers of at most 2^24 as float32 words, the first in the low half."""
+    var one = bitcast[DType.uint32](Float32(x)).cast[DType.uint64]()
+    return one | (bitcast[DType.uint32](Float32(y)).cast[DType.uint64]() << 32)
 
 
 @always_inline
@@ -103,11 +129,26 @@ def ic_graph(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
 
 
 @always_inline
+def _turn(px: Int, py: Int, qx: Int, qy: Int) -> Int:
+    """The sign of the cross product p x q of two differences of places, below 2^52 each: above 0 where q is counterclockwise of p.
+    Exact: with each number a 2^_COARSE + a rest, the product of the leading parts decides where it is larger than what the
+    rests can add, the sum of the four leading parts and 2 for each product; the 256-bit product else."""
+    var ax = px >> _COARSE
+    var ay = py >> _COARSE
+    var bx = qx >> _COARSE
+    var by = qy >> _COARSE
+    var lead = ax * by - ay * bx
+    if abs(lead) > abs(ax) + abs(ay) + abs(bx) + abs(by) + 4:
+        return 1 if lead > 0 else -1
+    return sp_orient(Int64(px), Int64(py), Int64(qx), Int64(qy))
+
+
+@always_inline
 def _cross(v: StPtr, o: Int, p: Int, q: Int) -> Int:
-    """The cross product of the places p - o and q - o: above 0 where o, p, q turn counterclockwise. Exact."""
+    """The sign of the cross product of the places p - o and q - o: above 0 where o, p, q turn counterclockwise. Exact."""
     var ox = Int(v[2 * o])
     var oy = Int(v[2 * o + 1])
-    return (Int(v[2 * p]) - ox) * (Int(v[2 * q + 1]) - oy) - (Int(v[2 * p + 1]) - oy) * (Int(v[2 * q]) - ox)
+    return _turn(Int(v[2 * p]) - ox, Int(v[2 * p + 1]) - oy, Int(v[2 * q]) - ox, Int(v[2 * q + 1]) - oy)
 
 
 # ---------------------------------------------------------------- the cells of the graph
@@ -135,7 +176,7 @@ def _earlier(v: StPtr, p: Int, q: Int, r: Int) -> Bool:
     var r_low = ry < 0 or (ry == 0 and rx < 0)
     if q_low != r_low:
         return r_low
-    return qx * ry - qy * rx > 0
+    return _turn(qx, qy, rx, ry) > 0
 
 
 @always_inline
@@ -306,7 +347,12 @@ def _shares(a: InterpArgs, w: StPtr, t: Int, x: D64, y: D64, mut n0: D64, mut n1
         c[2 * k] = w[a.i0 + 2 * p[k]]
         c[2 * k + 1] = w[a.i0 + 2 * p[k] + 1]
     area = _twice_area(c[0], c[1], c[2], c[3], c[4], c[5])
-    if not dge(area, dmul(D64_HALF, dfrom_int(_cross(places, p[0], p[1], p[2])))):
+    var ox = Int(places[2 * p[0]])
+    var oy = Int(places[2 * p[0] + 1])
+    var of_places = dsub(
+        dmul(dfrom_int(Int(places[2 * p[1]]) - ox), dfrom_int(Int(places[2 * p[2] + 1]) - oy)),
+        dmul(dfrom_int(Int(places[2 * p[1] + 1]) - oy), dfrom_int(Int(places[2 * p[2]]) - ox)))
+    if not dge(area, dmul(D64_HALF, of_places)):
         for k in range(3):
             c[2 * k] = dfrom_int(Int(places[2 * p[k]]) - GRID_SHIFT)
             c[2 * k + 1] = dfrom_int(Int(places[2 * p[k] + 1]) - GRID_SHIFT)
@@ -341,8 +387,8 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
     for s in range(a.i8):  # the triangles tried first
         var tried = s * a.i4 // a.i8
         var p = _corner(a, w, tried, 0)
-        var dx = Int(v[2 * p]) - qx
-        var dy = Int(v[2 * p + 1]) - qy
+        var dx = (Int(v[2 * p]) - qx) >> _COARSE  # (a start only: the leading digits are enough)
+        var dy = (Int(v[2 * p + 1]) - qy) >> _COARSE
         var far = dx * dx + dy * dy
         if s == 0 or far < least:
             least = far
@@ -357,7 +403,7 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
             var to_p = _corner(a, w, t, (c + 2) % 3)
             var fx = Int(v[2 * from_p])
             var fy = Int(v[2 * from_p + 1])
-            if (Int(v[2 * to_p]) - fx) * (qy - fy) - (Int(v[2 * to_p + 1]) - fy) * (qx - fx) < 0:
+            if _turn(Int(v[2 * to_p]) - fx, Int(v[2 * to_p + 1]) - fy, qx - fx, qy - fy) < 0:
                 to_next = beside - 1
                 break
         if to_next < 0:

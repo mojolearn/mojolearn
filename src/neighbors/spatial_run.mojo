@@ -167,7 +167,8 @@ def planar_delaunay_room(n: Int) -> Int:
 def planar_delaunay_run(driver: XnDriver, coords: Int, n: Int, starts: Int, neighbors: Int) raises -> Int:
     """Lane w779: the Delaunay graph of n distinct points of the plane from and to the column's own memory (a GPU's, on a GPU
     column; x_neighbors/spatial_par.mojo `SpatialRequest.lent`), so nothing of the size of the data crosses to the host.
-    `coords` addresses n x 2 float32 whole numbers of at most 2^24 (inside the exact predicates' range), `starts` n + 1
+    `coords` addresses n x 2 whole numbers of at most 2^48 (inside the exact predicates' range) in two float32 words each, all
+    the high ones (the number over 2^24), then all the low ones (lane w834), `starts` n + 1
     int32 and `neighbors` `planar_delaunay_room(n)` of them, ascending in each row; how many were written."""
     var info = xn_scratch_i32(SP_INFO_WORDS)
     var info_at = Int(info.unsafe_ptr())
@@ -179,5 +180,5 @@ def planar_delaunay_run(driver: XnDriver, coords: Int, n: Int, starts: Int, neig
     var refused = xn_i32_word(info_at, 2) != 0 or xn_i32_word(info_at, 3) != 0
     _ = info^
     if refused:
-        raise Error("RuntimeError: the planar Delaunay graph takes distinct points on a grid of 2^24 steps")
+        raise Error("RuntimeError: the planar Delaunay graph takes distinct points on a grid of 2^48 steps")
     return written

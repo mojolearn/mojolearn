@@ -76,7 +76,7 @@ comptime REST_ENDLESS = bitcast[DType.uint64](Float64(0.999999999999))
 #: the nodes from the outermost to the one its slope is read against (a whole unit of t: 1e-293 to 1e-114)
 comptime REST_APART = 16
 comptime _E_18 = bitcast[DType.uint64](Float64(1.0e-18))
-comptime P_LEAST =bitcast[DType.uint64](Float64(1.0e-300))
+comptime P_LEAST = bitcast[DType.uint64](Float64(1.0e-300))
 comptime _TENTH = bitcast[DType.uint64](Float64(0.1))
 #: what the rule takes the mean of: (c0 + c1 x)^n, minus the log density, or (c0 + c1 (x - 1))^n of an `is_power_law` law, whose
 #: large power makes it narrow about 1 (lane w831)
@@ -91,7 +91,7 @@ comptime _FROM_ONE = 2
 @always_inline
 def quantile_place(p0: D64, width: D64, s: D64) -> D64:
     """The probability p0 + width s, held above the end of the float64 range."""
-    return dmax(P_LEAST,dadd(p0, dmul(width, s)))
+    return dmax(P_LEAST, dadd(p0, dmul(width, s)))
 
 
 def power_rest(slope: D64, lead: D64, first: Int) -> D64:

@@ -241,7 +241,13 @@ comptime SP_COL_COUNT = 21
 comptime SP_SPEC_D = 22
 comptime SP_OUT = 23
 comptime SP_INDPTR = 24
-comptime SP_NST = 25
+# lane w834: the cell keys and the Delaunay wrap of lent integer places of two words (`SpatialRequest.lent`)
+comptime SP_PLACE_KEYS = 25
+comptime SP_PLACE_WRAP = 26
+comptime SP_NST = 27
+#: a lent place is hi 2^SP_PLACE_BITS + lo, hi and lo whole numbers that a float32 holds exactly
+comptime SP_PLACE_BITS = 24
+comptime SP_PLACE_UNIT = Float32(5.9604644775390625e-08)  # 2^-24
 
 # lane spatial-3 (2026-11-29): the 3-D and grid-coordinate stages, a range of their own AFTER the
 # spatial statistics' range (x_neighbors/spatial_stats.mojo SS_END = 95, asserted there), so the executors
@@ -319,10 +325,17 @@ def _yi(g: GA, t: Int) -> Int64:
 
 
 @always_inline
-def _dist(g: GA, a: Int, b: Int) -> Float32:
-    """The euclidean distance of points a and b: the one by-difference body, then the square root."""
-    var xy = _f(g, S_XY)
-    return identical_sqrt(sqeuclidean_rows(xy, a * 2, xy, b * 2, 2))
+def _dist[PLACES: Bool = False](g: GA, a: Int, b: Int) -> Float32:
+    """The euclidean distance of points a and b: the one by-difference body, then the square root. PLACES (lane w834): from the
+    exact integer places, in units of their high words, so that two points of one high word are not at 0 (a bound of the
+    search, never an answer)."""
+    comptime if PLACES:
+        var dx = identical_mul(Float32(_xi(g, a) - _xi(g, b)), SP_PLACE_UNIT)
+        var dy = identical_mul(Float32(_yi(g, a) - _yi(g, b)), SP_PLACE_UNIT)
+        return identical_sqrt(identical_mul(dx, dx) + identical_mul(dy, dy))
+    else:
+        var xy = _f(g, S_XY)
+        return identical_sqrt(sqeuclidean_rows(xy, a * 2, xy, b * 2, 2))
 
 
 @always_inline
@@ -694,6 +707,20 @@ def _sp_cell_keys(t: Int, g: GA):
 
 
 @always_inline
+def _sp_place_keys(t: Int, g: GA):
+    """`_sp_cell_keys` of a lent place (lane w834): its integer coordinates from the two float32 words of each, the high ones first
+    in S_XY (the cells are theirs: less than a unit from the place, inside the search's margin), then the low ones."""
+    var n = _ip(g, P_N)
+    var xy = _f(g, S_XY)
+    for e in range(2):  # small-loop(the two axes)
+        var high = Int64(Int(xy.unsafe_load(2 * t + e)))
+        var low = Int64(Int(xy.unsafe_load(2 * n + 2 * t + e)))
+        _l(g, S_IXY).unsafe_store(2 * t + e, (high << Int64(SP_PLACE_BITS)) + low)
+    var c = _cell_xy(g, t)
+    _l(g, S_CKEY).unsafe_store(t, Int64(c[1] * _ip(g, P_GX) + c[0]) * Int64(n) + Int64(t))
+
+
+@always_inline
 def _sp_cell_perm(t: Int, g: GA):
     """Sorted position t: its point (n4 the slot holding the sorted cell keys)."""
     var n = Int64(_ip(g, P_N))
@@ -721,7 +748,7 @@ def _sp_cell_start(t: Int, g: GA):
 
 
 @always_inline
-def _sp_nearest(g: GA, p: Int) -> Int:
+def _sp_nearest[PLACES: Bool = False](g: GA, p: Int) -> Int:
     """Point p's nearest other point (exact squared distance, ties to the lower index); -2 when a point repeats
     p's coordinates; -1 when p is alone."""
     var cs = _i(g, S_CSTART)
@@ -758,12 +785,12 @@ def _sp_nearest(g: GA, p: Int) -> Int:
                     best = s
                     bx = sx
                     by = sy
-                    bound = _dist(g, p, s)
+                    bound = _dist[PLACES](g, p, s)
     return best
 
 
 @always_inline
-def _sp_step(g: GA, p: Int, q: Int, ccw: Bool) -> Int:
+def _sp_step[PLACES: Bool = False](g: GA, p: Int, q: Int, ccw: Bool) -> Int:
     """The Delaunay neighbour of p after q, counterclockwise (ccw) or clockwise (module note); -1 when the wrap
     ends on the hull."""
     var cs = _i(g, S_CSTART)
@@ -774,7 +801,7 @@ def _sp_step(g: GA, p: Int, q: Int, ccw: Bool) -> Int:
     var qx = _xi(g, q) - px
     var qy = _yi(g, q) - py
     var sgn = 1 if ccw else -1
-    var dq = _dist(g, p, q)
+    var dq = _dist[PLACES](g, p, q)
     var e2 = 2 * _ip(g, P_E)
     var best = -1
     var bx = Int64(0)
@@ -809,7 +836,7 @@ def _sp_step(g: GA, p: Int, q: Int, ccw: Bool) -> Int:
                         by = sy
                         # the circle through p, q, s lies within 2 R of p: R = |q| |s| |s - q| / (2 |q x s|)
                         var area = w_abs_f32(sp_cross(qx, qy, sx, sy), e2)
-                        var num = identical_mul(identical_mul(dq, _dist(g, p, s)), _dist(g, q, s))
+                        var num = identical_mul(identical_mul(dq, _dist[PLACES](g, p, s)), _dist[PLACES](g, q, s))
                         bound = identical_div(num, area)
                 elif o == 0 and best < 0:
                     # exactly on q's line through p: a candidate only behind p (q's opposite ray), the nearest
@@ -835,13 +862,13 @@ def _sp_emit(g: GA, p: Int, cap: Int, mut deg: Int, s: Int):
 
 
 @always_inline
-def _sp_wrap(t: Int, g: GA):
+def _sp_wrap[PLACES: Bool = False](t: Int, g: GA):
     """Point t's Delaunay neighbours (module note) into its cap slots, their count into S_DEG[t] (the true
     count even past cap, the maximum into S_INFO[0]); a repeated coordinate pair lowers S_INFO[1] to t."""
     var n = _ip(g, P_N)
     var cap = _ip(g, P_CAP)
     var deg = 0
-    var q0 = _sp_nearest(g, t)
+    var q0 = _sp_nearest[PLACES](g, t)
     if q0 == -2:
         _ = Atomic[Int32].min(_i(g, S_INFO) + 1, Int32(t))
         _i(g, S_DEG).unsafe_store(t, Int32(0))
@@ -851,7 +878,7 @@ def _sp_wrap(t: Int, g: GA):
         var cur = q0
         var closed = False
         for _ in range(n):  # at most n - 1 neighbours
-            var nxt = _sp_step(g, t, cur, True)
+            var nxt = _sp_step[PLACES](g, t, cur, True)
             if nxt < 0:
                 break
             if nxt == q0:
@@ -862,7 +889,7 @@ def _sp_wrap(t: Int, g: GA):
         if not closed:
             cur = q0
             for _ in range(n):  # at most n - 1 neighbours
-                var nxt = _sp_step(g, t, cur, False)
+                var nxt = _sp_step[PLACES](g, t, cur, False)
                 if nxt < 0 or nxt == q0:
                     break
                 _sp_emit(g, t, cap, deg, nxt)
@@ -1717,6 +1744,10 @@ def sp_item[S: Int](t: Int, g: GA):
         _sp_out(t, g)
     elif S == SP_INDPTR:
         _sp_indptr(t, g)
+    elif S == SP_PLACE_KEYS:
+        _sp_place_keys(t, g)
+    elif S == SP_PLACE_WRAP:
+        _sp_wrap[True](t, g)
     # lane spatial-3: the third chain's stages (SG_BASE .. SG_END - 1)
     elif S == SG_BOX3_PART:
         _sg_box3_part(t, g)
@@ -1759,7 +1790,9 @@ struct SpatialRequest(Copyable, Movable):
     info SP_INFO_WORDS int32). Lane spatial-3: `dim` the coordinates' columns (2 or 3: `coords` is n x dim),
     `grid` Squidpy's grid coordinates with `n_rings` rings (the source then kNN or Delaunay). Lane w779: `lent`:
     `coords`, `conn_indptr` and `conn_indices` are addresses in the column's own memory (a GPU's, on a GPU column), so
-    nothing of the size of the data crosses to the host, and the graph is all that is written: no data, no distances."""
+    nothing of the size of the data crosses to the host, and the graph is all that is written: no data, no distances. Its points
+    are whole numbers below 2^49 (lane w834: below 2^24 before, on which points nearer than that part of the range shared a
+    place): `coords` holds n x 2 float32 high words, then n x 2 low ones (SP_PLACE_BITS); the source is the planar Delaunay graph."""
     var coords: Int
     var n: Int
     var source: Int
@@ -1824,7 +1857,7 @@ def _sp_layout(mut lb: Lay, n: Int, room: Int, cap: Int, rcap: Int, request: Spa
     var nb = (n + SP_BOX_BLOCK - 1) // SP_BOX_BLOCK
     var kn = n * request.k if request.source == SP_SOURCE_KNN else 1
     var pct = request.percentile >= 0.0
-    lb.f(S_XY, request.dim * n)
+    lb.f(S_XY, (4 if request.lent else request.dim) * n)
     lb.f(S_BOXP, (4 if request.dim == 2 else 6) * nb)
     lb.f(S_FPAR, Q_WORDS)
     lb.f(S_D, room)
@@ -1938,7 +1971,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         var lb = Lay(S_NSLOT)
         _sp_layout(lb, n, room, cap, rcap, request)
         var g = ex.alloc(lb)
-        ex.up_f(S_XY, request.coords, request.dim * n)
+        ex.up_f(S_XY, request.coords, (4 if request.lent else request.dim) * n)
         var ipar = List[Int32](length=P_WORDS, fill=Int32(0))
         ipar[P_N] = Int32(n)
         ipar[P_CAP] = Int32(cap)
@@ -2011,7 +2044,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         ipar[P_GX] = Int32(gx)
         ipar[P_GY] = Int32(gy)
         ipar[P_GZ] = Int32(gz)
-        ipar[P_E] = Int32(low if top > low else 0)
+        ipar[P_E] = Int32(-SP_PLACE_BITS if request.lent else (low if top > low else 0))
         ipar[P_EXACT] = Int32(1 if exact else 0)
         ex.up_i(S_IPAR, Int(ipar.unsafe_ptr()), P_WORDS)
         var fpar = List[Float32](length=Q_WORDS, fill=Float32(0))
@@ -2025,7 +2058,8 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             fpar[Q_ZMIN] = box[4]
         ex.up_f(S_FPAR, Int(fpar.unsafe_ptr()), Q_WORDS)
         # the grid: (cell, point) keys sorted, the points in that order, the cell starts
-        ex.run(SD_CELL_KEYS3 if star else (SG_CELL_KEYS3 if three else SP_CELL_KEYS), n, q)
+        var plane_keys = SP_PLACE_KEYS if request.lent else SP_CELL_KEYS
+        ex.run(SD_CELL_KEYS3 if star else (SG_CELL_KEYS3 if three else plane_keys), n, q)
         var ck = gp_sort(ex, g, S_CKEY, S_CKEY2, n)
         q.n4 = ck
         ex.run(SP_CELL_PERM, n, q)
@@ -2071,7 +2105,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
                 var info0: List[Int32] = [Int32(0), Int32(n)]
                 ex.up_i(S_INFO, Int(info0.unsafe_ptr()), 2)
                 _ = info0^
-                ex.run(SP_WRAP, n, q)
+                ex.run(SP_PLACE_WRAP if request.lent else SP_WRAP, n, q)
                 var flags = ex.get_is(S_INFO, 2)
                 if Int(flags[1]) < n:
                     _sp_info(request, 3, SP_REFUSE_DUPLICATE)
@@ -2272,7 +2306,8 @@ def sp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> Spatia
     transform, room, dim, grid, n_rings), floats (radius32, lo32, hi32, percentile; the first three are float32
     values). Lane spatial-3: dim 2 or 3 (coords n x dim), grid 0 / 1 (its source kNN or Delaunay, n_rings >= 1),
     transform up to cosine. Lane spatial-4: the Delaunay source takes three columns too. Lane w779: an eleventh int
-    may follow, 1: `lent` (SpatialRequest; the data's and the distances' addresses are not read, no transform)."""
+    may follow, 1: `lent` (SpatialRequest; the data's and the distances' addresses are not read, no transform, the planar
+    Delaunay graph of places of two words)."""
     var lent = len(p) > 10 and p[10] != 0
     for w in range(8):  # driver-loop: over the operation's fixed address words
         if a[w] == 0 and not (lent and w > 2 and w < 7):
@@ -2281,7 +2316,8 @@ def sp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> Spatia
         if p[w] < 0:
             raise Error("x_neighbors: a negative size was passed")
     if p[0] < 1 or p[1] > SP_SOURCE_RADIUS or p[5] > SP_TRANSFORM_COSINE or p[7] < 2 or p[7] > 3 or \
-            (p[8] != 0 and (p[1] == SP_SOURCE_RADIUS or p[9] < 1)) or (lent and p[5] != SP_TRANSFORM_NONE):
+            (p[8] != 0 and (p[1] == SP_SOURCE_RADIUS or p[9] < 1)) or \
+            (lent and (p[5] != SP_TRANSFORM_NONE or p[1] != SP_SOURCE_DELAUNAY or p[7] != 2 or p[8] != 0)):
         raise Error("x_neighbors: spatial_graph: an invalid word was passed")
     return SpatialRequest(a[0], p[0], p[1], p[2], Float32(f[0]), p[3] != 0, Float32(f[1]), Float32(f[2]), f[3],
                           p[4] != 0, p[5], p[6], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[7], p[8] != 0,
