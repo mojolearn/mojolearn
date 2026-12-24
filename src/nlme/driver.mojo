@@ -48,6 +48,7 @@ from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (neve
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w612: the one substitution cell (float64)
 from nlme.layout import MQ, OUT_STRIDE, OUT_LO, ERROR_ADDITIVE, ERROR_PROPORTIONAL, COVMAT_SANDWICH, COVMAT_R, COVMAT_S
+from nlme.arith import is_over32
 from nlme.bounds import NlmeFree, nlme_free_phi, nlme_free_chain
 
 
@@ -110,6 +111,12 @@ trait NlmeBackend(NlmeObjective):
         drawn etas become the accepted etas."""
         ...
 
+    def overflow_id(self) -> Float64:
+        """Lane w802: the ID of the first subject (ID order) whose dosing queue overflowed in the first of this
+        backend's objective evaluations whose sum was the overflow word (nlme/arith.mojo `over32`); NaN while no
+        evaluation's was. The backend notes it in `evaluate`, from the sum it returns anyway."""
+        ...
+
 
 @always_inline
 def _m(a: Float64, b: Float64) -> Float64:
@@ -156,8 +163,12 @@ struct NlmeFitResult(Movable):
     var ebv_shrinkage: List[Float64]      # EBVSHRINKSD
     var ebv_shrinkage_vr: List[Float64]   # EBVSHRINKVR
     var eps_shrinkage_vr: Float64         # EPSSHRINKVR
+    # lane w802: the ID of the subject whose dosing queue overflowed at a point the search tried and rejected (the
+    # backend's `overflow_id`), NaN for none: the fit's one notice (nlme/fit_entry.mojo `_pack`)
+    var queue_id: Float64
 
     def __init__(out self):
+        self.queue_id = nan_f64()
         self.n_est = -1
         self.eta_shrinkage_vr = List[Float64]()
         self.ebv_shrinkage = List[Float64]()
@@ -181,6 +192,33 @@ struct NlmeFitResult(Movable):
         self.eig = List[Float64]()
         self.cond = nan_f64()
         self.cov_message = String("")
+
+
+def nlme_first_over(rows: List[Float32], n_sub: Int) -> Int:
+    """Lane w802: the first subject (ID order) whose objective word is the overflow word (nlme/arith.mojo `over32`)
+    among the subjects' rows of one evaluation, -1 for none. Serial by nature and never on a fit's usual path: a
+    backend calls it once per fit, after the first evaluation whose SUM was the overflow word, to name the
+    subject."""
+    for t in range(n_sub):  # driver-loop: over the subjects' objective words (once per fit, on the overflow path)
+        if is_over32(rows[t * OUT_STRIDE]):
+            return t
+    return -1
+
+
+def _id_text(subject: Float64) -> String:
+    """A subject's ID as the data gave it: a whole number without its fraction."""
+    if subject == Float64(Int(subject)):
+        return String(Int(subject))
+    return String(subject)
+
+
+def nlme_overflow_cause(subject: Float64) -> String:
+    """Lane w802: the one sentence that names the subject and the cause of the overflow word (the refusal at the
+    initial estimates, nlme/fit.mojo `nlme_fit_on`; the fit's notice says the same of a rejected point,
+    core/member_notice_text.mojo)."""
+    return ("subject " + _id_text(subject) + "'s infusions overlap beyond what the dosing engine holds (more than 32 "
+            + "running, or 32 dose series pending, at once): the modelled duration D1 or rate R1, or the "
+            + "bioavailability F1, makes each infusion last many dosing intervals (ADDL / II)")
 
 
 def _eval[B: NlmeObjective](mut be: B, phi: List[Float64], p: Int, mut g: List[Float64]) raises -> Float64:

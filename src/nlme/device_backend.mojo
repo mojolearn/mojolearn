@@ -31,7 +31,9 @@ from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.diagnostics import nlme_subject_stats
-from nlme.driver import NlmeBackend
+from nlme.driver import NlmeBackend, nlme_first_over
+from nlme.arith import is_over32
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant
 from nlme.layout import SP_K, SP_NSIG
 from nlme.hd import HW
 from nlme.laplace_hd import CW, lap_np2, lap_np3
@@ -125,6 +127,8 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var d_pas_rp: DeviceBuffer[DType.float32]
     var d_pas_carry: DeviceBuffer[DType.float32]
     var pas_np: Int
+    var h_ids: List[Float32]     # lane w802: the subjects' IDs (ID order), for `overflow_id`
+    var over_sub: Int            # its subject, -1 for none
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         nlme_removed_defines()
@@ -170,6 +174,10 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         _ = zeros^
         _ = spec^
         _ = fs^
+        # lane w802: the subjects' IDs stay on the host (moved out of the records, not copied): `overflow_id`
+        self.h_ids = List[Float32]()
+        swap(self.h_ids, rec.sub_id)
+        self.over_sub = -1
         _ = rec^
         var red = max(1, red_chunks(n_sub)) * max(OUT_STRIDE, p * p)
         self.d_phi = ctx.enqueue_create_buffer[DType.float32](OUT_STRIDE)
@@ -283,7 +291,21 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
             pas_device_evaluate(self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, scp, cwp,
                                 rpp, dgp, stp, wsp, outp, self.n_sub, self.pas_np, want_grad)
         var src: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
+        var sums = self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
+        # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`): one compare of the sum this evaluation read
+        # anyway (no wait is added to an evaluation). The first time it is the overflow word, once per fit, the
+        # subjects' rows are read to find the subject
+        if is_over32(sums[0]) and self.over_sub < 0:
+            var rows = List[Float32](length=self.n_sub * OUT_STRIDE, fill=Float32(0.0))
+            self.ctx.enqueue_copy(dst_ptr=rows.unsafe_ptr(), src_buf=self.d_out)
+            self.ctx.synchronize()
+            self.over_sub = nlme_first_over(rows, self.n_sub)
+        return sums^
+
+    def overflow_id(self) -> Float64:
+        if self.over_sub < 0:
+            return nan_f64()
+        return Float64(self.h_ids[self.over_sub])
 
     def _pas_subject(mut self, task: Int, posthoc: Bool, residuals: Bool) raises:
         """The arm's subject stage for the diagnostics or the EBV variances at the accepted etas (phi uploaded by

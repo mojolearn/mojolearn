@@ -20,7 +20,9 @@ from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.diagnostics import nlme_subject_stats
-from nlme.driver import NlmeBackend
+from nlme.driver import NlmeBackend, nlme_first_over
+from nlme.arith import is_over32
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant
 from nlme.passes import PCW, PW, PRS, pas_np, TASK_DIAG, TASK_EBV
 from nlme.passes_columns import pas_host_evaluate, pas_host_subject, pas_host_simulate
 
@@ -113,9 +115,11 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var pas_rp: List[Float32]
     var pas_carry: List[Float32]
     var pas_np: Int
+    var over_sub: Int            # lane w802: `overflow_id`'s subject (ID order), -1 for none
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int):
         nlme_removed_defines()
+        self.over_sub = -1
         self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
         var np2 = 0
         var np3 = 0
@@ -179,7 +183,16 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
         comptime if NLME_HOST_SABOTAGE:
             sums[0] = sums[0] * Float32(1.00000095367431640625)
+        # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`): one compare of the sum this evaluation returns;
+        # the first time it is the overflow word the subject is found among the rows (once per fit)
+        if is_over32(sums[0]) and self.over_sub < 0:
+            self.over_sub = nlme_first_over(self.out, self.rec.n_sub)
         return sums^
+
+    def overflow_id(self) -> Float64:
+        if self.over_sub < 0:
+            return nan_f64()
+        return Float64(self.rec.sub_id[self.over_sub])
 
     def _pas_subject(mut self, task: Int, posthoc: Bool, residuals: Bool):
         """The arm's subject stage for the diagnostics or the EBV variances at the accepted etas."""
