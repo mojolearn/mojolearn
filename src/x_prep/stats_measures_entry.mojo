@@ -1073,9 +1073,9 @@ def _sample_count(a: FnIntPtr) -> Int:
     return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[0]) if table != 0 else 0
 
 
-def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool) raises -> _Samples:
-    """The k samples (at least one) planned: broadcast apart from the reduced axes, each keeping its own reduced extents
-    (SciPy's `_axis_nan_policy` decorator); `paired`: broadcast along the reduced axes too, one length for all."""
+def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool, dtype: Int = FN_F32) raises -> _Samples:
+    """The k samples (at least one) of `dtype` planned: broadcast apart from the reduced axes, each keeping its own reduced
+    extents (SciPy's `_axis_nan_policy` decorator); `paired`: broadcast along the reduced axes too, one length for all."""
     var table = a[_A_FIRST]
     var flat_axes = _axis_form(q) == _AXIS_NONE
     var addrs = List[Int]()
@@ -1083,8 +1083,8 @@ def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool) raises -> _Sampl
     var rank = 1
     for j in range(k):  # driver-loop: over the samples (the call's arrays)
         var wp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table) + 1 + j * _LIST_WORDS
-        if Int(wp[2]) != FN_F32:
-            raise Error("RuntimeError: stats measures entry: a sample is not float32 (the call casts it)")
+        if Int(wp[2]) != dtype:
+            raise Error("RuntimeError: stats measures entry: a sample is not of the entry's dtype (the call casts it)")
         var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(wp[3]))
         var dims = List[Int]()
         for kk in range(Int(block[0])):  # small-loop(the sample's axes: at most 8)

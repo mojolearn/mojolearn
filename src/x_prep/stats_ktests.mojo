@@ -62,7 +62,7 @@ from core.d64_words import (
 from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
 from core.special_dist_d64 import sx_kolmogorov
 from core.contin_laws import law_log_shape, law_logpdf_at
-from core.special_tails_eval import _dist_eval, _dist_ok, _std_logpdf, ST_CDF, ST_DIST_COUNT, ST_MORE
+from core.special_tails_eval import _dist_eval, _dist_ok, _std_logpdf, ST_CDF, ST_DIST_COUNT, ST_MORE, ST_PPF
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 468),
@@ -118,6 +118,10 @@ comptime SK_DIST_KS = 0
 comptime SK_DIST_NLL = 1
 #: (lane w765b) the squared distances of the middle ranks from the CDF, cramervonmises'
 comptime SK_DIST_CVM = 2
+#: (lane w803) the probability plots': the quantiles at given probabilities, and at the candidates of a shape the sums their
+#: correlation with a sorted sample is made of
+comptime SK_DIST_PPF = 3
+comptime SK_DIST_PPCC = 4
 
 #: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work)
 comptime SK_BLOCK = 1024
@@ -862,6 +866,55 @@ def _cvm_block[DIST: Int](t: Int, f: FP, q: IP):
 
 
 @always_inline
+def _ppf_value[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [V, PAR, DST, -, -, -, SK_DIST_PPF]; t = value: the quantile at the t-th probability of V under the five parameter words
+    at PAR (shape 1, shape 2, loc, scale, shape 3)."""
+    var par = p(q, 1)
+    _put_d(f, p(q, 2) + 2 * t, _dist_eval[DIST, ST_PPF](_get_d(f, p(q, 0) + 2 * t), _get_d(f, par), _get_d(f, par + 2),
+                                                        _get_d(f, par + 4), _get_d(f, par + 6), _get_d(f, par + 8)))
+
+
+@always_inline
+def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [Y, n, nb, CAND, V, MEAN, SK_DIST_PPCC, REC, PAR]; t = k nb + b. Over block b of the n sorted values the sums of m, m^2, m y,
+    y and y^2: m the quantile at the i-th probability of V less the median, y the value less the word at MEAN; then the
+    median. PAR (or -1): the five parameter words; else the law at the k-th word of CAND as its first shape."""
+    var nb = p(q, 2)
+    var k = t // nb
+    var b = t - k * nb
+    var s1 = D64_ZERO
+    var s2 = D64_ZERO
+    var loc = D64_ZERO
+    var scale = D64_ONE
+    var s3 = D64_ZERO
+    if p(q, 8) >= 0:
+        var par = p(q, 8)
+        s1 = _get_d(f, par)
+        s2 = _get_d(f, par + 2)
+        loc = _get_d(f, par + 4)
+        scale = _get_d(f, par + 6)
+        s3 = _get_d(f, par + 8)
+    else:
+        s1 = _get_d(f, p(q, 3) + 2 * k)
+    var centre = _dist_eval[DIST, ST_PPF](D64_HALF, s1, s2, loc, scale, s3)
+    var mean = _get_d(f, p(q, 5))
+    var sums = SIMD[DType.uint64, 8](0)
+    if not disnan(centre):  # (parameters inside the domain)
+        for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
+            var m = dsub(_dist_eval[DIST, ST_PPF](_get_d(f, p(q, 4) + 2 * i), s1, s2, loc, scale, s3), centre)
+            var y = dsub(_get_d(f, p(q, 0) + 2 * i), mean)
+            sums[0] = dadd(sums[0], m)
+            sums[1] = dadd(sums[1], dmul(m, m))
+            sums[2] = dadd(sums[2], dmul(m, y))
+            sums[3] = dadd(sums[3], y)
+            sums[4] = dadd(sums[4], dmul(y, y))
+    var rec = p(q, 7) + 12 * t
+    for j in range(5):  # small-loop(the record's sums)
+        _put_d(f, rec + 2 * j, sums[j])
+    _put_d(f, rec + 10, centre)
+
+
+@always_inline
 def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
     """q = [X, n, -, nb, PAR, REC, SK_DIST_NLL]; t = c nb + b: block b of the n float64 values at X under the c-th five parameter
     words at PAR (nnlf has one such row, a fit's search a row a trial point). The record's words: the sum of the finite
@@ -1488,6 +1541,10 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
             _nll_block[OP - SK_DIST](t, f, q)
         elif p(q, 6) == SK_DIST_CVM:
             _cvm_block[OP - SK_DIST](t, f, q)
+        elif p(q, 6) == SK_DIST_PPF:
+            _ppf_value[OP - SK_DIST](t, f, q)
+        elif p(q, 6) == SK_DIST_PPCC:
+            _ppcc_block[OP - SK_DIST](t, f, q)
         else:
             _ks_distances[OP - SK_DIST](t, f, q)
     elif OP == SK_KS_FIN:
