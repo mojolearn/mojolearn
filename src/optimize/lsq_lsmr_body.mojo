@@ -49,11 +49,12 @@ def lsmr_defaults(on: Bool) -> LsmrSettings:
     return LsmrSettings(on, Float32(0), Float32(1e-6), Float32(1e-6), Float32(1e8), 0, True)
 
 
-def _lsmr(J: PF, d: PF, c: PF, rhs: PF, m: Int, n: Int, t: LsmrSettings, x: PF, own: PF):
-    """The least |[J diag(d); diag(c)] x - rhs| by LSMR from 0 (rhs: m + n words)."""
+def _lsmr(J: PF, d: PF, c: PF, rhs: PF, m: Int, n: Int, t: LsmrSettings, own_iterations: Int, x: PF, own: PF):
+    """The least |[J diag(d); diag(c)] x - rhs| by LSMR from 0 (rhs: m + n words), in at most `own_iterations` where
+    the caller gave no maxiter: the smaller side of the matrix scipy hands LSMR."""
     var whole = _Augmented(J.unsafe_origin_cast[MutUntrackedOrigin](), d.unsafe_origin_cast[MutUntrackedOrigin](),
                            c.unsafe_origin_cast[MutUntrackedOrigin](), m, n)
-    var most = t.maxiter if t.maxiter > 0 else n
+    var most = t.maxiter if t.maxiter > 0 else own_iterations
     _ = unit_lsmr(whole, rhs, m + n, n, t.atol, t.btol, t.conlim, most, x, own)
 
 
@@ -103,6 +104,8 @@ def plane_step(b: PF, g0: Float32, g1: Float32, delta: Float32, dst: PF, own: PF
         if opt_abs(over) <= _nd_mul(Float32(1e-6), delta):
             break
         if over < Float32(0):
+            if shift <= lost:
+                break  # inside at a shift that is rounding: g has nothing along the flat direction
             upper = shift
         else:
             lower = shift
@@ -114,8 +117,8 @@ def plane_step(b: PF, g0: Float32, g1: Float32, delta: Float32, dst: PF, own: PF
             break
         shift = next_
     var keep = Float32(1)
-    if shift > Float32(0) and norm > Float32(0):
-        keep = _nd_div(delta, norm)  # on the border exactly
+    if shift > Float32(0) and norm > _nd_mul(Float32(0.999), delta):
+        keep = _nd_div(delta, norm)  # on the border exactly (a shorter one is the least point inside, and stays)
     dst[0] = _nd_mul(keep, _nd_add(_nd_mul(own[0], y0), _nd_mul(own[1], y1)))
     dst[1] = _nd_mul(keep, _nd_add(_nd_mul(own[2], y0), _nd_mul(own[3], y1)))
 
@@ -170,7 +173,7 @@ struct LsmrPlane(LsqRegion, Movable):
             q0[k] = _nd_div(g[k], size) if size > Float32(0) else Float32(0)
         for i in range(m):  # native data loop (over the residuals)
             rhs[i] = r[i]
-        _lsmr(J, d, c, rhs, m, n, self.t, q1, own)
+        _lsmr(J, d, c, rhs, m, n, self.t, n if bounded else min(m, n), q1, own)
         var whole = opt_sqrt(opt_dot(q1, q1, n))
         for _ in range(2):  # small-loop(twice is enough)
             var along = opt_dot(q0, q1, n)
@@ -223,7 +226,7 @@ struct LsmrNewton(LsqNewton, Movable):
             rhs[m + k] = Float32(0)
         for i in range(m):  # native data loop (over the residuals)
             rhs[i] = -f[i]
-        _lsmr(J, d, c, rhs, m, n, self.t, dst, rhs + m + n)
+        _lsmr(J, d, c, rhs, m, n, self.t, min(m, n), dst, rhs + m + n)
         for k in range(n):  # small-loop(over the unknowns)
             dst[k] = _nd_mul(d[k], dst[k])
 

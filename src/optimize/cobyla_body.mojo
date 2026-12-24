@@ -36,6 +36,7 @@ comptime _EPS2 = _EPS * _EPS
 comptime _MOST = Float32(1e30)     # PRIMA's FUNCMAX and CONSTRMAX
 comptime _WEIGHT = Float32(1e8)    # its cweight: the violation's weight where a point must be given up
 comptime _HUGE = Float32(3.4e38)
+comptime _LARGE = Float32(1e12)    # a constraint's gradient over this is scaled for the step
 
 # ---- its status words, which are PRIMA's and scipy's (pyprima/common/infos.py)
 comptime CB_SMALL_RADIUS = 0
@@ -56,7 +57,7 @@ def cobyla_constraints(under: Int, iq: Int, eq: Int) -> Int:
 def cobyla_scratch(n: Int, m: Int, keep: Int, point: Int) -> Int:
     """The simplex and what is known on it, the gradients, the step's matrices and vectors, the inverse's, the points
     kept, and one evaluation's (`point`) with its values."""
-    return ((n + 1) * (n + m + 2) + n * n + (n + 1) * (m + 1) + n * n + 4 * (m + 1) + 9 * n + 1
+    return ((n + 1) * (n + m + 2) + n * n + (n + 1) * (m + 1) + n * n + 5 * (m + 1) + 9 * n + 1
             + 3 * n * n + n + keep * (n + 2) + m + point)
 
 
@@ -93,6 +94,7 @@ struct _Step(Movable):
     var vc: Int     # the multipliers, then the residuals
     var vd: Int
     var act: Int    # the active set, then the others (whole numbers)
+    var scale: Int  # what each gradient was divided by; 0: nothing
     var sdir: Int
     var dnew: Int
     var cq: Int
@@ -105,7 +107,8 @@ struct _Step(Movable):
         self.vc = self.b + m + 1
         self.vd = self.vc + m + 1
         self.act = self.vd + m + 1
-        self.d = self.act + m + 1
+        self.scale = self.act + m + 1
+        self.d = self.scale + m + 1
         self.rd = self.d + n
         self.saved = self.rd + n
         self.sdir = self.saved + n
@@ -371,22 +374,30 @@ def _stage(o: _Step, ws: PF, first: Bool, m: Int, delta: Float32, active_in: Int
 
 
 def _trstlp(o: _Step, ws: PF, m: Int, delta: Float32):
-    """The trust-region step at ws[o.d ..]."""
+    """The trust-region step at ws[o.d ..]. The objective's gradient is taken over its size, and so is a constraint
+    with its b where the gradient passes 1e12 (PRIMA's own scaling, which keeps the products finite); each size is a
+    power of two, divided out and put back exactly."""
     var n = o.n
-    var g = ws + (o.grad + m * n)
-    var most = Float32(0)
-    for i in range(n):  # small-loop(over the variables)
-        most = opt_max(most, opt_abs(g[i]))
-    var size = _power_of_two(most)  # (divided out and back exactly)
-    var scaled = size > Float32(0) and size < _HUGE
-    if scaled:
+    for k in range(m + 1):  # small-loop(over the constraints, then the objective)
+        var g = ws + (o.grad + k * n)
+        var most = Float32(0)
         for i in range(n):  # small-loop(over the variables)
-            g[i] = _nd_div(g[i], size)
+            most = opt_max(most, opt_abs(g[i]))
+        var size = Float32(0)  # 0: as it is
+        if most < _HUGE and (most > _LARGE or (k == m and most > Float32(0))):
+            size = _power_of_two(most)
+        ws[o.scale + k] = size
+        if size > Float32(0):
+            for i in range(n):  # small-loop(over the variables)
+                g[i] = _nd_div(g[i], size)
+            ws[o.b + k] = _nd_div(ws[o.b + k], size)
     var active = _stage(o, ws, True, m, delta, 0)
     _ = _stage(o, ws, False, m, delta, active)
-    if scaled:
-        for i in range(n):  # small-loop(over the variables)
-            g[i] = _nd_mul(g[i], size)
+    for k in range(m + 1):  # small-loop(over the constraints, then the objective)
+        var size = ws[o.scale + k]
+        if size > Float32(0):
+            for i in range(n):  # small-loop(over the variables)
+                ws[o.grad + k * n + i] = _nd_mul(ws[o.grad + k * n + i], size)
 
 
 # ---------------------------------------------------------------- the simplex
@@ -790,7 +801,7 @@ def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
         var g = ws + (o.grad + m * n)
         var fall = Float32(0)     # what the models say the step takes off the objective and the violation
         var relief = Float32(0)
-        while True:  # small-loop(over the vertices at most: each round moves the pole to one of less violation)
+        for tries in range(n + 2):  # small-loop(over the vertices: a round moves the pole to one of less violation)
             fine = _to_pole(x, ws, mu)
             if not fine:
                 break
@@ -798,8 +809,8 @@ def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
             _trstlp(o, ws, m, delta)
             fall = -opt_dot(d, g, n)
             relief = _nd_sub(ws[x.c + n], _predicted(x, o, ws, d, Float32(1)))
-            if not (relief > Float32(0) and fall < Float32(0)):
-                break
+            if tries == n + 1 or not (relief > Float32(0) and fall < Float32(0)):
+                break  # (PRIMA's n + 1 rounds may raise mu; the last step is made with the mu they left)
             mu = opt_max(mu, opt_min(_nd_div(_nd_mul(Float32(-2), fall), relief), _MOST))
             if _best_vertex(x, ws, mu) == n:
                 break
@@ -839,6 +850,8 @@ def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
                 held = _keep(ws, kept, n, most_kept, held, trial, f, c, ctol)
             var gain = _nd_sub(_nd_add(ws[x.f + n], _nd_mul(mu, ws[x.c + n])), _nd_add(f, _nd_mul(mu, c)))
             ratio = _nd_div(gain, foreseen)
+            if ratio != ratio:  # two infinite merits: no gain (PRIMA's redrat)
+                ratio = Float32(-1)
             var half = _nd_mul(Float32(0.5), delta)
             if ratio <= Float32(0.1):
                 delta = _nd_mul(Float32(0.5), size)

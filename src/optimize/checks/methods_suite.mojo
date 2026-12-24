@@ -55,6 +55,10 @@ def check_plane_step() raises:
     var flat = _plane(0.0, 0.0, 0.0, -3.0, -4.0, 2.0)
     _close(flat[0], 1.2, 1e-5, "plane step without curvature, first")
     _close(flat[1], 1.6, 1e-5, "plane step without curvature, second")
+    # flat along x where g has nothing (a Jacobian of rank 1): B = diag(0, 1), g = (0, -1), radius 2: y = (0, 1)
+    var idle = _plane(0.0, 0.0, 1.0, 0.0, -1.0, 2.0)
+    _close(idle[0], 0.0, 1e-5, "plane step, one idle flat direction, first")
+    _close(idle[1], 1.0, 1e-5, "plane step, one idle flat direction, second")
 
 
 def check_simplicial_count() raises:

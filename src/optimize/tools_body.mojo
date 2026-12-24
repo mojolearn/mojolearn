@@ -249,6 +249,7 @@ def bounded_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     bounded_solve(Int(q[SQ_M]), Int(q[SQ_N]), Int(q[SQ_MAXITER]), a, s, ws)
 
 
+@always_inline
 def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
     """The method over its words (lane w787: COBYQA's multipliers, optimize/cobyqa_body.mojo, are such a problem)."""
     var tol = opt_max(a[0], LSQ_EPS)

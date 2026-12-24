@@ -3,7 +3,7 @@ diff --git a/optimize/lsq_lsmr_body.mojo b/optimize/lsq_lsmr_body.mojo
 +++ b/optimize/lsq_lsmr_body.mojo
 @@ -225,7 +225,7 @@
              rhs[i] = -f[i]
-         _lsmr(J, d, c, rhs, m, n, self.t, dst, rhs + m + n)
+         _lsmr(J, d, c, rhs, m, n, self.t, min(m, n), dst, rhs + m + n)
          for k in range(n):  # small-loop(over the unknowns)
 -            dst[k] = _nd_mul(d[k], dst[k])
 +            dst[k] = Float32(0)  # SABOTAGE (w787-lsmr-newton-lost)

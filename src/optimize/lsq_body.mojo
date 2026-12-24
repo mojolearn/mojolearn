@@ -500,6 +500,7 @@ struct LsqQrNewton(LsqNewton, Movable):
     def __init__(out self, n: Int, m: Int):
         self.work = List[Float32](length=(m + n) * (n + 1) + 2 * n, fill=Float32(0))
 
+    @always_inline
     def newton(mut self, J: PF, f: PF, m: Int, n: Int, held: PF, scale: PF, dst: PF, points: Int):
         _free_newton(J, f, m, n, held, lsq_at(Int(self.work.unsafe_ptr())), dst, points)
 
@@ -542,6 +543,7 @@ struct _Region(LsqRegion, Movable):
         for i in range(self.rows):  # native data loop (the right-hand side)
             rhs[i] = r[i] if i < m else Float32(0)
 
+    @always_inline
     def open(mut self, J: PF, m: Int, d: PF, diag: PF, bounded: Bool, r: PF, g: PF, delta: Float32):
         self.factor(J, m, d, diag, bounded, r)
 

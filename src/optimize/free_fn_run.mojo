@@ -177,7 +177,7 @@ def _settings(v: OptOptions, method: Int, p: FreeProblem, where: String,
         raise Error("ValueError: The final trust-region radius must be nonnegative.")
     if not ended:
         o.rhoend = min(o.rhoend, o.rhobeg)
-    elif o.rhobeg < o.rhoend:
+    elif o.rhobeg < o.rhoend or (cobyla and o.rhoend == 0.0):
         if not cobyla:
             raise Error("ValueError: The initial trust-region radius must be greater than or equal to the final "
                         + "trust-region radius.")

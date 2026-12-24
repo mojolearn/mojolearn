@@ -1217,7 +1217,8 @@ def qmc_estimates[C: QuadColumn](mut c: C, program: QuadProgram, a: List[Float64
         q.i2 = 1
         var s = _sums(c, q, count)
         for k in range(count):  # driver-loop: over the estimates
-            var mean = dv(s[SUM_WORDS * k]) / Float64(n)
-            values.append(dv(dlog(dw(mean))) + peaks[k] if log else mean)
+            values.append(dv(s[SUM_WORDS * k]) / Float64(n))
+        for k in range(len(peaks)):  # driver-loop: over the estimates, with `log` alone
+            values[at + k] = dv(dlog(dw(values[at + k]))) + peaks[k]
         at += count
     return values^
