@@ -106,10 +106,15 @@ def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int) 
         _ = b6^
     else:
         launch_dist_summary[DIST](
-            ctx, plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](),
-            b1.unsafe_ptr().bitcast[UInt64](), b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](),
-            b4.unsafe_ptr().bitcast[UInt64](), b5.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), n,
-            kind,
+            ctx,
+            plan.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b0.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b1.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b2.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b3.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b4.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b5.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            dst.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, kind,
         )
         land_words[DType.uint8](ctx, dst, a[7], n * 8, 0)
         ctx.synchronize()

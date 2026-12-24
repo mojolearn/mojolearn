@@ -108,7 +108,7 @@ def _run(a: HostInts, q: HostInts) raises:
         if q[4 + 2 * k] > 0:
             var part = room.create_sub_buffer[DType.uint64](q[3 + 2 * k], q[4 + 2 * k])
             ctx.enqueue_copy(dst_buf=part, src_ptr=HostWords(unsafe_from_address=a[2 + k]))
-    var w: TailsP = room.unsafe_ptr()
+    var w: TailsP = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     _steps(ctx, HostInts(unsafe_from_address=a[1]), 0, q[2], w)
     for k in range(DLR_ANSWERS):  # driver-loop: over the answers
         var at = 3 + 2 * (DLR_ARRAYS + k)
