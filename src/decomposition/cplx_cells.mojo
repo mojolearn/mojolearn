@@ -27,7 +27,9 @@ Matrices are row major, a word a (re, im) pair. A LINE is words `stride` pairs a
 
 A SWEEP IN BATCHES, and what each line still owes after it, are eig_general_cells.mojo's: a step touches two rows and two
 columns instead of three, so a batch's window ends one column earlier. The shifts and deflation tests are LAPACK's
-(lahqr, hgeqz); an exceptional shift on every 10th sweep without a deflation, at most 30 max(10, n) sweeps an eigenvalue.
+(lahqr, hgeqz); an exceptional shift on every 10th sweep without a deflation, at most 30 max(10, n) sweeps an eigenvalue. A
+sweep starts at its block's top: lahqr's search for two small entries in a row, which only shortens a sweep, is not made.
+A HERMITIAN matrix has its own algorithm (cplx_eigh_run.mojo) on this file's reflector.
 Every arithmetic step is a flushed, pinned operation (`tf_*`) in one order. No launch, no allocation and no state here."""
 from decomposition.eig_general_cells import (
     CF, GE_CONVERGED, GE_EPS, GE_FAILED, GE_NONE, GE_SMALL, GE_STEPS, GE_ST_BOTTOM, GE_ST_DEFL, GE_ST_DONE, GE_ST_ITS,

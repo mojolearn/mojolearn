@@ -187,29 +187,32 @@ def _pairs(x: SfArray, conjugate: Bool = False) raises -> List[Float64]:
     """x's numbers (or their conjugates) as (re, im) pairs of float64 words, over the host's cores; a real array's imaginary
     parts are zeros."""
     var n = x.count()
+    var complex = _is_complex(x)
+    var given = List[Float64]()
+    if complex:
+        var twice: List[Int] = [n, 2]
+        given = _wide(SfArray(x.address, FN_F32 if x.dtype == FN_C64 else FN_F64, twice^))
+        if not conjugate or n == 0:
+            return given^
+    else:
+        given = _wide(x)
     var out = List[Float64](length=max(2 * n, 1), fill=Float64(0.0))
     if n == 0:
         return out^
     var dst = _F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var real = List[Float64]()
-    if _is_complex(x):
-        var twice: List[Int] = [n, 2]
-        real = _wide(SfArray(x.address, FN_F32 if x.dtype == FN_C64 else FN_F64, twice^))
-    else:
-        real = _wide(x)
-    var src = _F64P(unsafe_from_address=Int(real.unsafe_ptr()))
-    var step = 2 if _is_complex(x) else 1
+    var src = _F64P(unsafe_from_address=Int(given.unsafe_ptr()))
     var tasks = max(1, min(n // 65536, 64))
     var chunk = (n + tasks - 1) // tasks
 
-    def part(t: Int) {imm dst, imm src, imm step, imm n, imm chunk, imm conjugate}:
+    def part(t: Int) {imm dst, imm src, imm n, imm chunk, imm complex}:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's numbers
-            var im = src.unsafe_load(step * i + 1) if step == 2 else Float64(0.0)
-            dst.unsafe_store(2 * i, src.unsafe_load(step * i))
-            dst.unsafe_store(2 * i + 1, -im if conjugate else im)
+            dst.unsafe_store(2 * i, src.unsafe_load(2 * i if complex else i))
+            if complex:
+                # (a complex array comes this far to be conjugated)
+                dst.unsafe_store(2 * i + 1, -src.unsafe_load(2 * i + 1))
 
     host_parallelize(part, tasks, 2 * n)
-    _ = len(real)  # read through its pointer by the tasks above
+    _ = len(given)  # read through its pointer by the tasks above
     return out^
 
 
@@ -443,17 +446,15 @@ def _pair_lines(x: SfArray, length: Int, columns: Bool, name: String, what: Stri
     if (x.rank() != 1 and x.rank() != 2) or x.dims[0 if columns or x.rank() == 1 else 1] != length:
         raise Error("ValueError: mojolearn.linalg." + name + ": " + what + " has shape " + fn_shape_text(x.dims)
             + " and does not match the factors")
-    var src = _F64P(unsafe_from_address=Int(words.unsafe_ptr()))
     var first = 1 if columns else length
     var step = count if columns else 1
     var found = List[List[Float64]]()
     for k in range(count):  # small-loop(the update's vectors)
         var line = List[Float64](capacity=max(2 * length, 1))
         for i in range(length):  # small-loop(one vector's words)
-            line.append(src[2 * (k * first + i * step)])
-            line.append(src[2 * (k * first + i * step) + 1])
+            line.append(words[2 * (k * first + i * step)])
+            line.append(words[2 * (k * first + i * step) + 1])
         found.append(line^)
-    _ = len(words)  # read through its address above
     return found^
 
 

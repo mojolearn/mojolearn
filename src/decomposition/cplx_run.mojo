@@ -765,32 +765,36 @@ def cx_form[PENCIL: Bool, DEVICE: Bool](a: Int, b: Int, n: Int, sort: Int) raise
     """The Schur form of the finite complex64 n x n matrix at address a (n >= 1), or the QZ form of the pencil (a, b), the
     eigenvalues that meet `sort` (SO_*; SO_NONE: as they come) first."""
     var form = CxForm(n, PENCIL)
+    var first = F32Ptr(unsafe_from_address=a)
+    var second = F32Ptr(unsafe_from_address=b if PENCIL else a)
     comptime if DEVICE:
-        _device_form[PENCIL](F32Ptr(unsafe_from_address=a), F32Ptr(unsafe_from_address=b if PENCIL else a), sort, form)
+        _device_form[PENCIL](first, second, sort, form)
     else:
-        _host_form[PENCIL](F32Ptr(unsafe_from_address=a), F32Ptr(unsafe_from_address=b if PENCIL else a), sort, form)
+        _host_form[PENCIL](first, second, sort, form)
     return form^
 
 
-def cx_qr[DEVICE: Bool](a: Int, m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut r: List[Float32]) raises:
-    """A = Q R of the complex64 m x n matrix at address a: q (m x q_cols pairs, min(m, n) <= q_cols <= m) and r (min(m, n) x
-    n pairs), R's diagonal real and not negative."""
+def cx_qr[DEVICE: Bool](a: List[Float32], m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut r: List[Float32]) raises:
+    """A = Q R of the m x n pairs of a: q (m x q_cols pairs, min(m, n) <= q_cols <= m) and r (min(m, n) x n pairs), R's
+    diagonal real and not negative."""
     q = List[Float32](length=2 * m * q_cols, fill=Float32(0.0))
     r = List[Float32](length=2 * min(m, n) * n, fill=Float32(0.0))
     comptime if DEVICE:
-        _device_qr(F32Ptr(unsafe_from_address=a), m, n, q_cols, q, r)
+        _device_qr(_fp(a), m, n, q_cols, q, r)
     else:
-        _host_qr(F32Ptr(unsafe_from_address=a), m, n, q_cols, q, r)
+        _host_qr(_fp(a), m, n, q_cols, q, r)
+    _ = len(a)  # read through its pointer until the run's end
 
 
-def cx_svd[DEVICE: Bool](a: Int, m: Int, n: Int, mut u: List[Float32], mut s: List[Float32],
+def cx_svd[DEVICE: Bool](a: List[Float32], m: Int, n: Int, mut u: List[Float32], mut s: List[Float32],
                          mut vh: List[Float32]) raises:
-    """A = U diag(s) V^H of the complex64 m x n matrix at address a, m >= n: u (m x n pairs; a column of zeros beside a
-    singular value of 0), s (descending) and vh (n x n pairs)."""
+    """A = U diag(s) V^H of the m x n pairs of a, m >= n: u (m x n pairs; a column of zeros beside a singular value of 0), s
+    (descending) and vh (n x n pairs)."""
     u = List[Float32](length=2 * m * n, fill=Float32(0.0))
     s = List[Float32](length=n, fill=Float32(0.0))
     vh = List[Float32](length=2 * n * n, fill=Float32(0.0))
     comptime if DEVICE:
-        _device_svd(F32Ptr(unsafe_from_address=a), m, n, u, s, vh)
+        _device_svd(_fp(a), m, n, u, s, vh)
     else:
-        _host_svd(F32Ptr(unsafe_from_address=a), m, n, u, s, vh)
+        _host_svd(_fp(a), m, n, u, s, vh)
+    _ = len(a)  # read through its pointer until the run's end

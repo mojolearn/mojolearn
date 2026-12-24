@@ -26,6 +26,7 @@ from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_array import ResultArray, ResultNesting, result_notices_append
+from core.result_words import result_bytes
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.tensor_view import shape_text
 from decomposition.eig_general_cells import GE_EPS
@@ -195,11 +196,7 @@ def _own_field(a: MxIntPtr, var name: String, shape: List[Int], words: List[Floa
     if not _is_complex(a):
         _f32_field(a, name^, shape, words)
         return
-    var count = linalg_fn_count(shape)
-    var data = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
-    if count > 0:
-        unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=Int(data.unsafe_ptr())), src=mx_at(words), count=2 * count)
-    linalg_fn_field(a, name^, FN_C64, shape, data^)
+    linalg_fn_field(a, name^, FN_C64, shape, result_bytes(words.unsafe_ptr(), 2 * linalg_fn_count(shape)))
 
 
 def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) raises:
@@ -1141,17 +1138,29 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
         raise Error("ValueError: The input array \"a\" should be square.")
     if q[1] == 0:
         _finite_or_refuse(a, 0, linalg_fn_count(given))
+    if _is_complex(a):
+        _pair_ldl[DEVICE](a, q, batch, items, n, notes)
+        return
     # the answers' own words, which the run writes (the whole stack in one)
-    var complex = _is_complex(a)
-    var item = 8 if complex else 4  # bytes of a word
-    var lu = List[UInt8](length=max(items * n * n * item, 8), fill=UInt8(0))
-    var d = List[UInt8](length=max(items * n * n * item, 8), fill=UInt8(0))
+    var lu = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
+    var d = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
     var perm = List[UInt8](length=max(items * n * 8, 8), fill=UInt8(0))
-    if items * n > 0 and complex:
+    if items * n > 0:
+        ld_run[DEVICE](a[LINALG_FN_IN0], items, n, q[0] != 0, F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr())),
+                       F32Ptr(unsafe_from_address=Int(d.unsafe_ptr())), LdI64Ptr(unsafe_from_address=Int(perm.unsafe_ptr())))
+    var square = _joined(batch, [n, n])
+    linalg_fn_field(a, String("lu"), FN_F32, square, lu^)
+    linalg_fn_field(a, String("d"), FN_F32, square, d^)
+    linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
+
+
+def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: Int, n: Int, mut notes: MfNotes) raises:
+    """`_ldl` of complex64 matrices, its arguments checked."""
+    var lu = List[Float32](length=max(2 * items * n * n, 2), fill=Float32(0.0))
+    var d = List[Float32](length=max(2 * items * n * n, 2), fill=Float32(0.0))
+    var perm = List[Int64](length=max(items * n, 1), fill=Int64(0))
+    if items * n > 0:
         var src = a[LINALG_FN_IN0]
-        var lp = F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr()))
-        var dp = F32Ptr(unsafe_from_address=Int(d.unsafe_ptr()))
-        var pp = LdI64Ptr(unsafe_from_address=Int(perm.unsafe_ptr()))
         if q[2] != 0:
             var words = MxF32Ptr(unsafe_from_address=src)
             var ignored = False
@@ -1161,17 +1170,13 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
             if ignored:
                 notes.add(2, String("scipy.linalg.ldl():\nThe imaginary parts of the diagonal are ignored. Use "
                     + "\"hermitian=False\" for factorization of complex symmetric arrays."))
-            lc_run[True, DEVICE](src, items, n, q[0] != 0, lp, dp, pp)
+            lc_run[True, DEVICE](src, items, n, q[0] != 0, lu, d, perm)
         else:
-            lc_run[False, DEVICE](src, items, n, q[0] != 0, lp, dp, pp)
-    elif items * n > 0:
-        ld_run[DEVICE](a[LINALG_FN_IN0], items, n, q[0] != 0, F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr())),
-                       F32Ptr(unsafe_from_address=Int(d.unsafe_ptr())), LdI64Ptr(unsafe_from_address=Int(perm.unsafe_ptr())))
+            lc_run[False, DEVICE](src, items, n, q[0] != 0, lu, d, perm)
     var square = _joined(batch, [n, n])
-    var dtype = FN_C64 if complex else FN_F32
-    linalg_fn_field(a, String("lu"), dtype, square, lu^)
-    linalg_fn_field(a, String("d"), dtype, square, d^)
-    linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
+    _own_field(a, String("lu"), square, lu)
+    _own_field(a, String("d"), square, d)
+    linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), result_bytes(perm.unsafe_ptr(), items * n))
 
 
 def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:

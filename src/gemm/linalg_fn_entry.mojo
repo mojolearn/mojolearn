@@ -2193,14 +2193,15 @@ def _expm(a: _IntP, q: _IntP) raises:
     if count == 0:
         linalg_fn_field(a, String("expm"), MEMBER_C64 if pairs else MEMBER_F32, shape, _f32_words(0))
         return
-    var n = shape[nd - 1]
-    var batch = count // (n * n)
     if pairs:
+        var order = shape[nd - 1]
         var both = _f32_zeros(2 * count)
-        linalg_fn_expm_pairs_into(a, a[LINALG_FN_IN0], both, batch, n)
+        linalg_fn_expm_pairs_into(a, a[LINALG_FN_IN0], both, count // (order * order), order)
         linalg_fn_field(a, String("expm"), MEMBER_C64, shape, _copy_bytes(Int(both.unsafe_ptr()), count * 8))
         _ = len(both)  # read through its address above
         return
+    var n = shape[nd - 1]
+    var batch = count // (n * n)
     var dst = _f32_zeros(count)
     linalg_fn_expm_into(a, a[LINALG_FN_IN0], dst, batch, n)
     _f32_field(a, String("expm"), dst, shape)

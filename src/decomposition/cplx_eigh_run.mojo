@@ -360,7 +360,8 @@ def cx_eigh[DEVICE: Bool](src: Int, n: Int, rows: Int, lower: Bool, vectors: Boo
     """w (ascending) and, with `vectors`, V (n x n pairs) of the finite Hermitian matrix of order n >= 1 that the lower (or
     upper) triangle of the complex64 n x n matrix at address src holds (rows 0), or its (rows, n) band."""
     v = List[Float32](length=2 * n * n if vectors else 0, fill=Float32(0.0))
+    var a = F32Ptr(unsafe_from_address=src)
     comptime if DEVICE:
-        _device_eigh(F32Ptr(unsafe_from_address=src), n, rows, lower, vectors, w, v)
+        _device_eigh(a, n, rows, lower, vectors, w, v)
     else:
-        _host_eigh(F32Ptr(unsafe_from_address=src), n, rows, lower, vectors, w, v)
+        _host_eigh(a, n, rows, lower, vectors, w, v)

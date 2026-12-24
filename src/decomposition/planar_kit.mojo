@@ -292,11 +292,9 @@ def mx_from_real(a: MxIntPtr, words: List[Float32], rows: Int, cols: Int) raises
 def mx_qr[DEVICE: Bool](a: MxIntPtr, x: Planar, q_cols: Int, mut q: Planar, mut r: Planar) raises:
     """x = q r with q unitary (q_cols columns, at least min(rows, cols)) and r (min(rows, cols) rows) with a real diagonal
     that is not negative: linalg.qr's rule for a complex matrix."""
-    var words = mx_joined(a, x)  # (the run's request is pairs, whichever part x has)
     var qw = List[Float32]()
     var rw = List[Float32]()
-    cx_qr[DEVICE](Int(words.unsafe_ptr()), x.rows, x.cols, q_cols, qw, rw)
-    _ = len(words)  # read through its address above
+    cx_qr[DEVICE](mx_joined(a, x), x.rows, x.cols, q_cols, qw, rw)
     q = mx_split(a, qw, x.rows, q_cols)
     r = mx_split(a, rw, min(x.rows, x.cols), x.cols)
 
@@ -308,16 +306,12 @@ def mx_svd[DEVICE: Bool](a: MxIntPtr, x: Planar, mut u: Planar, mut s: List[Floa
     var uw = List[Float32]()
     var hw = List[Float32]()
     if not wide:
-        var words = mx_joined(a, x)
-        cx_svd[DEVICE](Int(words.unsafe_ptr()), x.rows, x.cols, uw, s, hw)
-        _ = len(words)  # read through its address above
+        cx_svd[DEVICE](mx_joined(a, x), x.rows, x.cols, uw, s, hw)
         u = mx_split(a, uw, x.rows, x.cols)
         vh = mx_split(a, hw, x.cols, x.cols)
         return
     # x^H = U' S V'^H, so x = V' S U'^H
-    var words = mx_joined(a, mx_turned(a, x))
-    cx_svd[DEVICE](Int(words.unsafe_ptr()), x.cols, x.rows, uw, s, hw)
-    _ = len(words)  # read through its address above
+    cx_svd[DEVICE](mx_joined(a, mx_turned(a, x)), x.cols, x.rows, uw, s, hw)
     u = mx_turned(a, mx_split(a, hw, x.rows, x.rows))
     vh = mx_turned(a, mx_split(a, uw, x.cols, x.rows))
 

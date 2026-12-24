@@ -262,11 +262,14 @@ def _host_one[HERM: Bool](src: F32Ptr, w: F32Ptr, n: Int, lower: Bool, pi: I32Pt
     host_parallelize(unpack, n, 2 * cells)
 
 
-def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, d: F32Ptr,
-                                     perm: LdI64Ptr) raises:
-    """`ld_run` of the `items` complex64 n x n matrices at `src`: lu and d (items n^2 pairs each, zeros before) and perm
+def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, mut lus: List[Float32],
+                                     mut ds: List[Float32], mut perms: List[Int64]) raises:
+    """`ld_run` of the `items` complex64 n x n matrices at `src`: lus and ds (items n^2 pairs each, zeros before) and perms
     (items n words)."""
     var a = F32Ptr(unsafe_from_address=src)
+    var lu = _fp(lus)
+    var d = _fp(ds)
+    var perm = perms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var rows = items * n
     var total = rows * n
     comptime if DEVICE:
@@ -338,3 +341,6 @@ def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, 
         _ = len(szl)
         _ = len(stl)
         _ = len(cl)
+    _ = len(lus)  # written through their pointers above
+    _ = len(ds)
+    _ = len(perms)

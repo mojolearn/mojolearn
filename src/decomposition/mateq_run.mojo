@@ -20,7 +20,7 @@ CARE: once per equation of a stack. Host loops are copies split over the rows, o
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from decomposition.eig_general_cells import GE_EPS, GE_PIVOT_MIN, ge_hypot
-from decomposition.eig_general_run import GeRun, ge_balance_exponents
+from decomposition.eig_general_run import GeRun, ge_balance_exponents, _ip
 from decomposition.cplx_run import cx_form
 from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, mx_adjoint, mx_at, mx_beside, mx_cols, mx_ew, mx_filled, mx_joined, mx_lend, mx_mul,
@@ -454,7 +454,7 @@ def _put_pair(h: Planar, r0: Int, c0: Int, x: Planar, rows: Int, cols: Int, sign
 def _rescale(words: List[Float32], e: List[Int32], side: Int, columns: Int):
     """Entry (i, k) times 2^(e_i + columns e_k) (columns 1 or -1)."""
     var p = mx_at(words)
-    var ep = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(e.unsafe_ptr()))
+    var ep = _ip(e)
 
     def row(i: Int) {imm p, imm ep, imm side, imm columns}:
         var own = Int(ep.unsafe_load(i))
