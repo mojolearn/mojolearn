@@ -1297,6 +1297,7 @@ API_NOT_MEASURED = (
     ("mojolearn.ParameterSampler", "enumerates sampled parameter combinations; no compute"),
     ("mojolearn.MonteCarloMethod", "a configuration record of a hypothesis test; no compute"),
     ("mojolearn.PermutationMethod", "a configuration record of a hypothesis test; no compute"),
+    ("mojolearn.BootstrapMethod", "a configuration record of a confidence interval; no compute"),
     ("mojolearn.stats.ttest_confidence_interval", "a scalar formula over one t-test result's fields; no array compute"),
     ("mojolearn.*.write_*", "a file writer (disk-bound): the readers are timed (algos/reader-*)"),
     ("mojolearn.*.catalog", "a catalog listing; no compute"),

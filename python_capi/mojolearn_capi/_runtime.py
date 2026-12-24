@@ -4154,12 +4154,22 @@ def _bunch_method(method, spec):
     call that made the bunch was given (kept as `_<name>`; an argument left at its default is not kept, so the
     function's own default applies): TtestResult.confidence_interval(confidence_level=0.95) is
     ttest_confidence_interval(df, standard_error, estimate, confidence_level, alternative=...), as the old
-    bindings/mojolearn/_stats.py:129 answered it. Nothing is computed here; only its caller pays."""
+    bindings/mojolearn/_stats.py:129 answered it. Nothing is computed here; only its caller pays.
+
+    Lane w816, spec["with"] {"param", "place", "array", "of", "carry"}: when the caller gives `param` (by name, or as its
+    argument number `place`), the bunch's call's own arrays `of` are lent too, as the list `array`, and its arguments
+    `carry` are passed again (PearsonRResult.confidence_interval(method=BootstrapMethod()): data=(x, y), axis, device).
+    The bunch holds references to the caller's arrays, as SciPy's result does; no copy."""
     arrays = tuple(spec.get("arrays", ()))
     carry = tuple(spec.get("carry", ()))
+    more = spec.get("with")
 
     def call(self, *args, **kwargs):
         kept = {k: self.__dict__["_" + k] for k in carry if "_" + k in self.__dict__}
+        if more is not None and kwargs.get(
+                more["param"], args[more["place"]] if len(args) > more["place"] else None) is not None:
+            kept[more["array"]] = tuple(self.__dict__["_" + k] for k in more["of"])
+            kept.update((k, self.__dict__["_" + k]) for k in more["carry"] if "_" + k in self.__dict__)
         kept.update(kwargs)
         return _function_named(spec["function"])(*[getattr(self, a) for a in arrays], *args, **kept)
     call.__name__ = method
@@ -9398,6 +9408,13 @@ def _function_call_body(f, arrays, values, outs=()):
             # (lane old-python-core r2 F4) the call's own arguments a method passes again (TtestResult's
             # `_alternative`, scipy's private name), kept only when given: a few compares per call, no copy
             carried = {k for spec in methods.values() for k in spec.get("carry", ())}
+            more = [spec["with"] for spec in methods.values() if "with" in spec]  # (lane w816: `_bunch_method`)
+            if more:
+                carried.update(k for form in more for k in form["carry"])
+                kept_arrays = {k for form in more for k in form["of"]}
+                for key, a in arrays:
+                    if key in kept_arrays:
+                        object.__setattr__(obj, "_" + key, a)
             for key, v, dflt in values:
                 if key in carried and v is not dflt:
                     object.__setattr__(obj, "_" + key, v)

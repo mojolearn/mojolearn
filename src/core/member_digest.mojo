@@ -483,7 +483,7 @@ def _values_hashed(est: String) -> Bool:
     tests' resampling methods (n_resamples and the seed, read by name: core/split_member.mojo
     `split_resample_of_state`) and make_scorer (greater_is_better, response_method and score_func's keyword
     arguments, read by name by the scorer). Before, two of them differing only there shared a digest. One search."""
-    return String("|PermutationMethod|MonteCarloMethod|make_scorer|").find("|" + est + "|") >= 0
+    return String("|PermutationMethod|MonteCarloMethod|BootstrapMethod|make_scorer|").find("|" + est + "|") >= 0
 
 
 def _skip_value(name: String) -> Bool:

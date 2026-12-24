@@ -178,7 +178,10 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # tuple-bunch result (ks_2samp's KstestResult); lane old-python-core r2 F4: an optional "methods"
                  # {method: {"function", "arrays": [the bunch's fields lent as the function's first arrays], "carry":
                  # [the call's own arguments kept on the bunch and passed again by name]}} (TtestResult's
-                 # confidence_interval: ttest_confidence_interval over df / standard_error / estimate, alternative)
+                 # confidence_interval: ttest_confidence_interval over df / standard_error / estimate, alternative).
+                 # Lane w816, a method's optional "with" {"param", "place", "array", "of", "carry"}: when its caller gives
+                 # `param`, the call's own arrays `of` are lent again as the list `array`, with its arguments `carry`
+                 # (pearsonr's x and y for confidence_interval(method=BootstrapMethod()))
                  "python_bunch",
                  # lane leftovers-b (parity-main G03 W8; manifest only): the estimator class Python answers, made by
                  # name from the one JSON output's fields that are its parameters (a nested value as its JSON text):

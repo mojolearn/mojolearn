@@ -1,0 +1,13 @@
+{
+  "source": "lane w816 (2026-12-24): the conformance cases of what lane w816 wrote: pearsonr's interval with a BootstrapMethod (its refusals; a case passes no object, so its answers are verify tests in src/core/schema/verify_lanes.d/stats_open_w816.json). Every answer is worked by hand in the case's fixture text.",
+  "cases": [
+    {"function": "stats.pearsonr_confidence_interval", "fixture": "SciPy's words for a method that is no BootstrapMethod",
+     "values": [{"key": "method", "kind": "str", "text": "BCa"}],
+     "arrays": [{"key": "statistic", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.5]}, {"key": "n", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [9.0]}],
+     "refusal": "ValueError: `method` must be an instance of `BootstrapMethod` or None."},
+    {"function": "stats.pearsonr_confidence_interval", "fixture": "the samples given with no method: refused, never left unread",
+     "values": [],
+     "arrays": [{"key": "statistic", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.5]}, {"key": "n", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [3.0]}, {"key": "data", "dtype": "F32", "shape": [3], "rows": 3, "cols": 0, "data": [1, 2, 3]}, {"key": "data", "dtype": "F32", "shape": [3], "rows": 3, "cols": 0, "data": [1, 3, 2]}],
+     "refusal": "ValueError: confidence_interval: data is read with a BootstrapMethod alone; leave it out with method=None"}
+  ]
+}
