@@ -1,0 +1,9 @@
+{"source": "lane w804 (2026-12-23): the verify test of linalg.matrix_balance's other half, the permutation (its own test, the first case of capi/tests/function_conformance_w804_linalg.json, only scales). The expected value is worked by hand (expect_source).",
+ "lanes": [
+  {"lane": "identity.fn-linalg-matrix-balance-separate", "function": "linalg.matrix_balance", "profile": "identity",
+   "note": "matrix_balance([[1, 0], [5, 2]], separate=True): the first row stands alone and goes last",
+   "values": [{"key": "separate", "kind": "bool", "integer": 1}],
+   "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 5.0, 2.0]}],
+   "expect": [{"name": "B", "values": [2, 5, 0, 1], "tolerance": 0}, {"name": "scale", "values": [1, 1], "tolerance": 0}, {"name": "perm", "values": [1, 0], "tolerance": 0}],
+   "expect_source": "worked by hand: rows and columns 0 and 1 exchanged"}
+ ]}
