@@ -75,6 +75,21 @@ Each method takes the quantiles (or probabilities for `ppf` and `isf`), the shap
 order, and `loc=` and `scale=`, all broadcast together; the result is float64. `sf` and `isf` work on the
 upper tail directly, so small tail probabilities keep their digits.
 
+Besides the common laws, `stats` has `alpha`, `anglit`, `arcsine`, `argus`, `betaprime`, `bradford`, `burr`, `burr12`,
+`cosine`, `crystalball`, `dgamma`, `dweibull`, `erlang`, `exponnorm`, `fatiguelife`, `foldcauchy`, `foldnorm`,
+`genexpon`, `gengamma`, `genhalflogistic`, `genlogistic`, `gennorm`, `gibrat`, `halfgennorm`, `halflogistic`,
+`hypsecant`, `invweibull`, `jf_skew_t`, `kappa3`, `kappa4`, `kstwobign`, `laplace_asymmetric`, `levy`, `levy_l`,
+`loguniform`, `lomax`, `mielke`, `moyal`, `nakagami`, `pearson3`, `powerlognorm`, `powernorm`, `rdist`,
+`recipinvgauss`, `rel_breitwigner`, `rice`, `semicircular`, `skewcauchy`, `trapezoid`, `truncexpon`, `truncpareto`,
+`truncweibull_min`, `tukeylambda`, `vonmises_line`, `wald` and `wrapcauchy`, each with every method below and as `cdf=`
+of `ks_1samp`, `kstest` and `cramervonmises`:
+
+```python
+stats.rice.cdf(2.0, 0.0)                # 0.8646647167633873, 1 - exp(-2)
+stats.truncpareto.ppf(0.5, 1.0, 2.0)    # 1.3333333333333333
+stats.moyal.mean()                      # 1.2703628454614782
+```
+
 ## Discrete distributions
 
 ```python
@@ -86,8 +101,9 @@ stats.geom.stats(0.75, moments='mvsk')  # (1.333, 0.444, 2.5, 8.25)
 stats.nbinom(2, 0.5).pmf([0, 1, 2])     # a frozen distribution: 0.25, 0.25, 0.1875
 ```
 
-`binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint` take SciPy's parameters in SciPy's
-order, then `loc=`. The mass is 0 at a value that is no integer or lies outside the support, `logpmf` keeps its
+`binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom`, `randint`, `betabinom`, `betanbinom`, `boltzmann`,
+`dlaplace`, `logser`, `nhypergeom`, `planck`, `skellam`, `yulesimon`, `zipf` and `zipfian` take SciPy's parameters in
+SciPy's order, then `loc=`. The mass is 0 at a value that is no integer or lies outside the support, `logpmf` keeps its
 digits where the mass underflows, and `ppf` treats two tails that differ by less than rounding as equal, so
 `ppf(cdf(k))` is `k`. An infinite `n` or `mu` answers as in SciPy: NaN on the support for `binom` and `nbinom`, the
 limit for `poisson`.

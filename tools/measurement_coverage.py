@@ -614,7 +614,10 @@ NOT_MEASURED = (
     # lane w731: the discrete distributions (core/discrete_d64.mojo) on the same tail and summary tables
     *[("mojolearn.stats." + _dist + "." + _method, "a discrete distribution's function (scipy.stats' rv_discrete "
        "method): one scalar evaluation per element on the tail bodies of core/tails_d64.mojo, no algorithm to race")
-      for _dist in ("binom", "bernoulli", "poisson", "geom", "nbinom", "hypergeom", "randint")
+      for _dist in ("binom", "bernoulli", "poisson", "geom", "nbinom", "hypergeom", "randint",
+                    # lane w803
+                    "betabinom", "betanbinom", "boltzmann", "dlaplace", "logser", "nhypergeom", "planck", "skellam",
+                    "yulesimon", "zipf", "zipfian")
       for _method in ("pmf", "logpmf", "cdf", "sf", "ppf", "mean", "var", "std", "stats")],
     # lane w745: the further continuous distributions (core/contin_d64.mojo, core/contin_moments.mojo), the same tables
     *[("mojolearn.stats." + _dist + "." + _method, "a continuous distribution's function (scipy.stats' rv_continuous "
@@ -623,7 +626,7 @@ NOT_MEASURED = (
                     "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss",
                     "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi",
                     "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm",
-                    "johnsonsu", "johnsonsb")
+                    "johnsonsu", "johnsonsb") + _FURTHER_LAWS
       for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf", "mean", "var", "std", "median",
                       "support", "interval", "stats", "moment", "entropy", "expect", "rvs")],
     *[("mojolearn.stats." + _dist + "." + _method, "a fit of two to four parameters to one sample, or its log likelihood "
@@ -632,7 +635,7 @@ NOT_MEASURED = (
                     "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto",
                     "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang",
                     "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace",
-                    "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb")
+                    "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb") + _FURTHER_LAWS
       for _method in ("fit", "nnlf")],
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
@@ -924,6 +927,16 @@ NOT_MEASURED = (
 #: functions) the board does not time, beyond NOT_MEASURED. Kept apart from NOT_MEASURED when the old 418-name
 #: runtime inventory still existed; since lane old-python-tools (2026-12-08) both tables are over the C library's
 #: names and every row of both must match at least one of them (test_not_measured_and_indirect_rows_are_live).
+# lane w803: the 56 further continuous laws of scipy.stats (src/core/contin_laws.mojo)
+_FURTHER_LAWS = (
+    "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma",
+    "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic",
+    "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3",
+    "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami",
+    "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular",
+    "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald",
+    "wrapcauchy")
+
 API_NOT_MEASURED = (
     ("mojolearn.*StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "
                          "2026-11-17; race_fairness.lane_class rule 1c)"),
