@@ -53,22 +53,22 @@
     },
     {
       "name": "hankel1",
-      "doc": "The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).",
+      "doc": "The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).",
       "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 105}, "arrays": ["v", "z", "out"], "params": ["where", "casting", "device"]
     },
     {
       "name": "hankel1e",
-      "doc": "The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).",
+      "doc": "The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).",
       "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 106}, "arrays": ["v", "z", "out"], "params": ["where", "casting", "device"]
     },
     {
       "name": "hankel2",
-      "doc": "The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).",
+      "doc": "The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).",
       "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 107}, "arrays": ["v", "z", "out"], "params": ["where", "casting", "device"]
     },
     {
       "name": "hankel2e",
-      "doc": "The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).",
+      "doc": "The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).",
       "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 108}, "arrays": ["v", "z", "out"], "params": ["where", "casting", "device"]
     },
     {
@@ -83,28 +83,28 @@
     },
     {
       "name": "spherical_jn",
-      "doc": "The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.",
+      "doc": "The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.",
       "signature": ["n", "z", "derivative", "*", "device"], "entry": {"operation": 111}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers not below 0."}, "z"], "params": ["derivative", "device"]
     },
     {
       "name": "spherical_yn",
-      "doc": "The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.",
+      "doc": "The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.",
       "signature": ["n", "z", "derivative", "*", "device"], "entry": {"operation": 112}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers not below 0."}, "z"], "params": ["derivative", "device"]
     },
     {
       "name": "spherical_in",
-      "doc": "The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.",
+      "doc": "The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.",
       "signature": ["n", "z", "derivative", "*", "device"], "entry": {"operation": 113}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers not below 0."}, "z"], "params": ["derivative", "device"]
     },
     {
       "name": "spherical_kn",
-      "doc": "The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.",
+      "doc": "The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.",
       "signature": ["n", "z", "derivative", "*", "device"], "entry": {"operation": 114}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers not below 0."}, "z"], "params": ["derivative", "device"]
     },
     {
       "name": "airy",
-      "doc": "The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real argument, element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).",
-      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 115}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number (SciPy also takes a complex one)."}], "params": ["out", "where", "casting", "device"],
+      "doc": "The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).",
+      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 115}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}], "params": ["out", "where", "casting", "device"],
       "outputs": [
         {"name": "Ai", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Ai of every element, float32 for a float32 array, else float64."},
         {"name": "Aip", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as Ai."},
@@ -114,8 +114,8 @@
     },
     {
       "name": "airye",
-      "doc": "The exponentially scaled Airy functions and derivatives of a real argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-2/3 z^(3/2)). For z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).",
-      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 116}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number (SciPy also takes a complex one)."}], "params": ["out", "where", "casting", "device"],
+      "doc": "The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).",
+      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 116}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}], "params": ["out", "where", "casting", "device"],
       "outputs": [
         {"name": "eAi", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The scaled Ai of every element, float32 for a float32 array, else float64."},
         {"name": "eAip", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The scaled derivative, as eAi."},
