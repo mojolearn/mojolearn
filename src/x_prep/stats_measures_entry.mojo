@@ -63,7 +63,7 @@ the host's cores or the device's threads. No state: a second binary compiling th
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, FnArray, field_i64, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
+from core.fn_entry_kit import FnResult, FnArray, field_i64, fn_array, fn_lent, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
 from core.fn_f5_shared import f5_floats, f5_singles
 from core.fn_words import fn_word_int
 # audit w656a: pearsonr's ConstantInputWarning category
@@ -1180,18 +1180,19 @@ struct _Samples(Movable):
 
 def _list_count(table: Int) -> Int:
     """The arrays of the sample list at `table` (0: none given)."""
-    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[0]) if table != 0 else 0
+    return Int(fn_lent[DType.int64](table, 1)[0]) if table != 0 else 0
 
 
 def _list_item(table: Int, j: Int, dtype: Int, mut dims: List[Int]) raises -> Int:
     """The address of sample j of the list at `table`, its extents appended to `dims` (lane w816: named; f_oneway's samples
     and the observations of pearsonr's bootstrap interval)."""
-    var wp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table) + 1 + j * _LIST_WORDS
+    var wp = fn_lent[DType.int64](table + 8 * (1 + j * _LIST_WORDS), _LIST_WORDS)
     if Int(wp[2]) != dtype:
         raise Error("RuntimeError: stats measures entry: a sample is not of the entry's dtype (the call casts it)")
-    var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(wp[3]))
-    for kk in range(Int(block[0])):  # small-loop(the sample's axes: at most 8)
-        dims.append(Int(block[1 + kk]))
+    var rank = Int(fn_lent[DType.int64](Int(wp[3]), 1)[0])
+    var extents = fn_lent[DType.int64](Int(wp[3]) + 8, rank)
+    for kk in range(rank):  # small-loop(the sample's axes: at most 8)
+        dims.append(Int(extents[kk]))
     return Int(wp[0])
 
 

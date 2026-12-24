@@ -182,7 +182,9 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # Lane w816, a method's optional "with" {"param", "place", "array", "of", "carry"}: when its caller gives
                  # `param`, the call's own arrays `of` are lent again as the list `array`, with its arguments `carry`
                  # (pearsonr's x and y for confidence_interval(method=BootstrapMethod())); "given": true: those of
-                 # "arrays" the answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB)
+                 # "arrays" the answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB);
+                 # "keeps": {argument: [names]}: the bunch holds the method's last answer and lends these parts of it to
+                 # the next call (SobolResult.bootstrap's distributions, to which a second call adds)
                  "python_bunch",
                  # lane leftovers-b (parity-main G03 W8; manifest only): the estimator class Python answers, made by
                  # name from the one JSON output's fields that are its parameters (a nested value as its JSON text):

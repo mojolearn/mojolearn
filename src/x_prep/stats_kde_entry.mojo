@@ -21,7 +21,8 @@ address 1), the object's two properties (lane w815); 16 sobol_indices_bootstrap 
 13's function form).
 THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (KE_FN_ADDRESSES): 0 the data (8: the other density's kernels; 13: f_A), 1 the weights (8: the kernels; 13: f_B), 2 the kernels'
-    covariance (13: f_AB), 3 the points, the low bounds or the mean, 4 the high bounds or integrate_gaussian's covariance, 5 the factor or
+    covariance (13: f_AB), 3 the points, the low bounds or the mean, 4 the high bounds or integrate_gaussian's covariance (16: 3 and 4 the
+    first and total orders' distributions of the earlier calls), 5 the factor or
     neff (one number), 6 marginal's dimensions (elements), 7 sobol_indices' dists, a table of the distributions' laws (float64 arrays,
     as f_oneway's samples), 8 the column's compute entry of the distribution objects (the route row's companion)
   ints (KE_FN_INTS): 9 k .. 9 k + 8 array k's rank and extents (k 0 .. 5), 54 the bandwidth's method (KDF_*, 3: None), 55 the count of

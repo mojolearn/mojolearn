@@ -20,6 +20,7 @@ from core.dist_law_entry import _law_at
 from core.dist_law_run import GIVEN_LOWER, LawRun, Spread, law_quantile
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array
+from core.fn_f5_shared import f5_companion
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.resample_index_map import RESAMPLE_KIND_BOOTSTRAP, resample_key
@@ -35,7 +36,7 @@ from x_prep.stats_nulls import SN_KDE, SN_QUANTILE, SN_SENSITIVITY, SN_VALID, SN
 from x_prep.stats_nulls_run import line_sums, seed_words, sorted_lines64
 from x_prep.stats_pairs_entry import _fields_of
 from x_prep.stats_sensitivity import (
-    SI_BLOCK, SI_BOOT_INDEX, SI_BOOT_SUM, SI_ERROR, SI_GAPS, SI_ISHIGAMI, SI_LEAVE, SI_LEVELS, SI_POINTS, SI_SOBOL_G,
+    SI_BLOCK, SI_BOOT_INDEX, SI_BOOT_SUM, SI_ERROR, SI_GAPS, SI_ISHIGAMI, SI_JOIN, SI_LEAVE, SI_LEVELS, SI_POINTS, SI_SOBOL_G,
 )
 
 #: the request's words beside x_prep/stats_kde_entry.mojo's own
@@ -187,7 +188,7 @@ def sampled_function(a: FnIntPtr, q: FnIntPtr, n: Int) raises -> Sampled:
     var seed = UInt64(q[SQ_SEED]) if q[SQ_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "sobol_indices")
     var points = List[Float64](length=2 * n * d, fill=0.0)
     seam_sobol_points(Int(MutPointer(to=points[0])), n, 2 * d, seed)
-    var compute = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[SA_LAW_COMPUTE])[0]
+    var compute = f5_companion(a[SA_LAW_COMPUTE])
     var x = _columns(points, n, d, compute, a[SA_DISTS])
     var made = Sampled(d)
     var prog = EncProgram(xprep_r3("work"))
@@ -237,7 +238,9 @@ def sampled_function(a: FnIntPtr, q: FnIntPtr, n: Int) raises -> Sampled:
 
 def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """SobolResult.bootstrap(confidence_level=0.95, n_resamples=999) as sobol_indices_bootstrap(f_A, f_B, f_AB, ..): of each index the
-    BCa interval, the replicates' values and their standard deviation."""
+    BCa interval, the replicates' values and their standard deviation. first_order_drawn and total_order_drawn, the distributions of the
+    earlier calls (SciPy's `_bootstrap_result`): this call's draws follow them, in the stream and in the distribution, so two calls end
+    where one of as many draws does."""
     var aa = fn_array(a, q, 0, 0, -1)
     var ba = fn_array(a, q, 1, 9, -1)
     var ca = fn_array(a, q, 2, 18, -1)
@@ -250,15 +253,28 @@ def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var r = q[SQ_SIZE]
     if r < 0:
         raise Error("ValueError: `n_resamples` must be a non-negative integer.")
-    if r == 0:
+    var one = index_shape(s, d)
+    var first = fn_array(a, q, 3, 27, -1)
+    var total = fn_array(a, q, 4, 36, -1)
+    var m = 0  # the draws of earlier calls
+    if first.given() or total.given():
+        var fits = len(first.dims) == len(one) + 1 and len(total.dims) == len(one) + 1
+        if fits:
+            for k in range(len(one) + 1):  # small-loop(the axes)
+                fits = fits and first.dims[k] == total.dims[k] and (k == len(one) or first.dims[k] == one[k])
+            m = first.dims[len(one)]
+        if not fits:
+            raise Error("ValueError: mojolearn.stats.sobol_indices_bootstrap: first_order_drawn and total_order_drawn are the two "
+                        + "distributions of one earlier call, the indices' shape with the draws along a last axis")
+    if m + r == 0:
         raise Error("ValueError: Either `bootstrap_result.bootstrap_distribution.size` or `n_resamples` must be positive.")
     var seed = UInt64(q[SQ_SEED]) if q[SQ_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "sobol_indices_bootstrap")
     var each = s * (d + 1)  # one line an output, and one a variable of each output
     var lines = (r + 1) * each  # (the last replicate is the sample itself)
     var nb = (n + SI_BLOCK - 1) // SI_BLOCK
     var v = 2 * s * d  # the indices
-    if 4 * lines * (nb + 1) + 8 * v * (r + n) >= _MOST_WORDS:
-        raise Error("ValueError: mojolearn.stats.sobol_indices_bootstrap: " + String(r) + " resamples of " + String(v)
+    if 4 * lines * (nb + 1) + 8 * v * (m + r + n) >= _MOST_WORDS:
+        raise Error("ValueError: mojolearn.stats.sobol_indices_bootstrap: " + String(m + r) + " resamples of " + String(v)
                     + " indices are too many for one call")
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [aa.address, ba.address, ca.address]
@@ -268,11 +284,20 @@ def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var mean = output_means(prog, fa, fb, fab, s, n, d)
     var key = seed_words(prog, resample_key(seed, RESAMPLE_KIND_BOOTSTRAP))
     var rec = prog.work(4 * lines * nb)
-    prep_program_stage(prog.program, SN_SENSITIVITY + SI_BOOT_SUM, lines * nb, fa, fb, fab, mean, s, d, n, nb, key, r, rec)
+    prep_program_stage(prog.program, SN_SENSITIVITY + SI_BOOT_SUM, lines * nb, fa, fb, fab, mean, s, d, n, nb, key, r, rec, m)
     var sums = prog.work(4 * lines)
     prep_program_stage(prog.program, SN_KDE + KD_FOLD, 2 * lines, rec, nb, sums)
-    var dist = prog.alloc(2 * v * r)
-    prep_program_stage(prog.program, SN_SENSITIVITY + SI_BOOT_INDEX, v * r, sums, s, d, n, 0, r, dist)
+    var drawn = m + r  # every draw the answer is of
+    var dist = prog.alloc(2 * v * drawn)
+    var fresh = dist if m == 0 else prog.work(2 * v * max(r, 1))
+    if r > 0:
+        prep_program_stage(prog.program, SN_SENSITIVITY + SI_BOOT_INDEX, v * r, sums, s, d, n, 0, r, fresh)
+    if m > 0:
+        owners.append(first.address)
+        owners.append(total.address)
+        var before = enc_input(prog, 2 * s * d * m, 3)
+        var before_total = enc_input(prog, 2 * s * d * m, 4)
+        prep_program_stage(prog.program, SN_SENSITIVITY + SI_JOIN, v * drawn, before, before_total, m, fresh, r, s * d, dist)
     var hat = prog.work(2 * v)
     prep_program_stage(prog.program, SN_SENSITIVITY + SI_BOOT_INDEX, v, sums, s, d, n, r, 1, hat)
     # the jackknife's second and third moments
@@ -283,35 +308,34 @@ def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     prep_program_stage(prog.program, SN_SENSITIVITY + SI_GAPS, v * n, leave, middle, n, v, gaps)
     var moments = line_sums(prog, gaps, -1, -1, -1, n, 2 * v, False, -1)
     # the ends: the replicates' linear quantiles at BCa's two probabilities (stats.quantile's own units)
-    var ordered = sorted_lines64(prog, dist, r, v)
+    var ordered = sorted_lines64(prog, dist, drawn, v)
     var tail: List[D64] = [dw((1.0 - f[0]) / 2.0)]
     var alpha = _words(prog, tail)
     var levels = prog.work(4 * v)
-    prep_program_stage(prog.program, SN_SENSITIVITY + SI_LEVELS, v, ordered, r, hat, moments, v, n, alpha, levels)
+    prep_program_stage(prog.program, SN_SENSITIVITY + SI_LEVELS, v, ordered, drawn, hat, moments, v, n, alpha, levels)
     var valid = prog.work(2 * v)
-    prep_program_stage(prog.program, SN_VALID, v, ordered, r, 0, valid, -1)
+    prep_program_stage(prog.program, SN_VALID, v, ordered, drawn, 0, valid, -1)
     var pairs = prog.work(4 * v)
-    prep_program_stage(prog.program, SN_QUANTILE, 2 * v, ordered, r, valid, levels, 2, SNQ_LINEAR, -1, pairs)
+    prep_program_stage(prog.program, SN_QUANTILE, 2 * v, ordered, drawn, valid, levels, 2, SNQ_LINEAR, -1, pairs)
     var ends = prog.alloc(4 * v)
     prep_program_stage(prog.program, SN_KDE + KD_TAKE, 2 * v, pairs, v, 1, 2, ends)
-    var centre = line_sums(prog, dist, -1, -1, -1, r, v, True, -1)
-    var squares = line_sums(prog, dist, dist, centre, centre, r, v, False, -1)
+    var centre = line_sums(prog, dist, -1, -1, -1, drawn, v, True, -1)
+    var squares = line_sums(prog, dist, dist, centre, centre, drawn, v, False, -1)
     var error = prog.alloc(2 * v)
-    prep_program_stage(prog.program, SN_SENSITIVITY + SI_ERROR, v, squares, r, error)
+    prep_program_stage(prog.program, SN_SENSITIVITY + SI_ERROR, v, squares, drawn, error)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     var names: List[String] = [
         String("first_order_low"), String("first_order_high"), String("first_order_distribution"), String("first_order_error"),
         String("total_order_low"), String("total_order_high"), String("total_order_distribution"), String("total_order_error")]
     var fields = _fields_of(names^)
-    var one = index_shape(s, d)
     var many = one.copy()
-    many.append(r)
+    many.append(drawn)
     var half = s * d
     for which in range(2):  # small-loop(the two orders)
         _copy_words(fields.alloc(4 * which, one), arena, ends + 2 * which * half, 2 * half)
         _copy_words(fields.alloc(4 * which + 1, one), arena, ends + 2 * (v + which * half), 2 * half)
-        _copy_words(fields.alloc(4 * which + 2, many), arena, dist + 2 * which * half * r, 2 * half * r)
+        _copy_words(fields.alloc(4 * which + 2, many), arena, dist + 2 * which * half * drawn, 2 * half * drawn)
         _copy_words(fields.alloc(4 * which + 3, one), arena, error + 2 * which * half, 2 * half)
     var undefined = False
     for k in range(2 * v):  # small-loop(two ends an index)

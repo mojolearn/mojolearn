@@ -40,7 +40,8 @@ comptime SI_LEAVE = 5
 comptime SI_GAPS = 6
 comptime SI_LEVELS = 7
 comptime SI_ERROR = 8
-comptime SI_N = 9
+comptime SI_JOIN = 9
+comptime SI_N = 10
 
 #: function values of one unit's sum (a launch-cost size)
 comptime SI_BLOCK = 1024
@@ -131,8 +132,9 @@ def _index_of(plain: D64, squares: D64, part: D64, count: Int, total: Bool) -> D
 
 
 def si_boot_sum_unit(t: Int, f: FP, q: IP):
-    """q = [A, B, AB, MEAN, s, d, n, nb, KEY, r, REC]; t = L nb + b, L = replicate (s (d + 1)) + line: block b's part of the line's two sums
-    (`_terms`) over the replicate's draws; replicate r takes every observation once."""
+    """q = [A, B, AB, MEAN, s, d, n, nb, KEY, r, REC, m]; t = L nb + b, L = replicate (s (d + 1)) + line: block b's part of the line's two
+    sums (`_terms`) over the replicate's draws, those of number m + replicate of the stream (m were drawn by earlier calls); replicate r
+    takes every observation once."""
     var nb = p(q, 7)
     var n = p(q, 6)
     var line = t // nb
@@ -143,7 +145,7 @@ def si_boot_sum_unit(t: Int, f: FP, q: IP):
     var one = D64_ZERO
     var two = D64_ZERO
     for k in range(b * SI_BLOCK, min(n, (b + 1) * SI_BLOCK)):  # one block's observations
-        var i = k if rep == p(q, 9) else Int(draw_row_index(key, rep, k, Int32(n)))
+        var i = k if rep == p(q, 9) else Int(draw_row_index(key, p(q, 11) + rep, k, Int32(n)))
         var v = _terms(f, p(q, 0), p(q, 1), p(q, 2), p(q, 3), p(q, 4), n, line - rep * each, i)
         one = dadd(one, v[0])
         two = dadd(two, v[1])
@@ -164,6 +166,20 @@ def si_boot_index_unit(t: Int, f: FP, q: IP):
     var j = v - which * s * d - u * d
     var part = _get_d(f, at + 4 * ((j + 1) * s + u) + 2 * which)
     _put_d(f, p(q, 6) + 2 * t, _index_of(_get_d(f, at + 4 * u), _get_d(f, at + 4 * u + 2), part, p(q, 3), which == 1))
+
+
+def si_join_unit(t: Int, f: FP, q: IP):
+    """q = [FIRST, TOTAL, m, FRESH, r, half, OUT]; t = v (m + r) + k: index v of draw k, one of the m of earlier calls (FIRST, TOTAL: the two
+    orders' `half` indices, m each) or one of this call's r (FRESH, `si_boot_index_unit`'s)."""
+    var m = p(q, 2)
+    var r = p(q, 4)
+    var half = p(q, 5)
+    var v = t // (m + r)
+    var k = t - v * (m + r)
+    var from_ = p(q, 3) + 2 * (v * r + k - m)
+    if k < m:
+        from_ = p(q, 0) + 2 * (v * m + k) if v < half else p(q, 1) + 2 * ((v - half) * m + k)
+    _put_d(f, p(q, 6) + 2 * t, _get_d(f, from_))
 
 
 def si_leave_unit(t: Int, f: FP, q: IP):
@@ -245,3 +261,5 @@ def run_si_unit[OP: Int](t: Int, f: FP, q: IP):
         si_levels_unit(t, f, q)
     elif OP == SI_ERROR:
         si_error_unit(t, f, q)
+    elif OP == SI_JOIN:
+        si_join_unit(t, f, q)

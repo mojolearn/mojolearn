@@ -4160,11 +4160,15 @@ def _bunch_method(method, spec):
     argument number `place`), the bunch's call's own arrays `of` are lent too, as the list `array`, and its arguments
     `carry` are passed again (PearsonRResult.confidence_interval(method=BootstrapMethod()): data=(x, y), axis, device).
     The bunch holds references to the caller's arrays, as SciPy's result does; no copy. spec["given"]: those of `arrays` the
-    answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB)."""
+    answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB). spec["keeps"] {argument: the
+    names down to a part of the method's answer}: the bunch holds its last answer, as SciPy's SobolResult holds its
+    `_bootstrap_result`, and lends those parts to the next call (bootstrap() twice: the second's draws join the first's)."""
+    keeps = spec.get("keeps") or {}
     arrays = tuple(spec.get("arrays", ()))
     carry = tuple(spec.get("carry", ()))
     more = spec.get("with")
     given = bool(spec.get("given"))
+    last = "_%s_result" % method
 
     def call(self, *args, **kwargs):
         kept = {k: self.__dict__["_" + k] for k in carry if "_" + k in self.__dict__}
@@ -4172,11 +4176,20 @@ def _bunch_method(method, spec):
                 more["param"], args[more["place"]] if len(args) > more["place"] else None) is not None:
             kept[more["array"]] = tuple(self.__dict__["_" + k] for k in more["of"])
             kept.update((k, self.__dict__["_" + k]) for k in more["carry"] if "_" + k in self.__dict__)
+        for argument, path in keeps.items() if last in self.__dict__ else ():  # small-loop(two at most)
+            part = self.__dict__[last]
+            for name in path:  # small-loop(the names down to it)
+                part = getattr(part, name)
+            kept[argument] = part
         kept.update(kwargs)
         if given:
-            return _function_named(spec["function"])(
+            answer = _function_named(spec["function"])(
                 *[getattr(self, a) if hasattr(self, a) else self.__dict__["_" + a] for a in arrays], *args, **kept)
-        return _function_named(spec["function"])(*[getattr(self, a) for a in arrays], *args, **kept)
+        else:
+            answer = _function_named(spec["function"])(*[getattr(self, a) for a in arrays], *args, **kept)
+        if keeps:
+            self.__dict__[last] = answer
+        return answer
     call.__name__ = method
     call.__doc__ = "One call of the core's %s over this result's %s." % (spec["function"], ", ".join(arrays))
     return call

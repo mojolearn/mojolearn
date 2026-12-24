@@ -14,6 +14,7 @@ resample table compiles this file.
 CARE: one table call a test; the replicates and the jackknife are split inside it over the host's cores or the device. The
 distribution's buffers are made once and used by every test."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.fn_entry_kit import fn_lent
 from core.host_predict_threads import host_list_ptr
 from core.msel_split_words import ST_BOOTSTRAP_BASIC, ST_BOOTSTRAP_BCA, ST_BOOTSTRAP_PERCENTILE, StBootstrap
 from core.native_descriptor_call import native_descriptor_call
@@ -49,8 +50,8 @@ def pearson_bootstrap_intervals(pairs: Int, low: Int, high: Int, level: Float64,
                                 Int(MutPointer(to=scalars[0])), 0]
     var ints: List[Int] = [n, 2, STAT_PEARSON, how.n_resamples, how.seed, how.method, alternative, 0, -1, 0, how.batch]
     var floats: List[Float64] = [level, 0.0]
-    var lo = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=low)
-    var hi = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=high)
+    var lo = fn_lent[DType.float64](low, d)
+    var hi = fn_lent[DType.float64](high, d)
     var undefined = 0
     for c in range(d):  # driver-loop: over the tests (each one table call over all its replicates)
         addresses[0] = pairs + 8 * n * c

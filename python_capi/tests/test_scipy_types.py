@@ -82,6 +82,37 @@ def test_the_engines_are_of_the_type_qmcengine():
         check_engine_type(object, kinds, others)
 
 
+def check_two_calls(result):
+    """Twenty draws and then thirty are fifty, as SciPy's SobolResult.bootstrap adds to its `_bootstrap_result`."""
+    whole = result().bootstrap(n_resamples=50)
+    twice = result()
+    first = twice.bootstrap(n_resamples=20)
+    second = twice.bootstrap(n_resamples=30)
+    for order in ("first_order", "total_order"):
+        a, b, c = (getattr(r, order) for r in (first, second, whole))
+        assert a.bootstrap_distribution.shape == (2, 20) and b.bootstrap_distribution.shape == (2, 50)
+        assert (b.bootstrap_distribution[:, :20] == a.bootstrap_distribution).all()
+        assert (b.bootstrap_distribution == c.bootstrap_distribution).all()
+        assert (b.standard_error == c.standard_error).all()
+        for end in ("low", "high"):  # (as text: an interval of a constant index is NaN in both)
+            assert repr(getattr(b.confidence_interval, end).tolist()) == repr(getattr(c.confidence_interval, end).tolist())
+
+
+def test_a_second_bootstrap_of_sobol_indices_adds_to_the_first():
+    def result():
+        return ml.stats.sobol_indices(func=None, n=4, f_A=[0.0, 2.0, 1.0, 5.0], f_B=[2.0, 0.0, 4.0, 1.0],
+                                      f_AB=[[2.0, 1.0, 1.5, 4.0], [1.0, 2.0, 3.0, 2.0]])
+    check_two_calls(result)
+
+    class Forgets:
+        """The fault: every call starts anew."""
+
+        def bootstrap(self, **named):
+            return result().bootstrap(**named)
+    with pytest.raises(AssertionError):
+        check_two_calls(Forgets)
+
+
 def test_fit_error_and_the_warnings():
     error = rt._exception("FitError: Optimization failed")
     assert isinstance(error, ml.stats.FitError) and isinstance(error, RuntimeError) and str(error) == "Optimization failed"

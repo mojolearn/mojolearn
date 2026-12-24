@@ -207,6 +207,8 @@ res.first_order, res.total_order         # each variable alone, and with all its
 res.bootstrap().first_order.confidence_interval.low
 ```
 
+A second `res.bootstrap()` adds its draws to those of the first, as in SciPy.
+
 `func` is a `mojolearn.optimize.UserObjective` over a saved `mojolearn.ops` program, or one of two test functions by name,
 `'ishigami'` and `'sobol_g'`. For a Python function, evaluate it yourself and pass its values as `f_A`, `f_B` and `f_AB`.
 
