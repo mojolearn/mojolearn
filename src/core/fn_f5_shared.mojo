@@ -77,6 +77,23 @@ def f5_floats(address: Int) -> F5FloatPtr:
     return F5FloatPtr(unsafe_from_address=address)
 
 
+@always_inline
+def f5_singles(address: Int) -> MutPointer[Float32, MutUntrackedOrigin]:
+    """The float32 words at an address the call lends, or a field's (`f5_addr`): with `f5_floats`, `f5_words32` and
+    `f5_flags` the typed views of the family's entries (lane w813: the one place where an address becomes a pointer)."""
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+@always_inline
+def f5_words32(address: Int) -> MutPointer[Int32, MutUntrackedOrigin]:
+    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+@always_inline
+def f5_flags(address: Int) -> MutPointer[UInt8, MutUntrackedOrigin]:
+    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+
+
 def f5_rank_shape(q: F5IntPtr, rank_slot: Int, extents_slot: Int) raises -> List[Int]:
     """The caller's shape of an any-rank array: rank int `rank_slot`, extents ints `extents_slot` .. (the generic
     call writes them from the caller's ABI 9 ranked array, audit-p3-f3b SN1). Rank 0 is Python's scalar."""

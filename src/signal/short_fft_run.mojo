@@ -328,6 +328,22 @@ def short_kernel[UNIT: Int](units: Int64, g: ShortTable, a: SigPtr, b: SigPtr, c
 # ---------------------------------------------------------------- the run
 
 
+# the three places where a buffer that `ShortRun` owns, or the call lends, becomes the untracked pointer of the units
+@always_inline
+def _on_device[dt: DType, //](buffer: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
+    return buffer.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _on_host[dt: DType, //](values: List[Scalar[dt]]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
+    return values.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _lent(address: Int) raises -> SigPtr:
+    return f32_ptr(address).unsafe_origin_cast[MutAnyOrigin]()
+
+
 struct ShortRun[DEVICE: Bool](Movable):
     """The buffers of one call, on the device or on the host, and its steps over them."""
 
@@ -349,52 +365,40 @@ struct ShortRun[DEVICE: Bool](Movable):
                         + " float32 values; at most " + String(FFT_MAX_WORDS) + " are supported")
         comptime if Self.DEVICE:
             var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
-            var made = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
-            var p = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            self.floats.append(made^)
-            return p
+            self.floats.append(ctx.enqueue_create_buffer[DType.float32](max(count, 1)))
+            return _on_device(self.floats[len(self.floats) - 1])
         else:
-            var made = List[Float32](length=max(count, 1), fill=Float32(0))
-            var p = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            self.host_floats.append(made^)
-            return p
+            self.host_floats.append(List[Float32](length=max(count, 1), fill=Float32(0)))
+            return _on_host(self.host_floats[len(self.host_floats) - 1])
 
     def given(mut self, address: Int, count: Int) raises -> SigPtr:
         """The caller's `count` words, on the column."""
         comptime if Self.DEVICE:
             var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
-            var made = transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), count, count)
-            var p = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            self.floats.append(made^)
-            return p
+            self.floats.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), count, count))
+            return _on_device(self.floats[len(self.floats) - 1])
         else:
-            return f32_ptr(address).unsafe_origin_cast[MutAnyOrigin]()
+            return _lent(address)
 
     def numbers(mut self, var values: List[Float32]) raises -> SigPtr:
         """A window's words."""
         comptime if Self.DEVICE:
             var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
-            var made = transfer_upload_list[DType.float32](ctx, values, len(values), len(values))
-            var p = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            self.floats.append(made^)
-            return p
+            self.floats.append(transfer_upload_list[DType.float32](ctx, values, len(values), len(values)))
+            return _on_device(self.floats[len(self.floats) - 1])
         else:
-            var p = values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             self.host_floats.append(values^)
-            return p
+            return _on_host(self.host_floats[len(self.host_floats) - 1])
 
     def table(mut self, var values: List[Int64]) raises -> ShortTable:
         """A transform's numbers (_N .. _INNER_OUT)."""
         comptime if Self.DEVICE:
             var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
-            var made = transfer_upload_list[DType.int64](ctx, values, len(values), len(values))
-            var p = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            self.tables.append(made^)
-            return p
+            self.tables.append(transfer_upload_list[DType.int64](ctx, values, len(values), len(values)))
+            return _on_device(self.tables[len(self.tables) - 1])
         else:
-            var p = values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             self.host_tables.append(values^)
-            return p
+            return _on_host(self.host_tables[len(self.host_tables) - 1])
 
     def each[UNIT: Int](self, units: Int, work: Int, g: ShortTable, a: SigPtr, b: SigPtr, c: SigPtr, dst: SigPtr,
                         factor: Float32) raises:
@@ -426,7 +430,7 @@ struct ShortRun[DEVICE: Bool](Movable):
         comptime if Self.DEVICE:
             return self.words(count)
         else:
-            return f32_ptr(address).unsafe_origin_cast[MutAnyOrigin]()
+            return _lent(address)
 
     def take(mut self, address: Int, count: Int) raises:
         """The answer into the call's output; every launch is over when this returns. Its buffer is the last one made."""

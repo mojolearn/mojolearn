@@ -17,7 +17,9 @@ read by its own `ivp_plan`, with these words in place of what a solver has not:
   ints  73  the status (0 running, 1 finished, -1 failed); 84, 85, 17 nfev, njev, nlu so far
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work."""
 from checks.numerics import _nd_nan
-from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_mint
+from core.fn_f5_shared import (
+    F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_singles, f5_words32,
+)
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -51,21 +53,17 @@ comptime _F_MIN_STEP = 6
 comptime _ADDRESSES = 16
 comptime _INTS = 86
 
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-
 
 def _one(a: F5IntPtr, q: F5IntPtr, k: Int, name: String) raises -> Float64:
     """Array k's one number."""
     if a[k] == 0 or f5_count(opt_shape(q, k)) != 1:
         raise Error("TypeError: " + String(_WHERE) + ": " + name + " must be one real number")
-    return _F64P(unsafe_from_address=a[k])[0]
+    return f5_floats(a[k])[0]
 
 
 def _time(name: String, value: Float64) -> ResultArray:
     var field = f5_field(name, MEMBER_F64, List[Int](), False)
-    _F64P(unsafe_from_address=f5_addr(field))[0] = value
+    f5_floats(f5_addr(field))[0] = value
     return field^
 
 
@@ -94,8 +92,7 @@ def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[Stri
         if not (f[_F_MIN_STEP] >= 0.0):
             raise Error("ValueError: `min_step` must be nonnegative.")
         own.min_step = f[_F_MIN_STEP]
-    var plan = ivp_plan(F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
-                        F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), f, String(_WHERE), "fun", False, own, String(""),
+    var plan = ivp_plan(f5_ints(Int(addresses.unsafe_ptr())), f5_ints(Int(ints.unsafe_ptr())), f, String(_WHERE), "fun", False, own, String(""),
                         notices)
     _ = len(span) + len(addresses) + len(ints)  # read through the addresses above
     return plan^
@@ -124,8 +121,8 @@ def _held(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut words: List
             or f5_count(counts_shape) != 2 * plan.ints):
         raise Error("ValueError: " + String(_WHERE) + ": words and counts are not the state of a solver of this fun and method")
     var row = 1 if second else 0
-    words.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=a[_A_WORDS]) + row * plan.words, length=plan.words))
-    counts.extend(Span(unsafe_ptr=_I32P(unsafe_from_address=a[_A_COUNTS]) + row * plan.ints, length=plan.ints))
+    words.extend(Span(unsafe_ptr=f5_singles(a[_A_WORDS]) + row * plan.words, length=plan.words))
+    counts.extend(Span(unsafe_ptr=f5_words32(a[_A_COUNTS]) + row * plan.ints, length=plan.ints))
 
 
 def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, status: Int, nfev: Int, njev: Int, nlu: Int,
@@ -145,7 +142,7 @@ def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, statu
     both.extend(Span(now))
     fields.append(opt_put("words", both, 0, [2, plan.words]))
     var counts = f5_field("counts", MEMBER_I32, [2, plan.ints], False)
-    var at = _I32P(unsafe_from_address=f5_addr(counts))
+    var at = f5_words32(f5_addr(counts))
     for k in range(plan.ints):  # small-loop(a dozen ints and an implicit method's pivots)
         at[k] = before_counts[k]
         at[plan.ints + k] = now_counts[k]
@@ -159,9 +156,9 @@ def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, statu
 def _state(name: String, address: Int, n: Int) -> ResultArray:
     """n float32 numbers at `address` as a field."""
     var field = f5_field(name, MEMBER_F32, [n], False)
-    var dst = _F32P(unsafe_from_address=f5_addr(field))
+    var dst = f5_singles(f5_addr(field))
     for i in range(n):  # PACK: the state
-        dst[i] = _F32P(unsafe_from_address=address)[i]
+        dst[i] = f5_singles(address)[i]
     return field^
 
 
@@ -236,7 +233,7 @@ def ode_dense_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDes
     _held(a, q, plan, False, words, counts)
     var m = f5_count(shape)
     var n = plan.n
-    var src = _F64P(unsafe_from_address=a[_A_AT])
+    var src = f5_floats(a[_A_AT])
     var start = _one(a, q, _A_T_OLD, "t_old")
     var out_shape: List[Int] = [n]
     if len(shape) == 1:

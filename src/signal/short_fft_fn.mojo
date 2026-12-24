@@ -24,7 +24,7 @@ REQUEST (arrays, then `mo_word`s)
 
 CARE: once per call. No state."""
 from core.fn_entry_kit import (
-    FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text,
+    FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray, FnF32, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_shape_text,
 )
 from signal.dual_window import canonical_dual
 from signal.more_request import mo_array, mo_axis, mo_complex, mo_is_complex, mo_numbers, mo_one, mo_window, mo_window_form, mo_word
@@ -452,6 +452,15 @@ def _slice_words(plan: ShortPlan, x: FnArray, axis: Int, q: FnIntPtr) raises -> 
     return words^
 
 
+def _samples(x: FnArray) raises -> FnF32:
+    """The numbers as float32 words, a complex one two: the caller's own, or float64 ones cast once."""
+    if x.dtype == FN_C64:
+        return FnF32(x.address, List[Float32]())
+    if x.dtype == FN_C128:
+        return fn_as_f32(FnArray(x.address, FN_F64, List[Int](length=1, fill=2 * x.count())))
+    return fn_as_f32(x)
+
+
 def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnResult:
     """stft, stft_detrend and spectrogram."""
     var plan = _held(a, q, True)
@@ -479,12 +488,14 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
     var run = ShortRun[DEVICE]()
     var g = run.table(words.copy())
     var win = run.numbers(_window_words(plan.win))
-    var spec = short_spectra(run, words, x.address, lines, win, plan.complex_win, g)
+    var xs = _samples(x)
+    var ys = _samples(y) if cross else FnF32(0, List[Float32]())
+    var spec = short_spectra(run, words, xs.address, lines, win, plan.complex_win, g)
     var other = spec
     if cross:
         var more = _slice_words(plan, y, axis, q)
         var gy = run.table(more.copy())
-        other = short_spectra(run, more, y.address, lines, win, plan.complex_win, gy)
+        other = short_spectra(run, more, ys.address, lines, win, plan.complex_win, gy)
     var y_out = run.answer(dst, out_words)
     if cross:
         run.each[SU_OUT_CROSS](total, 8 * total, g, spec, other, other, y_out, plan.pair_factor())
@@ -494,6 +505,9 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
         run.each[SU_OUT](total, 4 * total, g, spec, other, other, y_out, plan.pair_factor())
     run.take(dst, out_words)
     _ = run^  # (its buffers are read by the launches: named past the wait)
+    _ = len(xs.held) + len(ys.held)  # (read by the run)
+    if x.dtype == FN_F64 or x.dtype == FN_C128 or (cross and (y.dtype == FN_F64 or y.dtype == FN_C128)):
+        r.widen(0)
     return r^
 
 
@@ -539,9 +553,8 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if plan.one_sided() and mo_is_complex(dx):
         raise Error("ValueError: mojolearn.signal.ShortTimeFFT.istft: the inverse of a one-sided spectrum is real, and "
                     + "dual_win is complex")
-    # (from a negative k0 SciPy starts at the slice k0 // hop and loses the earlier ones over the first samples; every
-    # slice over a sample is summed here, so the inverse holds there too)
-    var q0 = max(k0, 0) // plan.hop + least[1]
+    # SciPy's own range: from a negative k0 on, the slice k0 // hop is the first (S has none before p_min)
+    var q0 = k0 // plan.hop + least[1] if k0 >= 0 else max(k0 // plan.hop, least[1])
     var q1 = min(plan.past(k1)[1], q_max)
     var low = min(f_axis, t_axis)
     var high = max(f_axis, t_axis)
@@ -568,7 +581,11 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var words = List[Int64](capacity=SHORT_WORDS)
     for i in range(len(given)):  # small-loop(a transform's numbers)
         words.append(Int64(given[i]))
-    short_signal[DEVICE](words, s.address, lines, _window_words(dual), Float32(1.0 / Float64(plan.pair_factor())), y)
+    var bins = _samples(s)
+    short_signal[DEVICE](words, bins.address, lines, _window_words(dual), Float32(1.0 / Float64(plan.pair_factor())), y)
+    _ = len(bins.held)  # (read by the run)
+    if s.dtype == FN_C128:
+        r.widen(0)
     return r^
 
 

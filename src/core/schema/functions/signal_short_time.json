@@ -12,7 +12,7 @@
     "arrays": {
       "first_window": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window, 1-D, real or complex."},
       "first_dual": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, win's length; None is the canonical dual window."},
-      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The signal, any rank; complex for fft_mode 'twosided' and 'centered' only."},
+      "x": {"role": "data", "dtypes": ["F32", "C64", "F64", "C128"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The signal, any rank; complex for fft_mode 'twosided' and 'centered' only."},
       "win": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window as short_time_fft answers it."},
       "settings": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "doc": "The settings short_time_fft answers."},
       "dual_win": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, as short_time_fft answers it."}
@@ -114,16 +114,16 @@
     },
     {
       "name": "short_time_stft",
-      "doc": "The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex64 (SciPy complex128), the frequencies in the axis's place and the slices last.",
+      "doc": "The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last.",
       "signature": ["x", "detr", "p0", "p1", "*", "k_offset", "padding", "axis", "win", "settings", "device"],
       "entry": {"operation": 32},
       "arrays": ["x", "win", "settings"],
       "params": ["detr", "p0", "p1", "k_offset", "padding", "axis", "device"],
-      "outputs": [{"name": "S", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The transform."}]
+      "outputs": [{"name": "S", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform."}]
     },
     {
       "name": "short_time_spectrogram",
-      "doc": "The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram. float32, complex64 with y, which has x's shape.",
+      "doc": "The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.",
       "signature": ["x", "y", "detr", "*", "p0", "p1", "k_offset", "padding", "axis", "win", "settings", "device"],
       "entry": {"operation": 33},
       "arrays": ["x", {"like": "x", "name": "y", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "doc": "The second signal, x's shape; None is x."}, "win", "settings"],
@@ -132,10 +132,10 @@
     },
     {
       "name": "short_time_istft",
-      "doc": "The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, float32, complex64 for 'twosided' and 'centered'. From a negative k0 every slice over a sample counts, where SciPy leaves the earliest out.",
+      "doc": "The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. From a negative k0 the slices before k0 // hop are not summed, as in SciPy, so that the first samples lack them.",
       "signature": ["S", "k0", "k1", "*", "f_axis", "t_axis", "win", "dual_win", "settings", "device"],
       "entry": {"operation": 34},
-      "arrays": [{"name": "S", "role": "data", "dtypes": ["C64"], "cast": "C64", "cast_from": ["C128", "F32", "F64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The transform."}, "win", "dual_win", "settings"],
+      "arrays": [{"name": "S", "role": "data", "dtypes": ["C64", "C128"], "cast": "C64", "cast_from": ["F32", "F64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The transform."}, "win", "dual_win", "settings"],
       "params": [
         {"name": "k0", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 70}, "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: k0 must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k0 must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: k0 must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k0 must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The first sample."},
         {"name": "k1", "type": "union", "default": null, "pack": {"int": 71}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: k1 must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k1 must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: k1 must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The one after the last; None is as far as the slices go."},
@@ -197,7 +197,7 @@
     {
       "name": "ShortTimeFFT", "signature": ["win", "hop", "fs", "*", "fft_mode", "mfft", "dual_win", "scale_to", "phase_shift", "device"], "fit": "short_time_fft",
       "keeps": ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"],
-      "doc": "A short-time Fourier transform by its window, SciPy's ShortTimeFFT(win, hop, fs, ...): stft and istft undo each other wherever invertible says so, and the slices' numbers and times are its attributes and methods. Differences from SciPy: the transforms are float32; a function as detr is not taken; and the properties are not set afterwards (make another object, or call scale_to).",
+      "doc": "A short-time Fourier transform by its window, SciPy's ShortTimeFFT(win, hop, fs, ...): stft and istft undo each other wherever invertible says so, and the slices' numbers and times are its attributes and methods. Differences from SciPy: the arithmetic of the transforms is float32 (a float64 input has its answer in float64); a function as detr is not taken; and the properties are not set afterwards (make another object, or call scale_to).",
       "statics": [
         {"name": "from_dual", "function": "stft_from_dual"},
         {"name": "from_window", "function": "stft_from_window"},

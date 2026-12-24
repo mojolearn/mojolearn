@@ -1,9 +1,9 @@
 diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 --- a/optimize/roots_body.mojo
 +++ b/optimize/roots_body.mojo
-@@ -1117,4 +1117,4 @@
+@@ -1210,4 +1210,4 @@
                                       Int(q[RQ_OUTER]), Int(q[RQ_RANK]), Int(q[RQ_REDUCE]), Int(q[RQ_RETAIN]),
-                                      Int(q[RQ_HELD]), Int(q[RQ_HELD_RANK]), ws)
+                                      Held(a, q), ws)
      info[RI_METHOD] = Float32(METHOD)
 -    info[RI_INNER] = Float32(INNER)
 +    info[RI_INNER] = Float32(0)  # SABOTAGE (w750a-inner-method-misreported): lgmres whatever ran

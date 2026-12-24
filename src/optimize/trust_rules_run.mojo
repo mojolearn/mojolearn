@@ -4,6 +4,7 @@
 column (lane w813, 2026-12-24): the request of optimize/trust_rules_body.mojo's unit. The objective and its data are
 minimize's own (optimize/optimize_fn_entry.mojo admits them), the options and the RESULT those of every trust-constr call
 (optimize/minimize_methods_entry.mojo). Python-free, no state; once per call."""
+from core.fn_f5_shared import f5_singles
 from optimize.search_cells import SU_TRUST_QUASI, SU_TRUST_RULES
 from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
@@ -15,7 +16,6 @@ from optimize.trust_rules_body import (
 from optimize.usermodel_objective import OBJ_USER
 from optimize.words import OBJ_QUADRATIC, OBJ_ROSENBROCK, XI_LEN
 
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
 struct TrustRules(Movable):
@@ -70,7 +70,7 @@ def _lent(mut block: List[Float32], address: Int, one: Int, stride: Int, count: 
     var at = len(block)
     var words = one if stride == 0 else count * stride
     if words > 0:
-        block.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=address), length=words))
+        block.extend(Span(unsafe_ptr=f5_singles(address), length=words))
     return at
 
 

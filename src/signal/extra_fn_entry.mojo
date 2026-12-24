@@ -10,7 +10,7 @@ WHERE EACH IS SERVED: signal/extra_design.mojo (single filters and small forms: 
 signal/line_run.mojo (spline filters, smoother, ridge peaks, synchrony: on the column), signal/lti_fn.mojo (the responses of
 discrete systems: on the column). CARE: once per call. No state."""
 from core.fn_entry_kit import (
-    FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_is_integer, fn_shape_text, fn_text,
+    FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_floats, fn_ints, fn_is_integer, fn_shape_text, fn_text,
 )
 from core.member_dtypes import MEMBER_BOOL
 from core.native_descriptor_abi import NativeDescriptorError
@@ -259,9 +259,8 @@ def signal_extra_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, 
             raise Error("RuntimeError: mojolearn.signal extra entry: the request layout differs")
         if operation < 0 or operation >= SE_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal extra entry: unknown operation " + String(operation))
-        var fields = _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
-                                  FnF64Ptr(unsafe_from_address=ff))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+        var fields = _run[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
+        fn_ints(result)[0] = fields.mint()
         return 0
     except error:
         native_descriptor_report(error, context, sink)

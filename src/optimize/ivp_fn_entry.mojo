@@ -24,7 +24,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
 Python-free, no state. Once per call: one copy of the programs' plans; the records are taken when a state's is full."""
 from checks.numerics import _nd_inf, _nd_nan
 from core.fn_f5_shared import (
-    F5IntPtr, F5FloatPtr, f5_fill, f5_count, f5_field, f5_floats, f5_ints, f5_text_field, f5_addr, f5_mint, f5_shape_text,
+    F5IntPtr, F5FloatPtr, f5_fill, f5_flags, f5_singles, f5_words32, f5_count, f5_field, f5_floats, f5_ints, f5_text_field, f5_addr, f5_mint, f5_shape_text,
 )
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
@@ -101,9 +101,6 @@ comptime _RTOL_MIN = Float32(1.1920928955078125e-05)
 #: the smallest normal float32: a step given smaller is taken as that
 comptime _TINY = Float32(1.1754943508222875e-38)
 
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def _program(handle: Int, name: String, n: Int, nargs: Int, where: String, t_last: Bool,
@@ -163,7 +160,7 @@ def _tolerance(a: F5IntPtr, form: Int, address: Int, count: Int, value: Float64,
         return
     if count != n:
         raise Error(wrong)
-    var src = _F64P(unsafe_from_address=a[address])
+    var src = f5_floats(a[address])
     for i in range(n):  # admission: the components
         dst.append(Float32(src[i]))
 
@@ -177,7 +174,7 @@ def _attribute(a: F5IntPtr, q: F5IntPtr, slot: Int, ne: Int, name: String) raise
     if len(shape) > 1 or (len(shape) == 1 and shape[0] != ne):
         raise Error("ValueError: " + String(_WHERE) + ": " + name + " must be one value, or one for each of the "
                     + String(ne) + " events, got shape " + f5_shape_text(shape))
-    var src = _F64P(unsafe_from_address=a[slot])
+    var src = f5_floats(a[slot])
     for e in range(ne):  # small-loop(the events)
         v[e] = src[e] if len(shape) == 1 else src[0]
     return v^
@@ -199,7 +196,7 @@ def _times(a: F5IntPtr, q: F5IntPtr, t0: Float64, tf: Float64) raises -> List[Fl
     var shape = opt_shape(q, 2)
     if len(shape) != 1:
         raise Error("ValueError: `t_eval` must be 1-dimensional.")
-    var src = _F64P(unsafe_from_address=a[2])
+    var src = f5_floats(a[2])
     var low = min(t0, tf)
     var high = max(t0, tf)
     var times = List[Float32](capacity=shape[0])
@@ -312,7 +309,7 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         shape.append(most)
         fields.append(f5_field("t_events." + String(e), MEMBER_F64, shape, False))
         t_at.append(f5_addr(fields[base + e]))
-        var tp = _F64P(unsafe_from_address=t_at[e])
+        var tp = f5_floats(t_at[e])
         for k in range(B * most):  # PACK: the rows a state may not fill
             tp[k] = Float64(gap)
     for e in range(ne):  # small-loop(the events)
@@ -323,7 +320,7 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         shape.append(n)
         fields.append(f5_field("y_events." + String(e), MEMBER_F32, shape, False))
         y_at.append(f5_addr(fields[base + ne + e]))
-        var yp = _F32P(unsafe_from_address=y_at[e])
+        var yp = f5_singles(y_at[e])
         for k in range(B * width[e] * n):  # PACK: their states
             yp[k] = gap
     for k in range(ne * B):  # driver-loop: over the events and states
@@ -332,8 +329,8 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         var e = rec.event[r]
         var at = rec.state[r] * width[e] + seen[e * B + rec.state[r]]
         seen[e * B + rec.state[r]] += 1
-        _F64P(unsafe_from_address=t_at[e])[at] = rec.event_t[r]
-        var yp = _F32P(unsafe_from_address=y_at[e])
+        f5_floats(t_at[e])[at] = rec.event_t[r]
+        var yp = f5_singles(y_at[e])
         for i in range(n):  # PACK: one event's state
             yp[at * n + i] = rec.event_y[r * n + i]
     nesting.as_list("t_events", ne)
@@ -349,7 +346,7 @@ def _state_field(states: List[Float32], reached: List[Int], shape: List[Int], B:
     var gap = _nd_nan()
 
     def pack(b: Int) {imm states, imm reached, imm dst, imm n, imm m, imm stored, imm gap}:
-        var y = _F32P(unsafe_from_address=dst) + b * n * m
+        var y = f5_singles(dst) + b * n * m
         for i in range(n):  # PACK: a row a component
             for k in range(m):  # PACK: the times, NaN where the state never came
                 y[i * m + k] = states[(b * stored + k) * n + i] if k < reached[b] else gap
@@ -385,8 +382,8 @@ def _step_fields(rec: _Records, B: Int, n: Int, mut fields: List[ResultArray], m
         y_at.append(f5_addr(fields[len(fields) - 1]))
 
     def pack(b: Int) {imm rec, imm first, imm order, imm t_at, imm y_at, imm n}:
-        var t = _F64P(unsafe_from_address=t_at[b])
-        var y = _F32P(unsafe_from_address=y_at[b])
+        var t = f5_floats(t_at[b])
+        var y = f5_singles(y_at[b])
         var m = first[b + 1] - first[b]
         for k in range(m):  # PACK: one state's steps
             var r = order[first[b] + k]
@@ -475,7 +472,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     if len(span_shape) != 1 or span_shape[0] != 2:
         raise Error("ValueError: " + where + ": t_span must hold two times, (t0, tf), got shape "
                     + f5_shape_text(span_shape))
-    var span = _F64P(unsafe_from_address=a[1])
+    var span = f5_floats(a[1])
     var clock = _Clock(span[0], span[1])
     if not (clock.span < _nd_inf()) or not (abs(Float32(clock.t0)) < _nd_inf()):
         raise Error("ValueError: " + where + ": the times of t_span must be finite float32 numbers")
@@ -490,7 +487,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var n = y_shape[len(y_shape) - 1]
     if B < 1 or n < 1:
         raise Error("ValueError: " + where + ": y0 is empty")
-    if not host_all_finite_f32(_F32P(unsafe_from_address=a[0]), B * n):
+    if not host_all_finite_f32(f5_singles(a[0]), B * n):
         raise Error("ValueError: All components of the initial state `y0` must be finite.")
     var method = q[_I_METHOD]
     var max_step = f[_F_MAX]
@@ -577,7 +574,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
                         + ", d f_i / d y_j at [i, j]")
     elif jac_form == IVJ_CONSTANT:
         for k in range(n * n):  # admission: the matrix
-            jac.append(Float32(_F64P(unsafe_from_address=a[_A_JAC])[k]))
+            jac.append(Float32(f5_floats(a[_A_JAC])[k]))
     var events = List[Float32]()
     var ne = 0
     if q[_I_EVENTS] != 0:
@@ -618,7 +615,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     p[IV_ARGS] = len(c)
     p[IV_NARGS] = nargs
     if nargs > 0:
-        c.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=a[3]), length=nargs))
+        c.extend(Span(unsafe_ptr=f5_singles(a[3]), length=nargs))
     p[IV_JAC_ARGS] = len(c) if own.own_jac_args else p[IV_ARGS]
     p[IV_JAC_NARGS] = len(own.jac_args) if own.own_jac_args else nargs
     c.extend(own.jac_args.copy())
@@ -677,11 +674,11 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     var njev = f5_field("njev", MEMBER_I32, one, False)
     var nlu = f5_field("nlu", MEMBER_I32, one, False)
     var success = f5_field("success", MEMBER_U8, one, True)
-    var status_at = _I32P(unsafe_from_address=f5_addr(status))  # (the five fields are moved into the answer below)
-    var nfev_at = _I32P(unsafe_from_address=f5_addr(nfev))
-    var njev_at = _I32P(unsafe_from_address=f5_addr(njev))
-    var nlu_at = _I32P(unsafe_from_address=f5_addr(nlu))
-    var success_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(success))
+    var status_at = f5_words32(f5_addr(status))  # (the five fields are moved into the answer below)
+    var nfev_at = f5_words32(f5_addr(nfev))
+    var njev_at = f5_words32(f5_addr(njev))
+    var nlu_at = f5_words32(f5_addr(nlu))
+    var success_at = f5_flags(f5_addr(success))
     var texts = List[String]()
     var reached = List[Int](capacity=B)
     var at_times = List[Float32](unsafe_uninit_length=max(B * nt * wide, 1))
@@ -690,7 +687,7 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         for b in range(B):  # driver-loop: over the states
             rec.step_state.append(b)
             rec.step_t.append(clock.t0)
-        rec.step_y.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=a[0]), length=B * n))  # y0
+        rec.step_y.extend(Span(unsafe_ptr=f5_singles(a[0]), length=B * n))  # y0
     # (the workspace and the record, up to 256 MiB, are written by the integrations before they are read: a fill would
     # be a second pass over them; the few ints a state are filled)
     var ws = List[Float32](unsafe_uninit_length=most * words)
@@ -749,9 +746,9 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     else:
         var m = len(rec.step_t) if stepwise else (nt if is_batch else reached[0])
         var t_out = f5_field("t", MEMBER_F64, List[Int](length=1, fill=m), False)
-        var tp = _F64P(unsafe_from_address=f5_addr(t_out))
+        var tp = f5_floats(f5_addr(t_out))
         for k in range(m):  # PACK: the times
-            tp[k] = rec.step_t[k] if stepwise else _F64P(unsafe_from_address=a[2])[k]
+            tp[k] = rec.step_t[k] if stepwise else f5_floats(a[2])[k]
         fields.append(t_out^)
         var shape = one.copy()
         shape.append(n)
@@ -793,7 +790,7 @@ def _field_address(fields: List[ResultArray], name: String) raises -> Int:
 
 def _count(fields: List[ResultArray], name: String) raises -> Int:
     """The first number of one of the answer's int32 fields."""
-    return Int(_I32P(unsafe_from_address=_field_address(fields, name))[0])
+    return Int(f5_words32(_field_address(fields, name))[0])
 
 
 def _information(notes: List[Float32], row: List[Int], t0: Float64, along: Float64, message: String,
@@ -805,7 +802,7 @@ def _information(notes: List[Float32], row: List[Int], t0: Float64, along: Float
     var real: List[String] = ["hu", "tcur", "tsw"]
     for w in range(3):  # small-loop(the real numbers)
         var field = f5_field("infodict." + real[w], MEMBER_F64, List[Int](length=1, fill=count), False)
-        var dst = _F64P(unsafe_from_address=f5_addr(field))
+        var dst = f5_floats(f5_addr(field))
         for k in range(count):  # PACK: the times
             var v = Float64(notes[row[k + 1] * LSODA_NOTES + w])
             dst[k] = v if w == 0 else t0 + (v if along > 0.0 else -v)
@@ -813,7 +810,7 @@ def _information(notes: List[Float32], row: List[Int], t0: Float64, along: Float
     var whole: List[String] = ["nst", "nfe", "nje", "nqu", "mused"]
     for w in range(5):  # small-loop(the counts)
         var field = f5_field("infodict." + whole[w], MEMBER_I32, List[Int](length=1, fill=count), False)
-        var dst = _I32P(unsafe_from_address=f5_addr(field))
+        var dst = f5_words32(f5_addr(field))
         for k in range(count):  # PACK: the times
             var v = notes[row[k + 1] * LSODA_NOTES + 3 + w]
             dst[k] = Int32(Int(v)) if v == v else Int32(0)
@@ -848,7 +845,7 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
                     + f5_shape_text(t_shape))
     var n = f5_count(y_shape)
     var count = t_shape[0]
-    var t = _F64P(unsafe_from_address=a[2])
+    var t = f5_floats(a[2])
     # the times without repeats, and the one each row is at
     var times = List[Float64](capacity=count)
     var row = List[Int](capacity=count)
@@ -883,14 +880,14 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         if len(critical) > 1:
             raise Error("ValueError: " + where + ": tcrit must be 1-dimensional, got shape " + f5_shape_text(critical))
         for k in range(f5_count(critical)):  # admission: the critical times
-            own.critical.append(_F64P(unsafe_from_address=a[4])[k])
+            own.critical.append(f5_floats(a[4])[k])
     var notes = List[Float32](length=distinct * LSODA_NOTES, fill=Float32(0))
     var along = 1.0
     var message = String("Nothing was done; the integration time was 0.")
     if distinct == 1:
         for k in range(count):  # PACK: y0 at every time
             for i in range(n):  # PACK: the components
-                _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=a[0])[i]
+                f5_singles(dst)[k * n + i] = f5_singles(a[0])[i]
     else:
         var span: List[Float64] = [times[0], times[distinct - 1]]
         var addresses = List[Int](capacity=16)
@@ -942,16 +939,16 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
 
         def pack(k: Int) {imm row, imm src, imm dst, imm n, imm distinct}:
             for i in range(n):  # PACK: one time's components
-                _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=src)[i * distinct + row[k]]
+                f5_singles(dst)[k * n + i] = f5_singles(src)[i * distinct + row[k]]
 
         host_parallelize(pack, count, count * n)
         for k in range(count):  # PACK: y0 itself at its own time (a step's polynomial meets it only within the tolerance)
             if row[k] > 0:
                 break
             for i in range(n):  # PACK: the components
-                _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=a[0])[i]
+                f5_singles(dst)[k * n + i] = f5_singles(a[0])[i]
         if own.notes:
-            var words = _F32P(unsafe_from_address=_field_address(found, "notes"))
+            var words = f5_singles(_field_address(found, "notes"))
             for k in range(LSODA_NOTES, distinct * LSODA_NOTES):  # PACK: the words of the times after the first
                 notes[k] = words[k]
         message = "Integration successful."

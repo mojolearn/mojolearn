@@ -12,7 +12,7 @@ THE REQUEST (descriptor): addresses 0 .. 10 the arrays num, den, zeros, poles, g
 3 the system's items in their order), 11 X0 and 12 T or w as lists; ints 9 k array k's rank, 9 k + 1 .. its extents, 99 + k
 its dtype, 110 and 111 the lists' counts, 112 .. the words (SY_W_*); floats 0 the step to_discrete is asked for, 1 alpha.
 CARE: once per call. No state."""
-from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_numbers
+from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_floats, fn_ints, fn_numbers
 from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -120,7 +120,7 @@ def _call(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, discrete: Bool) raises -> _Call
 
 
 def _at(values: List[Int]) -> FnIntPtr:
-    return FnIntPtr(unsafe_from_address=Int(values.unsafe_ptr()))
+    return fn_ints(Int(values.unsafe_ptr()))
 
 
 def _responded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -226,7 +226,7 @@ def _stepped(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     call.q[71] = fn_word_int(q, _W + _W_ALPHA)
     call.f[0] = f[0]
     call.f[1] = f[1]
-    var made = to_discrete(_at(call.a), _at(call.q), FnF64Ptr(unsafe_from_address=Int(call.f.unsafe_ptr())))
+    var made = to_discrete(_at(call.a), _at(call.q), fn_floats(Int(call.f.unsafe_ptr())))
     _ = len(call.a) + len(call.q) + len(call.f)
     for k in range(len(made.fields)):  # small-loop(the form's fields)
         if made.fields[k].name == "num" and made.fields[k].rows == 1:  # one output: a vector, as the class holds it
@@ -282,9 +282,8 @@ def signal_systems_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
             raise Error("RuntimeError: mojolearn.signal systems entry: the request layout differs")
         if operation < 0 or operation >= SY_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal systems entry: unknown operation " + String(operation))
-        var fields = _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
-                                  FnF64Ptr(unsafe_from_address=ff))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+        var fields = _run[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
+        fn_ints(result)[0] = fields.mint()
         return 0
     except error:
         native_descriptor_report(error, context, sink)
