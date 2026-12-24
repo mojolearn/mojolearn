@@ -1108,3 +1108,5 @@ algos/ransac/taxi/rows=full	broad	-	-	-
 algos/ransac/istella/rows=full	broad	-	-	-
 algos/theil-sen/taxi/rows=full	broad	-	-	-
 algos/theil-sen/istella/rows=full	broad	-	-	-
+algos/sparse-linalg-spsolve/synthetic/rows=full	broad	-	-	-
+algos/sparse-linalg-spsolve-triangular/synthetic/rows=full	broad	-	-	-
