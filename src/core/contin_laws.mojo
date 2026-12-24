@@ -24,8 +24,8 @@ THE LAWS ARE MAPS of a law whose tails the library has, one row in the map and o
   first 36       (invgauss at 1 / x), rice (ncx2 at x^2, two degrees of freedom)
   their own      alpha (a normal law cut at a, of a - 1 / x), anglit, cosine, crystalball, exponnorm, foldcauchy, foldnorm,
                  hypsecant, kstwobign, laplace_asymmetric, rel_breitwigner, skewcauchy, trapezoid, tukeylambda, wrapcauchy
-Each tail is formed on its own side, so a small one keeps its digits; exponnorm's lower tail alone is a difference (its loss
-is a factor of K at most). A quantile is the map's inverse; exponnorm, foldnorm, kstwobign and rel_breitwigner solve their own
+Each tail is formed on its own side, so a small one keeps its digits (exponnorm's lower tail, a difference in every closed
+form, as an integral of a positive function where the difference would lose digits). A quantile is the map's inverse; exponnorm, foldnorm, kstwobign and rel_breitwigner solve their own
 tail (`_law_solve`), cosine, genexpon and tukeylambda one equation by a monotone Newton iteration.
 
 THE METHODS follow scipy.stats.rv_continuous 1.18. Where SciPy's formula and the mathematics part, the mathematics is
@@ -39,6 +39,7 @@ from core.contin_d64 import (
     CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log,
     _log1mexp, _log1p_square, _log_add, _log_normal_mass, _ndtri_log, _positive, _power_end, _sin_half_square, _sinh,
     cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper,
+    quantile_solve, SolvedLaw,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
@@ -124,7 +125,8 @@ comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 comptime _QUARTER_PI = bitcast[DType.uint64](Float64(0.7853981633974483))
 comptime _TWO_PI = bitcast[DType.uint64](Float64(6.283185307179586))
 comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
-comptime _TENTH = bitcast[DType.uint64](Float64(0.1))
+comptime _EIGHTH = bitcast[DType.uint64](Float64(0.125))
+comptime _TENTH =bitcast[DType.uint64](Float64(0.1))
 comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
 comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
@@ -764,6 +766,32 @@ def _exponnorm_part(x: D64, h: D64) -> D64:
     return dadd(dmul(h, dsub(dmul(D64_HALF, h), x)), d_log_ndtr(t))
 
 
+def _exponnorm_log_lower(x: D64, h: D64) -> D64:
+    """log P(X <= x) of exponnorm, h = 1 / K. Phi(x) - e^(h^2 / 2 - h x) Phi(x - h) loses a factor K (1 + |x|) where that
+    is large (above 4 here), so there it is formed of positive parts. Past x = h / 2, where the exponent is below 0:
+    (Phi(x) - Phi(x - h)) + (1 - e^(..)) Phi(x - h). Up to it: P(X <= x) = int_0^inf phi(x - s) (1 - e^(-h s)) ds (by parts
+    from the convolution) = phi(x) int e^(x s - s^2 / 2) (1 - e^(-h s)) s du at s = e^u: with |Im u| < pi / 4 the integrand
+    is analytic and bounded, so the trapezoid rule of step 1 / 8 errs by e^(-2 pi 8 pi / 4) < 1e-17 of it; it falls as s^2
+    to the left (e^-38 at 19 below the integrand's place 1 / (1 + |x|)) and doubly exponentially to the right."""
+    var span = dadd(D64_ONE, dabs(x))
+    if dle(span, dmul(_FOUR, h)):
+        var part = _exponnorm_part(x, h)
+        if dlt(x, D64_ZERO):
+            var head = d_log_ndtr(x)
+            return dadd(head, _log1mexp(dsub(head, part)))
+        return dlog(dmax(D64_ZERO, dsub(sd_ndtr(x), dexp(part))))
+    if dgt(x, dmul(D64_HALF, h)):
+        var below = dsub(x, h)
+        var rest = dneg(sd_expm1(dmul(h, dsub(dmul(D64_HALF, h), x))))
+        return dlog(dadd(dexp(_log_normal_mass(below, x)), dmul(rest, sd_ndtr(below))))
+    var total = D64_ZERO
+    for j in range(-152, 33):  # small-loop(the rule's fixed nodes)
+        var s = ddiv(dexp(dmul(_EIGHTH, dfrom_int(j))), span)
+        var fall = dexp(dmul(s, dsub(x, dmul(D64_HALF, s))))
+        total = dadd(total, dmul(dmul(fall, dneg(sd_expm1(dneg(dmul(h, s))))), s))
+    return dadd(d_norm_logpdf(x), dlog(dmul(_EIGHTH, total)))
+
+
 @always_inline
 def _wrap_ratio(c: D64) -> D64:
     """(1 + c) / (1 - c)."""
@@ -1012,14 +1040,10 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
     elif DIST == LAW_CRYSTALBALL:
         return _crystal_tail[UPPER](x, s1, s2)
     elif DIST == LAW_EXPONNORM:
-        var part = _exponnorm_part(x, ddiv(D64_ONE, s1))
         comptime if UPPER:
-            return dadd(sd_ndtr(dneg(x)), dexp(part))
+            return dadd(sd_ndtr(dneg(x)), dexp(_exponnorm_part(x, ddiv(D64_ONE, s1))))
         else:
-            if dlt(x, D64_ZERO):
-                var head = d_log_ndtr(x)
-                return dexp(dadd(head, _log1mexp(dsub(head, part))))
-            return dmax(D64_ZERO, dsub(sd_ndtr(x), dexp(part)))
+            return dexp(_exponnorm_log_lower(x, ddiv(D64_ONE, s1)))
     elif DIST == LAW_FATIGUELIFE:
         var z = ddiv(dmul(D64_TWO, _sinh(dmul(D64_HALF, dlog(x)))), s1)
         return sd_ndtr(dneg(z) if UPPER else z)
@@ -1154,6 +1178,10 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D
         elif DIST == LAW_FATIGUELIFE:
             var z = ddiv(dmul(D64_TWO, _sinh(dmul(D64_HALF, dlog(x)))), s1)
             r = d_log_ndtr(dneg(z) if UPPER else z)
+        elif DIST == LAW_EXPONNORM and not UPPER:
+            r = _exponnorm_log_lower(x, ddiv(D64_ONE, s1))
+            if dgt(r, dneg(_LN2)):
+                r = sd_log1p(dneg(law_tail[DIST, True](x, s1, s2, s3)))
         elif DIST == LAW_LEVY and not UPPER:
             r = dadd(_LN2, d_log_ndtr(dneg(ddiv(D64_ONE, dsqrt(x)))))
         elif DIST == LAW_LEVY_L and UPPER:
@@ -1522,9 +1550,28 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
 # ================================================================ the quantiles
 
 
+struct _LawRow[DIST: Int](SolvedLaw):
+    """Row DIST of this file as core/contin_d64.mojo `quantile_solve` reads it."""
+
+    @staticmethod
+    @always_inline
+    def tail[UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
+        return law_tail[Self.DIST, UPPER](x, s1, s2, s3)
+
+    @staticmethod
+    @always_inline
+    def log_shape(s1: D64, s2: D64, s3: D64) -> D64:
+        return law_log_shape[Self.DIST](s1, s2, s3)
+
+    @staticmethod
+    @always_inline
+    def logpdf_at(x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
+        return law_logpdf_at[Self.DIST](x, s1, s2, s3, shape)
+
+
 def _law_solve[DIST: Int, UPPER: Bool](p: D64, s1: D64) -> D64:
     """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, of exponnorm (over x) and of foldnorm, kstwobign and rel_breitwigner
-    (over log x): core/contin_d64.mojo `_solve`'s iteration on these laws' tails, which that file cannot name."""
+    (over log x): core/contin_d64.mojo `quantile_solve` from the law's centre."""
     comptime LOG = DIST != LAW_EXPONNORM
     var w = D64_ZERO
     var step = D64_ONE
@@ -1533,53 +1580,7 @@ def _law_solve[DIST: Int, UPPER: Bool](p: D64, s1: D64) -> D64:
         step = dadd(D64_ONE, s1)
     elif DIST == LAW_FOLDNORM or DIST == LAW_REL_BREITWIGNER:
         w = dlog(dmax(D64_ONE, s1))
-    var lo = D64_NEG_INF
-    var hi = D64_INF
-    for _ in range(_DOUBLINGS):  # small-loop(the bracket's doublings)
-        var r = law_tail[DIST, UPPER](dexp(w) if LOG else w, s1, D64_ZERO, D64_ZERO)
-        if disnan(r):
-            return D64_NAN
-        if (dgt(r, p) if UPPER else dlt(r, p)):
-            lo = w
-            if not deq(hi, D64_INF):
-                break
-            w = dadd(w, step)
-        else:
-            hi = w
-            if not deq(lo, D64_NEG_INF):
-                break
-            w = dsub(w, step)
-        step = dmul(D64_TWO, step)
-    if LOG and deq(dexp(hi), D64_ZERO):
-        return D64_ZERO  # below the float64 range
-    var goal = dlog(p)
-    var shape = law_log_shape[DIST](s1, D64_ZERO, D64_ZERO)
-    w = dmul(D64_HALF, dadd(lo, hi))
-    for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
-        var x = dexp(w) if LOG else w
-        var r = law_tail[DIST, UPPER](x, s1, D64_ZERO, D64_ZERO)
-        if deq(r, p):
-            return x
-        if (dgt(r, p) if UPPER else dlt(r, p)):
-            lo = w
-        else:
-            hi = w
-        var next_ = D64_NAN
-        if dgt(r, D64_ZERO):
-            var slope = dexp(law_logpdf_at[DIST](x, s1, D64_ZERO, D64_ZERO, shape))
-            slope = dmul(slope, x) if LOG else slope
-            var move = ddiv(dmul(dsub(dlog(r), goal), r), slope)
-            next_ = dadd(w, move) if UPPER else dsub(w, move)
-        if not (dgt(next_, lo) and dlt(next_, hi)):
-            w = dmul(D64_HALF, dadd(lo, hi))
-            if not (dgt(w, lo) and dlt(w, hi)):
-                break
-            continue
-        var d = dabs(dsub(next_, w))
-        w = next_
-        if dle(d, _E_9 if LOG else dmul(_E_9, dmax(D64_ONE, dabs(w)))):
-            break
-    return dexp(w) if LOG else w
+    return quantile_solve[_LawRow[DIST], LOG, UPPER](p, w, step, s1, D64_ZERO, D64_ZERO)
 
 
 def _cosine_ppf(p: D64) -> D64:

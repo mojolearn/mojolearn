@@ -35,9 +35,9 @@ parameter; on it NaN for binom and nbinom (Boost's domain), and for poisson the 
 is outside the domain here: SciPy converts those to 64-bit integers, which has no defined answer.
 
 THE FURTHER ROWS (lane w803), DISC_FIRST ..: betabinom, betanbinom (the mass as a binomial or negative binomial one over two
-beta prefixes at the posterior's mean; the tails summed mass by mass by their exact ratios, betanbinom's always from 0, NaN past
-2^24 values), boltzmann, planck and dlaplace (closed through expm1), logser (its series on the side of 1 / (1 - p) that is
-shorter), nhypergeom (P(X <= k) is the hypergeometric law's: at most k successes in the first k + r draws), skellam (the
+beta prefixes at the posterior's mean; the tails summed mass by mass by their exact ratios, betanbinom's past 2^16 values as an
+integral), boltzmann, planck and dlaplace (closed through expm1), logser (its terms, then Euler and Maclaurin's formula with the
+exponential integral, so any p below 1), nhypergeom (P(X <= k) is the hypergeometric law's: at most k successes in the first k + r draws), skellam (the
 noncentral chi-squared law's tails and density), yulesimon (k B(k, alpha + 1)), zipf (Hurwitz' zeta) and zipfian (harmonic
 numbers by Euler and Maclaurin's formula, no loop over n).
 
@@ -49,6 +49,8 @@ from core.d64_words import (
 )
 from core.contin_d64 import _ncx2_logpdf, _ncx2_tail  # skellam's law is the noncentral chi-squared one's
 from core.special_d64 import sd_expm1, sd_gammaln, sd_log1p, sd_zeta, sd_zeta_riemann
+from core.special_dist_d64 import gl16_node
+from core.special_elem_d64 import sx_expn
 from core.tails_d64 import (
     _d_gamma_log_front, _q, d_betainc, d_betaincc, d_beta_log_front, d_gammainc, d_gammaincc, d_log_gamma_ratio,
 )
@@ -99,8 +101,12 @@ comptime _EPS = UInt64(0x3C9CD2B297D889BC)  # 1e-16: a term below it (relative) 
 comptime _DOUBLINGS = 1100
 #: bisection steps: a bracket of float64 integers halves to one in fewer
 comptime _BISECTIONS = 1100
-#: the longest sum of masses a tail of betanbinom or logser takes (some tenths of a second): NaN past it
-comptime _SUM_LEAST = UInt64(0x4170000000000000)  # 2^24
+#: from here on betanbinom's masses are summed as an integral (`_betanbinom_between`)
+comptime _SMOOTH = UInt64(0x40F0000000000000)  # 2^16
+comptime _FORTY = UInt64(0x4044000000000000)  # e^40 = 2.4e17
+comptime _EIGHT = UInt64(0x4020000000000000)
+comptime _TWELVE = UInt64(0x4028000000000000)
+comptime _SIXTY_FOUR = UInt64(0x4050000000000000)
 comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
 comptime _TWO_PI = UInt64(0x401921FB54442D18)
 comptime _THREE = UInt64(0x4008000000000000)
@@ -458,34 +464,106 @@ def _mass_side[DIST: Int](k: D64, upper: Bool, s1: D64, s2: D64, s3: D64) -> D64
     return acc
 
 
-def _logser_tail[UPPER: Bool](k: D64, p: D64) -> D64:
-    """logser's tails: with L = -log(1 - p), the upper one sum_(j > k) p^j / (j L) where k (1 - p) >= 1 (some 37 / (1 - p) terms),
-    else the lower one's k terms; NaN for a p so near 1 that both are longer than the cap."""
-    var whole = dneg(sd_log1p(dneg(p)))
-    var gap = dsub(D64_ONE, p)
-    var far = dge(dmul(k, gap), D64_ONE)
-    if dgt(dfrom_int(40), dmul(gap, _SUM_LEAST)) and (far or dgt(k, _SUM_LEAST)):
-        return D64_NAN
+def _logser_beyond(first: D64, p: D64) -> D64:
+    """sum_(j >= first) p^j / j for any p of (0, 1). With r = -log p: at r >= 1/8 the terms themselves (they fall by e^-r: at
+    most 300); below it the terms up to 63, then from K = max(first, 64) Euler and Maclaurin's formula for f(x) = e^(-r x) / x:
+    the integral E1(r K), half of f(K), and four corrections B_2m / (2 m)! e^(-z) S_(2m - 1)(z) / K^(2 m), z = r K, S_n = n
+    S_(n - 1) + z^n (the derivatives' polynomials); the fifth is below 1e-16 of the sum."""
+    var rate = dneg(dlog(p))
+    var smooth = dlt(rate, _q(1, 8))
     var total = D64_ZERO
-    if far:
-        var j = dadd(k, D64_ONE)
-        var power = dexp(dmul(j, dlog(p)))
-        while True:  # small-loop(the series of one scalar: it falls by p a term)
-            var term = ddiv(power, j)
-            total = dadd(total, term)
-            if not dgt(term, dmul(dmul(total, _EPS), gap)):
-                break
-            power = dmul(power, p)
-            j = dadd(j, D64_ONE)
-    else:
-        var j = D64_ONE
-        var power = p
-        while dle(j, k):  # small-loop(the sum of one scalar)
-            total = dadd(total, ddiv(power, j))
-            power = dmul(power, p)
-            j = dadd(j, D64_ONE)
-    var side = ddiv(total, whole)
-    return side if far == UPPER else dsub(D64_ONE, side)
+    var j = first
+    while not smooth or dlt(j, _SIXTY_FOUR):  # small-loop(the first terms of one scalar's sum)
+        var term = ddiv(dexp(dneg(dmul(rate, j))), j)
+        total = dadd(total, term)
+        if not smooth and not dgt(dmul(_EIGHT, term), dmul(total, _EPS)):
+            return total
+        j = dadd(j, D64_ONE)
+    var z = dmul(rate, j)
+    var fall = ddiv(dexp(dneg(z)), j)
+    var part = dadd(sx_expn(D64_ONE, z), dmul(D64_HALF, fall))
+    var poly = D64_ONE
+    var power = D64_ONE
+    var scale = fall
+    for n in range(1, 8):  # small-loop(the derivatives of the four corrections)
+        power = dmul(power, z)
+        poly = dadd(dmul(dfrom_int(n), poly), power)
+        scale = ddiv(scale, j)
+        if n == 1:
+            part = dadd(part, dmul(_q(1, 12), dmul(poly, scale)))
+        elif n == 3:
+            part = dadd(part, dmul(_q(-1, 720), dmul(poly, scale)))
+        elif n == 5:
+            part = dadd(part, dmul(_q(1, 30240), dmul(poly, scale)))
+        elif n == 7:
+            part = dadd(part, dmul(_q(-1, 1209600), dmul(poly, scale)))
+    return dadd(total, part)
+
+
+def _logser_tail[UPPER: Bool](k: D64, p: D64) -> D64:
+    """logser's tails at any k and p: the upper one summed on its own side (`_logser_beyond`), the lower one its complement but
+    for the first 64 values, whose terms are added."""
+    var whole = dneg(sd_log1p(dneg(p)))
+    comptime if not UPPER:
+        if dle(k, _SIXTY_FOUR):
+            var total = D64_ZERO
+            var rate = dlog(p)
+            var j = D64_ONE
+            while dle(j, k):  # small-loop(the sum of one scalar)
+                total = dadd(total, ddiv(dexp(dmul(rate, j)), j))
+                j = dadd(j, D64_ONE)
+            return ddiv(total, whole)
+    var far = ddiv(_logser_beyond(dadd(k, D64_ONE), p), whole)
+    return far if UPPER else dsub(D64_ONE, far)
+
+
+@always_inline
+def _betanbinom_mass(x: D64, n: D64, a: D64, b: D64) -> D64:
+    """x P(x), the mass continued to a real x."""
+    return dexp(dadd(disc_logpmf[DISC_BETANBINOM](x, n, a, b), dlog(x)))
+
+
+def _betanbinom_between(lo: D64, hi: D64, n: D64, a: D64, b: D64) -> D64:
+    """sum of the masses of betanbinom at the integers lo <= k <= hi, lo >= 2^16, `hi` +inf for all above. The mass is smooth
+    over a unit there (its logarithm's slope is a few shapes over k), so Euler and Maclaurin's formula with one correction
+    leaves less than 1e-16: the integral, the half ends, a twelfth of the slopes' difference (P(k + 1) / P(k) - 1 for f' /
+    f). The integral runs over u = log x by 16-point Gauss-Legendre panels no wider than the law of log X (whose deviation
+    is at least that of the shapes' own, sqrt(1 / a + 1 / b + 1 / n)); above, until a panel past the mode adds nothing, or
+    until x passes e^40 times the shapes' sum, from where the mass is a power: x P(x) / a is left."""
+    var share = dadd(dadd(ddiv(D64_ONE, a), ddiv(D64_ONE, b)), ddiv(D64_ONE, n))
+    var wide = dmin(D64_ONE, dsqrt(share))
+    var u = dlog(lo)
+    var endless = deq(hi, D64_INF)
+    var end = dadd(dlog(dmax(lo, dadd(dadd(n, a), b))), _FORTY) if endless else dlog(hi)
+    var total = D64_ZERO
+    var before = D64_ZERO
+    var done = False
+    while dlt(u, end):  # small-loop(the panels of one scalar's integral: at most (40 + log of the shapes) / width)
+        var width = dmin(wide, dsub(end, u))
+        var half = dmul(D64_HALF, width)
+        var middle = dadd(u, half)
+        var panel = D64_ZERO
+        for j in range(8):  # small-loop(the rule's nodes)
+            var node = gl16_node(j)
+            var off = dmul(half, node[0])
+            var pair = dadd(_betanbinom_mass(dexp(dadd(middle, off)), n, a, b),
+                            _betanbinom_mass(dexp(dsub(middle, off)), n, a, b))
+            panel = dadd(panel, dmul(node[1], pair))
+        panel = dmul(half, panel)
+        total = dadd(total, panel)
+        u = dadd(u, width)
+        if endless and dle(panel, before) and not dgt(panel, dmul(total, _EPS)):
+            done = True
+            break
+        before = panel
+    var first = ddiv(_betanbinom_mass(lo, n, a, b), lo)
+    var slope = dmul(first, dsub(_mass_ratio[DISC_BETANBINOM](lo, n, a, b), D64_ONE))
+    total = dsub(dadd(total, dmul(D64_HALF, first)), ddiv(slope, _TWELVE))
+    if endless:
+        return total if done else dadd(total, ddiv(_betanbinom_mass(dexp(end), n, a, b), a))
+    var last = ddiv(_betanbinom_mass(hi, n, a, b), hi)
+    slope = dmul(last, dsub(_mass_ratio[DISC_BETANBINOM](hi, n, a, b), D64_ONE))
+    return dadd(dadd(total, dmul(D64_HALF, last)), ddiv(slope, _TWELVE))
 
 
 def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
@@ -540,13 +618,35 @@ def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64
         var hi = _mass_side[DIST](dadd(k, D64_ONE), True, s1, s2, s3)
         return hi if UPPER else dsub(D64_ONE, hi)
     elif DIST == DISC_BETANBINOM:
-        # its upper tail falls as k^-a only: always the lower sum
+        # its upper tail falls as k^-a only: mass by mass up to 2^16, past it both sides by `_betanbinom_between`
         if deq(s1, D64_ZERO):
             return D64_ZERO if UPPER else D64_ONE
-        if dgt(k, _SUM_LEAST):
-            return D64_NAN
-        var lo = _mass_side[DIST](k, False, s1, s2, s3)
-        return dsub(D64_ONE, lo) if UPPER else lo
+        comptime if UPPER:
+            var from_ = dadd(k, D64_ONE)
+            if dge(from_, _SMOOTH):
+                return _betanbinom_between(from_, D64_INF, s1, s2, s3)
+            var lo = _mass_side[DIST](k, False, s1, s2, s3)
+            if dle(lo, D64_HALF):
+                return dsub(D64_ONE, lo)
+            var near = D64_ZERO
+            if dlt(from_, _SMOOTH):
+                # the masses up to 2^16 from above down, then what is beyond
+                var i = dsub(_SMOOTH, D64_ONE)
+                var term = _exp_word(disc_logpmf[DIST](i, s1, s2, s3))
+                near = term
+                while dgt(i, from_):  # small-loop(the masses of one scalar's tail)
+                    i = dsub(i, D64_ONE)
+                    term = ddiv(term, _mass_ratio[DIST](i, s1, s2, s3))
+                    near = dadd(near, term)
+            return dadd(near, _betanbinom_between(_SMOOTH, D64_INF, s1, s2, s3))
+        else:
+            if dlt(k, _SMOOTH):
+                return _mass_side[DIST](k, False, s1, s2, s3)
+            var beyond = _betanbinom_between(dadd(k, D64_ONE), D64_INF, s1, s2, s3)
+            if dle(beyond, D64_HALF):
+                return dsub(D64_ONE, beyond)
+            return dadd(_mass_side[DIST](dsub(_SMOOTH, D64_ONE), False, s1, s2, s3),
+                        _betanbinom_between(_SMOOTH, k, s1, s2, s3))
     elif DIST == DISC_BOLTZMANN:
         var whole = sd_expm1(dneg(dmul(s1, s2)))
         var k1 = dadd(k, D64_ONE)
@@ -1034,8 +1134,6 @@ def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
     comptime if DIST == DISC_BETANBINOM or DIST == DISC_YULESIMON or DIST == DISC_ZIPF:
         if deq(start, D64_INF):
             start = a  # (a law without a mean)
-    comptime if DIST == DISC_BETANBINOM:
-        start = dmin(start, _SUM_LEAST)
     var hi = start
     var step = D64_ONE
     if _reaches[DIST](start, low, high, s1, s2, s3):
@@ -1057,14 +1155,6 @@ def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
             if not dlt(hi, b):
                 hi = b
                 break
-            comptime if DIST == DISC_BETANBINOM:
-                if dgt(hi, _SUM_LEAST):  # no tail is summed past the cap
-                    if not dlt(lo, _SUM_LEAST):
-                        return D64_NAN
-                    hi = _SUM_LEAST
-            elif DIST == DISC_LOGSER:
-                if disnan(disc_tail[DIST, False](hi, s1, s2, s3)):
-                    return D64_NAN
             if _reaches[DIST](hi, low, high, s1, s2, s3):
                 break
             lo = hi
