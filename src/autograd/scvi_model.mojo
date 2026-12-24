@@ -691,7 +691,7 @@ def scvi_fit[E: Exec & Movable & Deinitable](
         var hs = _upload_params(s, lay, params_addr)
         var trained = List[Int]()
         for j in range(len(lay.slots)):  # driver-loop: over parameter slots (model structure)
-            if lay.slots[j].trained():
+            if lay.takes_gradient(j):
                 trained.append(hs[j])
         # the capture: one eager forward over the first minibatch's rows, in training and in evaluation form
         var bs = min(opt.batch, ntr)
